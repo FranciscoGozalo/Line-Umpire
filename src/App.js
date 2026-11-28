@@ -8,7 +8,7 @@
    upright they show how to turn it, and a court marked sideways is never drawn over a picture that is the other way
    round. */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AccessibilityInfo, Platform, StyleSheet, View } from 'react-native';
+import { AccessibilityInfo, Image, Platform, StyleSheet, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import * as ScreenOrientation from 'expo-screen-orientation';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -18,6 +18,9 @@ import { C, T, Tx } from './ui/kit';
 import { boxStyle, stageFor, useShape } from './ui/layout';
 import { makeMapping } from './ui/mapping';
 import { previewState } from './preview';
+import { saveCourt, savedCourt, savedSettings, saveSettings } from './store';
+import { clipsDirectory } from './clips';
+import { stayAwake } from './awake';
 import Home from './screens/Home';
 import Speaker from './screens/Speaker';
 import Aim from './screens/Aim';
@@ -64,6 +67,76 @@ function useOpensAsHeld() {
   return ready;
 }
 
+/* On the camera steps the screen follows the phone itself, not the iPhone's rotation lock: once the phone is on its
+   side (gravity runs along its width) the screen is held that way round, so the words read level even with Portrait
+   Orientation Lock on; upright again, it is free to turn back. Everywhere else it simply turns with the phone. */
+function useFollowsPhone(ready, cameraOn) {
+  useEffect(() => {
+    if (Platform.OS === 'web' || !ready) return undefined;
+    const Lock = ScreenOrientation.OrientationLock;
+    const lock = (l) => ScreenOrientation.lockAsync(l).catch(() => {});
+    if (!cameraOn) { lock(Lock.ALL_BUT_UPSIDE_DOWN); return undefined; }
+    let held = null;
+    const look = () => {
+      let g = null;
+      try { g = motion(); } catch (e) { g = null; }
+      if (!g || g.gx == null) return;
+      const len = Math.hypot(g.gx, g.gy, g.gz) || 1;
+      const ax = Math.abs(g.gx);
+      const ay = Math.abs(g.gy);
+      let want = held;
+      // clearly on its side, or clearly upright; in between (or flat on a table) it stays as it was
+      if (ax > 0.5 * len && ax > 1.6 * ay) want = g.gx < 0 ? 'right' : 'left';
+      else if (ay > 0.5 * len && ay > 1.6 * ax) want = 'up';
+      if (want === held) return;
+      held = want;
+      // gravity towards the phone's left edge is the screen's "landscape right", and the other way round
+      lock(want === 'right' ? Lock.LANDSCAPE_RIGHT : want === 'left' ? Lock.LANDSCAPE_LEFT : Lock.ALL_BUT_UPSIDE_DOWN);
+    };
+    look();
+    const id = setInterval(look, 300);
+    return () => clearInterval(id);
+  }, [ready, cameraOn]);
+}
+
+/* A picture under the camera's own. The first build's live picture may not draw on every iPhone (his Duo's Aim
+   screenshot showed none), so while a step needs the picture, a still is taken every second and a half and shown
+   exactly where the live picture goes. Where the live picture works it covers this; where it doesn't, this is what
+   you aim by. A build that reports its live picture is on screen (status.previewing) doesn't need it. */
+function StillUnder({ cam, box, mirrored, on }) {
+  const [uri, setUri] = useState(null);
+  const last = useRef(null);
+  useEffect(() => {
+    if (!on) return undefined;
+    let live = true;
+    const forget = (u) => { if (u && Platform.OS !== 'web') { try { new File(u).delete(); } catch (e) { /* already gone */ } } };
+    const take = async () => {
+      try {
+        const st = await cam.current.takeStill();
+        if (!live) { forget(st.uri); return; }
+        const old = last.current;
+        last.current = st.uri;
+        setUri(st.uri);
+        // the picture before stays on screen until the new one has loaded
+        setTimeout(() => forget(old), 1000);
+      } catch (e) {
+        // a newer still was asked for, or the camera isn't ready: the next one will do
+      }
+    };
+    const first = setTimeout(take, 400);
+    const id = setInterval(take, 1500);
+    return () => {
+      live = false;
+      clearTimeout(first);
+      clearInterval(id);
+      forget(last.current);
+      last.current = null;
+    };
+  }, [on, cam]);
+  if (!on || !uri) return null;
+  return <Image source={{ uri }} style={[boxStyle(box), mirrored && { transform: [{ scaleX: -1 }] }]} resizeMode="stretch" fadeDuration={0} accessible={false} />;
+}
+
 export default function App() {
   return (
     <SafeAreaProvider>
@@ -77,9 +150,11 @@ function Shell() {
   const ready = useOpensAsHeld();
   const shape = useShape();
   const [screen, setScreen] = useState((preview && preview.screen) || 'home');
-  const [settings, setSettings] = useState((preview && preview.settings) || { camera: 'front', lines: 'singles', voice: true });
+  const [settings, setSettings] = useState(() => (preview && preview.settings) || { camera: 'front', lines: 'singles', voice: true, clipSeconds: 30, ...(savedSettings() || {}) });
   const [status, setStatus] = useState(null);
-  const [cal, setCal] = useState((preview && preview.cal) || null);
+  const [cal, setCal] = useState(() => (preview ? preview.cal || null : savedCourt(settings.camera)));
+  const [wantPicture, setWantPicture] = useState(false);
+  const collecting = useRef(null);
   const [detecting, setDetecting] = useState(false);
   const [roi, setRoi] = useState(null);
   const [recording, setRecording] = useState((preview && preview.recording) || null);
@@ -101,11 +176,18 @@ function Shell() {
 
   const cameraOn = CAMERA_SCREENS.includes(screen);
   useEffect(() => { if (!cameraOn) setStatus(null); }, [cameraOn]);
+  useFollowsPhone(ready, cameraOn);
+  useEffect(() => { stayAwake(cameraOn); }, [cameraOn]);
 
-  // A court belongs to the camera it was marked with.
+  // A court belongs to the camera it was marked with. Both are remembered for the next opening.
   const changeSettings = (next) => {
-    if (next.camera !== settings.camera) setCal(null);
+    if (next.camera !== settings.camera) { setCal(null); if (!preview) saveCourt(null); }
     setSettings(next);
+    if (!preview) saveSettings(next);
+  };
+  const keepCal = (next) => {
+    setCal(next);
+    if (!preview) saveCourt(next, settings.camera);
   };
 
   const sw = status && status.w;
@@ -124,24 +206,34 @@ function Shell() {
   // a court marked on a picture of another shape is not this picture's court
   const calFits = !!(cal && cal.ok && (!sw || (cal.K.w === sw && cal.K.h === sh)));
 
-  // A test clip: 30 seconds straight from the camera, and beside it what the app knew (the court, the lens).
-  const record = useCallback(async (seconds = 30) => {
+  const clipSeconds = settings.clipSeconds === 5 ? 5 : 30;
+  /* A test clip: straight from the camera for 5 or 30 seconds (chosen under Test Clips), and beside it what the app
+     knew: the court, the lens and, while it is calling, every spot the ball finder reported in each frame, so the
+     clip can be played back against what the phone saw. */
+  const record = useCallback(async () => {
     if (!camRef.current || recording) return;
+    const seconds = clipSeconds;
     setRecording({ until: Date.now() + seconds * 1000 });
+    collecting.current = [];
     try {
       const res = await camRef.current.startClip(seconds);
       const st = statusRef.current || {};
       const c = calRef.current;
+      const frames = collecting.current || [];
       const info = {
         app: `Line Umpire ${VERSION}`,
         recordedAt: new Date().toISOString(),
+        seconds,
         camera: st.position, fps: st.fps, width: st.w, height: st.h, fovDegrees: st.fov,
         calibration: c ? { H: c.H, K: c.K, height: c.height, offMiddle: c.x, fenceBehindBaseline: c.back, refined: c.refined, crossingsFound: c.found, marks: c.marks, which: c.which } : null,
+        // each frame the ball finder looked at: [time, how many spots, then x, y and size of each], in picture pixels
+        ballFinder: frames.length ? frames : null,
       };
       try {
         const video = new File(res.uri);
         const side = new File(video.parentDirectory, video.name.replace(/\.mov$/, '.json'));
-        side.write(JSON.stringify(info, null, 2));
+        if (!side.exists) side.create();
+        side.writeSync(JSON.stringify(info));
       } catch (e) {
         // the clip is saved all the same
       }
@@ -149,16 +241,33 @@ function Shell() {
     } catch (e) {
       setNote(`The clip was not saved: ${e && e.message ? e.message : e}`);
     } finally {
+      collecting.current = null;
       setRecording(null);
     }
-  }, [recording]);
+  }, [recording, clipSeconds]);
+
+  // What a session of calling decided, kept beside the test clips (small, and easy to send).
+  const saveNotes = useCallback((notes) => {
+    try {
+      const dir = clipsDirectory();
+      if (!dir.exists) dir.create();
+      const stamp = new Date().toISOString().slice(0, 19).replace(/:/g, '-');
+      const f = new File(dir, `calls-${stamp}Z.json`);
+      if (!f.exists) f.create();
+      f.writeSync(JSON.stringify({ app: `Line Umpire ${VERSION}`, ...notes }));
+    } catch (e) {
+      // nothing kept of this session
+    }
+  }, []);
 
   if (!ready) return <View style={s.root} />;
 
   const props = {
-    go: setScreen, screen, settings, setSettings: changeSettings, cam: camRef, status, cal: calFits ? cal : null, setCal, map, frame,
-    setDetecting, setRoi, framesListener, record, recording, setNote, initial: preview,
+    go: setScreen, screen, settings, setSettings: changeSettings, cam: camRef, status, cal: calFits ? cal : null, setCal: keepCal, map, frame,
+    setDetecting, setRoi, framesListener, record, recording, setNote, initial: preview, setWantPicture, saveNotes, version: VERSION,
   };
+  // a still under the live picture where a step needs the picture and it can't be told that the live one is showing
+  const stillUnder = cameraOn && !turn && !!status && !(status.previewing === true) && (screen === 'aim' || wantPicture);
   const onCamera = cameraOn && screen !== 'checks';
   // what floats above every screen: while a clip records, the time left (over the camera, where the Test Clip button
   // was; on a page, in the middle of its top bar), and a few words about what just happened
@@ -173,6 +282,7 @@ function Shell() {
   return (
     <View style={[s.root, onCamera && s.stage]}>
       <StatusBar style="light" hidden={cameraOn} />
+      {cameraOn ? <StillUnder cam={camRef} box={frame.stage} mirrored={mirrored} on={stillUnder} /> : null}
       {cameraOn ? (
         <CameraView
           ref={camRef}
@@ -185,7 +295,14 @@ function Shell() {
             if (st.error) setNote(st.error === 'camera-denied' ? 'Camera access is off. Turn it on in Settings › Line Umpire › Camera.' : 'No camera could be opened.');
             else if (st.w) setStatus(st);
           }}
-          onFrames={(e) => { if (framesListener.current) framesListener.current(e.nativeEvent); }}
+          onFrames={(e) => {
+            const ev = e.nativeEvent;
+            // while a clip records, keep what the ball finder saw (to a tenth of a pixel)
+            if (collecting.current && ev.frames) {
+              for (const row of ev.frames) collecting.current.push(row.map((v, i) => (i === 0 ? Math.round(v * 10000) / 10000 : Math.round(v * 10) / 10)));
+            }
+            if (framesListener.current) framesListener.current(ev);
+          }}
         />
       ) : null}
       <View style={StyleSheet.absoluteFill} pointerEvents={turn ? 'none' : 'auto'} accessibilityElementsHidden={turn} importantForAccessibility={turn ? 'no-hide-descendants' : 'auto'}>

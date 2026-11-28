@@ -127,6 +127,10 @@ export function RoutePicker({ style }) {
   );
 }
 
+export const FEATURES = [];
+export const can = () => false;
+export const loadClips = async () => [];
+export const playClip = async () => false;
 export const audioRoute = () => sim.route;
 export const say = async (text) => { sim.said.push(text); };
 export const cameraAccess = () => 'granted';

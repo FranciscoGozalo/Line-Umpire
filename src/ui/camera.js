@@ -34,7 +34,7 @@ export function ClipButton({ record, recording, disabled, showTitle }) {
       icon={<RecordDot size={20} />}
       showTitle={showTitle}
       disabled={disabled}
-      onPress={() => record(30)}
+      onPress={() => record()}
     />
   );
 }

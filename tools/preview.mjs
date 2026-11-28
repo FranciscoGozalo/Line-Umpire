@@ -49,9 +49,11 @@ export const STATES = [
   ['calling', `screen=calling&calls=8&${JBL}`],
   ['calling-out', 'screen=calling&calls=8&last=out'],
   ['calling-in', 'screen=calling&calls=3&last=in'],
+  ['calling-close', 'screen=calling&calls=8&last=close'],
+  ['calling-remembered', 'screen=calling&remembered=1'],
   ['calling-seeing', 'screen=calling&calls=2&seeing=1'],
   ['calling-paused', 'screen=calling&calls=8&paused=1'],
-  ['clips', 'screen=clips&clips=3'],
+  ['clips', 'screen=clips&clips=4'],
   ['clips-none', 'screen=clips&clips=0'],
   ['note', 'screen=speaker&note=Test+clip+saved.+Find+it+under+Test+Clips+on+the+first+screen.'],
   // an upright window whose camera picture is on its side all the same (should iOS not turn the screen)

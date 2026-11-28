@@ -11,7 +11,7 @@ const CAMERAS = {
   backWide: 'Sees the whole court from close to the baseline, with less detail.',
 };
 
-export default function Home({ go, settings, setSettings, cal }) {
+export default function Home({ go, settings, setSettings, cal, version }) {
   const set = (k) => (v) => setSettings({ ...settings, [k]: v });
   return (
     <Page
@@ -19,7 +19,7 @@ export default function Home({ go, settings, setSettings, cal }) {
       lede="Put the phone on the back fence, behind the middle of the baseline, and it calls the lines out loud through your speaker. Rally balls only: serves are not called yet."
       primary={<Button title="Set Up" kind="primary" onPress={() => go('speaker')} />}
       secondary={cal && cal.ok ? <Button title="Back to Checks" onPress={() => go('checks')} /> : null}
-      note={<Tx style={[T.foot, s.version]}>Version 0.1.0</Tx>}
+      note={<Tx style={[T.foot, s.version]}>{`Version ${version}`}</Tx>}
     >
       <Group title="Camera" footer={CAMERAS[settings.camera]}>
         <View style={s.inset}>

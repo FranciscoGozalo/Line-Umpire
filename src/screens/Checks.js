@@ -96,7 +96,7 @@ export default function Checks({ go, cal, settings, record, recording, status, i
           {shake.state === 'moved'
             ? <Row title="Aim Again" tint onPress={() => go('aim')} />
             : <Row title={testing ? 'Testing the Mount…' : 'Test the Mount'} tint disabled={testing} onPress={testMount} />}
-          <Row title={recording ? 'Recording a Test Clip…' : 'Record a Test Clip'} tint disabled={!!recording} onPress={() => record(30)} />
+          <Row title={recording ? 'Recording a Test Clip…' : 'Record a Test Clip'} tint disabled={!!recording} onPress={() => record()} />
         </Rows>
       </Group>
       <Group

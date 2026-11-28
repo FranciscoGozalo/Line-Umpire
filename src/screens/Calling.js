@@ -1,10 +1,15 @@
 /* Calling the lines: the ball finder runs on every frame, the umpire decides each bounce, and "Out" goes to the
    speaker. The picture dims to keep the phone cool, and the last call shows large enough to read from across the
-   court. If the phone is knocked, or turned, calls pause until you say the court still lines up. */
+   court. If the phone is knocked, or turned, calls pause until you say the court still lines up.
+
+   If in doubt, it's in: a ball measured out by less than the camera can tell at that spot is not called (it is
+   listed as too close to call). When calling stops, what it decided is kept beside the test clips. */
 import React, { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import Svg, { Circle, Line } from 'react-native-svg';
 import { battery, motion, say, setCalling, thermalState } from '../../modules/line-umpire-camera';
+import { again } from '../awake';
+import { doubtAt, lineCall } from '../core/calls';
 import { applyH, lineSegments } from '../core/geometry';
 import { searchArea, turnedBy } from '../core/guide';
 import { LiveUmpire } from '../core/umpire';
@@ -32,8 +37,12 @@ function Tool({ title, label, on, disabled, onPress, children }) {
   );
 }
 
-export default function Calling({ go, cal, status, settings, setDetecting, setRoi, framesListener, map, frame, record, recording, initial }) {
-  const [paused, setPaused] = useState(!!(initial && initial.paused));
+// What a call reads as: "Out", "In", or "Close" for a ball measured out by too little to call.
+const verdict = (c) => (c.close ? 'Close' : c.out ? 'Out' : 'In');
+
+export default function Calling({ go, cal, setCal, status, settings, setDetecting, setRoi, framesListener, map, frame, record, recording, initial, setWantPicture, saveNotes }) {
+  // a court remembered from before the app was closed is checked against the picture before it is trusted
+  const [paused, setPaused] = useState(!!(initial && initial.paused) || !!(cal && cal.remembered));
   const [muted, setMuted] = useState(false);
   const [seeing, setSeeing] = useState(!!(initial && initial.seeing));
   const [calls, setCalls] = useState((initial && initial.calls) || []);
@@ -48,6 +57,31 @@ export default function Calling({ go, cal, status, settings, setDetecting, setRo
   const warned = useRef({});
   const started = useRef(Date.now());
   const begun = useRef(false);
+  const notes = useRef({ events: [], started: new Date().toISOString() });
+  const about = useRef({});
+  about.current = { cal, status, settings };
+
+  // paused, the court's lines are checked against the picture: ask for the picture to be there
+  useEffect(() => {
+    setWantPicture(paused);
+    return () => setWantPicture(false);
+  }, [paused]);
+
+  // when calling stops (Stop, or the way back), keep what it decided
+  useEffect(() => () => {
+    const n = notes.current;
+    if (!n.events.length || !saveNotes) return;
+    const { cal: c, status: st, settings: se } = about.current;
+    saveNotes({
+      started: n.started,
+      ended: new Date().toISOString(),
+      camera: st ? { position: st.position, fps: st.fps, width: st.w, height: st.h, fovDegrees: st.fov } : null,
+      lines: se && se.lines,
+      calibration: c ? { H: c.H, K: c.K, height: c.height, offMiddle: c.x, fenceBehindBaseline: c.back, refined: c.refined, crossingsFound: c.found } : null,
+      // every bounce the umpire judged or let go: where (metres from the court's middle), by how much, and what was said
+      events: n.events,
+    });
+  }, []);
 
   useEffect(() => {
     if (!cal || !cal.ok || !status) {
@@ -62,10 +96,11 @@ export default function Calling({ go, cal, status, settings, setDetecting, setRo
     ref.current = motion();
     setRoi(searchArea(cal));
     setDetecting(!pausedRef.current);
-    setCalling(true).catch(() => {});
+    // dim only while it is really calling: paused, the picture has to be seen
+    setCalling(!pausedRef.current).catch(() => {}).then(again);
     if (!begun.current) {
       begun.current = true;
-      say('Line umpire on.').catch(() => {});
+      say(pausedRef.current ? 'Check the court still lines up.' : 'Line umpire on.').catch(() => {});
     }
     framesListener.current = (e) => {
       if (pausedRef.current || !ump.current) return;
@@ -76,10 +111,20 @@ export default function Calling({ go, cal, status, settings, setDetecting, setRo
         for (let i = 0; i < n; i++) cands.push({ u: row[2 + i * 3], v: row[3 + i * 3], d: row[4 + i * 3] });
         view.current.cands = cands;
         const ev = ump.current.frame(t, cands);
-        if (ev && ev.type === 'call') {
-          if (ev.out && !mutedRef.current) say('Out').catch(() => {});
-          setCalls((list) => [{ ...ev, at: Date.now() }, ...list].slice(0, 30));
+        if (!ev) continue;
+        const r3 = (v) => Math.round(v * 1000) / 1000;
+        const note = { t: r3(ev.t), bounce: r3(ev.tb), x: r3(ev.x), y: r3(ev.y), half: ev.half };
+        if (ev.type === 'call') {
+          const call = lineCall(ev, { doubt: doubtAt(cal, ev.x, ev.y) });
+          const close = !!(call && !call.said);
+          const said = !!(call && call.said) && !mutedRef.current;
+          if (said) say(call.words).catch(() => {});
+          setCalls((list) => [{ ...ev, close, at: Date.now() }, ...list].slice(0, 30));
+          notes.current.events.push({ ...note, out: ev.out, margin: r3(ev.margin), line: ev.line, called: close ? 'too close' : ev.out ? (said ? 'out' : 'out, muted') : 'in' });
+        } else {
+          notes.current.events.push({ ...note, notCalled: ev.why });
         }
+        if (notes.current.events.length > 4000) notes.current.events.shift();
       }
       view.current.track = ump.current.pts.slice(-40);
     };
@@ -106,9 +151,14 @@ export default function Calling({ go, cal, status, settings, setDetecting, setRo
       clearInterval(redraw);
       framesListener.current = null;
       setDetecting(false);
-      setCalling(false).catch(() => {});
+      setCalling(false).catch(() => {}).then(again);
     };
   }, [cal, status && status.fps]);
+
+  // the screen's brightness follows: dim while calling, as it was while paused
+  useEffect(() => {
+    if (begun.current) setCalling(!paused).catch(() => {}).then(again);
+  }, [paused]);
 
   function resume() {
     ref.current = motion();
@@ -116,6 +166,7 @@ export default function Calling({ go, cal, status, settings, setDetecting, setRo
     setPaused(false);
     setDetecting(true);
     say('Back on.').catch(() => {});
+    if (cal && cal.remembered) setCal({ ...cal, remembered: false });
   }
 
   function stop() {
@@ -137,7 +188,8 @@ export default function Calling({ go, cal, status, settings, setDetecting, setRo
     );
   }
 
-  const outs = calls.filter((c) => c.out).length;
+  const outs = calls.filter((c) => c.out && !c.close).length;
+  const remembered = !!(cal && cal.remembered);
   const last = calls[0];
   const showLast = last && Date.now() - last.at < 2500;
   const outline = ready && (paused || seeing) && map;
@@ -155,7 +207,7 @@ export default function Calling({ go, cal, status, settings, setDetecting, setRo
       <Tool title="View" label={seeing ? 'Hide What It Sees' : 'Show What It Sees'} on={seeing} onPress={() => setSeeing(!seeing)}>
         <EyeIcon color={seeing ? '#000' : '#fff'} />
       </Tool>
-      <Tool title="Clip" label={recording ? 'Recording a test clip' : 'Record a Test Clip'} disabled={!!recording} onPress={() => record(30)}>
+      <Tool title="Clip" label={recording ? 'Recording a test clip' : 'Record a Test Clip'} disabled={!!recording} onPress={() => record()}>
         <RecordDot />
       </Tool>
     </View>
@@ -168,8 +220,8 @@ export default function Calling({ go, cal, status, settings, setDetecting, setRo
         {shown.length === 0 ? <Tx style={T.foot}>No calls yet.</Tx> : null}
         {shown.map((c, i) => (
           <View key={`${c.at}-${i}`} style={s.item}>
-            <View style={[s.itemDot, { backgroundColor: c.out ? C.stop : C.go }]} />
-            <Tx style={[T.sub, T.num, c.out && { color: C.ink }]} numberOfLines={1}>{`${c.out ? 'Out' : 'In'} · ${cm(c.margin)} · ${c.line}`}</Tx>
+            <View style={[s.itemDot, { backgroundColor: c.close ? C.warn : c.out ? C.stop : C.go }]} />
+            <Tx style={[T.sub, T.num, c.out && !c.close && { color: C.ink }]} numberOfLines={1}>{`${verdict(c)} · ${cm(c.margin)} · ${c.line}`}</Tx>
           </View>
         ))}
       </View>
@@ -192,10 +244,12 @@ export default function Calling({ go, cal, status, settings, setDetecting, setRo
           {seeing && map && !paused ? view.current.cands.map((p, i) => { const P = map.toView(p.u, p.v); return <Circle key={`c${i}`} cx={P.x} cy={P.y} r={7} fill="none" stroke={C.ball} strokeWidth={2} />; }) : null}
         </Svg>
         {showLast && !paused ? (
-          <View style={[StyleSheet.absoluteFill, s.lastWrap]} pointerEvents="none" accessible accessibilityLiveRegion="assertive" accessibilityLabel={`${last.out ? 'Out' : 'In'} by ${cm(last.margin)}, ${last.line}, ${last.half} half`}>
-            <Tx style={[s.last, { fontSize: big, lineHeight: big * 1.05, color: last.out ? C.stop : C.go }]} maxFontSizeMultiplier={1}>{last.out ? 'OUT' : 'IN'}</Tx>
+          <View style={[StyleSheet.absoluteFill, s.lastWrap]} pointerEvents="none" accessible accessibilityLiveRegion="assertive" accessibilityLabel={last.close ? `Too close to call: ${cm(last.margin)} out, ${last.line}, ${last.half} half` : `${last.out ? 'Out' : 'In'} by ${cm(last.margin)}, ${last.line}, ${last.half} half`}>
+            {last.close ? null : <Tx style={[s.last, { fontSize: big, lineHeight: big * 1.05, color: last.out ? C.stop : C.go }]} maxFontSizeMultiplier={1}>{last.out ? 'OUT' : 'IN'}</Tx>}
             <View style={s.lastSub}>
-              <Tx style={[T.head, T.num]} numberOfLines={1}>{`${last.out ? 'Out' : 'In'} by ${cm(last.margin)} · ${last.line} · ${last.half} half`}</Tx>
+              <Tx style={[T.head, T.num, last.close && { color: C.warn }]} numberOfLines={1}>
+                {last.close ? `Too close to call · ${cm(last.margin)} out · ${last.line}` : `${last.out ? 'Out' : 'In'} by ${cm(last.margin)} · ${last.line} · ${last.half} half`}
+              </Tx>
             </View>
           </View>
         ) : null}
@@ -212,11 +266,13 @@ export default function Calling({ go, cal, status, settings, setDetecting, setRo
       {paused ? (
         <StepPanel
           frame={frame}
-          title="The phone moved"
+          title={remembered ? 'Check the court' : 'The phone moved'}
           tone="warn"
-          text={ready
-            ? 'Calls are paused. If the yellow lines still sit on the court’s lines, carry on. If not, mark the court again.'
-            : 'Calls are paused. Turn the phone back on its side, as it was when you marked the court.'}
+          text={!ready
+            ? 'Calls are paused. Turn the phone back on its side, as it was when you marked the court.'
+            : remembered
+              ? 'This is the court marked earlier. If the yellow lines sit on the court’s lines, carry on. If not, mark it again.'
+              : 'Calls are paused. If the yellow lines still sit on the court’s lines, carry on. If not, mark the court again.'}
         >
           <Button title="Still Lined Up" kind="primary" disabled={!ready} onPress={resume} />
           <Button title="Mark Again" onPress={() => go('mark')} />

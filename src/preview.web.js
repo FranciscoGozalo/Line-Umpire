@@ -6,7 +6,8 @@
    &speaker=JBL+Flip+6 (a Bluetooth speaker is connected) &roll=3 (degrees off level) &battery=22 &heat=serious
    &cal=1 (a court has been marked; checks and calling have one anyway) &cal=marks (marks only, no crossings found)
    &phase=result (Mark: what the phone found) &drag=0..3 (Mark: a circle being dragged) &marks=off (Mark: bad marks)
-   &calls=8 &last=out|in (Calling: the big call held on screen) &paused=1 &seeing=1
+   &calls=8 &last=out|in|close (Calling: the latest call held on screen) &paused=1 &seeing=1
+   &remembered=1 (the court is one remembered from an earlier opening)
    &mount=solid|wobbly|moved|testing (Checks) &clips=3 &recording=1 &note=Some+words
    &picture=landscape|portrait (which way the camera's picture is, whatever the window's shape) */
 import { calibrateFromCorners, cornerPoints, intrinsics, predictKeypoints, refineCalibration } from './core/geometry';
@@ -59,9 +60,9 @@ export function previewState() {
   const hold = q.get('last');
   const calls = [];
   for (let i = 0; i < n; i++) {
-    const out = i === 0 && hold ? hold === 'out' : i % 3 === 0;
+    const out = i === 0 && hold ? hold !== 'in' : i % 3 === 0;
     calls.push({
-      type: 'call', out, margin: [0.042, 0.31, 0.008, 0.12, 0.66, 0.027][i % 6], line: LINES[i % 2], half: i % 2 ? 'near' : 'far',
+      type: 'call', out, close: (i === 0 && hold === 'close') || i === 3, margin: [0.042, 0.31, 0.008, 0.021, 0.66, 0.027][i % 6], line: LINES[i % 2], half: i % 2 ? 'near' : 'far',
       at: i === 0 && hold ? Date.now() + 1e9 : Date.now() - 60000 - i * 9000,
     });
   }
@@ -73,16 +74,18 @@ export function previewState() {
     track.push({ u: p.u, v: p.v });
   }
   const clips = q.get('clips') != null
-    ? Array.from({ length: +q.get('clips') }, (_, i) => ({
-      name: `clip-2026-11-${28 - i}T1${7 - i}-0${4 + i}-11.mov`, size: (212 - i * 37) * 1e6,
-      file: { uri: 'file:///clip.mov' }, note: { exists: i !== 2, uri: 'file:///clip.json' },
-    }))
+    ? Array.from({ length: +q.get('clips') }, (_, i) => (i === 1
+      ? { name: 'calls-2026-11-28T16-41-07Z.json', size: 18400, calls: true, file: { uri: 'file:///calls.json' } }
+      : {
+        name: `clip-2026-11-${28 - i}T1${7 - i}-0${4 + i}-11.mov`, size: (212 - i * 37) * 1e6,
+        file: { uri: 'file:///clip.mov' }, note: { exists: i !== 2, uri: 'file:///clip.json' },
+      }))
     : null;
 
   return {
     screen,
     settings: { camera: q.get('camera') || 'front', lines: q.get('lines') || 'singles', voice: q.get('voice') !== '0' },
-    cal,
+    cal: cal && q.get('remembered') ? { ...cal, remembered: true } : cal,
     calls,
     paused: !!q.get('paused'),
     seeing: !!q.get('seeing'),
