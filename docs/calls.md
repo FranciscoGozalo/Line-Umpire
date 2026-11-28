@@ -1,0 +1,142 @@
+# Calls like a real umpire
+
+A plan for how Line Umpire should sound, written on 28 November 2026 after Francisco's "think about for later using
+multiple variations of the calls like a real umpire would. We will then leverage ElevenLabs." The rules are built and
+tested (`src/core/calls.js`, `src/core/score.js`); the recorded voices are not made yet.
+
+## How real umpires call
+
+- **A line umpire has very few words.** In a rally, a ball that lands out is "Out". A serve that misses its box is
+  "Fault". A ball that is in gets no call: silence means play on.
+- **The delivery changes, not the words.** A ball a metre long gets an unhurried "Out". A ball a few centimetres out
+  gets a sharp, loud call at once, because that is the call a player must hear to stop. Tournaments that call the
+  lines electronically play recorded voices this way: the closer the ball, the firmer the call.
+- **If in doubt, it's in.** Anyone calling a line gives a ball they can't be sure of to the hitter.
+- **Two voices on a court.** The line umpires shout the short calls. The chair umpire speaks calmly: the score after
+  every point, "Let", "Correction, the ball was good", "Time".
+- **The chair's phrases are fixed too.** The server's score first ("Fifteen–love", "Thirty–all"), "Deuce",
+  "Advantage Smith", "Game Smith. Smith leads three games to two.", and in a tie-break zero instead of love with the
+  leader named after the score ("Four–three, Jones").
+
+So "variations" for an umpire are not different sentences, as The Tennis Broker's alarms have. They are **how firmly a
+call is made** and **several recordings (takes) of each call**, so the same sound is never heard twice running.
+
+## What Line Umpire says
+
+### The line umpire's voice
+
+| Call | When | Said how |
+| --- | --- | --- |
+| Out | A rally ball lands out | Three levels, by how far out |
+| Fault | A serve misses its box (once serves are called) | Three levels |
+| Long · Wide | The other style: where a rally ball missed, in place of "Out" | Three levels |
+| (nothing) | The ball was in, or too close to call | |
+
+The three levels (`lineCall`):
+
+| Level | The ball was out by | Delivery | Takes |
+| --- | --- | --- | --- |
+| Tight | under 10 cm | Sharp and instant, the loudest, the vowel held a touch longer | 6 |
+| Firm | 10 to 35 cm | Loud, short and certain: the ordinary call | 6 |
+| Clear | over 35 cm | Unhurried and brief, at speaking volume | 4 |
+
+**If in doubt, it's in** (`doubtAt`): a ball measured out by less than the camera can tell at that spot isn't called.
+That is about 1.5 cm near the phone and about 5 cm at the far baseline on a well-found court, and three times as much
+when only your marks were used. In the simulator this halves the wrong "Out" calls (28 to 13 in 867 bounces) and lets
+about two close outs go for each one it saves. The screen still lists every close ball with what was measured.
+
+**Takes** (`Takes`): each call and level has its own shuffled round of takes. Every take is heard once before any
+comes back, and a new round never starts with the take just heard.
+
+### The chair umpire's voice
+
+Fixed lines (`CHAIR_LINES`), two takes each:
+
+| When | Words |
+| --- | --- |
+| Calling starts | Line Umpire ready. Play. |
+| Calling stops | Line Umpire off. |
+| The phone is knocked | Let. The phone has moved. Calls are paused. |
+| Calls carry on | Play. |
+| A call is overruled from the Watch | Correction. The ball was good. |
+| A point is replayed | Let. Replay the point. |
+| The ball bounced twice | Not up. |
+| After a first fault | Second service. |
+| After a second | Double fault. |
+| Heat, battery | The phone is getting hot. Shade it if you can. · Battery low. |
+
+The score (`announce` in `src/core/score.js`), for when the score is kept (`docs/scoring.md`):
+
+| After | Words |
+| --- | --- |
+| A point | Fifteen–love. · Thirty–all. · Deuce. · Advantage Morag. |
+| A game | Game Sam. Sam leads three games to two. · Game Morag. Two games all. · Game Sam. First game. |
+| Six games all | Game Morag. Six games all. Tie-break. |
+| A tie-break point | One–zero, Sam. · Three–all. Change ends. |
+| A set | Game and first set, Morag. Six games to four. Morag leads one set to love. Sam to serve. |
+| The match | Game, set and match, Morag. Six–four, three–six, ten–seven. |
+| The start | Morag to serve. Play. |
+
+"Change ends." is ours: a chair umpire calls "Time" after the break instead, but players without one need telling.
+
+## Why recordings, and where the time goes
+
+A call has to be heard while the ball is still on its way to the other player.
+
+| Step | Time |
+| --- | --- |
+| The bounce is decided (a few frames after it) | 0.05 to 0.1 s |
+| The iPhone voice starts speaking | 0.1 to 0.3 s |
+| A recording already loaded starts playing | about 0.02 s |
+| A Bluetooth speaker plays what it is sent | 0.1 to 0.25 s, whatever we do |
+
+ElevenLabs can't be asked at the moment of the bounce: it takes a second or more. So the line calls are **recorded
+once and kept in the app**, as The Tennis Broker's alarms are. They name nobody, so they are the same for everyone.
+
+## Making the clips (needs Francisco's yes: it uses ElevenLabs credits)
+
+- `node tools/call-texts.mjs` lists every clip, its words and its delivery, and what it would use. It makes nothing.
+  Today: 32 line clips ("Out" and "Fault") and 24 chair clips, about 700 characters once, about 2,100 with each
+  made three times to keep the best, plus the delivery direction sent with each (about 30 characters a clip).
+- A one-word shout doesn't always come out right, so each take is made a few times, measured (its length, how loud,
+  that it starts at once with no silence before the word) and then chosen by ear. Clips are trimmed to start on the
+  word and levelled so "tight" really is the loudest.
+- **Two voices to choose in ElevenLabs:** a line umpire (short, sharp, carries across a court) and a chair umpire
+  (calm and clear). The chair could be The Tennis Broker voice, which the account already has, so the two apps sound
+  like one family. The line umpire's would be a new voice made with Voice Design.
+- The account had about 1,200 credits left on 28 November 2026 and renews on 30 November, so nothing is made before
+  then.
+
+## Getting them into the app (needs the next build)
+
+The build on TestFlight can only speak with the iPhone voice. Playing recordings at once needs a small player in the
+app's native side: clips loaded when calling starts, each started within a few hundredths of a second, mixed over
+whatever else is playing. That is a new build. The clips themselves then travel with updates, so new takes or another
+voice never need a build.
+
+Until then: the iPhone voice says "Out", and from this version it stays silent on balls too close to call.
+
+## The score's words with names
+
+"Advantage Morag" needs Morag's name in the umpire's own voice. Two ways, to choose between when the score is built:
+
+1. **Sentences made ahead, two at a time.** After any point only two things can be said next (the point goes one way
+   or the other). The app asks ElevenLabs for both while the point is played, keeps every sentence it has ever made,
+   and falls back to the iPhone voice when there's no signal. Natural, whole sentences; about 30 characters each the
+   first time, nothing after.
+2. **Short clips joined at a pause.** Each player's name is made once in a handful of phrases ("Game Morag.",
+   "Advantage Morag.", "Morag leads", "Morag to serve."), and the rest ("five games to two.", "Fifteen–love.") is the
+   same for everyone and kept in the app. Works with no signal; the joins can be heard if the voice isn't steady.
+
+`node tools/call-texts.mjs --names Morag,Sam` lists every sentence a match between two players can produce (about
+540: 344 the same for everyone, 196 with a name).
+
+## For Francisco to decide
+
+1. "Out" only, as an umpire calls, or "Long" and "Wide" as a choice in the app?
+2. The chair's voice: The Tennis Broker's, or a new one? And a new line umpire's voice: a description to try in Voice
+   Design.
+3. The words in the two tables above.
+4. If in doubt, it's in: keep it as built, or a switch to call every ball?
+5. A soft sound for a close ball that was in (the umpire's "safe" signal, which nobody can see here)?
+6. Yes to the credits, once the plan renews.
