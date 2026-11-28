@@ -1,0 +1,61 @@
+# Line Judge
+
+An iPhone on the back fence watches the court and calls the lines out loud through a Bluetooth speaker. Not for the
+App Store: it goes to your iPhone through TestFlight.
+
+## Version 1
+
+- **Setup in four steps.** Speaker (it shows where the sound goes and lets you pick the speaker), Aim (a level, and a
+  band the far baseline should sit in), Mark the court (drag four circles onto the singles court's corners; the phone
+  then finds the line crossings near them to a fraction of a pixel), Checks (the phone's height and position, how
+  close its calls should be, a shake test for the mount, battery, heat).
+- **Calling.** Rally balls against the baselines and sidelines, singles or doubles. It says "Out" when it is out and
+  nothing when it is in. **Serves are not called yet.** The screen dims to keep the phone cool. If the phone gets
+  knocked, calls pause until you confirm the court still lines up.
+- **Test clips.** 30 seconds straight from the camera, at full frame rate, with a note of the court the phone found.
+  Share them (Test clips on the first screen): they are what the ball finder gets tuned on.
+- **The front camera by default**, on a MagSafe mount with the screen facing the court, at 120 frames a second. The back
+  camera (main or wide) can be chosen on the first screen.
+
+What version 1 does not have yet: the Apple Watch (start and stop are on the phone), serve calls, and a ball finder
+trained on your court. The ball finder is simple for now: a yellow spot that has just moved. Expect it to miss far
+balls and to be fooled by yellow things until it is tuned on your clips.
+
+## How it decides
+
+The same logic as the line-calling mock, tested here on simulated play (`npm test`).
+
+1. **The court.** Your four marks give a first guess. The phone then looks for up to 16 crossings of the painted lines
+   near where that guess puts them, and fits the court to those. With the crossings it was about 1.4 cm off on the
+   near half and about 5 cm on the far half in the simulator; with marks alone, 10 cm and 90 cm.
+2. **The ball.** Each frame, the spots that look like a ball are followed from frame to frame.
+3. **The bounce.** One smooth curve is fitted to the flight just before a moment and one just after; where two fit much
+   better than one, and the ball turns upward, it bounced. Near the phone it also checks the ball's size against how
+   big a ball on the ground there would look, so a racket hit a metre up is not taken for a bounce.
+4. **The call.** The bounce is placed on the court. The ball is in if its mark touches the line. A bounce is only
+   called if the ball crossed the net since the last one (so a second bounce, or a player bouncing the ball before
+   serving, is never called), and the first bounce after a pause is the serve's, which version 1 does not call.
+
+## Folders
+
+| Folder | What is in it |
+| --- | --- |
+| `src/core` | The logic, plain JavaScript: the court and the camera (`geometry.js`), the umpire (`umpire.js`), the setup guidance (`guide.js`) |
+| `src/screens` | The screens: Home, Speaker, Aim, Mark, Checks, Calling, Clips |
+| `modules/line-judge-camera` | The native side, in Swift: the camera at full frame rate, the ball finder, the line finder, test clips, the voice, the motion sensor |
+| `test` | The tests, with the simulator from the mock (`test/helpers/sim.cjs`) |
+| `tools/first-build.mjs` | The first build, in one command |
+
+## Building
+
+As for Court Booker: no Mac, builds by Expo in the cloud, to TestFlight.
+
+- **The first build**, once, from your PC: `node tools/first-build.mjs`. It signs in to Expo (the same account as Court
+  Booker), makes the app's project there, and starts the build. Apple's questions come in that window.
+- **A change in `src`**: `npm test`, then
+  `npx eas-cli update --channel production --environment production --platform ios --message "what changed" --non-interactive`.
+  The app picks it up when it next opens.
+- **A native change** (anything in `modules`, `app.json`, a package): raise `version` in `app.json`, then
+  `npx eas-cli build --platform ios --profile production --auto-submit`.
+- **Before a native build**, to see that the Swift compiles without spending one of Expo's builds:
+  Actions > iPhone simulator > Run workflow. It also photographs the first screen.

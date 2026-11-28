@@ -1,0 +1,65 @@
+# The app built for the iPhone simulator on one of GitHub's Macs (there is no Mac here): it shows that the native
+# side (the camera module in Swift) compiles, without spending one of Expo's builds, and photographs the first
+# screen. The simulator has no camera, so only the screens before the camera can be seen. Nothing is signed and
+# nothing reaches Apple. Start it by hand: Actions > iPhone simulator > Run workflow.
+name: iPhone simulator
+
+on:
+  workflow_dispatch:
+
+jobs:
+  simulator:
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: The newest Xcode this Mac has
+        run: |
+          NEWEST=$(ls -d /Applications/Xcode_*.app 2>/dev/null | grep -v -i beta | sort -V | tail -1)
+          if [ -n "$NEWEST" ]; then sudo xcode-select -s "$NEWEST"; fi
+          xcodebuild -version
+
+      - name: Install
+        run: npm ci
+
+      - name: Tests
+        run: npm test
+
+      - name: The native project
+        run: npx expo prebuild --platform ios --clean
+
+      - name: Build for the simulator
+        run: |
+          WORKSPACE=$(ls -d ios/*.xcworkspace | head -1)
+          SCHEME=$(basename "$WORKSPACE" .xcworkspace)
+          set -o pipefail
+          xcodebuild -workspace "$WORKSPACE" -scheme "$SCHEME" -configuration Release -sdk iphonesimulator \
+            -derivedDataPath build -destination 'generic/platform=iOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=YES ARCHS=arm64 COMPILER_INDEX_STORE_ENABLE=NO \
+            | (xcbeautify --quiet 2>/dev/null || tail -n 300)
+          ls -d build/Build/Products/Release-iphonesimulator/*.app
+
+      - name: Open it on a simulator and photograph the first screen
+        run: |
+          APP=$(ls -d build/Build/Products/Release-iphonesimulator/*.app | head -1)
+          DEVICE=$(xcrun simctl list devices available -j | node -e "const d=JSON.parse(require('fs').readFileSync(0)).devices;const all=Object.values(d).flat().filter(x=>/^iPhone/.test(x.name));console.log((all.find(x=>/Pro$/.test(x.name))||all[0]).udid)")
+          xcrun simctl boot "$DEVICE" || true
+          xcrun simctl bootstatus "$DEVICE" -b
+          xcrun simctl install "$DEVICE" "$APP"
+          xcrun simctl launch "$DEVICE" com.franciscogozalo.linejudge
+          sleep 15
+          mkdir -p sim-shots
+          xcrun simctl io "$DEVICE" screenshot sim-shots/home.png
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: sim-shots
+          path: sim-shots
+          if-no-files-found: warn

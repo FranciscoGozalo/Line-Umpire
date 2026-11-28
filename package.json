@@ -1,0 +1,27 @@
+{
+  "name": "line-judge",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Line Judge: an iPhone on the back fence calls the lines out loud through a Bluetooth speaker.",
+  "main": "index.js",
+  "scripts": {
+    "start": "expo start",
+    "export:ios": "expo export --platform ios",
+    "test": "node --test --test-timeout=120000 test/*.test.mjs"
+  },
+  "dependencies": {
+    "expo": "~58.0.26",
+    "expo-constants": "~58.0.16",
+    "expo-file-system": "~58.0.15",
+    "expo-haptics": "~58.0.8",
+    "expo-keep-awake": "~58.0.4",
+    "expo-screen-orientation": "~58.0.4",
+    "expo-sharing": "~58.0.24",
+    "expo-status-bar": "~58.0.5",
+    "expo-updates": "~58.0.22",
+    "react": "19.3.0",
+    "react-native": "0.88.1",
+    "react-native-safe-area-context": "~5.11.1",
+    "react-native-svg": "15.16.0"
+  }
+}
