@@ -1,4 +1,4 @@
-/* Line Judge: the screens, and the one camera they share.
+/* Line Umpire: the screens, and the one camera they share.
 
    Home → Speaker → Aim → Mark the court → Checks → Calling. The camera stays on from Aim to Calling, so moving
    between those steps never restarts it. */
@@ -8,7 +8,7 @@ import { StatusBar } from 'expo-status-bar';
 import * as ScreenOrientation from 'expo-screen-orientation';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { File } from 'expo-file-system';
-import { CameraView } from '../modules/line-judge-camera';
+import { CameraView } from '../modules/line-umpire-camera';
 import { C } from './ui/kit';
 import { makeMapping } from './ui/mapping';
 import Home from './screens/Home';
@@ -64,7 +64,7 @@ export default function App() {
       const st = statusRef.current || {};
       const c = calRef.current;
       const info = {
-        app: `Line Judge ${VERSION}`,
+        app: `Line Umpire ${VERSION}`,
         recordedAt: new Date().toISOString(),
         camera: st.position, fps: st.fps, width: st.w, height: st.h, fovDegrees: st.fov,
         calibration: c ? { H: c.H, K: c.K, height: c.height, offMiddle: c.x, fenceBehindBaseline: c.back, refined: c.refined, crossingsFound: c.found, marks: c.marks, which: c.which } : null,
@@ -102,7 +102,7 @@ export default function App() {
             roi={roi || []}
             onStatus={(e) => {
               const st = e.nativeEvent;
-              if (st.error) setNote(st.error === 'camera-denied' ? 'Camera access is off: Settings › Line Judge › Camera.' : 'No camera could be opened.');
+              if (st.error) setNote(st.error === 'camera-denied' ? 'Camera access is off: Settings › Line Umpire › Camera.' : 'No camera could be opened.');
               else if (st.w) setStatus(st);
             }}
             onFrames={(e) => { if (framesListener.current) framesListener.current(e.nativeEvent); }}

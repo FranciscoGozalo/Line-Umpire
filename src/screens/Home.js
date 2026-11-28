@@ -10,7 +10,7 @@ export default function Home({ go, settings, setSettings, cal }) {
     <ScrollView contentContainerStyle={[s.wrap, { paddingLeft: inset.left + 28, paddingRight: inset.right + 28 }]}>
       <View style={s.left}>
         <Text style={T.label}>Version 1 · TestFlight</Text>
-        <Text style={T.h1}>Line Judge</Text>
+        <Text style={T.h1}>Line Umpire</Text>
         <Text style={[T.dim, s.lede]}>
           Put the phone on the back fence, behind the middle of the baseline, and it calls the lines out loud through your
           speaker. It calls rally balls against the baselines and sidelines. Serves are not called yet.

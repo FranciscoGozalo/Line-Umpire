@@ -7,13 +7,13 @@ import UIKit
    the court, the line finder on that still, and test clips. Frames come at the camera's fastest rate for a full HD
    picture: 120 a second on the front camera, up to 240 on the back. The picture handed to the finders is upright
    and never mirrored; only the preview of the front camera is mirrored, like a selfie. */
-final class LineJudgeCameraView: ExpoView, AVCaptureVideoDataOutputSampleBufferDelegate {
+final class LineUmpireCameraView: ExpoView, AVCaptureVideoDataOutputSampleBufferDelegate {
   let onStatus = EventDispatcher()
   let onFrames = EventDispatcher()
 
   private let session = AVCaptureSession()
-  private let sessionQueue = DispatchQueue(label: "linejudge.session")
-  private let videoQueue = DispatchQueue(label: "linejudge.video", qos: .userInteractive)
+  private let sessionQueue = DispatchQueue(label: "lineumpire.session")
+  private let videoQueue = DispatchQueue(label: "lineumpire.video", qos: .userInteractive)
   private let output = AVCaptureVideoDataOutput()
   private let preview = AVCaptureVideoPreviewLayer()
   private let ciContext = CIContext()

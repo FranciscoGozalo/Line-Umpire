@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { audioRoute, say, RoutePicker } from '../../modules/line-judge-camera';
+import { audioRoute, say, RoutePicker } from '../../modules/line-umpire-camera';
 import { Button, C, Panel, T } from '../ui/kit';
 
 const SPEAKERS = ['BluetoothA2DPOutput', 'BluetoothLE', 'AirPlay', 'BluetoothHFP', 'CarAudio'];

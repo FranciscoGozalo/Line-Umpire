@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { audioRoute, battery, motion, say, thermalState } from '../../modules/line-judge-camera';
+import { audioRoute, battery, motion, say, thermalState } from '../../modules/line-umpire-camera';
 import { expectations, framing, turnedBy } from '../core/guide';
 import { Button, C, Panel, T } from '../ui/kit';
 

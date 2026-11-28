@@ -1,4 +1,4 @@
-# Line Judge
+# Line Umpire
 
 An iPhone on the back fence watches the court and calls the lines out loud through a Bluetooth speaker. Not for the
 App Store: it goes to your iPhone through TestFlight.
@@ -42,7 +42,7 @@ The same logic as the line-calling mock, tested here on simulated play (`npm tes
 | --- | --- |
 | `src/core` | The logic, plain JavaScript: the court and the camera (`geometry.js`), the umpire (`umpire.js`), the setup guidance (`guide.js`) |
 | `src/screens` | The screens: Home, Speaker, Aim, Mark, Checks, Calling, Clips |
-| `modules/line-judge-camera` | The native side, in Swift: the camera at full frame rate, the ball finder, the line finder, test clips, the voice, the motion sensor |
+| `modules/line-umpire-camera` | The native side, in Swift: the camera at full frame rate, the ball finder, the line finder, test clips, the voice, the motion sensor |
 | `test` | The tests, with the simulator from the mock (`test/helpers/sim.cjs`) |
 | `tools/first-build.mjs` | The first build, in one command |
 

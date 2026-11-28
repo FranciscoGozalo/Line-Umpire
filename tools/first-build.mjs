@@ -41,7 +41,7 @@ const readApp = () => JSON.parse(readFileSync(join(root, 'app.json'), 'utf8'));
 rule('1 of 3 Â· Expo');
 let who = run(['whoami'], { quiet: true });
 if (!who.ok) {
-  say('This PC is not signed in to Expo. Sign in with the Expo account you made for Court Booker (faogozalo86): Line Judge lives on the same one.');
+  say('This PC is not signed in to Expo. Sign in with the Expo account you made for Court Booker (faogozalo86): Line Umpire lives on the same one.');
   say('It opens your browser to sign in there. (To approve from your phone instead: stop with Ctrl+C and run  npx eas-cli login --device )\n');
   if (!run(['login']).ok) { say('\nSigning in to Expo did not finish. Run this again when ready.'); process.exit(1); }
   who = run(['whoami'], { quiet: true });
@@ -50,7 +50,7 @@ say(`Signed in to Expo as: ${who.out.trim().split('\n').filter(Boolean).join(' Â
 // The project lives on one account (app.json's owner): signed in as anyone without it, the build would be refused.
 const owner = readApp().expo.owner;
 if (owner && !who.out.split(/\s+/).includes(owner)) {
-  say(`\nThat account cannot build Line Judge: its project is on ${owner}. Run  npx eas-cli logout  and then this again,`);
+  say(`\nThat account cannot build Line Umpire: its project is on ${owner}. Run  npx eas-cli logout  and then this again,`);
   say(`signing in as ${owner}.`);
   process.exit(1);
 }
@@ -110,7 +110,7 @@ if (!built.ok) {
 }
 rule('Done');
 say('The build is on its way. Apple emails when it has processed it (the build takes about 15 minutes, Apple a few more).');
-say('If Line Judge is not in TestFlight on your iPhone by then, add yourself as a tester, once, as for Court Booker:');
-say('  App Store Connect > Apps > Line Judge Glasgow > TestFlight > Internal Testing > the group there');
+say('If Line Umpire is not in TestFlight on your iPhone by then, add yourself as a tester, once, as for Court Booker:');
+say('  App Store Connect > Apps > Line Umpire Glasgow > TestFlight > Internal Testing > the group there');
 say('  (or the + beside Internal Testing to make one) > Testers > + > tick yourself > Add.');
 say('Then install it from TestFlight, open it, and tap Set up.');

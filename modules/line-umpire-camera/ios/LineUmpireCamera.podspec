@@ -1,8 +1,8 @@
 Pod::Spec.new do |s|
-  s.name           = 'LineJudgeCamera'
+  s.name           = 'LineUmpireCamera'
   s.version        = '0.1.0'
-  s.summary        = 'Line Judge: the camera, the ball finder, the line finder and the voice'
-  s.description    = 'The native side of Line Judge: fast camera frames, ball and line finding, test clips and spoken calls.'
+  s.summary        = 'Line Umpire: the camera, the ball finder, the line finder and the voice'
+  s.description    = 'The native side of Line Umpire: fast camera frames, ball and line finding, test clips and spoken calls.'
   s.author         = ''
   s.homepage       = 'https://docs.expo.dev/modules/'
   s.platforms      = { :ios => '16.4' }

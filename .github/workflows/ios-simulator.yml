@@ -52,7 +52,7 @@ jobs:
           xcrun simctl boot "$DEVICE" || true
           xcrun simctl bootstatus "$DEVICE" -b
           xcrun simctl install "$DEVICE" "$APP"
-          xcrun simctl launch "$DEVICE" com.franciscogozalo.linejudge
+          xcrun simctl launch "$DEVICE" com.franciscogozalo.lineumpire
           sleep 15
           mkdir -p sim-shots
           xcrun simctl io "$DEVICE" screenshot sim-shots/home.png

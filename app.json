@@ -1,8 +1,8 @@
 {
   "expo": {
-    "name": "Line Judge",
-    "slug": "line-judge",
-    "scheme": "linejudge",
+    "name": "Line Umpire",
+    "slug": "line-umpire",
+    "scheme": "lineumpire",
     "version": "0.1.0",
     "runtimeVersion": {
       "policy": "appVersion"
@@ -13,13 +13,13 @@
     "ios": {
       "supportsTablet": false,
       "requireFullScreen": true,
-      "bundleIdentifier": "com.franciscogozalo.linejudge",
+      "bundleIdentifier": "com.franciscogozalo.lineumpire",
       "config": {
         "usesNonExemptEncryption": false
       },
       "infoPlist": {
-        "NSCameraUsageDescription": "Line Judge watches the court through the camera to see where the ball lands. Nothing is kept unless you record a test clip.",
-        "NSMotionUsageDescription": "Line Judge uses the motion sensor to help you level the phone and to notice if it gets knocked.",
+        "NSCameraUsageDescription": "Line Umpire watches the court through the camera to see where the ball lands. Nothing is kept unless you record a test clip.",
+        "NSMotionUsageDescription": "Line Umpire uses the motion sensor to help you level the phone and to notice if it gets knocked.",
         "NSPhotoLibraryAddUsageDescription": "Saves a test clip to your photos when you choose Save Video.",
         "UIFileSharingEnabled": true,
         "LSSupportsOpeningDocumentsInPlace": true

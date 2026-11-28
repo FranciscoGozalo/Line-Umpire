@@ -1,8 +1,8 @@
 {
-  "name": "line-judge",
+  "name": "line-umpire",
   "private": true,
   "version": "0.1.0",
-  "description": "Line Judge: an iPhone on the back fence calls the lines out loud through a Bluetooth speaker.",
+  "description": "Line Umpire: an iPhone on the back fence calls the lines out loud through a Bluetooth speaker.",
   "main": "index.js",
   "scripts": {
     "start": "expo start",

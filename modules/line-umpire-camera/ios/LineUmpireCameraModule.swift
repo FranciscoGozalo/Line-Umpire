@@ -2,10 +2,10 @@ import ExpoModulesCore
 import AVFoundation
 import UIKit
 
-// What JavaScript sees as `LineJudgeCamera`: the camera view, the voice, the motion sensor and the phone's state.
-public class LineJudgeCameraModule: Module {
+// What JavaScript sees as `LineUmpireCamera`: the camera view, the voice, the motion sensor and the phone's state.
+public class LineUmpireCameraModule: Module {
   public func definition() -> ModuleDefinition {
-    Name("LineJudgeCamera")
+    Name("LineUmpireCamera")
 
     OnCreate {
       Speaker.shared.prepare()
@@ -68,44 +68,44 @@ public class LineJudgeCameraModule: Module {
       Screen.shared.setCalling(on)
     }.runOnQueue(.main)
 
-    View(LineJudgeCameraView.self) {
+    View(LineUmpireCameraView.self) {
       Events("onStatus", "onFrames")
 
-      Prop("position") { (view: LineJudgeCameraView, value: String) in
+      Prop("position") { (view: LineUmpireCameraView, value: String) in
         view.setPosition(value)
       }
 
-      Prop("detecting") { (view: LineJudgeCameraView, value: Bool) in
+      Prop("detecting") { (view: LineUmpireCameraView, value: Bool) in
         view.setDetecting(value)
       }
 
-      Prop("roi") { (view: LineJudgeCameraView, value: [Double]) in
+      Prop("roi") { (view: LineUmpireCameraView, value: [Double]) in
         view.setRoi(value)
       }
 
-      AsyncFunction("takeStill") { (view: LineJudgeCameraView, promise: Promise) in
+      AsyncFunction("takeStill") { (view: LineUmpireCameraView, promise: Promise) in
         view.takeStill(promise)
       }
 
-      AsyncFunction("findCrossings") { (view: LineJudgeCameraView, points: [[Double]], promise: Promise) in
+      AsyncFunction("findCrossings") { (view: LineUmpireCameraView, points: [[Double]], promise: Promise) in
         view.findCrossings(points, promise)
       }
 
-      AsyncFunction("startClip") { (view: LineJudgeCameraView, seconds: Double, promise: Promise) in
+      AsyncFunction("startClip") { (view: LineUmpireCameraView, seconds: Double, promise: Promise) in
         view.startClip(seconds: seconds, promise: promise)
       }
 
-      AsyncFunction("stopClip") { (view: LineJudgeCameraView) in
+      AsyncFunction("stopClip") { (view: LineUmpireCameraView) in
         view.stopClip()
       }
     }
   }
 }
 
-// What JavaScript sees as `LineJudgeRoutePicker`: Apple's button for choosing where sound plays.
-public class LineJudgeRoutePickerModule: Module {
+// What JavaScript sees as `LineUmpireRoutePicker`: Apple's button for choosing where sound plays.
+public class LineUmpireRoutePickerModule: Module {
   public func definition() -> ModuleDefinition {
-    Name("LineJudgeRoutePicker")
+    Name("LineUmpireRoutePicker")
     View(RoutePickerView.self) {
       Events("onReady")
     }

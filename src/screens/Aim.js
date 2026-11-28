@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Svg, { Line, Rect } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { motion, say } from '../../modules/line-judge-camera';
+import { motion, say } from '../../modules/line-umpire-camera';
 import { levelFrom, levelAdvice } from '../core/guide';
 import { Button, C, Panel, T } from '../ui/kit';
 

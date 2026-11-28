@@ -5,7 +5,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Line } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { battery, motion, say, setCalling, thermalState } from '../../modules/line-judge-camera';
+import { battery, motion, say, setCalling, thermalState } from '../../modules/line-umpire-camera';
 import { applyH, lineSegments } from '../core/geometry';
 import { searchArea, turnedBy } from '../core/guide';
 import { LiveUmpire } from '../core/umpire';
@@ -37,7 +37,7 @@ export default function Calling({ go, cal, status, settings, setDetecting, setRo
     setRoi(searchArea(cal));
     setDetecting(true);
     setCalling(true).catch(() => {});
-    say('Line judge on.').catch(() => {});
+    say('Line umpire on.').catch(() => {});
     framesListener.current = (e) => {
       if (pausedRef.current || !ump.current) return;
       for (const row of e.frames) {
@@ -90,7 +90,7 @@ export default function Calling({ go, cal, status, settings, setDetecting, setRo
   }
 
   function stop() {
-    say('Line judge off.').catch(() => {});
+    say('Line umpire off.').catch(() => {});
     go('home');
   }
 
