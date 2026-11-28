@@ -1,0 +1,147 @@
+/* Photographs every screen at every shape, in a browser, with the stand-in camera.
+
+     node tools/preview.mjs [--out <folder>] [--no-export] [--only <screen or shape>] [--plain]
+
+   It exports the app for the web (npx expo export --platform web), serves dist/, and with Playwright's Chromium opens
+   each state (src/preview.web.js lists what the address can ask for) at each shape below, with the shape's real safe
+   areas set through the browser. Each picture is tinted where the system draws (the Dynamic Island's band, the Duo's
+   column, the Home indicator) unless --plain, so anything of ours under it shows. It writes one PNG a state, a
+   contact sheet a shape (sheet-<shape>.html) and index.html, and fails if the page logged a warning or an error. */
+import { createServer } from 'node:http';
+import { execSync } from 'node:child_process';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { extname, join, resolve } from 'node:path';
+
+const require = createRequire(import.meta.url);
+const root = resolve(new URL('..', import.meta.url).pathname);
+const args = process.argv.slice(2);
+const arg = (name) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : null; };
+const out = resolve(arg('--out') || join(root, 'preview-out'));
+const only = arg('--only');
+const plain = args.includes('--plain');
+
+// points, with the safe areas each really has
+export const SHAPES = [
+  { id: 'iphone-upright', name: 'iPhone, upright', w: 393, h: 852, top: 59, bottom: 34 },
+  { id: 'iphone-sideways', name: 'iPhone, on its side', w: 852, h: 393, left: 59, right: 59, bottom: 21 },
+  { id: 'duo-closed-upright', name: 'iPhone Duo closed, upright', w: 466, h: 678, right: 84, bottom: 34 },
+  { id: 'duo-closed-sideways', name: 'iPhone Duo closed, on its side', w: 678, h: 466, right: 84, bottom: 21 },
+  { id: 'duo-closed-sideways-left', name: 'iPhone Duo closed, on its other side', w: 678, h: 466, left: 84, bottom: 21 },
+  { id: 'duo-open-upright', name: 'iPhone Duo open, upright', w: 669, h: 951, top: 84, bottom: 34 },
+  { id: 'duo-open-sideways', name: 'iPhone Duo open, on its side', w: 951, h: 669, right: 84, bottom: 21 },
+];
+
+const JBL = 'speaker=JBL+Flip+6';
+export const STATES = [
+  ['home', 'screen=home'],
+  ['home-marked-back-wide', 'screen=home&cal=1&camera=backWide&lines=doubles&voice=0'],
+  ['speaker', 'screen=speaker'],
+  ['speaker-connected', `screen=speaker&${JBL}`],
+  ['aim', 'screen=aim&roll=3'],
+  ['aim-level-recording', 'screen=aim&roll=0.4&recording=1&camera=back'],
+  ['mark', 'screen=mark'],
+  ['mark-dragging', 'screen=mark&drag=0'],
+  ['mark-found', 'screen=mark&phase=result'],
+  ['mark-failed', 'screen=mark&phase=result&marks=off'],
+  ['checks', `screen=checks&${JBL}&mount=solid`],
+  ['checks-warnings', 'screen=checks&cal=marks&mount=moved&battery=22&heat=serious'],
+  ['calling', `screen=calling&calls=8&${JBL}`],
+  ['calling-out', 'screen=calling&calls=8&last=out'],
+  ['calling-in', 'screen=calling&calls=3&last=in'],
+  ['calling-close', 'screen=calling&calls=8&last=close'],
+  ['calling-remembered', 'screen=calling&remembered=1'],
+  ['calling-seeing', 'screen=calling&calls=2&seeing=1'],
+  ['calling-paused', 'screen=calling&calls=8&paused=1'],
+  ['clips', 'screen=clips&clips=4'],
+  ['clips-none', 'screen=clips&clips=0'],
+  ['note', 'screen=speaker&note=Test+clip+saved.+Find+it+under+Test+Clips+on+the+first+screen.'],
+  // an upright window whose camera picture is on its side all the same (should iOS not turn the screen)
+  ['aim-picture-sideways', 'screen=aim&roll=1.5&picture=landscape', 'upright'],
+];
+
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.png': 'image/png', '.ico': 'image/x-icon', '.css': 'text/css' };
+
+function serve(dir) {
+  const server = createServer((req, res) => {
+    const path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+    let file = join(dir, path);
+    if (!file.startsWith(dir) || !existsSync(file) || path.endsWith('/')) file = join(dir, 'index.html');
+    res.writeHead(200, { 'content-type': TYPES[extname(file)] || 'application/octet-stream' });
+    res.end(readFileSync(file));
+  });
+  return new Promise((done) => server.listen(0, '127.0.0.1', () => done(server)));
+}
+
+// tint where the system draws, so our own things under it are plain to see
+function tint({ top = 0, left = 0, bottom = 0, right = 0 }) {
+  const bands = [];
+  const css = 'position:fixed;pointer-events:none;z-index:99999;background:repeating-linear-gradient(45deg,rgba(255,60,160,.20) 0 6px,rgba(255,60,160,.07) 6px 12px);';
+  if (top) bands.push(`${css}top:0;left:0;right:0;height:${top}px`);
+  if (bottom) bands.push(`${css}bottom:0;left:0;right:0;height:${bottom}px`);
+  if (left) bands.push(`${css}top:0;bottom:0;left:0;width:${left}px`);
+  if (right) bands.push(`${css}top:0;bottom:0;right:0;width:${right}px`);
+  for (const b of bands) { const d = document.createElement('div'); d.style.cssText = b; document.body.appendChild(d); }
+}
+
+async function main() {
+  if (!args.includes('--no-export')) execSync('npx expo export --platform web', { cwd: root, stdio: 'inherit' });
+  mkdirSync(out, { recursive: true });
+  const server = await serve(join(root, 'dist'));
+  const base = `http://127.0.0.1:${server.address().port}/`;
+  const { chromium } = require('playwright');
+  const browser = await chromium.launch();
+  const problems = [];
+  const made = [];
+
+  for (const shape of SHAPES) {
+    if (only && !shape.id.includes(only) && !STATES.some(([id]) => id.includes(only))) continue;
+    const upright = shape.h > shape.w;
+    const context = await browser.newContext({ viewport: { width: shape.w, height: shape.h }, deviceScaleFactor: 1, reducedMotion: 'reduce' });
+    const shots = [];
+    for (const [id, query, when] of STATES) {
+      if (when === 'upright' && !upright) continue;
+      if (only && !shape.id.includes(only) && !id.includes(only)) continue;
+      const page = await context.newPage();
+      page.on('console', (m) => { if (['warning', 'error'].includes(m.type())) problems.push(`${shape.id} ${id}: ${m.text()}`); });
+      page.on('pageerror', (e) => problems.push(`${shape.id} ${id}: ${e.message}`));
+      const insets = { top: shape.top || 0, left: shape.left || 0, bottom: shape.bottom || 0, right: shape.right || 0 };
+      await (await context.newCDPSession(page)).send('Emulation.setSafeAreaInsetsOverride', { insets });
+      await page.goto(`${base}?${query}`);
+      await page.waitForTimeout(id.startsWith('mark') ? 900 : 600);
+      if (!plain) await page.evaluate(tint, insets);
+      const file = `${shape.id}--${id}.png`;
+      await page.screenshot({ path: join(out, file) });
+      await page.close();
+      shots.push({ id, file });
+    }
+    await context.close();
+    const cells = shots.map((s) => `<figure><img src="${s.file}" width="${shape.w}" height="${shape.h}"><figcaption>${s.id}</figcaption></figure>`).join('\n');
+    const html = `<!doctype html><meta charset="utf-8"><title>${shape.name}</title>
+<style>body{background:#2a2a2e;color:#eee;font:14px system-ui;margin:24px}h1{font-size:20px}main{display:flex;flex-wrap:wrap;gap:24px}figure{margin:0}img{display:block;border-radius:6px;box-shadow:0 0 0 1px #555}figcaption{margin-top:6px;color:#bbb}</style>
+<h1>${shape.name} · ${shape.w} × ${shape.h}</h1><p>Striped pink: where the system draws (nothing of ours belongs there).</p><main>
+${cells}
+</main>`;
+    writeFileSync(join(out, `sheet-${shape.id}.html`), html);
+    made.push(shape);
+    console.log(`${shape.id}: ${shots.length} pictures`);
+  }
+
+  if (!only) {
+    writeFileSync(join(out, 'index.html'), `<!doctype html><meta charset="utf-8"><title>Line Umpire: every screen at every shape</title>
+<style>body{background:#2a2a2e;color:#eee;font:16px system-ui;margin:24px}a{color:#7fd6ff}</style>
+<h1>Line Umpire: every screen at every shape</h1><ul>
+${made.map((s) => `<li><a href="sheet-${s.id}.html">${s.name}</a> · ${s.w} × ${s.h}</li>`).join('\n')}
+</ul>`);
+  }
+  await browser.close();
+  server.close();
+  if (problems.length) {
+    console.error(`\nThe page logged ${problems.length} warnings or errors:`);
+    for (const p of [...new Set(problems)].slice(0, 40)) console.error(`  ${p}`);
+    process.exit(1);
+  }
+  console.log(`Pictures and contact sheets are in ${out}`);
+}
+
+main().catch((e) => { console.error(e); process.exit(1); });

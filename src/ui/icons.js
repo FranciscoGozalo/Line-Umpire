@@ -1,0 +1,94 @@
+/* The pictures the app draws itself (react-native-svg), each on a 24-point grid unless it says otherwise. They are
+   decoration: the button or row they sit in carries the name VoiceOver reads. */
+import React from 'react';
+import Svg, { Circle, G, Path, Rect } from 'react-native-svg';
+
+const hidden = { accessibilityElementsHidden: true, importantForAccessibility: 'no-hide-descendants' };
+const line = (color, w = 2) => ({ stroke: color, strokeWidth: w, fill: 'none', strokeLinecap: 'round', strokeLinejoin: 'round' });
+
+function Icon({ size = 22, children, box = 24 }) {
+  return <Svg width={size} height={size} viewBox={`0 0 ${box} ${box}`} {...hidden}>{children}</Svg>;
+}
+
+export function Chevron({ size = 22, color = '#fff', dir = 'left' }) {
+  return <Icon size={size}><Path d={dir === 'left' ? 'M14.5 5 7.5 12l7 7' : 'M9.5 5l7 7-7 7'} {...line(color, 2.4)} /></Icon>;
+}
+
+export function Disclosure({ color = '#737B76' }) {
+  return <Icon size={16}><Path d="M9 5l7 7-7 7" {...line(color, 2.6)} /></Icon>;
+}
+
+export function RecordDot({ size = 22, color = '#FF453A', ring = '#fff' }) {
+  return (
+    <Icon size={size}>
+      <Circle cx={12} cy={12} r={9.5} stroke={ring} strokeWidth={1.8} fill="none" />
+      <Circle cx={12} cy={12} r={6} fill={color} />
+    </Icon>
+  );
+}
+
+export function SpeakerIcon({ size = 22, color = '#fff', muted }) {
+  return (
+    <Icon size={size}>
+      <Path d="M3.5 9.5h3.2l4.8-4v13l-4.8-4H3.5z" fill={color} />
+      {muted
+        ? <Path d="M15.5 9.5l5 5m0-5l-5 5" {...line(color, 2)} />
+        : <Path d="M14.8 9a4.2 4.2 0 0 1 0 6M17.4 6.4a8 8 0 0 1 0 11.2" {...line(color, 1.9)} />}
+    </Icon>
+  );
+}
+
+export function EyeIcon({ size = 22, color = '#fff', off }) {
+  return (
+    <Icon size={size}>
+      <Path d="M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12z" {...line(color, 1.9)} />
+      <Circle cx={12} cy={12} r={3} fill={color} />
+      {off ? <Path d="M4.5 4.5l15 15" {...line(color, 2)} /> : null}
+    </Icon>
+  );
+}
+
+export function ShareIcon({ size = 20, color = '#fff' }) {
+  return (
+    <Icon size={size}>
+      <Path d="M12 14.5V3.5m0 0L8 7.5m4-4l4 4" {...line(color, 2)} />
+      <Path d="M7.5 10.5H6a1.5 1.5 0 0 0-1.5 1.5v7A1.5 1.5 0 0 0 6 20.5h12a1.5 1.5 0 0 0 1.5-1.5v-7a1.5 1.5 0 0 0-1.5-1.5h-1.5" {...line(color, 2)} />
+    </Icon>
+  );
+}
+
+export function TrashIcon({ size = 20, color = '#FF453A' }) {
+  return (
+    <Icon size={size}>
+      <Path d="M4.5 6.5h15M9.5 6.5V4.5h5v2M6.5 6.5l.8 12a1.5 1.5 0 0 0 1.5 1.4h6.4a1.5 1.5 0 0 0 1.5-1.4l.8-12M10 10.5v5.5m4-5.5v5.5" {...line(color, 1.9)} />
+    </Icon>
+  );
+}
+
+// Apple's own picture for choosing a speaker is drawn by iOS; this one stands beside a speaker's name.
+export function SpeakerBox({ size = 28, color = '#fff' }) {
+  return (
+    <Icon size={size}>
+      <Rect x={6} y={2.5} width={12} height={19} rx={3} {...line(color, 1.8)} />
+      <Circle cx={12} cy={14.5} r={3.2} {...line(color, 1.8)} />
+      <Circle cx={12} cy={7} r={1.2} fill={color} />
+    </Icon>
+  );
+}
+
+/* A phone, upright and faint, and the same phone on its side, with the arrow between them. turn (0 to 1) is how far
+   round the bright phone has come: the guidance screen moves it, or draws it at 1 with Reduce Motion. */
+export function PhoneTurn({ size = 132, color = '#fff', accent = '#30D158', turn = 1 }) {
+  const angle = -90 * turn;
+  return (
+    <Svg width={size} height={size} viewBox="0 0 132 132" {...hidden}>
+      <Rect x={47} y={30} width={38} height={72} rx={8} stroke={color} strokeOpacity={0.28} strokeWidth={2.5} fill="none" strokeDasharray="5 5" />
+      <G transform={`rotate(${angle} 66 66)`}>
+        <Rect x={47} y={30} width={38} height={72} rx={8} stroke={color} strokeWidth={3} fill="#171C19" />
+        <Rect x={59} y={35} width={14} height={4.5} rx={2.25} fill={color} />
+      </G>
+      <Path d="M43.2 17.1A54 54 0 0 0 15.3 47.5" {...line(accent, 3.5)} />
+      <Path d="M24.3 41.2 15.3 47.5 12.5 36.9" {...line(accent, 3.5)} />
+    </Svg>
+  );
+}

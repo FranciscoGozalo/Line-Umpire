@@ -1,11 +1,18 @@
 # The app built for the iPhone simulator on one of GitHub's Macs (there is no Mac here): it shows that the native
-# side (the camera module in Swift) compiles, without spending one of Expo's builds, and photographs the first
-# screen. The simulator has no camera, so only the screens before the camera can be seen. Nothing is signed and
-# nothing reaches Apple. Start it by hand: Actions > iPhone simulator > Run workflow.
+# side (the camera module in Swift) compiles, without spending one of Expo's builds, and photographs each screen
+# on real iOS, opened by its address (src/App.js, useShownByAddress), held each way up, and closed and opened again.
+# The simulator has no camera or motion sensor, so the camera steps show without a picture. Nothing is signed and
+# nothing reaches Apple. Start it by hand: Actions > iPhone simulator > Run workflow. With orientation 'landscape'
+# the app is built as 0.1.0 (1) was, which shows what an update does on that build.
 name: iPhone simulator
 
 on:
   workflow_dispatch:
+    inputs:
+      orientation:
+        description: "app.json's orientation for this run: 'landscape' builds it as 0.1.0 (1) was built, to try an update on it"
+        required: false
+        default: ""
 
 jobs:
   simulator:
@@ -31,6 +38,11 @@ jobs:
       - name: Tests
         run: npm test
 
+      - name: Which way up the build allows
+        if: ${{ inputs.orientation != '' }}
+        run: |
+          node -e "const fs=require('fs');const j=JSON.parse(fs.readFileSync('app.json'));j.expo.orientation=process.argv[1];fs.writeFileSync('app.json',JSON.stringify(j,null,2));console.log('orientation:',j.expo.orientation)" "${{ inputs.orientation }}"
+
       - name: The native project
         run: npx expo prebuild --platform ios --clean
 
@@ -45,17 +57,35 @@ jobs:
             | (xcbeautify --quiet 2>/dev/null || tail -n 300)
           ls -d build/Build/Products/Release-iphonesimulator/*.app
 
-      - name: Open it on a simulator and photograph the first screen
+      - name: Open it on a simulator and photograph each screen
         run: |
           APP=$(ls -d build/Build/Products/Release-iphonesimulator/*.app | head -1)
           DEVICE=$(xcrun simctl list devices available -j | node -e "const d=JSON.parse(require('fs').readFileSync(0)).devices;const all=Object.values(d).flat().filter(x=>/^iPhone/.test(x.name));console.log((all.find(x=>/Pro$/.test(x.name))||all[0]).udid)")
           xcrun simctl boot "$DEVICE" || true
           xcrun simctl bootstatus "$DEVICE" -b
           xcrun simctl install "$DEVICE" "$APP"
-          xcrun simctl launch "$DEVICE" com.franciscogozalo.lineumpire
-          sleep 15
+          /usr/libexec/PlistBuddy -c "Print :UISupportedInterfaceOrientations" "$APP/Info.plist" || true
           mkdir -p sim-shots
-          xcrun simctl io "$DEVICE" screenshot sim-shots/home.png
+          shot() { sleep "${2:-4}"; xcrun simctl io "$DEVICE" screenshot "sim-shots/$1.png"; }
+          show() { xcrun simctl openurl "$DEVICE" "lineumpire://show?$1"; shot "$2" "${3:-4}"; }
+          xcrun simctl launch "$DEVICE" com.franciscogozalo.lineumpire
+          shot 01-home 15
+          # each screen is opened by its address (src/App.js, useShownByAddress): nothing can be tapped from here
+          show "screen=speaker" 02-speaker
+          show "screen=clips&notes=1" 03-clips-with-calls
+          show "screen=home&camera=back" 04-home-back-camera
+          show "screen=aim" 05-aim-upright
+          show "screen=aim&lock=right" 06-aim-on-its-side 6
+          show "screen=mark" 07-mark
+          show "screen=checks" 08-checks
+          show "screen=calling" 09-calling
+          show "screen=home&lock=left" 10-home-other-side 6
+          show "screen=clips&lock=up" 11-clips-upright-again 6
+          # closed and opened again: the camera chosen above should still be chosen
+          xcrun simctl terminate "$DEVICE" com.franciscogozalo.lineumpire
+          xcrun simctl launch "$DEVICE" com.franciscogozalo.lineumpire
+          shot 12-home-opened-again 12
+          xcrun simctl spawn "$DEVICE" log show --last 3m --predicate 'process == "LineUmpire"' --style compact 2>/dev/null | grep -i -E "error|exception|fatal|unhandled" | tail -40 > sim-shots/log.txt || true
 
       - uses: actions/upload-artifact@v4
         if: always()

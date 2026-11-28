@@ -12,8 +12,17 @@ export const CameraView = requireNativeView('LineUmpireCamera');
 // Apple's button for choosing where sound plays (the Bluetooth speaker).
 export const RoutePicker = requireNativeView('LineUmpireRoutePicker');
 
+// What this build's native side can do beyond the first build's (none there): 'sayOptions', 'clips', 'finder',
+// 'clipMegabits'. JavaScript arrives in updates, so it asks before using any of them.
+export const FEATURES = Native.features || [];
+export const can = (feature) => FEATURES.includes(feature);
+
 export const audioRoute = () => Native.audioRoute();
-export const say = (text) => Native.say(text);
+// options (rate, pitch, volume) only reach a build that takes them
+export const say = (text, options) => (options && can('sayOptions') ? Native.say(text, options) : Native.say(text));
+// Recorded calls (docs/calls.md): loadClips({name: file}) answers the names loaded; playClip answers whether it played.
+export const loadClips = (clips) => (can('clips') ? Native.loadClips(clips) : Promise.resolve([]));
+export const playClip = (name, volume = 1) => (can('clips') ? Native.playClip(name, volume) : Promise.resolve(false));
 export const cameraAccess = () => Native.cameraAccess();
 export const requestCameraAccess = () => Native.requestCameraAccess();
 export const motion = () => Native.motion();

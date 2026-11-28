@@ -1,16 +1,26 @@
 /* Line Umpire: the screens, and the one camera they share.
 
    Home → Speaker → Aim → Mark the court → Checks → Calling. The camera stays on from Aim to Calling, so moving
-   between those steps never restarts it. */
+   between those steps never restarts it.
+
+   The app opens the way the phone is held and turns with it. Home, Speaker and Test Clips work either way up. The
+   camera steps need the phone on its side (the court's width only fits a picture that is wider than it is tall), so
+   upright they show how to turn it, and a court marked sideways is never drawn over a picture that is the other way
+   round. */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { StyleSheet, View, Text } from 'react-native';
+import { AccessibilityInfo, Image, Linking, Platform, StyleSheet, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import * as ScreenOrientation from 'expo-screen-orientation';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { File } from 'expo-file-system';
-import { CameraView } from '../modules/line-umpire-camera';
-import { C } from './ui/kit';
+import { CameraView, motion, say } from '../modules/line-umpire-camera';
+import { C, T, Tx } from './ui/kit';
+import { boxStyle, stageFor, useShape } from './ui/layout';
 import { makeMapping } from './ui/mapping';
+import { previewState } from './preview';
+import { saveCourt, savedCourt, savedSettings, saveSettings } from './store';
+import { clipsDirectory } from './clips';
+import { stayAwake } from './awake';
 import Home from './screens/Home';
 import Speaker from './screens/Speaker';
 import Aim from './screens/Aim';
@@ -18,20 +28,167 @@ import Mark from './screens/Mark';
 import Checks from './screens/Checks';
 import Calling from './screens/Calling';
 import Clips from './screens/Clips';
+import Turn from './screens/Turn';
 
 const CAMERA_SCREENS = ['aim', 'mark', 'checks', 'calling'];
+// where the way back leads from each camera step, for the screen that asks you to turn the phone
+const BACK_FROM = { aim: 'speaker', mark: 'aim', checks: 'mark', calling: 'home' };
 export const VERSION = '0.1.0';
 
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/* Open the way the phone is held. The build starts on its side whatever happens (its settings allow nothing else
+   until the next build), so: read which way up the phone really is, hold the screen to that for a moment, then let
+   it turn freely. Nothing is drawn until the first of those has been asked for, so the app never shows sideways first. */
+function useOpensAsHeld() {
+  const [ready, setReady] = useState(Platform.OS === 'web');
+  useEffect(() => {
+    if (Platform.OS === 'web') return undefined;
+    let live = true;
+    const Lock = ScreenOrientation.OrientationLock;
+    (async () => {
+      let g = null;
+      for (let i = 0; i < 12 && live; i++) {
+        try { g = motion(); } catch (e) { g = null; }
+        if (g && g.gx != null) break;
+        await wait(50);
+      }
+      const known = g && g.gx != null;
+      const len = known ? Math.hypot(g.gx, g.gy, g.gz) : 0;
+      // on its side only when gravity clearly runs along the phone's width; flat on a table counts as upright
+      const sideways = known && Math.abs(g.gx) > Math.abs(g.gy) && Math.abs(g.gx) > 0.35 * len;
+      try { await ScreenOrientation.lockAsync(sideways ? Lock.LANDSCAPE : Lock.PORTRAIT_UP); } catch (e) { /* stays as it is */ }
+      if (live) setReady(true);
+      await wait(700);
+      // DEFAULT: every way up but upside down
+      try { await ScreenOrientation.lockAsync(Lock.DEFAULT); } catch (e) { /* stays as it is */ }
+    })();
+    return () => { live = false; };
+  }, []);
+  return ready;
+}
+
+/* On the camera steps the screen follows the phone itself, not the iPhone's rotation lock: once the phone is on its
+   side (gravity runs along its width) the screen is held that way round, so the words read level even with Portrait
+   Orientation Lock on; upright again, it is free to turn back. Everywhere else it simply turns with the phone. */
+function useFollowsPhone(ready, cameraOn) {
+  const held = useRef(false);
+  useEffect(() => {
+    if (Platform.OS === 'web' || !ready) return undefined;
+    const Lock = ScreenOrientation.OrientationLock;
+    const lock = (l) => ScreenOrientation.lockAsync(l).catch(() => {});
+    // leaving the camera steps frees the screen again (at opening, useOpensAsHeld has already seen to it)
+    if (!cameraOn) { if (held.current) lock(Lock.DEFAULT); held.current = false; return undefined; }
+    held.current = true;
+    let way = null;
+    const look = () => {
+      let g = null;
+      try { g = motion(); } catch (e) { g = null; }
+      if (!g || g.gx == null) return;
+      const len = Math.hypot(g.gx, g.gy, g.gz) || 1;
+      const ax = Math.abs(g.gx);
+      const ay = Math.abs(g.gy);
+      let want = way;
+      // clearly on its side, or clearly upright; in between (or flat on a table) it stays as it was
+      if (ax > 0.5 * len && ax > 1.6 * ay) want = g.gx < 0 ? 'right' : 'left';
+      else if (ay > 0.5 * len && ay > 1.6 * ax) want = 'up';
+      if (want === way) return;
+      way = want;
+      // gravity towards the phone's left edge is the screen's "landscape right", and the other way round
+      lock(want === 'right' ? Lock.LANDSCAPE_RIGHT : want === 'left' ? Lock.LANDSCAPE_LEFT : Lock.DEFAULT);
+    };
+    look();
+    const id = setInterval(look, 300);
+    return () => clearInterval(id);
+  }, [ready, cameraOn]);
+}
+
+/* A picture under the camera's own. The first build's live picture may not draw on every iPhone (his Duo's Aim
+   screenshot showed none), so while a step needs the picture, a still is taken every second and a half and shown
+   exactly where the live picture goes. Where the live picture works it covers this; where it doesn't, this is what
+   you aim by. A build that reports its live picture is on screen (status.previewing) doesn't need it. */
+function StillUnder({ cam, box, mirrored, on }) {
+  const [uri, setUri] = useState(null);
+  const last = useRef(null);
+  useEffect(() => {
+    if (!on) return undefined;
+    let live = true;
+    const forget = (u) => { if (u && Platform.OS !== 'web') { try { new File(u).delete(); } catch (e) { /* already gone */ } } };
+    const take = async () => {
+      try {
+        const st = await cam.current.takeStill();
+        if (!live) { forget(st.uri); return; }
+        const old = last.current;
+        last.current = st.uri;
+        setUri(st.uri);
+        // the picture before stays on screen until the new one has loaded
+        setTimeout(() => forget(old), 1000);
+      } catch (e) {
+        // a newer still was asked for, or the camera isn't ready: the next one will do
+      }
+    };
+    const first = setTimeout(take, 400);
+    const id = setInterval(take, 1500);
+    return () => {
+      live = false;
+      clearTimeout(first);
+      clearInterval(id);
+      forget(last.current);
+      last.current = null;
+    };
+  }, [on, cam]);
+  if (!on || !uri) return null;
+  return <Image source={{ uri }} style={[boxStyle(box), mirrored && { transform: [{ scaleX: -1 }] }]} resizeMode="stretch" fadeDuration={0} accessible={false} />;
+}
+
+/* For checking the app on a simulator, where nothing can be tapped from a script: an address opens a screen.
+     lineumpire://show?screen=clips            any of home, speaker, aim, mark, checks, calling, clips
+     &lock=up|left|right|free                  hold the screen that way round (the simulator can't be turned)
+     &camera=front|back|backWide               choose a camera, as the first screen does (and remember it)
+     &notes=1                                  keep a session's calls, as calling does when it stops
+   The simulator run (.github/workflows/ios-simulator.yml) uses it to photograph each screen on real iOS. */
+function useShownByAddress(act) {
+  const latest = useRef(act);
+  latest.current = act;
+  useEffect(() => {
+    if (Platform.OS === 'web') return undefined;
+    const open = (url) => {
+      if (!url || !/^lineumpire:\/\/show/.test(url)) return;
+      const q = {};
+      for (const pair of (url.split('?')[1] || '').split('&')) {
+        const [k, v] = pair.split('=');
+        if (k) q[k] = decodeURIComponent(v || '');
+      }
+      latest.current(q);
+    };
+    Linking.getInitialURL().then(open).catch(() => {});
+    const sub = Linking.addEventListener('url', (e) => open(e.url));
+    return () => sub.remove();
+  }, []);
+}
+
 export default function App() {
-  const [screen, setScreen] = useState('home');
-  const [settings, setSettings] = useState({ camera: 'front', lines: 'singles', voice: true });
+  return (
+    <SafeAreaProvider>
+      <Shell />
+    </SafeAreaProvider>
+  );
+}
+
+function Shell() {
+  const preview = useMemo(previewState, []);
+  const ready = useOpensAsHeld();
+  const shape = useShape();
+  const [screen, setScreen] = useState((preview && preview.screen) || 'home');
+  const [settings, setSettings] = useState(() => (preview && preview.settings) || { camera: 'front', lines: 'singles', voice: true, clipSeconds: 30, ...(savedSettings() || {}) });
   const [status, setStatus] = useState(null);
-  const [cal, setCal] = useState(null);
-  const [layout, setLayout] = useState({ w: 0, h: 0 });
+  const [cal, setCal] = useState(() => (preview ? preview.cal || null : savedCourt(settings.camera)));
+  const [wantPicture, setWantPicture] = useState(false);
+  const collecting = useRef(null);
   const [detecting, setDetecting] = useState(false);
   const [roi, setRoi] = useState(null);
-  const [recording, setRecording] = useState(null);
-  const [note, setNote] = useState(null);
+  const [recording, setRecording] = useState((preview && preview.recording) || null);
+  const [note, setNote] = useState((preview && preview.note) || null);
   const camRef = useRef(null);
   const framesListener = useRef(null);
   const calRef = useRef(null);
@@ -40,74 +197,154 @@ export default function App() {
   statusRef.current = status;
 
   useEffect(() => {
-    ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.LANDSCAPE).catch(() => {});
-  }, []);
-
-  useEffect(() => {
     if (!note) return undefined;
+    AccessibilityInfo.announceForAccessibility(note);
+    if (preview && preview.note) return undefined;
     const id = setTimeout(() => setNote(null), 4000);
     return () => clearTimeout(id);
-  }, [note]);
+  }, [note, preview]);
 
   const cameraOn = CAMERA_SCREENS.includes(screen);
+  useEffect(() => { if (!cameraOn) setStatus(null); }, [cameraOn]);
+  useFollowsPhone(ready, cameraOn);
+  useEffect(() => { stayAwake(cameraOn); }, [cameraOn]);
+
+  // A court belongs to the camera it was marked with. Both are remembered for the next opening.
+  const changeSettings = (next) => {
+    if (next.camera !== settings.camera) { setCal(null); if (!preview) saveCourt(null); }
+    setSettings(next);
+    if (!preview) saveSettings(next);
+  };
+  const keepCal = (next) => {
+    setCal(next);
+    if (!preview) saveCourt(next, settings.camera);
+  };
+
   const sw = status && status.w;
   const sh = status && status.h;
   const mirrored = !!(status && status.mirrored);
-  const map = useMemo(() => (sw && layout.w ? makeMapping(layout.w, layout.h, sw, sh, mirrored) : null), [layout.w, layout.h, sw, sh, mirrored]);
+  // the camera steps need a picture wider than it is tall: the picture itself says so once the camera is running
+  const upright = sw ? sh > sw : shape.h > shape.w;
+  const turn = cameraOn && upright;
+  const aspect = sw && sw > sh ? sw / sh : 16 / 9;
+  const { w, h, inset } = shape;
+  const frame = useMemo(() => stageFor(w, h, inset, aspect), [w, h, inset.top, inset.left, inset.bottom, inset.right, aspect]);
+  const map = useMemo(
+    () => (sw && frame.stage.w > 0 ? makeMapping(frame.stage.w, frame.stage.h, sw, sh, mirrored) : null),
+    [frame.stage.w, frame.stage.h, sw, sh, mirrored],
+  );
+  // a court marked on a picture of another shape is not this picture's court
+  const calFits = !!(cal && cal.ok && (!sw || (cal.K.w === sw && cal.K.h === sh)));
 
-  // A test clip: 30 seconds straight from the camera, and beside it what the app knew (the court, the lens).
-  const record = useCallback(async (seconds = 30) => {
+  const clipSeconds = settings.clipSeconds === 5 ? 5 : 30;
+  /* A test clip: straight from the camera for 5 or 30 seconds (chosen under Test Clips), and beside it what the app
+     knew: the court, the lens and, while it is calling, every spot the ball finder reported in each frame, so the
+     clip can be played back against what the phone saw. */
+  const record = useCallback(async () => {
     if (!camRef.current || recording) return;
+    const seconds = clipSeconds;
     setRecording({ until: Date.now() + seconds * 1000 });
+    collecting.current = [];
     try {
       const res = await camRef.current.startClip(seconds);
       const st = statusRef.current || {};
       const c = calRef.current;
+      const frames = collecting.current || [];
       const info = {
         app: `Line Umpire ${VERSION}`,
         recordedAt: new Date().toISOString(),
+        seconds,
         camera: st.position, fps: st.fps, width: st.w, height: st.h, fovDegrees: st.fov,
         calibration: c ? { H: c.H, K: c.K, height: c.height, offMiddle: c.x, fenceBehindBaseline: c.back, refined: c.refined, crossingsFound: c.found, marks: c.marks, which: c.which } : null,
+        // each frame the ball finder looked at: [time, how many spots, then x, y and size of each], in picture pixels
+        ballFinder: frames.length ? frames : null,
       };
       try {
         const video = new File(res.uri);
         const side = new File(video.parentDirectory, video.name.replace(/\.mov$/, '.json'));
-        side.write(JSON.stringify(info, null, 2));
+        if (!side.exists) side.create();
+        side.writeSync(JSON.stringify(info));
       } catch (e) {
         // the clip is saved all the same
       }
-      setNote('Test clip saved. Find it under Test clips on the first screen.');
+      setNote('Test clip saved. Find it under Test Clips on the first screen.');
     } catch (e) {
       setNote(`The clip was not saved: ${e && e.message ? e.message : e}`);
     } finally {
+      collecting.current = null;
       setRecording(null);
     }
-  }, [recording]);
+  }, [recording, clipSeconds]);
+
+  // What a session of calling decided, kept beside the test clips (small, and easy to send).
+  const saveNotes = useCallback((notes) => {
+    try {
+      const dir = clipsDirectory();
+      if (!dir.exists) dir.create();
+      const stamp = new Date().toISOString().slice(0, 19).replace(/:/g, '-');
+      const f = new File(dir, `calls-${stamp}Z.json`);
+      if (!f.exists) f.create();
+      f.writeSync(JSON.stringify({ app: `Line Umpire ${VERSION}`, ...notes }));
+    } catch (e) {
+      // nothing kept of this session
+    }
+  }, []);
+
+  useShownByAddress((q) => {
+    const Lock = ScreenOrientation.OrientationLock;
+    const locks = { up: Lock.PORTRAIT_UP, left: Lock.LANDSCAPE_LEFT, right: Lock.LANDSCAPE_RIGHT, free: Lock.DEFAULT };
+    if (locks[q.lock] != null) ScreenOrientation.lockAsync(locks[q.lock]).catch(() => {});
+    if (['front', 'back', 'backWide'].includes(q.camera)) changeSettings({ ...settings, camera: q.camera });
+    if (q.notes) saveNotes({ started: new Date().toISOString(), ended: new Date().toISOString(), events: [{ note: 'kept from an address, to check that it can be' }] });
+    if (['home', 'speaker', 'clips', ...CAMERA_SCREENS].includes(q.screen)) setScreen(q.screen);
+  });
+
+  if (!ready) return <View style={s.root} />;
 
   const props = {
-    go: setScreen, screen, settings, setSettings, cam: camRef, status, cal, setCal, map, layout,
-    setDetecting, setRoi, framesListener, record, recording, setNote,
+    go: setScreen, screen, settings, setSettings: changeSettings, cam: camRef, status, cal: calFits ? cal : null, setCal: keepCal, map, frame,
+    setDetecting, setRoi, framesListener, record, recording, setNote, initial: preview, setWantPicture, saveNotes, version: VERSION,
   };
+  // a still under the live picture where a step needs the picture and it can't be told that the live one is showing
+  const stillUnder = cameraOn && !turn && !!status && !(status.previewing === true) && (screen === 'aim' || wantPicture);
+  const onCamera = cameraOn && screen !== 'checks';
+  // what floats above every screen: while a clip records, the time left (over the camera, where the Test Clip button
+  // was; on a page, in the middle of its top bar), and a few words about what just happened
+  const overStage = onCamera && !turn;
+  const recStyle = overStage
+    ? { top: frame.stage.y + 8, right: shape.w - frame.stage.x - frame.stage.w + 8, height: 44, borderRadius: 22 }
+    : { top: shape.pad.top + 8, alignSelf: 'center' };
+  const noteStyle = overStage
+    ? { top: frame.stage.y + 8, left: frame.stage.x + 60, width: frame.stage.w - 120 }
+    : { bottom: shape.pad.bottom + 74, left: shape.pad.left, right: shape.pad.right };
 
   return (
-    <SafeAreaProvider>
-      <View style={s.root} onLayout={(e) => setLayout({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}>
-        <StatusBar hidden />
-        {cameraOn && (
-          <CameraView
-            ref={camRef}
-            style={StyleSheet.absoluteFill}
-            position={settings.camera}
-            detecting={detecting}
-            roi={roi || []}
-            onStatus={(e) => {
-              const st = e.nativeEvent;
-              if (st.error) setNote(st.error === 'camera-denied' ? 'Camera access is off: Settings › Line Umpire › Camera.' : 'No camera could be opened.');
-              else if (st.w) setStatus(st);
-            }}
-            onFrames={(e) => { if (framesListener.current) framesListener.current(e.nativeEvent); }}
-          />
-        )}
+    <View style={[s.root, onCamera && s.stage]}>
+      <StatusBar style="light" hidden={cameraOn} />
+      {cameraOn ? <StillUnder cam={camRef} box={frame.stage} mirrored={mirrored} on={stillUnder} /> : null}
+      {cameraOn ? (
+        <CameraView
+          ref={camRef}
+          style={boxStyle(frame.stage)}
+          position={settings.camera}
+          detecting={detecting}
+          roi={roi || []}
+          onStatus={(e) => {
+            const st = e.nativeEvent;
+            if (st.error) setNote(st.error === 'camera-denied' ? 'Camera access is off. Turn it on in Settings › Line Umpire › Camera.' : 'No camera could be opened.');
+            else if (st.w) setStatus(st);
+          }}
+          onFrames={(e) => {
+            const ev = e.nativeEvent;
+            // while a clip records, keep what the ball finder saw (to a tenth of a pixel)
+            if (collecting.current && ev.frames) {
+              for (const row of ev.frames) collecting.current.push(row.map((v, i) => (i === 0 ? Math.round(v * 10000) / 10000 : Math.round(v * 10) / 10)));
+            }
+            if (framesListener.current) framesListener.current(ev);
+          }}
+        />
+      ) : null}
+      <View style={StyleSheet.absoluteFill} pointerEvents={turn ? 'none' : 'auto'} accessibilityElementsHidden={turn} importantForAccessibility={turn ? 'no-hide-descendants' : 'auto'}>
         {screen === 'home' && <Home {...props} />}
         {screen === 'speaker' && <Speaker {...props} />}
         {screen === 'aim' && <Aim {...props} />}
@@ -115,18 +352,30 @@ export default function App() {
         {screen === 'checks' && <Checks {...props} />}
         {screen === 'calling' && <Calling {...props} />}
         {screen === 'clips' && <Clips {...props} />}
-        {recording && <RecordingBadge until={recording.until} />}
-        {note && (
-          <View style={s.note} pointerEvents="none">
-            <Text style={s.noteText}>{note}</Text>
-          </View>
-        )}
       </View>
-    </SafeAreaProvider>
+      {turn ? (
+        <Turn
+          screen={screen}
+          onBack={() => {
+            if (screen === 'calling') say('Line umpire off.').catch(() => {});
+            setScreen(BACK_FROM[screen]);
+          }}
+        />
+      ) : null}
+      {recording ? <RecordingBadge until={recording.until} style={recStyle} /> : null}
+      {note ? (
+        <View style={[s.noteWrap, noteStyle]} pointerEvents="none">
+          <View style={s.note}>
+            <Tx style={[T.sub, s.noteText]}>{note}</Tx>
+          </View>
+        </View>
+      ) : null}
+    </View>
   );
 }
 
-function RecordingBadge({ until }) {
+// While a test clip records: how long is left, top centre, wherever you are.
+function RecordingBadge({ until, style }) {
   const [, tick] = useState(0);
   useEffect(() => {
     const id = setInterval(() => tick((n) => n + 1), 500);
@@ -134,18 +383,20 @@ function RecordingBadge({ until }) {
   }, []);
   const left = Math.max(0, Math.ceil((until - Date.now()) / 1000));
   return (
-    <View style={s.rec} pointerEvents="none">
+    <View style={[s.rec, style]} pointerEvents="none" accessible accessibilityLabel={`Recording a test clip, ${left} seconds left`}>
       <View style={s.recDot} />
-      <Text style={s.recText}>Recording a test clip · {left} s</Text>
+      <Tx style={s.recText}>{`${left} s`}</Tx>
     </View>
   );
 }
 
 const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: C.bg },
-  note: { position: 'absolute', left: 0, right: 0, bottom: 18, alignItems: 'center' },
-  noteText: { backgroundColor: C.panel, color: C.ink, paddingVertical: 10, paddingHorizontal: 16, borderRadius: 14, fontSize: 15, overflow: 'hidden', maxWidth: 560, textAlign: 'center' },
-  rec: { position: 'absolute', top: 14, alignSelf: 'center', flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(200, 30, 25, 0.9)', paddingVertical: 6, paddingHorizontal: 12, borderRadius: 999 },
-  recDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: '#fff', marginRight: 8 },
-  recText: { color: '#fff', fontWeight: '700', fontSize: 14 },
+  stage: { backgroundColor: C.stage },
+  noteWrap: { position: 'absolute', alignItems: 'center' },
+  note: { backgroundColor: C.raised, borderRadius: 16, borderWidth: StyleSheet.hairlineWidth, borderColor: C.edge, paddingVertical: 10, paddingHorizontal: 16, maxWidth: 440 },
+  noteText: { color: C.ink, textAlign: 'center' },
+  rec: { position: 'absolute', height: 28, flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: '#C8261F', paddingHorizontal: 14, borderRadius: 14 },
+  recDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: '#fff' },
+  recText: { color: '#fff', fontWeight: '700', fontSize: 14, fontVariant: ['tabular-nums'] },
 });
