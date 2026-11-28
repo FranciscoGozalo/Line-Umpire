@@ -8,7 +8,7 @@
    upright they show how to turn it, and a court marked sideways is never drawn over a picture that is the other way
    round. */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AccessibilityInfo, Image, Platform, StyleSheet, View } from 'react-native';
+import { AccessibilityInfo, Image, Linking, Platform, StyleSheet, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import * as ScreenOrientation from 'expo-screen-orientation';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -141,6 +141,32 @@ function StillUnder({ cam, box, mirrored, on }) {
   return <Image source={{ uri }} style={[boxStyle(box), mirrored && { transform: [{ scaleX: -1 }] }]} resizeMode="stretch" fadeDuration={0} accessible={false} />;
 }
 
+/* For checking the app on a simulator, where nothing can be tapped from a script: an address opens a screen.
+     lineumpire://show?screen=clips            any of home, speaker, aim, mark, checks, calling, clips
+     &lock=up|left|right|free                  hold the screen that way round (the simulator can't be turned)
+     &camera=front|back|backWide               choose a camera, as the first screen does (and remember it)
+     &notes=1                                  keep a session's calls, as calling does when it stops
+   The simulator run (.github/workflows/ios-simulator.yml) uses it to photograph each screen on real iOS. */
+function useShownByAddress(act) {
+  const latest = useRef(act);
+  latest.current = act;
+  useEffect(() => {
+    if (Platform.OS === 'web') return undefined;
+    const open = (url) => {
+      if (!url || !/^lineumpire:\/\/show/.test(url)) return;
+      const q = {};
+      for (const pair of (url.split('?')[1] || '').split('&')) {
+        const [k, v] = pair.split('=');
+        if (k) q[k] = decodeURIComponent(v || '');
+      }
+      latest.current(q);
+    };
+    Linking.getInitialURL().then(open).catch(() => {});
+    const sub = Linking.addEventListener('url', (e) => open(e.url));
+    return () => sub.remove();
+  }, []);
+}
+
 export default function App() {
   return (
     <SafeAreaProvider>
@@ -263,6 +289,15 @@ function Shell() {
       // nothing kept of this session
     }
   }, []);
+
+  useShownByAddress((q) => {
+    const Lock = ScreenOrientation.OrientationLock;
+    const locks = { up: Lock.PORTRAIT_UP, left: Lock.LANDSCAPE_LEFT, right: Lock.LANDSCAPE_RIGHT, free: Lock.DEFAULT };
+    if (locks[q.lock] != null) ScreenOrientation.lockAsync(locks[q.lock]).catch(() => {});
+    if (['front', 'back', 'backWide'].includes(q.camera)) changeSettings({ ...settings, camera: q.camera });
+    if (q.notes) saveNotes({ started: new Date().toISOString(), ended: new Date().toISOString(), events: [{ note: 'kept from an address, to check that it can be' }] });
+    if (['home', 'speaker', 'clips', ...CAMERA_SCREENS].includes(q.screen)) setScreen(q.screen);
+  });
 
   if (!ready) return <View style={s.root} />;
 
