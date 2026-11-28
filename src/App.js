@@ -8,14 +8,14 @@
    upright they show how to turn it, and a court marked sideways is never drawn over a picture that is the other way
    round. */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AccessibilityInfo, Image, Linking, Platform, StyleSheet, View } from 'react-native';
+import { AccessibilityInfo, Image, Linking, Platform, Settings, StyleSheet, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import * as ScreenOrientation from 'expo-screen-orientation';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { File } from 'expo-file-system';
 import { CameraView, motion, say } from '../modules/line-umpire-camera';
 import { C, T, Tx } from './ui/kit';
-import { boxStyle, stageFor, useShape } from './ui/layout';
+import { boxStyle, Sized, stageFor, useShape } from './ui/layout';
 import { makeMapping } from './ui/mapping';
 import { previewState } from './preview';
 import { saveCourt, savedCourt, savedSettings, saveSettings } from './store';
@@ -146,7 +146,10 @@ function StillUnder({ cam, box, mirrored, on }) {
      &lock=up|left|right|free                  hold the screen that way round (the simulator can't be turned)
      &camera=front|back|backWide               choose a camera, as the first screen does (and remember it)
      &notes=1                                  keep a session's calls, as calling does when it stops
-   The simulator run (.github/workflows/ios-simulator.yml) uses it to photograph each screen on real iOS. */
+   The simulator asks before it lets an address open an app, and nobody is there to answer, so the same words can
+   also come with the app as it is launched (xcrun simctl launch … -lineUmpireShow "screen=clips&lock=right"),
+   which the app reads from its settings. The simulator run (.github/workflows/ios-simulator.yml) uses that to
+   photograph each screen on real iOS. */
 function useShownByAddress(act) {
   const latest = useRef(act);
   latest.current = act;
@@ -163,14 +166,23 @@ function useShownByAddress(act) {
     };
     Linking.getInitialURL().then(open).catch(() => {});
     const sub = Linking.addEventListener('url', (e) => open(e.url));
-    return () => sub.remove();
+    // words given at launch wait until the app has opened the way it is held
+    let later = null;
+    if (Platform.OS === 'ios') {
+      let words = null;
+      try { words = Settings.get('lineUmpireShow'); } catch (e) { words = null; }
+      if (typeof words === 'string' && words) later = setTimeout(() => open(`lineumpire://show?${words}`), 1800);
+    }
+    return () => { sub.remove(); if (later) clearTimeout(later); };
   }, []);
 }
 
 export default function App() {
   return (
     <SafeAreaProvider>
-      <Shell />
+      <Sized>
+        <Shell />
+      </Sized>
     </SafeAreaProvider>
   );
 }
