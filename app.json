@@ -30,8 +30,14 @@
     ],
     "updates": {
       "checkAutomatically": "ON_LOAD",
-      "fallbackToCacheTimeout": 0
+      "fallbackToCacheTimeout": 0,
+      "url": "https://u.expo.dev/7430a267-f8f9-401d-be92-e7c333e42cf3"
     },
-    "owner": "faogozalo86"
+    "owner": "faogozalos-team",
+    "extra": {
+      "eas": {
+        "projectId": "7430a267-f8f9-401d-be92-e7c333e42cf3"
+      }
+    }
   }
 }
