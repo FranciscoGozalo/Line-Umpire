@@ -28,14 +28,59 @@ final class Speaker {
     return ["name": out?.portName ?? "", "type": out?.portType.rawValue ?? ""]
   }
 
-  func say(_ text: String) {
+  func say(_ text: String, options: [String: Double] = [:]) {
     prepare()
-    if synth.isSpeaking { synth.stopSpeaking(at: .immediate) }
+    stop()
     let utterance = AVSpeechUtterance(string: text)
     utterance.voice = AVSpeechSynthesisVoice(language: "en-GB")
-    utterance.rate = AVSpeechUtteranceDefaultSpeechRate * 1.05
+    let rate = AVSpeechUtteranceDefaultSpeechRate * 1.05 * Float(options["rate"] ?? 1)
+    utterance.rate = max(AVSpeechUtteranceMinimumSpeechRate, min(AVSpeechUtteranceMaximumSpeechRate, rate))
+    utterance.pitchMultiplier = Float(max(0.5, min(2, options["pitch"] ?? 1)))
+    utterance.volume = Float(max(0, min(1, options["volume"] ?? 1)))
     utterance.preUtteranceDelay = 0
     synth.speak(utterance)
+  }
+
+  func stop() {
+    if synth.isSpeaking { synth.stopSpeaking(at: .immediate) }
+  }
+}
+
+// Recorded calls: each clip is read and made ready when it is loaded, so playing one starts at once. A new call
+// cuts off whatever was being said, as an umpire's does.
+final class Calls {
+  static let shared = Calls()
+  private var players: [String: AVAudioPlayer] = [:]
+  private var last: AVAudioPlayer?
+
+  // name → the clip's file (a path or a file URL). Returns the names that loaded.
+  func load(_ clips: [String: String]) -> [String] {
+    Speaker.shared.prepare()
+    var loaded: [String] = []
+    for (name, file) in clips {
+      let url = file.hasPrefix("file:") ? URL(string: file) : URL(fileURLWithPath: file)
+      guard let u = url, let player = try? AVAudioPlayer(contentsOf: u) else { continue }
+      player.prepareToPlay()
+      players[name] = player
+      loaded.append(name)
+    }
+    return loaded.sorted()
+  }
+
+  func play(_ name: String, volume: Double) -> Bool {
+    guard let player = players[name] else { return false }
+    Speaker.shared.stop()
+    if let l = last, l !== player, l.isPlaying { l.stop() }
+    player.currentTime = 0
+    player.volume = Float(max(0, min(1, volume)))
+    last = player
+    return player.play()
+  }
+
+  func unload() {
+    last?.stop()
+    last = nil
+    players.removeAll()
   }
 }
 
@@ -98,13 +143,15 @@ final class RoutePickerView: ExpoView {
 final class ClipWriter {
   let url: URL
   private let fps: Int
+  private let bitRate: Int
   private var writer: AVAssetWriter?
   private var input: AVAssetWriterInput?
   private(set) var started = false
 
-  init(url: URL, fps: Int) {
+  init(url: URL, fps: Int, bitRate: Int = 45_000_000) {
     self.url = url
     self.fps = fps
+    self.bitRate = bitRate
   }
 
   func append(_ sample: CMSampleBuffer) {
@@ -119,7 +166,7 @@ final class ClipWriter {
           AVVideoWidthKey: width,
           AVVideoHeightKey: height,
           AVVideoCompressionPropertiesKey: [
-            AVVideoAverageBitRateKey: 45_000_000,
+            AVVideoAverageBitRateKey: bitRate,
             AVVideoExpectedSourceFrameRateKey: max(fps, 30),
           ],
         ]

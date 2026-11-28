@@ -19,6 +19,9 @@ final class BallFinder {
   var crMax = 156
   var yMin = 90
   var motionMin = 14
+  // the biggest spot still taken for a ball (in colour-plane pixels), and how many spots a frame may report
+  var maxArea = 900
+  var keep = 6
 
   private var prev1: [UInt8] = []
   private var prev2: [UInt8] = []
@@ -59,6 +62,7 @@ final class BallFinder {
     guard x1 > x0 + 2, y1 > y0 + 2 else { return [] }
 
     let cbMax = self.cbMax, crMin = self.crMin, crMax = self.crMax, yMin = self.yMin, motionMin = self.motionMin
+    let maxArea = self.maxArea
     prev1.withUnsafeMutableBufferPointer { p1 in
       prev2.withUnsafeMutableBufferPointer { p2 in
         mask.withUnsafeMutableBufferPointer { m in
@@ -110,7 +114,7 @@ final class BallFinder {
             if jy + 1 < y1, m[j + w] == 1 { m[j + w] = 2; stack.append(Int32(j + w)) }
           }
           // a ball is a small spot; a moving yellow shirt is not
-          if count >= 1 && count <= 900 {
+          if count >= 1 && count <= maxArea {
             let across = Double(min(maxX - minX + 1, maxY - minY + 1))
             blobs.append(Blob(
               u: (Double(sumX) / Double(count) + 0.5) * Double(sx),
@@ -123,7 +127,7 @@ final class BallFinder {
     }
     self.stack = stack
     blobs.sort { $0.d > $1.d }
-    return Array(blobs.prefix(6))
+    return Array(blobs.prefix(keep))
   }
 }
 

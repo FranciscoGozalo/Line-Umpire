@@ -12,13 +12,33 @@ public class LineUmpireCameraModule: Module {
       Motion.shared.start()
     }
 
+    // What this build can do that the first one couldn't, so JavaScript arriving in an update can ask before it
+    // uses any of it.
+    Constant("features") { () -> [String] in
+      return ["sayOptions", "clips", "finder", "clipMegabits"]
+    }
+
     // Where sound goes now: the Bluetooth speaker's name, or the phone's own speaker.
     Function("audioRoute") { () -> [String: String] in
       return Speaker.shared.route()
     }
 
-    AsyncFunction("say") { (text: String) in
-      Speaker.shared.say(text)
+    // The iPhone voice. Options (all optional): rate and pitch as multiples of the usual, volume from 0 to 1.
+    AsyncFunction("say") { (text: String, options: [String: Double]?) in
+      Speaker.shared.say(text, options: options ?? [:])
+    }.runOnQueue(.main)
+
+    // Recorded calls. Load them once (each clip's name and its file), then any of them plays at once.
+    AsyncFunction("loadClips") { (clips: [String: String]) -> [String] in
+      return Calls.shared.load(clips)
+    }.runOnQueue(.main)
+
+    AsyncFunction("playClip") { (name: String, volume: Double?) -> Bool in
+      return Calls.shared.play(name, volume: volume ?? 1)
+    }.runOnQueue(.main)
+
+    AsyncFunction("unloadClips") { () in
+      Calls.shared.unload()
     }.runOnQueue(.main)
 
     Function("cameraAccess") { () -> String in
@@ -81,6 +101,16 @@ public class LineUmpireCameraModule: Module {
 
       Prop("roi") { (view: LineUmpireCameraView, value: [Double]) in
         view.setRoi(value)
+      }
+
+      // The ball finder's own settings (its colour and movement thresholds), so tuning can arrive in an update.
+      Prop("finder") { (view: LineUmpireCameraView, value: [String: Double]) in
+        view.setFinder(value)
+      }
+
+      // How heavy a test clip is, in megabits a second (45 unless set): lighter clips are easier to send.
+      Prop("clipMegabits") { (view: LineUmpireCameraView, value: Double) in
+        view.setClipMegabits(value)
       }
 
       AsyncFunction("takeStill") { (view: LineUmpireCameraView, promise: Promise) in

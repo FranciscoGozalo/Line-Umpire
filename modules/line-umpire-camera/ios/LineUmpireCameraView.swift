@@ -39,6 +39,7 @@ final class LineUmpireCameraView: ExpoView, AVCaptureVideoDataOutputSampleBuffer
   private var clipPromise: Promise?
   private var clipSeconds: Double = 0
   private var clipEnd: Double = .greatestFiniteMagnitude
+  private var clipBitRate = 45_000_000
   private var frames = 0
   private var windowStart: Double = 0
   private var procTotal: Double = 0
@@ -95,6 +96,25 @@ final class LineUmpireCameraView: ExpoView, AVCaptureVideoDataOutputSampleBuffer
   func setRoi(_ value: [Double]) {
     let r = value.count == 4 ? value.map { Int($0.rounded()) } : nil
     videoQueue.async { self.finder.roi = r }
+  }
+
+  // Only the settings named are changed; the rest keep their values.
+  func setFinder(_ value: [String: Double]) {
+    videoQueue.async {
+      let f = self.finder
+      if let v = value["cbMax"] { f.cbMax = Int(v) }
+      if let v = value["crMin"] { f.crMin = Int(v) }
+      if let v = value["crMax"] { f.crMax = Int(v) }
+      if let v = value["yMin"] { f.yMin = Int(v) }
+      if let v = value["motionMin"] { f.motionMin = Int(v) }
+      if let v = value["maxArea"] { f.maxArea = max(1, Int(v)) }
+      if let v = value["keep"] { f.keep = max(1, min(20, Int(v))) }
+    }
+  }
+
+  func setClipMegabits(_ value: Double) {
+    let bits = Int(max(2, min(100, value)) * 1_000_000)
+    videoQueue.async { self.clipBitRate = bits }
   }
 
   // MARK: - the camera
@@ -370,7 +390,7 @@ final class LineUmpireCameraView: ExpoView, AVCaptureVideoDataOutputSampleBuffer
       self.lock.lock()
       let rate = self.fps
       self.lock.unlock()
-      self.clip = ClipWriter(url: url, fps: rate)
+      self.clip = ClipWriter(url: url, fps: rate, bitRate: self.clipBitRate)
       self.clipPromise = promise
       self.clipSeconds = max(1, seconds)
       self.clipEnd = .greatestFiniteMagnitude
