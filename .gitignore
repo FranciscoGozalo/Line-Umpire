@@ -12,3 +12,4 @@ credentials.json
 .DS_Store
 /ios
 /android
+preview-out/

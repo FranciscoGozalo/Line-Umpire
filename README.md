@@ -5,17 +5,27 @@ App Store: it goes to your iPhone through TestFlight.
 
 ## Version 1
 
-- **Setup in four steps.** Speaker (it shows where the sound goes and lets you pick the speaker), Aim (a level, and a
-  band the far baseline should sit in), Mark the court (drag four circles onto the singles court's corners; the phone
-  then finds the line crossings near them to a fraction of a pixel), Checks (the phone's height and position, how
-  close its calls should be, a shake test for the mount, battery, heat).
+- **Setup in four steps**, each showing where you are in the four. Speaker (it shows where the sound goes, Apple's
+  own button picks the speaker, and a test call proves it), Aim (a level, and a band the far baseline should sit in),
+  Mark the court (drag four circles onto the singles court's corners, with a magnifier; the phone then finds the line
+  crossings near them to a fraction of a pixel and shows the court it found), Checks (the mount, with a shake test,
+  the speaker, battery and heat; then the phone's height and position and how close its calls should be).
 - **Calling.** Rally balls against the baselines and sidelines, singles or doubles. It says "Out" when it is out and
-  nothing when it is in. **Serves are not called yet.** The screen dims to keep the phone cool. If the phone gets
-  knocked, calls pause until you confirm the court still lines up.
+  nothing when it is in. **Serves are not called yet.** Each call shows large enough to read from across the court,
+  with the latest calls listed beside the picture, and Mute, View (what the phone sees) and Clip. The picture dims
+  to keep the phone cool. If the phone gets knocked, or turned, calls pause until you confirm the court still lines up.
 - **Test clips.** 30 seconds straight from the camera, at full frame rate, with a note of the court the phone found.
   Share them (Test clips on the first screen): they are what the ball finder gets tuned on.
 - **The front camera by default**, on a MagSafe mount with the screen facing the court, at 120 frames a second. The back
   camera (main or wide) can be chosen on the first screen.
+
+- **Either way up, on an iPhone or an iPhone Duo.** The app opens the way the phone is held and turns with it. The
+  first screen, Speaker and Test Clips work upright or on its side. Aim, Mark the court, Checks and Calling need the
+  phone on its side, as it sits on the fence (the court's width only fits a picture wider than it is tall): upright,
+  they show how to turn it. A court marked sideways is never drawn over a picture that is the other way round.
+- **The picture is never covered.** On the camera steps the picture is shown whole, every corner of the court in
+  view, and the words and buttons sit in a panel beside it or under it, whichever leaves the picture larger. Only a
+  way back and Test Clip float in its top corners.
 
 What version 1 does not have yet: the Apple Watch (start and stop are on the phone), serve calls, and a ball finder
 trained on your court. The ball finder is simple for now: a yellow spot that has just moved. Expect it to miss far
@@ -41,9 +51,30 @@ The same logic as the line-calling mock, tested here on simulated play (`npm tes
 | Folder | What is in it |
 | --- | --- |
 | `src/core` | The logic, plain JavaScript: the court and the camera (`geometry.js`), the umpire (`umpire.js`), the setup guidance (`guide.js`) |
-| `src/screens` | The screens: Home, Speaker, Aim, Mark, Checks, Calling, Clips |
-| `modules/line-umpire-camera` | The native side, in Swift: the camera at full frame rate, the ball finder, the line finder, test clips, the voice, the motion sensor |
+| `src/screens` | The screens: Home, Speaker, Aim, Mark, Checks, Calling, Clips, and Turn (shown over a camera step while the phone is upright) |
+| `src/ui` | The look: the controls every screen is made of (`kit.js`), how a screen is laid out at any shape (`layout.js`: a page, or a camera step's picture and panel), what floats over the camera (`camera.js`), the pictures (`icons.js`), picture pixels to screen points (`mapping.js`) |
+| `tools` | `preview.mjs`: every screen at every shape, photographed in a browser |
+| `modules/line-umpire-camera` | The native side, in Swift: the camera at full frame rate, the ball finder, the line finder, test clips, the voice, the motion sensor. `index.web.js` stands in for it in the browser preview |
 | `test` | The tests, with the simulator from the mock (`test/helpers/sim.cjs`) |
+
+## Seeing every screen without a phone
+
+`node tools/preview.mjs --out <folder>` exports the app for the web, opens it in Playwright's Chromium and photographs
+every screen in every state at seven shapes, with each shape's real safe areas: iPhone upright (393 × 852) and on its
+side, iPhone Duo closed (466 × 678) upright and on either side, iPhone Duo open (669 × 951) upright and on its side.
+It writes one picture a state, a contact sheet a shape (`sheet-<shape>.html`) and `index.html`. Where the system
+draws (the Dynamic Island's band, the Duo's column, the Home indicator) is striped pink, so anything of ours under it
+shows; `--plain` leaves that out, `--only aim` (a screen or a shape) takes fewer, `--no-export` reuses `dist/`. It
+fails if the page logged a warning or an error.
+
+In the browser the camera is a stand-in (`modules/line-umpire-camera/index.web.js`): a drawn court as a phone 2.6 m up
+the back fence would see it, whose line finder answers with where the crossings really are. The page's address opens
+any screen in any state (`src/preview.web.js` lists what it takes), for example
+`?screen=checks&speaker=JBL+Flip+6&mount=solid` or `?screen=calling&calls=8&last=out`. None of it is in the iPhone's
+bundle: there Metro takes `index.js` and `src/preview.js`.
+
+The pictures prove layout, not the phone: which way up the app opens, Apple's speaker button and the camera's own
+picture turning with the phone can only be seen on an iPhone.
 
 ## Building
 

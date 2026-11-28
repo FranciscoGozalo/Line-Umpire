@@ -1,43 +1,72 @@
 /* Calling the lines: the ball finder runs on every frame, the umpire decides each bounce, and "Out" goes to the
-   speaker. The screen dims to keep the phone cool. If the phone is knocked, calls pause until you say the court
-   still lines up. */
+   speaker. The picture dims to keep the phone cool, and the last call shows large enough to read from across the
+   court. If the phone is knocked, or turned, calls pause until you say the court still lines up. */
 import React, { useEffect, useRef, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import Svg, { Circle, Line } from 'react-native-svg';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { battery, motion, say, setCalling, thermalState } from '../../modules/line-umpire-camera';
 import { applyH, lineSegments } from '../core/geometry';
 import { searchArea, turnedBy } from '../core/guide';
 import { LiveUmpire } from '../core/umpire';
-import { Button, C, Panel, T } from '../ui/kit';
+import { TopCorners } from '../ui/camera';
+import { EyeIcon, RecordDot, SpeakerIcon } from '../ui/icons';
+import { Button, C, SIZE, T, Tx } from '../ui/kit';
+import { boxStyle, StepPanel } from '../ui/layout';
 
 const cm = (m) => { const v = Math.abs(m) * 100; return v >= 100 ? `${(v / 100).toFixed(1)} m` : `${v < 10 ? v.toFixed(1) : Math.round(v)} cm`; };
 
-export default function Calling({ go, cal, status, settings, setDetecting, setRoi, framesListener, map, layout, record, recording }) {
-  const inset = useSafeAreaInsets();
-  const [paused, setPaused] = useState(false);
+// A round control with its name under it.
+function Tool({ title, label, on, disabled, onPress, children }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ selected: !!on, disabled: !!disabled }}
+      disabled={disabled}
+      onPress={onPress}
+      style={({ pressed }) => [s.tool, { opacity: disabled ? 0.45 : pressed ? 0.7 : 1 }]}
+    >
+      <View style={[s.toolDisc, on && s.toolOn]}>{children}</View>
+      <Tx style={s.toolText} numberOfLines={1}>{title}</Tx>
+    </Pressable>
+  );
+}
+
+export default function Calling({ go, cal, status, settings, setDetecting, setRoi, framesListener, map, frame, record, recording, initial }) {
+  const [paused, setPaused] = useState(!!(initial && initial.paused));
   const [muted, setMuted] = useState(false);
-  const [seeing, setSeeing] = useState(false);
-  const [calls, setCalls] = useState([]);
+  const [seeing, setSeeing] = useState(!!(initial && initial.seeing));
+  const [calls, setCalls] = useState((initial && initial.calls) || []);
   const [, setTick] = useState(0);
   const ump = useRef(null);
   const ref = useRef(null);
-  const view = useRef({ cands: [], track: [] });
+  const view = useRef({ cands: (initial && initial.cands) || [], track: (initial && initial.track) || [] });
   const mutedRef = useRef(false);
   mutedRef.current = muted;
   const pausedRef = useRef(false);
   pausedRef.current = paused;
   const warned = useRef({});
   const started = useRef(Date.now());
+  const begun = useRef(false);
 
   useEffect(() => {
-    if (!cal || !cal.ok || !status) return undefined;
+    if (!cal || !cal.ok || !status) {
+      // the court no longer belongs to the picture (the phone was turned): nothing is called until you say it lines up
+      if (begun.current && !pausedRef.current) {
+        setPaused(true);
+        say('Phone moved. Calls paused.').catch(() => {});
+      }
+      return undefined;
+    }
     ump.current = new LiveUmpire(cal, status.fps || 120, { lines: settings.lines });
     ref.current = motion();
     setRoi(searchArea(cal));
-    setDetecting(true);
+    setDetecting(!pausedRef.current);
     setCalling(true).catch(() => {});
-    say('Line umpire on.').catch(() => {});
+    if (!begun.current) {
+      begun.current = true;
+      say('Line umpire on.').catch(() => {});
+    }
     framesListener.current = (e) => {
       if (pausedRef.current || !ump.current) return;
       for (const row of e.frames) {
@@ -94,88 +123,137 @@ export default function Calling({ go, cal, status, settings, setDetecting, setRo
     go('home');
   }
 
+  const { stage, panel } = frame;
+  const ready = !!(cal && cal.ok);
+
+  if (!ready && !begun.current) {
+    return (
+      <View style={StyleSheet.absoluteFill}>
+        <StepPanel frame={frame} title="Mark the court first" text="Calling needs the court the phone has found.">
+          <Button title="Mark the Court" kind="primary" onPress={() => go('mark')} />
+          <Button title="Stop" onPress={() => go('home')} />
+        </StepPanel>
+      </View>
+    );
+  }
+
   const outs = calls.filter((c) => c.out).length;
   const last = calls[0];
   const showLast = last && Date.now() - last.at < 2500;
-  const outline = (paused || seeing) && map;
+  const outline = ready && (paused || seeing) && map;
+  const column = frame.side || panel.w < 440;
+  const big = Math.max(72, Math.min(stage.h * 0.46, stage.w * 0.3, 220));
+  const counts = `${calls.length} ${calls.length === 1 ? 'call' : 'calls'} · ${outs} out`;
+  const info = status ? `${Math.round(status.measuredFps || status.fps)} fps · ${(status.procMs || 0).toFixed(1)} ms a frame` : '';
+  const shown = calls.slice(0, column ? Math.max(1, Math.min(6, Math.floor((panel.h - 250) / 24))) : 2);
+
+  const tools = (
+    <View style={s.tools}>
+      <Tool title={muted ? 'Muted' : 'Mute'} label={muted ? 'Unmute the Calls' : 'Mute the Calls'} on={muted} onPress={() => setMuted(!muted)}>
+        <SpeakerIcon muted={muted} color={muted ? '#000' : '#fff'} />
+      </Tool>
+      <Tool title="View" label={seeing ? 'Hide What It Sees' : 'Show What It Sees'} on={seeing} onPress={() => setSeeing(!seeing)}>
+        <EyeIcon color={seeing ? '#000' : '#fff'} />
+      </Tool>
+      <Tool title="Clip" label={recording ? 'Recording a test clip' : 'Record a Test Clip'} disabled={!!recording} onPress={() => record(30)}>
+        <RecordDot />
+      </Tool>
+    </View>
+  );
+  const tally = (
+    <View style={s.tally}>
+      <Tx style={[T.title, T.num]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} accessibilityLiveRegion="polite">{counts}</Tx>
+      {info ? <Tx style={[T.foot, T.num]} numberOfLines={1}>{info}</Tx> : null}
+      <View style={s.list} accessibilityLabel="The latest calls">
+        {shown.length === 0 ? <Tx style={T.foot}>No calls yet.</Tx> : null}
+        {shown.map((c, i) => (
+          <View key={`${c.at}-${i}`} style={s.item}>
+            <View style={[s.itemDot, { backgroundColor: c.out ? C.stop : C.go }]} />
+            <Tx style={[T.sub, T.num, c.out && { color: C.ink }]} numberOfLines={1}>{`${c.out ? 'Out' : 'In'} · ${cm(c.margin)} · ${c.line}`}</Tx>
+          </View>
+        ))}
+      </View>
+    </View>
+  );
 
   return (
     <View style={StyleSheet.absoluteFill}>
-      {!paused ? <View style={[StyleSheet.absoluteFill, { backgroundColor: seeing ? 'rgba(0,0,0,0.15)' : 'rgba(0,0,0,0.6)' }]} /> : null}
-      <Svg width={layout.w} height={layout.h} style={StyleSheet.absoluteFill} pointerEvents="none">
-        {outline
-          ? lineSegments().map(([a, b], i) => {
-            const p = map.toView(applyH(cal.H, a[0], a[1]).u, applyH(cal.H, a[0], a[1]).v);
-            const q = map.toView(applyH(cal.H, b[0], b[1]).u, applyH(cal.H, b[0], b[1]).v);
-            return <Line key={i} x1={p.x} y1={p.y} x2={q.x} y2={q.y} stroke={paused ? C.warn : 'rgba(48,209,88,0.8)'} strokeWidth={1.5} />;
-          })
-          : null}
-        {seeing && map ? view.current.track.map((p, i) => { const P = map.toView(p.u, p.v); return <Circle key={`t${i}`} cx={P.x} cy={P.y} r={2.5} fill={C.cyan} />; }) : null}
-        {seeing && map ? view.current.cands.map((p, i) => { const P = map.toView(p.u, p.v); return <Circle key={`c${i}`} cx={P.x} cy={P.y} r={7} fill="none" stroke={C.ball} strokeWidth={2} />; }) : null}
-      </Svg>
-
-      <View style={[s.top, { paddingLeft: inset.left + 16, paddingRight: inset.right + 16 }]}>
-        <View style={[s.pill, { backgroundColor: paused ? 'rgba(150,110,0,0.92)' : 'rgba(214,48,38,0.92)' }]}>
-          <Text style={s.pillText}>{paused ? 'PAUSED' : '● CALLING'}</Text>
-        </View>
-        <Text style={s.info}>{status ? `${Math.round(status.measuredFps || status.fps)} fps · ${(status.procMs || 0).toFixed(1)} ms a frame` : ''}</Text>
-        <Text style={s.info}>{`${calls.length} calls · ${outs} out`}</Text>
-      </View>
-
-      {showLast && !paused ? (
-        <View style={s.lastWrap} pointerEvents="none">
-          <Text style={[s.last, { color: last.out ? C.stop : C.go }]}>{last.out ? 'OUT' : 'IN'}</Text>
-          <Text style={s.lastSub}>{`${last.out ? 'out' : 'in'} by ${cm(last.margin)} · ${last.line} · ${last.half} half`}</Text>
-        </View>
-      ) : null}
-
-      <View style={[s.bottom, { paddingLeft: inset.left + 16, paddingRight: inset.right + 16 }]}>
-        {paused ? (
-          <Panel style={s.panel}>
-            <Text style={[T.h2, { color: C.warn }]}>The phone moved</Text>
-            <Text style={T.dim}>Calls are paused. If the yellow lines still sit on the court’s lines, carry on. If not, mark the court again.</Text>
-            <View style={s.row}>
-              <Button title="Mark again" kind="ghost" small onPress={() => go('mark')} />
-              <View style={{ flex: 1 }} />
-              <Button title="Still lined up" kind="go" onPress={resume} />
+      <View style={boxStyle(stage)}>
+        {!paused ? <View style={[StyleSheet.absoluteFill, { backgroundColor: seeing ? 'rgba(0, 0, 0, 0.15)' : 'rgba(0, 0, 0, 0.6)' }]} /> : null}
+        <Svg width={stage.w} height={stage.h} style={StyleSheet.absoluteFill} pointerEvents="none">
+          {outline
+            ? lineSegments().map(([a, b], i) => {
+              const p = map.toView(applyH(cal.H, a[0], a[1]).u, applyH(cal.H, a[0], a[1]).v);
+              const q = map.toView(applyH(cal.H, b[0], b[1]).u, applyH(cal.H, b[0], b[1]).v);
+              return <Line key={i} x1={p.x} y1={p.y} x2={q.x} y2={q.y} stroke={paused ? C.warn : 'rgba(48, 209, 88, 0.85)'} strokeWidth={2} strokeLinecap="round" />;
+            })
+            : null}
+          {seeing && map && !paused ? view.current.track.map((p, i) => { const P = map.toView(p.u, p.v); return <Circle key={`t${i}`} cx={P.x} cy={P.y} r={2.5} fill={C.cyan} />; }) : null}
+          {seeing && map && !paused ? view.current.cands.map((p, i) => { const P = map.toView(p.u, p.v); return <Circle key={`c${i}`} cx={P.x} cy={P.y} r={7} fill="none" stroke={C.ball} strokeWidth={2} />; }) : null}
+        </Svg>
+        {showLast && !paused ? (
+          <View style={[StyleSheet.absoluteFill, s.lastWrap]} pointerEvents="none" accessible accessibilityLiveRegion="assertive" accessibilityLabel={`${last.out ? 'Out' : 'In'} by ${cm(last.margin)}, ${last.line}, ${last.half} half`}>
+            <Tx style={[s.last, { fontSize: big, lineHeight: big * 1.05, color: last.out ? C.stop : C.go }]} maxFontSizeMultiplier={1}>{last.out ? 'OUT' : 'IN'}</Tx>
+            <View style={s.lastSub}>
+              <Tx style={[T.head, T.num]} numberOfLines={1}>{`${last.out ? 'Out' : 'In'} by ${cm(last.margin)} · ${last.line} · ${last.half} half`}</Tx>
             </View>
-          </Panel>
-        ) : (
-          <View style={s.bar}>
-            <Button title={muted ? 'Unmute' : 'Mute'} kind="ghost" small onPress={() => setMuted(!muted)} />
-            <Button title={seeing ? 'Hide what it sees' : 'Show what it sees'} kind="ghost" small onPress={() => setSeeing(!seeing)} />
-            <Button title={recording ? 'Recording…' : 'Record a test clip'} kind="ghost" small disabled={!!recording} onPress={() => record(30)} />
-            <View style={{ flex: 1 }} />
-            <Button title="Stop" kind="stop" onPress={stop} />
           </View>
-        )}
+        ) : null}
+        <TopCorners
+          left={(
+            <View style={[s.pill, { backgroundColor: paused ? '#8A6A00' : '#C8261F' }]} accessible accessibilityLabel={paused ? 'Calls paused' : 'Calling'}>
+              {paused ? null : <View style={s.pillDot} />}
+              <Tx style={s.pillText}>{paused ? 'Paused' : 'Calling'}</Tx>
+            </View>
+          )}
+        />
       </View>
 
-      {calls.length ? (
-        <View style={[s.list, { right: inset.right + 16 }]} pointerEvents="none">
-          {calls.slice(0, 6).map((c, i) => (
-            <Text key={c.at + '-' + i} style={[s.item, { color: c.out ? C.stop : C.dim }]}>
-              {`${c.out ? 'Out' : 'In'} · ${cm(c.margin)} · ${c.line}`}
-            </Text>
-          ))}
+      {paused ? (
+        <StepPanel
+          frame={frame}
+          title="The phone moved"
+          tone="warn"
+          text={ready
+            ? 'Calls are paused. If the yellow lines still sit on the court’s lines, carry on. If not, mark the court again.'
+            : 'Calls are paused. Turn the phone back on its side, as it was when you marked the court.'}
+        >
+          <Button title="Still Lined Up" kind="primary" disabled={!ready} onPress={resume} />
+          <Button title="Mark Again" onPress={() => go('mark')} />
+        </StepPanel>
+      ) : (
+        <View style={[boxStyle(panel), s.panel, column ? s.column : s.row]}>
+          {tally}
+          <View style={column ? s.controls : s.controlsRow}>
+            {tools}
+            <Button title="Stop" kind="stop" onPress={stop} label="Stop Calling" style={column ? null : s.stopRow} />
+          </View>
         </View>
-      ) : null}
+      )}
     </View>
   );
 }
 
 const s = StyleSheet.create({
-  top: { position: 'absolute', top: 12, left: 0, right: 0, flexDirection: 'row', alignItems: 'center', gap: 10 },
-  pill: { paddingVertical: 6, paddingHorizontal: 12, borderRadius: 999 },
-  pillText: { color: '#fff', fontWeight: '800', fontSize: 14, letterSpacing: 0.5 },
-  info: { color: C.dim, fontSize: 13, backgroundColor: C.panel, paddingVertical: 5, paddingHorizontal: 10, borderRadius: 999, overflow: 'hidden' },
-  lastWrap: { position: 'absolute', top: '22%', left: 0, right: 0, alignItems: 'center' },
-  last: { fontSize: 96, fontWeight: '900', letterSpacing: 2 },
-  lastSub: { color: C.ink, fontSize: 16, backgroundColor: C.panel, paddingVertical: 4, paddingHorizontal: 12, borderRadius: 999, overflow: 'hidden' },
-  bottom: { position: 'absolute', bottom: 12, left: 0, right: 0, alignItems: 'center' },
-  bar: { flexDirection: 'row', alignItems: 'center', gap: 10, width: '100%' },
-  panel: { width: '100%', maxWidth: 640, gap: 8 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 4 },
-  list: { position: 'absolute', top: 60, gap: 4, alignItems: 'flex-end' },
-  item: { fontSize: 13, backgroundColor: C.panel, paddingVertical: 3, paddingHorizontal: 8, borderRadius: 6, overflow: 'hidden', fontVariant: ['tabular-nums'] },
+  panel: { backgroundColor: C.card, borderRadius: 20, padding: 16 },
+  column: { justifyContent: 'space-between', gap: 12 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 16 },
+  tally: { flex: 1, gap: 4, overflow: 'hidden' },
+  list: { gap: 4, marginTop: 6 },
+  item: { flexDirection: 'row', alignItems: 'center', gap: 8, height: 20 },
+  itemDot: { width: 8, height: 8, borderRadius: 4 },
+  controls: { gap: 14 },
+  controlsRow: { flexDirection: 'row', alignItems: 'center', gap: 16 },
+  stopRow: { width: 100 },
+  tools: { flexDirection: 'row', justifyContent: 'space-between', gap: 8 },
+  tool: { minWidth: 52, alignItems: 'center', gap: 4 },
+  toolDisc: { width: SIZE.control, height: SIZE.control, borderRadius: SIZE.control / 2, backgroundColor: C.raised, alignItems: 'center', justifyContent: 'center' },
+  toolOn: { backgroundColor: C.ink },
+  toolText: { color: C.dim, fontSize: 12, fontWeight: '500' },
+  lastWrap: { alignItems: 'center', justifyContent: 'center', gap: 4 },
+  last: { fontWeight: '900', letterSpacing: 2, textAlign: 'center' },
+  lastSub: { height: 32, justifyContent: 'center', paddingHorizontal: 14, borderRadius: 16, backgroundColor: 'rgba(0, 0, 0, 0.72)' },
+  pill: { height: 32, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 14, borderRadius: 16 },
+  pillDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: '#fff' },
+  pillText: { color: '#fff', fontWeight: '700', fontSize: 15 },
 });

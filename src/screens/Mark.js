@@ -1,15 +1,20 @@
-/* Mark the court: a still from the camera, four circles you drag onto the corners of the singles court, then the
-   phone finds the line crossings near your marks to a fraction of a pixel and shows the court it has worked out. */
+/* Step 3, mark the court: a still from the camera, four circles you drag onto the corners of the singles court, then
+   the phone finds the line crossings near your marks to a fraction of a pixel and shows the court it has worked out.
+   The still is shown whole, with the words beside it, so all four corners can be reached. */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Image, PanResponder, StyleSheet, Text, View } from 'react-native';
+import { Image, PanResponder, StyleSheet, View } from 'react-native';
 import Svg, { Circle, Line, Polygon } from 'react-native-svg';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { applyH, calibrateFromCorners, intrinsics, lineSegments, predictKeypoints, refineCalibration, sortCorners } from '../core/geometry';
 import { framing } from '../core/guide';
-import { Button, C, Panel, T } from '../ui/kit';
+import { StepCaption, TopCorners } from '../ui/camera';
+import { Button, C } from '../ui/kit';
+import { BackButton, boxStyle, StepPanel } from '../ui/layout';
 
 const ZOOM = 3;
 const LOUPE = 120;
+const HANDLE = 52;
+// the magnifier's glass, inside its 3-point rim
+const GLASS = LOUPE - 6;
 
 function defaultMarks(w, h) {
   return [
@@ -20,11 +25,10 @@ function defaultMarks(w, h) {
   ];
 }
 
-export default function Mark({ go, cam, status, map, cal, setCal, setNote }) {
-  const inset = useSafeAreaInsets();
+export default function Mark({ go, cam, status, map, frame, cal, setCal, setNote, initial }) {
   const [still, setStill] = useState(null);
   const [marks, setMarks] = useState(null);
-  const [active, setActive] = useState(-1);
+  const [active, setActive] = useState(initial && initial.markActive != null ? initial.markActive : -1);
   const [phase, setPhase] = useState('marking');
   const [result, setResult] = useState(null);
   const marksRef = useRef(null);
@@ -34,15 +38,21 @@ export default function Mark({ go, cam, status, map, cal, setCal, setNote }) {
 
   useEffect(() => {
     let live = true;
-    const timer = setTimeout(() => { if (live && !still) setNote('The camera did not give a picture. Go back and try again.'); }, 4000);
+    let got = false;
+    const timer = setTimeout(() => { if (live && !got) setNote('The camera did not give a picture. Go back and try again.'); }, 4000);
     (async () => {
       try {
+        // the camera may only just have been asked for: give it a moment to be there
+        for (let i = 0; i < 20 && live && !cam.current; i++) await new Promise((r) => setTimeout(r, 100));
         const st = await cam.current.takeStill();
+        got = true;
         if (!live) return;
         setStill(st);
         const old = cal && cal.marks ? [cal.marks.farLeft, cal.marks.farRight, cal.marks.nearRight, cal.marks.nearLeft] : null;
-        setMarks(old && old.every(Boolean) ? old.map((p) => ({ u: p.u, v: p.v })) : defaultMarks(st.w, st.h));
+        const first = initial && initial.marks ? initial.marks(st.w, st.h) : null;
+        setMarks(first || (old && old.every(Boolean) ? old.map((p) => ({ u: p.u, v: p.v })) : defaultMarks(st.w, st.h)));
       } catch (e) {
+        got = true;
         if (live) setNote('The camera did not give a picture. Go back and try again.');
       }
     })();
@@ -76,11 +86,11 @@ export default function Mark({ go, cam, status, map, cal, setCal, setNote }) {
   }), []);
 
   async function done() {
-    if (!status || !marks) return;
+    if (!status || !marksRef.current) return;
     setPhase('working');
     const K = intrinsics(status.w, status.h, status.fov || 70);
-    const cal0 = calibrateFromCorners(marks, K, 'singles');
-    if (!cal0.ok) { setNote(cal0.why); setPhase('marking'); return; }
+    const cal0 = calibrateFromCorners(marksRef.current, K, 'singles');
+    if (!cal0.ok) { setResult(cal0); setPhase('result'); return; }
     let next = cal0;
     try {
       const pred = predictKeypoints(cal0);
@@ -96,116 +106,144 @@ export default function Mark({ go, cam, status, map, cal, setCal, setNote }) {
     setPhase('result');
   }
 
+  // the preview opens straight on what the phone found
+  const wantsResult = !!(initial && initial.markPhase === 'result');
+  const canRun = !!(still && marks && status);
+  useEffect(() => {
+    if (wantsResult && canRun) done();
+  }, [wantsResult, canRun]);
+
+  const caption = <StepCaption step={3} name="Mark the court" />;
+  const back = <BackButton glass onPress={() => go('aim')} />;
+
   if (!still || !marks || !map) {
     return (
-      <View style={[StyleSheet.absoluteFill, s.center]}>
-        <Panel><Text style={T.body}>Taking a still…</Text></Panel>
+      <View style={StyleSheet.absoluteFill}>
+        <View style={boxStyle(frame.stage)}><TopCorners left={back} /></View>
+        <StepPanel frame={frame} caption={caption} title="Taking a still…" />
       </View>
     );
   }
 
+  const { stage } = frame;
   const named = sortCorners(marks);
   const ring = [named.farLeft, named.farRight, named.nearRight, named.nearLeft].map((p) => map.toView(p.u, p.v));
   const img = { left: map.ox, top: map.oy, width: map.imgW * map.s, height: map.imgH * map.s };
   const flip = map.mirrored ? [{ scaleX: -1 }] : [];
-  const activeView = active >= 0 ? map.toView(marks[active].u, marks[active].v) : null;
+  const dragging = phase === 'marking' && active >= 0;
+  const at = dragging ? map.toView(marks[active].u, marks[active].v) : null;
   const fr = result && result.ok ? framing(result) : null;
+  const good = result && result.ok && result.refined;
+
+  // the magnifier: above the finger where there is room, else beside it, and always inside the picture
+  let loupe = null;
+  if (at) {
+    const above = at.y > LOUPE + 44;
+    const left = above ? at.x - LOUPE / 2 : at.x < stage.w / 2 ? at.x + 52 : at.x - LOUPE - 52;
+    const top = above ? at.y - LOUPE - 44 : at.y - LOUPE / 2;
+    loupe = { left: Math.max(4, Math.min(stage.w - LOUPE - 4, left)), top: Math.max(4, Math.min(stage.h - LOUPE - 4, top)) };
+  }
 
   return (
     <View style={StyleSheet.absoluteFill}>
-      <View style={[StyleSheet.absoluteFill, { backgroundColor: '#000' }]} />
-      <Image source={{ uri: still.uri }} style={[s.abs, img, { transform: flip }]} resizeMode="stretch" />
-      <Svg width="100%" height="100%" style={StyleSheet.absoluteFill} pointerEvents="none">
-        {phase !== 'result' ? (
-          <Polygon points={ring.map((p) => `${p.x},${p.y}`).join(' ')} fill="rgba(100,210,255,0.10)" stroke={C.cyan} strokeWidth={2} />
-        ) : null}
-        {phase === 'result' && result && result.ok
-          ? lineSegments().map(([a, b], i) => {
-            const p = applyH(result.H, a[0], a[1]);
-            const q = applyH(result.H, b[0], b[1]);
-            const P = map.toView(p.u, p.v);
-            const Q = map.toView(q.u, q.v);
-            return <Line key={i} x1={P.x} y1={P.y} x2={Q.x} y2={Q.y} stroke={result.refined ? C.go : C.warn} strokeWidth={1.6} />;
-          })
-          : null}
-        {phase === 'result' && result && result.foundPoints
-          ? result.foundPoints.map((p, i) => { const P = map.toView(p.u, p.v); return <Circle key={i} cx={P.x} cy={P.y} r={4} fill={C.go} stroke="#000" strokeWidth={1} />; })
-          : null}
-      </Svg>
-      {phase === 'marking' ? marks.map((m, i) => {
-        const p = map.toView(m.u, m.v);
-        return (
-          <View key={i} {...responders[i].panHandlers} style={[s.handle, { left: p.x - 24, top: p.y - 24 }]}>
-            <View style={[s.dot, active === i && s.dotActive]} />
+      <View style={boxStyle(stage)}>
+        <View style={[StyleSheet.absoluteFill, s.black]} />
+        <Image source={{ uri: still.uri }} style={[s.abs, img, { transform: flip }]} resizeMode="stretch" accessibilityIgnoresInvertColors />
+        <Svg width={stage.w} height={stage.h} style={StyleSheet.absoluteFill} pointerEvents="none">
+          {phase !== 'result' ? (
+            <>
+              <Polygon points={ring.map((p) => `${p.x},${p.y}`).join(' ')} fill="rgba(100, 210, 255, 0.10)" stroke="rgba(0, 0, 0, 0.5)" strokeWidth={4} strokeLinejoin="round" />
+              <Polygon points={ring.map((p) => `${p.x},${p.y}`).join(' ')} fill="none" stroke={C.cyan} strokeWidth={2} strokeLinejoin="round" />
+            </>
+          ) : null}
+          {phase === 'result' && result && result.ok
+            ? lineSegments().map(([a, b], i) => {
+              const p = applyH(result.H, a[0], a[1]);
+              const q = applyH(result.H, b[0], b[1]);
+              const P = map.toView(p.u, p.v);
+              const Q = map.toView(q.u, q.v);
+              return <Line key={i} x1={P.x} y1={P.y} x2={Q.x} y2={Q.y} stroke={result.refined ? C.go : C.warn} strokeWidth={2} strokeLinecap="round" />;
+            })
+            : null}
+          {phase === 'result' && result && result.foundPoints
+            ? result.foundPoints.map((p, i) => { const P = map.toView(p.u, p.v); return <Circle key={i} cx={P.x} cy={P.y} r={4} fill={C.go} stroke="#000" strokeWidth={1} />; })
+            : null}
+        </Svg>
+        {phase === 'marking' ? marks.map((m, i) => {
+          const p = map.toView(m.u, m.v);
+          const where = m === named.farLeft ? 'Far left' : m === named.farRight ? 'Far right' : m === named.nearRight ? 'Near right' : 'Near left';
+          return (
+            <View
+              key={i}
+              {...responders[i].panHandlers}
+              accessible
+              accessibilityLabel={`${where} corner mark`}
+              accessibilityHint="Drag it onto the corner of the singles court"
+              style={[s.handle, { left: p.x - HANDLE / 2, top: p.y - HANDLE / 2 }]}
+            >
+              <View style={[s.dot, active === i && s.dotActive]}><View style={[s.pip, active === i && s.pipActive]} /></View>
+            </View>
+          );
+        }) : null}
+        {loupe ? (
+          <View style={[s.loupe, loupe]} pointerEvents="none">
+            <Image
+              source={{ uri: still.uri }}
+              resizeMode="stretch"
+              style={{
+                position: 'absolute', width: img.width * ZOOM, height: img.height * ZOOM,
+                left: GLASS / 2 - (at.x - map.ox) * ZOOM, top: GLASS / 2 - (at.y - map.oy) * ZOOM, transform: flip,
+              }}
+            />
+            <View style={s.crossH} />
+            <View style={s.crossV} />
           </View>
-        );
-      }) : null}
-      {activeView ? (
-        <View style={[s.loupe, { left: activeView.x - LOUPE / 2, top: activeView.y > LOUPE + 40 ? activeView.y - LOUPE - 40 : activeView.y + 40 }]} pointerEvents="none">
-          <Image
-            source={{ uri: still.uri }}
-            resizeMode="stretch"
-            style={{
-              position: 'absolute', width: img.width * ZOOM, height: img.height * ZOOM,
-              left: LOUPE / 2 - (activeView.x - map.ox) * ZOOM, top: LOUPE / 2 - (activeView.y - map.oy) * ZOOM, transform: flip,
-            }}
-          />
-          <View style={s.crossH} />
-          <View style={s.crossV} />
-        </View>
-      ) : null}
-      <View style={[s.bottom, { paddingLeft: inset.left + 16, paddingRight: inset.right + 16 }]}>
-        <Panel style={s.panel}>
-          {phase === 'marking' ? (
-            <>
-              <Text style={T.h2}>Mark the court</Text>
-              <Text style={T.dim}>Drag the four circles onto the corners of the singles court, where the singles sidelines meet the baselines. Close is enough: the phone finds the exact spots itself.</Text>
-              <View style={s.row}>
-                <Button title="Back" kind="ghost" small onPress={() => go('aim')} />
-                <View style={{ flex: 1 }} />
-                <Button title="Done" kind="go" onPress={done} />
-              </View>
-            </>
-          ) : phase === 'working' ? (
-            <Text style={T.body}>Finding the lines…</Text>
-          ) : result && result.ok ? (
-            <>
-              <Text style={[T.h2, { color: result.refined ? C.go : C.warn }]}>{result.refined ? 'Court found' : 'Court from your marks only'}</Text>
-              <Text style={T.dim}>
-                {result.refined
-                  ? `The phone found ${result.found} of ${result.expected} line crossings. The green lines should sit on the court’s lines.`
-                  : `The phone found only ${result.found || 0} line crossings, too few to sharpen your marks. Check the marks sit right on the corners, or carry on: far-side calls will be rough.`}
-                {fr && !fr.ok ? ` ${fr.text}` : ''}
-              </Text>
-              <View style={s.row}>
-                <Button title="Adjust the marks" kind="ghost" small onPress={() => setPhase('marking')} />
-                <View style={{ flex: 1 }} />
-                <Button title="Looks right" kind="go" onPress={() => { setCal(result); go('checks'); }} />
-              </View>
-            </>
-          ) : (
-            <>
-              <Text style={[T.h2, { color: C.warn }]}>{'That didn\u2019t work'}</Text>
-              <Text style={T.dim}>{result ? result.why : ''}</Text>
-              <Button title="Adjust the marks" small onPress={() => setPhase('marking')} />
-            </>
-          )}
-        </Panel>
+        ) : null}
+        <TopCorners left={back} fade={dragging} />
       </View>
+
+      {phase === 'marking' ? (
+        <StepPanel
+          frame={frame}
+          caption={caption}
+          title="Mark the court"
+          text="Drag the circles onto the four corners of the singles court. Close is enough: the phone finds the exact spots."
+        >
+          <Button title="Find the Court" kind="primary" onPress={done} />
+        </StepPanel>
+      ) : phase === 'working' ? (
+        <StepPanel frame={frame} caption={caption} title="Finding the lines…" />
+      ) : result && result.ok ? (
+        <StepPanel
+          frame={frame}
+          caption={caption}
+          title={good ? 'Court found' : 'Court from your marks only'}
+          tone={good ? 'good' : 'warn'}
+          text={`${good
+            ? `The phone found ${result.found} of ${result.expected} line crossings. The green lines should sit on the court’s lines.`
+            : `The phone found only ${result.found || 0} line crossings, too few to sharpen your marks. Check the marks sit right on the corners, or carry on: far-side calls will be rough.`}${fr && !fr.ok ? ` ${fr.text}` : ''}`}
+        >
+          <Button title="Looks Right" kind="primary" onPress={() => { setCal(result); go('checks'); }} />
+          <Button title="Adjust Marks" onPress={() => setPhase('marking')} />
+        </StepPanel>
+      ) : (
+        <StepPanel frame={frame} caption={caption} title="That didn’t work" tone="warn" text={result ? result.why : ''}>
+          <Button title="Adjust Marks" kind="primary" onPress={() => setPhase('marking')} />
+        </StepPanel>
+      )}
     </View>
   );
 }
 
 const s = StyleSheet.create({
-  center: { alignItems: 'center', justifyContent: 'center' },
   abs: { position: 'absolute' },
-  handle: { position: 'absolute', width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
-  dot: { width: 22, height: 22, borderRadius: 11, borderWidth: 3, borderColor: C.cyan, backgroundColor: 'rgba(100,210,255,0.25)' },
-  dotActive: { borderColor: C.ball, backgroundColor: 'rgba(220,242,75,0.25)' },
+  black: { backgroundColor: '#000' },
+  handle: { position: 'absolute', width: HANDLE, height: HANDLE, alignItems: 'center', justifyContent: 'center' },
+  dot: { width: 28, height: 28, borderRadius: 14, borderWidth: 3, borderColor: C.cyan, backgroundColor: 'rgba(0, 0, 0, 0.25)', alignItems: 'center', justifyContent: 'center' },
+  dotActive: { borderColor: C.ball },
+  pip: { width: 4, height: 4, borderRadius: 2, backgroundColor: C.cyan },
+  pipActive: { backgroundColor: C.ball },
   loupe: { position: 'absolute', width: LOUPE, height: LOUPE, borderRadius: LOUPE / 2, overflow: 'hidden', borderWidth: 3, borderColor: '#fff', backgroundColor: '#000' },
-  crossH: { position: 'absolute', left: 0, right: 0, top: LOUPE / 2 - 0.5, height: 1, backgroundColor: C.ball },
-  crossV: { position: 'absolute', top: 0, bottom: 0, left: LOUPE / 2 - 0.5, width: 1, backgroundColor: C.ball },
-  bottom: { position: 'absolute', bottom: 12, left: 0, right: 0, alignItems: 'center' },
-  panel: { width: '100%', maxWidth: 660, gap: 8 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 4 },
+  crossH: { position: 'absolute', left: 0, right: 0, top: GLASS / 2 - 0.5, height: 1, backgroundColor: C.ball },
+  crossV: { position: 'absolute', top: 0, bottom: 0, left: GLASS / 2 - 0.5, width: 1, backgroundColor: C.ball },
 });

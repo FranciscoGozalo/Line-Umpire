@@ -1,78 +1,244 @@
-/* The look: a dark, camera-app style that stays readable outdoors, and the few pieces every screen uses. */
-import React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+/* The look, and the few pieces every screen is made of: dark and calm, readable outdoors, one size for each kind of
+   control so things line up.
+
+   Sizes: a page's main buttons are 50 points tall, buttons inside cards and over the camera 44, a list row at least
+   48, the segmented control 36. Nothing else is invented on a screen. */
+import React, { useEffect, useState } from 'react';
+import { AccessibilityInfo, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 
 export const C = {
-  bg: '#0b0f0d',
-  panel: 'rgba(16, 20, 18, 0.88)',
-  panelSolid: '#151b18',
-  line: 'rgba(255, 255, 255, 0.14)',
-  ink: '#ffffff',
-  dim: '#a5aca8',
-  cyan: '#64d2ff',
-  go: '#30d158',
-  goInk: '#04210f',
-  stop: '#ff453a',
-  warn: '#ffd60a',
-  ball: '#dcf24b',
+  bg: '#0A0D0B',
+  stage: '#000000',
+  card: '#171C19',
+  raised: '#272D29',
+  chosen: '#5B635E',
+  line: 'rgba(255, 255, 255, 0.10)',
+  edge: 'rgba(255, 255, 255, 0.16)',
+  glass: 'rgba(24, 29, 26, 0.86)',
+  ink: '#FFFFFF',
+  dim: '#A9B1AC',
+  faint: '#737B76',
+  cyan: '#64D2FF',
+  go: '#30D158',
+  goInk: '#03200E',
+  stop: '#FF453A',
+  warn: '#FFD60A',
+  ball: '#DCF24B',
 };
 
-export function Button({ title, onPress, kind = 'plain', disabled, style, small }) {
-  const bg = kind === 'go' ? C.go : kind === 'stop' ? C.stop : kind === 'ghost' ? 'transparent' : '#2c2c2e';
-  const fg = kind === 'go' ? C.goInk : C.ink;
+export const SIZE = { button: 50, control: 44, row: 48, segmented: 36, radius: 20 };
+
+// Words: never more than a third larger than drawn, so a row keeps its shape with Larger Text on.
+export function Tx({ style, children, ...rest }) {
+  return <Text maxFontSizeMultiplier={1.3} {...rest} style={style}>{children}</Text>;
+}
+
+export const T = StyleSheet.create({
+  large: { color: C.ink, fontSize: 34, lineHeight: 41, fontWeight: '800', letterSpacing: 0.3 },
+  title: { color: C.ink, fontSize: 22, lineHeight: 28, fontWeight: '700' },
+  head: { color: C.ink, fontSize: 17, lineHeight: 22, fontWeight: '600' },
+  body: { color: C.ink, fontSize: 17, lineHeight: 22 },
+  sub: { color: C.dim, fontSize: 15, lineHeight: 20 },
+  foot: { color: C.dim, fontSize: 13, lineHeight: 18 },
+  caps: { color: C.dim, fontSize: 12, lineHeight: 16, fontWeight: '600', letterSpacing: 0.7, textTransform: 'uppercase' },
+  num: { fontVariant: ['tabular-nums'] },
+});
+
+export const toneColour = (tone) => (tone === 'good' ? C.go : tone === 'warn' ? C.warn : tone === 'bad' ? C.stop : C.dim);
+
+export function useReduceMotion() {
+  const [reduce, setReduce] = useState(false);
+  useEffect(() => {
+    let live = true;
+    AccessibilityInfo.isReduceMotionEnabled().then((v) => { if (live) setReduce(!!v); }).catch(() => {});
+    const sub = AccessibilityInfo.addEventListener('reduceMotionChanged', (v) => setReduce(!!v));
+    return () => { live = false; if (sub && sub.remove) sub.remove(); };
+  }, []);
+  return reduce;
+}
+
+/* A button. kind: 'primary' (the screen's one main step, green), 'secondary' (grey), 'stop' (red), 'plain' (words
+   only). size: 'page' (50 points: a page's foot, a camera step's panel) or 'card' (44: inside a card). */
+export function Button({ title, onPress, kind = 'secondary', size = 'page', disabled, busy, icon, label, style, grow }) {
+  const bg = kind === 'primary' ? C.go : kind === 'stop' ? C.stop : kind === 'plain' ? 'transparent' : C.raised;
+  const fg = kind === 'primary' ? C.goInk : kind === 'plain' ? C.go : C.ink;
+  const h = size === 'page' ? SIZE.button : SIZE.control;
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={label || title}
+      accessibilityState={{ disabled: !!disabled, busy: !!busy }}
       disabled={disabled}
       onPress={onPress}
       style={({ pressed }) => [
-        s.btn,
-        small && s.btnSmall,
-        { backgroundColor: bg, opacity: disabled ? 0.4 : pressed ? 0.75 : 1 },
-        kind === 'ghost' && s.ghost,
+        s.button,
+        { height: h, borderRadius: h / 2, backgroundColor: bg, opacity: disabled ? 0.45 : pressed ? 0.7 : 1 },
+        grow && s.grow,
         style,
       ]}
     >
-      <Text style={[s.btnText, small && s.btnTextSmall, { color: fg }]}>{title}</Text>
+      {icon || null}
+      <Tx numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={[s.buttonText, size === 'card' && s.buttonTextCard, { color: fg }]}>{title}</Tx>
     </Pressable>
   );
 }
 
-export function Segmented({ options, value, onChange }) {
+// One choice of a few, on a single line whatever the width.
+export function Segmented({ options, value, onChange, label }) {
   return (
-    <View style={s.seg}>
-      {options.map(([v, label]) => (
-        <Pressable key={v} accessibilityRole="button" accessibilityState={{ selected: v === value }} onPress={() => onChange(v)} style={[s.segItem, v === value && s.segOn]}>
-          <Text style={[s.segText, v === value && s.segTextOn]}>{label}</Text>
-        </Pressable>
-      ))}
+    <View style={s.seg} accessibilityRole="radiogroup" accessibilityLabel={label}>
+      {options.map(([v, text]) => {
+        const on = v === value;
+        return (
+          <Pressable
+            key={v}
+            accessibilityRole="radio"
+            accessibilityLabel={text}
+            accessibilityState={{ selected: on, checked: on }}
+            onPress={() => onChange(v)}
+            hitSlop={{ top: 4, bottom: 4 }}
+            style={[s.segItem, on && s.segOn]}
+          >
+            <Tx numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={[s.segText, on && s.segTextOn]}>{text}</Tx>
+          </Pressable>
+        );
+      })}
     </View>
   );
 }
 
-export function Panel({ children, style }) {
-  return <View style={[s.panel, style]}>{children}</View>;
+// A group: a small heading, a card, and a sentence under it.
+export function Group({ title, footer, children, style }) {
+  return (
+    <View style={style}>
+      {title ? <Tx style={[T.caps, s.groupTitle]} accessibilityRole="header">{title}</Tx> : null}
+      <View style={s.card}>{children}</View>
+      {typeof footer === 'string' ? <Tx style={[T.foot, s.groupFoot]}>{footer}</Tx> : footer ? <View style={s.groupFoot}>{footer}</View> : null}
+    </View>
+  );
 }
 
-export const T = StyleSheet.create({
-  h1: { color: C.ink, fontSize: 34, fontWeight: '800', letterSpacing: 0.2 },
-  h2: { color: C.ink, fontSize: 22, fontWeight: '700' },
-  body: { color: C.ink, fontSize: 16, lineHeight: 22 },
-  dim: { color: C.dim, fontSize: 14, lineHeight: 20 },
-  label: { color: C.dim, fontSize: 12, fontWeight: '600', letterSpacing: 0.8, textTransform: 'uppercase' },
-  num: { color: C.ink, fontSize: 16, fontVariant: ['tabular-nums'] },
-});
+export function Card({ children, style }) {
+  return <View style={[s.card, style]}>{children}</View>;
+}
+
+export function Divider() {
+  return <View style={s.divider} />;
+}
+
+// Rows of a card, with a hairline between each.
+export function Rows({ children }) {
+  const items = React.Children.toArray(children).filter(Boolean);
+  return items.map((child, i) => (
+    <React.Fragment key={child.key || i}>
+      {i > 0 ? <Divider /> : null}
+      {child}
+    </React.Fragment>
+  ));
+}
+
+/* A row: its name on the left, and on the right a value (coloured by tone), a control, or a chevron when it opens
+   something. With onPress the whole row is the button. */
+export function Row({ title, detail, value, tone, right, onPress, tint, chevron, label, disabled }) {
+  const inside = (
+    <>
+      <View style={s.rowText}>
+        <Tx style={[T.body, tint && { color: C.go }, disabled && { color: C.faint }]}>{title}</Tx>
+        {detail ? <Tx style={T.foot}>{detail}</Tx> : null}
+      </View>
+      {value != null ? <Tx style={[T.body, T.num, s.rowValue, { color: toneColour(tone) }]}>{value}</Tx> : null}
+      {right || null}
+      {chevron || null}
+    </>
+  );
+  if (!onPress) {
+    return <View style={s.row} accessible accessibilityLabel={label || (value != null ? `${title}, ${value}` : undefined)}>{inside}</View>;
+  }
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label || title}
+      accessibilityState={{ disabled: !!disabled }}
+      disabled={disabled}
+      onPress={onPress}
+      style={({ pressed }) => [s.row, pressed && s.rowPressed]}
+    >
+      {inside}
+    </Pressable>
+  );
+}
+
+export function SwitchRow({ title, detail, value, onChange }) {
+  return (
+    <View style={s.row}>
+      <View style={s.rowText}>
+        <Tx style={T.body}>{title}</Tx>
+        {detail ? <Tx style={T.foot}>{detail}</Tx> : null}
+      </View>
+      <Switch
+        accessibilityLabel={title}
+        value={value}
+        onValueChange={onChange}
+        trackColor={{ false: C.raised, true: C.go }}
+        thumbColor="#FFFFFF"
+        ios_backgroundColor={C.raised}
+      />
+    </View>
+  );
+}
+
+// Where you are in the four steps of setting up.
+export function Steps({ step, name, compact }) {
+  return (
+    <View style={s.steps} accessible accessibilityLabel={`Step ${step} of 4${name ? `, ${name}` : ''}`}>
+      <View style={s.stepBars}>
+        {[1, 2, 3, 4].map((n) => <View key={n} style={[s.stepBar, n <= step && s.stepBarOn]} />)}
+      </View>
+      {compact ? null : <Tx style={T.caps}>{`Step ${step} of 4`}</Tx>}
+    </View>
+  );
+}
+
+// A round control: the way back on a page, and the controls that float over the camera.
+export function RoundButton({ onPress, label, children, glass, style, disabled }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled: !!disabled }}
+      disabled={disabled}
+      onPress={onPress}
+      hitSlop={4}
+      style={({ pressed }) => [s.round, glass ? s.glass : s.roundSolid, { opacity: disabled ? 0.45 : pressed ? 0.7 : 1 }, style]}
+    >
+      {children}
+    </Pressable>
+  );
+}
 
 const s = StyleSheet.create({
-  btn: { borderRadius: 999, paddingVertical: 13, paddingHorizontal: 22, alignItems: 'center', justifyContent: 'center' },
-  btnSmall: { paddingVertical: 8, paddingHorizontal: 14 },
-  btnText: { fontSize: 17, fontWeight: '700' },
-  btnTextSmall: { fontSize: 14, fontWeight: '600' },
-  ghost: { borderWidth: 1, borderColor: C.line },
-  seg: { flexDirection: 'row', borderRadius: 10, backgroundColor: '#2c2c2e', padding: 2 },
-  segItem: { flex: 1, paddingVertical: 8, paddingHorizontal: 10, borderRadius: 8, alignItems: 'center' },
-  segOn: { backgroundColor: C.ink },
-  segText: { color: C.ink, fontSize: 14, fontWeight: '600' },
-  segTextOn: { color: '#000' },
-  panel: { backgroundColor: C.panel, borderRadius: 18, padding: 16 },
+  grow: { flex: 1 },
+  button: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 16 },
+  buttonText: { fontSize: 17, fontWeight: '600', flexShrink: 1 },
+  buttonTextCard: { fontSize: 16 },
+  seg: { flexDirection: 'row', height: SIZE.segmented, borderRadius: 10, backgroundColor: C.raised, padding: 2 },
+  segItem: { flex: 1, borderRadius: 8, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 },
+  segOn: { backgroundColor: C.chosen },
+  segText: { color: C.dim, fontSize: 15, fontWeight: '500' },
+  segTextOn: { color: C.ink, fontWeight: '600' },
+  groupTitle: { marginLeft: 16, marginBottom: 8 },
+  groupFoot: { marginHorizontal: 16, marginTop: 8, gap: 4 },
+  card: { backgroundColor: C.card, borderRadius: SIZE.radius, overflow: 'hidden' },
+  divider: { height: StyleSheet.hairlineWidth, backgroundColor: C.edge, marginLeft: 16 },
+  row: { minHeight: SIZE.row, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 10 },
+  rowPressed: { backgroundColor: C.raised },
+  rowText: { flex: 1, gap: 2 },
+  rowValue: { flexShrink: 1, textAlign: 'right', maxWidth: '60%' },
+  steps: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  stepBars: { flexDirection: 'row', gap: 4 },
+  stepBar: { width: 14, height: 4, borderRadius: 2, backgroundColor: C.raised },
+  stepBarOn: { backgroundColor: C.go },
+  round: { width: SIZE.control, height: SIZE.control, borderRadius: SIZE.control / 2, alignItems: 'center', justifyContent: 'center' },
+  roundSolid: { backgroundColor: C.card },
+  glass: { backgroundColor: C.glass, borderWidth: StyleSheet.hairlineWidth, borderColor: C.edge },
 });

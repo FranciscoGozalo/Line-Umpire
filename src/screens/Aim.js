@@ -1,13 +1,17 @@
+/* Step 2: aim the phone. A level from the motion sensor, a band the far baseline should sit in, and the whole picture
+   in view, corners and all: the words and the button sit beside it, never over it. */
 import React, { useEffect, useRef, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
-import Svg, { Line, Rect } from 'react-native-svg';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { StyleSheet, View } from 'react-native';
+import Svg, { Circle, Line, Path, Rect } from 'react-native-svg';
 import { motion, say } from '../../modules/line-umpire-camera';
 import { levelFrom, levelAdvice } from '../core/guide';
-import { Button, C, Panel, T } from '../ui/kit';
+import { ClipButton, StepCaption, TopCorners } from '../ui/camera';
+import { Button, C, Tx } from '../ui/kit';
+import { BackButton, boxStyle, StepPanel } from '../ui/layout';
 
-export default function Aim({ go, settings, map, layout, status, record, recording }) {
-  const inset = useSafeAreaInsets();
+const SHADE = 'rgba(0, 0, 0, 0.55)';
+
+export default function Aim({ go, settings, map, frame, status, record, recording }) {
   const [level, setLevel] = useState(null);
   const spoken = useRef({ text: '', at: 0 });
   const cam = settings.camera === 'front' ? 'front' : 'back';
@@ -30,56 +34,79 @@ export default function Aim({ go, settings, map, layout, status, record, recordi
     }
   }, [advice.text, advice.ok, settings.voice, level]);
 
-  // the band the far baseline should sit in, and the middle of the picture
-  const band = map ? [map.toView(0, map.imgH * 0.05).y, map.toView(0, map.imgH * 0.42).y] : null;
+  const { stage } = frame;
+  const roomy = stage.w >= 520;
+  // the band the far baseline should sit in: across the middle of the picture, clear of the controls in its corners
+  const edge = Math.max(stage.w * 0.2, roomy ? 140 : 64);
+  const bandTop = map ? map.toView(0, map.imgH * 0.05).y : 0;
+  const band = map ? { x: edge, y: bandTop, w: stage.w - 2 * edge, h: map.toView(0, map.imgH * 0.42).y - bandTop } : null;
+  // the level: two fixed marks, and between them a line that lies along the true horizontal, drawn steeper than it
+  // is so a degree can be seen
   const roll = level ? level.roll : 0;
-  const cx = layout.w / 2;
-  const cy = layout.h / 2;
-  const half = Math.min(layout.w, layout.h) * 0.45;
-  const a = (-roll * Math.PI) / 180;
+  const cx = stage.w / 2;
+  const cy = stage.h * 0.64;
+  const half = Math.min(stage.w * 0.2, 150);
+  const a = (-Math.max(-12, Math.min(12, roll)) * 3 * Math.PI) / 180;
+  const dx = half * Math.cos(a);
+  const dy = half * Math.sin(a);
+  const colour = advice.ok ? C.go : C.warn;
 
   return (
     <View style={StyleSheet.absoluteFill}>
-      <Svg width={layout.w} height={layout.h} style={StyleSheet.absoluteFill} pointerEvents="none">
-        {band && map ? <Rect x={map.ox} y={band[0]} width={map.imgW * map.s} height={band[1] - band[0]} fill="rgba(100,210,255,0.13)" stroke="rgba(100,210,255,0.7)" strokeDasharray="6 6" /> : null}
-        {map ? <Line x1={cx} y1={map.oy} x2={cx} y2={map.oy + map.imgH * map.s} stroke="rgba(255,255,255,0.35)" strokeDasharray="4 6" /> : null}
-        <Line x1={cx - half} y1={cy} x2={cx + half} y2={cy} stroke="rgba(255,255,255,0.45)" strokeWidth={1.5} strokeDasharray="10 8" />
-        <Line
-          x1={cx - half * Math.cos(a)} y1={cy - half * Math.sin(a)} x2={cx + half * Math.cos(a)} y2={cy + half * Math.sin(a)}
-          stroke={advice.ok ? C.go : C.warn} strokeWidth={3}
-        />
-      </Svg>
-      {band ? <Text style={[s.bandLabel, { top: band[0] + 6, left: (map ? map.ox : 0) + inset.left + 12 }]}>far baseline goes in this band</Text> : null}
-      <View style={[s.top, { paddingLeft: inset.left + 16, paddingRight: inset.right + 16 }]}>
-        <Button title="Back" kind="ghost" small onPress={() => go('speaker')} />
-        <Text style={s.step}>Step 2 of 4 · Aim</Text>
-        <Text style={s.fps}>{status ? `${status.fps} fps · ${status.position === 'front' ? 'front camera' : 'back camera'}` : 'Starting the camera…'}</Text>
-      </View>
-      <View style={[s.bottom, { paddingLeft: inset.left + 16, paddingRight: inset.right + 16 }]}>
-        <Panel style={s.panel}>
-          <Text style={[T.h2, { color: advice.ok ? C.go : C.warn }]}>{advice.ok ? 'Level' : advice.short}</Text>
-          <Text style={T.dim}>
-            {advice.ok
-              ? 'Tilt and turn the mount until the far baseline sits in the blue band and you can see all four corners of the court. Stand to one side so you are not in the way.'
-              : advice.text}
-          </Text>
-          <View style={s.row}>
-            <Button title={recording ? 'Recording…' : 'Record a test clip'} kind="ghost" small disabled={!!recording || !status} onPress={() => record(30)} />
-            <View style={{ flex: 1 }} />
-            <Button title={advice.ok ? 'Mark the court' : 'Mark it anyway'} kind={advice.ok ? 'go' : 'plain'} disabled={!status} onPress={() => go('mark')} />
+      <View style={boxStyle(stage)}>
+        <Svg width={stage.w} height={stage.h} style={StyleSheet.absoluteFill} pointerEvents="none">
+          {band ? (
+            <>
+              <Rect x={band.x} y={band.y} width={band.w} height={band.h} rx={10} fill="rgba(100, 210, 255, 0.12)" stroke={SHADE} strokeWidth={4} />
+              <Rect x={band.x} y={band.y} width={band.w} height={band.h} rx={10} fill="none" stroke={C.cyan} strokeWidth={2} />
+              <Path d={`M${cx} ${band.y + band.h} v10`} stroke={C.cyan} strokeWidth={2} strokeLinecap="round" />
+              <Path d={`M${cx} ${stage.h - 4} v-12`} stroke={SHADE} strokeWidth={5} strokeLinecap="round" />
+              <Path d={`M${cx} ${stage.h - 4} v-12`} stroke="#fff" strokeWidth={2} strokeLinecap="round" />
+            </>
+          ) : null}
+          {level && level.sideways ? (
+            <>
+              <Line x1={cx - half - 26} y1={cy} x2={cx - half - 6} y2={cy} stroke={SHADE} strokeWidth={6} strokeLinecap="round" />
+              <Line x1={cx + half + 6} y1={cy} x2={cx + half + 26} y2={cy} stroke={SHADE} strokeWidth={6} strokeLinecap="round" />
+              <Line x1={cx - dx} y1={cy - dy} x2={cx + dx} y2={cy + dy} stroke={SHADE} strokeWidth={7} strokeLinecap="round" />
+              <Line x1={cx - half - 26} y1={cy} x2={cx - half - 6} y2={cy} stroke="#fff" strokeWidth={3} strokeLinecap="round" />
+              <Line x1={cx + half + 6} y1={cy} x2={cx + half + 26} y2={cy} stroke="#fff" strokeWidth={3} strokeLinecap="round" />
+              <Line x1={cx - dx} y1={cy - dy} x2={cx + dx} y2={cy + dy} stroke={colour} strokeWidth={3.5} strokeLinecap="round" />
+              <Circle cx={cx} cy={cy} r={5} fill={colour} stroke={SHADE} strokeWidth={2} />
+            </>
+          ) : null}
+        </Svg>
+        {band ? (
+          <View style={[s.bandLabel, { left: band.x + 8, top: band.y + 8 }]} pointerEvents="none">
+            <Tx style={s.bandText} numberOfLines={1}>Far baseline here</Tx>
           </View>
-        </Panel>
+        ) : null}
+        {level && level.sideways ? (
+          <View style={[s.degrees, { left: cx - 32, top: cy + 14 }]} pointerEvents="none" accessible accessibilityLabel={`${Math.abs(roll).toFixed(1)} degrees off level`}>
+            <Tx style={[s.degreesText, { color: colour }]}>{`${Math.abs(roll).toFixed(1)}°`}</Tx>
+          </View>
+        ) : null}
+        <TopCorners
+          left={<BackButton glass onPress={() => go('speaker')} />}
+          right={<ClipButton record={record} recording={recording} disabled={!status} showTitle={roomy} />}
+        />
       </View>
+      <StepPanel
+        frame={frame}
+        caption={<StepCaption step={2} name="Aim" info={status ? `${status.fps} fps · ${status.position === 'front' ? 'front' : 'back'}` : null} />}
+        title={!status ? 'Starting the camera…' : advice.ok ? 'Level' : advice.short}
+        tone={!status ? null : advice.ok ? 'good' : 'warn'}
+        text={advice.ok ? 'Now put the far baseline in the blue band, with all four corners in view.' : advice.text}
+      >
+        <Button title={advice.ok ? 'Mark the Court' : 'Mark It Anyway'} kind={advice.ok ? 'primary' : 'secondary'} disabled={!status} onPress={() => go('mark')} />
+      </StepPanel>
     </View>
   );
 }
 
 const s = StyleSheet.create({
-  top: { position: 'absolute', top: 12, left: 0, right: 0, flexDirection: 'row', alignItems: 'center', gap: 12 },
-  step: { color: C.ink, fontWeight: '700', fontSize: 16, backgroundColor: C.panel, paddingVertical: 6, paddingHorizontal: 12, borderRadius: 999, overflow: 'hidden' },
-  fps: { color: C.dim, fontSize: 13, marginLeft: 'auto', backgroundColor: C.panel, paddingVertical: 5, paddingHorizontal: 10, borderRadius: 999, overflow: 'hidden' },
-  bandLabel: { position: 'absolute', color: '#9fe3ff', fontSize: 12, fontWeight: '600', backgroundColor: 'rgba(10,30,45,0.7)', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4, overflow: 'hidden' },
-  bottom: { position: 'absolute', bottom: 12, left: 0, right: 0, alignItems: 'center' },
-  panel: { width: '100%', maxWidth: 640, gap: 8 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 4 },
+  bandLabel: { position: 'absolute', height: 24, justifyContent: 'center', paddingHorizontal: 8, borderRadius: 8, backgroundColor: 'rgba(6, 30, 44, 0.92)' },
+  bandText: { color: '#9FE3FF', fontSize: 13, fontWeight: '600' },
+  degrees: { position: 'absolute', width: 64, height: 24, alignItems: 'center', justifyContent: 'center', borderRadius: 8, backgroundColor: 'rgba(0, 0, 0, 0.72)' },
+  degreesText: { fontSize: 14, fontWeight: '700', fontVariant: ['tabular-nums'] },
 });
