@@ -13,7 +13,8 @@
     "production": {
       "ios": {
         "language": "en-GB",
-        "appName": "Line Umpire Glasgow"
+        "appName": "Line Umpire Glasgow",
+        "ascAppId": "6840455085"
       }
     }
   }
