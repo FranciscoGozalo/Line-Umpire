@@ -7,6 +7,13 @@ import UIKit
    the court, the line finder on that still, and test clips. Frames come at the camera's fastest rate for a full HD
    picture: 120 a second on the front camera, up to 240 on the back. The picture handed to the finders is upright
    and never mirrored; only the preview of the front camera is mirrored, like a selfie. */
+// The live picture has a plain view of its own, whose layer is the camera's preview layer (Apple's own pattern),
+// so nothing React Native does to the camera view's layer can touch it.
+final class PreviewHost: UIView {
+  override class var layerClass: AnyClass { AVCaptureVideoPreviewLayer.self }
+  var preview: AVCaptureVideoPreviewLayer { layer as! AVCaptureVideoPreviewLayer }
+}
+
 final class LineUmpireCameraView: ExpoView, AVCaptureVideoDataOutputSampleBufferDelegate {
   let onStatus = EventDispatcher()
   let onFrames = EventDispatcher()
@@ -15,7 +22,8 @@ final class LineUmpireCameraView: ExpoView, AVCaptureVideoDataOutputSampleBuffer
   private let sessionQueue = DispatchQueue(label: "lineumpire.session")
   private let videoQueue = DispatchQueue(label: "lineumpire.video", qos: .userInteractive)
   private let output = AVCaptureVideoDataOutput()
-  private let preview = AVCaptureVideoPreviewLayer()
+  private let host = PreviewHost()
+  private var preview: AVCaptureVideoPreviewLayer { host.preview }
   private let ciContext = CIContext()
 
   // set on the session queue, read on the video queue
@@ -48,9 +56,13 @@ final class LineUmpireCameraView: ExpoView, AVCaptureVideoDataOutputSampleBuffer
     super.init(appContext: appContext)
     clipsToBounds = true
     backgroundColor = .black
+    host.backgroundColor = .black
+    host.isUserInteractionEnabled = false
+    host.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+    host.frame = bounds
+    addSubview(host)
     preview.session = session
     preview.videoGravity = .resizeAspect
-    layer.addSublayer(preview)
     session.automaticallyConfiguresApplicationAudioSession = false
     output.alwaysDiscardsLateVideoFrames = true
     output.videoSettings = [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_420YpCbCr8BiPlanarFullRange]
@@ -61,8 +73,10 @@ final class LineUmpireCameraView: ExpoView, AVCaptureVideoDataOutputSampleBuffer
     super.layoutSubviews()
     CATransaction.begin()
     CATransaction.setDisableActions(true)
-    preview.frame = bounds
+    host.frame = bounds
     CATransaction.commit()
+    if host.superview !== self { addSubview(host) }
+    sendSubviewToBack(host)
   }
 
   override func didMoveToWindow() {
@@ -263,8 +277,15 @@ final class LineUmpireCameraView: ExpoView, AVCaptureVideoDataOutputSampleBuffer
     }
   }
 
+  // With each status goes whether the live picture is really on screen (previewing, and the size it has).
   private func sendStatus(_ payload: [String: Any]) {
-    DispatchQueue.main.async { self.onStatus(payload) }
+    DispatchQueue.main.async {
+      var p = payload
+      p["previewing"] = self.preview.isPreviewing
+      p["previewW"] = Double(self.host.bounds.width)
+      p["previewH"] = Double(self.host.bounds.height)
+      self.onStatus(p)
+    }
   }
 
   // MARK: - frames
