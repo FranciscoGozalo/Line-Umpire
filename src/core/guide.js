@@ -62,11 +62,21 @@ function cmPerPx(cal, x, y) {
   return d > 0 ? 10 / d : null;
 }
 
+// How far off a typical call is where a pixel covers c centimetres of court (from the simulator's results).
+const typical = (c) => (c == null ? null : Math.sqrt((0.2 * c) ** 2 + 1.5 ** 2));
+
+/* How far off, in metres, a call at this spot on the court typically is. A ball measured out by less than this
+   could as easily be in. With marks alone (no line crossings found) the court itself is rough, so three times it. */
+export function missAt(cal, x, y) {
+  const cm = typical(cmPerPx(cal, x, y));
+  if (cm == null) return 0.1;
+  return (cal.refined ? cm : 3 * cm) / 100;
+}
+
 // How far off a typical call should be on each half (from the simulator's results), and plain advice.
 export function expectations(cal) {
   const near = cmPerPx(cal, 0, -COURT.halfL);
   const far = cmPerPx(cal, 0, COURT.halfL);
-  const typical = (c) => (c == null ? null : Math.sqrt((0.2 * c) ** 2 + 1.5 ** 2));
   const advice = [];
   if (cal.height < 1.8) advice.push(`It’s ${cal.height.toFixed(1)} m up. Higher would help the far side.`);
   if (Math.abs(cal.x) > 1.5) advice.push(`It’s ${Math.abs(cal.x).toFixed(1)} m off the middle. That works; nearer the middle is better.`);
