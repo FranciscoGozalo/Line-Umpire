@@ -44,18 +44,26 @@ The same logic as the line-calling mock, tested here on simulated play (`npm tes
 | `src/screens` | The screens: Home, Speaker, Aim, Mark, Checks, Calling, Clips |
 | `modules/line-umpire-camera` | The native side, in Swift: the camera at full frame rate, the ball finder, the line finder, test clips, the voice, the motion sensor |
 | `test` | The tests, with the simulator from the mock (`test/helpers/sim.cjs`) |
-| `tools/first-build.mjs` | The first build, in one command |
 
 ## Building
 
-As for Court Booker: no Mac, builds by Expo in the cloud, to TestFlight.
+As for The Tennis Broker: no Mac and no PC. Builds are made by Expo in the cloud, on the faogozalos-team account
+(`@faogozalos-team/line-umpire`), from a Claude session signed in as the team's build robot (`EXPO_TOKEN`), with the
+team's App Store Connect key in the session's environment (`EXPO_ASC_KEY_ID`, `EXPO_ASC_ISSUER_ID`,
+`EXPO_ASC_KEY_P8`, `EXPO_APPLE_TEAM_ID`), so nobody types an Apple password.
 
-- **The first build**, once, from your PC: `node tools/first-build.mjs`. It signs in to Expo (the same account as Court
-  Booker), makes the app's project there, and starts the build. Apple's questions come in that window.
-- **A change in `src`**: `npm test`, then
+- **Done once (28 November 2026):** the app's ID `com.franciscogozalo.lineumpire` registered with Apple, its
+  provisioning profile made (reusing the team's distribution certificate, which expires on 26 October 2027), the
+  app's page in App Store Connect made by Francisco (Apple ID `6840455085`: Apple's API can't create an app), the team
+  key assigned to the project for EAS Submit, and Francisco added to the internal TestFlight group, Team (Expo).
+  Build 0.1.0 (1) went to TestFlight.
+- **The key, for each command that signs:** written from `EXPO_ASC_KEY_P8` to a file in the session's scratch folder,
+  never the repository, never printed, and named by `EXPO_ASC_API_KEY_PATH` with `EXPO_APPLE_TEAM_TYPE=INDIVIDUAL`.
+- **A change in `src`:** `npm test`, `npx expo export --platform ios`, then
   `npx eas-cli update --channel production --environment production --platform ios --message "what changed" --non-interactive`.
   The app picks it up when it next opens.
 - **A native change** (anything in `modules`, `app.json`, a package): raise `version` in `app.json`, then
-  `npx eas-cli build --platform ios --profile production --auto-submit`.
+  `npx eas-cli build --platform ios --profile production --non-interactive --no-wait` and, once it has finished,
+  `npx eas-cli submit --platform ios --profile production --id <build id> --non-interactive`.
 - **Before a native build**, to see that the Swift compiles without spending one of Expo's builds:
   Actions > iPhone simulator > Run workflow. It also photographs the first screen.
