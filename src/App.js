@@ -60,7 +60,8 @@ function useOpensAsHeld() {
       try { await ScreenOrientation.lockAsync(sideways ? Lock.LANDSCAPE : Lock.PORTRAIT_UP); } catch (e) { /* stays as it is */ }
       if (live) setReady(true);
       await wait(700);
-      try { await ScreenOrientation.lockAsync(Lock.ALL_BUT_UPSIDE_DOWN); } catch (e) { /* stays as it is */ }
+      // DEFAULT: every way up but upside down
+      try { await ScreenOrientation.lockAsync(Lock.DEFAULT); } catch (e) { /* stays as it is */ }
     })();
     return () => { live = false; };
   }, []);
@@ -71,12 +72,15 @@ function useOpensAsHeld() {
    side (gravity runs along its width) the screen is held that way round, so the words read level even with Portrait
    Orientation Lock on; upright again, it is free to turn back. Everywhere else it simply turns with the phone. */
 function useFollowsPhone(ready, cameraOn) {
+  const held = useRef(false);
   useEffect(() => {
     if (Platform.OS === 'web' || !ready) return undefined;
     const Lock = ScreenOrientation.OrientationLock;
     const lock = (l) => ScreenOrientation.lockAsync(l).catch(() => {});
-    if (!cameraOn) { lock(Lock.ALL_BUT_UPSIDE_DOWN); return undefined; }
-    let held = null;
+    // leaving the camera steps frees the screen again (at opening, useOpensAsHeld has already seen to it)
+    if (!cameraOn) { if (held.current) lock(Lock.DEFAULT); held.current = false; return undefined; }
+    held.current = true;
+    let way = null;
     const look = () => {
       let g = null;
       try { g = motion(); } catch (e) { g = null; }
@@ -84,14 +88,14 @@ function useFollowsPhone(ready, cameraOn) {
       const len = Math.hypot(g.gx, g.gy, g.gz) || 1;
       const ax = Math.abs(g.gx);
       const ay = Math.abs(g.gy);
-      let want = held;
+      let want = way;
       // clearly on its side, or clearly upright; in between (or flat on a table) it stays as it was
       if (ax > 0.5 * len && ax > 1.6 * ay) want = g.gx < 0 ? 'right' : 'left';
       else if (ay > 0.5 * len && ay > 1.6 * ax) want = 'up';
-      if (want === held) return;
-      held = want;
+      if (want === way) return;
+      way = want;
       // gravity towards the phone's left edge is the screen's "landscape right", and the other way round
-      lock(want === 'right' ? Lock.LANDSCAPE_RIGHT : want === 'left' ? Lock.LANDSCAPE_LEFT : Lock.ALL_BUT_UPSIDE_DOWN);
+      lock(want === 'right' ? Lock.LANDSCAPE_RIGHT : want === 'left' ? Lock.LANDSCAPE_LEFT : Lock.DEFAULT);
     };
     look();
     const id = setInterval(look, 300);
