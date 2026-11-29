@@ -1,133 +1,25 @@
 import CoreVideo
 import Foundation
 
-struct Blob {
-  var u: Double
-  var v: Double
-  var d: Double
-}
-
-/* The ball finder (version 1, no machine learning yet): a spot that is tennis-ball yellow and has just changed
-   from what was there two frames ago. It works on the colour half of the picture (half the width and height of
-   the full frame), inside the part of the picture around the court. */
-final class BallFinder {
-  // the part of the picture to search, in full-frame pixels: x0, y0, x1, y1 (nil: all of it)
-  var roi: [Int]?
-  // tennis-ball yellow in the camera's own colour terms (full range): low blue, middling red, bright
-  var cbMax = 104
-  var crMin = 104
-  var crMax = 156
-  var yMin = 90
-  var motionMin = 14
-  // the biggest spot still taken for a ball (in colour-plane pixels), and how many spots a frame may report
-  var maxArea = 900
-  var keep = 6
-
-  private var prev1: [UInt8] = []
-  private var prev2: [UInt8] = []
-  private var mask: [UInt8] = []
-  private var stack: [Int32] = []
-  private var cw = 0
-  private var ch = 0
-
+// The ball finder itself is in BallFinderCore.swift (it needs nothing of the camera's, so it can be run and checked
+// on its own). Here it is handed a frame as the camera delivers it: brightness, and colour at half the size.
+extension BallFinder {
   func find(_ pb: CVPixelBuffer) -> [Blob] {
     guard CVPixelBufferGetPlaneCount(pb) >= 2 else { return [] }
     CVPixelBufferLockBaseAddress(pb, .readOnly)
     defer { CVPixelBufferUnlockBaseAddress(pb, .readOnly) }
-    let yw = CVPixelBufferGetWidthOfPlane(pb, 0)
-    let yh = CVPixelBufferGetHeightOfPlane(pb, 0)
-    let w = CVPixelBufferGetWidthOfPlane(pb, 1)
-    let h = CVPixelBufferGetHeightOfPlane(pb, 1)
-    guard w > 4, h > 4,
-          let yBase = CVPixelBufferGetBaseAddressOfPlane(pb, 0)?.assumingMemoryBound(to: UInt8.self),
+    guard let yBase = CVPixelBufferGetBaseAddressOfPlane(pb, 0)?.assumingMemoryBound(to: UInt8.self),
           let cBase = CVPixelBufferGetBaseAddressOfPlane(pb, 1)?.assumingMemoryBound(to: UInt8.self) else { return [] }
-    let yStride = CVPixelBufferGetBytesPerRowOfPlane(pb, 0)
-    let cStride = CVPixelBufferGetBytesPerRowOfPlane(pb, 1)
-    let sx = max(1, yw / w)
-    let sy = max(1, yh / h)
-    if w != cw || h != ch {
-      cw = w
-      ch = h
-      prev1 = [UInt8](repeating: 0, count: w * h)
-      prev2 = [UInt8](repeating: 0, count: w * h)
-      mask = [UInt8](repeating: 0, count: w * h)
-    }
-    var x0 = 0, y0 = 0, x1 = w, y1 = h
-    if let r = roi, r.count == 4 {
-      x0 = max(0, r[0] / sx)
-      y0 = max(0, r[1] / sy)
-      x1 = min(w, r[2] / sx)
-      y1 = min(h, r[3] / sy)
-    }
-    guard x1 > x0 + 2, y1 > y0 + 2 else { return [] }
-
-    let cbMax = self.cbMax, crMin = self.crMin, crMax = self.crMax, yMin = self.yMin, motionMin = self.motionMin
-    let maxArea = self.maxArea
-    prev1.withUnsafeMutableBufferPointer { p1 in
-      prev2.withUnsafeMutableBufferPointer { p2 in
-        mask.withUnsafeMutableBufferPointer { m in
-          for y in y0..<y1 {
-            let cRow = cBase + y * cStride
-            let yRow = yBase + (y * sy) * yStride
-            let base = y * w
-            for x in x0..<x1 {
-              let i = base + x
-              let luma = Int(yRow[x * sx])
-              let moved = abs(luma - Int(p2[i])) >= motionMin
-              p2[i] = p1[i]
-              p1[i] = UInt8(luma)
-              let cb = Int(cRow[2 * x])
-              let cr = Int(cRow[2 * x + 1])
-              m[i] = (moved && cb <= cbMax && cr >= crMin && cr <= crMax && luma >= yMin) ? 1 : 0
-            }
-          }
-        }
-      }
-    }
-
-    var blobs: [Blob] = []
-    var stack = self.stack
-    stack.removeAll(keepingCapacity: true)
-    mask.withUnsafeMutableBufferPointer { m in
-      for y in y0..<y1 {
-        for x in x0..<x1 {
-          let start = y * w + x
-          if m[start] != 1 { continue }
-          var count = 0, sumX = 0, sumY = 0
-          var minX = x, maxX = x, minY = y, maxY = y
-          m[start] = 2
-          stack.append(Int32(start))
-          while let top = stack.popLast() {
-            let j = Int(top)
-            let jx = j % w
-            let jy = j / w
-            count += 1
-            sumX += jx
-            sumY += jy
-            if jx < minX { minX = jx }
-            if jx > maxX { maxX = jx }
-            if jy < minY { minY = jy }
-            if jy > maxY { maxY = jy }
-            if jx > x0, m[j - 1] == 1 { m[j - 1] = 2; stack.append(Int32(j - 1)) }
-            if jx + 1 < x1, m[j + 1] == 1 { m[j + 1] = 2; stack.append(Int32(j + 1)) }
-            if jy > y0, m[j - w] == 1 { m[j - w] = 2; stack.append(Int32(j - w)) }
-            if jy + 1 < y1, m[j + w] == 1 { m[j + w] = 2; stack.append(Int32(j + w)) }
-          }
-          // a ball is a small spot; a moving yellow shirt is not
-          if count >= 1 && count <= maxArea {
-            let across = Double(min(maxX - minX + 1, maxY - minY + 1))
-            blobs.append(Blob(
-              u: (Double(sumX) / Double(count) + 0.5) * Double(sx),
-              v: (Double(sumY) / Double(count) + 0.5) * Double(sy),
-              d: across * Double(min(sx, sy))
-            ))
-          }
-        }
-      }
-    }
-    self.stack = stack
-    blobs.sort { $0.d > $1.d }
-    return Array(blobs.prefix(keep))
+    return find(
+      luma: yBase,
+      lumaStride: CVPixelBufferGetBytesPerRowOfPlane(pb, 0),
+      lumaWidth: CVPixelBufferGetWidthOfPlane(pb, 0),
+      lumaHeight: CVPixelBufferGetHeightOfPlane(pb, 0),
+      chroma: cBase,
+      chromaStride: CVPixelBufferGetBytesPerRowOfPlane(pb, 1),
+      width: CVPixelBufferGetWidthOfPlane(pb, 1),
+      height: CVPixelBufferGetHeightOfPlane(pb, 1)
+    )
   }
 }
 

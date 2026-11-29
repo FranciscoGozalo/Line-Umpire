@@ -123,6 +123,8 @@ final class LineUmpireCameraView: ExpoView, AVCaptureVideoDataOutputSampleBuffer
       if let v = value["motionMin"] { f.motionMin = Int(v) }
       if let v = value["maxArea"] { f.maxArea = max(1, Int(v)) }
       if let v = value["keep"] { f.keep = max(1, min(20, Int(v))) }
+      if let v = value["lag"] { f.lag = max(1, min(12, Int(v))) }
+      if let v = value["grow"] { f.grow = v != 0 }
     }
   }
 

@@ -1,0 +1,48 @@
+# The ball finder is written twice: in Swift for the phone, and in JavaScript for trying settings on test clips
+# (tools/ball-finder.mjs). This runs both on the same made-up frames, with several settings, on one of GitHub's
+# Macs, and fails if they disagree anywhere. It takes about a minute and builds nothing else.
+name: Ball finder
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - modules/line-umpire-camera/ios/BallFinderCore.swift
+      - tools/ball-finder.mjs
+      - tools/finder-check.mjs
+      - tools/swift-check/**
+      - .github/workflows/ball-finder.yml
+
+jobs:
+  twin:
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: The frames, and what the JavaScript finds
+        run: node tools/finder-check.mjs make out
+
+      - name: The Swift finder on the same frames
+        run: |
+          swiftc -O modules/line-umpire-camera/ios/BallFinderCore.swift tools/swift-check/main.swift -o out/check
+          while read -r name settings; do
+            [ -z "$name" ] && continue
+            # shellcheck disable=SC2086
+            ./out/check out/frames.nv12 640 360 $settings > "out/swift-$name.txt"
+          done < out/cases.txt
+
+      - name: Do they agree?
+        run: node tools/finder-check.mjs compare out
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ball-finder
+          path: |
+            out/*.txt
+          if-no-files-found: warn
