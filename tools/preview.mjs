@@ -54,6 +54,7 @@ export const STATES = [
   ['calling-seeing', 'screen=calling&calls=2&seeing=1'],
   ['calling-paused', 'screen=calling&calls=8&paused=1'],
   ['clips', 'screen=clips&clips=4'],
+  ['demo', 'screen=demo'],
   ['clips-none', 'screen=clips&clips=0'],
   ['note', 'screen=speaker&note=Test+clip+saved.+Find+it+under+Test+Clips+on+the+first+screen.'],
   // an upright window whose camera picture is on its side all the same (should iOS not turn the screen)
@@ -108,7 +109,7 @@ async function main() {
       const insets = { top: shape.top || 0, left: shape.left || 0, bottom: shape.bottom || 0, right: shape.right || 0 };
       await (await context.newCDPSession(page)).send('Emulation.setSafeAreaInsetsOverride', { insets });
       await page.goto(`${base}?${query}`);
-      await page.waitForTimeout(id.startsWith('mark') ? 900 : 600);
+      await page.waitForTimeout(id.startsWith('demo') ? 4600 : id.startsWith('mark') ? 900 : 600);
       if (!plain) await page.evaluate(tint, insets);
       const file = `${shape.id}--${id}.png`;
       await page.screenshot({ path: join(out, file) });

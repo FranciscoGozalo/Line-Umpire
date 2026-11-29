@@ -40,11 +40,14 @@ function Tool({ title, label, on, disabled, onPress, children }) {
 // What a call reads as: "Out", "In", or "Close" for a ball measured out by too little to call.
 const verdict = (c) => (c.close ? 'Close' : c.out ? 'Out' : 'In');
 
-export default function Calling({ go, cal, setCal, status, settings, setDetecting, setRoi, framesListener, map, frame, record, recording, initial, setWantPicture, saveNotes }) {
+/* demo: Try It Here. A made-up rally is being played through the umpire: nothing of the real phone is watched (it is
+   in your hand, not on a fence), the screen stays bright, and nothing is kept afterwards. */
+export default function Calling({ go, cal, setCal, status, settings, setDetecting, setRoi, framesListener, map, frame, record, recording, initial, setWantPicture, saveNotes, demo }) {
   // a court remembered from before the app was closed is checked against the picture before it is trusted
   const [paused, setPaused] = useState(!!(initial && initial.paused) || !!(cal && cal.remembered));
   const [muted, setMuted] = useState(false);
-  const [seeing, setSeeing] = useState(!!(initial && initial.seeing));
+  // in the demo there is no ball in the picture, so what the umpire follows is shown from the start
+  const [seeing, setSeeing] = useState(!!(initial && initial.seeing) || !!demo);
   const [calls, setCalls] = useState((initial && initial.calls) || []);
   const [, setTick] = useState(0);
   const ump = useRef(null);
@@ -63,14 +66,14 @@ export default function Calling({ go, cal, setCal, status, settings, setDetectin
 
   // paused, the court's lines are checked against the picture: ask for the picture to be there
   useEffect(() => {
-    setWantPicture(paused);
+    setWantPicture(paused && !demo);
     return () => setWantPicture(false);
-  }, [paused]);
+  }, [paused, demo]);
 
   // when calling stops (Stop, or the way back), keep what it decided
   useEffect(() => () => {
     const n = notes.current;
-    if (!n.events.length || !saveNotes) return;
+    if (!n.events.length || !saveNotes || demo) return;
     const { cal: c, status: st, settings: se } = about.current;
     saveNotes({
       started: n.started,
@@ -80,6 +83,8 @@ export default function Calling({ go, cal, setCal, status, settings, setDetectin
       calibration: c ? { H: c.H, K: c.K, height: c.height, offMiddle: c.x, fenceBehindBaseline: c.back, refined: c.refined, crossingsFound: c.found } : null,
       // every bounce the umpire judged or let go: where (metres from the court's middle), by how much, and what was said
       events: n.events,
+      // turns in the ball's flight it looked at and did not take for a bounce, with why
+      letGo: (n.letGo || []).concat(ump.current ? ump.current.letGo : []).slice(-300),
     });
   }, []);
 
@@ -92,17 +97,19 @@ export default function Calling({ go, cal, setCal, status, settings, setDetectin
       }
       return undefined;
     }
+    // a new umpire for a court found again: what the last one let go is kept for the notes
+    if (ump.current) notes.current.letGo = (notes.current.letGo || []).concat(ump.current.letGo);
     ump.current = new LiveUmpire(cal, status.fps || 120, { lines: settings.lines });
-    ref.current = motion();
+    ref.current = demo ? null : motion();
     // the part of the picture searched, only if the court gives one (anything else and the whole picture is searched)
     const area = searchArea(cal);
     setRoi(Array.isArray(area) && area.length === 4 && area.every(Number.isFinite) ? area : null);
-    setDetecting(!pausedRef.current);
+    setDetecting(!pausedRef.current && !demo);
     // dim only while it is really calling: paused, the picture has to be seen
-    setCalling(!pausedRef.current).catch(() => {}).then(again);
+    if (!demo) setCalling(!pausedRef.current).catch(() => {}).then(again);
     if (!begun.current) {
       begun.current = true;
-      say(pausedRef.current ? 'Check the court still lines up.' : 'Line umpire on.').catch(() => {});
+      say(demo ? 'A made-up rally. This is how the calls will sound.' : pausedRef.current ? 'Check the court still lines up.' : 'Line umpire on.').catch(() => {});
     }
     framesListener.current = (e) => {
       if (pausedRef.current || !ump.current) return;
@@ -132,6 +139,7 @@ export default function Calling({ go, cal, setCal, status, settings, setDetectin
     };
     // knocks, heat and battery
     const watch = setInterval(async () => {
+      if (demo) return;
       const g = motion();
       if (!pausedRef.current && ref.current && g && g.gx != null && turnedBy(ref.current, g) > 0.6) {
         setPaused(true);
@@ -153,26 +161,26 @@ export default function Calling({ go, cal, setCal, status, settings, setDetectin
       clearInterval(redraw);
       framesListener.current = null;
       setDetecting(false);
-      setCalling(false).catch(() => {}).then(again);
+      if (!demo) setCalling(false).catch(() => {}).then(again);
     };
   }, [cal, status && status.fps]);
 
   // the screen's brightness follows: dim while calling, as it was while paused
   useEffect(() => {
-    if (begun.current) setCalling(!paused).catch(() => {}).then(again);
+    if (begun.current && !demo) setCalling(!paused).catch(() => {}).then(again);
   }, [paused]);
 
   // iPhone keeps an app's brightness after you leave it: put it back on the way out, and dim again on return
   useEffect(() => {
     const sub = AppState.addEventListener('change', (state) => {
-      if (!begun.current) return;
+      if (!begun.current || demo) return;
       setCalling(state === 'active' && !pausedRef.current).catch(() => {}).then(again);
     });
     return () => sub.remove();
   }, []);
 
   function resume() {
-    ref.current = motion();
+    if (!demo) ref.current = motion();
     if (ump.current) ump.current.reset();
     setPaused(false);
     setDetecting(true);
@@ -181,7 +189,7 @@ export default function Calling({ go, cal, setCal, status, settings, setDetectin
   }
 
   function stop() {
-    say('Line umpire off.').catch(() => {});
+    say(demo ? 'That’s the demonstration.' : 'Line umpire off.').catch(() => {});
     go('home');
   }
 
@@ -207,7 +215,7 @@ export default function Calling({ go, cal, setCal, status, settings, setDetectin
   const column = frame.side || panel.w < 440;
   const big = Math.max(72, Math.min(stage.h * 0.46, stage.w * 0.3, 220));
   const counts = `${calls.length} ${calls.length === 1 ? 'call' : 'calls'} · ${outs} out`;
-  const info = status ? `${Math.round(status.measuredFps || status.fps)} fps · ${(status.procMs || 0).toFixed(1)} ms a frame` : '';
+  const info = demo ? 'A demonstration' : status ? `${Math.round(status.measuredFps || status.fps)} fps · ${(status.procMs || 0).toFixed(1)} ms a frame` : '';
   const shown = calls.slice(0, column ? Math.max(1, Math.min(6, Math.floor((panel.h - 250) / 24))) : 2);
 
   const tools = (
@@ -218,7 +226,7 @@ export default function Calling({ go, cal, setCal, status, settings, setDetectin
       <Tool title="View" label={seeing ? 'Hide What It Sees' : 'Show What It Sees'} on={seeing} onPress={() => setSeeing(!seeing)}>
         <EyeIcon color={seeing ? '#000' : '#fff'} />
       </Tool>
-      <Tool title="Clip" label={recording ? 'Recording a test clip' : 'Record a Test Clip'} disabled={!!recording} onPress={() => record()}>
+      <Tool title="Clip" label={demo ? 'Test clips are recorded on a real court' : recording ? 'Recording a test clip' : 'Record a Test Clip'} disabled={!!recording || !!demo} onPress={() => record()}>
         <RecordDot />
       </Tool>
     </View>
@@ -266,9 +274,9 @@ export default function Calling({ go, cal, setCal, status, settings, setDetectin
         ) : null}
         <TopCorners
           left={(
-            <View style={[s.pill, { backgroundColor: paused ? '#8A6A00' : '#C8261F' }]} accessible accessibilityLabel={paused ? 'Calls paused' : 'Calling'}>
+            <View style={[s.pill, { backgroundColor: paused ? '#8A6A00' : '#C8261F' }]} accessible accessibilityLabel={paused ? 'Calls paused' : demo ? 'A made-up rally' : 'Calling'}>
               {paused ? null : <View style={s.pillDot} />}
-              <Tx style={s.pillText}>{paused ? 'Paused' : 'Calling'}</Tx>
+              <Tx style={s.pillText}>{paused ? 'Paused' : demo ? 'A Made-Up Rally' : 'Calling'}</Tx>
             </View>
           )}
         />

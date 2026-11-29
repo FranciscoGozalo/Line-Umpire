@@ -83,5 +83,6 @@ export function runLive(cfg, nPoints, seed, params) {
     errFar: err(rallyCalls.filter((r) => r.b.y > 0)),
     delay: (() => { const d = rallyCalls.map((r) => (r.c.t - r.b.t) * 1000).sort((a, b) => a - b); return d.length ? d[d.length >> 1] : null; })(),
     silent: silent.length,
+    letGo: ump.letGo,
   };
 }

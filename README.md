@@ -21,6 +21,9 @@ App Store: it goes to your iPhone through TestFlight.
   stops, the calls of that session are kept there too (where each bounce landed, by how much, and what was said):
   a small file that is easy to send. Share them (Test Clips on the first screen): they are what the ball finder gets
   tuned on.
+- **Try It Here.** A made-up rally played through the real umpire (first screen), to hear the calls on your speaker
+  and see the Calling screen without a court: a drawn court, the ball's path as the umpire follows it, "Out", and
+  balls too close to call. Nothing of the phone's camera is used and nothing is kept.
 - **It remembers.** The choices on the first screen, and the court it found (for half a day, with the same camera),
   so closing the app at the court doesn't mean marking it again: calling then starts by asking you to check that
   the court's lines still sit on the picture.
@@ -72,12 +75,13 @@ The same logic as the line-calling mock, tested here on simulated play (`npm tes
 | --- | --- |
 | `src/core` | The logic, plain JavaScript: the court and the camera (`geometry.js`), the umpire (`umpire.js`), the setup guidance (`guide.js`), what is said about a ball and how (`calls.js`), and for later the score and the chair umpire's words (`score.js`) |
 | `src` | The app's shell (`App.js`: the screens, the one camera, which way up), what it remembers (`store.js`), keeping the screen on (`awake.js`) |
+| `src/demo` | Try It Here: the made-up rally (`play.js`), its drawn court (`DrawnCourt.js`), and the simulator behind it and behind the tests (`sim.js`: play, what a ball finder would report of it, and where each ball really landed) |
 | `docs` | Plans: calls like a real umpire, with recorded voices (`calls.md`), and keeping the score (`scoring.md`) |
 | `src/screens` | The screens: Home, Speaker, Aim, Mark, Checks, Calling, Clips, and Turn (shown over a camera step while the phone is upright) |
 | `src/ui` | The look: the controls every screen is made of (`kit.js`), how a screen is laid out at any shape (`layout.js`: a page, or a camera step's picture and panel), what floats over the camera (`camera.js`), the pictures (`icons.js`), picture pixels to screen points (`mapping.js`) |
 | `tools` | `preview.mjs`: every screen at every shape, photographed in a browser. `find-ball.mjs`: the phone's ball finder run over a test clip here, to try its settings before they are sent to the phone (`ball-finder.mjs` is the Swift's twin). `replay.mjs`: a session's calls, or a clip's note played through the umpire again, read out plainly. `call-texts.mjs`: every clip recorded voices would need (it makes nothing) |
 | `modules/line-umpire-camera` | The native side, in Swift: the camera at full frame rate, the ball finder, the line finder, test clips, the voice, the motion sensor. `index.web.js` stands in for it in the browser preview |
-| `test` | The tests, with the simulator from the mock (`test/helpers/sim.cjs`) |
+| `test` | The tests (the simulator they play is `src/demo/sim.js`) |
 
 ## Seeing every screen without a phone
 

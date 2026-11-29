@@ -34,6 +34,12 @@ if (Array.isArray(data.events)) {
   console.log(`${ev.length} bounces: ${called('out') + called('out, muted')} called out, ${called('in')} in, ${called('too close')} too close to call, ${ev.filter((e) => e.notCalled === 'serve').length} serves (not judged), ${ev.filter((e) => e.notCalled && e.notCalled !== 'serve').length} second bounces or balls bounced before a serve`);
   const t0 = ev.length ? ev[0].bounce : 0;
   for (const e of ev) console.log(`  ${eventLine(e, t0)}`);
+  if (Array.isArray(data.letGo) && data.letGo.length) {
+    const why = {};
+    for (const l of data.letGo) why[l.why] = (why[l.why] || 0) + 1;
+    console.log(`${data.letGo.length} turns in the ball's flight were looked at and not taken for a bounce:`);
+    for (const [w, k] of Object.entries(why).sort((a, b) => b[1] - a[1])) console.log(`  ${String(k).padStart(4)}  ${w}`);
+  }
 } else {
   // a clip's note
   console.log(`recorded ${data.recordedAt}; ${data.seconds || '?'} s; camera ${data.camera}, ${data.fps} frames a second, ${data.width} × ${data.height}`);

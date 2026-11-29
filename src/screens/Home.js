@@ -35,6 +35,7 @@ export default function Home({ go, settings, setSettings, cal, version }) {
         <Rows>
           <SwitchRow title="Spoken Directions" detail="The phone talks you through setting up." value={!!settings.voice} onChange={set('voice')} />
           <Row title="Test Clips" onPress={() => go('clips')} chevron={<Disclosure />} />
+          <Row title="Try It Here" detail="A made-up rally, to hear the calls and see the screen without a court." onPress={() => go('demo')} chevron={<Disclosure />} />
         </Rows>
       </Group>
     </Page>
