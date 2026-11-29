@@ -22,6 +22,8 @@ import { saveCourt, savedCourt, savedSettings, saveSettings } from './store';
 import { clipsDirectory } from './clips';
 import { stayAwake } from './awake';
 import { CLIP_MEGABITS, FINDER } from './tuning';
+import { DEMO_FPS, DEMO_STATUS, DemoPlay, demoCourt } from './demo/play';
+import DrawnCourt from './demo/DrawnCourt';
 import Home from './screens/Home';
 import Speaker from './screens/Speaker';
 import Aim from './screens/Aim';
@@ -190,6 +192,23 @@ function useShownByAddress(act) {
   }, []);
 }
 
+/* Try It Here: while the demo is on screen, the made-up rally moves on in step with the clock and hands its frames
+   to whoever is listening, as the camera would. */
+function useDemoPlay(on, lines, framesListener) {
+  useEffect(() => {
+    if (!on) return undefined;
+    const play = new DemoPlay({ lines });
+    let last = Date.now();
+    const id = setInterval(() => {
+      const now = Date.now();
+      const rows = play.step((now - last) / 1000);
+      last = now;
+      if (rows.length && framesListener.current) framesListener.current({ frames: rows, w: DEMO_STATUS.w, h: DEMO_STATUS.h });
+    }, Math.round(3000 / DEMO_FPS));
+    return () => clearInterval(id);
+  }, [on, lines, framesListener]);
+}
+
 export default function App() {
   return (
     <SafeAreaProvider>
@@ -206,8 +225,13 @@ function Shell() {
   const shape = useShape();
   const [screen, setScreen] = useState((preview && preview.screen) || 'home');
   const [settings, setSettings] = useState(() => (preview && preview.settings) || { camera: 'front', lines: 'singles', voice: true, clipSeconds: 30, ...(savedSettings() || {}) });
-  const [status, setStatus] = useState(null);
-  const [cal, setCal] = useState(() => (preview ? preview.cal || null : savedCourt(settings.camera)));
+  const [camStatus, setStatus] = useState(null);
+  const [realCal, setCal] = useState(() => (preview ? preview.cal || null : savedCourt(settings.camera)));
+  // Try It Here: a made-up camera and court take the real ones' place, and nothing of the real ones is touched
+  const demo = screen === 'demo';
+  const demoCal = useMemo(() => (demo ? demoCourt() : null), [demo]);
+  const status = demo ? DEMO_STATUS : camStatus;
+  const cal = demo ? demoCal : realCal;
   const [wantPicture, setWantPicture] = useState(false);
   const [camTint, setCamTint] = useState(null);
   const collecting = useRef(null);
@@ -233,7 +257,8 @@ function Shell() {
   const cameraOn = CAMERA_SCREENS.includes(screen);
   useEffect(() => { if (!cameraOn) setStatus(null); }, [cameraOn]);
   useFollowsPhone(ready, cameraOn);
-  useEffect(() => { stayAwake(cameraOn); }, [cameraOn]);
+  useEffect(() => { stayAwake(cameraOn || demo); }, [cameraOn, demo]);
+  useDemoPlay(demo && ready, settings.lines, framesListener);
 
   // A court belongs to the camera it was marked with. Both are remembered for the next opening.
   const changeSettings = (next) => {
@@ -337,7 +362,7 @@ function Shell() {
     if (['front', 'back', 'backWide'].includes(q.camera)) changeSettings({ ...settings, camera: q.camera });
     if (q.camtint === 'box' || q.camtint === 'fill') setCamTint(q.camtint);
     if (q.notes) saveNotes({ started: new Date().toISOString(), ended: new Date().toISOString(), events: [{ note: 'kept from an address, to check that it can be' }] });
-    if (['home', 'speaker', 'clips', ...CAMERA_SCREENS].includes(q.screen)) setScreen(q.screen);
+    if (['home', 'speaker', 'clips', 'demo', ...CAMERA_SCREENS].includes(q.screen)) setScreen(q.screen);
   });
 
   if (!ready) return <View style={s.root} />;
@@ -353,7 +378,7 @@ function Shell() {
   };
   // a still under the live picture where a step needs the picture and it can't be told that the live one is showing
   const stillUnder = cameraOn && !turn && !!status && !(status.previewing === true) && (screen === 'aim' || wantPicture);
-  const onCamera = cameraOn && screen !== 'checks';
+  const onCamera = (cameraOn && screen !== 'checks') || demo;
   // what floats above every screen: while a clip records, the time left (over the camera, where the Test Clip button
   // was; on a page, in the middle of its top bar), and a few words about what just happened
   const overStage = onCamera && !turn;
@@ -368,6 +393,7 @@ function Shell() {
     <View style={[s.root, onCamera && s.stage]}>
       <StatusBar style="light" hidden={cameraOn} />
       {cameraOn ? <StillUnder cam={camRef} box={frame.stage} mirrored={mirrored} on={stillUnder && !recording} /> : null}
+      {demo ? <DrawnCourt box={frame.stage} /> : null}
       {cameraOn ? (
         <CameraView
           ref={camRef}
@@ -398,6 +424,7 @@ function Shell() {
         {screen === 'mark' && <Mark {...props} />}
         {screen === 'checks' && <Checks {...props} />}
         {screen === 'calling' && <Calling {...props} />}
+        {demo && <Calling {...props} demo />}
         {screen === 'clips' && <Clips {...props} />}
       </View>
       {turn ? (
