@@ -1,6 +1,6 @@
 /* Step 3, mark the court: a still from the camera, four circles you drag onto the corners of the singles court, then
    the phone finds the line crossings near your marks to a fraction of a pixel and shows the court it has worked out.
-   The still is shown whole, with the words beside it, so all four corners can be reached. */
+   The still is shown whole, with the words under it or beside it, so all four corners can be reached. */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Image, PanResponder, StyleSheet, View } from 'react-native';
 import Svg, { Circle, Line, Polygon } from 'react-native-svg';
@@ -113,19 +113,19 @@ export default function Mark({ go, cam, status, map, frame, cal, setCal, setNote
     if (wantsResult && canRun) done();
   }, [wantsResult, canRun]);
 
-  const caption = <StepCaption step={3} name="Mark the court" />;
+  const { stage, over, bar } = frame;
+  const caption = <StepCaption step={3} name="Mark the court" bar={bar} />;
   const back = <BackButton glass onPress={() => go('aim')} />;
 
   if (!still || !marks || !map) {
     return (
       <View style={StyleSheet.absoluteFill}>
-        <View style={boxStyle(frame.stage)}><TopCorners left={back} /></View>
+        <View style={boxStyle(stage)}><TopCorners over={over} left={back} /></View>
         <StepPanel frame={frame} caption={caption} title="Taking a still…" />
       </View>
     );
   }
 
-  const { stage } = frame;
   const named = sortCorners(marks);
   const ring = [named.farLeft, named.farRight, named.nearRight, named.nearLeft].map((p) => map.toView(p.u, p.v));
   const img = { left: map.ox, top: map.oy, width: map.imgW * map.s, height: map.imgH * map.s };
@@ -135,14 +135,26 @@ export default function Mark({ go, cam, status, map, frame, cal, setCal, setNote
   const fr = result && result.ok ? framing(result) : null;
   const good = result && result.ok && result.refined;
 
-  // the magnifier: above the finger where there is room, else beside it, and always inside the picture
+  // the magnifier: above the finger where there is room, else beside it, and always inside the picture and inside
+  // the safe areas (a mark can be dragged under the system's pill; what magnifies it can't sit there)
   let loupe = null;
   if (at) {
     const above = at.y > LOUPE + 44;
     const left = above ? at.x - LOUPE / 2 : at.x < stage.w / 2 ? at.x + 52 : at.x - LOUPE - 52;
     const top = above ? at.y - LOUPE - 44 : at.y - LOUPE / 2;
-    loupe = { left: Math.max(4, Math.min(stage.w - LOUPE - 4, left)), top: Math.max(4, Math.min(stage.h - LOUPE - 4, top)) };
+    loupe = {
+      left: Math.max(4, over.left - 4, Math.min(stage.w - LOUPE - Math.max(4, over.right - 4), left)),
+      top: Math.max(4, over.top - 4, Math.min(stage.h - LOUPE - Math.max(4, over.bottom - 4), top)),
+    };
   }
+  // what the phone found, in a sentence; the bar under the picture has room for the one thing to check
+  const off = !!(fr && !fr.ok);
+  const found = !result || !result.ok ? '' : good
+    ? `The phone found ${result.found} of ${result.expected} line crossings. The green lines should sit on the court’s lines.${off ? ` ${fr.text}` : ''}`
+    : off
+      ? `The phone found only ${result.found || 0} line crossings: far-side calls will be rough. ${fr.text}`
+      : `The phone found only ${result.found || 0} line crossings, too few to sharpen your marks. Check the marks sit right on the corners, or carry on: far-side calls will be rough.`;
+  const foundBrief = off ? fr.brief : good ? 'The green lines should sit on the court’s lines.' : 'Too few crossings found: the far side will be rough.';
 
   return (
     <View style={StyleSheet.absoluteFill}>
@@ -206,7 +218,7 @@ export default function Mark({ go, cam, status, map, frame, cal, setCal, setNote
             <View style={s.crossV} />
           </View>
         ) : null}
-        <TopCorners left={back} fade={dragging} />
+        <TopCorners over={over} left={back} fade={dragging} />
       </View>
 
       {phase === 'marking' ? (
@@ -215,6 +227,7 @@ export default function Mark({ go, cam, status, map, frame, cal, setCal, setNote
           caption={caption}
           title="Mark the court"
           text="Drag the circles onto the four corners of the singles court. Close is enough: the phone finds the exact spots."
+          brief="Drag the circles onto the four corners of the singles court. Close is enough."
         >
           <Button title="Find the Court" kind="primary" onPress={done} />
         </StepPanel>
@@ -224,11 +237,10 @@ export default function Mark({ go, cam, status, map, frame, cal, setCal, setNote
         <StepPanel
           frame={frame}
           caption={caption}
-          title={good ? 'Court found' : 'Court from your marks only'}
+          title={good ? 'Court found' : 'Your marks only'}
           tone={good ? 'good' : 'warn'}
-          text={`${good
-            ? `The phone found ${result.found} of ${result.expected} line crossings. The green lines should sit on the court’s lines.`
-            : `The phone found only ${result.found || 0} line crossings, too few to sharpen your marks. Check the marks sit right on the corners, or carry on: far-side calls will be rough.`}${fr && !fr.ok ? ` ${fr.text}` : ''}`}
+          text={found}
+          brief={foundBrief}
         >
           <Button title="Looks Right" kind="primary" onPress={() => { setCal(result); go('checks'); }} />
           <Button title="Adjust Marks" onPress={() => setPhase('marking')} />

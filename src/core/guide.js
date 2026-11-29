@@ -37,7 +37,8 @@ export function levelAdvice(level) {
 }
 
 /* How the court sits in the picture, from the calibration: the far baseline should be clear of the top edge but not
-   low in the picture, and all four corners in view. */
+   low in the picture, and all four corners in view. brief says what to do in fewer words, for where there is little
+   room. */
 export function framing(cal) {
   const w = cal.K.w;
   const h = cal.K.h;
@@ -48,9 +49,9 @@ export function framing(cal) {
   const bottom = 1 - Math.max(near[0].v, near[1].v) / h;
   const inside = (p) => p.u >= 0 && p.u <= w && p.v >= 0 && p.v <= h;
   const cornersIn = far.concat(near).every(inside);
-  if (top < 0.03) return { ok: false, text: 'Tilt the camera up a little: the far baseline is at the top edge.', cornersIn };
-  if (bottom < 0.0) return { ok: false, text: 'Tilt the camera down a little: the near baseline is cut off.', cornersIn };
-  if (top > 0.45) return { ok: false, text: 'Tilt the camera down: there is a lot of sky above the court.', cornersIn };
+  if (top < 0.03) return { ok: false, text: 'Tilt the camera up a little: the far baseline is at the top edge.', brief: 'Tilt the camera up: the far baseline is at the top.', cornersIn };
+  if (bottom < 0.0) return { ok: false, text: 'Tilt the camera down a little: the near baseline is cut off.', brief: 'Tilt the camera down: the near baseline is cut off.', cornersIn };
+  if (top > 0.45) return { ok: false, text: 'Tilt the camera down: there is a lot of sky above the court.', brief: 'Tilt the camera down: a lot of sky above the court.', cornersIn };
   return { ok: true, text: cornersIn ? 'The whole court is in the picture.' : 'The doubles alleys’ near corners are out of the picture: no calls there.', cornersIn };
 }
 

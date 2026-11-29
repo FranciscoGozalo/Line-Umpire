@@ -1,5 +1,5 @@
 /* Step 2: aim the phone. A level from the motion sensor, a band the far baseline should sit in, and the whole picture
-   in view, corners and all: the words and the button sit beside it, never over it. */
+   in view, corners and all: the words and the button sit under it or beside it, never over it. */
 import React, { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Svg, { Line, Path } from 'react-native-svg';
@@ -33,10 +33,13 @@ export default function Aim({ go, settings, map, frame, status, record, recordin
     }
   }, [advice.text, advice.ok, settings.voice, level]);
 
-  const { stage } = frame;
-  const roomy = stage.w >= 520;
-  // the band the far baseline should sit in: across the middle of the picture, clear of the controls in its corners
-  const edge = Math.max(stage.w * 0.2, roomy ? 140 : 64);
+  const { stage, over } = frame;
+  // Test Clip has its name where the picture has the width for it between the safe areas
+  const roomy = stage.w - over.left - over.right >= 560;
+  // the band the far baseline should sit in: across the middle of the picture, clear of the controls in its corners,
+  // which keep inside the safe areas: the way back on the left; on the right Test Clip or, while a clip records, the
+  // time left, which is the wider of the two
+  const edge = Math.min(stage.w * 0.4, Math.max(stage.w * 0.2, over.left + 56, over.right + (roomy ? 132 : 88)));
   const bandTop = map ? map.toView(0, map.imgH * 0.05).y : 0;
   const band = map ? { x: edge, y: bandTop, w: stage.w - 2 * edge, h: map.toView(0, map.imgH * 0.42).y - bandTop } : null;
   // the level: two fixed marks, and between them a line that lies along the true horizontal, drawn steeper than it
@@ -44,7 +47,8 @@ export default function Aim({ go, settings, map, frame, status, record, recordin
   const roll = level ? level.roll : 0;
   const cx = stage.w / 2;
   const cy = stage.h * 0.64;
-  const half = Math.min(stage.w * 0.2, 150);
+  // (its readout, at its right end, keeps inside the safe areas too)
+  const half = Math.max(40, Math.min(stage.w * 0.2, 150, stage.w / 2 - Math.max(over.left, over.right) - 70));
   const a = (-Math.max(-12, Math.min(12, roll)) * 3 * Math.PI) / 180;
   const dx = half * Math.cos(a);
   const dy = half * Math.sin(a);
@@ -82,7 +86,7 @@ export default function Aim({ go, settings, map, frame, status, record, recordin
           ) : null}
         </Svg>
         {band ? (
-          <View style={[s.bandLabel, { left: band.x + 10, top: band.y + 8 }]} pointerEvents="none">
+          <View style={[s.bandLabel, { left: band.x + 10, top: Math.max(band.y + 8, over.top) }]} pointerEvents="none">
             <Tx style={[guideText, s.bandText]} numberOfLines={1}>Far baseline</Tx>
           </View>
         ) : null}
@@ -92,16 +96,18 @@ export default function Aim({ go, settings, map, frame, status, record, recordin
           </View>
         ) : null}
         <TopCorners
+          over={over}
           left={<BackButton glass onPress={() => go('speaker')} />}
           right={<ClipButton record={record} recording={recording} disabled={!status} showTitle={roomy} />}
         />
       </View>
       <StepPanel
         frame={frame}
-        caption={<StepCaption step={2} name="Aim" info={status ? `${status.fps} fps · ${status.position === 'front' ? 'front' : 'back'}` : null} />}
+        caption={<StepCaption step={2} name="Aim" bar={frame.bar} info={!status ? null : frame.bar ? `${status.fps} fps` : `${status.fps} fps · ${status.position === 'front' ? 'front' : 'back'}`} />}
         title={!status ? 'Starting the camera…' : advice.ok ? 'Level' : advice.short}
         tone={!status ? null : advice.ok ? 'good' : 'warn'}
         text={advice.ok ? 'Now put the far baseline between the corner marks, with all four corners of the court in view.' : advice.text}
+        brief={advice.ok ? 'Put the far baseline between the marks, all four corners in view.' : null}
       >
         <Button title={advice.ok ? 'Mark the Court' : 'Mark It Anyway'} kind={advice.ok ? 'primary' : 'secondary'} disabled={!status} onPress={() => go('mark')} />
       </StepPanel>

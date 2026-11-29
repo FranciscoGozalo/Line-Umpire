@@ -17,12 +17,13 @@ import { SPEAKER_AWAKE } from '../tuning';
 import { HALO, LINE, TopCorners } from '../ui/camera';
 import { EyeIcon, RecordDot, SpeakerIcon } from '../ui/icons';
 import { Button, C, SIZE, T, Tx } from '../ui/kit';
-import { boxStyle, StepPanel } from '../ui/layout';
+import { BAR_ROOMY, BAR_TEXT, boxStyle, StepPanel } from '../ui/layout';
 
 const cm = (m) => { const v = Math.abs(m) * 100; return v >= 100 ? `${(v / 100).toFixed(1)} m` : `${v < 10 ? v.toFixed(1) : Math.round(v)} cm`; };
 
-// A round control with its name under it.
-function Tool({ title, label, on, disabled, onPress, children }) {
+// A round control with its name under it; the control alone (bare) where the bar under the picture is too slim for
+// the name. VoiceOver reads its label either way.
+function Tool({ title, label, on, disabled, onPress, bare, children }) {
   return (
     <Pressable
       accessibilityRole="button"
@@ -30,10 +31,10 @@ function Tool({ title, label, on, disabled, onPress, children }) {
       accessibilityState={{ selected: !!on, disabled: !!disabled }}
       disabled={disabled}
       onPress={onPress}
-      style={({ pressed }) => [s.tool, { opacity: disabled ? 0.45 : pressed ? 0.7 : 1 }]}
+      style={({ pressed }) => [bare ? s.toolBare : s.tool, { opacity: disabled ? 0.45 : pressed ? 0.7 : 1 }]}
     >
       <View style={[s.toolDisc, on && s.toolOn]}>{children}</View>
-      <Tx style={s.toolText} numberOfLines={1}>{title}</Tx>
+      {bare ? null : <Tx style={s.toolText} numberOfLines={1}>{title}</Tx>}
     </Pressable>
   );
 }
@@ -226,26 +227,45 @@ export default function Calling({ go, cal, setCal, status, settings, setDetectin
   const last = calls[0];
   const showLast = last && Date.now() - last.at < 2500;
   const outline = ready && (paused || seeing) && map;
+  // the slim bar under the picture, or a panel: a column beside the picture or under it, a row where it is wide
+  const { bar } = frame;
   const column = frame.side || panel.w < 440;
+  // in the bar each control has its name under it only where the bar has the height
+  const named = !bar || panel.h >= BAR_ROOMY;
   const big = Math.max(72, Math.min(stage.h * 0.46, stage.w * 0.3, 220));
   const counts = `${calls.length} ${calls.length === 1 ? 'call' : 'calls'} · ${outs} out`;
   const info = demo ? 'A demonstration' : status ? `${Math.round(status.measuredFps || status.fps)} fps · ${(status.procMs || 0).toFixed(1)} ms a frame` : '';
-  const shown = calls.slice(0, column ? Math.max(1, Math.min(6, Math.floor((panel.h - 250) / 24))) : 2);
+  // the earlier calls are listed where there is a panel to hold them: as many as its height takes
+  const shown = calls.slice(0, column ? Math.max(1, Math.min(6, Math.floor((panel.h - 204) / 24))) : 2);
+  const words = (c) => `${verdict(c)} · ${cm(c.margin)} · ${c.line}`;
+  const dot = (c) => ({ backgroundColor: c.close ? C.warn : c.out ? C.stop : C.go });
 
   const tools = (
-    <View style={s.tools}>
-      <Tool title={muted ? 'Muted' : 'Mute'} label={muted ? 'Unmute the Calls' : 'Mute the Calls'} on={muted} onPress={() => setMuted(!muted)}>
+    <View style={bar ? s.toolsBar : s.tools}>
+      <Tool bare={!named} title={muted ? 'Muted' : 'Mute'} label={muted ? 'Unmute the Calls' : 'Mute the Calls'} on={muted} onPress={() => setMuted(!muted)}>
         <SpeakerIcon muted={muted} color={muted ? '#000' : '#fff'} />
       </Tool>
-      <Tool title="View" label={seeing ? 'Hide What It Sees' : 'Show What It Sees'} on={seeing} onPress={() => setSeeing(!seeing)}>
+      <Tool bare={!named} title="View" label={seeing ? 'Hide What It Sees' : 'Show What It Sees'} on={seeing} onPress={() => setSeeing(!seeing)}>
         <EyeIcon color={seeing ? '#000' : '#fff'} />
       </Tool>
-      <Tool title="Clip" label={demo ? 'Test clips are recorded on a real court' : recording ? 'Recording a test clip' : 'Record a Test Clip'} disabled={!!recording || !!demo} onPress={() => record()}>
+      <Tool bare={!named} title="Clip" label={demo ? 'Test clips are recorded on a real court' : recording ? 'Recording a test clip' : 'Record a Test Clip'} disabled={!!recording || !!demo} onPress={() => record()}>
         <RecordDot />
       </Tool>
     </View>
   );
-  const tally = (
+  // in the bar: the count with what the camera is doing beside it, and under them the last call's words
+  const tally = bar ? (
+    <View style={s.tallyBar}>
+      <View style={s.countsBar}>
+        <Tx style={[T.head, T.num]} numberOfLines={1} maxFontSizeMultiplier={BAR_TEXT} accessibilityLiveRegion="polite">{counts}</Tx>
+        {info ? <Tx style={[T.foot, T.num, s.itemText]} numberOfLines={1} maxFontSizeMultiplier={BAR_TEXT}>{info}</Tx> : null}
+      </View>
+      <View style={s.itemBar} accessible accessibilityLabel={last ? `The last call: ${words(last)}` : 'No calls yet'}>
+        {last ? <View style={[s.itemDot, dot(last)]} /> : null}
+        <Tx style={[T.sub, T.num, s.itemText, last && last.out && !last.close && { color: C.ink }]} numberOfLines={1} maxFontSizeMultiplier={BAR_TEXT}>{last ? words(last) : 'No calls yet.'}</Tx>
+      </View>
+    </View>
+  ) : (
     <View style={s.tally}>
       <Tx style={[T.title, T.num]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} accessibilityLiveRegion="polite">{counts}</Tx>
       {info ? <Tx style={[T.foot, T.num]} numberOfLines={1}>{info}</Tx> : null}
@@ -253,8 +273,8 @@ export default function Calling({ go, cal, setCal, status, settings, setDetectin
         {shown.length === 0 ? <Tx style={T.foot}>No calls yet.</Tx> : null}
         {shown.map((c, i) => (
           <View key={`${c.at}-${i}`} style={s.item}>
-            <View style={[s.itemDot, { backgroundColor: c.close ? C.warn : c.out ? C.stop : C.go }]} />
-            <Tx style={[T.sub, T.num, s.itemText, c.out && !c.close && { color: C.ink }]} numberOfLines={1}>{`${verdict(c)} · ${cm(c.margin)} · ${c.line}`}</Tx>
+            <View style={[s.itemDot, dot(c)]} />
+            <Tx style={[T.sub, T.num, s.itemText, c.out && !c.close && { color: C.ink }]} numberOfLines={1}>{words(c)}</Tx>
           </View>
         ))}
       </View>
@@ -292,6 +312,7 @@ export default function Calling({ go, cal, setCal, status, settings, setDetectin
           </View>
         ) : null}
         <TopCorners
+          over={frame.over}
           left={(
             <View style={[s.pill, { backgroundColor: paused ? '#8A6A00' : '#C8261F' }]} accessible accessibilityLabel={paused ? 'Calls paused' : demo ? 'A made-up rally' : 'Calling'}>
               {paused ? null : <View style={s.pillDot} />}
@@ -311,12 +332,23 @@ export default function Calling({ go, cal, setCal, status, settings, setDetectin
             : remembered
               ? 'This is the court marked earlier. If the yellow lines sit on the court’s lines, carry on. If not, mark it again.'
               : 'Calls are paused. If the yellow lines still sit on the court’s lines, carry on. If not, mark the court again.'}
+          brief={!ready
+            ? 'Turn the phone back as it was when marked.'
+            : remembered
+              ? 'Do the yellow lines sit on the court’s lines?'
+              : 'Do the yellow lines still sit on the court’s lines?'}
         >
           <Button title="Still Lined Up" kind="primary" disabled={!ready} onPress={resume} />
           <Button title="Mark Again" onPress={() => go('mark')} />
         </StepPanel>
+      ) : bar ? (
+        <View style={[boxStyle(panel), s.bar]}>
+          {tally}
+          {tools}
+          <Button title="Stop" kind="stop" size="card" onPress={stop} label="Stop Calling" style={s.stopBar} />
+        </View>
       ) : (
-        <View style={[boxStyle(panel), s.panel, column ? s.column : s.row]}>
+        <View style={[boxStyle(panel), frame.side ? s.column : column ? s.stack : s.row]}>
           {tally}
           <View style={column ? s.controls : s.controlsRow}>
             {tools}
@@ -329,19 +361,26 @@ export default function Calling({ go, cal, setCal, status, settings, setDetectin
 }
 
 const s = StyleSheet.create({
-  panel: { backgroundColor: C.card, borderRadius: 20, padding: 16 },
+  bar: { flexDirection: 'row', alignItems: 'center', gap: 16 },
   column: { justifyContent: 'space-between', gap: 12 },
+  stack: { gap: 16 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 16 },
   tally: { flex: 1, gap: 4, overflow: 'hidden' },
+  tallyBar: { flex: 1 },
+  countsBar: { flexDirection: 'row', alignItems: 'flex-end', gap: 10 },
   list: { gap: 4, marginTop: 6 },
   item: { flexDirection: 'row', alignItems: 'center', gap: 8, height: 20 },
+  itemBar: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   itemDot: { width: 8, height: 8, borderRadius: 4 },
   itemText: { flexShrink: 1 },
   controls: { gap: 14 },
   controlsRow: { flexDirection: 'row', alignItems: 'center', gap: 16 },
   stopRow: { width: 100 },
+  stopBar: { minWidth: 92 },
   tools: { flexDirection: 'row', justifyContent: 'space-between', gap: 8 },
+  toolsBar: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   tool: { minWidth: 52, alignItems: 'center', gap: 4 },
+  toolBare: { alignItems: 'center' },
   toolDisc: { width: SIZE.control, height: SIZE.control, borderRadius: SIZE.control / 2, backgroundColor: C.raised, alignItems: 'center', justifyContent: 'center' },
   toolOn: { backgroundColor: C.ink },
   toolText: { color: C.dim, fontSize: 12, fontWeight: '500' },

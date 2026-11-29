@@ -1,5 +1,6 @@
 /* What floats over the camera's picture: glass controls in its top corners, clear of the court (the far baseline sits
-   in the middle of the picture's top, the near corners at its foot). */
+   in the middle of the picture's top, the near corners at its foot). The picture runs under the system's areas (the
+   Dynamic Island, the Duo's pill); what floats over it keeps inside them (the frame's `over`, ui/stage.js). */
 import React from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { RecordDot } from './icons';
@@ -47,18 +48,27 @@ export function ClipButton({ record, recording, disabled, showTitle }) {
   );
 }
 
-// A row across the picture's top: what is on the left, and what is on the right.
-export function TopCorners({ left, right, fade }) {
+// A row across the picture's top, inside the safe areas: what is on the left, and what is on the right.
+export function TopCorners({ over, left, right, fade }) {
   return (
-    <View style={[s.corners, fade && s.faded]} pointerEvents={fade ? 'none' : 'box-none'}>
+    <View style={[s.corners, { top: over.top, left: over.left, right: over.right }, fade && s.faded]} pointerEvents={fade ? 'none' : 'box-none'}>
       <View style={s.side}>{left}</View>
       <View style={s.side}>{right}</View>
     </View>
   );
 }
 
-// The small line at the top of a camera step's panel: the four steps, and what the camera is doing.
-export function StepCaption({ step, name, info }) {
+/* The small line over a camera step's heading: the four steps, and what the camera is doing. In the bar under the
+   picture it is one line, in small capitals throughout. */
+export function StepCaption({ step, name, info, bar }) {
+  if (bar) {
+    return (
+      <View style={s.captionBar}>
+        <Steps step={step} name={name} />
+        {info ? <Tx style={[T.caps, T.num]} numberOfLines={1} maxFontSizeMultiplier={1.1}>{`· ${info}`}</Tx> : null}
+      </View>
+    );
+  }
   return (
     <View style={s.caption}>
       <Steps step={step} name={name} />
@@ -73,8 +83,9 @@ const s = StyleSheet.create({
   glassText: { color: C.ink, fontSize: 15, fontWeight: '600' },
   on: { backgroundColor: C.ink },
   onText: { color: '#000' },
-  corners: { position: 'absolute', top: 8, left: 8, right: 8, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
+  corners: { position: 'absolute', flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
   side: { flexDirection: 'row', gap: 8, alignItems: 'center' },
   faded: { opacity: 0.25 },
   caption: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap', marginBottom: 2 },
+  captionBar: { flexDirection: 'row', alignItems: 'center', gap: 4, marginBottom: 2 },
 });

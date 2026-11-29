@@ -415,18 +415,20 @@ function Shell() {
   const stillUnder = cameraOn && !turn && !!status && !(status.previewing === true) && (screen === 'aim' || wantPicture);
   const onCamera = (cameraOn && screen !== 'checks') || demo;
   // what floats above every screen: while a clip records, the time left (over the camera, where the Test Clip button
-  // was; on a page, in the middle of its top bar), and a few words about what just happened
+  // was; on a page, in the middle of its top bar), and a few words about what just happened. Over the camera both
+  // keep inside the safe areas, as its other controls do (the picture itself runs under them)
   const overStage = onCamera && !turn;
+  const { stage, over } = frame;
   const recStyle = overStage
-    ? { top: frame.stage.y + 8, right: shape.w - frame.stage.x - frame.stage.w + 8, height: 44, borderRadius: 22 }
+    ? { top: stage.y + over.top, right: shape.w - stage.x - stage.w + over.right, height: 44, borderRadius: 22 }
     : { top: shape.pad.top + 8, alignSelf: 'center' };
   const noteStyle = overStage
-    ? { top: frame.stage.y + 8, left: frame.stage.x + 60, width: frame.stage.w - 120 }
+    ? { top: stage.y + over.top, left: stage.x + over.left + 52, width: stage.w - over.left - over.right - 104 }
     : { bottom: shape.pad.bottom + 74, left: shape.pad.left, right: shape.pad.right };
 
   return (
     <View style={[s.root, onCamera && s.stage]}>
-      <StatusBar style="light" hidden={cameraOn} />
+      <StatusBar style="light" hidden={cameraOn || demo} />
       {cameraOn ? <StillUnder cam={camRef} box={frame.stage} mirrored={mirrored} on={stillUnder && !recording} /> : null}
       {demo ? <DrawnCourt box={frame.stage} /> : null}
       {cameraOn ? (

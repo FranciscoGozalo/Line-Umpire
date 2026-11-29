@@ -6,6 +6,7 @@
    &speaker=JBL+Flip+6 (a Bluetooth speaker is connected) &roll=3 (degrees off level) &battery=22 &heat=serious
    &cal=1 (a court has been marked; checks and calling have one anyway) &cal=marks (marks only, no crossings found)
    &phase=result (Mark: what the phone found) &drag=0..3 (Mark: a circle being dragged) &marks=off (Mark: bad marks)
+   &crossings=0 (Mark: the line finder finds no crossings, so the court is from the marks alone)
    &calls=8 &last=out|in|close (Calling: the latest call held on screen) &paused=1 &seeing=1
    &remembered=1 (the court is one remembered from an earlier opening)
    &mount=solid|wobbly|moved|testing (Checks) &clips=3 &recording=1 &note=Some+words
@@ -137,6 +138,7 @@ export function previewState() {
   if (q.get('battery')) sim.battery = { level: +q.get('battery') / 100, state: 'unplugged' };
   if (q.get('heat')) sim.heat = q.get('heat');
   if (q.get('picture')) sim.picture = q.get('picture');
+  if (q.get('crossings') === '0') sim.crossings = false;
 
   const { w, h } = pictureSize(window.innerWidth, window.innerHeight);
   const wantsCal = q.get('cal') || screen === 'checks' || screen === 'calling';

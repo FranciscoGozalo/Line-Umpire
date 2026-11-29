@@ -12,7 +12,7 @@ App Store: it goes to your iPhone through TestFlight.
   the speaker, battery and heat; then the phone's height and position and how close its calls should be).
 - **Calling.** Rally balls against the baselines and sidelines, singles or doubles. It says "Out" when it is out and
   nothing when it is in. **Serves are not called yet.** Each call shows large enough to read from across the court,
-  with the latest calls listed beside the picture, and Mute, View (what the phone sees) and Clip. The picture dims
+  with the count and the last call beside Mute, View (what the phone sees), Clip and Stop. The picture dims
   to keep the phone cool. If the phone gets knocked, or turned, calls pause until you confirm the court still lines up.
 - **If in doubt, it's in.** A ball measured out by less than the camera can tell at that spot (about 1.5 cm near the
   phone, about 5 cm at the far baseline) is not called. It is listed as too close to call, with what was measured.
@@ -45,9 +45,22 @@ App Store: it goes to your iPhone through TestFlight.
   comes first and the sessions and the calls sit side by side under it. Set Up and Settings opens the first screen
   as it is everywhere else. The calls are in their order and carry no time of day: the file times each bounce on
   the camera's own clock, which nothing in it ties to the time of day.
-- **The picture is never covered.** On the camera steps the picture is shown whole, every corner of the court in
-  view, and the words and buttons sit in a panel beside it or under it, whichever leaves the picture larger. Only a
-  way back and Test Clip float in its top corners.
+- **The whole screen for the picture.** On the camera steps the camera's whole frame is shown, every corner of the
+  court in view, never cropped and never covered, and it runs to the screen's own edges, under the Dynamic Island or
+  the Duo's pill, as Apple's Camera does (Francisco, 29 November 2026, of the picture kept inside the safe areas on
+  his Duo: it "looks weird because the camera can use the whole thing"). Two arrangements, and the one that leaves
+  the picture larger is taken (`src/ui/stage.js`):
+  - *iPhone Duo closed, on its side:* the picture takes the full width from the top edge (678 by 381 points, where
+    it was 477 by 268), and the step's words and buttons share one slim bar under it, 16 points in from the screen's
+    sides and clear of the bottom safe area: where you are and the heading, a sentence of guidance, the buttons.
+    Calling's bar has the count, the last call, Mute, View, Clip and Stop; the earlier calls are in the open Duo's
+    looking back.
+  - *iPhone on its side:* a bar would leave a smaller picture, so the picture runs from one screen edge (579 by 326
+    points, where it was 487 by 274) to a panel of words about 200 points wide, inside the safe area on the other
+    side, with Calling's earlier calls listed in it.
+  What floats over the picture (the way back, Test Clip, the time left on a recording, Calling's badge) keeps inside
+  the safe areas, clear of the system's pill. The bar runs the screen's width under the picture, pill side included:
+  the pill is beside the picture, far above it.
 
 - **Why the first version showed no camera picture.** Francisco's Aim screenshot from his Duo (28 November 2026) had
   no picture behind the guides. The camera's view was asked only to fill the screen (edges, no size), and on iOS
@@ -86,7 +99,7 @@ The same logic as the line-calling mock, tested here on simulated play (`npm tes
 | `src/demo` | Try It Here: the made-up rally (`play.js`), its drawn court (`DrawnCourt.js`), and the simulator behind it and behind the tests (`sim.js`: play, what a ball finder would report of it, and where each ball really landed) |
 | `docs` | Plans: calls like a real umpire, with recorded voices (`calls.md`), and keeping the score (`scoring.md`) |
 | `src/screens` | The screens: Home, Speaker, Aim, Mark, Checks, Calling, Clips, Review (looking back: the first screen of an iPhone Duo that is open), and Turn (shown over a camera step while the phone is upright, or the Duo open) |
-| `src/ui` | The look: the controls every screen is made of (`kit.js`), how a screen is laid out at any shape (`layout.js`: a page, or a camera step's picture and panel), what floats over the camera (`camera.js`), the pictures (`icons.js`), picture pixels to screen points (`mapping.js`) |
+| `src/ui` | The look: the controls every screen is made of (`kit.js`), how a screen is laid out at any shape (`layout.js`: a page, or a camera step's words; `stage.js`: where a camera step's picture and its words go, plain arithmetic with tests), what floats over the camera (`camera.js`), the pictures (`icons.js`), picture pixels to screen points (`mapping.js`) |
 | `tools` | `preview.mjs`: every screen at every shape, photographed in a browser. `find-ball.mjs`: the phone's ball finder run over a test clip here, to try its settings before they are sent to the phone (`ball-finder.mjs` is the Swift's twin). `replay.mjs`: a session's calls, or a clip's note played through the umpire again, read out plainly. `call-texts.mjs`: every clip recorded voices would need (it makes nothing) |
 | `modules/line-umpire-camera` | The native side, in Swift: the camera at full frame rate, the ball finder, the line finder, test clips, the voice, the motion sensor. `index.web.js` stands in for it in the browser preview |
 | `test` | The tests (the simulator they play is `src/demo/sim.js`) |
@@ -96,6 +109,8 @@ The same logic as the line-calling mock, tested here on simulated play (`npm tes
 `node tools/preview.mjs --out <folder>` exports the app for the web, opens it in Playwright's Chromium and photographs
 every screen in every state at seven shapes, with each shape's real safe areas: iPhone upright (393 × 852) and on its
 side, iPhone Duo closed (466 × 678) upright and on either side, iPhone Duo open (669 × 951) upright and on its side.
+The closed Duo's on its side are measured from Francisco's screenshot of the device: 109 points on the side with the
+system's pill, 25 on the other, 34 at the foot (`--duo-bottom 21` tries another foot).
 It writes one picture a state, a contact sheet a shape (`sheet-<shape>.html`) and `index.html`. Where the system
 draws (the Dynamic Island's band, the Duo's column, the Home indicator) is striped pink, so anything of ours under it
 shows; `--plain` leaves that out, `--only aim` (a screen or a shape) takes fewer, `--no-export` reuses `dist/`. It

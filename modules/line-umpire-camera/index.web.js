@@ -12,6 +12,7 @@ export const sim = {
   roll: 0, // degrees: the screen's right end lower
   tilt: 12,
   picture: null, // 'landscape' | 'portrait' to say which way the camera's picture is, whatever the window's shape
+  crossings: true, // false: the line finder finds none, so the court is from the marks alone
   route: { name: 'Speaker', type: 'Speaker' },
   battery: { level: 0.82, state: 'unplugged' },
   heat: 'nominal',
@@ -94,7 +95,7 @@ export const CameraView = forwardRef(function CameraView({ style, position = 'fr
         const d = Math.hypot(p.u - u, p.v - v);
         if (!best || d < best.d) best = { d, p };
       }
-      return best && best.d < 80 ? [best.p.u, best.p.v, 9] : [u, v, 0];
+      return sim.crossings && best && best.d < 80 ? [best.p.u, best.p.v, 9] : [u, v, 0];
     }),
     startClip: (seconds) => new Promise((resolve) => { setTimeout(() => resolve({ uri: 'file:///clips/clip-preview.mov' }), seconds * 1000); }),
     stopClip: async () => {},

@@ -1,12 +1,14 @@
 /* Photographs every screen at every shape, in a browser, with the stand-in camera.
 
      node tools/preview.mjs [--out <folder>] [--no-export] [--only <screen or shape>] [--plain] [--scale 2]
+                            [--duo-bottom <points>]
 
    It exports the app for the web (npx expo export --platform web), serves dist/, and with Playwright's Chromium opens
    each state (src/preview.web.js lists what the address can ask for) at each shape below, with the shape's real safe
    areas set through the browser. Each picture is tinted where the system draws (the Dynamic Island's band, the Duo's
    column, the Home indicator) unless --plain, so anything of ours under it shows. It writes one PNG a state, a
-   contact sheet a shape (sheet-<shape>.html) and index.html, and fails if the page logged a warning or an error. */
+   contact sheet a shape (sheet-<shape>.html) and index.html, and fails if the page logged a warning or an error.
+   --duo-bottom gives the closed Duo on its side another bottom safe area than the one measured (see SHAPES). */
 import { createServer } from 'node:http';
 import { execSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -23,13 +25,17 @@ const plain = args.includes('--plain');
 // pictures a person will look at are sharper at 2 (--scale 2); 1 is enough for checking
 const scale = Number(arg('--scale')) || 1;
 
-// points, with the safe areas each really has
+/* Points, with the safe areas each really has. The closed Duo's on its side are measured from Francisco's screenshot
+   of Aim on the device (29 November 2026, 2034 by 1398 pixels at 3 to a point): the panel ran from 121 to 641 points
+   across and ended 432 down, and the layout of the day kept 12 points inside the safe areas, which makes them 109 on
+   the side with the system's pill, 25 on the other and 34 at the foot. */
+const duoBottom = Number(arg('--duo-bottom')) || 34;
 export const SHAPES = [
   { id: 'iphone-upright', name: 'iPhone, upright', w: 393, h: 852, top: 59, bottom: 34 },
   { id: 'iphone-sideways', name: 'iPhone, on its side', w: 852, h: 393, left: 59, right: 59, bottom: 21 },
   { id: 'duo-closed-upright', name: 'iPhone Duo closed, upright', w: 466, h: 678, right: 84, bottom: 34 },
-  { id: 'duo-closed-sideways', name: 'iPhone Duo closed, on its side', w: 678, h: 466, right: 84, bottom: 21 },
-  { id: 'duo-closed-sideways-left', name: 'iPhone Duo closed, on its other side', w: 678, h: 466, left: 84, bottom: 21 },
+  { id: 'duo-closed-sideways', name: 'iPhone Duo closed, on its side', w: 678, h: 466, left: 25, right: 109, bottom: duoBottom },
+  { id: 'duo-closed-sideways-left', name: 'iPhone Duo closed, on its other side', w: 678, h: 466, left: 109, right: 25, bottom: duoBottom },
   { id: 'duo-open-upright', name: 'iPhone Duo open, upright', w: 669, h: 951, top: 84, bottom: 34 },
   { id: 'duo-open-sideways', name: 'iPhone Duo open, on its side', w: 951, h: 669, right: 84, bottom: 21 },
 ];
@@ -45,6 +51,7 @@ export const STATES = [
   ['mark', 'screen=mark'],
   ['mark-dragging', 'screen=mark&drag=0'],
   ['mark-found', 'screen=mark&phase=result'],
+  ['mark-marks-only', 'screen=mark&phase=result&crossings=0'],
   ['mark-failed', 'screen=mark&phase=result&marks=off'],
   ['checks', `screen=checks&${JBL}&mount=solid`],
   ['checks-warnings', 'screen=checks&cal=marks&mount=moved&battery=22&heat=serious'],

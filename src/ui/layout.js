@@ -6,13 +6,16 @@
    - a page (Home, Speaker, Checks, Test Clips): a large title, cards that scroll, and its main button pinned at the
      foot; where the window is wide and low, the title and the button go in a column on the left and the cards on the
      right;
-   - a camera step (Aim, Mark, Calling): the camera's picture as large as it can be with every corner in view, and a
-     panel for the words and the buttons beside it or under it, whichever leaves the picture larger. */
+   - a camera step (Aim, Mark, Calling): the camera's whole picture running to the screen's edges, and the words and
+     the buttons in a slim bar under it or a panel beside it, whichever leaves the picture larger (stage.js). */
 import React, { createContext, useContext, useState } from 'react';
 import { ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Chevron } from './icons';
 import { C, RoundButton, Steps, T, Tx } from './kit';
+import { BAR_ROOMY, stageFor } from './stage';
+
+export { BAR_ROOMY, stageFor };
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
@@ -52,43 +55,6 @@ export function useShape() {
   };
   const innerW = w - pad.left - pad.right;
   return { w, h, inset, pad, innerW, innerH: h - pad.top - pad.bottom, sideways: w > h, wide: w > h && innerW >= 680 };
-}
-
-/* Where the camera's picture and its panel go. aspect is the picture's width over its height. Returns the picture's
-   box (stage), the panel's box, and whether the panel is at the side or below. */
-export function stageFor(w, h, inset, aspect = 16 / 9) {
-  const m = 12;
-  const gap = 10;
-  const x0 = inset.left + m;
-  const y0 = inset.top > 0 ? inset.top + 4 : m;
-  const W = w - x0 - inset.right - m;
-  const H = h - y0 - (inset.bottom > 0 ? inset.bottom : m);
-  const fit = (bw, bh) => { const pw = Math.max(0, Math.min(bw, bh * aspect)); return { w: pw, h: pw / aspect }; };
-
-  const rail = clamp(W * 0.3, 204, 280);
-  const side = fit(W - rail - gap, H);
-  const panelMin = 142;
-  const below = fit(W, H - panelMin - gap);
-
-  if (side.w * side.h > below.w * below.h) {
-    // the picture on the left, the panel down the right; spare width goes to the panel, then to the margins
-    const pw = clamp(W - side.w - gap, rail, 340);
-    const left = x0 + Math.max(0, (W - side.w - gap - pw) / 2);
-    return {
-      side: true,
-      stage: { x: left, y: y0 + (H - side.h) / 2, w: side.w, h: side.h },
-      panel: { x: left + side.w + gap, y: y0, w: pw, h: H },
-    };
-  }
-  // the picture on top, the panel under it and as wide; spare height goes to the panel, then to the margins
-  const pw = Math.max(below.w, Math.min(W, 520));
-  const ph = clamp(H - below.h - gap, panelMin, 300);
-  const top = y0 + Math.max(0, (H - below.h - gap - ph) / 2);
-  return {
-    side: false,
-    stage: { x: x0 + (W - below.w) / 2, y: top, w: below.w, h: below.h },
-    panel: { x: x0 + (W - pw) / 2, y: top + below.h + gap, w: pw, h: ph },
-  };
 }
 
 export const boxStyle = (b) => ({ position: 'absolute', left: b.x, top: b.y, width: b.w, height: b.h });
@@ -169,22 +135,50 @@ export function Page({ title, lede, step, stepName, onBack, backLabel, primary, 
   );
 }
 
-/* The panel of a camera step: a small line saying where you are, a heading, a sentence, and the buttons. Beside the
-   picture it is a column with the buttons at its foot; under the picture, the words on the left and the buttons on the
-   right, unless it is too narrow for both. */
-export function StepPanel({ frame, caption, title, tone, text, children, extra, fade }) {
-  const column = frame.side || frame.panel.w < 440;
+// Words in the bar grow only a little with Larger Text: the bar has no height to give them.
+export const BAR_TEXT = 1.1;
+
+/* The words and buttons of a camera step: a small line saying where you are, a heading, a sentence, and the buttons.
+   - In the bar under the picture they share one row: the heading under its small line, then the sentence (brief, where
+     the step has a shorter one: two lines, three where the bar has the height), then the buttons side by side.
+   - Beside the picture they are a column with the buttons at its foot.
+   - Under a picture with room to spare (an upright screen), a column, or the words on the left and the buttons on the
+     right where it is wide enough for both. */
+export function StepPanel({ frame, caption, title, tone, text, brief, children, fade }) {
   const colour = tone === 'good' ? C.go : tone === 'warn' ? C.warn : C.ink;
+  const touch = fade ? 'none' : 'auto';
+
+  if (frame.bar) {
+    const buttons = React.Children.toArray(children).filter(React.isValidElement);
+    const words = brief || text;
+    return (
+      <View style={[boxStyle(frame.panel), s.stepBar, fade && s.faded]} pointerEvents={touch}>
+        {caption || title ? (
+          <View style={s.barHead}>
+            {caption || null}
+            {title ? <Tx style={[T.head, { color: colour }]} accessibilityRole="header" accessibilityLiveRegion="polite" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} maxFontSizeMultiplier={BAR_TEXT}>{title}</Tx> : null}
+          </View>
+        ) : null}
+        {words ? <Tx style={[T.foot, s.fill]} numberOfLines={frame.panel.h >= BAR_ROOMY ? 3 : 2} maxFontSizeMultiplier={BAR_TEXT}>{words}</Tx> : <View style={s.fill} />}
+        {buttons.length ? (
+          <View style={s.barButtons}>
+            {buttons.map((b) => React.cloneElement(b, { size: 'card', style: buttons.length === 1 ? s.barButton : null }))}
+          </View>
+        ) : null}
+      </View>
+    );
+  }
+
+  const column = frame.side || frame.panel.w < 440;
   const words = (
     <View style={column ? s.panelWords : s.panelWordsRow}>
       {caption || null}
       {title ? <Tx style={[T.title, { color: colour }]} accessibilityRole="header" accessibilityLiveRegion="polite" numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.8}>{title}</Tx> : null}
       {text ? <Tx style={T.sub}>{text}</Tx> : null}
-      {extra || null}
     </View>
   );
   return (
-    <View style={[boxStyle(frame.panel), s.panel, column ? s.panelColumn : s.panelRow, fade && s.faded]} pointerEvents={fade ? 'none' : 'auto'}>
+    <View style={[boxStyle(frame.panel), frame.side ? s.panelSide : column ? s.panelStack : s.panelRow, fade && s.faded]} pointerEvents={touch}>
       {words}
       {children ? <View style={column ? s.panelButtons : s.panelButtonsRow}>{children}</View> : null}
     </View>
@@ -203,8 +197,12 @@ const s = StyleSheet.create({
   wideFoot: { gap: 10 },
   foot: { paddingTop: 12, backgroundColor: C.bg, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: C.line },
   footRow: { flexDirection: 'row', gap: 12 },
-  panel: { backgroundColor: C.card, borderRadius: 20, padding: 16 },
-  panelColumn: { justifyContent: 'space-between', gap: 12 },
+  stepBar: { flexDirection: 'row', alignItems: 'center', gap: 16 },
+  barHead: { maxWidth: '42%', flexShrink: 0 },
+  barButtons: { flexDirection: 'row', alignItems: 'center', gap: 10, flexShrink: 0 },
+  barButton: { minWidth: 156 },
+  panelSide: { justifyContent: 'space-between', gap: 12 },
+  panelStack: { gap: 16 },
   panelRow: { flexDirection: 'row', alignItems: 'center', gap: 16 },
   panelWords: { gap: 6, flexShrink: 1 },
   panelWordsRow: { flex: 1, gap: 4 },
