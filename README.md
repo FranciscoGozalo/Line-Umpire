@@ -38,11 +38,14 @@ App Store: it goes to your iPhone through TestFlight.
   view, and the words and buttons sit in a panel beside it or under it, whichever leaves the picture larger. Only a
   way back and Test Clip float in its top corners.
 
-- **A picture under the picture.** On the first build the camera's live picture may not draw on every iPhone
-  (Francisco's Aim screenshot from his Duo, 28 November 2026, showed none). So on Aim, and whenever calling is paused,
-  a still is taken every second and a half and shown exactly where the live picture goes: where the live one works
-  it covers the still, where it doesn't the still is what you aim by. The next build gives the live picture a view
-  of its own and reports whether it is showing (`status.previewing`); the still is then left out.
+- **Why the first version showed no camera picture.** Francisco's Aim screenshot from his Duo (28 November 2026) had
+  no picture behind the guides. The camera's view was asked only to fill the screen (edges, no size), and on iOS
+  that leaves an Expo view with no size at all, so nothing of it was drawn. It now gets a box with a width and a
+  height (seen on the simulator with the view coloured in: `&camtint=box` shows it, `&camtint=fill` doesn't).
+- **A picture under the picture**, as a second line of defence: on Aim, and whenever calling is paused, a still is
+  taken every second and a half and shown exactly where the live picture goes. Where the live one works it covers
+  the still; where it doesn't, the still is what you aim by. The next build also gives the live picture a view of
+  its own and reports whether it is showing (`status.previewing`); the still is then left out.
 
 What version 1 does not have yet: the Apple Watch (start and stop are on the phone), serve calls, and a ball finder
 trained on your court. The ball finder is simple for now: a yellow spot that has just moved. Expect it to miss far
@@ -115,8 +118,12 @@ team's App Store Connect key in the session's environment (`EXPO_ASC_KEY_ID`, `E
 - **A native change** (anything in `modules`, `app.json`, a package): raise `version` in `app.json`, then
   `npx eas-cli build --platform ios --profile production --non-interactive --no-wait` and, once it has finished,
   `npx eas-cli submit --platform ios --profile production --id <build id> --non-interactive`.
-- **Before a native build**, to see that the Swift compiles without spending one of Expo's builds:
-  Actions > iPhone simulator > Run workflow. It also photographs the first screen.
+- **Before a native build, and before an update:** Actions > iPhone simulator > Run workflow builds the app on one
+  of GitHub's Macs without spending one of Expo's builds, opens it on a simulator and photographs each screen on real
+  iOS, upright and on either side, and closed and opened again (the pictures are the run's `sim-shots`). Run it with
+  orientation `landscape` to build the app as 0.1.0 (1) was built: that shows what an update does on that build. It
+  has no camera or motion sensor, so the camera steps show without a picture. A screen is asked for by words given
+  at launch (`-lineUmpireShow "screen=clips&lock=right"`, read in `src/App.js`).
 - **The next build** is prepared on the branch `next-build` (main, plus the native changes): a view of its own for the
   live picture, a player for recorded calls, the iPhone voice's rate, pitch and volume, the ball finder's settings
   set from JavaScript (so tuning arrives in updates), lighter test clips, the app opening upright, and the icon (the

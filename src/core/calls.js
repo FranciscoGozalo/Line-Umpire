@@ -37,6 +37,14 @@ export const DELIVERY = {
   tight: 'Sharp and instant, the loudest of the three, the vowel held a touch longer: a close call that has to stop play.',
 };
 
+/* How the iPhone voice says each level, on a build that lets its rate, pitch and volume be set: a stand-in for the
+   recorded voices' deliveries until those exist. */
+export const IPHONE_VOICE = {
+  clear: { rate: 0.94, pitch: 0.98, volume: 0.8 },
+  firm: { rate: 1, pitch: 1, volume: 1 },
+  tight: { rate: 1.12, pitch: 1.06, volume: 1 },
+};
+
 /* What the chair says that isn't the score (the score's words are score.js's). Each has a single wording: an
    umpire's phrases are fixed, and it is the voice that varies. */
 export const CHAIR_LINES = {

@@ -9,7 +9,7 @@ import { AppState, Pressable, StyleSheet, View } from 'react-native';
 import Svg, { Circle, Line } from 'react-native-svg';
 import { battery, motion, say, setCalling, thermalState } from '../../modules/line-umpire-camera';
 import { again } from '../awake';
-import { doubtAt, lineCall } from '../core/calls';
+import { doubtAt, IPHONE_VOICE, lineCall } from '../core/calls';
 import { applyH, lineSegments } from '../core/geometry';
 import { searchArea, turnedBy } from '../core/guide';
 import { LiveUmpire } from '../core/umpire';
@@ -120,7 +120,7 @@ export default function Calling({ go, cal, setCal, status, settings, setDetectin
           const call = lineCall(ev, { doubt: doubtAt(cal, ev.x, ev.y) });
           const close = !!(call && !call.said);
           const said = !!(call && call.said) && !mutedRef.current;
-          if (said) say(call.words).catch(() => {});
+          if (said) say(call.words, IPHONE_VOICE[call.level]).catch(() => {});
           setCalls((list) => [{ ...ev, close, at: Date.now() }, ...list].slice(0, 30));
           notes.current.events.push({ ...note, out: ev.out, margin: r3(ev.margin), line: ev.line, called: close ? 'too close' : ev.out ? (said ? 'out' : 'out, muted') : 'in' });
         } else {

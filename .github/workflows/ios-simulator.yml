@@ -67,6 +67,8 @@ jobs:
           /usr/libexec/PlistBuddy -c "Print :UISupportedInterfaceOrientations" "$APP/Info.plist" || true
           mkdir -p sim-shots
           BUNDLE=com.franciscogozalo.lineumpire
+          # answer iOS's question about the camera in advance: nobody is there to tap Allow
+          xcrun simctl privacy "$DEVICE" grant camera "$BUNDLE" || true
           shot() { sleep "${2:-8}"; xcrun simctl io "$DEVICE" screenshot "sim-shots/$1.png"; }
           # Each screen is asked for as the app is launched (src/App.js, useShownByAddress): nothing can be tapped
           # from here, and the simulator asks before it lets an address open an app.

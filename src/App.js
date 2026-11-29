@@ -13,7 +13,7 @@ import { StatusBar } from 'expo-status-bar';
 import * as ScreenOrientation from 'expo-screen-orientation';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { File } from 'expo-file-system';
-import { CameraView, motion, say } from '../modules/line-umpire-camera';
+import { CameraView, can, motion, say } from '../modules/line-umpire-camera';
 import { C, T, Tx } from './ui/kit';
 import { boxStyle, Sized, stageFor, useShape } from './ui/layout';
 import { makeMapping } from './ui/mapping';
@@ -21,6 +21,7 @@ import { previewState } from './preview';
 import { saveCourt, savedCourt, savedSettings, saveSettings } from './store';
 import { clipsDirectory } from './clips';
 import { stayAwake } from './awake';
+import { CLIP_MEGABITS, FINDER } from './tuning';
 import Home from './screens/Home';
 import Speaker from './screens/Speaker';
 import Aim from './screens/Aim';
@@ -345,6 +346,11 @@ function Shell() {
     go, screen, settings, setSettings: changeSettings, cam: camRef, status, cal: calFits ? cal : null, setCal: keepCal, map, frame,
     setDetecting, setRoi, framesListener, record, recording, setNote, initial: preview, setWantPicture, saveNotes, version: VERSION,
   };
+  // what only a later build's camera takes: asked for only where the build says it can (src/tuning.js)
+  const tuned = {
+    ...(FINDER && can('finder') ? { finder: FINDER } : null),
+    ...(can('clipMegabits') ? { clipMegabits: CLIP_MEGABITS[clipSeconds] } : null),
+  };
   // a still under the live picture where a step needs the picture and it can't be told that the live one is showing
   const stillUnder = cameraOn && !turn && !!status && !(status.previewing === true) && (screen === 'aim' || wantPicture);
   const onCamera = cameraOn && screen !== 'checks';
@@ -369,6 +375,7 @@ function Shell() {
           position={settings.camera}
           detecting={detecting}
           roi={roi || []}
+          {...tuned}
           onStatus={(e) => {
             const st = e.nativeEvent;
             if (st.error) setNote(st.error === 'camera-denied' ? 'Camera access is off. Turn it on in Settings › Line Umpire › Camera.' : 'No camera could be opened.');

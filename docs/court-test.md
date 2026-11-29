@@ -8,9 +8,10 @@ and the ball finder has never seen a real ball.
 
 1. Open Line Umpire, close it, and open it again. The first opening fetches the update; the second shows it. The
    first screen should now be upright, with Camera, Lines, Spoken Directions and Test Clips.
-2. Set Up, Continue, then turn the phone on its side. **Does Aim show the camera's picture?** If the picture only
-   changes about once a second, the live picture isn't drawing on your phone and the app is showing stills instead:
-   it still works, and the next build puts it right. Either way, tell me which you saw.
+2. Set Up, Continue, then turn the phone on its side. **Aim should now show the camera's picture, moving smoothly.**
+   The first version showed none (its camera view was given no size on iOS, which is put right). If the picture
+   only changes about once a second, the live picture still isn't drawing and the app is showing stills instead: it
+   works, but tell me, because then there is something else to find.
 3. Pair the Bluetooth speaker in Settings › Bluetooth, then Play a Test Call on the Speaker step.
 4. Under Test Clips, choose 5 Seconds: those clips are small enough to send.
 
