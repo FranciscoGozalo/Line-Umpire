@@ -137,7 +137,8 @@ team's App Store Connect key in the session's environment (`EXPO_ASC_KEY_ID`, `E
   orientation `landscape` to build the app as 0.1.0 (1) was built: that shows what an update does on that build. It
   has no camera or motion sensor, so the camera steps show without a picture. A screen is asked for by words given
   at launch (`-lineUmpireShow "screen=clips&lock=right"`, read in `src/App.js`).
-- **The next build** is this branch, `next-build` (main, plus the native changes). What it adds to 0.1.0 (1):
+- **Build 0.2.0 (1)** was made from the branch `next-build` (main, plus the native changes), which is where the
+  next native changes go too. What it adds to 0.1.0 (1):
   - the live picture in a view of its own, and reported in each status (`previewing`), so the still under it is
     left out;
   - the ball finder sees the whole ball: a spot starts from yellow that moved and grows through all the yellow
@@ -155,8 +156,8 @@ team's App Store Connect key in the session's environment (`EXPO_ASC_KEY_ID`, `E
     Tennis Broker's and Court Booker's style (`assets/icon.svg`).
   JavaScript asks what a build can do before using it (`FEATURES` in `modules/line-umpire-camera/index.js`), so
   the same code serves both builds.
-- **Its Swift was reviewed** before the build is spent (29 November 2026), and what the review found is put right
-  on this branch. Two things it could not settle here, for the first session with the build:
+- **Its Swift was reviewed** before the build was spent (29 November 2026), and what the review found was put
+  right first. Two things it could not settle here, for the first session with the build:
   - *The ball finder's worst case.* Growing a spot through all the yellow joined to it costs time where a moved
     pixel touches a large still area that passes for yellow (sand, dry grass, a pale wall, or everything under
     flickering floodlights): past about 150,000 pixels a frame it would take over 4 ms and frames would be dropped
@@ -164,17 +165,30 @@ team's App Store Connect key in the session's environment (`EXPO_ASC_KEY_ID`, `E
     search area, sent in an update (`FINDER` in `src/tuning.js`), is the way out.
   - *Sound after speech.* Whether the iPhone voice lets go of the sound when it finishes, which would clip a
     recorded call that starts just after it. To listen for once recorded calls are in.
-- **Asked for on 29 November 2026** (Francisco: "Build now"). This branch is at 0.2.0 and ready, and Expo refused
-  the build: "This account has used its iOS builds from the Free plan this month, which will reset … on Tue Dec 01
-  2026". The attempt still used up build number 2 (the number is kept by Expo and was raised before the refusal), so
-  the build will be 0.2.0 (3). It is to be made as soon as the allowance resets; sooner only by paying for Expo's
-  plan, which is Francisco's to decide.
-- **To make it** (Expo's free plan had no iPhone builds left until 1 December 2026; each build is one of the
-  month's fifteen, shared with The Tennis Broker):
+- **Made on 29 November 2026: 0.2.0 (1)** (Francisco: "Build now", then "Use my other Expo account"). Expo refused
+  the build on the team account ("This account has used its iOS builds from the Free plan this month, which will
+  reset … on Tue Dec 01 2026"), so this one build was made on his other account, `faogozalo86s-team` (project
+  `@faogozalo86s-team/line-umpire`, build `e2b591d9-2b41-40fa-93bd-88dfda19e7e9`), and sent to TestFlight from there.
+  - It is the same app to Apple and to the phone: the same bundle ID, signed with the same distribution certificate
+    and profile (handed to that one build from the team account, kept nowhere else).
+  - **Its updates still come from the team project**, exactly as before: inside the build, the updates address is
+    the team project's, the channel `production` and the runtime version `0.2.0` (checked in the .ipa's `Expo.plist`
+    before it was sent). So updates are published from `main` with the team's robot as always, and this
+    repository's `app.json` still names the team project. Nothing here points at the other account.
+  - The refused attempt on the team account used up its build number 2, so the team's next build is number 3.
+  - How, for the next time the allowance runs out: a private copy of the checkout with `owner` set to the other
+    account and `eas init` for a project there (leaving `updates.url` alone); `"credentialsSource": "local"` in the
+    build profile with a `credentials.json` naming the certificate and profile (never committed, never uploaded);
+    the App Store Connect key named in the submit profile. The other account's sign-in came through the session's
+    secure form as a network secret for `api.expo.dev`. **While that secret is saved, every Claude session signs in
+    to Expo as the other account, and the team's projects (this one's updates, The Tennis Broker) can't be reached:
+    it is deleted from the environment's settings as soon as the build has been sent.**
+- **To make the next one** (each build is one of the team account's fifteen a month on Expo's free plan, shared
+  with The Tennis Broker):
   1. Actions > iPhone simulator on `next-build` passes, and Actions > Ball finder.
-  2. `version` in `app.json` and `VERSION` in `src/App.js` are `0.2.0` on this branch (done). Build from this
-     branch, and merge it into `main` once Expo has accepted the build: until then `main` stays at 0.1.0, so
-     updates can still be published to the build on TestFlight.
+  2. Raise `version` in `app.json` and `VERSION` in `src/App.js`. Build from the branch, and merge it into `main`
+     once Expo has accepted the build: until then `main` stays at the version on TestFlight, so updates can still
+     be published to it.
   3. The key file, then `npx eas-cli build --platform ios --profile production --non-interactive --no-wait`, and
      when it has finished `npx eas-cli submit --platform ios --profile production --id <build id> --non-interactive`.
   4. From then on updates are published from 0.2.0 and reach that build only; 0.1.0 (1) keeps the last update it
