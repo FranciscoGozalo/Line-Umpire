@@ -8,7 +8,7 @@
      right;
    - a camera step (Aim, Mark, Calling): the camera's picture as large as it can be with every corner in view, and a
      panel for the words and the buttons beside it or under it, whichever leaves the picture larger. */
-import React from 'react';
+import React, { createContext, useContext, useState } from 'react';
 import { ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Chevron } from './icons';
@@ -16,9 +16,32 @@ import { C, RoundButton, Steps, T, Tx } from './kit';
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
-// The window, and the room inside its safe areas with an even margin all round.
+/* The size everything is laid out to is the size the app's own view really has, measured as it is laid out. The
+   window's size as React Native reports it can lag behind a turn (on the simulator it stayed sideways after the
+   app had turned upright, and the first screen was drawn for a shape it didn't have); until the view has been
+   measured, that report is the first guess. */
+const Size = createContext(null);
+
+export function Sized({ children }) {
+  const [size, setSize] = useState(null);
+  const measure = (e) => {
+    const { width, height } = e.nativeEvent.layout;
+    if (!(width > 0 && height > 0)) return;
+    setSize((old) => (old && old.width === width && old.height === height ? old : { width, height }));
+  };
+  return (
+    <View style={sized.fill} onLayout={measure}>
+      <Size.Provider value={size}>{children}</Size.Provider>
+    </View>
+  );
+}
+const sized = StyleSheet.create({ fill: { flex: 1 } });
+
+// The app's size, and the room inside its safe areas with an even margin all round.
 export function useShape() {
-  const { width: w, height: h } = useWindowDimensions();
+  const reported = useWindowDimensions();
+  const measured = useContext(Size);
+  const { width: w, height: h } = measured || reported;
   const inset = useSafeAreaInsets();
   const gutter = w - inset.left - inset.right < 380 ? 16 : 20;
   const pad = {

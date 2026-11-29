@@ -5,7 +5,7 @@
    If in doubt, it's in: a ball measured out by less than the camera can tell at that spot is not called (it is
    listed as too close to call). When calling stops, what it decided is kept beside the test clips. */
 import React, { useEffect, useRef, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { AppState, Pressable, StyleSheet, View } from 'react-native';
 import Svg, { Circle, Line } from 'react-native-svg';
 import { battery, motion, say, setCalling, thermalState } from '../../modules/line-umpire-camera';
 import { again } from '../awake';
@@ -94,7 +94,9 @@ export default function Calling({ go, cal, setCal, status, settings, setDetectin
     }
     ump.current = new LiveUmpire(cal, status.fps || 120, { lines: settings.lines });
     ref.current = motion();
-    setRoi(searchArea(cal));
+    // the part of the picture searched, only if the court gives one (anything else and the whole picture is searched)
+    const area = searchArea(cal);
+    setRoi(Array.isArray(area) && area.length === 4 && area.every(Number.isFinite) ? area : null);
     setDetecting(!pausedRef.current);
     // dim only while it is really calling: paused, the picture has to be seen
     setCalling(!pausedRef.current).catch(() => {}).then(again);
@@ -160,6 +162,15 @@ export default function Calling({ go, cal, setCal, status, settings, setDetectin
     if (begun.current) setCalling(!paused).catch(() => {}).then(again);
   }, [paused]);
 
+  // iPhone keeps an app's brightness after you leave it: put it back on the way out, and dim again on return
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) => {
+      if (!begun.current) return;
+      setCalling(state === 'active' && !pausedRef.current).catch(() => {}).then(again);
+    });
+    return () => sub.remove();
+  }, []);
+
   function resume() {
     ref.current = motion();
     if (ump.current) ump.current.reset();
@@ -221,7 +232,7 @@ export default function Calling({ go, cal, setCal, status, settings, setDetectin
         {shown.map((c, i) => (
           <View key={`${c.at}-${i}`} style={s.item}>
             <View style={[s.itemDot, { backgroundColor: c.close ? C.warn : c.out ? C.stop : C.go }]} />
-            <Tx style={[T.sub, T.num, c.out && !c.close && { color: C.ink }]} numberOfLines={1}>{`${verdict(c)} · ${cm(c.margin)} · ${c.line}`}</Tx>
+            <Tx style={[T.sub, T.num, s.itemText, c.out && !c.close && { color: C.ink }]} numberOfLines={1}>{`${verdict(c)} · ${cm(c.margin)} · ${c.line}`}</Tx>
           </View>
         ))}
       </View>
@@ -298,6 +309,7 @@ const s = StyleSheet.create({
   list: { gap: 4, marginTop: 6 },
   item: { flexDirection: 'row', alignItems: 'center', gap: 8, height: 20 },
   itemDot: { width: 8, height: 8, borderRadius: 4 },
+  itemText: { flexShrink: 1 },
   controls: { gap: 14 },
   controlsRow: { flexDirection: 'row', alignItems: 'center', gap: 16 },
   stopRow: { width: 100 },

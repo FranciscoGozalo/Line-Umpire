@@ -66,25 +66,32 @@ jobs:
           xcrun simctl install "$DEVICE" "$APP"
           /usr/libexec/PlistBuddy -c "Print :UISupportedInterfaceOrientations" "$APP/Info.plist" || true
           mkdir -p sim-shots
-          shot() { sleep "${2:-4}"; xcrun simctl io "$DEVICE" screenshot "sim-shots/$1.png"; }
-          show() { xcrun simctl openurl "$DEVICE" "lineumpire://show?$1"; shot "$2" "${3:-4}"; }
-          xcrun simctl launch "$DEVICE" com.franciscogozalo.lineumpire
-          shot 01-home 15
-          # each screen is opened by its address (src/App.js, useShownByAddress): nothing can be tapped from here
+          BUNDLE=com.franciscogozalo.lineumpire
+          shot() { sleep "${2:-8}"; xcrun simctl io "$DEVICE" screenshot "sim-shots/$1.png"; }
+          # Each screen is asked for as the app is launched (src/App.js, useShownByAddress): nothing can be tapped
+          # from here, and the simulator asks before it lets an address open an app.
+          show() {
+            xcrun simctl terminate "$DEVICE" "$BUNDLE" 2>/dev/null || true
+            if [ -n "$1" ]; then xcrun simctl launch "$DEVICE" "$BUNDLE" -lineUmpireShow "$1"; else xcrun simctl launch "$DEVICE" "$BUNDLE"; fi
+            shot "$2" "${3:-8}"
+          }
+          show "" 01-home 15
           show "screen=speaker" 02-speaker
           show "screen=clips&notes=1" 03-clips-with-calls
           show "screen=home&camera=back" 04-home-back-camera
-          show "screen=aim" 05-aim-upright
-          show "screen=aim&lock=right" 06-aim-on-its-side 6
-          show "screen=mark" 07-mark
-          show "screen=checks" 08-checks
-          show "screen=calling" 09-calling
-          show "screen=home&lock=left" 10-home-other-side 6
-          show "screen=clips&lock=up" 11-clips-upright-again 6
-          # closed and opened again: the camera chosen above should still be chosen
-          xcrun simctl terminate "$DEVICE" com.franciscogozalo.lineumpire
-          xcrun simctl launch "$DEVICE" com.franciscogozalo.lineumpire
-          shot 12-home-opened-again 12
+          # opened again with nothing asked: the camera chosen above should still be chosen, and it should be upright
+          show "" 05-home-opened-again
+          show "screen=aim" 06-aim-upright
+          show "screen=aim&lock=right" 07-aim-on-its-side
+          show "screen=mark&lock=right" 08-mark
+          show "screen=checks&lock=right" 09-checks
+          show "screen=calling&lock=right" 10-calling
+          show "screen=home&lock=left" 11-home-other-side
+          show "screen=speaker&lock=right" 12-speaker-on-its-side
+          show "screen=clips&lock=right" 13-clips-on-its-side
+          # the camera's own view coloured in, to see where iOS puts it: in the picture's box, and filling the screen
+          show "screen=aim&lock=right&camtint=box" 14-camera-view-in-its-box
+          show "screen=aim&lock=right&camtint=fill" 15-camera-view-filling
           xcrun simctl spawn "$DEVICE" log show --last 3m --predicate 'process == "LineUmpire"' --style compact 2>/dev/null | grep -i -E "error|exception|fatal|unhandled" | tail -40 > sim-shots/log.txt || true
 
       - uses: actions/upload-artifact@v4

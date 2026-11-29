@@ -152,7 +152,8 @@ export function Row({ title, detail, value, tone, right, onPress, tint, chevron,
     </>
   );
   if (!onPress) {
-    return <View style={s.row} accessible accessibilityLabel={label || (value != null ? `${title}, ${value}` : undefined)}>{inside}</View>;
+    // read as one thing, unless it holds a control of its own (Apple's speaker button), which must stay reachable
+    return <View style={s.row} accessible={!right} accessibilityLabel={right ? undefined : label || (value != null ? `${title}, ${value}` : undefined)}>{inside}</View>;
   }
   return (
     <Pressable
