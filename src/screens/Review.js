@@ -8,7 +8,7 @@
 
    What a session's file says is read by src/core/review.js; nothing here is worked out twice. */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AccessibilityInfo, PanResponder, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { AccessibilityInfo, PanResponder, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Svg, { Circle, Line, Rect } from 'react-native-svg';
 import * as Sharing from 'expo-sharing';
 import { File } from 'expo-file-system';
@@ -271,6 +271,9 @@ function CallList({ shown, call, columns, show, onChoose, reduce }) {
 export default function Review({ setNote, initial, onSetUp }) {
   const shape = useShape();
   const reduce = useReduceMotion();
+  // With Larger Text on, words are drawn up to a third larger (ui/kit.js), and what sits side by side at the usual
+  // size no longer fits: the calls go in one column, and a session's counts go under its name.
+  const larger = useWindowDimensions().fontScale > 1.15 || !!(initial && initial.largerText);
   const made = (initial && initial.sessions) || null;
   const sessions = useSessions(made);
   const [name, setName] = useState(() => { const first = made && made[(initial && initial.session) || 0]; return first ? first.name : null; });
@@ -328,8 +331,8 @@ export default function Review({ setNote, initial, onSetUp }) {
                 <Row
                   key={it.name}
                   title={w.day}
-                  detail={w.detail}
-                  right={<Tx style={[T.foot, T.num]} numberOfLines={1}>{w.counts}</Tx>}
+                  detail={larger ? `${w.detail} · ${w.counts}` : w.detail}
+                  right={larger ? null : <Tx style={[T.foot, T.num]} numberOfLines={1}>{w.counts}</Tx>}
                   label={`${w.title}, ${w.lines}, ${w.counts.replace(' · ', ', ')}`}
                   selected={it === session}
                   onPress={() => { setName(it.name); setAt(null); }}
@@ -371,7 +374,7 @@ export default function Review({ setNote, initial, onSetUp }) {
   ) : null;
 
   const list = session ? (
-    <CallList key={`${session.name} ${show}`} shown={shown} call={call} columns={sideways ? 2 : 1} show={show} onChoose={choose} reduce={reduce} />
+    <CallList key={`${session.name} ${show}`} shown={shown} call={call} columns={sideways && !larger ? 2 : 1} show={show} onChoose={choose} reduce={reduce} />
   ) : null;
 
   // nothing kept yet: the court, empty, and where sessions come from. Until the files have been looked at, nothing.

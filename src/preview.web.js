@@ -11,7 +11,8 @@
    &mount=solid|wobbly|moved|testing (Checks) &clips=3 &recording=1 &note=Some+words
    &sessions=4 (looking back, the first screen of an iPhone Duo that is open: that many made-up sessions, none without
    it) &session=2 (which is chosen, from 0) &quiet=1 (nothing was judged in it) &show=out|close &call=12
-   &setup=1 (the first screen's own page, as opened from looking back)
+   &setup=1 (the first screen's own page, as opened from looking back) &larger=1 (the arrangement it takes with
+   Larger Text on; the words themselves are not drawn larger in a browser)
    &picture=landscape|portrait (which way the camera's picture is, whatever the window's shape) */
 import { COURT, FOOT, calibrateFromCorners, cornerPoints, intrinsics, judge, predictKeypoints, rallyRect, refineCalibration } from './core/geometry';
 import { pictureSize, project, sim } from '../modules/line-umpire-camera';
@@ -190,6 +191,7 @@ export function previewState() {
     show: q.get('show'),
     call: q.get('call') ? +q.get('call') : null,
     setUp: !!q.get('setup'),
+    largerText: !!q.get('larger'),
     note: q.get('note'),
   };
 }

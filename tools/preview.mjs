@@ -69,6 +69,7 @@ export const STATES = [
   ['review-long', 'screen=home&sessions=4&session=3&call=127', 'open'],
   ['review-many', 'screen=home&sessions=9', 'open'],
   ['review-nothing-judged', 'screen=home&sessions=4&session=1&quiet=1', 'open'],
+  ['review-larger-text', 'screen=home&sessions=4&call=12&larger=1', 'open'],
   ['review-none', 'screen=home&sessions=0', 'open'],
   ['review-set-up', 'screen=home&sessions=4&setup=1&cal=1', 'open'],
 ];
