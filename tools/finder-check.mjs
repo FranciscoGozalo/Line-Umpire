@@ -66,8 +66,10 @@ function frames() {
 }
 
 const line = (n, spots) => [String(n), ...spots.map((s) => `${s.u.toFixed(3)},${s.v.toFixed(3)},${s.d.toFixed(3)}`)].join(';');
-// the spots of a frame in one order, whichever order equal-sized ones came in
-const tidy = (text) => text.trim().split('\n').map((l) => { const [n, ...s] = l.split(';'); return [n, ...s.sort()].join(';'); });
+// each frame's spots as numbers, in one order whichever order they were printed in
+const read = (text) => text.trim().split('\n').map((l) => l.split(';').slice(1).map((s) => s.split(',').map(Number)).sort((p, q) => p[0] - q[0] || p[1] - q[1] || p[2] - q[2]));
+// the same spots, to within the last figure printed (the two round a number ending in 5 differently)
+const same = (a, b) => a.length === b.length && a.every((s, i) => s.every((v, k) => Math.abs(v - b[i][k]) < 0.0015));
 
 const [, , what, dir] = process.argv;
 if (what === 'make') {
@@ -94,11 +96,11 @@ if (what === 'make') {
 } else if (what === 'compare') {
   let wrong = 0;
   for (const [name] of CASES) {
-    const js = tidy(readFileSync(join(dir, `js-${name}.txt`), 'utf8'));
-    const swift = tidy(readFileSync(join(dir, `swift-${name}.txt`), 'utf8'));
+    const js = read(readFileSync(join(dir, `js-${name}.txt`), 'utf8'));
+    const swift = read(readFileSync(join(dir, `swift-${name}.txt`), 'utf8'));
     let differ = js.length !== swift.length ? 1 : 0;
     let first = null;
-    for (let i = 0; i < Math.min(js.length, swift.length); i++) if (js[i] !== swift[i]) { differ++; first = first || `frame ${i}: JavaScript ${js[i]} | Swift ${swift[i]}`; }
+    for (let i = 0; i < Math.min(js.length, swift.length); i++) if (!same(js[i], swift[i])) { differ++; first = first || `frame ${i}: JavaScript ${JSON.stringify(js[i])} | Swift ${JSON.stringify(swift[i])}`; }
     console.log(`${name.padEnd(24)} ${differ ? `DIFFER in ${differ} frames; ${first}` : `the same in all ${js.length} frames`}`);
     if (differ) wrong++;
   }
