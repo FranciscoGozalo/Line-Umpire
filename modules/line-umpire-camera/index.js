@@ -7,6 +7,11 @@ const Native = requireNativeModule('LineUmpireCamera');
 // in picture pixels). Events: onStatus ({fps, measuredFps, procMs, w, h, fov, position, mirrored, recording} or
 // {error}), onFrames ({frames: [[t, n, u, v, d, ...]], w, h}). Methods on its ref: takeStill(), findCrossings(points),
 // startClip(seconds), stopClip().
+//
+// Give it a width and a height. Asked only to fill its parent (StyleSheet.absoluteFill: edges, no size), iOS leaves
+// an Expo view with no size at all: that is why the first version's live picture never showed (seen on the simulator
+// on 29 November 2026, with the view coloured in: in a box with a size it is there, filling its parent it is not).
+// The same goes for RoutePicker.
 export const CameraView = requireNativeView('LineUmpireCamera');
 
 // Apple's button for choosing where sound plays (the Bluetooth speaker).
