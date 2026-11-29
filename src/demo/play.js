@@ -41,7 +41,7 @@ export class DemoPlay {
     this.t = 1;
     this.frame = Math.ceil(this.t * DEMO_FPS);
     this.point = null;
-    this.next = 1.5; // when the next point starts
+    this.next = 5.5; // when the first point starts: after the opening words, which the first call would cut off
   }
 
   step(dt) {

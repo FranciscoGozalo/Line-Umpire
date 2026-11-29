@@ -40,6 +40,24 @@ export const VERSION = '0.1.0';
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
+// The way the app itself last turned the screen: 'side' or 'up' (null until it has).
+let turnedByApp = null;
+
+// Which way up the phone really is, from gravity: 'right' or 'left' when it is clearly on its side, 'up' when it is
+// clearly upright, null in between, flat on a table, or where there is no motion sensor.
+function heldNow() {
+  let g = null;
+  try { g = motion(); } catch (e) { g = null; }
+  if (!g || g.gx == null) return null;
+  const len = Math.hypot(g.gx, g.gy, g.gz) || 1;
+  const ax = Math.abs(g.gx);
+  const ay = Math.abs(g.gy);
+  // gravity towards the phone's left edge is the screen's "landscape right", and the other way round
+  if (ax > 0.5 * len && ax > 1.6 * ay) return g.gx < 0 ? 'right' : 'left';
+  if (ay > 0.5 * len && ay > 1.6 * ax) return 'up';
+  return null;
+}
+
 /* Open the way the phone is held. The build starts on its side whatever happens (its settings allow nothing else
    until the next build), so: read which way up the phone really is, hold the screen to that for a moment, then let
    it turn freely. Nothing is drawn until the first of those has been asked for, so the app never shows sideways first. */
@@ -61,6 +79,7 @@ function useOpensAsHeld() {
       // on its side only when gravity clearly runs along the phone's width; flat on a table counts as upright
       const sideways = known && Math.abs(g.gx) > Math.abs(g.gy) && Math.abs(g.gx) > 0.35 * len;
       try { await ScreenOrientation.lockAsync(sideways ? Lock.LANDSCAPE : Lock.PORTRAIT_UP); } catch (e) { /* stays as it is */ }
+      turnedByApp = sideways ? 'side' : 'up';
       if (live) setReady(true);
       await wait(700);
       // DEFAULT: every way up but upside down
@@ -71,43 +90,49 @@ function useOpensAsHeld() {
   return ready;
 }
 
-/* On the camera steps the screen follows the phone itself, not the iPhone's rotation lock: once the phone is on its
-   side (gravity runs along its width) the screen is held that way round, so the words read level even with Portrait
-   Orientation Lock on; upright again, it is free to turn back. Everywhere else it simply turns with the phone. */
+/* On the camera steps (and in Try It Here) the screen follows the phone itself, not the iPhone's rotation lock: once
+   the phone is on its side (gravity runs along its width) the screen is held that way round, so the words read level
+   even with Portrait Orientation Lock on; upright again, it is free to turn back. Everywhere else it simply turns
+   with the phone, with one thing seen to: a screen the app put on its side is put upright again when the phone is
+   next held upright, because with Portrait Orientation Lock on iOS would leave it sideways for good. */
 function useFollowsPhone(ready, cameraOn) {
   const held = useRef(false);
   useEffect(() => {
     if (Platform.OS === 'web' || !ready) return undefined;
     const Lock = ScreenOrientation.OrientationLock;
     const lock = (l) => ScreenOrientation.lockAsync(l).catch(() => {});
-    // leaving the camera steps frees the screen again (at opening, useOpensAsHeld has already seen to it)
-    if (!cameraOn) { if (held.current) lock(Lock.DEFAULT); held.current = false; return undefined; }
+    let free = null;
+    // upright again: a free lock alone would leave the screen as it is (it allows sideways too), so hold it upright
+    // for a moment first
+    const upright = () => {
+      turnedByApp = 'up';
+      lock(Lock.PORTRAIT_UP);
+      free = setTimeout(() => { free = null; lock(Lock.DEFAULT); }, 700);
+    };
+    if (!cameraOn) {
+      // leaving the camera steps frees the screen again (at opening, useOpensAsHeld has already seen to it)
+      if (held.current) lock(Lock.DEFAULT);
+      held.current = false;
+      if (turnedByApp !== 'side') return undefined;
+      // left on its side by the app: watch for the phone being held upright, and turn back with it
+      const id = setInterval(() => {
+        if (heldNow() !== 'up') return;
+        clearInterval(id);
+        upright();
+      }, 300);
+      return () => { clearInterval(id); if (free) clearTimeout(free); };
+    }
     held.current = true;
     let way = null;
-    let free = null;
     const look = () => {
-      let g = null;
-      try { g = motion(); } catch (e) { g = null; }
-      if (!g || g.gx == null) return;
-      const len = Math.hypot(g.gx, g.gy, g.gz) || 1;
-      const ax = Math.abs(g.gx);
-      const ay = Math.abs(g.gy);
-      let want = way;
-      // clearly on its side, or clearly upright; in between (or flat on a table) it stays as it was
-      if (ax > 0.5 * len && ax > 1.6 * ay) want = g.gx < 0 ? 'right' : 'left';
-      else if (ay > 0.5 * len && ay > 1.6 * ax) want = 'up';
+      // in between (or flat on a table) it stays as it was
+      const want = heldNow() || way;
       if (want === way) return;
       way = want;
       if (free) { clearTimeout(free); free = null; }
-      // gravity towards the phone's left edge is the screen's "landscape right", and the other way round
-      if (want === 'right') lock(Lock.LANDSCAPE_RIGHT);
-      else if (want === 'left') lock(Lock.LANDSCAPE_LEFT);
-      else {
-        // upright again: a free lock alone would leave the screen as it is (it allows sideways too), so hold it
-        // upright for a moment first
-        lock(Lock.PORTRAIT_UP);
-        free = setTimeout(() => { free = null; lock(Lock.DEFAULT); }, 700);
-      }
+      if (want === 'right') { turnedByApp = 'side'; lock(Lock.LANDSCAPE_RIGHT); }
+      else if (want === 'left') { turnedByApp = 'side'; lock(Lock.LANDSCAPE_LEFT); }
+      else upright();
     };
     look();
     const id = setInterval(look, 300);
@@ -147,6 +172,7 @@ function StillUnder({ cam, box, mirrored, on }) {
       clearInterval(id);
       forget(last.current);
       last.current = null;
+      setUri(null);
     };
   }, [on, cam]);
   if (!on || !uri) return null;
@@ -241,10 +267,9 @@ function Shell() {
   const [note, setNote] = useState((preview && preview.note) || null);
   const camRef = useRef(null);
   const framesListener = useRef(null);
-  const calRef = useRef(null);
-  calRef.current = cal;
-  const statusRef = useRef(null);
-  statusRef.current = status;
+  // the real camera and court, whatever Try It Here is showing: a clip's note is about these
+  const realRef = useRef({});
+  realRef.current = { status: camStatus, cal: realCal, lines: settings.lines };
 
   useEffect(() => {
     if (!note) return undefined;
@@ -256,7 +281,7 @@ function Shell() {
 
   const cameraOn = CAMERA_SCREENS.includes(screen);
   useEffect(() => { if (!cameraOn) setStatus(null); }, [cameraOn]);
-  useFollowsPhone(ready, cameraOn);
+  useFollowsPhone(ready, cameraOn || demo);
   useEffect(() => { stayAwake(cameraOn || demo); }, [cameraOn, demo]);
   useDemoPlay(demo && ready, settings.lines, framesListener);
 
@@ -297,20 +322,23 @@ function Shell() {
     setRecording({ until: Date.now() + seconds * 1000 });
     collecting.current = [];
     let giveUp = null;
+    // what the app knew as the clip began: by its end the camera may already be off (the step was left mid-clip)
+    const began = realRef.current;
     try {
       // the camera ends a clip on a frame; should frames stop coming, it is given up on rather than left recording
       const res = await Promise.race([
         camRef.current.startClip(seconds),
         new Promise((_, reject) => { giveUp = setTimeout(() => reject(new Error('the camera stopped before the clip was finished')), (seconds + 6) * 1000); }),
       ]);
-      const st = statusRef.current || {};
-      const c = calRef.current;
+      const st = realRef.current.status || began.status || {};
+      const c = realRef.current.cal || began.cal;
       const frames = collecting.current || [];
       const info = {
         app: `Line Umpire ${VERSION}`,
         recordedAt: new Date().toISOString(),
         seconds,
         camera: st.position, fps: st.fps, width: st.w, height: st.h, fovDegrees: st.fov,
+        lines: began.lines,
         calibration: c ? { H: c.H, K: c.K, height: c.height, offMiddle: c.x, fenceBehindBaseline: c.back, refined: c.refined, crossingsFound: c.found, marks: c.marks, which: c.which } : null,
         // each frame the ball finder looked at: [time, how many spots, then x, y and size of each], in picture pixels
         ballFinder: frames.length ? frames : null,
@@ -325,6 +353,8 @@ function Shell() {
       }
       setNote('Test clip saved. Find it under Test Clips on the first screen.');
     } catch (e) {
+      // given up on, or refused: whatever the camera still has recording is ended, so the next clip can start
+      try { if (camRef.current) camRef.current.stopClip(); } catch (e2) { /* the camera has gone */ }
       setNote(`The clip was not saved: ${e && e.message ? e.message : e}`);
     } finally {
       if (giveUp) clearTimeout(giveUp);
