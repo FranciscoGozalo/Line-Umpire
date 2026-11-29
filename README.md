@@ -118,7 +118,11 @@ team's App Store Connect key in the session's environment (`EXPO_ASC_KEY_ID`, `E
   Version 1 above that isn't native): update group `fbfc9bbc-b1ad-4afb-beb0-2d41b39b716d` on the `production`
   channel. It was tried first on the simulator, on the app built as 0.1.0 (1) was (orientation `landscape`).
   A second the same night added Try It Here and what the umpire lets go (`2c11e6e4-eab7-47bd-aafb-3e318f3eb49c`),
-  after the simulator had photographed the made-up rally being called on iOS.
+  after the simulator had photographed the made-up rally being called on iOS. A third
+  (`2e2d9d5e-b1ab-4408-bc51-5f02f5eb31c6`) put right what a second review of the JavaScript found: a screen the app
+  put on its side stayed sideways after Stop with the iPhone's Portrait Orientation Lock on; Try It Here's opening
+  words were cut off by its first "Out"; a session's notes lost the court when calling was stopped with the phone
+  upright, and kept nothing of a session where nothing was judged; a clip's note could miss the camera and the lines.
 - **The key, for each command that signs:** written from `EXPO_ASC_KEY_P8` to a file in the session's scratch folder,
   never the repository, never printed, and named by `EXPO_ASC_API_KEY_PATH` with `EXPO_APPLE_TEAM_TYPE=INDIVIDUAL`.
 - **A change in `src`:** `npm test`, `npx expo export --platform ios`, then
