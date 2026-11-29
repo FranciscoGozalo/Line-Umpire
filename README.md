@@ -127,9 +127,24 @@ team's App Store Connect key in the session's environment (`EXPO_ASC_KEY_ID`, `E
   orientation `landscape` to build the app as 0.1.0 (1) was built: that shows what an update does on that build. It
   has no camera or motion sensor, so the camera steps show without a picture. A screen is asked for by words given
   at launch (`-lineUmpireShow "screen=clips&lock=right"`, read in `src/App.js`).
-- **The next build** is prepared on the branch `next-build` (main, plus the native changes): a view of its own for the
-  live picture, a player for recorded calls, the iPhone voice's rate, pitch and volume, the ball finder's settings
-  set from JavaScript (so tuning arrives in updates), lighter test clips, the app opening upright, and the icon (the
-  umpire's chair, in The Tennis Broker's and Court Booker's style: `assets/icon.svg`). JavaScript asks what a build
-  can do before using it (`FEATURES` in `modules/line-umpire-camera/index.js`), so one update serves both builds.
-  Expo's free plan had no iPhone builds left until 1 December 2026.
+- **The next build** is this branch, `next-build` (main, plus the native changes). What it adds to 0.1.0 (1):
+  - the live picture in a view of its own, and reported in each status (`previewing`), so the still under it is
+    left out;
+  - the ball finder sees the whole ball: a spot starts from yellow that moved and grows through all the yellow
+    joined to it (the first build saw a large or slow ball, and a moving yellow shirt's edges, as slivers), in a file
+    of its own (`BallFinderCore.swift`) that is run beside its JavaScript twin on the same frames
+    (Actions > Ball finder);
+  - the finder's settings and a clip's weight set from JavaScript (`src/tuning.js`), so tuning arrives in updates;
+  - a player for recorded calls, and the iPhone voice's rate, pitch and volume (`docs/calls.md`);
+  - the app opening upright by its own settings (no sideways flash), and the icon: the umpire's chair, in The
+    Tennis Broker's and Court Booker's style (`assets/icon.svg`).
+  JavaScript asks what a build can do before using it (`FEATURES` in `modules/line-umpire-camera/index.js`), so
+  the same code serves both builds.
+- **To make it** (Expo's free plan had no iPhone builds left until 1 December 2026; each build is one of the
+  month's fifteen, shared with The Tennis Broker):
+  1. Actions > iPhone simulator on `next-build` passes, and Actions > Ball finder.
+  2. Merge `next-build` into `main`, and raise `version` in `app.json` to `0.2.0` (and `VERSION` in `src/App.js`).
+  3. The key file, then `npx eas-cli build --platform ios --profile production --non-interactive --no-wait`, and
+     when it has finished `npx eas-cli submit --platform ios --profile production --id <build id> --non-interactive`.
+  4. From then on updates are published from 0.2.0 and reach that build only; 0.1.0 (1) keeps the last update it
+     was sent.
