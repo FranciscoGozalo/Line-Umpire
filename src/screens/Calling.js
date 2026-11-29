@@ -11,7 +11,8 @@ import { battery, keepSpeakerAwake, motion, say, setCalling, thermalState } from
 import { again } from '../awake';
 import { doubtAt, IPHONE_VOICE, lineCall } from '../core/calls';
 import { applyH, lineSegments } from '../core/geometry';
-import { searchArea, turnedBy } from '../core/guide';
+import { searchArea } from '../core/guide';
+import { Steady } from '../core/steady';
 import { LiveUmpire } from '../core/umpire';
 import { SPEAKER_AWAKE } from '../tuning';
 import { HALO, LINE, TopCorners } from '../ui/camera';
@@ -54,6 +55,10 @@ export default function Calling({ go, cal, setCal, status, settings, setDetectin
   const [, setTick] = useState(0);
   const ump = useRef(null);
   const ref = useRef(null);
+  // whether the phone is steady, shaking (a ball into the fence: calls are held for the moment) or has moved
+  const steady = useRef(null);
+  const shaking = useRef(false);
+  const [shake, setShake] = useState(false);
   const view = useRef({ cands: (initial && initial.cands) || [], track: (initial && initial.track) || [] });
   const mutedRef = useRef(false);
   mutedRef.current = muted;
@@ -107,6 +112,8 @@ export default function Calling({ go, cal, setCal, status, settings, setDetectin
     if (ump.current) notes.current.letGo = (notes.current.letGo || []).concat(ump.current.letGo);
     ump.current = new LiveUmpire(cal, status.fps || 120, { lines: settings.lines });
     ref.current = demo ? null : motion();
+    steady.current = ref.current && ref.current.gx != null ? new Steady(ref.current) : null;
+    shaking.current = false;
     // the part of the picture searched, only if the court gives one (anything else and the whole picture is searched)
     const area = searchArea(cal);
     setRoi(Array.isArray(area) && area.length === 4 && area.every(Number.isFinite) ? area : null);
@@ -118,7 +125,8 @@ export default function Calling({ go, cal, setCal, status, settings, setDetectin
       say(demo ? 'A made-up rally. This is how the calls will sound.' : pausedRef.current ? 'Check the court still lines up.' : 'Line umpire on.').catch(() => {});
     }
     framesListener.current = (e) => {
-      if (pausedRef.current || !ump.current) return;
+      // while the phone shakes the picture is moving: nothing is judged until it is still again
+      if (pausedRef.current || shaking.current || !ump.current) return;
       for (const row of e.frames) {
         const t = row[0];
         const n = row[1];
@@ -147,10 +155,24 @@ export default function Calling({ go, cal, setCal, status, settings, setDetectin
     const watch = setInterval(async () => {
       if (demo) return;
       const g = motion();
-      if (!pausedRef.current && ref.current && g && g.gx != null && turnedBy(ref.current, g) > 0.6) {
-        setPaused(true);
-        setDetecting(false);
-        say('Phone moved. Calls paused.').catch(() => {});
+      if (!pausedRef.current && steady.current && g && g.gx != null) {
+        const was = shaking.current;
+        const now = steady.current.read(Date.now() / 1000, g);
+        if (now === 'moved') {
+          // it has come to rest somewhere else (or been lifted off): the court no longer lines up
+          shaking.current = false;
+          setShake(false);
+          setPaused(true);
+          setDetecting(false);
+          say('Phone moved. Calls paused.').catch(() => {});
+        } else {
+          shaking.current = now === 'shaking';
+          if (was !== shaking.current) {
+            setShake(shaking.current);
+            // still again, and back where it was: the ball's path from before the shake is forgotten
+            if (!shaking.current && ump.current) ump.current.reset();
+          }
+        }
       }
       if (Date.now() - started.current > 5000) {
         const heat = thermalState();
@@ -195,7 +217,12 @@ export default function Calling({ go, cal, setCal, status, settings, setDetectin
   }, []);
 
   function resume() {
-    if (!demo) ref.current = motion();
+    if (!demo) {
+      ref.current = motion();
+      steady.current = ref.current && ref.current.gx != null ? new Steady(ref.current) : null;
+      shaking.current = false;
+      setShake(false);
+    }
     if (ump.current) ump.current.reset();
     setPaused(false);
     setDetecting(true);
@@ -314,9 +341,9 @@ export default function Calling({ go, cal, setCal, status, settings, setDetectin
         <TopCorners
           over={frame.over}
           left={(
-            <View style={[s.pill, { backgroundColor: paused ? '#8A6A00' : '#C8261F' }]} accessible accessibilityLabel={paused ? 'Calls paused' : demo ? 'A made-up rally' : 'Calling'}>
+            <View style={[s.pill, { backgroundColor: paused ? '#8A6A00' : '#C8261F' }]} accessible accessibilityLabel={paused ? 'Calls paused' : shake ? 'Steadying after a shake' : demo ? 'A made-up rally' : 'Calling'}>
               {paused ? null : <View style={s.pillDot} />}
-              <Tx style={s.pillText}>{paused ? 'Paused' : demo ? 'A Made-Up Rally' : 'Calling'}</Tx>
+              <Tx style={s.pillText}>{paused ? 'Paused' : shake ? 'Steadying' : demo ? 'A Made-Up Rally' : 'Calling'}</Tx>
             </View>
           )}
         />
