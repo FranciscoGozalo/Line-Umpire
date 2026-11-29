@@ -192,6 +192,19 @@ team's App Store Connect key in the session's environment (`EXPO_ASC_KEY_ID`, `E
     secure form as a network secret for `api.expo.dev`. **While that secret is saved, every Claude session signs in
     to Expo as the other account, and the team's projects (this one's updates, The Tennis Broker) can't be reached:
     it is deleted from the environment's settings as soon as the build has been sent.**
+- **The first update to 0.2.0 (1), 29 November 2026** (`aca078a1-f17c-47e3-8c2a-4850bccb4834`, from `main`, on the
+  team project's `production` channel, which is where that build looks). Francisco, of the build: "it still looks
+  very slightly amateurish. The lines to set up these seem really thick and cartoonish. They should be more
+  streamlined and modern", and it took no account of an iPhone Duo being opened; of the mock shown to him: "Do it,
+  publish". It carries:
+  - the guides over the camera as one fine line (1.25 points, white, a faint dark edge), colour kept for what has
+    changed, nothing filled in and nothing in a box (`LINE`, `GUIDE`, `HALO` in `src/ui/camera.js`);
+  - **Close iPhone Duo**: on a screen whose shorter side is 600 points or more (the Duo unfolded) the camera steps
+    ask for it to be closed, and calling pauses if it is opened;
+  - **looking back** (`src/screens/Review.js`, `src/core/review.js`): the open Duo's first screen, with the sessions
+    called so far, the court from above with every judged ball, stepping through the calls, and Set Up and Settings
+    a tap away. Its layout was checked at the Duo's shapes in the browser preview only (no simulator is an open
+    Duo); on the simulator it was opened by name on an iPhone, to see that it runs on iOS.
 - **To make the next one** (each build is one of the team account's fifteen a month on Expo's free plan, shared
   with The Tennis Broker):
   1. Actions > iPhone simulator on `next-build` passes, and Actions > Ball finder.
