@@ -312,6 +312,7 @@ function Shell() {
   // Open, its first screen is for looking back over the sessions (Review). The first screen as it is everywhere else
   // (Set Up and its settings) is a tap away from there, and is put away again when the Duo is closed.
   useEffect(() => { if (!open) setSetUp(false); }, [open]);
+  const [look, setLook] = useState(false);
   const turn = cameraOn && (upright || open);
   const aspect = sw && sw > sh ? sw / sh : 16 / 9;
   const { w, h, inset } = shape;
@@ -402,8 +403,24 @@ function Shell() {
     if (locks[q.lock] != null) ScreenOrientation.lockAsync(locks[q.lock]).catch(() => {});
     if (['front', 'back', 'backWide'].includes(q.camera)) changeSettings({ ...settings, camera: q.camera });
     if (q.camtint === 'box' || q.camtint === 'fill') setCamTint(q.camtint);
-    if (q.notes) saveNotes({ started: new Date().toISOString(), ended: new Date().toISOString(), events: [{ note: 'kept from an address, to check that it can be' }] });
+    // a few made-up calls and one entry that isn't a call, as a session's file holds them, so Test Clips and Review
+    // have something to show
+    if (q.notes) {
+      saveNotes({
+        started: new Date(Date.now() - 600000).toISOString(), ended: new Date().toISOString(), lines: 'singles',
+        events: [
+          { t: 12.1, bounce: 12.05, x: 1.2, y: 9.4, half: 'far', out: false, margin: 2.485, line: 'baseline', called: 'in' },
+          { t: 15.8, bounce: 15.74, x: -3.9, y: 11.93, half: 'far', out: true, margin: 0.042, line: 'baseline', called: 'out' },
+          { t: 19.3, bounce: 19.22, x: 4.14, y: -6.2, half: 'near', out: true, margin: 0.021, line: 'sideline', called: 'too close' },
+          { t: 23.9, bounce: 23.81, x: 4.6, y: 7.7, half: 'far', out: true, margin: 0.485, line: 'sideline', called: 'out' },
+          { t: 27.4, bounce: 27.33, x: -2.2, y: -8.8, half: 'near', out: false, margin: 1.915, line: 'sideline', called: 'in' },
+          { note: 'kept from an address, to check that it can be' },
+        ],
+      });
+    }
     if (['home', 'speaker', 'clips', 'demo', ...CAMERA_SCREENS].includes(q.screen)) setScreen(q.screen);
+    // Review belongs to an open iPhone Duo, which no simulator is: asked for by name, it shows whatever the shape
+    if (q.screen === 'review') { setScreen('home'); setLook(true); }
   });
 
   if (!ready) return <View style={s.root} />;
@@ -459,8 +476,8 @@ function Shell() {
         />
       ) : null}
       <View style={StyleSheet.absoluteFill} pointerEvents={turn ? 'none' : 'auto'} accessibilityElementsHidden={turn} importantForAccessibility={turn ? 'no-hide-descendants' : 'auto'}>
-        {screen === 'home' && open && !setUp && <Review {...props} onSetUp={() => setSetUp(true)} />}
-        {screen === 'home' && !(open && !setUp) && <Home {...props} onBack={open ? () => setSetUp(false) : undefined} />}
+        {screen === 'home' && (open || look) && !setUp && <Review {...props} onSetUp={() => setSetUp(true)} />}
+        {screen === 'home' && !((open || look) && !setUp) && <Home {...props} onBack={open || look ? () => setSetUp(false) : undefined} />}
         {screen === 'speaker' && <Speaker {...props} />}
         {screen === 'aim' && <Aim {...props} />}
         {screen === 'mark' && <Mark {...props} />}
