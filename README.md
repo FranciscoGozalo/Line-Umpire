@@ -117,6 +117,8 @@ team's App Store Connect key in the session's environment (`EXPO_ASC_KEY_ID`, `E
 - **29 November 2026:** the first update to 0.1.0 (1), from `main` (the rebuilt screens, and everything under
   Version 1 above that isn't native): update group `fbfc9bbc-b1ad-4afb-beb0-2d41b39b716d` on the `production`
   channel. It was tried first on the simulator, on the app built as 0.1.0 (1) was (orientation `landscape`).
+  A second the same night added Try It Here and what the umpire lets go (`2c11e6e4-eab7-47bd-aafb-3e318f3eb49c`),
+  after the simulator had photographed the made-up rally being called on iOS.
 - **The key, for each command that signs:** written from `EXPO_ASC_KEY_P8` to a file in the session's scratch folder,
   never the repository, never printed, and named by `EXPO_ASC_API_KEY_PATH` with `EXPO_APPLE_TEAM_TYPE=INDIVIDUAL`.
 - **A change in `src`:** `npm test`, `npx expo export --platform ios`, then
