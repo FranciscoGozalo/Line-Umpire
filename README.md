@@ -110,6 +110,9 @@ team's App Store Connect key in the session's environment (`EXPO_ASC_KEY_ID`, `E
   app's page in App Store Connect made by Francisco (Apple ID `6840455085`: Apple's API can't create an app), the team
   key assigned to the project for EAS Submit, and Francisco added to the internal TestFlight group, Team (Expo).
   Build 0.1.0 (1) went to TestFlight.
+- **29 November 2026:** the first update to 0.1.0 (1), from `main` (the rebuilt screens, and everything under
+  Version 1 above that isn't native): update group `fbfc9bbc-b1ad-4afb-beb0-2d41b39b716d` on the `production`
+  channel. It was tried first on the simulator, on the app built as 0.1.0 (1) was (orientation `landscape`).
 - **The key, for each command that signs:** written from `EXPO_ASC_KEY_P8` to a file in the session's scratch folder,
   never the repository, never printed, and named by `EXPO_ASC_API_KEY_PATH` with `EXPO_APPLE_TEAM_TYPE=INDIVIDUAL`.
 - **A change in `src`:** `npm test`, `npx expo export --platform ios`, then
