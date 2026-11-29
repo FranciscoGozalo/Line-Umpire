@@ -165,6 +165,13 @@ export function calibrateFromPoints(corr, K, extra = {}) {
   return cal;
 }
 
+/* A calibration put back together from what a test clip's note or a session's calls keep of it: the court-to-picture
+   mapping (H) and the lens (K). Enough to replay what the phone saw through the umpire (tools/replay.mjs). */
+export function calibrationFrom(H, K, extra = {}) {
+  const pose = poseFromHomography(H, K);
+  return { ok: true, H, K, ...pose, ...extra, height: pose.Cw[2], x: pose.Cw[0], back: -pose.Cw[1] - COURT.halfL };
+}
+
 // Calibrate from the four corners you marked. Returns what the app needs to map the ball onto the court.
 export function calibrateFromCorners(marked, K, which = 'singles') {
   const named = sortCorners(marked);
