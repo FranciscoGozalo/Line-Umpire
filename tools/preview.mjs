@@ -1,6 +1,6 @@
 /* Photographs every screen at every shape, in a browser, with the stand-in camera.
 
-     node tools/preview.mjs [--out <folder>] [--no-export] [--only <screen or shape>] [--plain]
+     node tools/preview.mjs [--out <folder>] [--no-export] [--only <screen or shape>] [--plain] [--scale 2]
 
    It exports the app for the web (npx expo export --platform web), serves dist/, and with Playwright's Chromium opens
    each state (src/preview.web.js lists what the address can ask for) at each shape below, with the shape's real safe
@@ -20,6 +20,8 @@ const arg = (name) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1
 const out = resolve(arg('--out') || join(root, 'preview-out'));
 const only = arg('--only');
 const plain = args.includes('--plain');
+// pictures a person will look at are sharper at 2 (--scale 2); 1 is enough for checking
+const scale = Number(arg('--scale')) || 1;
 
 // points, with the safe areas each really has
 export const SHAPES = [
@@ -98,7 +100,7 @@ async function main() {
   for (const shape of SHAPES) {
     if (only && !shape.id.includes(only) && !STATES.some(([id]) => id.includes(only))) continue;
     const upright = shape.h > shape.w;
-    const context = await browser.newContext({ viewport: { width: shape.w, height: shape.h }, deviceScaleFactor: 1, reducedMotion: 'reduce' });
+    const context = await browser.newContext({ viewport: { width: shape.w, height: shape.h }, deviceScaleFactor: scale, reducedMotion: 'reduce' });
     const shots = [];
     for (const [id, query, when] of STATES) {
       if (when === 'upright' && !upright) continue;
