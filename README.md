@@ -227,6 +227,17 @@ team's App Store Connect key in the session's environment (`EXPO_ASC_KEY_ID`, `E
   nothing is asked of iOS at opening any more, and the camera steps' screen-following isn't run on an open Duo. Not
   reproduced here (no simulator is a Duo): the timing and the library's own code (`enforceDesiredDeviceOrientation`
   sets the device's orientation by hand after each lock) are what point to it.
+- **The third update to 0.2.0 (1), 29 November 2026** (`2d908eef-d8c9-4c3f-8a98-78ccf04d352f`): the camera's
+  picture across the whole screen. Francisco, with a screenshot of Apple's Camera filling his iPhone Duo: it "looks
+  weird because the camera can use the whole thing"; of the two ways shown to him (the whole frame with a bar under
+  it, or the screen filled and the frame's sides cut, which loses the court's near corners): "I prefer A"; then
+  "Publish". The camera's whole frame now runs to the screen's own edges, under the Dynamic Island or the Duo's pill,
+  with the step's words and buttons in a slim bar under it (iPhone Duo closed, on its side: 678 by 381 points, was
+  477 by 268) or a panel beside it (iPhone on its side: 579 by 326, was 487 by 274); the rule is `src/ui/stage.js`.
+  The closed Duo's real safe areas on its side, measured from his screenshot: 109 on the pill's side, 25 on the
+  other, 34 at the foot. Checked in the browser preview at those numbers and on the iPhone simulator; for his Duo to
+  show: the bar's sentences in Apple's own typeface, anything of the system's low in the pill's strip, and the
+  screen's rounded corners over the picture's.
 - **To make the next one** (each build is one of the team account's fifteen a month on Expo's free plan, shared
   with The Tennis Broker):
   1. Actions > iPhone simulator on `next-build` passes, and Actions > Ball finder.
