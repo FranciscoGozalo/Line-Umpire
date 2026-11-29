@@ -18,7 +18,7 @@ export const CameraView = requireNativeView('LineUmpireCamera');
 export const RoutePicker = requireNativeView('LineUmpireRoutePicker');
 
 // What this build's native side can do beyond the first build's (none there): 'sayOptions', 'clips', 'finder',
-// 'clipMegabits'. JavaScript arrives in updates, so it asks before using any of them.
+// 'clipMegabits', 'speakerAwake'. JavaScript arrives in updates, so it asks before using any of them.
 export const FEATURES = Native.features || [];
 export const can = (feature) => FEATURES.includes(feature);
 
@@ -28,6 +28,11 @@ export const say = (text, options) => (options && can('sayOptions') ? Native.say
 // Recorded calls (docs/calls.md): loadClips({name: file}) answers the names loaded; playClip answers whether it played.
 export const loadClips = (clips) => (can('clips') ? Native.loadClips(clips) : Promise.resolve([]));
 export const playClip = (name, volume = 1) => (can('clips') ? Native.playClip(name, volume) : Promise.resolve(false));
+// A sound too quiet and low to hear, kept playing so a Bluetooth speaker stays awake and doesn't lose the start of
+// "Out". how: { level (0 to 0.05), hz (10 to 200) }, both numbers, or nothing for the build's own.
+export const keepSpeakerAwake = (on, how) => (can('speakerAwake')
+  ? Native.keepSpeakerAwake(!!on, how && Number.isFinite(how.level) ? how.level : null, how && Number.isFinite(how.hz) ? how.hz : null)
+  : Promise.resolve(false));
 export const cameraAccess = () => Native.cameraAccess();
 export const requestCameraAccess = () => Native.requestCameraAccess();
 export const motion = () => Native.motion();

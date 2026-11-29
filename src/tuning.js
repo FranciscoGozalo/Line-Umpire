@@ -11,3 +11,9 @@ export const FINDER = null;
 
 // How heavy a test clip is, in megabits a second: lighter for the short clips that get sent.
 export const CLIP_MEGABITS = { 5: 24, 30: 45 };
+
+/* Keeping the Bluetooth speaker awake while calling (a build that can: 'speakerAwake'). A speaker left in silence
+   goes to sleep and then swallows the start of the next sound, which for "Out" is most of the word. So a sound too
+   quiet and too low to hear plays the whole time: level is how loud (0 to 0.05 of full; 0 is pure silence, which
+   keeps the link open but may not keep every speaker awake), hz how low. null: don't. */
+export const SPEAKER_AWAKE = { level: 0.002, hz: 20 };

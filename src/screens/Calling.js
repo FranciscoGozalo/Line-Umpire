@@ -7,12 +7,13 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { AppState, Pressable, StyleSheet, View } from 'react-native';
 import Svg, { Circle, Line } from 'react-native-svg';
-import { battery, motion, say, setCalling, thermalState } from '../../modules/line-umpire-camera';
+import { battery, keepSpeakerAwake, motion, say, setCalling, thermalState } from '../../modules/line-umpire-camera';
 import { again } from '../awake';
 import { doubtAt, IPHONE_VOICE, lineCall } from '../core/calls';
 import { applyH, lineSegments } from '../core/geometry';
 import { searchArea, turnedBy } from '../core/guide';
 import { LiveUmpire } from '../core/umpire';
+import { SPEAKER_AWAKE } from '../tuning';
 import { TopCorners } from '../ui/camera';
 import { EyeIcon, RecordDot, SpeakerIcon } from '../ui/icons';
 import { Button, C, SIZE, T, Tx } from '../ui/kit';
@@ -61,8 +62,10 @@ export default function Calling({ go, cal, setCal, status, settings, setDetectin
   const started = useRef(Date.now());
   const begun = useRef(false);
   const notes = useRef({ events: [], started: new Date().toISOString() });
+  // the court and camera it last called with: stopped from the screen that asks you to turn the phone back, both
+  // have already gone
   const about = useRef({});
-  about.current = { cal, status, settings };
+  about.current = { cal: cal || about.current.cal, status: status || about.current.status, settings };
 
   // paused, the court's lines are checked against the picture: ask for the picture to be there
   useEffect(() => {
@@ -73,7 +76,9 @@ export default function Calling({ go, cal, setCal, status, settings, setDetectin
   // when calling stops (Stop, or the way back), keep what it decided
   useEffect(() => () => {
     const n = notes.current;
-    if (!n.events.length || !saveNotes || demo) return;
+    const letGo = (n.letGo || []).concat(ump.current ? ump.current.letGo : []).slice(-300);
+    // a session where nothing was judged is kept too, if it says why
+    if ((!n.events.length && !letGo.length) || !saveNotes || demo) return;
     const { cal: c, status: st, settings: se } = about.current;
     saveNotes({
       started: n.started,
@@ -84,7 +89,7 @@ export default function Calling({ go, cal, setCal, status, settings, setDetectin
       // every bounce the umpire judged or let go: where (metres from the court's middle), by how much, and what was said
       events: n.events,
       // turns in the ball's flight it looked at and did not take for a bounce, with why
-      letGo: (n.letGo || []).concat(ump.current ? ump.current.letGo : []).slice(-300),
+      letGo,
     });
   }, []);
 
@@ -173,10 +178,19 @@ export default function Calling({ go, cal, setCal, status, settings, setDetectin
   // iPhone keeps an app's brightness after you leave it: put it back on the way out, and dim again on return
   useEffect(() => {
     const sub = AppState.addEventListener('change', (state) => {
+      // the sound that keeps the speaker awake stops when the app is left: start it again
+      if (state === 'active' && SPEAKER_AWAKE) keepSpeakerAwake(true, SPEAKER_AWAKE).catch(() => {});
       if (!begun.current || demo) return;
       setCalling(state === 'active' && !pausedRef.current).catch(() => {}).then(again);
     });
     return () => sub.remove();
+  }, []);
+
+  // the speaker is kept awake for as long as this screen is up (the made-up rally too: it is how the calls will sound)
+  useEffect(() => {
+    if (!SPEAKER_AWAKE) return undefined;
+    keepSpeakerAwake(true, SPEAKER_AWAKE).catch(() => {});
+    return () => { keepSpeakerAwake(false).catch(() => {}); };
   }, []);
 
   function resume() {
