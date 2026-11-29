@@ -15,7 +15,7 @@ public class LineUmpireCameraModule: Module {
     // What this build can do that the first one couldn't, so JavaScript arriving in an update can ask before it
     // uses any of it.
     Constant("features") { () -> [String] in
-      return ["sayOptions", "clips", "finder", "clipMegabits"]
+      return ["sayOptions", "clips", "finder", "clipMegabits", "speakerAwake"]
     }
 
     // Where sound goes now: the Bluetooth speaker's name, or the phone's own speaker.
@@ -24,7 +24,7 @@ public class LineUmpireCameraModule: Module {
     }
 
     // The iPhone voice. Options (all optional): rate and pitch as multiples of the usual, volume from 0 to 1.
-    AsyncFunction("say") { (text: String, options: [String: Double]?) in
+    AsyncFunction("say") { (text: String, options: [String: Any]?) in
       Speaker.shared.say(text, options: options ?? [:])
     }.runOnQueue(.main)
 
@@ -39,6 +39,13 @@ public class LineUmpireCameraModule: Module {
 
     AsyncFunction("unloadClips") { () in
       Calls.shared.unload()
+    }.runOnQueue(.main)
+
+    // Keeps a Bluetooth speaker awake between calls with a sound too quiet and low to hear, so it doesn't lose the
+    // start of "Out". level (0 to 0.05, 0.002 unless given) and hz (10 to 200, 20 unless given) can be tuned.
+    AsyncFunction("keepSpeakerAwake") { (on: Bool, level: Double?, hz: Double?) -> Bool in
+      Hum.shared.set(on, level: level, hz: hz)
+      return Hum.shared.isOn
     }.runOnQueue(.main)
 
     Function("cameraAccess") { () -> String in
@@ -104,7 +111,7 @@ public class LineUmpireCameraModule: Module {
       }
 
       // The ball finder's own settings (its colour and movement thresholds), so tuning can arrive in an update.
-      Prop("finder") { (view: LineUmpireCameraView, value: [String: Double]) in
+      Prop("finder") { (view: LineUmpireCameraView, value: [String: Any]) in
         view.setFinder(value)
       }
 

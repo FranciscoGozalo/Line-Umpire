@@ -38,7 +38,8 @@ final class LineFinder {
   }
 
   private func sample(_ x: Double, _ y: Double) -> Double? {
-    if x < 0 || y < 0 || x >= Double(w - 1) || y >= Double(h - 1) { return nil }
+    // written so that a number that isn't one (NaN) is turned away too
+    guard x >= 0, y >= 0, x < Double(w - 1), y < Double(h - 1) else { return nil }
     let ix = Int(x), iy = Int(y)
     let fx = x - Double(ix), fy = y - Double(iy)
     let i = iy * w + ix

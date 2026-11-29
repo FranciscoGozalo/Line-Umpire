@@ -47,7 +47,7 @@ final class BallFinder {
      (width by height), blue then red for each pixel, its rows chromaStride apart. */
   func find(luma yBase: UnsafePointer<UInt8>, lumaStride yStride: Int, lumaWidth yw: Int, lumaHeight yh: Int,
             chroma cBase: UnsafePointer<UInt8>, chromaStride cStride: Int, width w: Int, height h: Int) -> [Blob] {
-    guard w > 4, h > 4 else { return [] }
+    guard w > 4, h > 4, yw >= w, yh >= h else { return [] }
     let sx = max(1, yw / w)
     let sy = max(1, yh / h)
     let back = max(1, min(12, lag))

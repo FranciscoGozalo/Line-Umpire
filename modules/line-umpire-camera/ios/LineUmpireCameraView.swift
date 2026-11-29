@@ -32,6 +32,8 @@ final class LineUmpireCameraView: ExpoView, AVCaptureVideoDataOutputSampleBuffer
   private var configured: String?
   private var fps = 30
   private var fovDeg: Double = 0
+  // the camera really in use: the front one when the one asked for isn't on this iPhone
+  private var using: String?
   private var coordinator: NSObject?
   private var observations: [NSKeyValueObservation] = []
 
@@ -56,7 +58,8 @@ final class LineUmpireCameraView: ExpoView, AVCaptureVideoDataOutputSampleBuffer
     super.init(appContext: appContext)
     clipsToBounds = true
     backgroundColor = .black
-    host.backgroundColor = .black
+    // clear, so that if the live picture ever fails to draw, the still the screen keeps under this view shows
+    host.backgroundColor = .clear
     host.isUserInteractionEnabled = false
     host.autoresizingMask = [.flexibleWidth, .flexibleHeight]
     host.frame = bounds
@@ -108,28 +111,34 @@ final class LineUmpireCameraView: ExpoView, AVCaptureVideoDataOutputSampleBuffer
   }
 
   func setRoi(_ value: [Double]) {
-    let r = value.count == 4 ? value.map { Int($0.rounded()) } : nil
+    let r = value.count == 4 && value.allSatisfy({ $0.isFinite }) ? value.map { whole($0) } : nil
     videoQueue.async { self.finder.roi = r }
   }
 
   // Only the settings named are changed; the rest keep their values.
-  func setFinder(_ value: [String: Double]) {
+  // A setting that isn't a usable number is left as it was, and the others are still taken.
+  func setFinder(_ value: [String: Any]) {
+    var given: [String: Int] = [:]
+    for key in ["cbMax", "crMin", "crMax", "yMin", "motionMin", "maxArea", "keep", "lag", "grow"] {
+      if let v = number(value[key]) { given[key] = whole(v) }
+    }
+    let set = given
     videoQueue.async {
       let f = self.finder
-      if let v = value["cbMax"] { f.cbMax = Int(v) }
-      if let v = value["crMin"] { f.crMin = Int(v) }
-      if let v = value["crMax"] { f.crMax = Int(v) }
-      if let v = value["yMin"] { f.yMin = Int(v) }
-      if let v = value["motionMin"] { f.motionMin = Int(v) }
-      if let v = value["maxArea"] { f.maxArea = max(1, Int(v)) }
-      if let v = value["keep"] { f.keep = max(1, min(20, Int(v))) }
-      if let v = value["lag"] { f.lag = max(1, min(12, Int(v))) }
-      if let v = value["grow"] { f.grow = v != 0 }
+      if let v = set["cbMax"] { f.cbMax = v }
+      if let v = set["crMin"] { f.crMin = v }
+      if let v = set["crMax"] { f.crMax = v }
+      if let v = set["yMin"] { f.yMin = v }
+      if let v = set["motionMin"] { f.motionMin = v }
+      if let v = set["maxArea"] { f.maxArea = max(1, v) }
+      if let v = set["keep"] { f.keep = max(1, min(20, v)) }
+      if let v = set["lag"] { f.lag = max(1, min(12, v)) }
+      if let v = set["grow"] { f.grow = v != 0 }
     }
   }
 
   func setClipMegabits(_ value: Double) {
-    let bits = Int(max(2, min(100, value)) * 1_000_000)
+    let bits = whole(max(2, min(100, value.isFinite ? value : 45)) * 1_000_000)
     videoQueue.async { self.clipBitRate = bits }
   }
 
@@ -244,6 +253,7 @@ final class LineUmpireCameraView: ExpoView, AVCaptureVideoDataOutputSampleBuffer
     } catch {}
     lock.lock()
     configured = which
+    using = device.position == .front ? "front" : which
     fps = rate
     fovDeg = fov
     lock.unlock()
@@ -283,7 +293,8 @@ final class LineUmpireCameraView: ExpoView, AVCaptureVideoDataOutputSampleBuffer
   private func sendStatus(_ payload: [String: Any]) {
     DispatchQueue.main.async {
       var p = payload
-      p["previewing"] = self.preview.isPreviewing
+      p["previewing"] = self.preview.isPreviewing && self.host.window != nil
+        && self.host.bounds.width > 1 && self.host.bounds.height > 1
       p["previewW"] = Double(self.host.bounds.width)
       p["previewH"] = Double(self.host.bounds.height)
       self.onStatus(p)
@@ -306,7 +317,7 @@ final class LineUmpireCameraView: ExpoView, AVCaptureVideoDataOutputSampleBuffer
     if let c = clip {
       c.append(sampleBuffer)
       if c.started && clipEnd == .greatestFiniteMagnitude { clipEnd = t + clipSeconds }
-      if t >= clipEnd { finishClip() }
+      if c.failed || t >= clipEnd { finishClip() }
     }
 
     let start = CACurrentMediaTime()
@@ -329,7 +340,7 @@ final class LineUmpireCameraView: ExpoView, AVCaptureVideoDataOutputSampleBuffer
       lock.lock()
       let info: [String: Any] = [
         "fps": fps, "measuredFps": Double(frames) / (now - windowStart), "procMs": procTotal / Double(frames) * 1000,
-        "w": w, "h": h, "fov": fovDeg, "position": configured ?? wanted, "mirrored": (configured ?? wanted) == "front",
+        "w": w, "h": h, "fov": fovDeg, "position": using ?? configured ?? wanted, "mirrored": (using ?? configured ?? wanted) == "front",
         "recording": clip != nil,
       ]
       lock.unlock()
@@ -415,7 +426,7 @@ final class LineUmpireCameraView: ExpoView, AVCaptureVideoDataOutputSampleBuffer
       self.lock.unlock()
       self.clip = ClipWriter(url: url, fps: rate, bitRate: self.clipBitRate)
       self.clipPromise = promise
-      self.clipSeconds = max(1, seconds)
+      self.clipSeconds = seconds.isFinite ? max(1, min(600, seconds)) : 30
       self.clipEnd = .greatestFiniteMagnitude
     }
   }
