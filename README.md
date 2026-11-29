@@ -252,6 +252,13 @@ team's App Store Connect key in the session's environment (`EXPO_ASC_KEY_ID`, `E
   other, 34 at the foot. Checked in the browser preview at those numbers and on the iPhone simulator; for his Duo to
   show: the bar's sentences in Apple's own typeface, anything of the system's low in the pill's strip, and the
   screen's rounded corners over the picture's.
+- **The fourth update to 0.2.0 (1), 29 November 2026** (`0f8e9585-0d11-49c8-892f-30c52d153b9e`): the Duo's strip.
+  Francisco, of the first screen on his iPhone Duo, closed and upright: "Whats with the divider line before the
+  button? [Why] are you not using the vertical space the iphone duo has for buttons/menus?"; of the mock: "Do it";
+  then "I don't see the latest version yet". The line above a page's pinned button is gone at every shape, and where
+  an upright screen has a system strip down one side, a page's buttons live in it (`src/ui/strip.js`): the main one
+  a green disc at its foot, the others from 238 points down, below the clock and status. Checked in the browser
+  preview against the published version picture for picture, and on the iPhone simulator (which has no strip).
 - **To make the next one** (each build is one of the team account's fifteen a month on Expo's free plan, shared
   with The Tennis Broker):
   1. Actions > iPhone simulator on `next-build` passes, and Actions > Ball finder.
