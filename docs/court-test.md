@@ -13,6 +13,9 @@ and the ball finder has never seen a real ball.
    only changes about once a second, the live picture still isn't drawing and the app is showing stills instead: it
    works, but tell me, because then there is something else to find.
 3. Pair the Bluetooth speaker in Settings › Bluetooth, then Play a Test Call on the Speaker step.
+   Then, on the first screen, **Try It Here**: a made-up rally played through the real umpire. You'll hear "Out"
+   through the speaker as it would come on court. Is it loud enough, and does it come quickly enough after the
+   ball lands?
 4. Under Test Clips, choose 5 Seconds: those clips are small enough to send.
 
 ## At the court
