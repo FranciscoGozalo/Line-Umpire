@@ -81,6 +81,7 @@ function useFollowsPhone(ready, cameraOn) {
     if (!cameraOn) { if (held.current) lock(Lock.DEFAULT); held.current = false; return undefined; }
     held.current = true;
     let way = null;
+    let free = null;
     const look = () => {
       let g = null;
       try { g = motion(); } catch (e) { g = null; }
@@ -94,12 +95,20 @@ function useFollowsPhone(ready, cameraOn) {
       else if (ay > 0.5 * len && ay > 1.6 * ax) want = 'up';
       if (want === way) return;
       way = want;
+      if (free) { clearTimeout(free); free = null; }
       // gravity towards the phone's left edge is the screen's "landscape right", and the other way round
-      lock(want === 'right' ? Lock.LANDSCAPE_RIGHT : want === 'left' ? Lock.LANDSCAPE_LEFT : Lock.DEFAULT);
+      if (want === 'right') lock(Lock.LANDSCAPE_RIGHT);
+      else if (want === 'left') lock(Lock.LANDSCAPE_LEFT);
+      else {
+        // upright again: a free lock alone would leave the screen as it is (it allows sideways too), so hold it
+        // upright for a moment first
+        lock(Lock.PORTRAIT_UP);
+        free = setTimeout(() => { free = null; lock(Lock.DEFAULT); }, 700);
+      }
     };
     look();
     const id = setInterval(look, 300);
-    return () => clearInterval(id);
+    return () => { clearInterval(id); if (free) clearTimeout(free); };
   }, [ready, cameraOn]);
 }
 
@@ -146,6 +155,9 @@ function StillUnder({ cam, box, mirrored, on }) {
      &lock=up|left|right|free                  hold the screen that way round (the simulator can't be turned)
      &camera=front|back|backWide               choose a camera, as the first screen does (and remember it)
      &notes=1                                  keep a session's calls, as calling does when it stops
+     &camtint=box|fill                         colour the camera's own view, to see where iOS really puts it: in the
+                                               picture's box as the app asks, or filling the screen as the first
+                                               version asked (whose live picture didn't show on his Duo)
    The simulator asks before it lets an address open an app, and nobody is there to answer, so the same words can
    also come with the app as it is launched (xcrun simctl launch … -lineUmpireShow "screen=clips&lock=right"),
    which the app reads from its settings. The simulator run (.github/workflows/ios-simulator.yml) uses that to
@@ -196,6 +208,7 @@ function Shell() {
   const [status, setStatus] = useState(null);
   const [cal, setCal] = useState(() => (preview ? preview.cal || null : savedCourt(settings.camera)));
   const [wantPicture, setWantPicture] = useState(false);
+  const [camTint, setCamTint] = useState(null);
   const collecting = useRef(null);
   const [detecting, setDetecting] = useState(false);
   const [roi, setRoi] = useState(null);
@@ -257,8 +270,13 @@ function Shell() {
     const seconds = clipSeconds;
     setRecording({ until: Date.now() + seconds * 1000 });
     collecting.current = [];
+    let giveUp = null;
     try {
-      const res = await camRef.current.startClip(seconds);
+      // the camera ends a clip on a frame; should frames stop coming, it is given up on rather than left recording
+      const res = await Promise.race([
+        camRef.current.startClip(seconds),
+        new Promise((_, reject) => { giveUp = setTimeout(() => reject(new Error('the camera stopped before the clip was finished')), (seconds + 6) * 1000); }),
+      ]);
       const st = statusRef.current || {};
       const c = calRef.current;
       const frames = collecting.current || [];
@@ -283,10 +301,19 @@ function Shell() {
     } catch (e) {
       setNote(`The clip was not saved: ${e && e.message ? e.message : e}`);
     } finally {
+      if (giveUp) clearTimeout(giveUp);
       collecting.current = null;
       setRecording(null);
     }
   }, [recording, clipSeconds]);
+
+  // Leaving the camera steps ends a clip that is recording (the camera stops there, and the clip with it).
+  const go = (next) => {
+    if (recording && !CAMERA_SCREENS.includes(next) && camRef.current) {
+      try { camRef.current.stopClip(); } catch (e) { /* it ends by itself */ }
+    }
+    setScreen(next);
+  };
 
   // What a session of calling decided, kept beside the test clips (small, and easy to send).
   const saveNotes = useCallback((notes) => {
@@ -307,6 +334,7 @@ function Shell() {
     const locks = { up: Lock.PORTRAIT_UP, left: Lock.LANDSCAPE_LEFT, right: Lock.LANDSCAPE_RIGHT, free: Lock.DEFAULT };
     if (locks[q.lock] != null) ScreenOrientation.lockAsync(locks[q.lock]).catch(() => {});
     if (['front', 'back', 'backWide'].includes(q.camera)) changeSettings({ ...settings, camera: q.camera });
+    if (q.camtint === 'box' || q.camtint === 'fill') setCamTint(q.camtint);
     if (q.notes) saveNotes({ started: new Date().toISOString(), ended: new Date().toISOString(), events: [{ note: 'kept from an address, to check that it can be' }] });
     if (['home', 'speaker', 'clips', ...CAMERA_SCREENS].includes(q.screen)) setScreen(q.screen);
   });
@@ -314,7 +342,7 @@ function Shell() {
   if (!ready) return <View style={s.root} />;
 
   const props = {
-    go: setScreen, screen, settings, setSettings: changeSettings, cam: camRef, status, cal: calFits ? cal : null, setCal: keepCal, map, frame,
+    go, screen, settings, setSettings: changeSettings, cam: camRef, status, cal: calFits ? cal : null, setCal: keepCal, map, frame,
     setDetecting, setRoi, framesListener, record, recording, setNote, initial: preview, setWantPicture, saveNotes, version: VERSION,
   };
   // a still under the live picture where a step needs the picture and it can't be told that the live one is showing
@@ -333,11 +361,11 @@ function Shell() {
   return (
     <View style={[s.root, onCamera && s.stage]}>
       <StatusBar style="light" hidden={cameraOn} />
-      {cameraOn ? <StillUnder cam={camRef} box={frame.stage} mirrored={mirrored} on={stillUnder} /> : null}
+      {cameraOn ? <StillUnder cam={camRef} box={frame.stage} mirrored={mirrored} on={stillUnder && !recording} /> : null}
       {cameraOn ? (
         <CameraView
           ref={camRef}
-          style={boxStyle(frame.stage)}
+          style={camTint ? [camTint === 'fill' ? StyleSheet.absoluteFill : boxStyle(frame.stage), s.cameraTint] : [boxStyle(frame.stage), s.camera]}
           position={settings.camera}
           detecting={detecting}
           roi={roi || []}
@@ -370,7 +398,7 @@ function Shell() {
           screen={screen}
           onBack={() => {
             if (screen === 'calling') say('Line umpire off.').catch(() => {});
-            setScreen(BACK_FROM[screen]);
+            go(BACK_FROM[screen]);
           }}
         />
       ) : null}
@@ -405,6 +433,9 @@ function RecordingBadge({ until, style }) {
 const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: C.bg },
   stage: { backgroundColor: C.stage },
+  // the camera view paints itself black unless told otherwise, which would hide the still kept under it
+  camera: { backgroundColor: 'transparent' },
+  cameraTint: { backgroundColor: '#8A4B00' },
   noteWrap: { position: 'absolute', alignItems: 'center' },
   note: { backgroundColor: C.raised, borderRadius: 16, borderWidth: StyleSheet.hairlineWidth, borderColor: C.edge, paddingVertical: 10, paddingHorizontal: 16, maxWidth: 440 },
   noteText: { color: C.ink, textAlign: 'center' },

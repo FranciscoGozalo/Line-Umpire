@@ -185,14 +185,16 @@ export default function Mark({ go, cam, status, map, frame, cal, setCal, setNote
             </View>
           );
         }) : null}
-        {loupe ? (
-          <View style={[s.loupe, loupe]} pointerEvents="none">
+        {phase === 'marking' ? (
+          // kept on screen (unseen) between drags: a picture this size is decoded afresh each time it appears
+          <View style={[s.loupe, loupe || s.loupeAway]} pointerEvents="none">
             <Image
               source={{ uri: still.uri }}
               resizeMode="stretch"
+              fadeDuration={0}
               style={{
                 position: 'absolute', width: img.width * ZOOM, height: img.height * ZOOM,
-                left: GLASS / 2 - (at.x - map.ox) * ZOOM, top: GLASS / 2 - (at.y - map.oy) * ZOOM, transform: flip,
+                left: at ? GLASS / 2 - (at.x - map.ox) * ZOOM : 0, top: at ? GLASS / 2 - (at.y - map.oy) * ZOOM : 0, transform: flip,
               }}
             />
             <View style={s.crossH} />
@@ -244,6 +246,7 @@ const s = StyleSheet.create({
   pip: { width: 4, height: 4, borderRadius: 2, backgroundColor: C.cyan },
   pipActive: { backgroundColor: C.ball },
   loupe: { position: 'absolute', width: LOUPE, height: LOUPE, borderRadius: LOUPE / 2, overflow: 'hidden', borderWidth: 3, borderColor: '#fff', backgroundColor: '#000' },
+  loupeAway: { left: 0, top: 0, opacity: 0 },
   crossH: { position: 'absolute', left: 0, right: 0, top: GLASS / 2 - 0.5, height: 1, backgroundColor: C.ball },
   crossV: { position: 'absolute', top: 0, bottom: 0, left: GLASS / 2 - 0.5, width: 1, backgroundColor: C.ball },
 });
