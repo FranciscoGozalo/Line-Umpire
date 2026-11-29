@@ -93,6 +93,13 @@ A call has to be heard while the ball is still on its way to the other player.
 ElevenLabs can't be asked at the moment of the bounce: it takes a second or more. So the line calls are **recorded
 once and kept in the app**, as The Tennis Broker's alarms are. They name nobody, so they are the same for everyone.
 
+**A speaker that has gone to sleep.** There is one more delay, and it can be the largest: a Bluetooth speaker left
+in silence for a while goes to sleep, and takes a moment to wake when the next sound comes, swallowing its start.
+"Out" is so short that most of the word can go. The next build keeps the speaker awake while calling, with a sound
+too quiet and too low to hear (a 20 Hz hum at a five-hundredth of full level; `SPEAKER_AWAKE` in `src/tuning.js`,
+changeable in an update). The build on TestFlight can't do this. **To listen for on court:** is the first "Out"
+after a long rally, or after a pause, clipped at its start? If it is, that is this.
+
 ## Making the clips (needs Francisco's yes: it uses ElevenLabs credits)
 
 - `node tools/call-texts.mjs` lists every clip, its words and its delivery, and what it would use. It makes nothing.
