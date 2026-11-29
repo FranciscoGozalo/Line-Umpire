@@ -6,7 +6,7 @@ import { Image, PanResponder, StyleSheet, View } from 'react-native';
 import Svg, { Circle, Line, Polygon } from 'react-native-svg';
 import { applyH, calibrateFromCorners, intrinsics, lineSegments, predictKeypoints, refineCalibration, sortCorners } from '../core/geometry';
 import { framing } from '../core/guide';
-import { StepCaption, TopCorners } from '../ui/camera';
+import { GUIDE, HALO, LINE, StepCaption, TopCorners } from '../ui/camera';
 import { Button, C } from '../ui/kit';
 import { BackButton, boxStyle, StepPanel } from '../ui/layout';
 
@@ -152,8 +152,8 @@ export default function Mark({ go, cam, status, map, frame, cal, setCal, setNote
         <Svg width={stage.w} height={stage.h} style={StyleSheet.absoluteFill} pointerEvents="none">
           {phase !== 'result' ? (
             <>
-              <Polygon points={ring.map((p) => `${p.x},${p.y}`).join(' ')} fill="rgba(100, 210, 255, 0.10)" stroke="rgba(0, 0, 0, 0.5)" strokeWidth={4} strokeLinejoin="round" />
-              <Polygon points={ring.map((p) => `${p.x},${p.y}`).join(' ')} fill="none" stroke={C.cyan} strokeWidth={2} strokeLinejoin="round" />
+              <Polygon points={ring.map((p) => `${p.x},${p.y}`).join(' ')} fill="none" stroke={HALO} strokeWidth={LINE + 2} strokeLinejoin="round" />
+              <Polygon points={ring.map((p) => `${p.x},${p.y}`).join(' ')} fill="none" stroke={GUIDE} strokeWidth={LINE} strokeLinejoin="round" />
             </>
           ) : null}
           {phase === 'result' && result && result.ok
@@ -162,11 +162,16 @@ export default function Mark({ go, cam, status, map, frame, cal, setCal, setNote
               const q = applyH(result.H, b[0], b[1]);
               const P = map.toView(p.u, p.v);
               const Q = map.toView(q.u, q.v);
-              return <Line key={i} x1={P.x} y1={P.y} x2={Q.x} y2={Q.y} stroke={result.refined ? C.go : C.warn} strokeWidth={2} strokeLinecap="round" />;
+              return (
+                <React.Fragment key={i}>
+                  <Line x1={P.x} y1={P.y} x2={Q.x} y2={Q.y} stroke={HALO} strokeWidth={LINE + 2} strokeLinecap="round" />
+                  <Line x1={P.x} y1={P.y} x2={Q.x} y2={Q.y} stroke={result.refined ? C.go : C.warn} strokeWidth={LINE} strokeLinecap="round" />
+                </React.Fragment>
+              );
             })
             : null}
           {phase === 'result' && result && result.foundPoints
-            ? result.foundPoints.map((p, i) => { const P = map.toView(p.u, p.v); return <Circle key={i} cx={P.x} cy={P.y} r={4} fill={C.go} stroke="#000" strokeWidth={1} />; })
+            ? result.foundPoints.map((p, i) => { const P = map.toView(p.u, p.v); return <Circle key={i} cx={P.x} cy={P.y} r={2.25} fill="#fff" stroke={HALO} strokeWidth={1} />; })
             : null}
         </Svg>
         {phase === 'marking' ? marks.map((m, i) => {
@@ -241,11 +246,11 @@ const s = StyleSheet.create({
   abs: { position: 'absolute' },
   black: { backgroundColor: '#000' },
   handle: { position: 'absolute', width: HANDLE, height: HANDLE, alignItems: 'center', justifyContent: 'center' },
-  dot: { width: 28, height: 28, borderRadius: 14, borderWidth: 3, borderColor: C.cyan, backgroundColor: 'rgba(0, 0, 0, 0.25)', alignItems: 'center', justifyContent: 'center' },
+  dot: { width: 26, height: 26, borderRadius: 13, borderWidth: 1.5, borderColor: '#fff', backgroundColor: 'rgba(0, 0, 0, 0.16)', alignItems: 'center', justifyContent: 'center' },
   dotActive: { borderColor: C.ball },
-  pip: { width: 4, height: 4, borderRadius: 2, backgroundColor: C.cyan },
+  pip: { width: 3, height: 3, borderRadius: 1.5, backgroundColor: '#fff' },
   pipActive: { backgroundColor: C.ball },
-  loupe: { position: 'absolute', width: LOUPE, height: LOUPE, borderRadius: LOUPE / 2, overflow: 'hidden', borderWidth: 3, borderColor: '#fff', backgroundColor: '#000' },
+  loupe: { position: 'absolute', width: LOUPE, height: LOUPE, borderRadius: LOUPE / 2, overflow: 'hidden', borderWidth: 1.5, borderColor: '#fff', backgroundColor: '#000' },
   loupeAway: { left: 0, top: 0, opacity: 0 },
   crossH: { position: 'absolute', left: 0, right: 0, top: GLASS / 2 - 0.5, height: 1, backgroundColor: C.ball },
   crossV: { position: 'absolute', top: 0, bottom: 0, left: GLASS / 2 - 0.5, width: 1, backgroundColor: C.ball },

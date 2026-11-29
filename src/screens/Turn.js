@@ -2,7 +2,7 @@
    is tall, so the phone goes on its side, on the fence. One picture, one sentence, and the way back. */
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, StyleSheet, View } from 'react-native';
-import { PhoneTurn } from '../ui/icons';
+import { DuoClose, PhoneTurn } from '../ui/icons';
 import { C, T, Tx, useReduceMotion } from '../ui/kit';
 import { BackButton, useShape } from '../ui/layout';
 
@@ -13,7 +13,15 @@ const WHY = {
   calling: 'Calls are paused. Turn the phone back on its side, as it was when you marked the court.',
 };
 
-export default function Turn({ screen, onBack }) {
+// The same for an iPhone Duo that is open: calling is set up and run with it closed.
+const WHY_FOLD = {
+  aim: 'Line calling is set up and run with iPhone Duo closed, on its side on the fence. Open it afterwards to look back over the session.',
+  mark: 'The court is marked with iPhone Duo closed, on its side on the fence.',
+  checks: 'The court was marked with iPhone Duo closed. Close it again to carry on.',
+  calling: 'Calls are paused. Close iPhone Duo and put it back on the fence to carry on.',
+};
+
+export default function Turn({ screen, onBack, fold }) {
   const { pad } = useShape();
   const reduce = useReduceMotion();
   const [turn, setTurn] = useState(1);
@@ -39,9 +47,9 @@ export default function Turn({ screen, onBack }) {
         <BackButton onPress={onBack} label={screen === 'calling' ? 'Stop Calling' : 'Back'} />
       </View>
       <View style={s.middle}>
-        <PhoneTurn turn={turn} />
-        <Tx style={[T.title, s.centre]} accessibilityRole="header">Turn the Phone on Its Side</Tx>
-        <Tx style={[T.sub, s.centre, s.why]}>{WHY[screen]}</Tx>
+        {fold ? <DuoClose close={turn} /> : <PhoneTurn turn={turn} />}
+        <Tx style={[T.title, s.centre]} accessibilityRole="header">{fold ? 'Close iPhone Duo' : 'Turn the Phone on Its Side'}</Tx>
+        <Tx style={[T.sub, s.centre, s.why]}>{fold ? WHY_FOLD[screen] : WHY[screen]}</Tx>
       </View>
       <View style={s.bar} />
     </View>
@@ -53,5 +61,5 @@ const s = StyleSheet.create({
   bar: { height: 44, flexDirection: 'row', alignItems: 'center' },
   middle: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12 },
   centre: { textAlign: 'center' },
-  why: { maxWidth: 320 },
+  why: { maxWidth: 360 },
 });

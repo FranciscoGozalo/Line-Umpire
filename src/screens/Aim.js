@@ -2,14 +2,13 @@
    in view, corners and all: the words and the button sit beside it, never over it. */
 import React, { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import Svg, { Circle, Line, Path, Rect } from 'react-native-svg';
+import Svg, { Line, Path } from 'react-native-svg';
 import { motion, say } from '../../modules/line-umpire-camera';
 import { levelFrom, levelAdvice } from '../core/guide';
-import { ClipButton, StepCaption, TopCorners } from '../ui/camera';
+import { ClipButton, GUIDE, guideText, HALO, LINE, StepCaption, TopCorners } from '../ui/camera';
 import { Button, C, Tx } from '../ui/kit';
 import { BackButton, boxStyle, StepPanel } from '../ui/layout';
 
-const SHADE = 'rgba(0, 0, 0, 0.55)';
 
 export default function Aim({ go, settings, map, frame, status, record, recording }) {
   const [level, setLevel] = useState(null);
@@ -27,7 +26,7 @@ export default function Aim({ go, settings, map, frame, status, record, recordin
   useEffect(() => {
     if (!settings.voice || !level) return;
     const now = Date.now();
-    const text = advice.ok ? 'Level. Now put the far baseline in the blue band, and the whole court in the picture.' : advice.text;
+    const text = advice.ok ? 'Level. Now put the far baseline between the corner marks, and the whole court in the picture.' : advice.text;
     if (text !== spoken.current.text && now - spoken.current.at > 2500) {
       spoken.current = { text, at: now };
       say(text).catch(() => {});
@@ -49,7 +48,15 @@ export default function Aim({ go, settings, map, frame, status, record, recordin
   const a = (-Math.max(-12, Math.min(12, roll)) * 3 * Math.PI) / 180;
   const dx = half * Math.cos(a);
   const dy = half * Math.sin(a);
+  // the line that tilts is yellow until it is level, then everything is green; the fixed marks stay white till then
   const colour = advice.ok ? C.go : C.warn;
+  const fixed = advice.ok ? C.go : GUIDE;
+  // the band's four corners, drawn as a viewfinder's: thin arms, nothing filled in
+  const arm = band ? Math.min(18, band.h * 0.22) : 0;
+  const corners = band
+    ? `M${band.x} ${band.y + arm}V${band.y}h${arm}M${band.x + band.w - arm} ${band.y}h${arm}v${arm}`
+      + `M${band.x + band.w} ${band.y + band.h - arm}v${arm}h${-arm}M${band.x + arm} ${band.y + band.h}h${-arm}v${-arm}`
+    : '';
 
   return (
     <View style={StyleSheet.absoluteFill}>
@@ -57,33 +64,31 @@ export default function Aim({ go, settings, map, frame, status, record, recordin
         <Svg width={stage.w} height={stage.h} style={StyleSheet.absoluteFill} pointerEvents="none">
           {band ? (
             <>
-              <Rect x={band.x} y={band.y} width={band.w} height={band.h} rx={10} fill="rgba(100, 210, 255, 0.12)" stroke={SHADE} strokeWidth={4} />
-              <Rect x={band.x} y={band.y} width={band.w} height={band.h} rx={10} fill="none" stroke={C.cyan} strokeWidth={2} />
-              <Path d={`M${cx} ${band.y + band.h} v10`} stroke={C.cyan} strokeWidth={2} strokeLinecap="round" />
-              <Path d={`M${cx} ${stage.h - 4} v-12`} stroke={SHADE} strokeWidth={5} strokeLinecap="round" />
-              <Path d={`M${cx} ${stage.h - 4} v-12`} stroke="#fff" strokeWidth={2} strokeLinecap="round" />
+              <Path d={corners} stroke={HALO} strokeWidth={LINE + 2} fill="none" strokeLinecap="round" strokeLinejoin="round" />
+              <Path d={corners} stroke={GUIDE} strokeWidth={LINE} fill="none" strokeLinecap="round" strokeLinejoin="round" />
+              <Path d={`M${cx} ${stage.h - 4} v-8`} stroke={HALO} strokeWidth={LINE + 2} strokeLinecap="round" />
+              <Path d={`M${cx} ${stage.h - 4} v-8`} stroke={GUIDE} strokeWidth={LINE} strokeLinecap="round" />
             </>
           ) : null}
           {level && level.sideways ? (
             <>
-              <Line x1={cx - half - 26} y1={cy} x2={cx - half - 6} y2={cy} stroke={SHADE} strokeWidth={6} strokeLinecap="round" />
-              <Line x1={cx + half + 6} y1={cy} x2={cx + half + 26} y2={cy} stroke={SHADE} strokeWidth={6} strokeLinecap="round" />
-              <Line x1={cx - dx} y1={cy - dy} x2={cx + dx} y2={cy + dy} stroke={SHADE} strokeWidth={7} strokeLinecap="round" />
-              <Line x1={cx - half - 26} y1={cy} x2={cx - half - 6} y2={cy} stroke="#fff" strokeWidth={3} strokeLinecap="round" />
-              <Line x1={cx + half + 6} y1={cy} x2={cx + half + 26} y2={cy} stroke="#fff" strokeWidth={3} strokeLinecap="round" />
-              <Line x1={cx - dx} y1={cy - dy} x2={cx + dx} y2={cy + dy} stroke={colour} strokeWidth={3.5} strokeLinecap="round" />
-              <Circle cx={cx} cy={cy} r={5} fill={colour} stroke={SHADE} strokeWidth={2} />
+              <Line x1={cx - half - 30} y1={cy} x2={cx - half - 8} y2={cy} stroke={HALO} strokeWidth={LINE + 2} strokeLinecap="round" />
+              <Line x1={cx + half + 8} y1={cy} x2={cx + half + 30} y2={cy} stroke={HALO} strokeWidth={LINE + 2} strokeLinecap="round" />
+              <Line x1={cx - dx} y1={cy - dy} x2={cx + dx} y2={cy + dy} stroke={HALO} strokeWidth={LINE + 2} strokeLinecap="round" />
+              <Line x1={cx - half - 30} y1={cy} x2={cx - half - 8} y2={cy} stroke={fixed} strokeWidth={LINE} strokeLinecap="round" />
+              <Line x1={cx + half + 8} y1={cy} x2={cx + half + 30} y2={cy} stroke={fixed} strokeWidth={LINE} strokeLinecap="round" />
+              <Line x1={cx - dx} y1={cy - dy} x2={cx + dx} y2={cy + dy} stroke={colour} strokeWidth={LINE} strokeLinecap="round" />
             </>
           ) : null}
         </Svg>
         {band ? (
-          <View style={[s.bandLabel, { left: band.x + 8, top: band.y + 8 }]} pointerEvents="none">
-            <Tx style={s.bandText} numberOfLines={1}>Far baseline here</Tx>
+          <View style={[s.bandLabel, { left: band.x + 10, top: band.y + 8 }]} pointerEvents="none">
+            <Tx style={[guideText, s.bandText]} numberOfLines={1}>Far baseline</Tx>
           </View>
         ) : null}
         {level && level.sideways ? (
-          <View style={[s.degrees, { left: cx - 32, top: cy + 14 }]} pointerEvents="none" accessible accessibilityLabel={`${Math.abs(roll).toFixed(1)} degrees off level`}>
-            <Tx style={[s.degreesText, { color: colour }]}>{`${Math.abs(roll).toFixed(1)}°`}</Tx>
+          <View style={[s.degrees, { left: cx + half + 38, top: cy - 9 }]} pointerEvents="none" accessible accessibilityLabel={`${Math.abs(roll).toFixed(1)} degrees off level`}>
+            <Tx style={[guideText, s.degreesText, { color: colour }]}>{`${Math.abs(roll).toFixed(1)}°`}</Tx>
           </View>
         ) : null}
         <TopCorners
@@ -96,7 +101,7 @@ export default function Aim({ go, settings, map, frame, status, record, recordin
         caption={<StepCaption step={2} name="Aim" info={status ? `${status.fps} fps · ${status.position === 'front' ? 'front' : 'back'}` : null} />}
         title={!status ? 'Starting the camera…' : advice.ok ? 'Level' : advice.short}
         tone={!status ? null : advice.ok ? 'good' : 'warn'}
-        text={advice.ok ? 'Now put the far baseline in the blue band, with all four corners in view.' : advice.text}
+        text={advice.ok ? 'Now put the far baseline between the corner marks, with all four corners of the court in view.' : advice.text}
       >
         <Button title={advice.ok ? 'Mark the Court' : 'Mark It Anyway'} kind={advice.ok ? 'primary' : 'secondary'} disabled={!status} onPress={() => go('mark')} />
       </StepPanel>
@@ -105,8 +110,8 @@ export default function Aim({ go, settings, map, frame, status, record, recordin
 }
 
 const s = StyleSheet.create({
-  bandLabel: { position: 'absolute', height: 24, justifyContent: 'center', paddingHorizontal: 8, borderRadius: 8, backgroundColor: 'rgba(6, 30, 44, 0.92)' },
-  bandText: { color: '#9FE3FF', fontSize: 13, fontWeight: '600' },
-  degrees: { position: 'absolute', width: 64, height: 24, alignItems: 'center', justifyContent: 'center', borderRadius: 8, backgroundColor: 'rgba(0, 0, 0, 0.72)' },
-  degreesText: { fontSize: 14, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  bandLabel: { position: 'absolute', height: 16, justifyContent: 'center' },
+  bandText: { fontSize: 11, letterSpacing: 0.9, textTransform: 'uppercase' },
+  degrees: { position: 'absolute', width: 64, height: 18, justifyContent: 'center' },
+  degreesText: { fontSize: 13, fontVariant: ['tabular-nums'] },
 });

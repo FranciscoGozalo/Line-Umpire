@@ -301,7 +301,10 @@ function Shell() {
   const mirrored = !!(status && status.mirrored);
   // the camera steps need a picture wider than it is tall: the picture itself says so once the camera is running
   const upright = sw ? sh > sw : shape.h > shape.w;
-  const turn = cameraOn && upright;
+  // A screen whose shorter side is 600 points or more is an iPhone Duo unfolded (an iPhone's is under 450, the Duo's
+  // closed 466). Calling is set up and run closed, on the fence; open, the camera steps say so.
+  const open = Math.min(shape.w, shape.h) >= 600;
+  const turn = cameraOn && (upright || open);
   const aspect = sw && sw > sh ? sw / sh : 16 / 9;
   const { w, h, inset } = shape;
   const frame = useMemo(() => stageFor(w, h, inset, aspect), [w, h, inset.top, inset.left, inset.bottom, inset.right, aspect]);
@@ -398,7 +401,7 @@ function Shell() {
   if (!ready) return <View style={s.root} />;
 
   const props = {
-    go, screen, settings, setSettings: changeSettings, cam: camRef, status, cal: calFits ? cal : null, setCal: keepCal, map, frame,
+    go, screen, settings, setSettings: changeSettings, cam: camRef, status, cal: calFits && !(cameraOn && open) ? cal : null, setCal: keepCal, map, frame,
     setDetecting, setRoi, framesListener, record, recording, setNote, initial: preview, setWantPicture, saveNotes, version: VERSION,
   };
   // what only a later build's camera takes: asked for only where the build says it can (src/tuning.js)
@@ -460,6 +463,7 @@ function Shell() {
       {turn ? (
         <Turn
           screen={screen}
+          fold={open}
           onBack={() => {
             if (screen === 'calling') say('Line umpire off.').catch(() => {});
             go(BACK_FROM[screen]);

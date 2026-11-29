@@ -5,6 +5,14 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { RecordDot } from './icons';
 import { C, SIZE, Steps, T, Tx } from './kit';
 
+/* Guides drawn over the picture (the level, the far baseline's marks, the court's lines): one fine line, white, with
+   a faint dark edge so it reads on a bright court as on a dark one. Colour is kept for what has changed: green once
+   it is right, yellow where it needs looking at. Nothing is filled in and nothing sits in a box. */
+export const LINE = 1.25;
+export const GUIDE = 'rgba(255, 255, 255, 0.94)';
+export const HALO = 'rgba(0, 0, 0, 0.32)';
+export const guideText = { color: GUIDE, fontWeight: '600', textShadowColor: 'rgba(0, 0, 0, 0.75)', textShadowOffset: { width: 0, height: 0 }, textShadowRadius: 3 };
+
 // A glass capsule with a picture and, where there is room, its name.
 export function GlassButton({ onPress, title, label, icon, disabled, showTitle = true, on }) {
   return (

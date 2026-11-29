@@ -92,3 +92,20 @@ export function PhoneTurn({ size = 132, color = '#fff', accent = '#30D158', turn
     </Svg>
   );
 }
+
+/* An iPhone Duo, open and faint, and the same phone closed and on its side, bright. close (0 to 1) is how far its two
+   halves have come together: the guidance screen moves it, or draws it at 1 with Reduce Motion. */
+export function DuoClose({ size = 148, color = '#fff', accent = '#30D158', close = 1 }) {
+  // the open Duo is 96 wide; closing, each half slides towards the hinge until one half is left
+  const half = 48 - 24 * close;
+  return (
+    <Svg width={size} height={size * 0.78} viewBox="0 0 148 116" {...hidden}>
+      <Rect x={26} y={20} width={96} height={76} rx={9} stroke={color} strokeOpacity={0.28} strokeWidth={2} fill="none" strokeDasharray="5 5" />
+      <Path d="M74 22v72" stroke={color} strokeOpacity={0.28} strokeWidth={2} strokeDasharray="5 5" />
+      <Rect x={74 - half} y={20 + 11 * close} width={2 * half} height={76 - 22 * close} rx={9} stroke={color} strokeWidth={2.5} fill="#171C19" />
+      {close < 0.98 ? <Path d={`M74 ${22 + 11 * close}v${72 - 22 * close}`} stroke={color} strokeOpacity={0.5} strokeWidth={1.5} /> : <Rect x={74 + half - 9} y={51} width={4} height={14} rx={2} fill={color} />}
+      <Path d="M8 58h12m-5-5 5 5-5 5" {...line(accent, 3)} />
+      <Path d="M140 58h-12m5-5-5 5 5 5" {...line(accent, 3)} />
+    </Svg>
+  );
+}

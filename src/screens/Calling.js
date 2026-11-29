@@ -14,7 +14,7 @@ import { applyH, lineSegments } from '../core/geometry';
 import { searchArea, turnedBy } from '../core/guide';
 import { LiveUmpire } from '../core/umpire';
 import { SPEAKER_AWAKE } from '../tuning';
-import { TopCorners } from '../ui/camera';
+import { HALO, LINE, TopCorners } from '../ui/camera';
 import { EyeIcon, RecordDot, SpeakerIcon } from '../ui/icons';
 import { Button, C, SIZE, T, Tx } from '../ui/kit';
 import { boxStyle, StepPanel } from '../ui/layout';
@@ -270,11 +270,16 @@ export default function Calling({ go, cal, setCal, status, settings, setDetectin
             ? lineSegments().map(([a, b], i) => {
               const p = map.toView(applyH(cal.H, a[0], a[1]).u, applyH(cal.H, a[0], a[1]).v);
               const q = map.toView(applyH(cal.H, b[0], b[1]).u, applyH(cal.H, b[0], b[1]).v);
-              return <Line key={i} x1={p.x} y1={p.y} x2={q.x} y2={q.y} stroke={paused ? C.warn : 'rgba(48, 209, 88, 0.85)'} strokeWidth={2} strokeLinecap="round" />;
+              return (
+                <React.Fragment key={i}>
+                  <Line x1={p.x} y1={p.y} x2={q.x} y2={q.y} stroke={HALO} strokeWidth={LINE + 2} strokeLinecap="round" />
+                  <Line x1={p.x} y1={p.y} x2={q.x} y2={q.y} stroke={paused ? C.warn : 'rgba(48, 209, 88, 0.92)'} strokeWidth={LINE} strokeLinecap="round" />
+                </React.Fragment>
+              );
             })
             : null}
-          {seeing && map && !paused ? view.current.track.map((p, i) => { const P = map.toView(p.u, p.v); return <Circle key={`t${i}`} cx={P.x} cy={P.y} r={2.5} fill={C.cyan} />; }) : null}
-          {seeing && map && !paused ? view.current.cands.map((p, i) => { const P = map.toView(p.u, p.v); return <Circle key={`c${i}`} cx={P.x} cy={P.y} r={7} fill="none" stroke={C.ball} strokeWidth={2} />; }) : null}
+          {seeing && map && !paused ? view.current.track.map((p, i) => { const P = map.toView(p.u, p.v); return <Circle key={`t${i}`} cx={P.x} cy={P.y} r={1.75} fill={C.cyan} />; }) : null}
+          {seeing && map && !paused ? view.current.cands.map((p, i) => { const P = map.toView(p.u, p.v); return <Circle key={`c${i}`} cx={P.x} cy={P.y} r={6} fill="none" stroke={C.ball} strokeWidth={LINE} />; }) : null}
         </Svg>
         {showLast && !paused ? (
           <View style={[StyleSheet.absoluteFill, s.lastWrap]} pointerEvents="none" accessible accessibilityLiveRegion="assertive" accessibilityLabel={last.close ? `Too close to call: ${cm(last.margin)} out, ${last.line}, ${last.half} half` : `${last.out ? 'Out' : 'In'} by ${cm(last.margin)}, ${last.line}, ${last.half} half`}>
