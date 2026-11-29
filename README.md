@@ -164,10 +164,17 @@ team's App Store Connect key in the session's environment (`EXPO_ASC_KEY_ID`, `E
     search area, sent in an update (`FINDER` in `src/tuning.js`), is the way out.
   - *Sound after speech.* Whether the iPhone voice lets go of the sound when it finishes, which would clip a
     recorded call that starts just after it. To listen for once recorded calls are in.
+- **Asked for on 29 November 2026** (Francisco: "Build now"). This branch is at 0.2.0 and ready, and Expo refused
+  the build: "This account has used its iOS builds from the Free plan this month, which will reset … on Tue Dec 01
+  2026". The attempt still used up build number 2 (the number is kept by Expo and was raised before the refusal), so
+  the build will be 0.2.0 (3). It is to be made as soon as the allowance resets; sooner only by paying for Expo's
+  plan, which is Francisco's to decide.
 - **To make it** (Expo's free plan had no iPhone builds left until 1 December 2026; each build is one of the
   month's fifteen, shared with The Tennis Broker):
   1. Actions > iPhone simulator on `next-build` passes, and Actions > Ball finder.
-  2. Merge `next-build` into `main`, and raise `version` in `app.json` to `0.2.0` (and `VERSION` in `src/App.js`).
+  2. `version` in `app.json` and `VERSION` in `src/App.js` are `0.2.0` on this branch (done). Build from this
+     branch, and merge it into `main` once Expo has accepted the build: until then `main` stays at 0.1.0, so
+     updates can still be published to the build on TestFlight.
   3. The key file, then `npx eas-cli build --platform ios --profile production --non-interactive --no-wait`, and
      when it has finished `npx eas-cli submit --platform ios --profile production --id <build id> --non-interactive`.
   4. From then on updates are published from 0.2.0 and reach that build only; 0.1.0 (1) keeps the last update it
