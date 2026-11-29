@@ -1,11 +1,15 @@
 /* The first screen: what the app does, the few choices it needs before setting up, and the way in. On an iPhone Duo
    that is open, the first screen is for looking back (Review.js) and this page is opened from there: onBack is the
-   way back to it. */
+   way back to it.
+
+   Its ways on are described once (Page's actions) and the page puts them where the screen's shape has room: Set Up
+   pinned at the foot, Back to Checks beside it, Test Clips and Try It Here as rows under Spoken Directions; or all
+   four in the strip down the side of an iPhone Duo that is closed and upright. */
 import React from 'react';
-import { Disclosure } from '../ui/icons';
 import { StyleSheet, View } from 'react-native';
-import { Button, Group, Row, Rows, Segmented, SwitchRow, T, Tx } from '../ui/kit';
-import { Page } from '../ui/layout';
+import { ArrowIcon, ChecksIcon, ClipIcon, PlayIcon } from '../ui/icons';
+import { Group, Segmented, SwitchRow, T, Tx } from '../ui/kit';
+import { ListedActions, Page } from '../ui/layout';
 
 const CAMERAS = {
   front: 'On a MagSafe mount with the screen facing the court, so you can read it while you aim. 120 frames a second.',
@@ -20,8 +24,14 @@ export default function Home({ go, settings, setSettings, cal, version, onBack }
       title="Line Umpire"
       onBack={onBack}
       lede="Put the phone on the back fence, behind the middle of the baseline, and it calls the lines out loud through your speaker. Rally balls only: serves are not called yet."
-      primary={<Button title="Set Up" kind="primary" onPress={() => go('speaker')} />}
-      secondary={cal && cal.ok ? <Button title="Back to Checks" onPress={() => go('checks')} /> : null}
+      actions={{
+        main: { title: 'Set Up', icon: ArrowIcon, onPress: () => go('speaker') },
+        others: [
+          { title: 'Test Clips', icon: ClipIcon, onPress: () => go('clips'), listed: true },
+          { title: 'Try It Here', icon: PlayIcon, detail: 'A made-up rally, to hear the calls and see the screen without a court.', onPress: () => go('demo'), listed: true },
+          cal && cal.ok ? { title: 'Back to Checks', icon: ChecksIcon, onPress: () => go('checks') } : null,
+        ],
+      }}
       note={<Tx style={[T.foot, s.version]}>{`Version ${version}`}</Tx>}
     >
       <Group title="Camera" footer={CAMERAS[settings.camera]}>
@@ -35,11 +45,8 @@ export default function Home({ go, settings, setSettings, cal, version, onBack }
         </View>
       </Group>
       <Group>
-        <Rows>
-          <SwitchRow title="Spoken Directions" detail="The phone talks you through setting up." value={!!settings.voice} onChange={set('voice')} />
-          <Row title="Test Clips" onPress={() => go('clips')} chevron={<Disclosure />} />
-          <Row title="Try It Here" detail="A made-up rally, to hear the calls and see the screen without a court." onPress={() => go('demo')} chevron={<Disclosure />} />
-        </Rows>
+        <SwitchRow title="Spoken Directions" detail="The phone talks you through setting up." value={!!settings.voice} onChange={set('voice')} />
+        <ListedActions />
       </Group>
     </Page>
   );

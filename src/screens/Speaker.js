@@ -3,8 +3,8 @@
 import React, { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { audioRoute, say, RoutePicker } from '../../modules/line-umpire-camera';
-import { SpeakerBox } from '../ui/icons';
-import { Button, C, Divider, Group, Row, T, Tx } from '../ui/kit';
+import { ArrowIcon, SpeakerBox } from '../ui/icons';
+import { C, Divider, Group, Row, T, Tx } from '../ui/kit';
 import { Page } from '../ui/layout';
 
 export const SPEAKERS = ['BluetoothA2DPOutput', 'BluetoothLE', 'AirPlay', 'BluetoothHFP', 'CarAudio'];
@@ -25,7 +25,7 @@ export default function Speaker({ go }) {
       step={1}
       onBack={() => go('home')}
       lede="Turn your Bluetooth speaker on and put it by the net post, facing the court."
-      primary={<Button title="Continue" kind="primary" onPress={() => go('aim')} />}
+      actions={{ main: { title: 'Continue', icon: ArrowIcon, onPress: () => go('aim') } }}
     >
       <Group
         title="The calls will come from"

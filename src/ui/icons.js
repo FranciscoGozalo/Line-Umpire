@@ -65,6 +65,39 @@ export function TrashIcon({ size = 20, color = '#FF453A' }) {
   );
 }
 
+/* The pictures of a page's ways on, for where they are discs in the system's strip (ui/layout.js): a camera for Test
+   Clips, a play disc for Try It Here, a ticked list for Back to Checks, and an arrow for the page's main step. */
+export function ClipIcon({ size = 24, color = '#fff' }) {
+  return (
+    <Icon size={size}>
+      <Rect x={3} y={6} width={13} height={12} rx={3} {...line(color, 1.9)} />
+      <Path d="M16 10.5l5-3v9l-5-3z" {...line(color, 1.9)} />
+    </Icon>
+  );
+}
+
+export function PlayIcon({ size = 24, color = '#fff' }) {
+  return (
+    <Icon size={size}>
+      <Circle cx={12} cy={12} r={9} {...line(color, 1.9)} />
+      <Path d="M10 8.5v7l6-3.5z" {...line(color, 1.9)} fill={color} />
+    </Icon>
+  );
+}
+
+export function ChecksIcon({ size = 24, color = '#fff' }) {
+  return (
+    <Icon size={size}>
+      <Path d="M2.8 5.8l1.9 1.9L8 4M2.8 12l1.9 1.9L8 10.2M2.8 18.2l1.9 1.9L8 16.4" {...line(color, 1.9)} />
+      <Path d="M12 6h9.2M12 12.2h9.2M12 18.4h9.2" {...line(color, 1.9)} />
+    </Icon>
+  );
+}
+
+export function ArrowIcon({ size = 24, color = '#fff' }) {
+  return <Icon size={size}><Path d="M5 12h14M13 6l6 6-6 6" {...line(color, 2.6)} /></Icon>;
+}
+
 // Apple's own picture for choosing a speaker is drawn by iOS; this one stands beside a speaker's name.
 export function SpeakerBox({ size = 28, color = '#fff' }) {
   return (

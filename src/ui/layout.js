@@ -5,15 +5,17 @@
    Two kinds of screen:
    - a page (Home, Speaker, Checks, Test Clips): a large title, cards that scroll, and its main button pinned at the
      foot; where the window is wide and low, the title and the button go in a column on the left and the cards on the
-     right;
+     right; where an upright screen has a strip down one side that belongs to the system, the page's buttons live in
+     the strip (strip.js);
    - a camera step (Aim, Mark, Calling): the camera's whole picture running to the screen's edges, and the words and
      the buttons in a slim bar under it or a panel beside it, whichever leaves the picture larger (stage.js). */
 import React, { createContext, useContext, useState } from 'react';
 import { ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Chevron } from './icons';
-import { C, RoundButton, Steps, T, Tx } from './kit';
+import { Chevron, Disclosure } from './icons';
+import { Button, C, DiscButton, Divider, RoundButton, Row, Steps, T, Tx } from './kit';
 import { BAR_ROOMY, stageFor } from './stage';
+import { stripFor } from './strip';
 
 export { BAR_ROOMY, stageFor };
 
@@ -40,7 +42,8 @@ export function Sized({ children }) {
 }
 const sized = StyleSheet.create({ fill: { flex: 1 } });
 
-// The app's size, and the room inside its safe areas with an even margin all round.
+// The app's size, the room inside its safe areas with an even margin all round, and the strip down one side that
+// belongs to the system, where the screen has one (strip.js).
 export function useShape() {
   const reported = useWindowDimensions();
   const measured = useContext(Size);
@@ -54,7 +57,8 @@ export function useShape() {
     bottom: inset.bottom > 0 ? inset.bottom : 16,
   };
   const innerW = w - pad.left - pad.right;
-  return { w, h, inset, pad, innerW, innerH: h - pad.top - pad.bottom, sideways: w > h, wide: w > h && innerW >= 680 };
+  const strip = stripFor(w, h, inset);
+  return { w, h, inset, pad, innerW, innerH: h - pad.top - pad.bottom, sideways: w > h, wide: w > h && innerW >= 680, strip };
 }
 
 export const boxStyle = (b) => ({ position: 'absolute', left: b.x, top: b.y, width: b.w, height: b.h });
@@ -68,11 +72,73 @@ export function BackButton({ onPress, label = 'Back', glass, style }) {
   );
 }
 
-/* A page. step (1 to 4) shows where you are in setting up; primary is the page's one main button and secondary a
-   quieter one beside it. */
-export function Page({ title, lede, step, stepName, onBack, backLabel, primary, secondary, children, note }) {
+// The page's ways on that are rows of its own list (null where they are in the strip instead).
+const Listed = createContext(null);
+
+/* Where a page's listed ways on go in its list: inside one of its cards, after the card's own rows. Each is a row
+   that opens something, with a hairline above it. Where the page's buttons live in the strip, these are there too,
+   and this draws nothing. */
+export function ListedActions() {
+  const rows = useContext(Listed);
+  if (!rows || !rows.length) return null;
+  return rows.map((a) => (
+    <React.Fragment key={a.title}>
+      <Divider />
+      <Row title={a.title} detail={a.detail} onPress={a.onPress} chevron={<Disclosure />} />
+    </React.Fragment>
+  ));
+}
+
+/* A page's buttons in the strip: its other ways on as glass discs from the strip's top down, its main button a green
+   disc at the strip's foot, each with its name under it, all on the system's own line. Between them the strip is
+   empty and lets touches through to the page. */
+function Strip({ at, main, others }) {
+  const MainPicture = main && main.icon;
+  return (
+    <View style={[boxStyle(at.box), s.strip]} pointerEvents="box-none">
+      <View style={s.stripOthers} pointerEvents="box-none">
+        {others.map((a) => {
+          const Picture = a.icon;
+          return (
+            <DiscButton key={a.title} title={a.title} hint={a.detail} onPress={a.onPress}>
+              {Picture ? <Picture size={24} color={C.ink} /> : null}
+            </DiscButton>
+          );
+        })}
+      </View>
+      {main ? (
+        <DiscButton main title={main.title} onPress={main.onPress}>
+          {MainPicture ? <MainPicture size={28} color={C.goInk} /> : null}
+        </DiscButton>
+      ) : null}
+    </View>
+  );
+}
+
+/* A page. step (1 to 4) shows where you are in setting up.
+
+   actions describes the page's ways on, once, and the page draws them where the screen's shape puts them:
+     main    its one main button: { title, onPress, icon }
+     others  its quieter ways on, in order: { title, onPress, icon, detail, listed }. listed marks one that is a row
+             of the page's own list, which the page places with <ListedActions /> in one of its cards.
+   icon is one of the pictures of icons.js (the component itself: the strip gives it its size and colour).
+   - Where the screen has a strip down one side that belongs to the system (strip.js: an iPhone Duo closed, upright)
+     they all live in the strip, each a disc with its name under it. The page then has no pinned foot and lists
+     none of them.
+   - Everywhere else the main button is pinned at the page's foot (under the title where the window is wide and low)
+     with the others beside it as quieter buttons, and those listed are rows of the page.
+
+   primary and secondary are buttons that stay at the page's foot whatever the shape (Checks: a camera step, which is
+   only used on its side). */
+export function Page({ title, lede, step, stepName, onBack, backLabel, actions, primary, secondary, children, note }) {
   const shape = useShape();
   const { pad } = shape;
+  const main = (actions && actions.main) || null;
+  const others = ((actions && actions.others) || []).filter(Boolean);
+  const inStrip = !!shape.strip && !!(main || others.length);
+  const mainButton = main && !inStrip ? <Button title={main.title} kind="primary" onPress={main.onPress} /> : primary;
+  const quiet = inStrip ? [] : others.filter((a) => !a.listed).map((a) => <Button key={a.title} title={a.title} onPress={a.onPress} />);
+  const body = <Listed.Provider value={inStrip ? null : others.filter((a) => a.listed)}>{children}</Listed.Provider>;
   const bar = onBack || step ? (
     <View style={s.bar}>
       {onBack ? <BackButton onPress={onBack} label={backLabel} /> : <View />}
@@ -94,8 +160,9 @@ export function Page({ title, lede, step, stepName, onBack, backLabel, primary, 
           {bar}
           <View style={s.wideHeading}>{heading}</View>
           <View style={s.wideFoot}>
-            {primary}
+            {mainButton}
             {secondary}
+            {quiet}
           </View>
         </View>
         <ScrollView
@@ -103,34 +170,38 @@ export function Page({ title, lede, step, stepName, onBack, backLabel, primary, 
           showsVerticalScrollIndicator={false}
           contentContainerStyle={[s.cards, { paddingTop: pad.top + 4, paddingBottom: pad.bottom + 4 }]}
         >
-          {children}
+          {body}
           {note}
         </ScrollView>
       </View>
     );
   }
 
+  // with its buttons in the strip the page has no foot to keep it clear of the bottom safe area, so its own end does
+  const end = 24 + (inStrip ? pad.bottom : 0);
   return (
     <View style={s.page}>
       {bar ? <View style={{ paddingTop: pad.top, paddingLeft: pad.left, paddingRight: pad.right }}><View style={s.column}>{bar}</View></View> : null}
       <ScrollView
         style={s.fill}
-        contentContainerStyle={{ paddingLeft: pad.left, paddingRight: pad.right, paddingTop: bar ? 12 : pad.top + 16, paddingBottom: 24, alignItems: 'center' }}
+        contentContainerStyle={{ paddingLeft: pad.left, paddingRight: pad.right, paddingTop: bar ? 12 : pad.top + 16, paddingBottom: end, alignItems: 'center' }}
       >
         <View style={[s.column, s.cards]}>
           {heading}
-          {children}
+          {body}
           {note}
         </View>
       </ScrollView>
-      {primary || secondary ? (
+      {mainButton || secondary || quiet.length ? (
         <View style={[s.foot, { paddingLeft: pad.left, paddingRight: pad.right, paddingBottom: pad.bottom }]}>
           <View style={[s.column, s.footRow]}>
             {secondary ? <View style={s.fill}>{secondary}</View> : null}
-            {primary ? <View style={s.fill}>{primary}</View> : null}
+            {quiet.map((b) => <View key={b.key} style={s.fill}>{b}</View>)}
+            {mainButton ? <View style={s.fill}>{mainButton}</View> : null}
           </View>
         </View>
       ) : null}
+      {inStrip ? <Strip at={shape.strip} main={main} others={others} /> : null}
     </View>
   );
 }
@@ -195,8 +266,10 @@ const s = StyleSheet.create({
   cards: { gap: 24 },
   wideHeading: { flex: 1, justifyContent: 'center', paddingVertical: 12 },
   wideFoot: { gap: 10 },
-  foot: { paddingTop: 12, backgroundColor: C.bg, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: C.line },
+  foot: { paddingTop: 12, backgroundColor: C.bg },
   footRow: { flexDirection: 'row', gap: 12 },
+  strip: { justifyContent: 'space-between' },
+  stripOthers: { gap: 18 },
   stepBar: { flexDirection: 'row', alignItems: 'center', gap: 16 },
   barHead: { maxWidth: '42%', flexShrink: 0 },
   barButtons: { flexDirection: 'row', alignItems: 'center', gap: 10, flexShrink: 0 },

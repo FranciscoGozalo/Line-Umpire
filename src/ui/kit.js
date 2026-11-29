@@ -2,7 +2,8 @@
    control so things line up.
 
    Sizes: a page's main buttons are 50 points tall, buttons inside cards and over the camera 44, a list row at least
-   48, the segmented control 36. Nothing else is invented on a screen. */
+   48, the segmented control 36; in the strip down the side of a closed, upright iPhone Duo, a page's main button is
+   a disc of 60 and its other ways on discs of 48. Nothing else is invented on a screen. */
 import React, { useEffect, useState } from 'react';
 import { AccessibilityInfo, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 
@@ -15,6 +16,7 @@ export const C = {
   line: 'rgba(255, 255, 255, 0.10)',
   edge: 'rgba(255, 255, 255, 0.16)',
   glass: 'rgba(24, 29, 26, 0.86)',
+  disc: 'rgba(39, 45, 41, 0.92)',
   ink: '#FFFFFF',
   dim: '#A9B1AC',
   faint: '#737B76',
@@ -26,7 +28,7 @@ export const C = {
   ball: '#DCF24B',
 };
 
-export const SIZE = { button: 50, control: 44, row: 48, segmented: 36, radius: 20 };
+export const SIZE = { button: 50, control: 44, row: 48, segmented: 36, radius: 20, disc: 48, discMain: 60 };
 
 // Words: never more than a third larger than drawn, so a row keeps its shape with Larger Text on.
 export function Tx({ style, children, ...rest }) {
@@ -219,6 +221,28 @@ export function RoundButton({ onPress, label, children, glass, style, disabled }
   );
 }
 
+/* A disc with its name under it: one of a page's buttons where they live in the strip down the side of the screen
+   (layout.js). main is the page's one main step, green and larger; the others are glass. The disc and its name are
+   one button. The name is never cut short: it takes a second line where it needs one, and grows only a little with
+   Larger Text, as the strip has no width to give it. */
+export function DiscButton({ title, onPress, main, children, label, hint, disabled }) {
+  const d = main ? SIZE.discMain : SIZE.disc;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label || title}
+      accessibilityHint={hint}
+      accessibilityState={{ disabled: !!disabled }}
+      disabled={disabled}
+      onPress={onPress}
+      style={({ pressed }) => [s.discButton, { opacity: disabled ? 0.45 : pressed ? 0.7 : 1 }]}
+    >
+      <View style={[s.disc, { width: d, height: d, borderRadius: d / 2 }, main ? s.discMain : s.discGlass]}>{children}</View>
+      <Tx style={[s.discName, main && s.discNameMain]} maxFontSizeMultiplier={1.1}>{title}</Tx>
+    </Pressable>
+  );
+}
+
 const s = StyleSheet.create({
   grow: { flex: 1 },
   button: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 16 },
@@ -245,4 +269,10 @@ const s = StyleSheet.create({
   round: { width: SIZE.control, height: SIZE.control, borderRadius: SIZE.control / 2, alignItems: 'center', justifyContent: 'center' },
   roundSolid: { backgroundColor: C.card },
   glass: { backgroundColor: C.glass, borderWidth: StyleSheet.hairlineWidth, borderColor: C.edge },
+  discButton: { alignSelf: 'stretch', alignItems: 'center', gap: 6 },
+  disc: { alignItems: 'center', justifyContent: 'center' },
+  discGlass: { backgroundColor: C.disc, borderWidth: StyleSheet.hairlineWidth, borderColor: C.edge },
+  discMain: { backgroundColor: C.go },
+  discName: { alignSelf: 'stretch', textAlign: 'center', color: C.dim, fontSize: 11, lineHeight: 14, fontWeight: '600' },
+  discNameMain: { color: C.ink, fontSize: 12, lineHeight: 16 },
 });

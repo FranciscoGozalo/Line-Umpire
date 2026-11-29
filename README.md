@@ -61,6 +61,20 @@ App Store: it goes to your iPhone through TestFlight.
   What floats over the picture (the way back, Test Clip, the time left on a recording, Calling's badge) keeps inside
   the safe areas, clear of the system's pill. The bar runs the screen's width under the picture, pill side included:
   the pill is beside the picture, far above it.
+- **The strip of an iPhone Duo that is closed and upright.** There the system keeps 84 points down the screen's right
+  side and draws only the clock and a status ring near its top. A page's buttons live in the rest of it (Francisco,
+  29 November 2026, of the first screen: "[Why] are you not using the vertical space the iphone duo has for
+  buttons/menus?"): the main one (Set Up, Continue) a green disc at the strip's foot, clear of the bottom safe area;
+  the other ways on (Test Clips, Try It Here, and Back to Checks when a court is kept) glass discs in a column from
+  238 points down, below where the clock and status sit even when the Dynamic Island has moved them; each with its
+  name under it, all on the system's own line, 48 points in from the screen's edge. What is in the strip is not in
+  the page as well, so the first screen is shorter there and nothing is pinned at its foot. Only the screen's shape
+  decides (`src/ui/strip.js`: upright, with a safe area of 60 points or more on one side): an iPhone, a screen on
+  its side and the open Duo keep the button at the page's foot and the rows in its list, and the camera steps are
+  as they were. A screen describes its ways on once (`Page`'s `actions`, `src/ui/layout.js`) and the page puts them
+  where the shape has room.
+- **No line above a page's button.** The hairline across the screen over the button pinned at a page's foot is gone
+  at every shape (Francisco: "Whats with the divider line before the button?").
 
 - **Why the first version showed no camera picture.** Francisco's Aim screenshot from his Duo (28 November 2026) had
   no picture behind the guides. The camera's view was asked only to fill the screen (edges, no size), and on iOS
@@ -99,7 +113,7 @@ The same logic as the line-calling mock, tested here on simulated play (`npm tes
 | `src/demo` | Try It Here: the made-up rally (`play.js`), its drawn court (`DrawnCourt.js`), and the simulator behind it and behind the tests (`sim.js`: play, what a ball finder would report of it, and where each ball really landed) |
 | `docs` | Plans: calls like a real umpire, with recorded voices (`calls.md`), and keeping the score (`scoring.md`) |
 | `src/screens` | The screens: Home, Speaker, Aim, Mark, Checks, Calling, Clips, Review (looking back: the first screen of an iPhone Duo that is open), and Turn (shown over a camera step while the phone is upright, or the Duo open) |
-| `src/ui` | The look: the controls every screen is made of (`kit.js`), how a screen is laid out at any shape (`layout.js`: a page, or a camera step's words; `stage.js`: where a camera step's picture and its words go, plain arithmetic with tests), what floats over the camera (`camera.js`), the pictures (`icons.js`), picture pixels to screen points (`mapping.js`) |
+| `src/ui` | The look: the controls every screen is made of (`kit.js`), how a screen is laid out at any shape (`layout.js`: a page, or a camera step's words; `stage.js`: where a camera step's picture and its words go, and `strip.js`: where a page's buttons go in the strip down the side of a closed, upright iPhone Duo, both plain arithmetic with tests), what floats over the camera (`camera.js`), the pictures (`icons.js`), picture pixels to screen points (`mapping.js`) |
 | `tools` | `preview.mjs`: every screen at every shape, photographed in a browser. `find-ball.mjs`: the phone's ball finder run over a test clip here, to try its settings before they are sent to the phone (`ball-finder.mjs` is the Swift's twin). `replay.mjs`: a session's calls, or a clip's note played through the umpire again, read out plainly. `call-texts.mjs`: every clip recorded voices would need (it makes nothing) |
 | `modules/line-umpire-camera` | The native side, in Swift: the camera at full frame rate, the ball finder, the line finder, test clips, the voice, the motion sensor. `index.web.js` stands in for it in the browser preview |
 | `test` | The tests (the simulator they play is `src/demo/sim.js`) |
