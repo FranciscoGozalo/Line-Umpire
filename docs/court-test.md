@@ -38,6 +38,9 @@ and the ball finder has never seen a real ball.
   Is the ring on the ball? Is it also on anything else (a yellow shirt, a line, the net tape)?
 - Tap **Clip** three or four times during rallies, so each clip has a bounce or two in it.
 - Give the fence a knock: it should pause and ask whether the court still lines up.
+- Listen to the start of each "Out", most of all the first after a quiet spell. A Bluetooth speaker left in silence
+  can go to sleep and swallow the start of the next sound. If "Out" comes clipped, say so: the next build keeps the
+  speaker awake.
 
 ## What to send back
 
