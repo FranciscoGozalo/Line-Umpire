@@ -75,7 +75,7 @@ The same logic as the line-calling mock, tested here on simulated play (`npm tes
 | `docs` | Plans: calls like a real umpire, with recorded voices (`calls.md`), and keeping the score (`scoring.md`) |
 | `src/screens` | The screens: Home, Speaker, Aim, Mark, Checks, Calling, Clips, and Turn (shown over a camera step while the phone is upright) |
 | `src/ui` | The look: the controls every screen is made of (`kit.js`), how a screen is laid out at any shape (`layout.js`: a page, or a camera step's picture and panel), what floats over the camera (`camera.js`), the pictures (`icons.js`), picture pixels to screen points (`mapping.js`) |
-| `tools` | `preview.mjs`: every screen at every shape, photographed in a browser. `call-texts.mjs`: every clip recorded voices would need (it makes nothing) |
+| `tools` | `preview.mjs`: every screen at every shape, photographed in a browser. `find-ball.mjs`: the phone's ball finder run over a test clip here, to try its settings before they are sent to the phone (`ball-finder.mjs` is the Swift's twin). `call-texts.mjs`: every clip recorded voices would need (it makes nothing) |
 | `modules/line-umpire-camera` | The native side, in Swift: the camera at full frame rate, the ball finder, the line finder, test clips, the voice, the motion sensor. `index.web.js` stands in for it in the browser preview |
 | `test` | The tests, with the simulator from the mock (`test/helpers/sim.cjs`) |
 
@@ -110,6 +110,9 @@ team's App Store Connect key in the session's environment (`EXPO_ASC_KEY_ID`, `E
   app's page in App Store Connect made by Francisco (Apple ID `6840455085`: Apple's API can't create an app), the team
   key assigned to the project for EAS Submit, and Francisco added to the internal TestFlight group, Team (Expo).
   Build 0.1.0 (1) went to TestFlight.
+- **29 November 2026:** the first update to 0.1.0 (1), from `main` (the rebuilt screens, and everything under
+  Version 1 above that isn't native): update group `fbfc9bbc-b1ad-4afb-beb0-2d41b39b716d` on the `production`
+  channel. It was tried first on the simulator, on the app built as 0.1.0 (1) was (orientation `landscape`).
 - **The key, for each command that signs:** written from `EXPO_ASC_KEY_P8` to a file in the session's scratch folder,
   never the repository, never printed, and named by `EXPO_ASC_API_KEY_PATH` with `EXPO_APPLE_TEAM_TYPE=INDIVIDUAL`.
 - **A change in `src`:** `npm test`, `npx expo export --platform ios`, then
