@@ -36,7 +36,7 @@ import Turn from './screens/Turn';
 const CAMERA_SCREENS = ['aim', 'mark', 'checks', 'calling'];
 // where the way back leads from each camera step, for the screen that asks you to turn the phone
 const BACK_FROM = { aim: 'speaker', mark: 'aim', checks: 'mark', calling: 'home' };
-export const VERSION = '0.1.0';
+export const VERSION = '0.2.0';
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
