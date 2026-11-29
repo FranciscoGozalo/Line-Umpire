@@ -9,8 +9,11 @@
    &calls=8 &last=out|in|close (Calling: the latest call held on screen) &paused=1 &seeing=1
    &remembered=1 (the court is one remembered from an earlier opening)
    &mount=solid|wobbly|moved|testing (Checks) &clips=3 &recording=1 &note=Some+words
+   &sessions=4 (looking back, the first screen of an iPhone Duo that is open: that many made-up sessions, none without
+   it) &session=2 (which is chosen, from 0) &quiet=1 (nothing was judged in it) &show=out|close &call=12
+   &setup=1 (the first screen's own page, as opened from looking back)
    &picture=landscape|portrait (which way the camera's picture is, whatever the window's shape) */
-import { calibrateFromCorners, cornerPoints, intrinsics, predictKeypoints, refineCalibration } from './core/geometry';
+import { COURT, FOOT, calibrateFromCorners, cornerPoints, intrinsics, judge, predictKeypoints, rallyRect, refineCalibration } from './core/geometry';
 import { pictureSize, project, sim } from '../modules/line-umpire-camera';
 
 function trueMarks(w, h, off = 5) {
@@ -34,6 +37,88 @@ function makeCal(w, h, refine) {
 }
 
 const LINES = ['baseline', 'sideline'];
+
+/* Looking back: made-up sessions, each a calls file as calling keeps one (App.js saveNotes). The balls are placed by
+   hand and judged by the court's own rule, so each dot sits where its words say. The first is today's; the others
+   are earlier days'. */
+const SESSIONS = [
+  // days ago, hour, minute, lines, calls, outs, too close, minutes long
+  [0, 14, 5, 'singles', 38, 9, 3, 67],
+  [1, 16, 41, 'singles', 52, 11, 4, 74],
+  [3, 15, 6, 'doubles', 71, 14, 5, 92],
+  [4, 14, 7, 'singles', 127, 31, 12, 118],
+  [6, 18, 30, 'singles', 0, 0, 0, 12],
+  [8, 13, 20, 'doubles', 29, 6, 2, 48],
+  [11, 17, 2, 'singles', 63, 17, 6, 80],
+  [12, 9, 48, 'singles', 18, 3, 1, 33],
+  [15, 10, 15, 'doubles', 44, 10, 2, 61],
+];
+
+function madeSession(index, quiet) {
+  const [daysAgo, hour, minute, lines, calls, outs, closes, minutes] = SESSIONS[index % SESSIONS.length];
+  // quiet: a session where the umpire judged nothing (serves only)
+  const total = quiet ? 0 : calls;
+  let seed = 7 + index * 131;
+  const r = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  const L = COURT.halfL;
+  const hw = lines === 'doubles' ? COURT.halfD : COURT.halfS;
+  // which calls are out and which too close to call: spread through the session
+  const kinds = new Array(total).fill('in');
+  const spread = (kind, n, phase) => {
+    for (let i = 0, k = phase; i < n; i++, k += total / n) {
+      let at = Math.floor(k) % total;
+      while (kinds[at] !== 'in') at = (at + 1) % total;
+      kinds[at] = kind;
+    }
+  };
+  // as in the picture this screen was agreed from: call 12 of today's session is out
+  if (index === 0) kinds[11] = 'out';
+  if (total) spread('out', index === 0 ? outs - 1 : outs, 1.5);
+  if (total) spread('close', closes, 5.2);
+  const r3 = (v) => Math.round(v * 1000) / 1000;
+  const events = [];
+  let t = 5120 + index * 977;
+  for (let i = 0; i < total; i++) {
+    const far = r() < 0.5 ? 1 : -1;
+    // how little the camera can tell there: about 1.5 cm near the phone, about 5 cm at the far baseline
+    const doubt = (y) => 0.015 + 0.035 * ((y + L) / (2 * L));
+    let x = (r() * 2 - 1) * (hw - 0.3);
+    let y = far * (1.6 + r() * (L - 2));
+    if (kinds[i] === 'in' && i % 6 === 2) y = far * (L - r() * 0.12);
+    if (kinds[i] !== 'in') {
+      const long = r() < 0.55;
+      const by = kinds[i] === 'close' ? doubt(far * L) * (0.3 + 0.5 * r()) : 0.055 + r() * r() * (long ? 1.7 : 1.1);
+      if (long) y = far * (L + FOOT + by); else x = (r() < 0.5 ? -1 : 1) * (hw + FOOT + by);
+    }
+    // call 12 of today's session: out by 4.2 cm at the phone's baseline
+    if (index === 0 && i === 11) { x = 1.9; y = -(L + FOOT + 0.042); }
+    // one ball far wide, in the doubles session: the plan widens to hold it
+    if (index === 2 && i === 30) { x = COURT.halfD + 2.1; y = 6.5; }
+    const half = y > 0 ? 'far' : 'near';
+    const j = judge(rallyRect(half === 'far' ? 'near' : 'far', lines), x, y);
+    t += 4 + r() * 38;
+    // a serve, kept but never judged
+    if (i % 5 === 0) events.push({ t: r3(t - 3.1), bounce: r3(t - 3.14), x: r3(r() * 3 - 1.5), y: r3(far * 5.2), half, notCalled: 'serve' });
+    events.push({
+      t: r3(t), bounce: r3(t - 0.04), x: r3(x), y: r3(y), half, out: j.out, margin: r3(j.margin), line: j.line,
+      called: j.out ? (-j.margin <= doubt(y) ? 'too close' : 'out') : 'in',
+    });
+  }
+  if (!total) events.push({ t: r3(t), bounce: r3(t - 0.04), x: 0.4, y: 5.1, half: 'far', notCalled: 'serve' });
+  const started = new Date();
+  started.setHours(hour, minute, 9, 0);
+  started.setDate(started.getDate() - daysAgo);
+  const ended = new Date(started.getTime() + minutes * 60000);
+  return {
+    name: `calls-${ended.toISOString().slice(0, 19).replace(/:/g, '-')}Z.json`,
+    file: { uri: 'file:///calls.json' },
+    data: {
+      app: 'Line Umpire preview', started: started.toISOString(), ended: ended.toISOString(),
+      camera: { position: 'front', fps: 120, width: 1920, height: 1080, fovDegrees: 72 }, lines, calibration: null,
+      events, letGo: [{ t: r3(t + 2), bounce: r3(t + 1.9), why: 'well off the court', x: 9.2, y: 3.1 }],
+    },
+  };
+}
 
 export function previewState() {
   if (typeof window === 'undefined') return null;
@@ -99,6 +184,12 @@ export function previewState() {
     shake: q.get('mount') ? { state: q.get('mount') } : null,
     clips,
     recording: q.get('recording') ? { until: Date.now() + 24000 } : null,
+    // looking back: never the browser's own files
+    sessions: Array.from({ length: +(q.get('sessions') || 0) }, (_, i) => madeSession(i, !!q.get('quiet') && i === +(q.get('session') || 0))),
+    session: +(q.get('session') || 0),
+    show: q.get('show'),
+    call: q.get('call') ? +q.get('call') : null,
+    setUp: !!q.get('setup'),
     note: q.get('note'),
   };
 }

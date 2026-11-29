@@ -37,6 +37,14 @@ App Store: it goes to your iPhone through TestFlight.
   they show how to turn it. A court marked sideways is never drawn over a picture that is the other way round. On
   those steps the screen follows the phone itself, so it reads level on the fence even with the iPhone's Portrait
   Orientation Lock on.
+- **Looking back, on an iPhone Duo that is open.** Calling is set up and run with iPhone Duo closed, on the fence;
+  opened, its first screen is the sessions called so far (the calls kept when calling stops), newest first. For the
+  one chosen: its totals, the court from above with every judged ball where it landed (green in, red out, yellow too
+  close to call), All, Out or Too Close, a way to step through the calls ("Out by 4.2 cm · baseline · call 12 of
+  38"), the list of them, and Share Calls. On its side the sessions are a column on the left; upright, the court
+  comes first and the sessions and the calls sit side by side under it. Set Up and Settings opens the first screen
+  as it is everywhere else. The calls are in their order and carry no time of day: the file times each bounce on
+  the camera's own clock, which nothing in it ties to the time of day.
 - **The picture is never covered.** On the camera steps the picture is shown whole, every corner of the court in
   view, and the words and buttons sit in a panel beside it or under it, whichever leaves the picture larger. Only a
   way back and Test Clip float in its top corners.
@@ -73,11 +81,11 @@ The same logic as the line-calling mock, tested here on simulated play (`npm tes
 
 | Folder | What is in it |
 | --- | --- |
-| `src/core` | The logic, plain JavaScript: the court and the camera (`geometry.js`), the umpire (`umpire.js`), the setup guidance (`guide.js`), what is said about a ball and how (`calls.js`), and for later the score and the chair umpire's words (`score.js`) |
+| `src/core` | The logic, plain JavaScript: the court and the camera (`geometry.js`), the umpire (`umpire.js`), the setup guidance (`guide.js`), what is said about a ball and how (`calls.js`), a session's calls read back for looking over them (`review.js`), and for later the score and the chair umpire's words (`score.js`) |
 | `src` | The app's shell (`App.js`: the screens, the one camera, which way up), what it remembers (`store.js`), keeping the screen on (`awake.js`) |
 | `src/demo` | Try It Here: the made-up rally (`play.js`), its drawn court (`DrawnCourt.js`), and the simulator behind it and behind the tests (`sim.js`: play, what a ball finder would report of it, and where each ball really landed) |
 | `docs` | Plans: calls like a real umpire, with recorded voices (`calls.md`), and keeping the score (`scoring.md`) |
-| `src/screens` | The screens: Home, Speaker, Aim, Mark, Checks, Calling, Clips, and Turn (shown over a camera step while the phone is upright) |
+| `src/screens` | The screens: Home, Speaker, Aim, Mark, Checks, Calling, Clips, Review (looking back: the first screen of an iPhone Duo that is open), and Turn (shown over a camera step while the phone is upright, or the Duo open) |
 | `src/ui` | The look: the controls every screen is made of (`kit.js`), how a screen is laid out at any shape (`layout.js`: a page, or a camera step's picture and panel), what floats over the camera (`camera.js`), the pictures (`icons.js`), picture pixels to screen points (`mapping.js`) |
 | `tools` | `preview.mjs`: every screen at every shape, photographed in a browser. `find-ball.mjs`: the phone's ball finder run over a test clip here, to try its settings before they are sent to the phone (`ball-finder.mjs` is the Swift's twin). `replay.mjs`: a session's calls, or a clip's note played through the umpire again, read out plainly. `call-texts.mjs`: every clip recorded voices would need (it makes nothing) |
 | `modules/line-umpire-camera` | The native side, in Swift: the camera at full frame rate, the ball finder, the line finder, test clips, the voice, the motion sensor. `index.web.js` stands in for it in the browser preview |
@@ -96,7 +104,8 @@ fails if the page logged a warning or an error.
 In the browser the camera is a stand-in (`modules/line-umpire-camera/index.web.js`): a drawn court as a phone 2.6 m up
 the back fence would see it, whose line finder answers with where the crossings really are. The page's address opens
 any screen in any state (`src/preview.web.js` lists what it takes), for example
-`?screen=checks&speaker=JBL+Flip+6&mount=solid` or `?screen=calling&calls=8&last=out`. None of it is in the iPhone's
+`?screen=checks&speaker=JBL+Flip+6&mount=solid` or `?screen=calling&calls=8&last=out`. At the open Duo's shapes the
+first screen is looking back: `?screen=home&sessions=4` gives it made-up sessions. None of it is in the iPhone's
 bundle: there Metro takes `index.js` and `src/preview.js`.
 
 The pictures prove layout, not the phone: which way up the app opens, Apple's speaker button and the camera's own

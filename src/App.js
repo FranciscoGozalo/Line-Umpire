@@ -6,7 +6,10 @@
    The app opens the way the phone is held and turns with it. Home, Speaker and Test Clips work either way up. The
    camera steps need the phone on its side (the court's width only fits a picture that is wider than it is tall), so
    upright they show how to turn it, and a court marked sideways is never drawn over a picture that is the other way
-   round. */
+   round.
+
+   An iPhone Duo that is open is for looking back: its first screen is Review (the sessions called so far), with Home
+   a tap away from it, and the camera steps ask for it to be closed. */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AccessibilityInfo, Image, Linking, Platform, Settings, StyleSheet, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
@@ -31,6 +34,7 @@ import Mark from './screens/Mark';
 import Checks from './screens/Checks';
 import Calling from './screens/Calling';
 import Clips from './screens/Clips';
+import Review from './screens/Review';
 import Turn from './screens/Turn';
 
 const CAMERA_SCREENS = ['aim', 'mark', 'checks', 'calling'];
@@ -265,6 +269,7 @@ function Shell() {
   const [roi, setRoi] = useState(null);
   const [recording, setRecording] = useState((preview && preview.recording) || null);
   const [note, setNote] = useState((preview && preview.note) || null);
+  const [setUp, setSetUp] = useState(!!(preview && preview.setUp));
   const camRef = useRef(null);
   const framesListener = useRef(null);
   // the real camera and court, whatever Try It Here is showing: a clip's note is about these
@@ -304,6 +309,9 @@ function Shell() {
   // A screen whose shorter side is 600 points or more is an iPhone Duo unfolded (an iPhone's is under 450, the Duo's
   // closed 466). Calling is set up and run closed, on the fence; open, the camera steps say so.
   const open = Math.min(shape.w, shape.h) >= 600;
+  // Open, its first screen is for looking back over the sessions (Review). The first screen as it is everywhere else
+  // (Set Up and its settings) is a tap away from there, and is put away again when the Duo is closed.
+  useEffect(() => { if (!open) setSetUp(false); }, [open]);
   const turn = cameraOn && (upright || open);
   const aspect = sw && sw > sh ? sw / sh : 16 / 9;
   const { w, h, inset } = shape;
@@ -451,7 +459,8 @@ function Shell() {
         />
       ) : null}
       <View style={StyleSheet.absoluteFill} pointerEvents={turn ? 'none' : 'auto'} accessibilityElementsHidden={turn} importantForAccessibility={turn ? 'no-hide-descendants' : 'auto'}>
-        {screen === 'home' && <Home {...props} />}
+        {screen === 'home' && open && !setUp && <Review {...props} onSetUp={() => setSetUp(true)} />}
+        {screen === 'home' && !(open && !setUp) && <Home {...props} onBack={open ? () => setSetUp(false) : undefined} />}
         {screen === 'speaker' && <Speaker {...props} />}
         {screen === 'aim' && <Aim {...props} />}
         {screen === 'mark' && <Mark {...props} />}

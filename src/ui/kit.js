@@ -83,8 +83,9 @@ export function Button({ title, onPress, kind = 'secondary', size = 'page', disa
   );
 }
 
-// One choice of a few, on a single line whatever the width.
-export function Segmented({ options, value, onChange, label }) {
+// One choice of a few, on a single line whatever the width: equal shares of the width it is given, or with snug
+// each as wide as its own words (for a row it shares with other things).
+export function Segmented({ options, value, onChange, label, snug }) {
   return (
     <View style={s.seg} accessibilityRole="radiogroup" accessibilityLabel={label}>
       {options.map(([v, text]) => {
@@ -97,7 +98,7 @@ export function Segmented({ options, value, onChange, label }) {
             accessibilityState={{ selected: on, checked: on }}
             onPress={() => onChange(v)}
             hitSlop={{ top: 4, bottom: 4 }}
-            style={[s.segItem, on && s.segOn]}
+            style={[snug ? s.segSnug : s.segItem, on && s.segOn]}
           >
             <Tx numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={[s.segText, on && s.segTextOn]}>{text}</Tx>
           </Pressable>
@@ -138,8 +139,9 @@ export function Rows({ children }) {
 }
 
 /* A row: its name on the left, and on the right a value (coloured by tone), a control, or a chevron when it opens
-   something. With onPress the whole row is the button. */
-export function Row({ title, detail, value, tone, right, onPress, tint, chevron, label, disabled }) {
+   something. With onPress the whole row is the button; selected (true or false) is for a row that is one of a list
+   to choose from, and marks the one chosen. */
+export function Row({ title, detail, value, tone, right, onPress, tint, chevron, label, disabled, selected }) {
   const inside = (
     <>
       <View style={s.rowText}>
@@ -159,10 +161,10 @@ export function Row({ title, detail, value, tone, right, onPress, tint, chevron,
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label || title}
-      accessibilityState={{ disabled: !!disabled }}
+      accessibilityState={selected == null ? { disabled: !!disabled } : { disabled: !!disabled, selected: !!selected }}
       disabled={disabled}
       onPress={onPress}
-      style={({ pressed }) => [s.row, pressed && s.rowPressed]}
+      style={({ pressed }) => [s.row, (pressed || selected) && s.rowPressed]}
     >
       {inside}
     </Pressable>
@@ -224,6 +226,7 @@ const s = StyleSheet.create({
   buttonTextCard: { fontSize: 16 },
   seg: { flexDirection: 'row', height: SIZE.segmented, borderRadius: 10, backgroundColor: C.raised, padding: 2 },
   segItem: { flex: 1, borderRadius: 8, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 },
+  segSnug: { borderRadius: 8, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 14 },
   segOn: { backgroundColor: C.chosen },
   segText: { color: C.dim, fontSize: 15, fontWeight: '500' },
   segTextOn: { color: C.ink, fontWeight: '600' },

@@ -61,6 +61,16 @@ export const STATES = [
   ['note', 'screen=speaker&note=Test+clip+saved.+Find+it+under+Test+Clips+on+the+first+screen.'],
   // an upright window whose camera picture is on its side all the same (should iOS not turn the screen)
   ['aim-picture-sideways', 'screen=aim&roll=1.5&picture=landscape', 'upright'],
+  // looking back, the first screen of an iPhone Duo that is open (there, 'home' above is this with nothing kept yet)
+  ['review', 'screen=home&sessions=4&call=12', 'open'],
+  ['review-out', 'screen=home&sessions=4&show=out', 'open'],
+  ['review-close', 'screen=home&sessions=4&session=1&show=close&call=30', 'open'],
+  ['review-doubles', 'screen=home&sessions=4&session=2&call=31', 'open'],
+  ['review-long', 'screen=home&sessions=4&session=3&call=127', 'open'],
+  ['review-many', 'screen=home&sessions=9', 'open'],
+  ['review-nothing-judged', 'screen=home&sessions=4&session=1&quiet=1', 'open'],
+  ['review-none', 'screen=home&sessions=0', 'open'],
+  ['review-set-up', 'screen=home&sessions=4&setup=1&cal=1', 'open'],
 ];
 
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.png': 'image/png', '.ico': 'image/x-icon', '.css': 'text/css' };
@@ -104,6 +114,7 @@ async function main() {
     const shots = [];
     for (const [id, query, when] of STATES) {
       if (when === 'upright' && !upright) continue;
+      if (when === 'open' && Math.min(shape.w, shape.h) < 600) continue;
       if (only && !shape.id.includes(only) && !id.includes(only)) continue;
       const page = await context.newPage();
       page.on('console', (m) => { if (['warning', 'error'].includes(m.type())) problems.push(`${shape.id} ${id}: ${m.text()}`); });
@@ -119,6 +130,7 @@ async function main() {
       shots.push({ id, file });
     }
     await context.close();
+    if (!shots.length) continue;
     const cells = shots.map((s) => `<figure><img src="${s.file}" width="${shape.w}" height="${shape.h}"><figcaption>${s.id}</figcaption></figure>`).join('\n');
     const html = `<!doctype html><meta charset="utf-8"><title>${shape.name}</title>
 <style>body{background:#2a2a2e;color:#eee;font:14px system-ui;margin:24px}h1{font-size:20px}main{display:flex;flex-wrap:wrap;gap:24px}figure{margin:0}img{display:block;border-radius:6px;box-shadow:0 0 0 1px #555}figcaption{margin-top:6px;color:#bbb}</style>

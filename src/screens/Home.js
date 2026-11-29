@@ -1,4 +1,6 @@
-/* The first screen: what the app does, the few choices it needs before setting up, and the way in. */
+/* The first screen: what the app does, the few choices it needs before setting up, and the way in. On an iPhone Duo
+   that is open, the first screen is for looking back (Review.js) and this page is opened from there: onBack is the
+   way back to it. */
 import React from 'react';
 import { Disclosure } from '../ui/icons';
 import { StyleSheet, View } from 'react-native';
@@ -11,11 +13,12 @@ const CAMERAS = {
   backWide: 'Sees the whole court from close to the baseline, with less detail.',
 };
 
-export default function Home({ go, settings, setSettings, cal, version }) {
+export default function Home({ go, settings, setSettings, cal, version, onBack }) {
   const set = (k) => (v) => setSettings({ ...settings, [k]: v });
   return (
     <Page
       title="Line Umpire"
+      onBack={onBack}
       lede="Put the phone on the back fence, behind the middle of the baseline, and it calls the lines out loud through your speaker. Rally balls only: serves are not called yet."
       primary={<Button title="Set Up" kind="primary" onPress={() => go('speaker')} />}
       secondary={cal && cal.ok ? <Button title="Back to Checks" onPress={() => go('checks')} /> : null}
