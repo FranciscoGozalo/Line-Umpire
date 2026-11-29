@@ -113,7 +113,8 @@ export class BallFinder {
         }
       }
     }
-    blobs.sort((a, b) => b.d - a.d);
+    // biggest first; equal ones in a set order (down the picture, then across), so the Swift and this keep the same
+    blobs.sort((a, b) => b.d - a.d || a.v - b.v || a.u - b.u);
     return blobs.slice(0, this.keep);
   }
 }
