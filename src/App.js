@@ -42,8 +42,6 @@ const CAMERA_SCREENS = ['aim', 'mark', 'checks', 'calling'];
 const BACK_FROM = { aim: 'speaker', mark: 'aim', checks: 'mark', calling: 'home' };
 export const VERSION = '0.2.0';
 
-const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-
 // The way the app itself last turned the screen: 'side' or 'up' (null until it has).
 let turnedByApp = null;
 
@@ -62,36 +60,13 @@ function heldNow() {
   return null;
 }
 
-/* Open the way the phone is held. The build starts on its side whatever happens (its settings allow nothing else
-   until the next build), so: read which way up the phone really is, hold the screen to that for a moment, then let
-   it turn freely. Nothing is drawn until the first of those has been asked for, so the app never shows sideways first. */
+/* Opening. The build opens the way the phone is held by itself (since 0.2.0 its own settings allow every way up), so
+   nothing is asked of iOS as the app opens. The first build could only start on its side, and had to be turned as it
+   opened: the screen was held one way for a moment and then freed. On an open iPhone Duo that freeing swung the
+   screen round and back about 0.7 seconds after opening (Francisco's recording, 29 November 2026), and the build no
+   longer needs any of it. */
 function useOpensAsHeld() {
-  const [ready, setReady] = useState(Platform.OS === 'web');
-  useEffect(() => {
-    if (Platform.OS === 'web') return undefined;
-    let live = true;
-    const Lock = ScreenOrientation.OrientationLock;
-    (async () => {
-      let g = null;
-      for (let i = 0; i < 12 && live; i++) {
-        try { g = motion(); } catch (e) { g = null; }
-        if (g && g.gx != null) break;
-        await wait(50);
-      }
-      const known = g && g.gx != null;
-      const len = known ? Math.hypot(g.gx, g.gy, g.gz) : 0;
-      // on its side only when gravity clearly runs along the phone's width; flat on a table counts as upright
-      const sideways = known && Math.abs(g.gx) > Math.abs(g.gy) && Math.abs(g.gx) > 0.35 * len;
-      try { await ScreenOrientation.lockAsync(sideways ? Lock.LANDSCAPE : Lock.PORTRAIT_UP); } catch (e) { /* stays as it is */ }
-      turnedByApp = sideways ? 'side' : 'up';
-      if (live) setReady(true);
-      await wait(700);
-      // DEFAULT: every way up but upside down
-      try { await ScreenOrientation.lockAsync(Lock.DEFAULT); } catch (e) { /* stays as it is */ }
-    })();
-    return () => { live = false; };
-  }, []);
-  return ready;
+  return true;
 }
 
 /* On the camera steps (and in Try It Here) the screen follows the phone itself, not the iPhone's rotation lock: once
@@ -286,7 +261,9 @@ function Shell() {
 
   const cameraOn = CAMERA_SCREENS.includes(screen);
   useEffect(() => { if (!cameraOn) setStatus(null); }, [cameraOn]);
-  useFollowsPhone(ready, cameraOn || demo);
+  // not on an open iPhone Duo: there the camera steps only ask for it to be closed, and holding the screen one way
+  // and freeing it is what made it swing round
+  useFollowsPhone(ready, (cameraOn || demo) && Math.min(shape.w, shape.h) < 600);
   useEffect(() => { stayAwake(cameraOn || demo); }, [cameraOn, demo]);
   useDemoPlay(demo && ready, settings.lines, framesListener);
 
