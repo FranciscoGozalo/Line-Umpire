@@ -142,10 +142,24 @@ team's App Store Connect key in the session's environment (`EXPO_ASC_KEY_ID`, `E
     (Actions > Ball finder);
   - the finder's settings and a clip's weight set from JavaScript (`src/tuning.js`), so tuning arrives in updates;
   - a player for recorded calls, and the iPhone voice's rate, pitch and volume (`docs/calls.md`);
+  - the Bluetooth speaker kept awake while calling, by a sound too quiet and too low to hear (20 Hz, a five-hundredth
+    of full level; `SPEAKER_AWAKE` in `src/tuning.js`): a speaker left in silence goes to sleep and then swallows
+    the start of the next sound, which for "Out" is most of the word. Whether his speaker needs it, and whether this
+    level is enough for it, only the court can say; the level and the pitch can be changed in an update;
+  - a test clip that can't be written ends at once, and numbers arriving from JavaScript are checked before use;
   - the app opening upright by its own settings (no sideways flash), and the icon: the umpire's chair, in The
     Tennis Broker's and Court Booker's style (`assets/icon.svg`).
   JavaScript asks what a build can do before using it (`FEATURES` in `modules/line-umpire-camera/index.js`), so
   the same code serves both builds.
+- **Its Swift was reviewed** before the build is spent (29 November 2026), and what the review found is put right
+  on this branch. Two things it could not settle here, for the first session with the build:
+  - *The ball finder's worst case.* Growing a spot through all the yellow joined to it costs time where a moved
+    pixel touches a large still area that passes for yellow (sand, dry grass, a pale wall, or everything under
+    flickering floodlights): past about 150,000 pixels a frame it would take over 4 ms and frames would be dropped
+    at 240 a second. Nothing breaks; the status's `procMs` and `measuredFps` show it, and `grow: 0` or a tighter
+    search area, sent in an update (`FINDER` in `src/tuning.js`), is the way out.
+  - *Sound after speech.* Whether the iPhone voice lets go of the sound when it finishes, which would clip a
+    recorded call that starts just after it. To listen for once recorded calls are in.
 - **To make it** (Expo's free plan had no iPhone builds left until 1 December 2026; each build is one of the
   month's fifteen, shared with The Tennis Broker):
   1. Actions > iPhone simulator on `next-build` passes, and Actions > Ball finder.
