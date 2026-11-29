@@ -205,6 +205,13 @@ team's App Store Connect key in the session's environment (`EXPO_ASC_KEY_ID`, `E
     called so far, the court from above with every judged ball, stepping through the calls, and Set Up and Settings
     a tap away. Its layout was checked at the Duo's shapes in the browser preview only (no simulator is an open
     Duo); on the simulator it was opened by name on an iPhone, to see that it runs on iOS.
+- **The second update to 0.2.0 (1), 29 November 2026** (`f390acf7-b95e-404a-9b96-a331be0a0aca`): the opening.
+  Francisco's recording of an open iPhone Duo showed the app open right and, about 0.7 seconds later, the screen
+  swing round and back. That is when the opening code freed the screen after holding it one way, a step written for
+  the first build, which could only start on its side. Build 0.2.0 opens the way the phone is held by itself, so
+  nothing is asked of iOS at opening any more, and the camera steps' screen-following isn't run on an open Duo. Not
+  reproduced here (no simulator is a Duo): the timing and the library's own code (`enforceDesiredDeviceOrientation`
+  sets the device's orientation by hand after each lock) are what point to it.
 - **To make the next one** (each build is one of the team account's fifteen a month on Expo's free plan, shared
   with The Tennis Broker):
   1. Actions > iPhone simulator on `next-build` passes, and Actions > Ball finder.
