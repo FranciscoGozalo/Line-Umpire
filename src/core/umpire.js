@@ -41,7 +41,17 @@ export class LiveUmpire {
     const b = calProject(cal, [6.4, 0, 0.99]);
     this.net = a && b ? { a, b } : null;
     this.side = 'near';
+    // turns in the ball's flight that were looked at and not taken for a bounce, with why: kept for the session's
+    // notes, to tell a ball finder that needs tuning from an umpire that does
+    this.letGo = [];
     this.reset();
+  }
+
+  let(t, tb, why, more) {
+    const r3 = (v) => Math.round(v * 1000) / 1000;
+    this.letGo.push({ t: r3(t), bounce: r3(tb), why, ...more });
+    if (this.letGo.length > 300) this.letGo.shift();
+    return null;
   }
 
   reset() {
@@ -221,9 +231,10 @@ export class LiveUmpire {
     const { U, V, kinkV } = best.r;
     const g = toCourt(this.cal, U, V, BALL_R);
     if (!g) return null;
-    if (Math.abs(g[0]) > COURT.halfD + 2.5 || Math.abs(g[1]) > COURT.halfL + 2.5) return null;
+    const at = { x: Math.round(g[0] * 100) / 100, y: Math.round(g[1] * 100) / 100 };
+    if (Math.abs(g[0]) > COURT.halfD + 2.5 || Math.abs(g[1]) > COURT.halfL + 2.5) return this.let(t, best.tb, 'well off the court', at);
     const rise = this.risePx(g);
-    if (!(kinkV < -this.p.kinkFrac * rise * 6)) return null;
+    if (!(kinkV < -this.p.kinkFrac * rise * 6)) return this.let(t, best.tb, 'too gentle a turn for a bounce', at);
     // Near the phone the ball's size gives its distance: on the ground it should look as big as the ground there
     // says. A ball hit by a racket a metre up looks much bigger than a ball on the court behind it.
     const dExp = (2 * this.cal.K.f * BALL_R) / Math.max(this.depth([g[0], g[1], BALL_R]), 0.1);
@@ -231,7 +242,9 @@ export class LiveUmpire {
     const dMeas = median(near);
     if (dExp >= 5 && dMeas) {
       const ratio = dMeas / dExp;
-      if (ratio > 1 + this.p.sizeTolerance || ratio < 1 - this.p.sizeTolerance) return null;
+      if (ratio > 1 + this.p.sizeTolerance || ratio < 1 - this.p.sizeTolerance) {
+        return this.let(t, best.tb, ratio > 1 ? 'the ball looked too big to be on the ground there' : 'the ball looked too small to be on the ground there', { ...at, size: Math.round(ratio * 100) / 100 });
+      }
     }
     const half = g[1] > 0 ? 'far' : 'near';
     const ev = { t, tb: best.tb, x: g[0], y: g[1], half, U, V };

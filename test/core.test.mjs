@@ -82,3 +82,12 @@ test('screen and picture points map both ways, mirrored or not', () => {
   }
   assert.ok(makeMapping(844, 390, 1920, 1080, true).toView(0, 0).x > 400);
 });
+
+test('what the umpire looks at and lets go is kept, with why', () => {
+  const r = runLive({ ...FRONT, refine: true, refinePx: 0.3 }, 20, 77);
+  assert.ok(Array.isArray(r.letGo));
+  for (const l of r.letGo) {
+    assert.match(l.why, /off the court|too gentle|too big|too small/);
+    assert.ok(Number.isFinite(l.bounce) && Number.isFinite(l.x) && Number.isFinite(l.y));
+  }
+});

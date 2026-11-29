@@ -80,6 +80,8 @@ export default function Calling({ go, cal, setCal, status, settings, setDetectin
       calibration: c ? { H: c.H, K: c.K, height: c.height, offMiddle: c.x, fenceBehindBaseline: c.back, refined: c.refined, crossingsFound: c.found } : null,
       // every bounce the umpire judged or let go: where (metres from the court's middle), by how much, and what was said
       events: n.events,
+      // turns in the ball's flight it looked at and did not take for a bounce, with why
+      letGo: (n.letGo || []).concat(ump.current ? ump.current.letGo : []).slice(-300),
     });
   }, []);
 
@@ -92,6 +94,8 @@ export default function Calling({ go, cal, setCal, status, settings, setDetectin
       }
       return undefined;
     }
+    // a new umpire for a court found again: what the last one let go is kept for the notes
+    if (ump.current) notes.current.letGo = (notes.current.letGo || []).concat(ump.current.letGo);
     ump.current = new LiveUmpire(cal, status.fps || 120, { lines: settings.lines });
     ref.current = motion();
     // the part of the picture searched, only if the court gives one (anything else and the whole picture is searched)
