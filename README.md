@@ -405,6 +405,11 @@ team's App Store Connect key in the session's environment (`EXPO_ASC_KEY_ID`, `E
   and `694aab7e-3f18-4ee2-8ae5-f281df7ecae5`, from `release` at `99a1b0a`): on the court from above, the word Phone
   goes to whichever side of the phone's mark has less in its way, so a ball just behind the near baseline, its ring
   and its arrow are never run into it.
+- **The third update to 0.3.0 (2), and the ninth to 0.2.0 (1), 30 November 2026** (`a34db816-2883-4d59-99b9-d8adca9efba4`
+  and `07822fe1-de04-4f39-bd20-eb70f07c0a83`, from `release` at `b93882e`): the calls in a calm voice. Francisco: "Why
+  does it seem like the voice is screaming out? … Umpires are usually very calm, cool, collected." The first "Out"
+  takes had been made "sharp, loud, urgent" (about 330 Hz); made again calm, at the chair's pitch and loudness, with
+  a serve's "Fault" ready for serve calls (`docs/calls.md`, "The calm recordings").
 - **To make the next one** (each build is one of the team account's fifteen a month on Expo's free plan, shared
   with The Tennis Broker):
   1. Actions > iPhone simulator on `next-build` passes, and Actions > Ball finder.
