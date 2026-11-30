@@ -7,7 +7,7 @@ import { readdirSync, readFileSync, statSync, existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
 const root = resolve(new URL('..', import.meta.url).pathname);
-const PACKAGES = ['expo-screen-orientation', 'expo-keep-awake', 'expo-file-system', 'expo-sharing', 'expo-status-bar', 'expo-asset'];
+const PACKAGES = ['expo-screen-orientation', 'expo-keep-awake', 'expo-file-system', 'expo-sharing', 'expo-status-bar', 'expo-asset', 'expo-haptics'];
 // expo-asset comes with expo, and is installed inside it
 const where = (pkg) => [join(root, 'node_modules', pkg), join(root, 'node_modules', 'expo', 'node_modules', pkg)].find((p) => existsSync(join(p, 'build')));
 

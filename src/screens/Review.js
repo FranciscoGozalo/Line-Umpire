@@ -10,19 +10,25 @@
    Everywhere else it is opened from the first screen (Sessions) and is two pages: the sessions, newest first, then
    the one chosen, its court and its calls (on its side, the court on the left and the calls on the right).
 
+   A session is deleted from its row (swiped left, as in Mail, or VoiceOver's Delete) or from its own page (the trash
+   beside Share), always asked first (ui/ask.js); its row then closes up, and the open Duo goes on to the next one
+   (src/core/deleting.js says what goes and what is shown next; src/sessions.js deletes it, as Test Clips does).
+
    What a session's file says is read by src/core/review.js; nothing here is worked out twice. */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AccessibilityInfo, PanResponder, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import * as Sharing from 'expo-sharing';
-import { File } from 'expo-file-system';
-import { clipsDirectory } from '../clips';
+import { clipsDuring, deleteQuestion, shownAfter } from '../core/deleting';
 import {
   PLAN_SHAPE, callDetail, callSpoken, callWords, lookBack, nearestShown, placeOf, planFor, sessionWords, shownAt, shownCalls, stepFrom,
 } from '../core/review';
-import { Chevron, Disclosure, ShareIcon } from '../ui/icons';
+import { callsFiles, clipNames, deleteSession, readSession } from '../sessions';
+import { useAsk } from '../ui/ask';
+import { Chevron, Disclosure, ShareIcon, TrashIcon } from '../ui/icons';
 import { C, Card, RoundButton, Row, Rows, Segmented, SIZE, T, Tx, useReduceMotion } from '../ui/kit';
 import { BackButton, Page, Strip, useShape } from '../ui/layout';
 import { COLOUR, CourtPlan, MAP_PAD } from '../ui/plan';
+import { SwipeRow } from '../ui/swipeRow';
 import CallView from './CallView';
 
 // the sessions' column: as wide as a page's left column at its narrowest (ui/layout.js)
@@ -41,30 +47,20 @@ const SHOWS = [['all', 'All'], ['out', 'Out'], ['close', 'Too Close']];
 // what the list says when it has nothing to list
 const NOTHING = { all: 'No calls were judged in this session.', out: 'No balls were called out.', close: 'No balls were too close to call.' };
 const NONE = [];
+// VoiceOver's action on a session's row
+const DELETE = [{ name: 'delete', label: 'Delete' }];
 const hidden = { accessibilityElementsHidden: true, importantForAccessibility: 'no-hide-descendants' };
 
-// The calls files in the clips folder (calls-….json, named by when calling stopped), newest first.
-function callsFiles() {
-  const dir = clipsDirectory();
-  if (!dir.exists) return [];
-  return dir.list()
-    .filter((f) => f instanceof File && /^calls-.*\.json$/.test(f.name))
-    .sort((a, b) => (a.name < b.name ? 1 : -1));
-}
-
-// A session from its file; a file that can't be read is left out (it is still under Test Clips).
-function readSession(file) {
-  try {
-    return { name: file.name, file, ...lookBack(JSON.parse(file.textSync()), file.name) };
-  } catch (e) {
-    return null;
-  }
-}
-
 /* The sessions kept on this iPhone: null until the first has been read, then the list as it fills. The files are
-   read a few at a time, so a long history never holds the screen up. `made` is the preview's made-up sessions. */
+   read a few at a time, so a long history never holds the screen up. `made` is the preview's made-up sessions.
+   drop(name) takes a deleted one out of the list, and the reading still going on never brings it back. */
 function useSessions(made) {
   const [sessions, setSessions] = useState(() => (made ? made.map((it) => ({ name: it.name, file: it.file, ...lookBack(it.data, it.name) })) : null));
+  const dropped = useRef(new Set());
+  const drop = useCallback((name) => {
+    dropped.current.add(name);
+    setSessions((list) => (list ? list.filter((it) => it.name !== name) : list));
+  }, []);
   useEffect(() => {
     if (made) return undefined;
     let live = true;
@@ -82,13 +78,13 @@ function useSessions(made) {
         if (Date.now() >= until) break;
       }
       if (!live) return;
-      if (read.length || i >= files.length) setSessions(read.slice());
+      if (read.length || i >= files.length) setSessions(read.filter((it) => !dropped.current.has(it.name)));
       if (i < files.length) timer = setTimeout(more, 0);
     };
     more();
     return () => { live = false; if (timer) clearTimeout(timer); };
   }, [made]);
-  return sessions;
+  return [sessions, drop];
 }
 
 const STEPS = [{ name: 'increment' }, { name: 'decrement' }];
@@ -227,7 +223,7 @@ export default function Review({ setNote, initial, onSetUp, onBack }) {
   // size no longer fits: the calls go in one column, and a session's counts go under its name.
   const larger = useWindowDimensions().fontScale > 1.15 || !!(initial && initial.largerText);
   const made = (initial && initial.sessions) || null;
-  const sessions = useSessions(made);
+  const [sessions, drop] = useSessions(made);
   const [name, setName] = useState(() => { const first = made && made[(initial && initial.session) || 0]; return first ? first.name : null; });
   const [show, setShow] = useState(initial && NOTHING[initial.show] ? initial.show : 'all');
   // the call asked for, by its number in the session; the one stood on is the nearest of those shown
@@ -238,8 +234,18 @@ export default function Review({ setNote, initial, onSetUp, onBack }) {
   const [opened, setOpened] = useState(!!(initial && initial.opened));
   // an iPhone Duo that is open shows both at once
   const both = Math.min(shape.w, shape.h) >= 600;
+  // the row swiped open, { name, full } (full: swiped all the way, its question being asked), or null. The preview
+  // opens with one (&swiped=1; with &ask=1, swiped all the way)
+  const [swiped, setSwiped] = useState(() => {
+    const it = made && initial.swiped != null ? made[initial.swiped] : null;
+    return it ? { name: it.name, full: !!initial.ask } : null;
+  });
+  // the sessions deleted whose rows are still closing up: no longer shown or chosen
+  const [going, setGoing] = useState(NONE);
+  const [ask, asking] = useAsk();
 
-  const session = sessions && sessions.length ? sessions.find((it) => it.name === name) || sessions[0] : null;
+  const live = useMemo(() => (sessions || NONE).filter((it) => !going.includes(it.name)), [sessions, going]);
+  const session = live.length ? live.find((it) => it.name === name) || live[0] : null;
   const calls = session ? session.calls : NONE;
   const shown = useMemo(() => shownCalls(calls, show), [calls, show]);
   const plan = useMemo(() => planFor(calls), [calls]);
@@ -261,6 +267,48 @@ export default function Review({ setNote, initial, onSetUp, onBack }) {
   }
   const pick = (it) => { setName(it.name); setAt(null); setOpened(true); };
 
+  /* Deleting a session, from its row or its own page: asked first, with what goes and what stays (the test clips
+     recorded during it). Deleted, it is no longer chosen: the open Duo goes on to the next one (or the empty state)
+     and a session's own page goes back to the list, where its row closes up. If it couldn't be deleted, it stays,
+     and the note says so. */
+  const current = useRef(null);
+  current.current = { live, session };
+  const remove = (it) => {
+    setSwiped(null);
+    try {
+      if (!made) deleteSession(it);
+    } catch (e) {
+      setNote('The session could not be deleted. It is still on this iPhone.');
+      return;
+    }
+    const { live: was, session: shown } = current.current;
+    const names = was.map((x) => x.name);
+    setName(shownAfter(names, shown ? shown.name : null, it.name));
+    if (shown && shown.name === it.name) { setAt(null); setViewing(false); setOpened(false); }
+    // the last one on the open Duo: the empty state takes the sessions' place at once, so there is no row to close up
+    if (both && names.length <= 1) drop(it.name);
+    else setGoing((g) => g.concat(it.name));
+    AccessibilityInfo.announceForAccessibility('Session deleted.');
+  };
+  const askDelete = (it) => {
+    const clips = clipsDuring(it, made ? initial.clipNames || NONE : clipNames()).length;
+    ask({ ...deleteQuestion({ calls: it.totals.calls, clips }), onConfirm: () => remove(it), onCancel: () => setSwiped(null) });
+  };
+  const closedUp = useCallback((n) => { drop(n); setGoing((g) => g.filter((x) => x !== n)); }, [drop]);
+  // a row swiped: one open at a time, and a long swipe asks to delete
+  const swipe = (it, how) => {
+    if (how === 'start') setSwiped((o) => (o && o.name !== it.name ? null : o));
+    else if (how === 'open') setSwiped({ name: it.name, full: false });
+    else if (how === 'closed') setSwiped((o) => (o && o.name === it.name ? null : o));
+    else if (how === 'delete') { setSwiped({ name: it.name, full: true }); askDelete(it); }
+  };
+  // the browser preview: the question already asked as the screen opens (&ask=1), of the row swiped or the session
+  useEffect(() => {
+    if (!(made && initial.ask)) return;
+    const it = (swiped && live.find((x) => x.name === swiped.name)) || session;
+    if (it) askDelete(it);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
   const { pad, sideways } = shape;
   const now = Date.now();
   const words = session ? sessionWords(session, now) : null;
@@ -268,6 +316,11 @@ export default function Review({ setNote, initial, onSetUp, onBack }) {
   const shareButton = session ? (
     <RoundButton label={`Share the calls of ${words.title}`} onPress={share}>
       <ShareIcon />
+    </RoundButton>
+  ) : null;
+  const deleteButton = session ? (
+    <RoundButton label="Delete Session" onPress={() => askDelete(session)}>
+      <TrashIcon />
     </RoundButton>
   ) : null;
   const filter = <Segmented snug={both} label="Calls Shown" value={show} onChange={setShow} options={SHOWS} />;
@@ -281,20 +334,35 @@ export default function Review({ setNote, initial, onSetUp, onBack }) {
       <Stepper shown={shown} total={calls.length} call={call} width={mapW} onChoose={choose} onStep={step} />
     </Card>
   ) : null);
+  // each session's row, swiped left to delete; touched while a row is open, it closes that row rather than opening
   const sessionRows = (wide) => (sessions || []).map((it) => {
     const w = sessionWords(it, now);
     const side = wide && !larger;
+    const open = !!swiped && swiped.name === it.name;
+    const leaving = going.includes(it.name);
     return (
-      <Row
+      <SwipeRow
         key={it.name}
-        title={w.day}
-        detail={side ? w.detail : `${w.detail} · ${w.counts}`}
-        right={side ? <Tx style={[T.foot, T.num]} numberOfLines={1}>{w.counts}</Tx> : null}
-        label={`${w.title}, ${w.lines}, ${w.counts.replace(' · ', ', ')}`}
-        selected={both ? it === session : undefined}
-        chevron={both ? null : <Disclosure />}
-        onPress={() => pick(it)}
-      />
+        open={open}
+        full={open && swiped.full}
+        gone={leaving}
+        reduce={reduce}
+        onSwipe={(how) => swipe(it, how)}
+        onDelete={() => askDelete(it)}
+        onGone={() => closedUp(it.name)}
+      >
+        <Row
+          title={w.day}
+          detail={side ? w.detail : `${w.detail} · ${w.counts}`}
+          right={side ? <Tx style={[T.foot, T.num]} numberOfLines={1}>{w.counts}</Tx> : null}
+          label={`${w.title}, ${w.lines}, ${w.counts.replace(' · ', ', ')}`}
+          selected={both ? it === session : undefined}
+          chevron={both ? null : <Disclosure />}
+          onPress={() => (leaving ? null : swiped ? setSwiped(null) : pick(it))}
+          actions={DELETE}
+          onAction={(a) => { if (a === 'delete') askDelete(it); }}
+        />
+      </SwipeRow>
     );
   });
 
@@ -302,18 +370,21 @@ export default function Review({ setNote, initial, onSetUp, onBack }) {
     // the sessions, newest first; one touched opens its own page
     if (!opened || !session) {
       return (
-        <Page title="Sessions" onBack={onBack} lede="Every call of each session, newest first.">
-          {sessions && sessions.length ? (
-            <Card>
-              <Rows>{sessionRows(shape.innerW >= 340)}</Rows>
-            </Card>
-          ) : sessions ? (
-            <Card style={s.empty}>
-              <Tx style={T.head}>No Sessions Yet</Tx>
-              <Tx style={[T.sub, s.centre]}>When calling stops, its calls are kept and appear here.</Tx>
-            </Card>
-          ) : null}
-        </Page>
+        <View style={s.fill}>
+          <Page title="Sessions" onBack={onBack} lede="Every call of each session, newest first.">
+            {sessions && sessions.length ? (
+              <Card>
+                <Rows>{sessionRows(shape.innerW >= 340)}</Rows>
+              </Card>
+            ) : sessions ? (
+              <Card style={s.empty}>
+                <Tx style={T.head}>No Sessions Yet</Tx>
+                <Tx style={[T.sub, s.centre]}>When calling stops, its calls are kept and appear here.</Tx>
+              </Card>
+            ) : null}
+          </Page>
+          {asking}
+        </View>
       );
     }
 
@@ -323,16 +394,21 @@ export default function Review({ setNote, initial, onSetUp, onBack }) {
     const columnW = sideways ? Math.round(Math.min(shape.innerW * 0.55, shape.innerW - GAP - LIST_LEAST)) : shape.innerW;
     const cardW = Math.max(160, columnW);
     const mapW = cardW - 2 * MAP_PAD;
-    const above = sideways ? 44 + 8 + 20 + 12 : 44 + 8 + 34 + 22 + 12 + 36 + 12;
+    // on its side the title is in the bar where the column has room for it beside the way back and Delete; where it
+    // hasn't (iPhone Duo closed), it is a line of its own under the bar, as upright, in the height that column has
+    const titled = sideways && columnW >= 330;
+    const above = titled ? 44 + 8 + 20 + 12 : sideways ? 44 + 12 + 28 + 4 + 20 + 12 : 44 + 8 + 34 + 22 + 12 + 36 + 12;
     const mapH = Math.round(Math.min(mapW * PLAN_SHAPE, Math.max(100, shape.innerH - above - STEPPER - (sideways ? 0 : 4 * ROW))));
     const cardH = mapH + 2 * MAP_PAD;
-    // upright, the way back and Share share a bar over the large title; on its side the title is in the bar, and
-    // Share sits over the calls, beside the choice of which are shown
+    // upright, the way back, Share and Delete share a bar over the large title (in the strip, where the screen has
+    // one, Share and Delete are discs there). On its side Delete ends the bar, and Share sits over the calls, beside
+    // the choice of which are shown, which has no room for another button beside it
     const bar = (
       <View style={s.pageBar}>
         <BackButton onPress={() => setOpened(false)} label="Sessions" />
-        {sideways ? <Tx style={[columnW >= 330 ? T.title : T.head, s.barTitle]} accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{words.title}</Tx> : <View style={s.fill} />}
+        {titled ? <Tx style={[T.title, s.barTitle]} accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{words.title}</Tx> : <View style={s.fill} />}
         {inStrip || sideways ? null : shareButton}
+        {inStrip ? null : deleteButton}
       </View>
     );
     const list = <CallList key={`${session.name} ${show}`} shown={shown} call={call} columns={1} show={show} onOpen={look} reduce={reduce} />;
@@ -340,7 +416,10 @@ export default function Review({ setNote, initial, onSetUp, onBack }) {
       <View style={[s.page, s.across, frame]}>
         <View style={[s.over, { width: columnW }]}>
           {bar}
-          <Tx style={[T.foot, T.num]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{words.summary}</Tx>
+          <View style={s.titled}>
+            {titled ? null : <Tx style={T.title} accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{words.title}</Tx>}
+            <Tx style={[T.foot, T.num]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{words.summary}</Tx>
+          </View>
           {map(cardW, cardH, mapW)}
         </View>
         <View style={s.main}>
@@ -366,8 +445,17 @@ export default function Review({ setNote, initial, onSetUp, onBack }) {
     return (
       <View style={s.fill}>
         {page}
-        {inStrip ? <Strip at={shape.strip} others={[{ title: 'Share', label: `Share the calls of ${words.title}`, icon: ShareIcon, onPress: share }]} /> : null}
+        {inStrip ? (
+          <Strip
+            at={shape.strip}
+            others={[
+              { title: 'Share', label: `Share the calls of ${words.title}`, icon: ShareIcon, onPress: share },
+              { title: 'Delete', label: 'Delete Session', icon: TrashIcon, onPress: () => askDelete(session), danger: true },
+            ]}
+          />
+        ) : null}
         {over}
+        {asking}
       </View>
     );
   }
@@ -415,6 +503,7 @@ export default function Review({ setNote, initial, onSetUp, onBack }) {
       </View>
       {filter}
       {shareButton}
+      {deleteButton}
     </View>
   ) : null;
 
@@ -449,6 +538,7 @@ export default function Review({ setNote, initial, onSetUp, onBack }) {
           {session ? <View style={s.main}>{head}{map(cardW, cardH, mapW)}{list}</View> : <View style={s.main}>{none}</View>}
         </View>
         {over}
+        {asking}
       </View>
     );
   }
@@ -469,6 +559,7 @@ export default function Review({ setNote, initial, onSetUp, onBack }) {
         </View>
       </View>
       {over}
+      {asking}
     </View>
   );
 }
@@ -496,6 +587,8 @@ const s = StyleSheet.create({
   headText: { flex: 1, minWidth: 0 },
   // a session's own page, away from the open iPhone Duo
   pageBar: { height: SIZE.control, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  // on its side, a title under the bar and the totals under it, together
+  titled: { gap: 4 },
   barTitle: { flex: 1 },
   empty: { alignItems: 'center', gap: 4, paddingVertical: 32, paddingHorizontal: 16 },
   bar: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: MAP_PAD, paddingBottom: MAP_PAD },

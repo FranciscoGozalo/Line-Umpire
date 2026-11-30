@@ -99,11 +99,20 @@ export const STATES = [
   ['review-larger-text', 'screen=home&sessions=4&call=12&larger=1', 'open'],
   ['review-none', 'screen=home&sessions=0', 'open'],
   ['review-set-up', 'screen=home&sessions=4&setup=1&cal=1', 'open'],
+  // deleting a session there: a row swiped open, and the question asked from the session's trash
+  ['review-swiped', 'screen=home&sessions=4&swiped=2', 'open'],
+  ['review-ask', 'screen=home&sessions=4&call=12&ask=1', 'open'],
   // looking back everywhere else: the sessions, then one session's page (Sessions on the first screen opens it)
   ['sessions', 'screen=review&sessions=4', 'closed'],
   ['sessions-none', 'screen=review&sessions=0', 'closed'],
   ['session', 'screen=review&sessions=4&session=0&call=12', 'closed'],
   ['session-close', 'screen=review&sessions=4&session=1&show=close&call=30', 'closed'],
+  // deleting a session: a row swiped open, a row swiped all the way with its question, and the question from the
+  // session's own page; under Test Clips, the same question of a session's calls
+  ['sessions-swiped', 'screen=review&sessions=4&swiped=1', 'closed'],
+  ['sessions-ask', 'screen=review&sessions=4&swiped=0&ask=1', 'closed'],
+  ['session-ask', 'screen=review&sessions=4&session=0&call=12&ask=1', 'closed'],
+  ['clips-ask', 'screen=clips&clips=4&ask=1'],
   // one call from above, at every shape: out, in, too close to call, and a call from an older file (no way in, no
   // doubt kept), then one opened from Calling while it calls
   ['call-out', 'screen=review&sessions=4&session=0&call=12&view=1'],

@@ -94,7 +94,7 @@ export const CourtPlan = React.memo(function CourtPlan({ width, height, lines, p
   })() : null;
   const way = faint && ring ? wayPoints(call, fit.at) : null;
   // the word Phone keeps clear of the balls, the ring and the chosen ball's way in and on (its arrow's tip most)
-  const labelTop = phoneLabelTop(phone, [
+  const labelTop = phoneLabelTop({ ...phone, baseline: fit.at(0, -COURT.halfL).x }, [
     ...(way ? [...way.into.map((p) => ({ ...p, r: 2 })), { ...way.on[1], r: 6, weight: 2 }] : []),
     ...(ring ? [{ ...ring, r: 9, weight: 3 }] : []),
     ...shown.filter((c) => c.x != null).map((c) => ({ ...fit.at(c.x, c.y), r: 3.2 })),
@@ -139,9 +139,11 @@ export const CourtPlan = React.memo(function CourtPlan({ width, height, lines, p
     >
       {/* the word goes under the drawing, so a ball is never hidden by it (it lies behind the baseline, off the
           court's ground, so nothing else covers it), and to whichever side of the mark has no ball by it */}
-      <View style={[s.phoneAt, { left: Math.max(0, phone.x - LABEL.w / 2), top: labelTop }]} pointerEvents="none">
-        <Tx style={[T.caps, s.phone]} maxFontSizeMultiplier={1}>Phone</Tx>
-      </View>
+      {labelTop == null ? null : (
+        <View style={[s.phoneAt, { left: Math.max(0, phone.x - LABEL.w / 2), top: labelTop }]} pointerEvents="none">
+          <Tx style={[T.caps, s.phone]} maxFontSizeMultiplier={1}>Phone</Tx>
+        </View>
+      )}
       <Svg width={width} height={height} pointerEvents="none" {...hidden}>
         {ground}
         {box ? <Rect {...box} fill={GUIDE} fillOpacity={0.12} stroke={GUIDE} strokeOpacity={0.9} strokeWidth={LINE + 0.5} /> : null}

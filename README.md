@@ -104,6 +104,22 @@ App Store: it goes to your iPhone through TestFlight.
   simulator. Nothing of the flight after the bounce can be placed by one camera, so the way on is drawn along the way
   in. Older files lack both: the doubt is worked out again from the session's court, and the mark is drawn round.
   The format is written out in `src/screens/Calling.js`, where it is kept, for the Apple Watch.
+- **Deleting a session** (Francisco, 30 November 2026: "There's currently no way to delete a session."). In Sessions
+  a session's row swiped left shows a red Delete behind it, and a long swipe deletes it, as Mail does (the iPhone
+  ticks where letting go would); VoiceOver has Delete among the row's actions. Inside a session, on its own page and
+  on the open Duo's right-hand side, the trash beside Share (a red disc in the strip of a closed, upright Duo; on its
+  side, at the end of the bar). Every delete asks first, in iOS's own action sheet: "Delete This Session?", "Its 38
+  calls are deleted from this iPhone; the 2 test clips recorded during it are kept.", a red Delete Session and Cancel.
+  - *What goes* (`src/core/deleting.js`): the session's calls file, which is everything calling kept of it (its calls,
+    what it didn't call or let go, the court it called on, a match's points), and the Apple Watch's copy of its calls
+    where the Watch still shows that session. What stays: its test clips (each with its own note), a match's result
+    (kept with the results, by the match) and the court remembered for the next opening.
+  - *After:* the row closes up (with Reduce Motion it fades, and then the gap closes); the open Duo goes on to the next
+    older session, else the one before, else the empty state; a session's own page goes back to the list. If it can't
+    be deleted it stays, and a note says so.
+  - Test Clips deletes "The calls of a session" the same way, with the same question (`src/sessions.js`), so each
+    screen, which reads the folder as it opens, never shows what the other has deleted; its question for a clip is an
+    action sheet too.
 - **The whole screen for the picture.** On the camera steps the camera's whole frame is shown, every corner of the
   court in view, never cropped and never covered, and it runs to the screen's own edges, under the Dynamic Island or
   the Duo's pill, as Apple's Camera does (Francisco, 29 November 2026, of the picture kept inside the safe areas on
@@ -220,12 +236,12 @@ The same logic as the line-calling mock, tested here on simulated play (`npm tes
 
 | Folder | What is in it |
 | --- | --- |
-| `src/core` | The logic, plain JavaScript: the court and the camera (`geometry.js`), the umpire (`umpire.js`), the setup guidance (`guide.js`), finding the court without marks (`findCourt.js`), what is said about a ball and how (`calls.js`), which recording says it and when (`voice.js`), a session's calls read back for looking over them (`review.js`), a ball's way into its bounce (`path.js`), a call close up from above (`closeup.js`), the score and the chair umpire's words (`score.js`), a match as it is kept (`match.js`), sentences made in The Tennis Broker voice (`phrases.js`), and what the iPhone and the Apple Watch say to each other (`watch.js`) |
-| `src` | The app's shell (`App.js`: the screens, the one camera, which way up, the match being played), what it remembers (`store.js`), secrets kept in the Keychain (`secure.js`), keeping the screen on (`awake.js`), the voice (`voice.js`, with the recordings listed in `voice-files.js`), names made by ElevenLabs (`broker.js`), the clipboard (`paste.js`), the Apple Watch from the iPhone's side (`watch.js`) |
+| `src/core` | The logic, plain JavaScript: the court and the camera (`geometry.js`), the umpire (`umpire.js`), the setup guidance (`guide.js`), finding the court without marks (`findCourt.js`), what is said about a ball and how (`calls.js`), which recording says it and when (`voice.js`), a session's calls read back for looking over them (`review.js`), a ball's way into its bounce (`path.js`), a call close up from above (`closeup.js`), deleting a session: what goes, what stays and which is shown after (`deleting.js`), the score and the chair umpire's words (`score.js`), a match as it is kept (`match.js`), sentences made in The Tennis Broker voice (`phrases.js`), and what the iPhone and the Apple Watch say to each other (`watch.js`) |
+| `src` | The app's shell (`App.js`: the screens, the one camera, which way up, the match being played), what it remembers (`store.js`), secrets kept in the Keychain (`secure.js`), keeping the screen on (`awake.js`), the voice (`voice.js`, with the recordings listed in `voice-files.js`), names made by ElevenLabs (`broker.js`), the clipboard (`paste.js`), the Apple Watch from the iPhone's side (`watch.js`), the sessions kept and deleting one (`sessions.js`) |
 | `src/demo` | Try It Here: the made-up rally (`play.js`), its drawn court (`DrawnCourt.js`), and the simulator behind it and behind the tests (`sim.js`: play, what a ball finder would report of it, and where each ball really landed) |
 | `docs` | Plans: calls like a real umpire, with recorded voices (`calls.md`), keeping the score (`scoring.md`), and the ball network (`ball-net.md`) |
 | `src/screens` | The screens: Home, Speaker, Aim, Mark, Checks, Calling, Clips, Match, Key (the ElevenLabs key), Review (looking back: the first screen of an iPhone Duo that is open, and Sessions everywhere else), CallView (a call from above, over the screen it was opened from), and Turn (shown over a camera step while the phone is upright, or the Duo open) |
-| `src/ui` | The look: the controls every screen is made of (`kit.js`), how a screen is laid out at any shape (`layout.js`: a page, or a camera step's words; `stage.js`: where a camera step's picture and its words go, and `strip.js`: where a page's buttons go in the strip down the side of a closed, upright iPhone Duo, both plain arithmetic with tests), what floats over the camera (`camera.js`), glass (`glass.js`), a match's score and point buttons while calling (`match.js`), the court from above with its balls (`plan.js`), the pictures (`icons.js`, Apple's symbols where the build has them: `symbol.ios.js`), picture pixels to screen points (`mapping.js`) |
+| `src/ui` | The look: the controls every screen is made of (`kit.js`), how a screen is laid out at any shape (`layout.js`: a page, or a camera step's words; `stage.js`: where a camera step's picture and its words go, and `strip.js`: where a page's buttons go in the strip down the side of a closed, upright iPhone Duo, both plain arithmetic with tests), what floats over the camera (`camera.js`), glass (`glass.js`), a match's score and point buttons while calling (`match.js`), the court from above with its balls (`plan.js`), the pictures (`icons.js`, Apple's symbols where the build has them: `symbol.ios.js`), picture pixels to screen points (`mapping.js`), asking first in an action sheet (`ask.js`; iOS's own on iPhone: `ask.ios.js`), a row swiped left to delete (`swipeRow.js`, and where a swipe ends, `swipe.js`, plain arithmetic with tests) |
 | `tools` | `preview.mjs`: every screen at every shape, photographed in a browser. `voice-files.mjs`: writes `src/voice-files.js` from `assets/voice`. `find-ball.mjs`: the phone's ball finder run over a test clip here, to try its settings before they are sent to the phone (`ball-finder.mjs` is the Swift's twin). `replay.mjs`: a session's calls, or a clip's note played through the umpire again, read out plainly. `call-texts.mjs`: every clip recorded voices would need (it makes nothing). `find-court.mjs`: the search that finds the court by itself tried on rendered courts (`court-picture.mjs`) through the line finder's twin (`line-finder.mjs`): how often it finds the court, how often a wrong one, and what an attempt costs. `ball-net/`: the ball network, converted to Core ML and checked |
 | `modules/line-umpire-camera` | The native side, in Swift: the camera at full frame rate, the ball finder, the line finder, test clips, the voice, the motion sensor, and from 0.3.0 the ball network (`BallNet.swift` and its models in `BallNet/`, run only while `BALL_NET` is on). `index.web.js` stands in for it in the browser preview |
 | `modules/watch-link` | The iPhone's side of the Apple Watch app, in Swift: WatchConnectivity (from 0.3.0) |
@@ -410,6 +426,11 @@ team's App Store Connect key in the session's environment (`EXPO_ASC_KEY_ID`, `E
   does it seem like the voice is screaming out? … Umpires are usually very calm, cool, collected." The first "Out"
   takes had been made "sharp, loud, urgent" (about 330 Hz); made again calm, at the chair's pitch and loudness, with
   a serve's "Fault" ready for serve calls (`docs/calls.md`, "The calm recordings").
+- **The fourth update to 0.3.0 (2), and the tenth to 0.2.0 (1), 30 November 2026** (`48454c91-ea81-449f-968d-e488dd29426e`
+  and `5dd48f90-a7de-479c-8375-6496c50c15f5`, from `release` at `ad21ae1`): deleting a session. Francisco: "There's
+  currently no way to delete a session." Swiped left in Sessions (a long swipe deletes, as Mail does), or the trash
+  inside a session, always asked first (Deleting a session, above); and the word Phone left out of a plan too small
+  for it.
 - **To make the next one** (each build is one of the team account's fifteen a month on Expo's free plan, shared
   with The Tennis Broker):
   1. Actions > iPhone simulator on `next-build` passes, and Actions > Ball finder.

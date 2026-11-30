@@ -283,10 +283,12 @@ const PHONE_BACK = 3.1;
 /* Where the word Phone goes, in points from the plan's top: under the phone's mark, or over it where less is in its
    way there. In the way is a ball whose dot (or the ring round the chosen ball, which counts for three) comes within
    `margin` of the word itself (`text` wide, centred on the mark). `points` are { x, y, r, weight } in points. The word
-   is drawn below the balls, so a ball it can't avoid still shows. */
+   is drawn below the balls, so a ball it can't avoid still shows. Where the plan is so small that the word doesn't fit
+   between the plan's edge and the near baseline (`phone.baseline`, in points), null: no word, the mark alone. */
 export const LABEL = { w: 60, text: 48, h: 16, gap: 13, margin: 2 };
 export function phoneLabelTop(phone, points) {
   const mid = Math.max(LABEL.w / 2, phone.x);
+  if (phone.baseline != null && mid + LABEL.text / 2 > phone.baseline - 2) return null;
   const half = LABEL.text / 2;
   const cost = (top) => points.reduce((sum, p) => {
     const r = (p.r || 3) + LABEL.margin;

@@ -145,8 +145,9 @@ export function Rows({ children }) {
 /* A row: its name on the left, and on the right a value (coloured by tone), a control, or a chevron when it opens
    something. With onPress the whole row is the button (tint: green words, a step on; danger: red words, a step
    that ends or removes something); selected (true or false) is for a row that is one of a list to choose from, and
-   marks the one chosen. */
-export function Row({ title, detail, value, tone, right, onPress, tint, danger, chevron, label, disabled, selected }) {
+   marks the one chosen. actions are VoiceOver's actions on the row ([{ name, label }], e.g. Delete for a row that is
+   swiped to delete: ui/swipeRow.js), each done by onAction(name). */
+export function Row({ title, detail, value, tone, right, onPress, tint, danger, chevron, label, disabled, selected, actions, onAction }) {
   const inside = (
     <>
       <View style={s.rowText}>
@@ -167,6 +168,8 @@ export function Row({ title, detail, value, tone, right, onPress, tint, danger, 
       accessibilityRole="button"
       accessibilityLabel={label || title}
       accessibilityState={selected == null ? { disabled: !!disabled } : { disabled: !!disabled, selected: !!selected }}
+      accessibilityActions={actions}
+      onAccessibilityAction={actions && onAction ? (e) => onAction(e.nativeEvent.actionName) : undefined}
       disabled={disabled}
       onPress={onPress}
       style={({ pressed }) => [s.row, (pressed || selected) && s.rowPressed]}
@@ -268,10 +271,11 @@ export function RoundButton({ onPress, label, children, glass, style, disabled }
 }
 
 /* A disc with its name under it: one of a page's buttons where they live in the strip down the side of the screen
-   (layout.js). main is the page's one main step, green and larger; the others are glass (ui/glass.js). The disc and
-   its name are one button. The name is never cut short: it takes a second line where it needs one, and grows only a
-   little with Larger Text, as the strip has no width to give it. */
-export function DiscButton({ title, onPress, main, children, label, hint, disabled, compact }) {
+   (layout.js). main is the page's one main step, green and larger; the others are glass (ui/glass.js), with danger
+   (one that deletes) its name in red under it, as its picture is. The disc and its name are one button. The name is
+   never cut short: it takes a second line where it needs one, and grows only a little with Larger Text, as the strip
+   has no width to give it. */
+export function DiscButton({ title, onPress, main, children, label, hint, disabled, compact, danger }) {
   // compact: where the strip has more ways on than room, a disc of 44, the least a control is anywhere
   const d = main ? SIZE.discMain : compact ? SIZE.control : SIZE.disc;
   const shape = [s.disc, { width: d, height: d, borderRadius: d / 2 }];
@@ -286,7 +290,7 @@ export function DiscButton({ title, onPress, main, children, label, hint, disabl
       style={({ pressed }) => [s.discButton, { opacity: disabled ? 0.45 : pressed && !(liquidGlass && !main) ? 0.7 : 1 }]}
     >
       {main ? <View style={[shape, s.discMain]}>{children}</View> : <Glass style={shape} fallback={s.discGlass} interactive={!disabled}>{children}</Glass>}
-      <Tx style={[s.discName, main && s.discNameMain]} maxFontSizeMultiplier={1.1}>{title}</Tx>
+      <Tx style={[s.discName, main && s.discNameMain, danger && s.discNameDanger]} maxFontSizeMultiplier={1.1}>{title}</Tx>
     </Pressable>
   );
 }
@@ -326,4 +330,5 @@ const s = StyleSheet.create({
   discMain: { backgroundColor: C.go },
   discName: { alignSelf: 'stretch', textAlign: 'center', color: C.dim, fontSize: 11, lineHeight: 14, fontWeight: '600' },
   discNameMain: { color: C.ink, fontSize: 12, lineHeight: 16 },
+  discNameDanger: { color: C.stop },
 });

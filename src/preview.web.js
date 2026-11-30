@@ -16,8 +16,11 @@
    &view=1 (the call chosen is open from above; in Calling, the newest call, and &view=3 call 3)
    &setup=1 (the first screen's own page, as opened from looking back) &larger=1 (the arrangement it takes with
    Larger Text on; the words themselves are not drawn larger in a browser)
+   &swiped=1 (that session's row swiped open, its Delete showing) &ask=1 (the question before deleting, already asked:
+   of the row swiped, which is then swiped all the way, else of the session shown; under Test Clips, of the first
+   session's calls)
    The made-up sessions' calls carry the way in and the doubt, as calling keeps them now, except session 3's, which
-   is an older file without them.
+   is an older file without them. Two made-up test clips were recorded during the first.
    &picture=landscape|portrait (which way the camera's picture is, whatever the window's shape)
    &find=aiming|searching|found|lost|live (Aim: aiming, looking for the court, found it and counting down, can't find
    it; live: it looks for itself, through the stand-in line finder)
@@ -250,12 +253,23 @@ export function previewState() {
   }
   const clips = q.get('clips') != null
     ? Array.from({ length: +q.get('clips') }, (_, i) => (i === 1
-      ? { name: 'calls-2026-11-28T16-41-07Z.json', size: 18400, calls: true, file: { uri: 'file:///calls.json' } }
+      ? {
+        name: 'calls-2026-11-28T16-41-07Z.json', size: 18400, calls: true, file: { uri: 'file:///calls.json' },
+        // what its file would say, for the question before it is deleted
+        session: { started: Date.UTC(2026, 10, 28, 15, 27, 9), ended: Date.UTC(2026, 10, 28, 16, 41, 7), totals: { calls: 52 } },
+      }
       : {
         name: `clip-2026-11-${28 - i}T1${7 - i}-0${4 + i}-11.mov`, size: (212 - i * 37) * 1e6,
         file: { uri: 'file:///clip.mov' }, note: { exists: i !== 2, uri: 'file:///clip.json' },
       }))
     : null;
+
+  // looking back: never the browser's own files
+  const sessions = Array.from({ length: +(q.get('sessions') || 0) }, (_, i) => madeSession(i, !!q.get('quiet') && i === +(q.get('session') || 0)));
+  // two test clips recorded during the first session, 10 and 31 minutes in, named as the camera names them
+  const clipNames = sessions.length
+    ? [10, 31].map((m) => `clip-${new Date(Date.parse(sessions[0].data.started) + m * 60000).toISOString().slice(0, 19).replace(/:/g, '-')}Z.mov`)
+    : [];
 
   return {
     screen,
@@ -276,13 +290,15 @@ export function previewState() {
     shake: q.get('mount') ? { state: q.get('mount') } : null,
     clips,
     recording: q.get('recording') ? { until: Date.now() + 24000 } : null,
-    // looking back: never the browser's own files
-    sessions: Array.from({ length: +(q.get('sessions') || 0) }, (_, i) => madeSession(i, !!q.get('quiet') && i === +(q.get('session') || 0))),
+    sessions,
+    clipNames,
     session: +(q.get('session') || 0),
     opened: q.get('session') != null,
     show: q.get('show'),
     call: q.get('call') ? +q.get('call') : null,
     setUp: !!q.get('setup'),
+    swiped: q.get('swiped') != null ? +q.get('swiped') : null,
+    ask: !!q.get('ask'),
     largerText: !!q.get('larger'),
     find: q.get('find'),
     foundCal: q.get('find') === 'found' ? { ...makeCal(w, h, true), auto: true } : null,

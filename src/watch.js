@@ -8,11 +8,13 @@
      Calling.js   useWatchCalling: the session's calls (with their doubt and way in), paused or muted, and Mute and
                   Stop from the wrist; and useWatchMatch(match, { point, undo }): the match being played
                   (src/core/match.js) for the Watch's score page, and its Point and Undo buttons, which do what the
-                  iPhone's own do: point(0 or 1) and undo() keep the score and announce it */
+                  iPhone's own do: point(0 or 1) and undo() keep the score and announce it
+     sessions.js  forgetWatchSession: a session deleted, whose calls the Watch may still show */
 import { useEffect, useMemo, useRef } from 'react';
 import { AppState } from 'react-native';
 import { onWatchCommand, replyToWatch, sendWatchState, takeWatchCommands, watchLinked, watchStatus } from '../modules/watch-link';
 import { CALLS_KEPT, callForWatch, matchForWatch, watchState } from './core/watch';
+import { sameSession } from './core/deleting';
 
 // ---------- the state ----------
 
@@ -159,6 +161,13 @@ export function useWatchCalling({ calls, total, outs, paused, muted, demo, cal, 
     stop: () => { stop(); },
     mute: (command) => { mute(!!command.on); },
   });
+}
+
+/* A session deleted on the iPhone (src/sessions.js deleteSession), by when it began (milliseconds): where it is the one
+   the Watch still shows after calling stopped, the Watch lets its calls go too, as it is before any session. */
+export function forgetWatchSession(started) {
+  const s = parts.session;
+  if (s && !s.demo && sameSession(s.session, started)) setPart('session', null);
 }
 
 /* The match being played (src/core/match.js), or null: for the Watch's score page, with the iPhone's own point(side)

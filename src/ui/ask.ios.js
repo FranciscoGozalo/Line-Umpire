@@ -1,0 +1,27 @@
+/* Asking before something is deleted, on iPhone: iOS's own action sheet (ActionSheetIOS, which every build has), with
+   a title, a sentence saying what happens, the red button that does it, and Cancel. ask.js draws one like it where
+   there is no iOS to draw it (the browser preview); both are used the same way:
+
+     const [ask, sheet] = useAsk();
+     ask({ title, message, confirm, onConfirm, onCancel });
+     ... and {sheet} over the screen (null here: iOS draws its own over everything). */
+import { useCallback, useRef } from 'react';
+import { ActionSheetIOS } from 'react-native';
+
+export function useAsk() {
+  // one question at a time: a second touch while the sheet is coming up asks nothing more
+  const up = useRef(false);
+  const ask = useCallback(({ title, message, confirm, onConfirm, onCancel }) => {
+    if (up.current) return;
+    up.current = true;
+    ActionSheetIOS.showActionSheetWithOptions(
+      { title, message, options: [confirm, 'Cancel'], destructiveButtonIndex: 0, cancelButtonIndex: 1, userInterfaceStyle: 'dark' },
+      (i) => {
+        up.current = false;
+        const then = i === 0 ? onConfirm : onCancel;
+        if (then) then();
+      },
+    );
+  }, []);
+  return [ask, null];
+}
