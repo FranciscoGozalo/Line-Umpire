@@ -31,7 +31,7 @@ call is made** and **several recordings (takes) of each call**, so the same soun
 | Call | When | Said how |
 | --- | --- | --- |
 | Out | A rally ball lands out | Three levels, by how far out |
-| Fault | A serve misses its box (once serves are called) | Three levels |
+| Fault | A serve misses its box (**Serves**, below) | Three levels |
 | Long · Wide | The other style: where a rally ball missed, in place of "Out" | Three levels |
 | (nothing) | The ball was in, or too close to call | |
 
@@ -64,11 +64,14 @@ Fixed lines (`CHAIR_LINES`), one recording each where recorded (the words are th
 | A call is overruled from the Watch | Correction. The ball was good. |
 | A point is replayed | Let. Replay the point. |
 | The ball bounced twice | Not up. |
-| After a first fault | Second service. |
-| After a second | Double fault. |
 | Heat, battery | The phone is getting hot. Shade it if you can. · Battery low. |
 | The Speaker step's test call | You will hear the calls from here. |
 | The court found by itself, or not (Aim, with Spoken Directions on) | Court found. Calling starts in three seconds. · I can't find the court. Hold the phone still, or mark it yourself. |
+
+A fault is the line umpire's call alone. As the ITF's procedure for chair umpires has it, the chair says nothing after
+a first fault ("Second service" is said only after a let on a second serve, which the phone can't see) and after a
+double fault announces the score, as after any point; "Double fault" is not a chair umpire's phrase. So "Second
+service." and "Double fault.", which this table had, are gone from `CHAIR_LINES`.
 
 The score (`announce` in `src/core/score.js`), for when the score is kept (`docs/scoring.md`):
 
@@ -204,3 +207,99 @@ Francisco heard them as screaming. They were made again the same morning, with "
   not quiet: across a court through a speaker, each call is as easy to hear as the score.
 - **Kept:** "Out" clear 4, firm 5, tight 5; "Fault" clear 4, firm 3, tight 5. 487 characters of ElevenLabs credit
   in all, trials included.
+
+## Serves (30 November 2026)
+
+Francisco: "You need to add the serve check into the app." Built in `src/core/umpire.js` (the umpire's `serve`),
+`src/core/geometry.js` (`serveRect`, the box), `src/core/match.js` (`serveOf`, `afterCall`: first and second serves,
+double faults) and `src/screens/Calling.js`; tested in `test/serve.test.mjs` on the simulator, which now plays what
+goes on around a serve (`src/demo/sim.js` Match: where the server stands, the ball bounced before serving, a toss
+caught, a ball sent over to the server, a short pause after a fault).
+
+**The box.** A serve's first bounce is judged against the service box diagonally opposite the server: the service
+line, the centre service line (in both boxes, so a ball on it is good either side), the singles sideline, in doubles
+too (called the "singles sideline" there), and the net. Out of it: "Fault", at the strength its margin gives
+(`lineCall(ev, { serve: true })`, the calm "Fault" takes, `sayLine(level, { call: 'fault' })`). In: nothing. Measured
+out by less than the camera can tell there: nothing, listed as too close to call, with the same doubt as a rally ball
+(`doubtAt`), and the serve is good: play is on.
+
+**Which box.**
+
+- *In a match*, from the score: who serves, from the deuce or the ad court, and which end each side is at (Calling
+  tells the umpire before every point, `serveFrom`). Exact, as long as the match's setup is: the Match page now always
+  asks who starts at the phone's end, not only for points from calls.
+- *Without a match*, from the ball's way in (`path.js` `flightInto`, fitted over the last 0.4 seconds of the serve's
+  flight), followed back to the server's baseline: a serve from right of the centre mark, as the server sees it, came
+  from the deuce court. On the simulator that point was never more than 0.15 m to the wrong side of the centre mark,
+  over about 2,000 serves from servers 0.2 to 1.5 m off it. A real
+  serve curves sideways in flight, which the simulator's doesn't (its spin only dips the ball), so the box is told only
+  where the way in passes more than 1 m from the centre mark (`sure`). Otherwise, or where no way in could be fitted,
+  **the two boxes are judged as one**: the service line, the sideline on the side it landed, and the net, never the
+  centre line. A ball out of both is out of either, and a ball in the wrong box is never called: a serve over the
+  centre line goes uncalled rather than a good one being called. On the simulator the box was told for about 45% of
+  serves in singles (servers near the centre mark) and about 90% in doubles (servers out wide), and never wrongly.
+
+**Which end serves, and what is not the serve.** The point starts when the ball has been away for 1.5 seconds (as
+before). The server's end is the match's; else the end the server was seen bouncing the ball at (a bounce near a
+baseline, or behind it, that came straight down, `byHand`), or served from before a fault; else the end across the
+net from the bounce. Then, before the serve:
+
+- a ball landing on the server's own half is not the serve, and is never called: a ball sent back to the server
+  between points, or a toss caught and bounced again (a near server's toss rises past the net's top in the picture,
+  so the old crossing count alone took the next bounce for a serve);
+- with no server known, a ball landing more than 2.5 m past a service line was sent to the server (no serve misses its
+  box by that much): the server is at that end, and the serve is still to come;
+- a ball landing more than 1.2 m from the service boxes, or with no server known and nothing to show it was the serve
+  (no way in at 12 m/s or more from across the net), is taken as the serve and not judged, as every serve was before:
+  the rally after it is called as ever.
+
+**The second serve, and a double fault.** After a fault the next bounce across the net is a serve again, from the same
+end, even if the ball never left the picture between them, or did for up to 25 seconds. In a match, Calling counts the
+faults said on the point (`match.js` `afterCall`): the first gives nothing; the second is a double fault, its point to
+the receiver, kept as `by: 'fault'` among the match's points, and the chair announces the score. A point given or taken
+back in between starts the count afresh; a muted "Fault", or a serve too close to call, counts for nothing; with Points
+from Calls off, a double fault gives no point either. A call of the match points to the side it belongs to: an "Out"
+to the side at that end, a double fault to the receiver.
+
+**Kept and shown.** A serve's call is kept with `serve` (the box: `deuce`, `ad`, or `either` where it couldn't be
+told), `from` (`match` or `way in`), `second` in a match, and `called: 'fault'` or `'fault, muted'` (Calling.js sets
+the format out). Calling shows "FAULT" (sized to stay inside the safe area, as everything over the picture does) and
+counts faults apart ("12 calls · 2 out · 1 fault"); Sessions lists "Fault"; a call from above says "FAULT", which serve
+and which box ("Serve · deuce court"), measures the gap to the box's own line, draws the singles lines, and lights the
+box on the court. The Apple Watch is sent `verdict: 'out'` with the box's `line` ("service line", "centre line"), so
+the 0.3.0 Watch app shows "OUT" with "4.2 cm · service line" and draws the mark among the court's painted lines; the
+call also carries `serve` and `box` (`src/core/watch.js`), from which **the next Watch build** shows "FAULT" and draws
+the call against its box's line (`targets/watch`: `CallInfo.name`, `ReplayView` `boxEdge`). A tap on the wrist for a
+fault, as for an "Out", on both.
+
+**On the simulator** (400 points a run, front camera at 120 frames a second, 2.6 m up, 5 m back):
+
+| | Serves judged | Box wrong | Faults out by 10 cm or more missed | Good serves called Fault |
+| --- | --- | --- | --- | --- |
+| In a match | all seen | 0 | 0 of 92 faults | 2 of 386 |
+| No match, singles | 98% (45% with the box told) | 0 | 4 of 92 (3 over the centre line, box not told) | 2 of 386 |
+| No match, doubles | 99% (88% with the box told) | 0 | 1 of 101 | 2 of 390 |
+| No match, balls sent to the server | 95% | 0 | 5 of 69 (all over the centre line, box not told) | 3 of 398 |
+
+Rally calls are as they were (within 0.6%). A good serve called "Fault" is one placed beyond the service line by a few
+centimetres more than the doubt: a serve comes in at 25 to 45 m/s, and the bounce is placed least well along the
+ball's way (near the phone, half the serves within 2 cm, nine in ten within 6; at the far service line, 3 and 9 cm),
+as a rally ball's is at the far baseline. A doubt that grows with the ball's speed along its way would take most of
+these out, for rally balls too, at the cost of some close calls: for Francisco to decide.
+
+**What it can't do.**
+
+- A serve into the net that doesn't cross it isn't seen as a serve at all, so the next is taken as a first serve: a
+  double fault that started in the net isn't one (a tap gives the point).
+- Lets (the net cord, then in) can't be seen: the serve is good, as far as the phone knows.
+- Foot faults: not looked for.
+- The server bouncing the ball is told by its coming straight down, which the phone measures well only by its own
+  baseline. At the far baseline it looks along the court, and most bounces by hand there aren't told: without a match,
+  a far server's serve after a ball sent to them may then be judged as a rally ball, as before; and if the ball never
+  leaves the picture after a serve the umpire took for good, a far bounce by hand can still be called as a rally
+  ball, as before.
+- Should the serve's bounce be missed (the ball lost against the background), the return may be taken for it: in a
+  match it lands on the server's half and is passed over, and the server's next shot is judged as a serve. Landing
+  within 1.2 m past the box, that is a "Fault" that wasn't one. On the simulator 2 serves' bounces in 478 were missed.
+- Without a match and the box not told, a serve over the centre line is not called.
+

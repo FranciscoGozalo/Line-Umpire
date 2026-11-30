@@ -1,6 +1,8 @@
-/* Match: keeping the score while calling. Set up who is playing, who serves first and the format; then, while
-   calling, the score shows beside the picture, a point goes to a side with a tap (or with an "Out" on the other
-   half), and the chair announces the score after every point and every change of ends (src/core/match.js).
+/* Match: keeping the score while calling. Set up who is playing, who serves first, who starts at the phone's end and
+   the format; then, while calling, the score shows beside the picture, a point goes to a side with a tap (or with an
+   "Out" on the other half, or a double fault), and the chair announces the score after every point and every change
+   of ends (src/core/match.js). The score also tells the umpire where each serve comes from, so which service box it
+   must land in: who starts at the phone's end is asked whether or not points come from calls.
 
    Three states: no match (the setup, and the last result), a match being played (its score, Carry On, End Match),
    and a match won (its result, New Match). A match ended, or won, is kept among the results. */
@@ -151,6 +153,12 @@ export default function Match({ go, cal, settings, setSettings, match, setMatch,
         </View>
       </Group>
 
+      <Group title="At the Phone’s End First" footer="With who serves and the score, this tells the phone which service box each serve must land in.">
+        <View style={s.inset}>
+          <Segmented label="At the phone’s end first" value={setup.near} onChange={(v) => change({ near: v })} options={[[0, shown[0]], [1, shown[1]]]} />
+        </View>
+      </Group>
+
       <Group title="Format" footer={formatWords(setup.format)}>
         <View style={s.inset}>
           <Segmented label="Sets" value={choice.sets} onChange={(v) => setChoice({ sets: v })} options={[[3, 'Best of Three'], [1, 'One Set']]} />
@@ -170,19 +178,10 @@ export default function Match({ go, cal, settings, setSettings, match, setMatch,
       <Group
         title="Points"
         footer={setup.fromOuts
-          ? 'An “Out” on one half gives the point to the side at that end: the other side hit it out. Serves are not called yet, so every other point is a tap.'
-          : 'Every point is given with a tap while calling.'}
+          ? 'An “Out” gives the point to the side at that end: the other side hit it out. A double fault gives it to the receiver. Every other point is a tap.'
+          : 'Every point is given with a tap while calling. Serves and rally balls are still called.'}
       >
-        <SwitchRow title="Points from Out Calls" value={setup.fromOuts} onChange={(v) => change({ fromOuts: v })} />
-        {setup.fromOuts ? (
-          <>
-            <Divider />
-            <View style={s.inset}>
-              <Tx style={[T.foot, s.label]}>At the phone’s end first</Tx>
-              <Segmented label="At the phone’s end first" value={setup.near} onChange={(v) => change({ near: v })} options={[[0, shown[0]], [1, shown[1]]]} />
-            </View>
-          </>
-        ) : null}
+        <SwitchRow title="Points from Calls" value={setup.fromOuts} onChange={(v) => change({ fromOuts: v })} />
       </Group>
 
       {last ? (
@@ -196,7 +195,6 @@ export default function Match({ go, cal, settings, setSettings, match, setMatch,
 
 const s = StyleSheet.create({
   inset: { padding: 12 },
-  label: { marginBottom: 8, marginLeft: 4 },
   and: { color: C.dim },
   board: { paddingHorizontal: 16, paddingVertical: 14, gap: 4 },
 });

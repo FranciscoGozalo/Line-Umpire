@@ -471,7 +471,8 @@
     const o = this.opts;
     const pt = simulatePoint(this.rand, {
       server, side, closeProb: o.closeProb, lines: o.lines,
-      serverX: o.serverX, preServe: o.preServe, retoss: o.retoss, feed: o.feed, faultGap: o.faultGap, serveOut: o.serveOut,
+      serverX: o.serverX, preServe: o.preServe, retoss: o.retoss, feed: o.feed,
+      faultGap: o.faultGap, serveOut: o.serveOut,
     });
     pt.server = server;
     pt.side = side;

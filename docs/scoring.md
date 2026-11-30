@@ -29,19 +29,21 @@ player provides the players' first names."
 
 - **Match**, on the first screen (a row; in the strip of a closed, upright iPhone Duo, a disc): singles or doubles;
   first names (doubles: each team by both, "Ana & Ben"); who serves first; the format (best of three or one set, a
-  tie-break at 6–6, a match tie-break to ten in place of a final set, no-ad); and **Points from Out Calls**, on by
-  default, with which side starts at the phone's end.
+  tie-break at 6–6, a match tie-break to ten in place of a final set, no-ad); which side starts at the phone's end
+  (asked always: with the score, it gives each serve's box); and **Points from Calls**, on by default.
 - **While calling** the score is in Calling's bar (iPhone Duo closed, on its side) or panel (iPhone on its side),
   with a button for each side's point by its name (a small ball beside the side serving), and Undo, which takes the
   last point back however it was given. In the bar the score has the last call under it (touched, it opens from
   above, as it does without a match), the names are on the point buttons, and Mute, View and Clip float over the
   picture's top right; once the match is won, who won with the count and the last call beside it.
-- **Points from Out calls:** an "Out" that is said on one half gives the point to the side at that end (the other
-  side hit it out); serves are not called yet, so only rally balls. A muted "Out" gives nothing, and a ball too
-  close to call is in.
+- **Points from calls:** an "Out" that is said on one half gives the point to the side at that end (the other side
+  hit it out), and a second "Fault" on a point, a double fault, gives it to the receiver (`match.js` `afterCall`;
+  the serves themselves: `docs/calls.md`, "Serves"). A muted call gives nothing and counts as no fault, and a ball
+  too close to call is in. Calls of a match point to the side they belong to.
 - **The chair** announces the score after every point, and every change of ends ("Change ends."), after the "Out"
-  that gave it; a match not yet begun starts with "Sam to serve. Play."; Undo says "Correction." and the score as it
-  now stands. The score is announced even with the calls muted.
+  or the "Fault" that gave it, and says nothing after a first fault, as the ITF's procedure has it; a match not yet
+  begun starts with "Sam to serve. Play."; Undo says "Correction." and the score as it now stands. The score is
+  announced even with the calls muted.
 - **Kept:** the match is remembered (closing the app, or calling stopping and starting, doesn't lose it); each
   session's notes have the match, and every call in them the score as it stood (`score`) and the point it gave
   (`point`). A match won is kept among the results at once; one ended before it is won (End Match, asked first)
@@ -60,9 +62,10 @@ last point and a match reads back exactly from a file:
         server: 0 | 1,        // the side serving first
         near: 0 | 1,          // the side starting at the phone's end
         format: { bestOf, games, tiebreakAt, tiebreakTo, finalSet, matchTiebreakTo, noAd },   // score.js
-        fromOuts: true,       // points from Out calls
+        fromOuts: true,       // points from calls: an Out, a double fault
       },
-      points: [{ to: 0 | 1, by: 'tap' | 'out' | 'watch', t: 12.3 }],   // each point: the side, how, seconds in
+      points: [{ to: 0 | 1, by: 'tap' | 'out' | 'fault' | 'watch', t: 12.3 }],   // each point: the side, how
+                                                                             // ('fault': a double fault), seconds in
       ended: null | '2026-11-30T15:12:40.000Z',
     }
 
@@ -117,12 +120,11 @@ few seconds corrects it ("Correction. Fifteen–all.").
 It also has to know a point from a ball being knocked back between points. The serve is the anchor: a point starts
 with a serve from the right end and the right side for the score, which the camera can see.
 
-### 3. Serves
-
-Serves aren't called yet, and the score needs them:
+### 3. Serves (built, 30 November 2026: `docs/calls.md`, "Serves")
 
 - **The serve's bounce** judged against its service box (the box is known from the score: deuce or ad court, and the
-  end). Out is "Fault"; a second one is "Double fault" and the point.
+  end). Out is "Fault"; a second one is a double fault and the point to the receiver, the chair announcing the score
+  (never "Double fault": not the chair's to say).
 - **Lets** (the ball clips the net and lands in) can't be seen reliably from behind the baseline. The phone's
   microphone might hear the net cord; until then, the Watch ("Let. First service.").
 - **Foot faults** only for the server at the phone's end, and not in the first version.
@@ -130,7 +132,7 @@ Serves aren't called yet, and the score needs them:
 ## The order of work
 
 1. On-court clips first: the ball finder has to be right before anything is built on it.
-2. Serve calls ("Fault"), from the same clips.
+2. Serve calls ("Fault"): built on the simulator, to be tuned on the same clips.
 3. The Apple Watch app: setup, start and stop, a tap for each point, undo. The score announced.
 4. The phone proposing the point from what it saw.
 5. Recorded voices (`docs/calls.md`).

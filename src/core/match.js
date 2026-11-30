@@ -6,9 +6,10 @@
      kind      'singles' or 'doubles'
      players   [[side 0's first names], [side 1's]]: one name a side in singles, two in doubles
      server    the side serving first (0 or 1)
-     near      the side starting at the phone's end
+     near      the side starting at the phone's end (with the score, it gives each serve's box: serveOf)
      format    score.js's format (DEFAULT_FORMAT and the choices of FORMAT below)
-     fromOuts  an "Out" on one half gives the point to the side at that end (the ball was hit out by the other)
+     fromOuts  points from calls: an "Out" on one half gives the point to the side at that end (the ball was hit out
+               by the other), and a double fault to the receiver (afterCall)
 
    The match:
      { started, setup, points: [{ to, by, t }], ended }

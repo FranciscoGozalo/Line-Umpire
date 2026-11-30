@@ -31,7 +31,9 @@ if (Array.isArray(data.events)) {
   const called = (c) => ev.filter((e) => e.called === c).length;
   console.log(`from ${data.started} to ${data.ended}; ${data.lines || 'singles'} lines; camera ${data.camera ? `${data.camera.position}, ${data.camera.fps} frames a second` : 'unknown'}`);
   if (data.calibration) console.log(`the phone was ${data.calibration.height.toFixed(2)} m up, ${Math.abs(data.calibration.offMiddle).toFixed(1)} m off the middle, ${data.calibration.fenceBehindBaseline.toFixed(1)} m behind the baseline; court ${data.calibration.refined ? `found from ${data.calibration.crossingsFound} line crossings` : 'from the marks alone'}`);
-  console.log(`${ev.length} bounces: ${called('out') + called('out, muted')} called out, ${called('in')} in, ${called('too close')} too close to call, ${ev.filter((e) => e.notCalled === 'serve').length} serves (not judged), ${ev.filter((e) => e.notCalled && e.notCalled !== 'serve').length} second bounces or balls bounced before a serve`);
+  // a serve not judged was kept as 'serve' before serves were called, and as 'serve: …' with why since
+  const unjudged = (e) => e.notCalled && /^serve\b/.test(e.notCalled);
+  console.log(`${ev.length} bounces: ${called('out') + called('out, muted')} called out, ${called('fault') + called('fault, muted')} faults, ${called('in')} in, ${called('too close')} too close to call (${ev.filter((e) => e.called && e.serve).length} of them serves), ${ev.filter(unjudged).length} serves not judged, ${ev.filter((e) => e.notCalled && !unjudged(e)).length} second bounces or balls bounced or sent before a serve`);
   const t0 = ev.length ? ev[0].bounce : 0;
   for (const e of ev) console.log(`  ${eventLine(e, t0)}`);
   if (Array.isArray(data.letGo) && data.letGo.length) {

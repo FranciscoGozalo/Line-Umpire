@@ -33,7 +33,7 @@ export default function Home({ go, settings, setSettings, cal, version, onBack, 
     <Page
       title="Line Umpire"
       onBack={onBack}
-      lede="Put the phone on the back fence, behind the middle of the baseline, and it calls the lines out loud through your speaker. Rally balls only: serves are not called yet."
+      lede="Put the phone on the back fence, behind the middle of the baseline, and it calls the lines out loud through your speaker: “Out” in a rally, “Fault” for a serve that misses its box."
       actions={{
         main: { title: 'Set Up', icon: ArrowIcon, onPress: () => go('speaker') },
         others: [

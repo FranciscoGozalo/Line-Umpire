@@ -145,9 +145,10 @@ const outsWords = (totals) => {
 // "38 calls · 9 out" (or "38 calls · 7 out · 2 faults"), for a session's row.
 export const countsWords = (totals) => (totals.calls ? `${count(totals.calls, 'call', 'calls')} · ${outsWords(totals)}` : 'No calls');
 
-// "38 calls · 9 out · 3 too close to call", under a session's name.
+// "38 calls · 9 out · 3 too close to call", under a session's name; with faults, "43 calls · 8 out · 2 faults ·
+// 5 too close", as the list and the choice above it say it, so it still fits on one line
 export const totalsWords = (totals) => (totals.calls
-  ? `${count(totals.calls, 'call', 'calls')} · ${outsWords(totals)} · ${totals.close} too close to call`
+  ? `${count(totals.calls, 'call', 'calls')} · ${outsWords(totals)} · ${totals.close} too close${totals.faults ? '' : ' to call'}`
   : 'No calls were judged');
 
 // ---------- a session ----------

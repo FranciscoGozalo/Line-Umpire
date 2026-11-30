@@ -45,8 +45,9 @@ App Store: it goes to your iPhone through TestFlight.
   Mark the court (drag four circles onto the singles court's corners, with a magnifier; the phone then finds the line
   crossings near them to a fraction of a pixel and shows the court it found), Checks (the mount, with a shake test,
   the speaker, battery and heat; then the phone's height and position and how close its calls should be).
-- **Calling.** Rally balls against the baselines and sidelines, singles or doubles. It says "Out" when it is out and
-  nothing when it is in. **Serves are not called yet.** Each call shows large enough to read from across the court,
+- **Calling.** Rally balls against the baselines and sidelines, singles or doubles, and serves against their service
+  box (Serve calls, below). It says "Out" when a rally ball is out, "Fault" when a serve misses its box, and nothing
+  when the ball is in. Each call shows large enough to read from across the court,
   with the count and the last call beside Mute, View (what the phone sees), Clip and Stop. The picture dims
   to keep the phone cool. If the phone gets knocked, or turned, calls pause until you confirm the court still lines up.
 - **If in doubt, it's in.** A ball measured out by less than the camera can tell at that spot (about 1.5 cm near the
@@ -175,10 +176,25 @@ App Store: it goes to your iPhone through TestFlight.
 - **Match** (first screen: a row; a disc in the strip of a closed, upright Duo): singles or doubles, first names,
   who serves, the format. While calling, the score beside the picture, a point button for each side, Undo, and the
   chair calling the score after every point and every change of ends; an "Out" gives the point to the side at that
-  end. With Francisco's ElevenLabs key (ElevenLabs Key, first screen; it stays on the iPhone) sentences with names
-  are made once in The Tennis Broker voice and kept; without it, the iPhone voice says them (`docs/scoring.md`).
+  end, and a double fault to the receiver. With Francisco's ElevenLabs key (ElevenLabs Key, first screen; it stays on
+  the iPhone) sentences with names are made once in The Tennis Broker voice and kept; without it, the iPhone voice
+  says them (`docs/scoring.md`).
+- **Serve calls** (Francisco, 30 November 2026: "You need to add the serve check into the app"). A serve's first bounce
+  is judged against the service box diagonally opposite the server: the service line, the centre service line, the
+  singles sideline (in doubles too) and the net. Out of it, "Fault", at the strength its margin gives, from the calm
+  recordings; in, nothing; too close to call, nothing, and listed as too close, as a rally ball is. Which box: in a
+  match, from the score (who serves, from which court, and which end each side is at: the Match page now always asks
+  who starts at the phone's end); without one, from the ball's way in followed back to the server's baseline, and
+  where that passes within a metre of the centre mark, the two boxes as one, so only the lines they share are judged
+  and the centre line never is (a wrong box is never called). After a fault the next serve is the second; in a match
+  a second "Fault" on a point is a double fault, the point to the receiver (kept as `fault`), and the chair announces
+  the score, saying nothing after a first fault, as the ITF's procedure has it. The server bouncing the ball, a toss
+  caught and bounced again, and a ball sent over to the server between points are never taken for the serve. A serve
+  shows as "FAULT" on Calling, in Sessions and from above (with the box it was judged against lit on the court); the
+  Watch app on 0.3.0 shows it as "OUT" by the service line, and from the next build as "FAULT", drawn against its
+  box's line. How it decides, what it can't do, and how it did on the simulator: `docs/calls.md`, "Serves".
 
-What version 1 does not have yet: the Apple Watch (start and stop are on the phone), serve calls, and a ball finder
+What version 1 does not have yet: the Apple Watch (start and stop are on the phone) and a ball finder
 trained on your court. The ball finder is simple for now: a yellow spot that has just moved. Expect it to miss far
 balls and to be fooled by yellow things until it is tuned on your clips.
 
@@ -230,7 +246,9 @@ The same logic as the line-calling mock, tested here on simulated play (`npm tes
    big a ball on the ground there would look, so a racket hit a metre up is not taken for a bounce.
 4. **The call.** The bounce is placed on the court. The ball is in if its mark touches the line. A bounce is only
    called if the ball crossed the net since the last one (so a second bounce, or a player bouncing the ball before
-   serving, is never called), and the first bounce after a pause is the serve's, which version 1 does not call.
+   serving, is never called). The first bounce across the net after a pause (or after the server bounced the ball, or
+   after a fault) is the serve's, judged against its service box; the rest are judged against the half they landed
+   in (`src/core/umpire.js`, `docs/calls.md`).
 
 ## Folders
 

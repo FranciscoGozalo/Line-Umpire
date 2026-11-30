@@ -60,7 +60,7 @@ export const UMPIRE_DEFAULTS = {
     handSpeed: 2.5, // metres a second across the court, at most, for a ball bounced straight down by hand
     far: 1.2, // metres beyond the service boxes past which a bounce isn't judged as a serve
     sent: 2.5, // metres past the service line beyond which a ball before the serve, no server known, was sent to one
-    sure: 1.0, // metres from the centre mark the way in, followed back to the server's baseline, must pass to tell the box
+    sure: 1.0, // metres from the centre mark the way in, followed back to the server's baseline, must pass: the box
     span: 0.4, // seconds of the serve's flight fitted for its way in
     speed: 12, // metres a second across the court a serve comes in at, at least, where nothing else says it was one
     again: 25, // seconds after a fault in which the second serve is looked for from the same end

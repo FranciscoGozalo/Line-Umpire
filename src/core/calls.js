@@ -49,9 +49,9 @@ export const IPHONE_VOICE = {
 /* What the chair says that isn't the score (the score's words are score.js's). Each has a single wording: an
    umpire's phrases are fixed, and it is the voice that varies. A fault is the line umpire's call alone: as the ITF's
    procedure has it, the chair says nothing after a first fault (no "Second service": that is said only after a let,
-   which the phone can't see), and after a double fault it announces the score, as after any point. The words are those of the recordings in
-   assets/voice (chair_ready says exactly "Line umpire ready. Play."), so the iPhone voice, standing in where a
-   recording can't play, says the same. */
+   which the phone can't see), and after a double fault it announces the score, as after any point. The words are
+   those of the recordings in assets/voice (chair_ready says exactly "Line umpire ready. Play."), so the iPhone
+   voice, standing in where a recording can't play, says the same. */
 export const CHAIR_LINES = {
   ready: 'Line umpire ready. Play.',
   off: 'Line umpire off.',

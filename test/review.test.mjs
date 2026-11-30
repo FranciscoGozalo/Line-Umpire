@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { COURT, calibrateFromCorners, cornerPoints, intrinsics, judge, rallyRect } from '../src/core/geometry.js';
+import { COURT, calibrateFromCorners, cornerPoints, intrinsics, judge, rallyRect, serveRect } from '../src/core/geometry.js';
 import { LiveUmpire } from '../src/core/umpire.js';
 import { doubtAt, lineCall } from '../src/core/calls.js';
 import {
@@ -37,10 +37,12 @@ function playedSession({ seed = 5, points = 40, lines = 'singles', mutedFrom = I
       if (!ev) continue;
       const note = { t: r3(ev.t), bounce: r3(ev.tb), x: r3(ev.x), y: r3(ev.y), half: ev.half };
       if (ev.type === 'call') {
-        const call = lineCall(ev, { doubt: doubtAt(cal, ev.x, ev.y) });
+        // a serve judged against its box, with the doubt the umpire used, as Calling keeps it
+        const serve = !!ev.serve;
+        const call = lineCall(ev, { serve, doubt: serve ? ev.doubt : doubtAt(cal, ev.x, ev.y) });
         const close = !!(call && !call.said);
         const said = !!(call && call.said) && i < mutedFrom;
-        events.push({ ...note, out: ev.out, margin: r3(ev.margin), line: ev.line, called: close ? 'too close' : ev.out ? (said ? 'out' : 'out, muted') : 'in' });
+        events.push({ ...note, out: ev.out, margin: r3(ev.margin), line: ev.line, called: close ? 'too close' : ev.out ? (said ? (serve ? 'fault' : 'out') : (serve ? 'fault, muted' : 'out, muted')) : 'in', ...(serve ? { serve: ev.serve } : null) });
       } else {
         events.push({ ...note, notCalled: ev.why });
       }
@@ -76,10 +78,10 @@ test('every word Calling keeps for a judged bounce has its verdict', () => {
   const line = CALLING.split('\n').find((l) => l.includes('called:'));
   assert.ok(line, 'Calling still keeps `called`');
   const words = [...line.slice(line.indexOf('called:')).matchAll(/'([^']+)'/g)].map((m) => m[1]);
-  assert.deepEqual(words.sort(), ['in', 'out', 'out, muted', 'too close']);
+  assert.deepEqual(words.sort(), ['fault', 'fault, muted', 'in', 'out', 'out, muted', 'too close']);
   const verdicts = words.map((called) => judgedCalls({ events: [{ called, out: called === 'in', margin: 0.1 }] })[0].verdict);
   // `out` is set the wrong way round above, so each verdict here came from the word, not from what was measured
-  assert.deepEqual(verdicts, ['in', 'out', 'out', 'close']);
+  assert.deepEqual(verdicts, ['out', 'out', 'in', 'out', 'out', 'close']);
 });
 
 test('a session played through the umpire reads back: the judged bounces, in order, where they landed', () => {
@@ -99,8 +101,10 @@ test('a session played through the umpire reads back: the judged bounces, in ord
     assert.equal(c.half, e.half);
     assert.equal(c.by, distance(e.margin));
     assert.equal(c.verdict, e.called === 'too close' ? 'close' : e.called === 'in' ? 'in' : 'out');
-    // where it landed and what was decided agree with the court's own rule (to the millimetre the file keeps)
-    const j = judge(rallyRect(c.half === 'far' ? 'near' : 'far', file.lines), c.x, c.y);
+    // where it landed and what was decided agree with the court's own rule (to the millimetre the file keeps): a
+    // serve's box, or the half a rally ball landed in
+    assert.equal(c.serve, e.serve || null);
+    const j = judge(c.serve ? serveRect(c.half === 'far' ? 'near' : 'far', c.serve === 'either' ? null : c.serve, file.lines) : rallyRect(c.half === 'far' ? 'near' : 'far', file.lines), c.x, c.y);
     assert.ok(Math.abs(j.margin - c.margin) < 0.002, `call ${c.n}: ${j.margin} against ${c.margin}`);
     assert.equal(j.line, c.line);
     if (c.verdict === 'in') assert.ok(c.margin >= 0);
@@ -119,7 +123,7 @@ test('a call that was muted is still an out', () => {
   const calls = judgedCalls(file);
   const outs = calls.filter((c) => c.verdict === 'out');
   assert.ok(outs.length >= 3);
-  assert.ok(outs.every((c) => c.muted && c.name === 'Out'));
+  assert.ok(outs.every((c) => c.muted && c.name === (c.serve ? 'Fault' : 'Out')));
   assert.equal(totalsOf(calls).out, outs.length);
 });
 
@@ -136,9 +140,14 @@ test('the words for a call', () => {
   assert.equal(close.name, 'Too close');
   assert.equal(callSpoken(out), 'Out by 4.2 cm, baseline, far half');
   assert.equal(callSpoken(close), 'Too close to call: 2.1 cm out, sideline, far half');
-  // these are Calling's own words for the call it holds on screen
+  // these are Calling's own words for the call it holds on screen, its verdict read from its source: "Out", "In",
+  // and for a serve out of its box "Fault", as readCall names them
   assert.ok(CALLING.includes('`Too close to call · ${cm(last.margin)} out · ${last.line}`'));
-  assert.ok(CALLING.includes("`${last.out ? 'Out' : 'In'} by ${cm(last.margin)} · ${last.line}"));
+  assert.ok(CALLING.includes('`${verdict(last)} by ${cm(last.margin)} · ${last.line}'));
+  const own = /const verdict = \(c\) => .*;/.exec(CALLING);
+  assert.ok(own, 'Calling still has its verdict');
+  const verdict = new Function(`${own[0]} return verdict;`)();
+  assert.deepEqual([verdict({ out: true }), verdict({ out: false }), verdict({ out: true, serve: 'deuce' }), verdict({ out: true, close: true })], ['Out', 'In', 'Fault', 'Close']);
 });
 
 test('no time of day is made up for a call', () => {

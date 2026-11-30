@@ -63,6 +63,8 @@ export const STATES = [
   ['calling-out', 'screen=calling&calls=8&last=out'],
   ['calling-in', 'screen=calling&calls=3&last=in'],
   ['calling-close', 'screen=calling&calls=8&last=close'],
+  // a serve long of its box: "Fault"
+  ['calling-fault', 'screen=calling&calls=8&last=fault'],
   ['calling-remembered', 'screen=calling&remembered=1'],
   ['calling-seeing', 'screen=calling&calls=2&seeing=1'],
   ['calling-paused', 'screen=calling&calls=8&paused=1'],
@@ -79,6 +81,7 @@ export const STATES = [
   ['match-over', 'screen=match&match=over&results=1'],
   ['calling-match', `screen=calling&calls=8&match=play&${JBL}`],
   ['calling-match-out', 'screen=calling&calls=8&last=out&match=play'],
+  ['calling-match-fault', 'screen=calling&calls=8&last=fault&match=play'],
   ['calling-match-doubles', 'screen=calling&calls=3&match=doubles'],
   ['calling-match-long', 'screen=calling&calls=5&match=long&recording=1'],
   ['calling-match-over', 'screen=calling&calls=8&match=over'],
@@ -91,6 +94,7 @@ export const STATES = [
   // looking back, the first screen of an iPhone Duo that is open (there, 'home' above is this with nothing kept yet)
   ['review', 'screen=home&sessions=4&call=12', 'open'],
   ['review-out', 'screen=home&sessions=4&show=out', 'open'],
+  ['review-fault', 'screen=home&sessions=4&call=22', 'open'],
   ['review-close', 'screen=home&sessions=4&session=1&show=close&call=30', 'open'],
   ['review-doubles', 'screen=home&sessions=4&session=2&call=31', 'open'],
   ['review-long', 'screen=home&sessions=4&session=3&call=127', 'open'],
@@ -106,6 +110,7 @@ export const STATES = [
   ['sessions', 'screen=review&sessions=4', 'closed'],
   ['sessions-none', 'screen=review&sessions=0', 'closed'],
   ['session', 'screen=review&sessions=4&session=0&call=12', 'closed'],
+  ['session-fault', 'screen=review&sessions=4&session=0&call=28', 'closed'],
   ['session-close', 'screen=review&sessions=4&session=1&show=close&call=30', 'closed'],
   // deleting a session: a row swiped open, a row swiped all the way with its question, and the question from the
   // session's own page; under Test Clips, the same question of a session's calls
@@ -119,6 +124,11 @@ export const STATES = [
   ['call-in', 'screen=review&sessions=4&session=0&call=5&view=1'],
   ['call-close', 'screen=review&sessions=4&session=0&call=7&view=1'],
   ['call-old-file', 'screen=review&sessions=4&session=3&call=2&view=1'],
+  // serves from above: a fault long of the near box, one over the far box's centre line, one whose box wasn't known
+  ['call-fault', 'screen=review&sessions=4&session=0&call=22&view=1'],
+  ['call-fault-centre', 'screen=review&sessions=4&session=0&call=28&view=1'],
+  ['call-serve-either', 'screen=review&sessions=4&session=0&call=40&view=1'],
+  ['calling-fault-call', 'screen=calling&calls=8&last=fault&view=1'],
   ['calling-call', 'screen=calling&calls=8&last=out&view=1'],
   // both at once: a match being called, and one of its calls opened from above over it
   ['calling-match-call', 'screen=calling&calls=8&last=out&match=play&view=1'],

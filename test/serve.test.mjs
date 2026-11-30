@@ -10,7 +10,7 @@ import { doubtAt, lineCall } from '../src/core/calls.js';
 import { closeUp } from '../src/core/closeup.js';
 import { afterCall, faultOn, give, serveOf, setupOf, startMatch, stateOf, takeBack } from '../src/core/match.js';
 import { announce } from '../src/core/score.js';
-import { callWords, countsWords, readCall, serveWords, totalsOf } from '../src/core/review.js';
+import { callWords, countsWords, readCall, serveWords, totalsOf, totalsWords } from '../src/core/review.js';
 import { LiveUmpire } from '../src/core/umpire.js';
 import { callForWatch } from '../src/core/watch.js';
 import { runLive } from './helpers/live.mjs';
@@ -235,6 +235,8 @@ test('a serve kept as Calling keeps it reads back as a fault against its box, on
   // the totals keep faults apart from the rally's outs
   const rally = readCall({ x: 0, y: 12, half: 'far', out: true, margin: -0.1, line: 'baseline', called: 'out' }, 5);
   assert.equal(countsWords(totalsOf([c, rally])), '2 calls · 1 out · 1 fault');
+  assert.equal(totalsWords(totalsOf([c, rally])), '2 calls · 1 out · 1 fault · 0 too close');
+  assert.equal(totalsWords(totalsOf([rally])), '1 call · 1 out · 0 too close to call');
   // close up: measured against the service line, the gap the call's own
   const close = closeUp(c);
   assert.deepEqual(close.n.map((v) => Math.round(v * 1e9) / 1e9), [0, -1]);

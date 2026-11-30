@@ -32,7 +32,14 @@ and the ball finder has never seen a real ball.
 ## What to try
 
 - A few minutes of ordinary rallies, both of you hitting from the baseline. Calls are only made for a ball that has
-  crossed the net, and never for the serve (the first bounce after a pause).
+  crossed the net.
+- **Serves** (from the update that calls them, `docs/calls.md`, "Serves"), with a match set up, so the phone knows
+  each serve's box: serve from both ends and both courts, some long, some wide and some over the centre line on
+  purpose. Each should be "Fault", a good one nothing. Then a double fault: two faults on one point, and the point
+  should go to the receiver, the chair calling the score. Then the same without a match: it tells the box from the
+  ball's way in, and where it can't, it leaves the centre line alone. Also, between points: bounce the ball before
+  serving, catch a toss and bounce it again, and send a ball over to the server: none of them should ever be called.
+  Say what you saw; the session's calls keep, for each serve, the box it was judged against.
 - Some balls sent long and wide on purpose, on both halves. Say out loud what you saw; compare with what it called.
 - Tap **View** for a minute. Yellow rings are what it takes for a ball; the blue dots are the path it is following.
   Is the ring on the ball? Is it also on anything else (a yellow shirt, a line, the net tape)?

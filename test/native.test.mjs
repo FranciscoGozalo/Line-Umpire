@@ -11,7 +11,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join, resolve } from 'node:path';
-import { COURT, FOOT, STRIPS, calibrateFromCorners, cornerPoints, intrinsics, judge, rallyRect } from '../src/core/geometry.js';
+import { COURT, FOOT, STRIPS, calibrateFromCorners, cornerPoints, intrinsics, judge, rallyRect, serveRect } from '../src/core/geometry.js';
 import { doubtAt } from '../src/core/calls.js';
 import { SETUP, give, scoreboard, startMatch, stateOf, takeBack } from '../src/core/match.js';
 import { readCall } from '../src/core/review.js';
@@ -178,6 +178,9 @@ function aCourt() {
 // A match as the Match page starts it (src/core/match.js), with these first names a side.
 const aMatch = (players, more = {}) => startMatch({ ...SETUP, ...more, players }, Date.parse('2026-11-30T14:05:00Z'));
 
+// plain values only, as WatchConnectivity carries them: nothing null or undefined anywhere
+const plainOf = (v) => (Array.isArray(v) ? v.every(plainOf) : v && typeof v === 'object' ? Object.values(v).every(plainOf) : v !== null && v !== undefined && (typeof v !== 'number' || Number.isFinite(v)));
+
 // A judged call as Calling keeps it in the session's file (Calling.js), with its doubt and its way in.
 const KEPT_EVENT = {
   t: 3.512, bounce: 3.49, x: -3.9, y: 11.942, half: 'far', out: true, margin: -0.042, line: 'baseline', called: 'out', doubt: 0.031,
@@ -201,21 +204,23 @@ test('the state the iPhone sends is the state the Watch reads', () => {
   // everything sent is read, and everything read is sent (v is for a later format to tell itself apart)
   const readKeys = keysRead(LINK_SWIFT, 'struct UmpireState', 'var counts');
   assert.deepEqual([...readKeys].sort(), Object.keys(sent).filter((k) => k !== 'v').sort());
-  assert.deepEqual([...keysRead(LINK_SWIFT, 'struct CallInfo', 'var name:')].sort(), ['doubt', 'line', 'margin', 'path', 'verdict', 'x', 'y']);
+  assert.deepEqual([...keysRead(LINK_SWIFT, 'struct CallInfo', 'var name:')].sort(), ['box', 'doubt', 'line', 'margin', 'path', 'serve', 'verdict', 'x', 'y']);
   assert.deepEqual([...keysRead(LINK_SWIFT, 'struct MatchInfo', 'struct UmpireState')].sort(), Object.keys(match).sort());
   for (const c of calls) assert.deepEqual(Object.keys(c).sort(), ['doubt', 'line', 'margin', 'verdict', 'x', 'y']);
-  // a call with its way in, as Calling keeps it, has the one key more the Watch reads
+  // a call with its way in, as Calling keeps it, has the one key more the Watch reads; a serve, two more
   assert.deepEqual(Object.keys(callForWatch(readCall(KEPT_EVENT, 1))).sort(), ['doubt', 'line', 'margin', 'path', 'verdict', 'x', 'y']);
+  const fault = callForWatch(readCall({ ...KEPT_EVENT, x: 2.1, y: -6.457, half: 'near', margin: -0.042, line: 'service line', called: 'fault', path: undefined, serve: 'deuce' }, 1));
+  assert.deepEqual(Object.keys(fault).sort(), ['box', 'doubt', 'line', 'margin', 'serve', 'verdict', 'x', 'y']);
+  assert.ok(plainOf(fault));
   assert.equal(state.v, WATCH_FORMAT);
   // plain values only, as WatchConnectivity carries them: nothing null or undefined anywhere
-  const plain = (v) => (Array.isArray(v) ? v.every(plain) : v && typeof v === 'object' ? Object.values(v).every(plain) : v !== null && v !== undefined && (typeof v !== 'number' || Number.isFinite(v)));
-  assert.ok(plain(state));
+  assert.ok(plainOf(state));
   assert.deepEqual(state.play, [COURT.halfS, COURT.halfL]);
   assert.equal(state.court.length, STRIPS.length);
   // the comment that sets the format out names every field
   const comment = read('src/core/watch.js');
   const named = (key) => new RegExp(`(\\n {5}|; |, )${key}\\b`);
-  for (const key of Object.keys(sent).concat(Object.keys(calls[0]), ['path'], Object.keys(match))) assert.match(comment, named(key), key);
+  for (const key of Object.keys(sent).concat(Object.keys(calls[0]), ['path', 'serve', 'box'], Object.keys(match))) assert.match(comment, named(key), key);
 });
 
 test('a call for the Watch is in the form calls are kept, with the doubt where it landed', () => {
@@ -365,6 +370,53 @@ test('the Watch draws a call as the umpire judged it', () => {
     assert.ok(Math.abs(j.margin - Number(margin)) < 0.0015, `${verdict} ${margin}: the umpire makes it ${j.margin}`);
     assert.equal(verdict === 'in', !j.out);
   }
+});
+
+test('the Watch draws a serve against the line of its box the umpire judged it by', () => {
+  const replay = read('targets/watch/ReplayView.swift');
+  assert.match(replay, /if call\.box\.count == 4 \{ return boxEdge\(call\.box\) \}/);
+  // the Swift's rule, followed here: out of the box the edge it is furthest past, in it the nearest, as judge() does
+  const edgeOf = (b, x, y) => {
+    const d = [x - b[0], b[1] - x, y - b[2], b[3] - y];
+    const outX = Math.max(-d[0], 0, -d[1]);
+    const outY = Math.max(-d[2], 0, -d[3]);
+    let key = 0;
+    if (outX > 0 || outY > 0) key = outX >= outY ? (d[0] < 0 ? 0 : 1) : (d[2] < 0 ? 2 : 3);
+    else for (let k = 1; k < 4; k++) if (d[k] < d[key]) key = k;
+    return { key: ['x0', 'x1', 'y0', 'y1'][key], edge: key === 0 ? [b[0], y] : key === 1 ? [b[1], y] : key === 2 ? [x, b[2]] : [x, b[3]], n: [[1, 0], [-1, 0], [0, 1], [0, -1]][key] };
+  };
+  // the code itself says the same as edgeOf, branch for branch
+  for (const bit of ['let d = [x - b[0], b[1] - x, y - b[2], b[3] - y]', 'let outX = max(-d[0], 0, -d[1])', 'let outY = max(-d[2], 0, -d[3])',
+    'key = outX >= outY ? (d[0] < 0 ? 0 : 1) : (d[2] < 0 ? 2 : 3)', 'for k in 1..<4 where d[k] < d[key] { key = k }',
+    'case 0: return (CGPoint(x: b[0], y: y), CGVector(dx: 1, dy: 0))', 'case 2: return (CGPoint(x: x, y: b[2]), CGVector(dx: 0, dy: 1))']) {
+    assert.ok(replay.includes(bit), bit);
+  }
+  const rand = SIM.makeRand(9);
+  for (let i = 0; i < 300; i++) {
+    const end = rand() < 0.5 ? 'near' : 'far';
+    const court = [null, 'deuce', 'ad'][Math.floor(rand() * 3)];
+    const r = serveRect(end, court);
+    const x = rand.range(-5, 5);
+    const y = (end === 'near' ? 1 : -1) * rand.range(0.5, 8);
+    const j = judge(r, x, y);
+    const e = edgeOf([r.x0, r.x1, r.y0, r.y1], x, y);
+    assert.equal(r.n[e.key], j.line);
+    // the ball's centre from that edge, into the box, and the mark's half width: the umpire's own margin (except past
+    // a corner, where the umpire measures to the corner and the drawing, as a rally ball's, to the nearer line)
+    const into = (x - e.edge[0]) * e.n[0] + (y - e.edge[1]) * e.n[1];
+    const pastCorner = j.out && (x < r.x0 || x > r.x1) && (y < r.y0 || y > r.y1);
+    if (!pastCorner) assert.ok(Math.abs(into + FOOT - j.margin) < 1e-9, `${end} ${court} at ${x}, ${y}`);
+  }
+  // the Watch's made-up fault (for its photographs) is the umpire's: a serve from the far deuce court, long
+  const sample = /"verdict": "out", "margin": (-?[0-9.]+), "line": "service line", "x": (-?[0-9.]+), "y": (-?[0-9.]+), "doubt": [0-9.]+,\s*"serve": "deuce", "box": \[([^\]]+)\]/.exec(LINK_SWIFT);
+  assert.ok(sample, 'a made-up fault');
+  const r = serveRect('far', 'deuce');
+  assert.deepEqual(sample[4].split(',').map(Number), [r.x0, r.x1, r.y0, r.y1]);
+  const j = judge(r, Number(sample[2]), Number(sample[3]));
+  assert.equal(j.line, 'service line');
+  assert.ok(Math.abs(j.margin - Number(sample[1])) < 0.0015);
+  // a serve out of its box is "Fault" on the Watch; a rally ball's, "Out"
+  assert.match(LINK_SWIFT, /case "out": return serve\.isEmpty \? "Out" : "Fault"/);
 });
 
 // ---------- Apple's symbols ----------

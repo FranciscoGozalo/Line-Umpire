@@ -1,6 +1,7 @@
 /* Calling the lines: the ball finder runs on every frame, the umpire decides each bounce, and "Out" (for a serve
-   out of its box, "Fault") goes to the speaker. The picture dims to keep the phone cool, and the last call shows large enough to read from across the
-   court. If the phone is knocked, or turned, calls pause until you say the court still lines up.
+   out of its box, "Fault") goes to the speaker. The picture dims to keep the phone cool, and the last call shows
+   large enough to read from across the court. If the phone is knocked, or turned, calls pause until you say the
+   court still lines up.
 
    If in doubt, it's in: a ball measured out by less than the camera can tell at that spot is not called (it is
    listed as too close to call). When calling stops, what it decided is kept beside the test clips.
@@ -145,6 +146,8 @@ export default function Calling({ go, cam, cal, setCal, status, settings, setDet
     ahead(unrecorded(aheadPhrases(m.setup)));
     wantNext(stateOf(m));
   }, [matchOn]);
+  // the match changed, however it did: the umpire is told where the next serve comes from
+  useEffect(() => { tellServe(); }, [matchOn ? match : null]);
 
   // A point to side 0 or 1 ('tap', 'out' from a call, or 'watch'), announced in its turn (after an "Out" that gave it).
   function givePoint(to, by) {
@@ -284,7 +287,8 @@ export default function Calling({ go, cam, cal, setCal, status, settings, setDet
                           'centre line', 'sideline' or in doubles 'singles sideline', or 'net')
                out, margin  whether out, and by how much in metres: the gap from the outside of the line to the
                           ball's mark (negative when out)
-               called     'in', 'out', 'out, muted' or 'too close'; for a serve out of its box, 'fault' or 'fault, muted'
+               called     'in', 'out', 'out, muted' or 'too close'; for a serve out of its box, 'fault' or
+                          'fault, muted'
                serve      only for a serve: the box it was judged against, 'deuce' or 'ad' (the court served from), or
                           'either' where it couldn't be told (then only the lines both boxes share were judged: never
                           the centre line); from, how the box was known: 'match' or 'way in' (src/core/umpire.js);
@@ -298,7 +302,8 @@ export default function Calling({ go, cam, cal, setCal, status, settings, setDet
                           simply be put on the court). Nothing after the bounce is kept; a later version may add
                           points with s > 0, so a reader draws what is there, in order.
                score, point  only with a match on: the score as the call was made (match.js scoreLine), and the side
-                          (0 or 1) the "Out" gave the point to, where it gave one (docs/scoring.md)
+                          (0 or 1) the call gave the point to, where it gave one: an "Out", or a second "Fault" on a
+                          point, a double fault (docs/scoring.md)
                net        only with the ball network on: what it saw either side of the bounce, which let the call out
                           (src/core/umpire.js)
              doubt and path are new with 0.3.0, serve with serve calls: older files lack them (review.js works the
@@ -451,10 +456,12 @@ export default function Calling({ go, cam, cal, setCal, status, settings, setDet
   const named = !bar || panel.h >= BAR_ROOMY;
   const big = Math.max(72, Math.min(stage.h * 0.46, stage.w * 0.3, 220));
   const counts = `${total} ${total === 1 ? 'call' : 'calls'} · ${outs - faultCount} out${faultCount ? ` · ${faultCount} ${faultCount === 1 ? 'fault' : 'faults'}` : ''}`;
-  // the latest call's word, held large: "OUT", "FAULT" or "IN", as large as the picture takes on one line (heavy capitals
-  // are about seven tenths of their size wide)
+  /* the latest call's word, held large: "OUT", "FAULT" or "IN", in the middle of the picture, and never wider than the
+     safe part of it either side of the middle allows (heavy capitals are under seven tenths of their size wide): it
+     floats over the picture, so it keeps clear of the system's pill as the rest does */
   const lastWord = last ? (last.out ? (last.serve ? 'FAULT' : 'OUT') : 'IN') : '';
-  const lastSize = Math.min(big, (stage.w * 0.86) / (Math.max(3, lastWord.length) * 0.72));
+  const wordRoom = 2 * Math.min(stage.w / 2 - frame.over.left, stage.w / 2 - frame.over.right);
+  const lastSize = Math.max(40, Math.min(big, wordRoom / (Math.max(3, lastWord.length) * 0.72)));
   // with the ball network on: whether it is ready, and what each of its checks costs (status.netMs)
   const netInfo = status && status.netState ? ` · net ${status.netState === 'ready' ? `${(status.netMs || 0).toFixed(1)} ms` : status.netState.split(':')[0]}` : '';
   const info = demo ? 'A demonstration' : status ? `${Math.round(status.measuredFps || status.fps)} fps · ${(status.procMs || 0).toFixed(1)} ms a frame${netInfo}` : '';

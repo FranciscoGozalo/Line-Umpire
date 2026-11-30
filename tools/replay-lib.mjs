@@ -37,8 +37,10 @@ export function replayNote(note, { params, frames, lines } = {}) {
     const ev = ump.frame(row[0], cands);
     if (!ev) continue;
     if (ev.type === 'call') {
-      const call = lineCall(ev, { doubt: doubtAt(cal, ev.x, ev.y) });
-      events.push({ t: ev.t, bounce: ev.tb, x: ev.x, y: ev.y, half: ev.half, out: ev.out, margin: ev.margin, line: ev.line, called: call ? (call.said ? 'out' : 'too close') : 'in' });
+      // a serve, judged against its box with the doubt the umpire used; a rally ball against its half
+      const serve = !!ev.serve;
+      const call = lineCall(ev, { serve, doubt: serve ? ev.doubt : doubtAt(cal, ev.x, ev.y) });
+      events.push({ t: ev.t, bounce: ev.tb, x: ev.x, y: ev.y, half: ev.half, out: ev.out, margin: ev.margin, line: ev.line, called: call ? (call.said ? (serve ? 'fault' : 'out') : 'too close') : 'in', ...(serve ? { serve: ev.serve } : null) });
     } else {
       events.push({ t: ev.t, bounce: ev.tb, x: ev.x, y: ev.y, half: ev.half, notCalled: ev.why });
     }
@@ -53,6 +55,7 @@ export function eventLine(e, t0 = 0) {
   const when = `${(e.bounce - t0).toFixed(2).padStart(7)} s`;
   const where = `${e.half} half, ${e.x >= 0 ? '+' : '−'}${Math.abs(e.x).toFixed(2)} m across, ${e.y >= 0 ? '+' : '−'}${Math.abs(e.y).toFixed(2)} m along`;
   if (e.notCalled) return `${when}  a bounce, not judged (${e.notCalled}); ${where}`;
-  const what = e.called === 'out' || e.called === 'out, muted' ? `OUT by ${cm(e.margin)}` : e.called === 'too close' ? `too close to call (${cm(e.margin)} out)` : `in by ${cm(e.margin)}`;
-  return `${when}  ${what}, ${e.line}; ${where}`;
+  const what = /^out\b/.test(e.called) ? `OUT by ${cm(e.margin)}` : /^fault\b/.test(e.called) ? `FAULT by ${cm(e.margin)}` : e.called === 'too close' ? `too close to call (${cm(e.margin)} out)` : `in by ${cm(e.margin)}`;
+  const box = e.serve ? `, a serve (${e.serve === 'either' ? 'box not known' : `${e.serve} court`})` : '';
+  return `${when}  ${what}, ${e.line}${box}; ${where}`;
 }

@@ -1,6 +1,7 @@
 // A call seen from above, as a professional line-call replay shows it: the painted line at its true width (5 cm),
 // the ball's mark where it landed (an oval about 4.5 cm long, along the ball's path), how far it was from the line,
 // and the measurement's doubt as a faint band round the mark. The previous and next calls with the Digital Crown.
+// A serve is drawn against the line of its service box it was judged by (the iPhone sends the box with it).
 //
 // The plan is as seen standing at the iPhone's end: away from the iPhone is up the screen. The mark is placed as
 // the iPhone judged it: the umpire takes the mark as 3 cm wide (src/core/geometry.js FOOT), so where the oval's
@@ -117,6 +118,7 @@ struct CallPlan: View {
     /// The line the call was judged against: a point on its outer edge level with the ball, and the way into the
     /// court from it (unit, court metres). nil for a line the plan doesn't know.
     private func judged() -> (edge: CGPoint, inward: CGVector)? {
+        if call.box.count == 4 { return boxEdge(call.box) }
         let halfWidth = play.count > 0 ? play[0] : 4.115
         let halfLength = play.count > 1 ? play[1] : 11.885
         switch call.line {
@@ -128,6 +130,30 @@ struct CallPlan: View {
             return (CGPoint(x: side * halfWidth, y: call.y), CGVector(dx: -side, dy: 0))
         default:
             return nil
+        }
+    }
+
+    /// A serve's box: the edge the call was about, as the umpire chose it (src/core/geometry.js judge): out of the
+    /// box, the edge it is furthest past; in it, the nearest. On its outer edge level with the ball, and the way into
+    /// the box.
+    private func boxEdge(_ b: [Double]) -> (edge: CGPoint, inward: CGVector) {
+        let x = call.x
+        let y = call.y
+        // how far into the box from each edge: x0, x1, y0, y1
+        let d = [x - b[0], b[1] - x, y - b[2], b[3] - y]
+        let outX = max(-d[0], 0, -d[1])
+        let outY = max(-d[2], 0, -d[3])
+        var key = 0
+        if outX > 0 || outY > 0 {
+            key = outX >= outY ? (d[0] < 0 ? 0 : 1) : (d[2] < 0 ? 2 : 3)
+        } else {
+            for k in 1..<4 where d[k] < d[key] { key = k }
+        }
+        switch key {
+        case 0: return (CGPoint(x: b[0], y: y), CGVector(dx: 1, dy: 0))
+        case 1: return (CGPoint(x: b[1], y: y), CGVector(dx: -1, dy: 0))
+        case 2: return (CGPoint(x: x, y: b[2]), CGVector(dx: 0, dy: 1))
+        default: return (CGPoint(x: x, y: b[3]), CGVector(dx: 0, dy: -1))
         }
     }
 

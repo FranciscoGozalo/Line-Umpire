@@ -51,6 +51,8 @@ struct CallInfo: Equatable, Identifiable {
     var y: Double = 0
     var doubt: Double = 0        // metres: how far off the measurement may be at that spot
     var path: [CGPoint] = []     // the ball's way into the bounce, metres, ending where it landed, when the iPhone sends it
+    var serve: String = ""       // a serve's box: deuce, ad or either (not told); empty for a rally ball
+    var box: [Double] = []       // with serve: the box it was judged against, [x0, x1, y0, y1], metres to its lines' outer edges
 
     init() {}
 
@@ -67,12 +69,14 @@ struct CallInfo: Equatable, Identifiable {
             guard pair.count >= 2 else { return nil }
             return CGPoint(x: pair[0], y: pair[1])
         }
+        serve = dict["serve"] as? String ?? ""
+        box = Plain.numbers(dict["box"])
     }
 
-    /// "Out", "In", "Close".
+    /// "Out" ("Fault" for a serve out of its box), "In", "Close".
     var name: String {
         switch verdict {
-        case "out": return "Out"
+        case "out": return serve.isEmpty ? "Out" : "Fault"
         case "close": return "Close"
         default: return "In"
         }
@@ -409,6 +413,9 @@ enum Sample {
             ["verdict": "close", "margin": -0.021, "line": "sideline", "x": 4.151, "y": -6.2, "doubt": 0.025],
             ["verdict": "out", "margin": -0.042, "line": "baseline", "x": -3.9, "y": 11.942, "doubt": 0.031,
              "path": [[-3.78, 11.35], [-3.82, 11.55], [-3.86, 11.75], [-3.9, 11.942], [-3.93, 12.1], [-3.96, 12.26]]],
+            // a serve from the far end's deuce court, long of the near box's service line: a fault
+            ["verdict": "out", "margin": -0.042, "line": "service line", "x": 2.1, "y": -6.457, "doubt": 0.016,
+             "serve": "deuce", "box": [-0.025, 4.115, -6.4, 0.0]],
         ]
         var state: [String: Any] = [
             "v": 1, "sentAt": Date().timeIntervalSince1970 * 1000, "ready": true, "hint": "",

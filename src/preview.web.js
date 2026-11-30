@@ -7,7 +7,7 @@
    &cal=1 (a court has been marked; checks and calling have one anyway) &cal=marks (marks only, no crossings found)
    &phase=result (Mark: what the phone found) &drag=0..3 (Mark: a circle being dragged) &marks=off (Mark: bad marks)
    &crossings=0 (Mark: the line finder finds no crossings, so the court is from the marks alone)
-   &calls=8 &last=out|in|close (Calling: the latest call held on screen) &paused=1 &seeing=1
+   &calls=8 &last=out|in|close|fault (Calling: the latest call held on screen; fault: a serve long of its box) &paused=1 &seeing=1
    &remembered=1 (the court is one remembered from an earlier opening)
    &mount=solid|wobbly|moved|testing (Checks) &clips=3 &recording=1 &note=Some+words
    &sessions=4 (looking back: that many made-up sessions, none without it; the first screen of an iPhone Duo that is
@@ -20,14 +20,16 @@
    of the row swiped, which is then swiped all the way, else of the session shown; under Test Clips, of the first
    session's calls)
    The made-up sessions' calls carry the way in and the doubt, as calling keeps them now, except session 3's, which
-   is an older file without them. Two made-up test clips were recorded during the first.
+   is an older file without them. Today's (session 0) has serves judged from call 16 on: call 22 a fault long of the
+   near box's service line, call 28 one over the far box's centre line, call 34 too close to call, call 40 in, its box
+   not known. Two made-up test clips were recorded during the first.
    &picture=landscape|portrait (which way the camera's picture is, whatever the window's shape)
    &find=aiming|searching|found|lost|live (Aim: aiming, looking for the court, found it and counting down, can't find
    it; live: it looks for itself, through the stand-in line finder)
    &match=setup|setup-doubles (the Match page filled in) |new|play|doubles|over|long (a match being played, or won;
    Calling then shows its score) &results=1 (a result kept from an earlier match)
    &key=none|ready|novoice|refused|offline (the ElevenLabs Key page: no key, or one kept and what ElevenLabs said) */
-import { COURT, FOOT, calibrateFromCorners, cornerPoints, intrinsics, judge, predictKeypoints, rallyRect, refineCalibration } from './core/geometry';
+import { COURT, FOOT, calibrateFromCorners, cornerPoints, intrinsics, judge, predictKeypoints, rallyRect, refineCalibration, serveRect } from './core/geometry';
 import { pictureSize, project, sim } from '../modules/line-umpire-camera';
 import { DEFAULT_FORMAT } from './core/score';
 import { give, resultOf, startMatch } from './core/match';
@@ -97,6 +99,27 @@ function madeWay(x, y, r) {
   return [-0.15, -0.1, -0.05].map((s) => [s, r2(x + ((x - hx) / len) * speed * s), r2(y + ((y - hy) / len) * speed * s)]);
 }
 
+/* A serve's way in, as calling keeps it: from the server's place behind their baseline (a metre from the centre
+   mark, on the side the court served from says), at about 30 m/s across the court. */
+function serveWay(x, y, end, court) {
+  const right = court === 'ad' ? -1 : 1;
+  const hx = (end === 'near' ? 1 : -1) * right * (court ? 1 : 0.4);
+  const hy = end === 'near' ? -12.2 : 12.2;
+  const len = Math.hypot(x - hx, y - hy);
+  const r2 = (v) => Math.round(v * 100) / 100;
+  return [-0.15, -0.1, -0.05].map((s) => [s, r2(x + ((x - hx) / len) * 30 * s), r2(y + ((y - hy) / len) * 30 * s)]);
+}
+
+/* Today's serves judged (session 0), before rally call i: where the server stood (end, court; null: the box not
+   known) and where the ball landed. */
+const SERVES_TODAY = {
+  15: ['near', 'deuce', -2.0, 5.1],
+  20: ['far', 'ad', -1.6, -(COURT.svc + FOOT + 0.09)],
+  25: ['near', 'ad', -(COURT.lw / 2 + FOOT + 0.06), 4.0],
+  30: ['far', 'deuce', COURT.halfS + FOOT + 0.008, -4.0],
+  35: ['near', null, 1.2, 5.6],
+};
+
 /* Looking back: made-up sessions, each a calls file as calling keeps one (App.js saveNotes). The balls are placed by
    hand and judged by the court's own rule, so each dot sits where its words say. The first is today's; the others
    are earlier days'. Session 3 is an older file, from before calls kept their way in and doubt. */
@@ -161,8 +184,19 @@ function madeSession(index, quiet) {
     const half = y > 0 ? 'far' : 'near';
     const j = judge(rallyRect(half === 'far' ? 'near' : 'far', lines), x, y);
     t += 4 + r() * 38;
-    // a serve, kept but never judged
-    if (i % 5 === 0) events.push({ t: r3(t - 3.1), bounce: r3(t - 3.14), x: r3(r() * 3 - 1.5), y: r3(far * 5.2), half, notCalled: 'serve' });
+    // a serve: judged against its box in today's session from call 16 on, otherwise kept but not judged (as every
+    // serve was before serves were called)
+    const sv = index === 0 && i % 5 === 0 ? SERVES_TODAY[i] : null;
+    if (sv) {
+      const [end, court, sx, sy] = sv;
+      const box = serveRect(end, court);
+      const k = judge(box, sx, sy);
+      events.push({
+        t: r3(t - 3.1), bounce: r3(t - 3.14), x: r3(sx), y: r3(sy), half: sy > 0 ? 'far' : 'near', out: k.out, margin: r3(k.margin), line: k.line,
+        called: k.out ? (-k.margin <= doubt(sy) ? 'too close' : 'fault') : 'in', doubt: r3(doubt(sy)), path: serveWay(sx, sy, end, court),
+        serve: court || 'either', ...(court ? { from: 'match' } : null),
+      });
+    } else if (i % 5 === 0) events.push({ t: r3(t - 3.1), bounce: r3(t - 3.14), x: r3(r() * 3 - 1.5), y: r3(far * 5.2), half, notCalled: 'serve' });
     events.push({
       t: r3(t), bounce: r3(t - 0.04), x: r3(x), y: r3(y), half, out: j.out, margin: r3(j.margin), line: j.line,
       called: j.out ? (-j.margin <= doubt(y) ? 'too close' : 'out') : 'in',
@@ -197,6 +231,17 @@ function madeCalls(count, hold, lines) {
   const callEvents = [];
   for (let i = count - 1; i >= 0; i--) {
     const kind = i === 0 && hold ? hold : i === 3 ? 'close' : i % 3 === 0 ? 'out' : 'in';
+    const n = count - i;
+    if (kind === 'fault') {
+      // a serve from the far end's deuce court, long of the near box's service line by 4.2 cm
+      const x = 2.1;
+      const y = -(COURT.svc + FOOT + 0.042);
+      const k = judge(serveRect('far', 'deuce'), x, y);
+      const doubt = Math.min(doubtHere(y), -k.margin - 0.004);
+      callEvents.push({ t: 100 + n * 7, bounce: 100 + n * 7 - 0.04, x: r3(x), y: r3(y), half: 'near', out: true, margin: r3(k.margin), line: k.line, called: 'fault', doubt: r3(doubt), path: serveWay(x, y, 'far', 'deuce'), serve: 'deuce', from: 'match' });
+      calls.unshift({ type: 'call', n, x, y, out: true, close: false, margin: k.margin, line: k.line, half: 'near', serve: 'deuce', at: Date.now() + 1e9 });
+      continue;
+    }
     const by = [0.042, 0.31, 0.008, 0.021, 0.66, 0.027][i % 6];
     const line = LINES[i % 2];
     // the newest out lands by the phone, where 4.2 cm is plenty to call
@@ -210,7 +255,6 @@ function madeCalls(count, hold, lines) {
     const j = judge(rallyRect(far ? 'near' : 'far', lines), x, y);
     const doubt = kind === 'close' ? Math.max(doubtHere(y), by + 0.004) : Math.min(doubtHere(y), j.out ? -j.margin - 0.004 : 1);
     const called = !j.out ? 'in' : -j.margin <= doubt ? 'too close' : 'out';
-    const n = count - i;
     callEvents.push({ t: 100 + n * 7, bounce: 100 + n * 7 - 0.04, x: r3(x), y: r3(y), half, out: j.out, margin: r3(j.margin), line: j.line, called, doubt: r3(doubt), path: madeWay(x, y, r) });
     calls.unshift({
       type: 'call', n, x, y, out: j.out, close: called === 'too close', margin: j.margin, line: j.line, half,
