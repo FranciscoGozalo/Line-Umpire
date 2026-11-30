@@ -5,7 +5,7 @@
    is exactly as it was; with it on, a call goes out only when the network saw the ball either side of the bounce. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join, resolve } from 'node:path';
 import { intrinsics, calibrateFromCorners, predictKeypoints, refineCalibration } from '../src/core/geometry.js';
@@ -300,14 +300,20 @@ test("the model ships in a bundle of the camera's pod, where BallNet.swift looks
   const [, name, list] = bundles;
   // the name BallNet.swift looks for
   assert.match(NET, new RegExp(`forResource: "${name}", withExtension: "bundle"`));
-  assert.match(NET, /static let modelName = "BallNet"/);
   const files = [...list.matchAll(/'([^']+)'/g)].map((m) => m[1]);
-  assert.deepEqual(files, ['BallNet/BallNet.mlpackage', 'BallNet/LICENSE-WASB.txt']);
-  // relative to the podspec's own folder, as CocoaPods reads them; the package whole
+  assert.deepEqual(files, ['BallNet/*.mlpackage', 'BallNet/LICENSE-WASB.txt']);
+  // relative to the podspec's own folder, as CocoaPods reads them: the packages there are the models BallNet.swift
+  // loads (one a size), each whole
   const dir = join(root, 'modules/line-umpire-camera/ios');
-  for (const f of files) assert.ok(existsSync(join(dir, f)), f);
-  for (const f of ['Manifest.json', 'Data/com.apple.CoreML/model.mlmodel', 'Data/com.apple.CoreML/weights/weight.bin']) {
-    assert.ok(existsSync(join(dir, 'BallNet/BallNet.mlpackage', f)), f);
+  assert.ok(existsSync(join(dir, 'BallNet/LICENSE-WASB.txt')));
+  const models = [...NET.slice(NET.indexOf('static let models'), NET.indexOf('static let modelVersion')).matchAll(/\("(\w+)", \d+, \d+\)/g)].map((m) => m[1]);
+  assert.deepEqual(models.sort(), ['BallNet128', 'BallNet288x512', 'BallNet96']);
+  const packages = readdirSync(join(dir, 'BallNet')).filter((f) => f.endsWith('.mlpackage')).map((f) => f.replace(/\.mlpackage$/, ''));
+  assert.deepEqual(packages.sort(), models.sort());
+  for (const m of models) {
+    for (const f of ['Manifest.json', 'Data/com.apple.CoreML/model.mlmodel', 'Data/com.apple.CoreML/weights/weight.bin']) {
+      assert.ok(existsSync(join(dir, 'BallNet', `${m}.mlpackage`, f)), `${m}: ${f}`);
+    }
   }
   // nothing in the bundle's folder is taken for source by the pod
   assert.match(podspec, /s\.source_files = "\*\*\/\*\.\{h,m,mm,swift\}"/);
