@@ -12,9 +12,10 @@ App Store: it goes to your iPhone through TestFlight.
   second and a half while it stays still. Found: the court in green with a tick, Adjust (Mark, from the court found)
   and Start Now, and calling starts by itself after three more seconds of stillness; moving the phone stops the count.
   Not found after ten seconds of trying, it says so and Mark It Myself becomes the main button; it keeps trying. With
-  Spoken Directions on it says the level in the iPhone voice, and "Court found. Calling starts in three seconds." and
-  "I can't find the court. Hold the phone still, or mark it yourself." in The Tennis Broker voice (the chair's
-  recordings `chair_found` and `chair_notfound`, through `src/voice.js`; the iPhone voice wherever they can't play).
+  Spoken Directions on it says it all in The Tennis Broker voice: the sentence and the level (recorded directions,
+  below), and "Court found. Calling starts in three seconds." and "I can't find the court. Hold the phone still, or
+  mark it yourself." (the chair's recordings `chair_found` and `chair_notfound`), through `src/voice.js`; the iPhone
+  voice wherever a recording can't play.
   Marking by hand, then Checks, is as it was. A court found counts as set exactly as a marked one: it is kept for the
   next opening, and the Apple Watch's Start Calling goes. The looking keeps out of the camera's way: one still at a
   time and no other still taken while it is looked at (the line finder reads the latest), only while the phone is
@@ -182,6 +183,18 @@ App Store: it goes to your iPhone through TestFlight.
   several takes each, all calm (made again the same morning: the first takes were shouted), the chair's lines and the
   game scores, played the moment they are due; the iPhone voice says anything not recorded,
   and anything a recording can't play (`src/voice.js`, `docs/calls.md`).
+- **Spoken Directions in The Tennis Broker voice** (30 November 2026; Francisco: "have the instructions set up in the
+  tennis broker voice too"): everything the phone says as it talks you through setting up, recorded, 18 sentences
+  with two takes each (`assets/voice/dir_*.wav`): Aim's sentence and the level (on its side, level, and "raise the
+  left/right end a touch, a little, a fair bit, a lot", each of the eight recorded whole), Checks' shake test ("Give
+  the fence a gentle shake, then let go." and its three verdicts), and Calling's "A made-up rally. This is how the
+  calls will sound.", "Check the court still lines up." and "That's the demonstration.". A direction plays by its
+  words (`src/core/directions.js`: the words, exactly as the screens say them, and their recordings): `sayWords` plays
+  the next of its takes, never the same twice running, and the iPhone voice says any other words, or a direction
+  whose recording can't play, as before. When each is said is unchanged: Aim's level still waits its turn behind what
+  is being said and drops what was waiting, so two never play over each other. Comes by update (the recordings
+  travel with it); a sentence changed on a screen is the iPhone voice's until it is recorded again
+  (`test/directions.test.mjs` fails until it is; `docs/calls.md`, "The directions").
 - **Match** (first screen: a row; a disc in the strip of a closed, upright Duo): singles or doubles, first names,
   who serves, the format. While calling, the score beside the picture, a point button for each side, Undo, and the
   chair calling the score after every point and every change of ends; an "Out" gives the point to the side at that
@@ -400,7 +413,7 @@ The same logic as the line-calling mock, tested here on simulated play (`npm tes
 
 | Folder | What is in it |
 | --- | --- |
-| `src/core` | The logic, plain JavaScript: the court and the camera (`geometry.js`), the umpire (`umpire.js`), the setup guidance (`guide.js`), finding the court without marks (`findCourt.js`), what is said about a ball and how (`calls.js`), which recording says it and when (`voice.js`), a session's calls read back for looking over them (`review.js`), which ball finder is calling and which called a session (`finder.js`), a ball's way into its bounce (`path.js`), a call close up from above (`closeup.js`), deleting a session: what goes, what stays and which is shown after (`deleting.js`), the score and the chair umpire's words (`score.js`), a match as it is kept (`match.js`), sentences made in The Tennis Broker voice (`phrases.js`), what the iPhone and the Apple Watch say to each other (`watch.js`), and what the phone on the fence, the server and a second phone say to each other (`live.js`) |
+| `src/core` | The logic, plain JavaScript: the court and the camera (`geometry.js`), the umpire (`umpire.js`), the setup guidance (`guide.js`), finding the court without marks (`findCourt.js`), what is said about a ball and how (`calls.js`), which recording says it and when (`voice.js`), the setup's spoken directions and their recordings (`directions.js`), a session's calls read back for looking over them (`review.js`), which ball finder is calling and which called a session (`finder.js`), a ball's way into its bounce (`path.js`), a call close up from above (`closeup.js`), deleting a session: what goes, what stays and which is shown after (`deleting.js`), the score and the chair umpire's words (`score.js`), a match as it is kept (`match.js`), sentences made in The Tennis Broker voice (`phrases.js`), what the iPhone and the Apple Watch say to each other (`watch.js`), and what the phone on the fence, the server and a second phone say to each other (`live.js`) |
 | `src` | The app's shell (`App.js`: the screens, the one camera, which way up, the match being played), what it remembers (`store.js`), secrets kept in the Keychain (`secure.js`), keeping the screen on (`awake.js`), the voice (`voice.js`, with the recordings listed in `voice-files.js`), names made by ElevenLabs (`broker.js`), the clipboard (`paste.js`), the Apple Watch from the iPhone's side (`watch.js`), the sessions kept and deleting one (`sessions.js`), sharing the calls with a second phone (`live.js`) and following another phone (`follow.js`) |
 | `src/demo` | Try It Here: the made-up rally (`play.js`), its drawn court (`DrawnCourt.js`), and the simulator behind it and behind the tests (`sim.js`: play, what a ball finder would report of it, and where each ball really landed) |
 | `docs` | Plans: calls like a real umpire, with recorded voices (`calls.md`), keeping the score (`scoring.md`), the ball network (`ball-net.md`), and the live link (`live-link.md`) |

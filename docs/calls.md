@@ -181,6 +181,48 @@ after match, about 5,500 in all, after which nothing more is made. Two requests 
 seconds; leaving Calling drops what it asked for and hasn't started. A sentence that isn't ready when it is due is
 said by the iPhone voice, at once.
 
+## The directions (30 November 2026)
+
+Francisco: "have the instructions set up in the tennis broker voice too". With Spoken Directions on (first screen)
+everything the phone says to talk you through setting up is now The Tennis Broker voice. Until then only the court
+found and not found were (the chair's `found` and `notFound`); every other direction was the iPhone voice.
+
+| Where | Words (two takes each) |
+| --- | --- |
+| Aim | Put the far baseline inside the marks. The phone finds the court by itself. |
+| Aim, the level (`guide.js` `levelAdvice`) | Turn the phone on its side. · Level. · Turn it on the mount: raise the left end a touch. (and a little, a fair bit, a lot; the right end the same: eight sentences, each recorded whole) |
+| Checks, the mount | Give the fence a gentle shake, then let go. · It moved. Aim it and mark the court again. · It wobbles. Tighten the mount, then test again. · Mount is solid. |
+| Calling | A made-up rally. This is how the calls will sound. · Check the court still lines up. · That's the demonstration. |
+
+- **Which are said.** "Waiting for the motion sensor…" is shown but never said (Aim says the level only while the
+  phone is off level, which needs a reading), so it isn't recorded. "Level." and the four "a touch" sentences
+  aren't said today either: the level is said only past 2 degrees off, and "a touch" is under 1.25. They are
+  recorded all the same, so the ten the level can give are all there if that changes.
+- **Made** in The Tennis Broker voice (male), Eleven v4, each sentence with "[calm]" before it and its words exactly
+  as the screen has them, as MP3 (44.1 kHz). A trial of two sentences, plain and with "[calm]", came out alike
+  (plain 136 and 152 Hz, calm 124 and 150, the chair's own lines 137 to 156); "[calm]" was kept, as for the calls.
+- **Checked before keeping:** each take heard by a speech model, after trimming, saying exactly its words (case,
+  stops and the hyphen in "made-up" aside); no pause inside a line longer than half a second (the longest, 0.49 s,
+  is between the demonstration's two sentences); pitched 107 to 150 Hz (median 130). One take failed ("Check the cord
+  still lines up.") and was made a third time; the other 35 passed first time.
+- **Trimmed and levelled** to the chair's (24 kHz mono 16-bit WAV, as the others): each starts 15 ms before its first
+  sound (a breath or click before it left out), ends 80 ms after its last, and is brought to the loudness of
+  `chair_found` and `chair_notfound` (voiced part -16.7 dB; peak at most -1.5 dB, as every chair line; one take
+  needed the gentle compressor to get there, and one stays 0.3 dB under, held by its peak). 0.8 to 5 seconds each.
+- **Kept:** 18 directions, two takes each, 36 recordings (`assets/voice/dir_*.wav`, 4.9 MB; the update now carries 87
+  recordings, 88 assets). 1,909 characters sent, the trial and the third take included ("[calm]" and all); the
+  account's count rose by 844 credits over the session.
+- **How they play** (`src/core/directions.js`, `src/core/voice.js`, tested in `test/directions.test.mjs`): a
+  direction is played by its words. The screens say them with `sayWords` exactly as they show them (Checks used to call
+  the iPhone voice itself; it now goes through `src/voice.js` too, at once, as before), and the voice plays the next
+  take of the recording that says exactly those words, from a shuffled round so the same take never comes twice
+  running; any other words, a direction not loaded yet, a build without the player, or a take that doesn't start: the
+  iPhone voice, as before. When each is said is unchanged, and a direction is timed by its recording's length: Aim
+  drops what was waiting before a new direction, which then waits for the one playing, so the level said every few
+  seconds never plays over itself, and the court found still cuts in at once.
+- **A sentence changed on a screen** is said by the iPhone voice until it is recorded: the test fails for any words
+  a screen says with `sayWords` that `DIRECTIONS` hasn't, and for any direction missing a take.
+
 ## For Francisco to decide
 
 1. "Out" only, as an umpire calls, or "Long" and "Wide" as a choice in the app?
