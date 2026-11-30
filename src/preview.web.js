@@ -14,7 +14,9 @@
    it) &session=2 (which is chosen, from 0) &quiet=1 (nothing was judged in it) &show=out|close &call=12
    &setup=1 (the first screen's own page, as opened from looking back) &larger=1 (the arrangement it takes with
    Larger Text on; the words themselves are not drawn larger in a browser)
-   &picture=landscape|portrait (which way the camera's picture is, whatever the window's shape) */
+   &picture=landscape|portrait (which way the camera's picture is, whatever the window's shape)
+   &find=searching|found|lost|live (Aim: looking for the court, found it and counting down, can't find it; live: it
+   looks for itself, through the stand-in line finder) */
 import { COURT, FOOT, calibrateFromCorners, cornerPoints, intrinsics, judge, predictKeypoints, rallyRect, refineCalibration } from './core/geometry';
 import { pictureSize, project, sim } from '../modules/line-umpire-camera';
 
@@ -194,6 +196,8 @@ export function previewState() {
     call: q.get('call') ? +q.get('call') : null,
     setUp: !!q.get('setup'),
     largerText: !!q.get('larger'),
+    find: q.get('find'),
+    foundCal: q.get('find') === 'found' ? { ...makeCal(w, h, true), auto: true } : null,
     note: q.get('note'),
   };
 }

@@ -56,3 +56,32 @@ export class Steady {
     return 'shaking';
   }
 }
+
+/* Whether the phone is held still, for setting up: Aim looks for the court once it has been still for a second, and
+   starts calling once a court found has been still for three more. Readings that all lie within `within` degrees of
+   their mean, over the last `span` seconds, are still; `since` is when that began (null while it moves). */
+export class StillWatch {
+  constructor(options = {}) {
+    this.o = { within: 0.25, span: 0.8, ...options };
+    this.recent = [];
+    this.since = null;
+  }
+
+  // t in seconds, g a gravity reading. Answers how long it has been still, in seconds (0 while it moves).
+  read(t, g) {
+    if (!g || g.gx == null) return this.still(t);
+    this.recent.push({ t, g });
+    while (this.recent.length && t - this.recent[0].t > this.o.span) this.recent.shift();
+    const n = this.recent.length;
+    const mean = { gx: 0, gy: 0, gz: 0 };
+    for (const r of this.recent) { mean.gx += r.g.gx / n; mean.gy += r.g.gy / n; mean.gz += r.g.gz / n; }
+    const steadyNow = n >= 3 && t - this.recent[0].t >= this.o.span * 0.75 && this.recent.every((r) => turnedBy(mean, r.g) <= this.o.within);
+    if (!steadyNow) this.since = null;
+    else if (this.since == null) this.since = this.recent[0].t;
+    return this.still(t);
+  }
+
+  still(t) {
+    return this.since == null ? 0 : Math.max(0, t - this.since);
+  }
+}

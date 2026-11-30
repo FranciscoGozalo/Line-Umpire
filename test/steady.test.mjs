@@ -54,3 +54,20 @@ test('with no motion sensor it never says anything but steady', () => {
   const t = new Steady(tipped(0));
   assert.equal(t.read(1, {}), 'steady');
 });
+
+test('setting up: still once a second of readings agree; moving starts it again', async () => {
+  const { StillWatch } = await import('../src/core/steady.js');
+  const w = new StillWatch();
+  const level = { gx: -0.95, gy: 0.01, gz: 0.3 };
+  const tilted = (deg) => { const a = (deg * Math.PI) / 180; return { gx: -0.95 * Math.cos(a), gy: 0.01, gz: 0.3 + 0.95 * Math.sin(a) }; };
+  let held = 0;
+  for (let i = 0; i <= 20; i++) held = w.read(i * 0.1, i % 2 ? tilted(0.05) : level);
+  assert.ok(held > 1.1 && held < 2.1, `still for ${held}`);
+  // a nudge of a degree: no longer still
+  assert.equal(w.read(2.1, tilted(1)), 0);
+  for (let i = 1; i <= 6; i++) w.read(2.1 + i * 0.1, tilted(1));
+  // still again only once the readings of a second agree
+  assert.ok(w.read(2.8, tilted(1)) < 0.5);
+  for (let i = 9; i <= 30; i++) held = w.read(2.0 + i * 0.1, tilted(1));
+  assert.ok(held > 1.2, `still again for ${held}`);
+});

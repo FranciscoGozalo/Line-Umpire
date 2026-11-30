@@ -264,37 +264,37 @@ const WEIGHT = { [CENTRE_T]: 2, [NET]: 1.5 };
 /* Where those crossings land, over every place the phone may be (heights 1.5 to 3.5 m, 2 to 8 m back, 2 m either side
    of the middle, turned up to 14 degrees, with gravity's tilt and level): each spot of a grid, with the directions its
    lines run there, is a question; those landed on most often are asked first. [{ ask, type, weight }] */
-export function planScan(K, level, o = SEARCH) {
+function planSlice(bins, K, level, o, height) {
   const [su, sv] = o.spacing;
-  const bins = new Map();
   const size = { w: K.w, h: K.h };
-  for (let height = 1.5; height <= 3.51; height += 0.25) {
-    for (let back = 2; back <= 8.01; back += 1.5) {
-      for (let x = -2; x <= 2.01; x += 0.5) {
-        for (let yaw = -14; yaw <= 14.01; yaw += 2) {
-          const cam = cameraOf({ x, back, height, yaw, pitch: level.pitch, roll: level.roll, f: K.f, cx: K.cx, cy: K.cy });
-          for (const k of SCANNED) {
-            if (byTheNet(cam, k, o.tape)) continue;
-            const a = askFor(cam, k, 12, size, 24);
-            if (!a) continue;
-            const a1 = ((Math.atan2(a[3], a[2]) * DEG) % 180 + 180) % 180;
-            const a2 = ((Math.atan2(a[5], a[4]) * DEG) % 180 + 180) % 180;
-            const key = `${k}:${Math.floor(a[0] / su)}:${Math.floor(a[1] / sv)}:${Math.round(a2 / 16) % 12}:${Math.round(a1 / 10) % 18}`;
-            let b = bins.get(key);
-            if (!b) { b = { type: k, n: 0, u: 0, v: 0, e1: [0, 0], e2: [0, 0] }; bins.set(key, b); }
-            b.n++;
-            b.u += a[0];
-            b.v += a[1];
-            // directions averaged as lines (either way along a line is the same line)
-            const s1 = b.e1[0] * a[2] + b.e1[1] * a[3] < 0 ? -1 : 1;
-            const s2 = b.e2[0] * a[4] + b.e2[1] * a[5] < 0 ? -1 : 1;
-            b.e1 = [b.e1[0] + s1 * a[2], b.e1[1] + s1 * a[3]];
-            b.e2 = [b.e2[0] + s2 * a[4], b.e2[1] + s2 * a[5]];
-          }
+  for (let back = 2; back <= 8.01; back += 1.5) {
+    for (let x = -2; x <= 2.01; x += 0.5) {
+      for (let yaw = -14; yaw <= 14.01; yaw += 2) {
+        const cam = cameraOf({ x, back, height, yaw, pitch: level.pitch, roll: level.roll, f: K.f, cx: K.cx, cy: K.cy });
+        for (const k of SCANNED) {
+          if (byTheNet(cam, k, o.tape)) continue;
+          const a = askFor(cam, k, 12, size, 24);
+          if (!a) continue;
+          const a1 = ((Math.atan2(a[3], a[2]) * DEG) % 180 + 180) % 180;
+          const a2 = ((Math.atan2(a[5], a[4]) * DEG) % 180 + 180) % 180;
+          const key = `${k}:${Math.floor(a[0] / su)}:${Math.floor(a[1] / sv)}:${Math.round(a2 / 16) % 12}:${Math.round(a1 / 10) % 18}`;
+          let b = bins.get(key);
+          if (!b) { b = { type: k, n: 0, u: 0, v: 0, e1: [0, 0], e2: [0, 0] }; bins.set(key, b); }
+          b.n++;
+          b.u += a[0];
+          b.v += a[1];
+          // directions averaged as lines (either way along a line is the same line)
+          const s1 = b.e1[0] * a[2] + b.e1[1] * a[3] < 0 ? -1 : 1;
+          const s2 = b.e2[0] * a[4] + b.e2[1] * a[5] < 0 ? -1 : 1;
+          b.e1 = [b.e1[0] + s1 * a[2], b.e1[1] + s1 * a[3]];
+          b.e2 = [b.e2[0] + s2 * a[4], b.e2[1] + s2 * a[5]];
         }
       }
     }
   }
+}
+
+function planOf(bins) {
   const out = [];
   for (const b of bins.values()) {
     const l1 = Math.hypot(b.e1[0], b.e1[1]);
@@ -303,6 +303,34 @@ export function planScan(K, level, o = SEARCH) {
   }
   out.sort((p, q) => q.weight - p.weight);
   return out;
+}
+
+const HEIGHTS = [1.5, 1.75, 2, 2.25, 2.5, 2.75, 3, 3.25, 3.5];
+
+export function planScan(K, level, o = SEARCH) {
+  const bins = new Map();
+  for (const height of HEIGHTS) planSlice(bins, K, level, o, height);
+  return planOf(bins);
+}
+
+// The same, made a height at a time with a pause between (the phone's screen keeps moving), and kept: gravity read
+// again to a quarter of a degree, on the same lens, asks for the same plan.
+const plans = new Map();
+const pause = () => new Promise((r) => setTimeout(r, 0));
+export async function planFor(K, level, o = SEARCH) {
+  const q = (v) => Math.round(v * 4) / 4;
+  const key = `${K.w}x${K.h}:${K.f.toFixed(1)}:${q(level.pitch)}:${q(level.roll)}`;
+  if (plans.has(key)) return plans.get(key);
+  const at = { pitch: q(level.pitch), roll: q(level.roll) };
+  const bins = new Map();
+  for (const height of HEIGHTS) {
+    planSlice(bins, K, at, o, height);
+    await pause();
+  }
+  const plan = planOf(bins);
+  if (plans.size > 6) plans.clear();
+  plans.set(key, plan);
+  return plan;
 }
 
 // Answers within 2 pixels of each other are one crossing: { u, v, q, types: Set, n (how many questions found it) }
@@ -396,7 +424,7 @@ const PAIRS = [
    sharpens, as every crossing it rests on is the court's to a fraction of a pixel; one that rests on crossings that
    only happened to be near doesn't. Returns the best few, each { pose, score }, best first. */
 export function guesses(groups, K, level, opts = {}) {
-  const o = { ...SEARCH, reach: 30, grow: [15, 8], tight: 4, keep: 8, shortlist: 60, support: 2, many: 5, ...opts };
+  const o = { ...SEARCH, reach: 30, grow: [15, 8], tight: 4, keep: 8, shortlist: 60, support: 2, many: 5, most: 40, ...opts };
   const size = { w: K.w, h: K.h };
   const level0 = cameraOf({ x: 0, back: 0, height: 1, yaw: 0, pitch: level.pitch, roll: level.roll, f: K.f, cx: K.cx, cy: K.cy });
   const byType = new Map();
@@ -446,6 +474,8 @@ export function guesses(groups, K, level, opts = {}) {
     return { score, seen, by };
   };
   const found = [];
+  // the crossings found by the most questions first, and not too many: the pairs grow as their square
+  for (const list of byType.values()) list.sort((p, q) => q.n - p.n).splice(o.most);
   for (const [ka, kb] of PAIRS) {
     const A = byType.get(ka);
     const B = byType.get(kb);
@@ -829,7 +859,7 @@ export async function findCourt({ w, h, fov, gravity, camera = 'front', ask, can
   if (!level) return done({ ok: false, why: 'no gravity' });
   const K = lensOf(w, h, fov);
   const size = { w, h };
-  const plan = given || planScan(K, level, o);
+  const plan = given || await planFor(K, level, o);
   const call = async (qs) => {
     stats.calls++;
     stats.points += qs.length;
@@ -859,6 +889,8 @@ export async function findCourt({ w, h, fov, gravity, camera = 'front', ask, can
     asked += n;
     answers = answers.concat(takeAnswers(qs, await call(qs), 8));
     if (asked >= look) break;
+    // half-way through the look, a guess as strong as they come is refined at once
+    if (asked < look / 2 || asked - n >= look / 2) continue;
     for (const g of guesses(gather(answers), K, level, { ...o, keep: 1 })) {
       if (g.score < o.strong) continue;
       const verdict = await attempt(g);
