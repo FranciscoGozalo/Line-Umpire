@@ -243,6 +243,24 @@ const ROOM = { near: 4.3, far: 2.7, side: 1.1, most: 2.7 };
 // (the file's own distance, often five metres or more, would take the court's room).
 const PHONE_BACK = 3.1;
 
+/* Where the word Phone goes, in points from the plan's top: under the phone's mark, or over it where less is in its
+   way there. In the way is a ball whose dot (or the ring round the chosen ball, which counts for three) comes within
+   `margin` of the word itself (`text` wide, centred on the mark). `points` are { x, y, r, weight } in points. The word
+   is drawn below the balls, so a ball it can't avoid still shows. */
+export const LABEL = { w: 60, text: 48, h: 16, gap: 13, margin: 2 };
+export function phoneLabelTop(phone, points) {
+  const mid = Math.max(LABEL.w / 2, phone.x);
+  const half = LABEL.text / 2;
+  const cost = (top) => points.reduce((sum, p) => {
+    const r = (p.r || 3) + LABEL.margin;
+    const hit = p.x > mid - half - r && p.x < mid + half + r && p.y > top - r && p.y < top + LABEL.h + r;
+    return sum + (hit ? p.weight || 1 : 0);
+  }, 0);
+  const under = phone.y + LABEL.gap;
+  const over = phone.y - LABEL.gap - LABEL.h;
+  return cost(over) < cost(under) ? over : under;
+}
+
 // How tall the plan is for its width, when nothing landed wider than it usually shows.
 export const PLAN_SHAPE = (2 * COURT.halfD + 2 * ROOM.side) / (2 * COURT.halfL + ROOM.near + ROOM.far);
 

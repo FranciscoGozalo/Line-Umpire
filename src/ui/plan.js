@@ -9,7 +9,7 @@ import { StyleSheet, View } from 'react-native';
 import Svg, { Circle, Line, Path, Rect } from 'react-native-svg';
 import { COURT } from '../core/geometry';
 import { headingOf, pathOf } from '../core/path';
-import { courtLines, fitPlan } from '../core/review';
+import { courtLines, fitPlan, LABEL, phoneLabelTop } from '../core/review';
 import { GUIDE, HALO, LINE } from './camera';
 import { C, T, Tx } from './kit';
 
@@ -86,6 +86,12 @@ export const CourtPlan = React.memo(function CourtPlan({ width, height, lines, p
   const phone = fit.at(plan.phone.x, plan.phone.y);
   const ring = call && call.x != null ? fit.at(call.x, call.y) : null;
   const way = faint && ring ? wayPoints(call, fit.at) : null;
+  // the word Phone keeps clear of the balls, the ring and the chosen ball's way in and on (its arrow's tip most)
+  const labelTop = phoneLabelTop(phone, [
+    ...(way ? [...way.into.map((p) => ({ ...p, r: 2 })), { ...way.on[1], r: 6, weight: 2 }] : []),
+    ...(ring ? [{ ...ring, r: 9, weight: 3 }] : []),
+    ...shown.filter((c) => c.x != null).map((c) => ({ ...fit.at(c.x, c.y), r: 3.2 })),
+  ]);
   const tally = ['in', 'out', 'close'].map((v) => [shown.filter((c) => c.verdict === v).length, v === 'close' ? 'too close to call' : v]).filter(([k]) => k > 0).map(([k, v]) => `${k} ${v}`);
 
   // a touch picks the nearest ball within reach of it (the drawing takes no touches of its own, so the touch is
@@ -124,9 +130,9 @@ export const CourtPlan = React.memo(function CourtPlan({ width, height, lines, p
       {...(onPick ? touch : null)}
       onAccessibilityTap={onPick ? quiet : undefined}
     >
-      {/* the word goes under the drawing, so a ball that landed behind the near baseline is never hidden by it (it
-          lies behind the baseline, off the court's ground, so nothing else covers it) */}
-      <View style={[s.phoneAt, { left: Math.max(0, phone.x - 30), top: phone.y + 13 }]} pointerEvents="none">
+      {/* the word goes under the drawing, so a ball is never hidden by it (it lies behind the baseline, off the
+          court's ground, so nothing else covers it), and to whichever side of the mark has no ball by it */}
+      <View style={[s.phoneAt, { left: Math.max(0, phone.x - LABEL.w / 2), top: labelTop }]} pointerEvents="none">
         <Tx style={[T.caps, s.phone]} maxFontSizeMultiplier={1}>Phone</Tx>
       </View>
       <Svg width={width} height={height} pointerEvents="none" {...hidden}>
@@ -154,6 +160,6 @@ export const CourtPlan = React.memo(function CourtPlan({ width, height, lines, p
 });
 
 const s = StyleSheet.create({
-  phoneAt: { position: 'absolute', width: 60 },
+  phoneAt: { position: 'absolute', width: LABEL.w },
   phone: { textAlign: 'center', color: C.faint },
 });

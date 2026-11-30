@@ -7,8 +7,8 @@ import { COURT, calibrateFromCorners, cornerPoints, intrinsics, judge, rallyRect
 import { LiveUmpire } from '../src/core/umpire.js';
 import { doubtAt, lineCall } from '../src/core/calls.js';
 import {
-  PLAN_SHAPE, callDetail, callSpoken, callWords, clockWords, countsWords, courtLines, dayWords, distance, fitPlan, judgedCalls, lookBack,
-  nearestShown, placeOf, planFor, sessionWords, shownAt, shownCalls, stampOf, stepFrom, totalsOf, totalsWords,
+  LABEL, PLAN_SHAPE, callDetail, callSpoken, callWords, clockWords, countsWords, courtLines, dayWords, distance, fitPlan, judgedCalls, lookBack,
+  nearestShown, phoneLabelTop, placeOf, planFor, sessionWords, shownAt, shownCalls, stampOf, stepFrom, totalsOf, totalsWords,
 } from '../src/core/review.js';
 
 const SIM = createRequire(import.meta.url)('./helpers/sim.cjs');
@@ -291,4 +291,29 @@ test('the court’s lines: all of them, and those of the court being played', ()
   const base = singles.play.filter(([a, b]) => a[1] === b[1] && Math.abs(Math.abs(a[1]) - (COURT.halfL - COURT.lw / 2)) < 1e-9);
   assert.equal(base.length, 2);
   for (const [a, b] of base) assert.deepEqual([a[0], b[0]], [-COURT.halfS, COURT.halfS]);
+});
+
+test('the word Phone goes under the phone’s mark, or over it where less is in its way there', () => {
+  const phone = { x: 80, y: 150 };
+  const under = phone.y + LABEL.gap;
+  const over = phone.y - LABEL.gap - LABEL.h;
+  const dot = (x, y) => ({ x, y, r: 3.2 });
+  const ring = (x, y) => ({ x, y, r: 9, weight: 3 });
+  assert.equal(phoneLabelTop(phone, []), under);
+  // a ball far off: under, as ever
+  assert.equal(phoneLabelTop(phone, [dot(300, under + 5)]), under);
+  // the screenshot's case: the chosen ball's ring beside the word's end, and a dot by the corner over the mark
+  assert.equal(phoneLabelTop(phone, [ring(80 + 25, under + 3), dot(80 + 29, over - 3)]), over);
+  // a dot either side: under, drawn below them
+  assert.equal(phoneLabelTop(phone, [dot(85, under + 4), dot(85, over + 4)]), under);
+  // the ring under, two dots over: the ring counts for more
+  assert.equal(phoneLabelTop(phone, [ring(85, under + 4), dot(70, over + 4), dot(90, over + 4)]), over);
+  // a dot just clear of the word's own letters doesn't count
+  assert.equal(phoneLabelTop(phone, [dot(80 + LABEL.text / 2 + 3.2 + LABEL.margin + 1, under + 5)]), under);
+  // on a real plan, a ball 0.3 m behind the near baseline a metre to the phone's right moves the word
+  const plan = planFor([]);
+  const fit = fitPlan(plan, 380, 200, 12);
+  const at = fit.at(plan.phone.x, plan.phone.y);
+  const ball = fit.at(1.3, -COURT.halfL - 0.3);
+  assert.equal(phoneLabelTop(at, [{ ...ball, r: 9, weight: 3 }]), at.y - LABEL.gap - LABEL.h);
 });
