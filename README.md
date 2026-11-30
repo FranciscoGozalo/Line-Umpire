@@ -379,6 +379,13 @@ team's App Store Connect key in the session's environment (`EXPO_ASC_KEY_ID`, `E
   pauses only if it has come to rest more than half a degree away, or was lifted off, or never settles. The tilt
   sensor can't see a very small slip: re-checking the court's lines against the picture after a shake is the cure,
   built on the court finding to come.
+- **The sixth update to 0.2.0 (1), 30 November 2026** (`e706d3cd-fe4d-4daa-a975-4d3cbc972b33`, from `main` at
+  `ae984fc`). Francisco, going to sleep: "On the calls, I want to be able to click and or select them to review,
+  birds eye view like professional … Use elevenlabs tennis broker male to record the calls and or to be able to call
+  points in a match if the player provides the players first". It carries every call seen from above (a tap on a
+  call in a session opens it: the line at its true width, the ball's way in and its mark, the distance and its
+  doubt), Sessions on every shape, the calls recorded in The Tennis Broker voice (male) and Match, where the chair
+  calls the score after every point (Version 1, above). Tried first on the simulator, on the app built as 0.2.0 was.
 - **To make the next one** (each build is one of the team account's fifteen a month on Expo's free plan, shared
   with The Tennis Broker):
   1. Actions > iPhone simulator on `next-build` passes, and Actions > Ball finder.

@@ -124,6 +124,11 @@ export const CourtPlan = React.memo(function CourtPlan({ width, height, lines, p
       {...(onPick ? touch : null)}
       onAccessibilityTap={onPick ? quiet : undefined}
     >
+      {/* the word goes under the drawing, so a ball that landed behind the near baseline is never hidden by it (it
+          lies behind the baseline, off the court's ground, so nothing else covers it) */}
+      <View style={[s.phoneAt, { left: Math.max(0, phone.x - 30), top: phone.y + 13 }]} pointerEvents="none">
+        <Tx style={[T.caps, s.phone]} maxFontSizeMultiplier={1}>Phone</Tx>
+      </View>
       <Svg width={width} height={height} pointerEvents="none" {...hidden}>
         {ground}
         <Rect x={phone.x - 4.5} y={phone.y - 9} width={9} height={18} rx={2.5} fill="none" stroke={C.dim} strokeWidth={LINE} />
@@ -144,9 +149,6 @@ export const CourtPlan = React.memo(function CourtPlan({ width, height, lines, p
           </>
         ) : null}
       </Svg>
-      <View style={[s.phoneAt, { left: Math.max(0, phone.x - 30), top: phone.y + 13 }]} pointerEvents="none">
-        <Tx style={[T.caps, s.phone]} maxFontSizeMultiplier={1}>Phone</Tx>
-      </View>
     </View>
   );
 });
