@@ -3,12 +3,35 @@
    It works on what the camera's ball finder reports: for each frame, its time and the spots that look like a
    ball (position in pixels, size). Nothing here knows when a racket hits the ball; instead it counts the times
    the ball crosses the net in the picture:
-     · a bounce with no crossing since the last one is a second bounce, or a player bouncing the ball before
-       serving: it is not called;
-     · the first bounce after the ball has been away for a while is the serve's: version 1 does not call serves;
+     · a bounce with no crossing since the last one is a second bounce, or a player bouncing the ball: it is not
+       called. Near a baseline and straight down, it is the server bouncing the ball before serving: the serve is
+       next, and from that end;
+     · the first bounce that has crossed the net after the ball has been away for a while (or after the server
+       bounced it, or after a fault) is the serve's, judged against its service box (below);
      · any other bounce is called against the half it landed in (the baseline and the sidelines).
    Finding the bounce: a smooth curve is fitted to the flight just before a moment and another to the flight
    just after; where two curves fit much better than one, and the ball turns upward there, it bounced.
+
+   The serve. Its box is diagonally opposite the server (geometry.js serveRect: the service line, the centre service
+   line, the singles sideline and the net). Which box:
+     · in a match, from the scoreboard (serveFrom: the server's end and court), exactly;
+     · otherwise from the ball's way in (path.js flightInto, over the serve's flight), followed back to the server's
+       baseline: from right of the centre mark, as the server sees it, is a serve from the deuce court. Where it
+       passes within `sure` of the centre mark, or can't be fitted, the box can't be told, and only the lines the two
+       boxes share are judged (the service line, the singles sideline, the net), never the centre line: a wrong box is
+       never called. On the simulator the way in, followed back, was never more than 0.15 m to the wrong side of the
+       centre mark; `sure` is 1 m, as a real serve curves sideways in flight, which the simulator's doesn't.
+   Which end serves: the match's; else the end the server was seen bouncing the ball at, or served from before a
+   fault; else the end across the net from the bounce. Before the serve:
+     · a ball landing on the server's own half (one sent back to the server between points, or a toss caught and
+       bounced again) is not the serve, and is not called;
+     · with no server known, one landing more than `sent` past a service line was sent to the server: the server is at
+       that end, and the serve is still to come;
+     · one landing more than `far` from the service boxes otherwise, or with no server known and nothing to show it
+       was the serve (no way in fast enough from across the net), is taken as the serve and not judged, as every serve
+       was before serves were called; the rally after it is called as ever.
+   If in doubt, it's in: a serve measured out by less than the camera can tell is good. After a fault the next bounce
+   across the net is a serve again, the second, from the same end, even after a pause of up to `again` seconds.
 
    The ball network as a second opinion (opts.ballNet, from src/tuning.js BALL_NET, only where the build has it;
    docs/ball-net.md): a bounce the umpire would call is held until the network has judged the frames either side of
@@ -17,7 +40,9 @@
    camera (netSaid), and the umpire asks the camera to look at the frames around each bounce it holds (netAsks).
    Without opts.ballNet none of this runs, and the umpire is exactly as it was. */
 
-import { BALL_R, COURT, lstsq, toCourt, calProject, judge, rallyRect } from './geometry.js';
+import { BALL_R, COURT, lstsq, toCourt, calProject, judge, rallyRect, serveRect } from './geometry.js';
+import { doubtAt } from './calls.js';
+import { flightInto } from './path.js';
 
 export const UMPIRE_DEFAULTS = {
   // On the near half the ball is big and the bounce sharp; on the far half it is a few pixels, so the umpire
@@ -30,7 +55,19 @@ export const UMPIRE_DEFAULTS = {
   keep: 1.2, // seconds of track kept
   refractory: 0.12, // seconds after an event in which no other is looked for
   sizeTolerance: 0.35, // how far the ball's size may differ from a ball on the ground there
+  serve: {
+    hand: 2.5, // metres inside a baseline, or anywhere behind it, where a ball bounced by hand is the server's
+    handSpeed: 2.5, // metres a second across the court, at most, for a ball bounced straight down by hand
+    far: 1.2, // metres beyond the service boxes past which a bounce isn't judged as a serve
+    sent: 2.5, // metres past the service line beyond which a ball before the serve, no server known, was sent to one
+    sure: 1.0, // metres from the centre mark the way in, followed back to the server's baseline, must pass to tell the box
+    span: 0.4, // seconds of the serve's flight fitted for its way in
+    speed: 12, // metres a second across the court a serve comes in at, at least, where nothing else says it was one
+    again: 25, // seconds after a fault in which the second serve is looked for from the same end
+  },
 };
+
+const other = (end) => (end === 'near' ? 'far' : 'near');
 
 export const BALL_NET_DEFAULTS = {
   minConfidence: 0.5, // how sure of a spot the network must be for it to count (its heatmap's peak there, 0 to 1)
@@ -50,6 +87,11 @@ function netWhy(before, after) {
   return `the ball network ${parts.join(' and ')}`;
 }
 
+// A point's state: whether its serve has been made (a fault leaves it to be made again), the net crossings since the
+// last bounce and which side of the net the ball was last seen on, the server's end where it is known (seen bouncing
+// the ball there, or serving from there), and the faults served (a point carried over a pause after a fault has one).
+const newPoint = (server = null) => ({ serveDone: false, crossings: 0, netSide: 0, run: 0, server, faults: server ? 1 : 0 });
+
 function median(a) {
   if (!a.length) return null;
   const b = a.slice().sort((x, y) => x - y);
@@ -62,6 +104,10 @@ export class LiveUmpire {
     this.fps = fps;
     this.lines = opts.lines || 'singles';
     this.p = { ...UMPIRE_DEFAULTS, ...(opts.params || {}) };
+    this.p.serve = { ...UMPIRE_DEFAULTS.serve, ...(this.p.serve || {}) };
+    // in a match: where the next serve comes from (serveFrom)
+    this.serving = null;
+    this.lastFault = null;
     const a = calProject(cal, [-6.4, 0, 0.99]);
     const b = calProject(cal, [6.4, 0, 0.99]);
     this.net = a && b ? { a, b } : null;
@@ -105,7 +151,14 @@ export class LiveUmpire {
     this.until = -1e9;
     this.lastPush = -1e9;
     this.lastBall = -1e9;
-    this.point = { serveDone: false, crossings: 0, netSide: 0, run: 0 };
+    this.point = newPoint();
+  }
+
+  /* In a match, where the next serve comes from: { end: 'near' | 'far' (the server's: 'near' is the phone's), court:
+     'deuce' | 'ad' } from the scoreboard; null without a match (or once it is over). */
+  serveFrom(serving) {
+    const s = serving || {};
+    this.serving = (s.end === 'near' || s.end === 'far') && (s.court === 'deuce' || s.court === 'ad') ? { end: s.end, court: s.court } : null;
   }
 
   // which side of the net's top edge the ball is on, in the picture
@@ -147,7 +200,11 @@ export class LiveUmpire {
       this.miss = 0;
       // a ball rather than a stray spot, once it has been followed for a few frames
       if (P.length >= 3) {
-        if (t - this.lastBall > this.p.gap) this.point = { serveDone: false, crossings: 0, netSide: 0, run: 0 };
+        if (t - this.lastBall > this.p.gap) {
+          // after a fault the same server serves again, from the same end, whatever went on between
+          const f = this.lastFault;
+          this.point = newPoint(f && t - f.t < this.p.serve.again ? f.end : null);
+        }
         this.lastBall = t;
         this.countCrossing(best.u, best.v);
       }
@@ -297,13 +354,96 @@ export class LiveUmpire {
     const half = g[1] > 0 ? 'far' : 'near';
     const ev = { t, tb: best.tb, x: g[0], y: g[1], half, U, V };
     const pt = this.point;
+    // the server bouncing the ball before serving: the serve is next, from this end. Whatever the crossings say (a
+    // toss goes up past the net's top in the picture, and the track can jump from one ball to another): a ball that
+    // came straight down by a baseline never came across the net
+    if (this.byHand(ev)) {
+      pt.crossings = 0;
+      pt.serveDone = false;
+      pt.server = half;
+      return { type: 'bounce', why: 'bounced before serving', ...ev };
+    }
+    // a second bounce, or a player bouncing the ball between points: never called
     if (pt.crossings === 0) return { type: 'bounce', why: 'no net crossing since the last bounce', ...ev };
     pt.crossings = 0;
-    if (!pt.serveDone) { pt.serveDone = true; return { type: 'bounce', why: 'serve', ...ev }; }
+    if (!pt.serveDone) return this.serve(ev, best, dMeas || dExp);
     const hitter = half === 'far' ? 'near' : 'far';
     const j = judge(rallyRect(hitter, this.lines), g[0], g[1]);
     const call = { type: 'call', ...ev, margin: j.margin, out: j.out, line: j.line };
     return this.bnet ? this.hold(call, best, dMeas || dExp) : call;
+  }
+
+  // ---------- the serve ----------
+
+  /* A bounce near a baseline (or behind it) that came straight down: bounced by hand. Its speed across the court is
+     measured well by the phone's own baseline; at the far one the fit can't tell a few metres a second from none (it
+     looks along the court there), so most bounces by hand there aren't told, and are let go as any other. */
+  byHand(ev) {
+    const sv = this.p.serve;
+    if (Math.abs(ev.y) < COURT.halfL - sv.hand) return false;
+    const f = flightInto(this.cal, this.pts, ev);
+    return !!f && Math.hypot(f.v[0], f.v[1]) <= sv.handSpeed;
+  }
+
+  /* The box from the serve's way in (v, its velocity at the bounce), followed back to the server's baseline: the court
+     it was served from, or null where it passes too near the centre mark to tell, or nowhere a server stands. */
+  courtFrom(v, ev, end) {
+    const yb = end === 'near' ? -COURT.halfL : COURT.halfL;
+    if (!(Math.abs(v[1]) > 1e-6)) return null;
+    const xb = ev.x + (v[0] / v[1]) * (yb - ev.y);
+    if (!(Math.abs(xb) >= this.p.serve.sure) || Math.abs(xb) > COURT.halfD + 2) return null;
+    // the server's right is the phone's right at the near end, its left at the far end; the deuce court is the right
+    return (xb > 0) === (end === 'near') ? 'deuce' : 'ad';
+  }
+
+  /* The first bounce across the net before the serve has been made: the serve's, judged against its box, or why it
+     isn't. Returns the event; for a serve judged, a call with `serve` (the box's court, or 'either' where it couldn't
+     be told), `from` ('match' or 'way in': how the box was known, absent for 'either') and `doubt`. */
+  serve(ev, best, size) {
+    const pt = this.point;
+    const sv = this.p.serve;
+    const not = (why) => ({ type: 'bounce', why, ...ev });
+    const known = this.serving ? this.serving.end : pt.server;
+    // not the serve, which is still to come: on the server's own half
+    if (known && ev.half === known) return not('before the serve: on the server’s own half');
+    const end = known || other(ev.half);
+    const f = flightInto(this.cal, this.pts, ev, sv.span);
+    const across = !!f && (end === 'near' ? f.v[1] > 0 : f.v[1] < 0);
+    const fast = across && Math.hypot(f.v[0], f.v[1]) >= sv.speed;
+    if (Math.max(Math.abs(ev.x) - COURT.halfS, Math.abs(ev.y) - COURT.svc) > sv.far) {
+      // deep, with no server known: a ball sent to the server between points (a serve never misses its box by that
+      // much), so the server is at this end and the serve is still to come
+      if (!known && Math.abs(ev.y) - COURT.svc > sv.sent) {
+        pt.server = ev.half;
+        return not('before the serve: sent to the server');
+      }
+      // otherwise taken as the serve, as ever, but too far from the boxes for anyone to need it called, or to be
+      // sure it was one
+      pt.serveDone = true;
+      return not('serve: too far from the service boxes to judge');
+    }
+    if (!known && !fast) {
+      pt.serveDone = true;
+      return not('serve: not judged, as nothing showed it was the serve');
+    }
+    let court = this.serving ? this.serving.court : null;
+    let from = court ? 'match' : null;
+    if (!court && across) {
+      court = this.courtFrom(f.v, ev, end);
+      if (court) from = 'way in';
+    }
+    const j = judge(serveRect(end, court, this.lines), ev.x, ev.y);
+    const doubt = doubtAt(this.cal, ev.x, ev.y);
+    // a fault: the next bounce across the net is the second serve, from the same end. Too close to call, it is good,
+    // and play is on
+    const fault = j.out && -j.margin > doubt;
+    pt.serveDone = !fault;
+    pt.faults = fault ? pt.faults + 1 : 0;
+    // after a second fault the next point may be served from the other end (a new game): nothing is carried
+    pt.server = fault && pt.faults >= 2 ? null : end;
+    this.lastFault = fault && pt.faults === 1 ? { t: ev.t, end } : null;
+    const call = { type: 'call', ...ev, serve: court || 'either', ...(from ? { from } : null), margin: j.margin, out: j.out, line: j.line, doubt };
+    return this.bnet ? this.hold(call, best, size) : call;
   }
 
   // ---------- the ball network (only with opts.ballNet) ----------

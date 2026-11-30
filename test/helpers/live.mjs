@@ -1,5 +1,9 @@
 /* Plays simulated points through the real umpire, as the phone would see them, and scores its calls against
-   where each ball really landed. The simulator (sim.cjs) is the one behind the line-calling mock. */
+   where each ball really landed. The simulator (sim.cjs) is the one behind the line-calling mock.
+
+   cfg.play: more for the simulator's play (where the server stands, the ball bounced before serving, a ball sent to
+   the server, a short pause after a fault: sim.js Match). cfg.match: the umpire is told each serve's end and court,
+   as Calling tells it from a match's scoreboard. */
 import { createRequire } from 'node:module';
 import { intrinsics, calibrateFromCorners, cornerPoints, predictKeypoints, refineCalibration } from '../../src/core/geometry.js';
 import { LiveUmpire } from '../../src/core/umpire.js';
@@ -31,13 +35,14 @@ export function runLive(cfg, nPoints, seed, params) {
     cal = refineCalibration(cal, found);
   }
   const ump = new LiveUmpire(cal, cfg.fps, { lines: cfg.lines, params });
-  const match = new SIM.Match(seed + 7, { closeProb: cfg.closeProb, lines: cfg.lines });
+  const match = new SIM.Match(seed + 7, { closeProb: cfg.closeProb, lines: cfg.lines, ...(cfg.play || {}) });
   let t0 = 1;
   const truth = [];
   const calls = [];
   const silent = [];
   for (let i = 0; i < nPoints; i++) {
     const pt = match.next(t0);
+    if (cfg.match) ump.serveFrom({ end: pt.server, court: pt.side });
     const f0 = Math.ceil(pt.t0 * cfg.fps);
     const f1 = Math.floor((pt.end + 0.1) * cfg.fps);
     for (let k = f0; k <= f1; k++) {
@@ -49,12 +54,20 @@ export function runLive(cfg, nPoints, seed, params) {
       if (ev && ev.type === 'call') calls.push(ev);
       else if (ev) silent.push(ev);
     }
-    for (const b of pt.bounces) truth.push({ ...b, seen: SIM.inFrame(cam, SIM.project(cam, [b.x, b.y, SIM.BALL_R]), 0) });
+    for (const b of pt.bounces) truth.push({ ...b, point: i, server: pt.server, side: pt.side, seen: SIM.inFrame(cam, SIM.project(cam, [b.x, b.y, SIM.BALL_R]), 0) });
     t0 = pt.end + 2.4;
   }
-  // match each call to the bounce it was about
+  // match each call, and each bounce not called, to the bounce it was about
   const used = new Set();
   const rows = [];
+  const quiet = [];
+  for (const c of silent) {
+    let bi = -1;
+    let bd = 0.06;
+    truth.forEach((b, i) => { const d = Math.abs(b.t - c.tb); if (d < bd) { bd = d; bi = i; } });
+    quiet.push({ c, b: bi < 0 ? null : truth[bi] });
+  }
+  const silentRows = (kind) => quiet.filter((r) => r.b && r.b.kind === kind).map((r) => r.c.why);
   for (const c of calls) {
     let bi = -1;
     let bd = 0.06;
@@ -65,7 +78,11 @@ export function runLive(cfg, nPoints, seed, params) {
   }
   const rally = truth.filter((b) => b.kind === 'shot' && b.seen);
   const matched = rows.filter((r) => r.b);
-  const rallyCalls = matched.filter((r) => r.b.kind === 'shot');
+  const rallyCalls = matched.filter((r) => r.b.kind === 'shot' && !r.c.serve);
+  // the serves: each seen, judged (a call with `serve`) or not, and what was said of it
+  const fault = (c) => !!c.serve && c.out && -c.margin > c.doubt;
+  const serves = truth.filter((b) => b.kind === 'serve' && b.seen);
+  const serveCalls = matched.filter((r) => r.b.kind === 'serve' && r.c.serve);
   const right = rallyCalls.filter((r) => r.c.out === r.b.out);
   const close = rallyCalls.filter((r) => Math.abs(r.b.margin) < 0.1);
   const err = (rs) => { const e = rs.map((r) => Math.hypot(r.c.x - r.b.x, r.c.y - r.b.y) * 100).sort((a, b) => a - b); return e.length ? e[e.length >> 1] : null; };
@@ -76,7 +93,23 @@ export function runLive(cfg, nPoints, seed, params) {
     right: right.length,
     close: close.length,
     closeRight: close.filter((r) => r.c.out === r.b.out).length,
-    serveCalls: matched.filter((r) => r.b.kind === 'serve').length,
+    serveBounces: serves.length,
+    servesOut: serves.filter((b) => b.out).length,
+    serveCalls: serveCalls.length,
+    serveRows: serveCalls,
+    // a box told (in a match, or from the way in) that wasn't the one served to
+    wrongBox: serveCalls.filter((r) => r.c.serve !== 'either' && r.c.serve !== r.b.side).length,
+    boxes: { deuce: serveCalls.filter((r) => r.c.serve === 'deuce').length, ad: serveCalls.filter((r) => r.c.serve === 'ad').length, either: serveCalls.filter((r) => r.c.serve === 'either').length },
+    faults: serveCalls.filter((r) => fault(r.c)).length,
+    // "Fault" said of a serve that was in, or of a bounce that wasn't a serve at all
+    falseFaults: serveCalls.filter((r) => fault(r.c) && !r.b.out).length,
+    notServes: rows.filter((r) => fault(r.c) && (!r.b || r.b.kind !== 'serve')).map((r) => (r.b ? r.b.kind : 'none')),
+    // serves out by more than 10 cm, each a serve the umpire judged, that weren't called Fault
+    faultsMissed: serveCalls.filter((r) => r.b.out && r.b.margin < -0.1 && !fault(r.c)).length,
+    // what the umpire said of the bounces before the serve: the server's own bounces, and balls sent to the server
+    before: (kind) => silentRows(kind),
+    // how many bounces of a kind were judged at all (a call, said or not)
+    callsOn: (kind) => rows.filter((r) => r.b && r.b.kind === kind).length,
     phantom: rows.filter((r) => !r.b).length,
     wrongOut: rallyCalls.filter((r) => r.c.out && !r.b.out).length,
     errNear: err(rallyCalls.filter((r) => r.b.y < 0)),

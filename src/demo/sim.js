@@ -212,12 +212,12 @@
   }
 
   // ---------- the match ----------
-  function serveTarget(rand, server, side, closeProb, second) {
+  function serveTarget(rand, server, side, closeProb, second, outProb) {
     const bs = -serverSign(server, side);
     const sy = server === 'near' ? 1 : -1;
     const inner0 = bs < 0 ? -COURT.halfS : 0, inner1 = bs < 0 ? 0 : COURT.halfS;
     const r = rand();
-    const pOut = second ? 0.03 : 0.12, pClose = closeProb * (second ? 0.6 : 1);
+    const pOut = outProb != null ? outProb : second ? 0.03 : 0.12, pClose = closeProb * (second ? 0.6 : 1);
     let x, ya;
     if (r < pOut) {
       if (rand() < 0.65) { ya = COURT.svc + rand.range(0.25, 1.1); x = rand.range(inner0 + 0.5, inner1 - 0.5); }
@@ -248,6 +248,49 @@
       ya = rand.range(6.2, 11.0); x = rand.range(-hw + 0.6, hw - 0.6);
     }
     return [x, sy * ya];
+  }
+
+  /* Before a serve (o.preServe and the like; none by default, so play is as it always was): the server bouncing the
+     ball by hand behind their baseline, a toss caught and bounced again (o.retoss), then the toss up into the hit at
+     p0. A ball in the hand is drawn where the hand holds it. Returns the samples from t0 and the hand bounces. */
+  function handAndToss(rand, o, xs, sy, t0, p0) {
+    const T = [], P = [], bounces = [];
+    const hand = [xs + (sy < 0 ? 0.15 : -0.15), sy * 12.35, 1.0];
+    let t = t0;
+    const hold = (p, secs) => { for (let k = 0; k <= Math.round(secs / 0.01); k++) { T.push(t + k * 0.01); P.push(p.slice()); } t += secs; };
+    // one bounce: pushed down from the hand at 2.5 m/s, up again to about hand height, caught
+    const bounce = () => {
+      const z0 = hand[2], v0 = -2.5, dt = 0.002;
+      const tb = (v0 + Math.sqrt(v0 * v0 + 2 * G * (z0 - BALL_R))) / G;
+      const vin = v0 - G * tb, vup = -E_BOUNCE * vin, tup = vup / G;
+      for (let s = dt; s <= tb + tup * 0.96; s += dt) {
+        const z = s <= tb ? z0 + v0 * s - 0.5 * G * s * s : BALL_R + vup * (s - tb) - 0.5 * G * (s - tb) * (s - tb);
+        T.push(t + s); P.push([hand[0], hand[1], z]);
+      }
+      bounces.push({ t: t + tb, x: hand[0], y: hand[1], kind: 'hand' });
+      t += tb + tup * 0.96;
+      hold([hand[0], hand[1], P[P.length - 1][2]], 0.3);
+    };
+    // a toss from the hand, up to 3.1 m: into the hit at p0, or caught again on its way down at 1.3 m
+    const toss = (caught) => {
+      const a = [hand[0], hand[1], 1.3], top = 3.1, dt = 0.002;
+      const vz = Math.sqrt(2 * G * (top - a[2]));
+      const end = caught ? a[2] : p0[2];
+      const T1 = vz / G + Math.sqrt(2 * (top - end) / G);
+      const b = caught ? a : p0;
+      for (let s = dt; s <= T1 + 1e-9; s += dt) {
+        const f = s / T1;
+        T.push(t + s); P.push([a[0] + f * (b[0] - a[0]), a[1] + f * (b[1] - a[1]), a[2] + vz * s - 0.5 * G * s * s]);
+      }
+      t += T1;
+      if (!caught) { T[T.length - 1] = t; P[P.length - 1] = p0.slice(); }
+    };
+    hold(hand, 0.4);
+    const n = o.preServe || 0;
+    for (let i = 0; i < n; i++) bounce();
+    if (o.retoss) { toss(true); hold([hand[0], hand[1], 1.3], 0.4); bounce(); }
+    toss(false);
+    return { T, P, bounces, end: t };
   }
 
   const speedOf = (v) => Math.hypot(v[0], v[1], v[2]);
@@ -300,17 +343,52 @@
       k.push({ t: tHit + 0.8, x: p[0] * 0.35, y: sideY(who) * 12.4 });
     }
 
+    // where the server stands: 0.6 m from the centre mark, or a place drawn from o.serverX ([least, most])
+    const sxAt = Array.isArray(o.serverX) ? rand.range(o.serverX[0], o.serverX[1]) : o.serverX || 0.6;
+    const before = !!(o.preServe || o.retoss);
+
+    // a ball sent to the server from the other end before the first serve (o.feed), caught after its bounce; then
+    // a moment with the ball in the server's pocket before they bounce it
+    if (o.feed) {
+      seg = { T: [], P: [] };
+      segs.push(seg);
+      const from = [-ss * rand.range(0.5, 3), sideY(recv) * 11.6, 1.0];
+      let shot = null;
+      for (let k = 0; k < 8 && !shot; k++) {
+        const tgt = [ss * sxAt + rand.range(-1.5, 1.5), sideY(o.server) * rand.range(8.5, 12.6)];
+        const v = solveShot(from, tgt, rand.range(1.6, 2.4) + 0.1 * k, 0.002);
+        if (v && speedOf(v) < 25) shot = v;
+      }
+      if (shot) {
+        const a = flight(from, shot, 0.002, { rec: true, maxT: 4 });
+        if (a.bounced) {
+          addSamples(a.T, a.P, t, false);
+          bounces.push({ t: t + a.tb, x: a.pb[0], y: a.pb[1], vin: a.vin, kind: 'feed' });
+          const vout = [MU_BOUNCE * a.vin[0], MU_BOUNCE * a.vin[1], -E_BOUNCE * a.vin[2]];
+          const b = flight(a.pb, vout, 0.0006, { rec: true, maxT: 0.35 });
+          addSamples(b.T, b.P, t + a.tb, true);
+          t = seg.T[seg.T.length - 1] + 1.0;
+        }
+      }
+    }
+
     // serve, and a second serve after a fault
     let rally = null;
     for (let attempt = 1; attempt <= 2; attempt++) {
       const second = attempt === 2;
+      const p0 = [ss * sxAt, sideY(o.server) * 12.05, 2.7];
+      if (before) {
+        const h = handAndToss(rand, o, ss * sxAt, sideY(o.server), t, p0);
+        segs.push({ T: h.T, P: h.P });
+        for (const b of h.bounces) bounces.push(b);
+        t = h.end;
+      }
       seg = { T: [], P: [] };
       segs.push(seg);
-      const p0 = [ss * 0.6, sideY(o.server) * 12.05, 2.7];
       const rect = serveRect(o.server, o.side);
       let shot = null;
       for (let k = 0; k < 8 && !shot; k++) {
-        const tgt = serveTarget(rand, o.server, o.side, k < 5 ? o.closeProb : 0, second);
+        const tgt = serveTarget(rand, o.server, o.side, k < 5 ? o.closeProb : 0, second, o.serveOut);
         const hNet = (second ? rand.range(1.35, 1.75) : rand.range(1.0, 1.2)) + 0.08 * k;
         const S = second ? rand.range(0.005, 0.008) : rand.range(0.001, 0.004);
         const v = solveShot(p0, tgt, hNet, S);
@@ -321,7 +399,7 @@
       const res = play(p0, shot.v, shot.S, t, rect, 'serve', o.server, { server: o.server, side: o.side }, () => rand() > 0.08);
       if (!res) break;
       if (res.bounce.out) {
-        t = seg.T[seg.T.length - 1] + 2.2;
+        t = seg.T[seg.T.length - 1] + (o.faultGap == null ? 2.2 : o.faultGap);
         if (second) break;
         continue;
       }
@@ -371,16 +449,30 @@
     return pt;
   }
 
+  /* Points one after another. opts: closeProb, lines, and for what goes on around a serve (none of it by default, so
+     play is exactly as it always was):
+       serverX   where the server stands, metres from the centre mark: a number, or [least, most] drawn each point
+       preServe  how many times the server bounces the ball behind their baseline before each serve, then tosses it
+       retoss    a toss caught, and the ball bounced once more, before the toss served
+       feed      a ball sent to the server from the other end before the first serve
+       faultGap  seconds without the ball between a fault and the second serve (2.2 unless given)
+       serveOut  how likely each serve is aimed out of its box (0.12 for a first serve, 0.03 for a second, unless given)
+     next(t0, at): at { server: 'near' | 'far', side: 'deuce' | 'ad' } serves the point from there (a match's
+     scoreboard); otherwise the near end serves four points, then the far end four, deuce and ad in turn. */
   function Match(seed, opts) {
     this.rand = makeRand(seed);
     this.opts = opts;
     this.n = 0;
   }
-  Match.prototype.next = function (t0) {
+  Match.prototype.next = function (t0, at) {
     const n = this.n++;
-    const server = Math.floor(n / 4) % 2 === 0 ? 'near' : 'far';
-    const side = n % 2 === 0 ? 'deuce' : 'ad';
-    const pt = simulatePoint(this.rand, { server, side, closeProb: this.opts.closeProb, lines: this.opts.lines });
+    const server = at && at.server ? at.server : Math.floor(n / 4) % 2 === 0 ? 'near' : 'far';
+    const side = at && at.side ? at.side : n % 2 === 0 ? 'deuce' : 'ad';
+    const o = this.opts;
+    const pt = simulatePoint(this.rand, {
+      server, side, closeProb: o.closeProb, lines: o.lines,
+      serverX: o.serverX, preServe: o.preServe, retoss: o.retoss, feed: o.feed, faultGap: o.faultGap, serveOut: o.serveOut,
+    });
     pt.server = server;
     pt.side = side;
     pt.index = n;

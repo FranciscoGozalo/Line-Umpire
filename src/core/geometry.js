@@ -313,6 +313,28 @@ export function rallyRect(hitter, lines) {
   return { x0: -hw, x1: hw, y0: -COURT.halfL, y1: 100, n: { x0: 'sideline', x1: 'sideline', y0: 'baseline', y1: 'net' } };
 }
 
+/* The service box a serve must land in: diagonally opposite the server. `end` is the server's ('near': the phone's),
+   `court` the side of the centre mark it serves from ('deuce': the server's right; 'ad': their left), which is the
+   receiver's court of the same name. A serve's box is always the singles court's, in doubles too. The centre service
+   line is in both boxes, so a box reaches across it to its far edge.
+
+   court null: both boxes as one, for a serve whose box can't be told. Then only what the two boxes share is judged
+   (the service line, the singles sideline on the side the ball landed, the net), never the centre line: a ball out
+   of both is out of either, and a ball in the other box is never called. */
+export function serveRect(end, court = null, lines = 'singles') {
+  const S = COURT.halfS;
+  const w = COURT.lw / 2;
+  const side = lines === 'doubles' ? 'singles sideline' : 'sideline';
+  // the near server's deuce court is the phone's right (+x), and its serve goes to the far box on the left (−x); the
+  // far server faces the phone, so their right is the phone's left
+  const left = court === 'deuce' || court === 'ad' ? (end === 'near') === (court === 'deuce') : null;
+  const x0 = left === false ? -w : -S;
+  const x1 = left === true ? w : S;
+  const n = { x0: left === false ? 'centre line' : side, x1: left === true ? 'centre line' : side };
+  if (end === 'near') return { x0, x1, y0: 0, y1: COURT.svc, n: { ...n, y0: 'net', y1: 'service line' } };
+  return { x0, x1, y0: -COURT.svc, y1: 0, n: { ...n, y0: 'service line', y1: 'net' } };
+}
+
 // margin > 0: the ball's mark touches the area, so it is in. Measured to the outside edge of the lines.
 export function judge(rect, x, y) {
   const d = { x0: x - rect.x0, x1: rect.x1 - x, y0: y - rect.y0, y1: rect.y1 - y };

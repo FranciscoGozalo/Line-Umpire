@@ -1,5 +1,5 @@
-/* Calling the lines: the ball finder runs on every frame, the umpire decides each bounce, and "Out" goes to the
-   speaker. The picture dims to keep the phone cool, and the last call shows large enough to read from across the
+/* Calling the lines: the ball finder runs on every frame, the umpire decides each bounce, and "Out" (for a serve
+   out of its box, "Fault") goes to the speaker. The picture dims to keep the phone cool, and the last call shows large enough to read from across the
    court. If the phone is knocked, or turned, calls pause until you say the court still lines up.
 
    If in doubt, it's in: a ball measured out by less than the camera can tell at that spot is not called (it is
@@ -14,8 +14,11 @@
 
    With a match on (Match.js), the score shows beside the picture with a button for each side's point and Undo; an
    "Out" that is said gives the point to the side at that end of the court if the match says so (match.js
-   pointFromOut), and the chair announces the score after every point, once the "Out" has been said. Each call
-   kept in the session's notes has the score as it stood, and the notes keep the match. */
+   pointFromOut), and the chair announces the score after every point, once the "Out" has been said. The umpire is
+   told where each serve comes from (match.js serveOf: the server's end and court, so the box), and a second "Fault"
+   on a point is a double fault: the point to the receiver, kept as 'fault' (match.js afterCall). The chair says
+   nothing after a first fault, as the ITF's procedure has it. Each call kept in the session's notes has the score as
+   it stood, and the notes keep the match. */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, Pressable, StyleSheet, View } from 'react-native';
 import Svg, { Circle, Line } from 'react-native-svg';
@@ -23,7 +26,7 @@ import { battery, can, keepSpeakerAwake, motion, setCalling, thermalState } from
 import { again } from '../awake';
 import { ahead, open as openPhrases } from '../broker';
 import { doubtAt, lineCall } from '../core/calls';
-import { aheadPhrases, give, nextSentences, opening, pointFromOut, scoreboard, scoreLine, stateOf, takeBack } from '../core/match';
+import { afterCall, aheadPhrases, give, nextSentences, opening, scoreboard, scoreLine, serveOf, stateOf, takeBack } from '../core/match';
 import { applyH, lineSegments } from '../core/geometry';
 import { searchArea } from '../core/guide';
 import { wayIn } from '../core/path';
@@ -60,8 +63,8 @@ function Tool({ title, label, on, disabled, onPress, bare, narrow, children }) {
   );
 }
 
-// What a call reads as: "Out", "In", or "Close" for a ball measured out by too little to call.
-const verdict = (c) => (c.close ? 'Close' : c.out ? 'Out' : 'In');
+// What a call reads as: "Out" (a serve's, "Fault"), "In", or "Close" for a ball measured out by too little to call.
+const verdict = (c) => (c.close ? 'Close' : c.out ? (c.serve ? 'Fault' : 'Out') : 'In');
 // how many of this session's calls can be stepped through from above (each a few hundred bytes)
 const VIEW_KEEPS = 1000;
 // a call in the panel's list: a row this tall, touched anywhere within 44 points
@@ -100,6 +103,8 @@ export default function Calling({ go, cam, cal, setCal, status, settings, setDet
   const judged = useRef(viewCalls.current.length);
   // how many of them were called out (said or muted): the count beside the number of calls
   const outsSeen = useRef(viewCalls.current.filter((c) => c.verdict === 'out').length);
+  // of them, the serves out of their box: faults
+  const faultsSeen = useRef(viewCalls.current.filter((c) => c.verdict === 'out' && c.serve).length);
   // the call being looked at from above, by its number; null when none is
   const [looking, setLooking] = useState(() => {
     const kept = viewCalls.current;
@@ -119,6 +124,14 @@ export default function Calling({ go, cam, cal, setCal, status, settings, setDet
   const matchOn = !!match && !demo;
   const matchRef = useRef(null);
   matchRef.current = matchOn ? match : null;
+  // the faults called on the point being played (match.js serveOf): the next serve is the second after one
+  const faults = useRef(null);
+  // where the next serve comes from, for the umpire to judge it against its box: from the scoreboard in a match
+  const tellServe = () => {
+    const m = matchRef.current;
+    const at = m ? serveOf(m, faults.current) : null;
+    if (ump.current) ump.current.serveFrom(at);
+  };
   // the sentences with names the next point could bring, asked for while it is played (src/broker.js)
   const phrases = useRef(null);
   useEffect(() => {
@@ -142,6 +155,7 @@ export default function Calling({ go, cam, cal, setCal, status, settings, setDet
     matchRef.current = r.match;
     setMatch(r.match);
     notes.current.points = (notes.current.points || 0) + 1;
+    tellServe();
     sayScore(r.said);
     wantNext(r.state);
     return r;
@@ -156,6 +170,7 @@ export default function Calling({ go, cam, cal, setCal, status, settings, setDet
     matchRef.current = r.match;
     setMatch(r.match);
     notes.current.points = (notes.current.points || 0) + 1;
+    tellServe();
     // the score of the point taken back, if it is still waiting to be said, isn't said
     hush();
     sayScore(r.said);
@@ -206,6 +221,7 @@ export default function Calling({ go, cam, cal, setCal, status, settings, setDet
     // which has no camera): a bounce it doesn't confirm is not called (src/core/umpire.js)
     const ballNet = !demo && BALL_NET && BALL_NET.on !== false && can('ballNet') ? BALL_NET : null;
     ump.current = new LiveUmpire(cal, status.fps || 120, { lines: settings.lines, ...(ballNet ? { ballNet } : null) });
+    tellServe();
     ref.current = demo ? null : motion();
     steady.current = ref.current && ref.current.gx != null ? new Steady(ref.current) : null;
     shaking.current = false;
@@ -240,27 +256,39 @@ export default function Calling({ go, cam, cal, setCal, status, settings, setDet
         const r3 = (v) => Math.round(v * 1000) / 1000;
         const note = { t: r3(ev.t), bounce: r3(ev.tb), x: r3(ev.x), y: r3(ev.y), half: ev.half };
         if (ev.type === 'call') {
-          const doubt = doubtAt(cal, ev.x, ev.y);
-          const call = lineCall(ev, { doubt });
+          // a serve's bounce, judged against its service box by the umpire, with the doubt it used
+          const serve = !!ev.serve;
+          const doubt = Number.isFinite(ev.doubt) ? ev.doubt : doubtAt(cal, ev.x, ev.y);
+          const call = lineCall(ev, { serve, doubt });
           const close = !!(call && !call.said);
           const said = !!(call && call.said) && !mutedRef.current;
-          if (said) sayLine(call.level);
+          if (said) sayLine(call.level, serve ? { call: 'fault' } : undefined);
           const n = ++judged.current;
           setCalls((list) => [{ ...ev, close, at: Date.now(), n }, ...list].slice(0, 30));
-          // with a match on: the score as the call was made, and the point an "Out" that was said gave
+          /* with a match on: the score as the call was made, and the point a call that was said gave: an "Out" to
+             the side at that end, a second "Fault" on a point (a double fault) to the receiver. The chair says
+             nothing after a first fault. */
           const m = matchRef.current;
           const before = m ? stateOf(m) : null;
-          const to = said && before && !before.over && m.setup.fromOuts ? pointFromOut(before, ev.half) : null;
+          const after = m ? afterCall(m, faults.current, { serve, said, half: ev.half }) : null;
+          if (after) faults.current = after.faults;
+          const to = after ? after.to : null;
+          const second = !!(after && after.second);
           const scored = before ? { score: scoreLine(before), ...(to != null ? { point: to } : null) } : null;
-          if (to != null) givePoint(to, 'out');
+          if (to != null) givePoint(to, after.by);
           /* A judged call, as the session's file keeps it (and the Apple Watch reads it):
                t, bounce  when the call was made and when the ball bounced: seconds on the camera's own clock
                x, y       where it bounced: metres from the middle of the net, x across (right as seen from the
                           phone), y along (away from the phone), the ball's centre over the court
-               half       'near' (the phone's) or 'far'; line 'baseline' or 'sideline'
+               half       'near' (the phone's) or 'far'; line 'baseline' or 'sideline' (a serve's: 'service line',
+                          'centre line', 'sideline' or in doubles 'singles sideline', or 'net')
                out, margin  whether out, and by how much in metres: the gap from the outside of the line to the
                           ball's mark (negative when out)
-               called     'in', 'out', 'out, muted' or 'too close'
+               called     'in', 'out', 'out, muted' or 'too close'; for a serve out of its box, 'fault' or 'fault, muted'
+               serve      only for a serve: the box it was judged against, 'deuce' or 'ad' (the court served from), or
+                          'either' where it couldn't be told (then only the lines both boxes share were judged: never
+                          the centre line); from, how the box was known: 'match' or 'way in' (src/core/umpire.js);
+                          second, true for a second serve in a match
                doubt      metres: how far out a ball at that spot had to be measured to be called (calls.js doubtAt);
                           out by no more than this is 'too close'
                path       the ball's way in over the court, or absent where it couldn't be told: [[s, x, y], ...],
@@ -273,12 +301,14 @@ export default function Calling({ go, cam, cal, setCal, status, settings, setDet
                           (0 or 1) the "Out" gave the point to, where it gave one (docs/scoring.md)
                net        only with the ball network on: what it saw either side of the bounce, which let the call out
                           (src/core/umpire.js)
-             doubt and path are new with this version: older files lack them (review.js works the doubt out again
-             from the session's court where it can, and draws no way in). */
+             doubt and path are new with 0.3.0, serve with serve calls: older files lack them (review.js works the
+             doubt out again from the session's court where it can, and draws no way in; their serves were never
+             judged, and are kept with notCalled). */
           const path = wayIn(cal, ump.current.pts, ev);
-          const event = { ...note, ...scored, out: ev.out, margin: r3(ev.margin), line: ev.line, called: close ? 'too close' : ev.out ? (said ? 'out' : 'out, muted') : 'in', doubt: r3(doubt), ...(path ? { path } : null), ...(ev.net ? { net: ev.net } : null) };
+          const event = { ...note, ...scored, out: ev.out, margin: r3(ev.margin), line: ev.line, called: close ? 'too close' : ev.out ? (said ? (serve ? 'fault' : 'out') : (serve ? 'fault, muted' : 'out, muted')) : 'in', doubt: r3(doubt), ...(path ? { path } : null), ...(serve ? { serve: ev.serve, ...(ev.from ? { from: ev.from } : null), ...(second ? { second } : null) } : null), ...(ev.net ? { net: ev.net } : null) };
           notes.current.events.push(event);
           if (ev.out && !close) outsSeen.current++;
+          if (serve && ev.out && !close) faultsSeen.current++;
           viewCalls.current = viewCalls.current.concat(readCall(event, n)).slice(-VIEW_KEEPS);
         } else {
           notes.current.events.push({ ...note, notCalled: ev.why });
@@ -409,6 +439,7 @@ export default function Calling({ go, cam, cal, setCal, status, settings, setDet
   // the session's own count (the list on screen keeps only the latest few)
   const total = judged.current;
   const outs = outsSeen.current;
+  const faultCount = faultsSeen.current;
   const remembered = !!(cal && cal.remembered);
   const last = calls[0];
   const showLast = last && Date.now() - last.at < 2500;
@@ -419,7 +450,11 @@ export default function Calling({ go, cam, cal, setCal, status, settings, setDet
   // in the bar each control has its name under it only where the bar has the height
   const named = !bar || panel.h >= BAR_ROOMY;
   const big = Math.max(72, Math.min(stage.h * 0.46, stage.w * 0.3, 220));
-  const counts = `${total} ${total === 1 ? 'call' : 'calls'} · ${outs} out`;
+  const counts = `${total} ${total === 1 ? 'call' : 'calls'} · ${outs - faultCount} out${faultCount ? ` · ${faultCount} ${faultCount === 1 ? 'fault' : 'faults'}` : ''}`;
+  // the latest call's word, held large: "OUT", "FAULT" or "IN", as large as the picture takes on one line (heavy capitals
+  // are about seven tenths of their size wide)
+  const lastWord = last ? (last.out ? (last.serve ? 'FAULT' : 'OUT') : 'IN') : '';
+  const lastSize = Math.min(big, (stage.w * 0.86) / (Math.max(3, lastWord.length) * 0.72));
   // with the ball network on: whether it is ready, and what each of its checks costs (status.netMs)
   const netInfo = status && status.netState ? ` · net ${status.netState === 'ready' ? `${(status.netMs || 0).toFixed(1)} ms` : status.netState.split(':')[0]}` : '';
   const info = demo ? 'A demonstration' : status ? `${Math.round(status.measuredFps || status.fps)} fps · ${(status.procMs || 0).toFixed(1)} ms a frame${netInfo}` : '';
@@ -555,11 +590,11 @@ export default function Calling({ go, cam, cal, setCal, status, settings, setDet
           {seeing && map && !paused ? view.current.cands.map((p, i) => { const P = map.toView(p.u, p.v); return <Circle key={`c${i}`} cx={P.x} cy={P.y} r={6} fill="none" stroke={C.ball} strokeWidth={LINE} />; }) : null}
         </Svg>
         {showLast && !paused ? (
-          <View style={[StyleSheet.absoluteFill, s.lastWrap]} pointerEvents="none" accessible accessibilityLiveRegion="assertive" accessibilityLabel={last.close ? `Too close to call: ${cm(last.margin)} out, ${last.line}, ${last.half} half` : `${last.out ? 'Out' : 'In'} by ${cm(last.margin)}, ${last.line}, ${last.half} half`}>
-            {last.close ? null : <Tx style={[s.last, { fontSize: big, lineHeight: big * 1.05, color: last.out ? C.stop : C.go }]} maxFontSizeMultiplier={1}>{last.out ? 'OUT' : 'IN'}</Tx>}
+          <View style={[StyleSheet.absoluteFill, s.lastWrap]} pointerEvents="none" accessible accessibilityLiveRegion="assertive" accessibilityLabel={last.close ? `Too close to call: ${cm(last.margin)} out, ${last.line}, ${last.half} half` : `${verdict(last)} by ${cm(last.margin)}, ${last.line}, ${last.half} half`}>
+            {last.close ? null : <Tx style={[s.last, { fontSize: lastSize, lineHeight: lastSize * 1.05, color: last.out ? C.stop : C.go }]} numberOfLines={1} maxFontSizeMultiplier={1}>{lastWord}</Tx>}
             <View style={s.lastSub}>
               <Tx style={[T.head, T.num, last.close && { color: C.warn }]} numberOfLines={1}>
-                {last.close ? `Too close to call · ${cm(last.margin)} out · ${last.line}` : `${last.out ? 'Out' : 'In'} by ${cm(last.margin)} · ${last.line} · ${last.half} half`}
+                {last.close ? `Too close to call · ${cm(last.margin)} out · ${last.line}` : `${verdict(last)} by ${cm(last.margin)} · ${last.line} · ${last.half} half`}
               </Tx>
             </View>
           </View>

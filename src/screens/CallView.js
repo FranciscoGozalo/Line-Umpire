@@ -5,8 +5,10 @@
    - The close-up from above, edge to edge: the line the call was about at its true width (5 cm), the ball's mark
      where it landed, the gap between them measured, and a faint ring for how far this camera can be off there
      (src/core/closeup.js says how each is placed). This camera is not Hawk-Eye, and the ring says so.
-   - The verdict, large, and the call in Calling's own words ("Out by 4.2 cm · baseline").
-   - The court from above: this ball ringed, its way in (solid) and on (dashed), the session's other balls faint.
+   - The verdict, large, and the call in Calling's own words ("Out by 4.2 cm · baseline"; a serve's, "Fault by 4.2 cm ·
+     service line", with which serve and which box under it).
+   - The court from above: this ball ringed, its way in (solid) and on (dashed), the session's other balls faint; for
+     a serve, the service box it was judged against.
    - Previous and Next: buttons in a glass capsule at the foot (in the strip of a closed, upright iPhone Duo), a swipe
      across the view, and for VoiceOver the call itself is adjustable.
 
@@ -25,7 +27,7 @@ import Svg, { Line, Path, Rect } from 'react-native-svg';
 import { COURT, STRIPS } from '../core/geometry';
 import { closeUp, closeUpArea, outline, scaleBar } from '../core/closeup';
 import { headingOf } from '../core/path';
-import { PLAN_SHAPE, callSpoken, callWords, distance, planFor, stepFrom } from '../core/review';
+import { PLAN_SHAPE, callSpoken, callWords, distance, planFor, serveWords, stepFrom } from '../core/review';
 import { HALO, LINE } from '../ui/camera';
 import { Chevron, CloseIcon } from '../ui/icons';
 import { Glass } from '../ui/glass';
@@ -40,6 +42,8 @@ const OUTSIDE = '#141A17';
 const COURTSIDE = '#25302A';
 const PAINT = '#F2F4F1';
 const VERDICT = { out: 'OUT', in: 'IN', close: 'TOO CLOSE TO CALL' };
+// the verdict as drawn: a serve out of its box is a fault
+const verdictOf = (call) => (call.serve && call.verdict === 'out' ? 'FAULT' : VERDICT[call.verdict]);
 const STEPS = [{ name: 'increment' }, { name: 'decrement' }];
 const hidden = { accessibilityElementsHidden: true, importantForAccessibility: 'no-hide-descendants' };
 
@@ -109,7 +113,8 @@ const CloseUp = React.memo(function CloseUp({ call, lines, box, focus }) {
       const b = at(cx1, cy1);
       return { x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), width: Math.abs(b.x - a.x), height: Math.abs(b.y - a.y) };
     };
-    const hw = lines === 'doubles' ? COURT.halfD : COURT.halfS;
+    // the lines of the court being played; a serve's box is always the singles court's
+    const hw = lines === 'doubles' && !call.serve ? COURT.halfD : COURT.halfS;
     const strips = [];
     STRIPS.forEach((r, i) => {
       const painted = rect(r[0], r[1], r[2], r[3]);
@@ -204,12 +209,16 @@ const barWords = (m) => (m >= 1 ? `${m} m` : `${Math.round(m * 100)} cm`);
 // capitals are about two thirds of their size wide).
 const verdictSize = (words, width) => Math.max(24, Math.min(46, Math.floor(width / (words.length * 0.66))));
 
-// What the doubt at this spot means for this call, in a sentence; nothing where the file can't say.
+// What the doubt at this spot means for this call, in a sentence, and for a serve whose box couldn't be told, what
+// that meant; nothing where the file can't say.
 function doubtWords(call) {
-  if (!call.doubt) return null;
+  const either = call.serve === 'either' ? 'Which box it was served to wasn’t known, so the centre line wasn’t judged.' : null;
+  if (!call.doubt) return either;
   const d = distance(call.doubt);
-  if (call.verdict === 'close') return `Out by less than this camera can tell here (${d}), so it was played as in.`;
-  return `This camera is typically within ${d} here: the faint ring.`;
+  const said = call.verdict === 'close'
+    ? `Out by less than this camera can tell here (${d}), so it was played as ${call.serve ? 'good' : 'in'}.`
+    : `This camera is typically within ${d} here: the faint ring.`;
+  return either ? `${said} ${either}` : said;
 }
 
 // A glass capsule floating over the content (ui/glass.js: Apple's Liquid Glass where the iPhone has it): Previous on
@@ -284,7 +293,8 @@ export default React.memo(function CallView({ calls, n, total, others, plan, lin
   const planH = Math.max(60, Math.round(Math.min(planW * PLAN_SHAPE, planRoom)));
   const colour = call ? COLOUR[call.verdict] : C.dim;
   const doubt = call ? doubtWords(call) : null;
-  const detail = call ? [call.half ? `${call.half === 'far' ? 'Far' : 'Near'} half` : null, where, call.muted ? 'muted, so not said' : null].filter(Boolean).join(' · ') : '';
+  // a serve: which serve and which box ("Serve · deuce court"), in place of the half, which its box says
+  const detail = call ? [serveWords(call) || (call.half ? `${call.half === 'far' ? 'Far' : 'Near'} half` : null), where, call.muted ? 'muted, so not said' : null].filter(Boolean).join(' · ') : '';
 
   return (
     <View style={[StyleSheet.absoluteFill, s.root]} accessibilityViewIsModal onAccessibilityEscape={onClose} {...swipe.panHandlers}>
@@ -306,7 +316,7 @@ export default React.memo(function CallView({ calls, n, total, others, plan, lin
             accessibilityActions={STEPS}
             onAccessibilityAction={(e) => step(e.nativeEvent.actionName === 'increment' ? 1 : -1, false)}
           >
-            <Tx style={[s.verdict, { color: colour, fontSize: verdictSize(VERDICT[call.verdict], info.w), lineHeight: Math.round(verdictSize(VERDICT[call.verdict], info.w) * 1.13) }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} maxFontSizeMultiplier={1}>{VERDICT[call.verdict]}</Tx>
+            <Tx style={[s.verdict, { color: colour, fontSize: verdictSize(verdictOf(call), info.w), lineHeight: Math.round(verdictSize(verdictOf(call), info.w) * 1.13) }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} maxFontSizeMultiplier={1}>{verdictOf(call)}</Tx>
             <Tx style={[T.head, T.num]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{call.verdict === 'close' ? [call.by && `${call.by} out`, call.line].filter(Boolean).join(' · ') || 'Out by too little to tell' : callWords(call)}</Tx>
             <Tx style={[T.foot, T.num]} numberOfLines={1}>{detail}</Tx>
             {doubt ? <Tx style={[T.foot, s.doubt]} numberOfLines={2}>{doubt}</Tx> : null}
@@ -322,7 +332,7 @@ export default React.memo(function CallView({ calls, n, total, others, plan, lin
               shown={everyone}
               call={call}
               faint
-            label={call && call.x != null ? `The court from above, the phone’s end on the left: this ball ringed on the ${call.half || 'court'} half${call.path ? ', with its way in and on' : ''}, the session’s other balls faint.` : 'The court from above, the phone’s end on the left.'}
+            label={call && call.x != null ? `The court from above, the phone’s end on the left: this ball ringed on the ${call.half || 'court'} half${call.box ? `, in the ${call.serve === 'either' ? 'two service boxes it was judged against' : 'service box it was judged against'}` : ''}${call.path ? ', with its way in and on' : ''}, the session’s other balls faint.` : 'The court from above, the phone’s end on the left.'}
             />
           </View>
         </View>

@@ -12,7 +12,7 @@
    nothing in the file ties that clock to the wall clock. `started` and `ended` are when the Calling screen came and
    went, which only fences the calls in. So the calls are given in their order, numbered, and no time is made up. */
 
-import { COURT, lineSegments } from './geometry.js';
+import { COURT, lineSegments, serveRect } from './geometry.js';
 import { doubtAt } from './calls.js';
 import { pathOf } from './path.js';
 
@@ -24,13 +24,15 @@ export function distance(m) {
 }
 
 const NAMES = { in: 'In', out: 'Out', close: 'Too close' };
+const SERVE_BOXES = ['deuce', 'ad', 'either'];
 const join = (parts, between) => parts.filter(Boolean).join(between);
 
-// What the umpire decided: 'in', 'out' (said, or muted), or 'close' (measured out by too little to call).
+// What the umpire decided: 'in', 'out' (said, or muted; for a serve, a fault), or 'close' (measured out by too little
+// to call).
 function verdictOf(e) {
   if (e.called === 'too close') return 'close';
   if (e.called === 'in') return 'in';
-  if (/^out\b/.test(e.called)) return 'out';
+  if (/^(out|fault)\b/.test(e.called)) return 'out';
   // a word a later version might keep: what was measured decides
   return e.out ? 'out' : 'in';
 }
@@ -43,7 +45,13 @@ function verdictOf(e) {
             it, and nor does a call whose flight couldn't be fitted
      doubt  how far out a ball there had to be measured before it was called (metres), or null. Older files kept
             none, so it is worked out again from the session's court where the file has one (calls.js doubtAt, the
-            same rule calling used). */
+            same rule calling used)
+   and for a serve (kept with `serve`; null and false for a rally ball):
+     serve  the box it was judged against: 'deuce' or 'ad' (the court served from, so the box diagonally opposite),
+            or 'either' where it couldn't be told (then only the lines both boxes share were judged)
+     box    that box, as geometry.js serveRect gives it ({ x0, x1, y0, y1, n }: metres, and each edge's line)
+     second true for a second serve, where a match was being scored
+   A serve out of its box is a fault: its verdict is 'out' and its name 'Fault'. */
 export function readCall(e, n, calibration = null) {
   const verdict = verdictOf(e);
   const margin = Number.isFinite(e.margin) ? e.margin : null;
@@ -52,24 +60,43 @@ export function readCall(e, n, calibration = null) {
   if (doubt == null && placed && calibration && Array.isArray(calibration.H)) {
     try { const d = doubtAt(calibration, e.x, e.y); doubt = Number.isFinite(d) && d > 0 ? d : null; } catch (err) { doubt = null; }
   }
+  const half = e.half === 'near' || e.half === 'far' ? e.half : placed ? (e.y > 0 ? 'far' : 'near') : null;
+  const serve = SERVE_BOXES.includes(e.serve) && half ? e.serve : null;
   return {
     n,
     verdict,
-    name: NAMES[verdict],
-    muted: e.called === 'out, muted',
+    name: serve && verdict === 'out' ? 'Fault' : NAMES[verdict],
+    muted: e.called === 'out, muted' || e.called === 'fault, muted',
     margin,
     by: margin == null ? null : distance(margin),
     line: typeof e.line === 'string' && e.line ? e.line : null,
-    half: e.half === 'near' || e.half === 'far' ? e.half : placed ? (e.y > 0 ? 'far' : 'near') : null,
+    half,
     x: placed ? e.x : null,
     y: placed ? e.y : null,
     path: placed ? pathOf(e.path) : null,
     doubt,
+    serve,
+    // the box is on the receiver's half, where the serve landed: the server is at the other end
+    box: serve ? serveRect(half === 'far' ? 'near' : 'far', serve === 'either' ? null : serve) : null,
+    second: !!(serve && e.second),
   };
 }
 
+// A serve's box in words: "deuce court", "ad court", or "box not known"; null for a rally ball.
+export function boxWords(c) {
+  if (!c || !c.serve) return null;
+  return c.serve === 'either' ? 'box not known' : `${c.serve} court`;
+}
+
+// "Serve · deuce court", "Second serve · ad court"; null for a rally ball.
+export function serveWords(c) {
+  if (!c || !c.serve) return null;
+  return `${c.second ? 'Second serve' : 'Serve'} · ${boxWords(c)}`;
+}
+
 /* The calls of a session, in the order they were made: only the bounces the umpire judged (those kept with
-   `called`; a serve, or a second bounce, is kept with `notCalled` and is no call), each as readCall gives it. */
+   `called`, serves among them; a second bounce, a ball bounced before a serve, or a serve that wasn't judged, is kept
+   with `notCalled` and is no call), each as readCall gives it. */
 export function judgedCalls(file) {
   const events = file && Array.isArray(file.events) ? file.events : [];
   const calibration = file && file.calibration && typeof file.calibration === 'object' ? file.calibration : null;
@@ -81,9 +108,13 @@ export function judgedCalls(file) {
   return calls;
 }
 
+// How many calls, and of them in, out (faults among them) and too close to call; faults: the serves out.
 export function totalsOf(calls) {
-  const totals = { calls: calls.length, in: 0, out: 0, close: 0 };
-  for (const c of calls) totals[c.verdict]++;
+  const totals = { calls: calls.length, in: 0, out: 0, close: 0, faults: 0 };
+  for (const c of calls) {
+    totals[c.verdict]++;
+    if (c.serve && c.verdict === 'out') totals.faults++;
+  }
   return totals;
 }
 
@@ -105,12 +136,18 @@ export function callSpoken(c) {
 
 const count = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
-// "38 calls · 9 out", for a session's row.
-export const countsWords = (totals) => (totals.calls ? `${count(totals.calls, 'call', 'calls')} · ${totals.out} out` : 'No calls');
+// "9 out", or with serves called "7 out · 2 faults"
+const outsWords = (totals) => {
+  const faults = totals.faults || 0;
+  return faults ? `${totals.out - faults} out · ${count(faults, 'fault', 'faults')}` : `${totals.out} out`;
+};
+
+// "38 calls · 9 out" (or "38 calls · 7 out · 2 faults"), for a session's row.
+export const countsWords = (totals) => (totals.calls ? `${count(totals.calls, 'call', 'calls')} · ${outsWords(totals)}` : 'No calls');
 
 // "38 calls · 9 out · 3 too close to call", under a session's name.
 export const totalsWords = (totals) => (totals.calls
-  ? `${count(totals.calls, 'call', 'calls')} · ${totals.out} out · ${totals.close} too close to call`
+  ? `${count(totals.calls, 'call', 'calls')} · ${outsWords(totals)} · ${totals.close} too close to call`
   : 'No calls were judged');
 
 // ---------- a session ----------

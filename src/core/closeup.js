@@ -43,7 +43,8 @@ export function edgeNearest(rect, x, y) {
   return { foot, n };
 }
 
-/* A call (review.js readCall) close up: null if the file doesn't say where it landed or by how much. Otherwise
+/* A call (review.js readCall) close up, against the lines it was judged by (a serve's, its service box's): null if the
+   file doesn't say where it landed or by how much. Otherwise
      foot    the point on the outside of the line nearest the ball, and n the way out across the line there
      gap     metres from that point out to the mark's edge (−margin: positive when out, negative when the mark is
              inside the line's outer edge)
@@ -55,7 +56,8 @@ export function edgeNearest(rect, x, y) {
 export function closeUp(call, lines = 'singles') {
   if (!call || !Number.isFinite(call.x) || !Number.isFinite(call.y) || !Number.isFinite(call.margin)) return null;
   const half = call.half === 'near' || call.half === 'far' ? call.half : call.y > 0 ? 'far' : 'near';
-  const rect = rallyRect(half === 'far' ? 'near' : 'far', lines);
+  // a serve against the service box it was judged against (review.js readCall's box), a rally ball against its half
+  const rect = call.box && [call.box.x0, call.box.x1, call.box.y0, call.box.y1].every(Number.isFinite) ? call.box : rallyRect(half === 'far' ? 'near' : 'far', lines);
   const { foot, n } = edgeNearest(rect, call.x, call.y);
   const heading = headingOf(call.path, call.x, call.y);
   const axis = heading || [1, 0];

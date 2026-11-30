@@ -42,12 +42,15 @@ test('in if the mark touches the line, out if it misses', () => {
   assert.equal(judge(rallyRect('far', 'doubles'), 5.0, -8).out, false);
 });
 
-test('rally balls are called and serves are not (front camera, 120 fps, simulator)', () => {
+test('rally balls are called, and serves against their box (front camera, 120 fps, simulator)', () => {
   const r = runLive({ ...FRONT, markPx: 3, refine: true, refinePx: 0.3 }, 30, 31);
   assert.ok(r.cal.refined, 'the line crossings were used');
   assert.ok(r.called >= 0.95 * r.rallyBounces, `called ${r.called} of ${r.rallyBounces}`);
   assert.ok(r.right >= 0.95 * r.called, `right ${r.right} of ${r.called}`);
-  assert.equal(r.serveCalls, 0);
+  // the serves are judged now (test/serve.test.mjs has them in full): never against a box they weren't served to
+  assert.ok(r.serveCalls >= 0.9 * r.serveBounces, `${r.serveCalls} serves judged of ${r.serveBounces}`);
+  assert.equal(r.wrongBox, 0);
+  assert.deepEqual(r.notServes, []);
   assert.ok(r.phantom <= 2, `phantom calls ${r.phantom}`);
   assert.ok(r.errNear < 3 && r.errFar < 10, `typical miss near ${r.errNear} cm, far ${r.errFar} cm`);
 });

@@ -13,9 +13,9 @@
    The match:
      { started, setup, points: [{ to, by, t }], ended }
    started and ended are times (ISO strings; ended null while it is being played), each point the side it went to
-   (0 or 1), how it was given ('tap' on the phone, 'out' from a call, 'watch' from the Apple Watch), and when, in
-   seconds from the start. */
-import { DEFAULT_FORMAT, announce, callPlay, gameScoreWords, newMatch, numberWord, point, scoreboard, scoreLine } from './score.js';
+   (0 or 1), how it was given ('tap' on the phone, 'out' from a call, 'fault' from a double fault, 'watch' from the
+   Apple Watch), and when, in seconds from the start. */
+import { DEFAULT_FORMAT, announce, callPlay, endOf, gameScoreWords, newMatch, numberWord, point, scoreboard, scoreLine, serverNow, sideNow } from './score.js';
 
 export { scoreboard, scoreLine };
 
@@ -166,6 +166,48 @@ export function pointFromOut(state, half) {
 
 // What the chair says before the first point: "Sam to serve. Play."
 export const opening = (state) => callPlay(state);
+
+/* The serve about to be made: the side serving and receiving, where it comes from (the server's end, 'near' being the
+   phone's, and court, 'deuce' or 'ad': the umpire's serveFrom, which gives the box), and whether it is the second.
+   `faults` is what Calling keeps of the faults called on the point being played ({ points, n }: how many points had
+   been played when they were called, and how many): it counts only while no point has been given or taken back
+   since. null once the match is over. */
+export function serveOf(match, faults = null) {
+  const s = stateOf(match);
+  if (!s || s.over) return null;
+  const server = serverNow(s);
+  const second = !!faults && faults.points === match.points.length && faults.n >= 1;
+  return { server, receiver: 1 - server, end: endOf(s, server), court: sideNow(s), second };
+}
+
+/* A fault called on the serve: the faults on this point with it, and whether it was the second, a double fault, whose
+   point goes to the receiver (`to`, given as give(match, to, 'fault')). After a double fault the next serve is a
+   first serve again. */
+export function faultOn(match, faults = null) {
+  const at = serveOf(match, faults);
+  if (!at) return { faults: null, double: false, to: null };
+  if (at.second) return { faults: null, double: true, to: at.receiver };
+  return { faults: { points: match.points.length, n: 1 }, double: false, to: null };
+}
+
+/* What a call said on court does to the match being played, as Calling applies it: an "Out" in a rally gives the point
+   to the side at that end of the court (the other side hit it out); a "Fault" counts against the serve, and a second
+   on the same point (a double fault) gives the point to the receiver. Only a call that was said counts (a muted one,
+   or one too close to call, gives nothing and counts as no fault), and a point only with points from calls on
+   (setup.fromOuts). `call` is { serve, said, half } (half: where the ball landed). Returns { faults, to, by, second }:
+   the faults to keep for the point, the side to give the point to (null for none) and how ('out' or 'fault'), and
+   whether the serve was the second. */
+export function afterCall(match, faults, { serve = false, said = false, half = null } = {}) {
+  const s = match ? stateOf(match) : null;
+  if (!s || s.over) return { faults, to: null, by: null, second: false };
+  if (serve) {
+    const second = serveOf(match, faults).second;
+    if (!said) return { faults, to: null, by: null, second };
+    const f = faultOn(match, faults);
+    return { faults: f.faults, to: f.double && match.setup.fromOuts ? f.to : null, by: 'fault', second };
+  }
+  return { faults, to: said && match.setup.fromOuts && (half === 'near' || half === 'far') ? pointFromOut(s, half) : null, by: 'out', second: false };
+}
 
 // ---------- the sentences to have ready ----------
 

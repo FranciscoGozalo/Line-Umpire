@@ -1,6 +1,7 @@
 /* The court from above, as looking back draws it (src/screens/Review.js, src/screens/CallView.js): the phone's end on
    the left, every judged ball a dot where it landed (green in, red out, yellow too close to call), the chosen one
-   ringed. Fine lines, as over the camera.
+   ringed, and where it was a serve, the service box it was judged against, lit (review.js readCall's box). Fine
+   lines, as over the camera.
 
      faint   the other balls drawn faintly, and the chosen one with its way in and on (the call's own view)
      onPick  a ball touched: called with its number (the nearest dot within reach of the touch) */
@@ -85,6 +86,12 @@ export const CourtPlan = React.memo(function CourtPlan({ width, height, lines, p
     })), [fit, shown, faint, call]);
   const phone = fit.at(plan.phone.x, plan.phone.y);
   const ring = call && call.x != null ? fit.at(call.x, call.y) : null;
+  // a serve's box: the rectangle it was judged against, filled faintly and edged
+  const box = ring && call.box ? (() => {
+    const a = fit.at(call.box.x0, call.box.y0);
+    const b = fit.at(call.box.x1, call.box.y1);
+    return { x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), width: Math.abs(b.x - a.x), height: Math.abs(b.y - a.y) };
+  })() : null;
   const way = faint && ring ? wayPoints(call, fit.at) : null;
   // the word Phone keeps clear of the balls, the ring and the chosen ball's way in and on (its arrow's tip most)
   const labelTop = phoneLabelTop(phone, [
@@ -137,6 +144,7 @@ export const CourtPlan = React.memo(function CourtPlan({ width, height, lines, p
       </View>
       <Svg width={width} height={height} pointerEvents="none" {...hidden}>
         {ground}
+        {box ? <Rect {...box} fill={GUIDE} fillOpacity={0.12} stroke={GUIDE} strokeOpacity={0.9} strokeWidth={LINE + 0.5} /> : null}
         <Rect x={phone.x - 4.5} y={phone.y - 9} width={9} height={18} rx={2.5} fill="none" stroke={C.dim} strokeWidth={LINE} />
         {dots}
         {way ? (

@@ -38,6 +38,12 @@
      path      optional: [[x, y], …] the ball's way across the ground into the bounce, in order, ending where it
                landed: the call's own way in (src/core/path.js, kept as [[s, x, y], …] with s the seconds before the
                bounce), its points before the bounce with the bounce after them. Drawn when there
+     serve     only for a serve: the box it was judged against, 'deuce' or 'ad' (the court served from), or 'either'
+               (the box couldn't be told: only the lines both boxes share were judged). A serve out of its box is a
+               fault: verdict 'out', and `line` the box's ('service line', 'centre line', 'sideline', or in doubles
+               'singles sideline'), so a Watch app from before serves were called (0.3.0) shows it as an "OUT" by the
+               service line; from the next build the Watch shows "FAULT" and draws the box's line
+     box       with serve: that box, [x0, x1, y0, y1], metres to its lines' outer edges (geometry.js serveRect)
 
    A MATCH, the match being played (src/core/match.js), as its scoreboard shows it (score.js scoreboard,
    docs/scoring.md), side 0 and side 1 always in that order:
@@ -65,7 +71,7 @@
      { action: 'sync' }                send the state again (the Watch app opening): answered by the module itself */
 
 import { doubtAt } from './calls.js';
-import { COURT, STRIPS } from './geometry.js';
+import { COURT, STRIPS, serveRect } from './geometry.js';
 import { scoreboard, stateOf } from './match.js';
 import { pathOf } from './path.js';
 
@@ -102,7 +108,24 @@ export function callForWatch(c, cal = null) {
   };
   const path = wayForWatch(c.path, call.x, call.y);
   if (path) call.path = path;
+  const box = SERVE_BOXES.includes(c.serve) ? boxForWatch(c) : null;
+  if (box) {
+    call.serve = c.serve;
+    call.box = box;
+  }
   return call;
+}
+
+const SERVE_BOXES = ['deuce', 'ad', 'either'];
+
+/* A serve's box as the Watch draws it, [x0, x1, y0, y1]: a call's own (a CALL's list, or readCall's { x0, … }), else
+   worked out from where it landed: the box is on the receiver's half, so the server is at the other end. */
+function boxForWatch(c) {
+  const four = Array.isArray(c.box) ? c.box : c.box && typeof c.box === 'object' ? [c.box.x0, c.box.x1, c.box.y0, c.box.y1] : null;
+  if (four && four.length === 4 && four.every(finite)) return four.map(r3);
+  const half = c.half === 'near' || c.half === 'far' ? c.half : c.y > 0 ? 'far' : 'near';
+  const r = serveRect(half === 'far' ? 'near' : 'far', c.serve === 'either' ? null : c.serve);
+  return [r.x0, r.x1, r.y0, r.y1].map(r3);
 }
 
 /* A call's way in as the Watch draws it: [[x, y], …] in order, into the bounce and ending at it (x, y). From the way
