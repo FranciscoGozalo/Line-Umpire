@@ -46,10 +46,12 @@ export const IPHONE_VOICE = {
 };
 
 /* What the chair says that isn't the score (the score's words are score.js's). Each has a single wording: an
-   umpire's phrases are fixed, and it is the voice that varies. */
+   umpire's phrases are fixed, and it is the voice that varies. The words are those of the recordings in
+   assets/voice (chair_ready says exactly "Line umpire ready. Play."), so the iPhone voice, standing in where a
+   recording can't play, says the same. */
 export const CHAIR_LINES = {
-  ready: 'Line Umpire ready. Play.',
-  off: 'Line Umpire off.',
+  ready: 'Line umpire ready. Play.',
+  off: 'Line umpire off.',
   moved: 'Let. The phone has moved. Calls are paused.',
   resumed: 'Play.',
   correction: 'Correction. The ball was good.',
@@ -59,7 +61,9 @@ export const CHAIR_LINES = {
   doubleFault: 'Double fault.',
   hot: 'The phone is getting hot. Shade it if you can.',
   battery: 'Battery low.',
-  test: 'You’ll hear the calls from here.',
+  test: 'You will hear the calls from here.',
+  found: 'Court found. Calling starts in three seconds.',
+  notFound: 'I can’t find the court. Hold the phone still, or mark it yourself.',
 };
 export const CHAIR_TAKES = 2;
 

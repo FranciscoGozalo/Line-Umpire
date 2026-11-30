@@ -15,7 +15,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Chevron, Disclosure } from './icons';
 import { Button, C, DiscButton, Divider, RoundButton, Row, SIZE, Steps, T, Tx } from './kit';
 import { BAR_ROOMY, stageFor } from './stage';
-import { stripFor } from './strip';
+import { stripFor, stripHolds, stripSpacing } from './strip';
 
 export { BAR_ROOMY, stageFor };
 
@@ -72,19 +72,19 @@ export function BackButton({ onPress, label = 'Back', glass, style }) {
   );
 }
 
-// The page's ways on that are rows of its own list (null where they are in the strip instead).
+// The page's ways on that are rows of its own list (where they are in the strip instead, only those it spares).
 const Listed = createContext(null);
 
 /* Where a page's listed ways on go in its list: inside one of its cards, after the card's own rows. Each is a row
    that opens something, with a hairline above it. Where the page's buttons live in the strip, these are there too,
-   and this draws nothing. */
+   and this draws nothing, unless the strip had no room for some (spare): those stay rows here. */
 export function ListedActions() {
   const rows = useContext(Listed);
   if (!rows || !rows.length) return null;
   return rows.map((a) => (
     <React.Fragment key={a.title}>
       <Divider />
-      <Row title={a.title} detail={a.detail} onPress={a.onPress} chevron={<Disclosure />} />
+      <Row title={a.title} detail={a.detail} onPress={a.onPress} disabled={a.disabled} chevron={<Disclosure />} />
     </React.Fragment>
   ));
 }
@@ -92,28 +92,27 @@ export function ListedActions() {
 /* A page's buttons in the strip: its other ways on as glass discs from the strip's top down, its main button a green
    disc at the strip's foot, each with its name under it, all on the system's own line. Between them the strip is
    empty and lets touches through to the page. A view laid over a page puts its own buttons there the same way
-   (src/screens/CallView.js); one that can't be used yet says so with disabled. */
+   (src/screens/CallView.js); one that can't be used yet says so with disabled. The discs are 48 and 18 points apart,
+   closer where that many would reach the main one, and 44 only where even then they wouldn't fit (strip.js
+   stripSpacing). */
 export function Strip({ at, main, others }) {
   const MainPicture = main && main.icon;
-  // the discs are 18 points apart, closer where that many would reach the main one: each is its disc and a line of
-  // name (two where the name is long for the strip's width), and the main one keeps 12 points clear above it
-  const named = (a) => SIZE.disc + 6 + (a.title.length > 11 ? 28 : 14);
-  const room = at.box.h - (main ? SIZE.discMain + 6 + 16 + 12 : 0) - others.reduce((sum, a) => sum + named(a), 0);
-  const gap = others.length > 1 ? clamp(room / (others.length - 1), 8, 18) : 18;
+  const { disc, gap } = stripSpacing(at.box.h, !!main, others.map((a) => a.title));
+  const compact = disc < SIZE.disc;
   return (
     <View style={[boxStyle(at.box), s.strip]} pointerEvents="box-none">
       <View style={{ gap }} pointerEvents="box-none">
         {others.map((a) => {
           const Picture = a.icon;
           return (
-            <DiscButton key={a.title} title={a.title} label={a.label} hint={a.detail} onPress={a.onPress} disabled={a.disabled}>
-              {Picture ? <Picture size={24} color={C.ink} /> : null}
+            <DiscButton key={a.title} title={a.title} label={a.label} hint={a.detail} onPress={a.onPress} disabled={a.disabled} compact={compact}>
+              {Picture ? <Picture size={compact ? 22 : 24} color={C.ink} /> : null}
             </DiscButton>
           );
         })}
       </View>
       {main ? (
-        <DiscButton main title={main.title} onPress={main.onPress}>
+        <DiscButton main title={main.title} onPress={main.onPress} disabled={main.disabled}>
           {MainPicture ? <MainPicture size={28} color={C.goInk} /> : null}
         </DiscButton>
       ) : null}
@@ -124,13 +123,16 @@ export function Strip({ at, main, others }) {
 /* A page. step (1 to 4) shows where you are in setting up.
 
    actions describes the page's ways on, once, and the page draws them where the screen's shape puts them:
-     main    its one main button: { title, onPress, icon }
-     others  its quieter ways on, in order: { title, onPress, icon, detail, listed }. listed marks one that is a row
-             of the page's own list, which the page places with <ListedActions /> in one of its cards.
+     main    its one main button: { title, onPress, icon, disabled }
+     others  its quieter ways on, in order: { title, onPress, icon, detail, listed, spare, disabled }. listed marks
+             one that is a row of the page's own list, which the page places with <ListedActions /> in one of its
+             cards; spare, a listed one that stays a row there where the strip has no room for every way on.
    icon is one of the pictures of icons.js (the component itself: the strip gives it its size and colour).
    - Where the screen has a strip down one side that belongs to the system (strip.js: an iPhone Duo closed, upright)
-     they all live in the strip, each a disc with its name under it. The page then has no pinned foot and lists
-     none of them.
+     they live in the strip, each a disc with its name under it, and the page has no pinned foot. Where the strip
+     can't hold them all at their usual size (strip.js stripHolds: three on the Duo, above the main one), the spare
+     ones stay rows of the page's list, all of them, so the strip is the same however many ways on the page has
+     today.
    - Everywhere else the main button is pinned at the page's foot (under the title where the window is wide and low)
      with the others beside it as quieter buttons, and those listed are rows of the page.
 
@@ -142,9 +144,12 @@ export function Page({ title, lede, step, stepName, onBack, backLabel, actions, 
   const main = (actions && actions.main) || null;
   const others = ((actions && actions.others) || []).filter(Boolean);
   const inStrip = !!shape.strip && !!(main || others.length);
-  const mainButton = main && !inStrip ? <Button title={main.title} kind="primary" onPress={main.onPress} /> : primary;
-  const quiet = inStrip ? [] : others.filter((a) => !a.listed).map((a) => <Button key={a.title} title={a.title} onPress={a.onPress} />);
-  const body = <Listed.Provider value={inStrip ? null : others.filter((a) => a.listed)}>{children}</Listed.Provider>;
+  // what goes in the strip, and what the strip spares for the page's list
+  const stripped = !inStrip ? [] : others.length <= stripHolds(shape.strip.box.h, !!main) ? others : others.filter((a) => !(a.listed && a.spare));
+  const mainButton = main && !inStrip ? <Button title={main.title} kind="primary" onPress={main.onPress} disabled={main.disabled} /> : primary;
+  const quiet = inStrip ? [] : others.filter((a) => !a.listed).map((a) => <Button key={a.title} title={a.title} onPress={a.onPress} disabled={a.disabled} kind={a.kind} />);
+  const rows = others.filter((a) => a.listed && !stripped.includes(a));
+  const body = <Listed.Provider value={rows}>{children}</Listed.Provider>;
   const bar = onBack || step ? (
     <View style={s.bar}>
       {onBack ? <BackButton onPress={onBack} label={backLabel} /> : <View />}
@@ -173,6 +178,8 @@ export function Page({ title, lede, step, stepName, onBack, backLabel, actions, 
         </View>
         <ScrollView
           style={s.fill}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
           showsVerticalScrollIndicator={false}
           contentContainerStyle={[s.cards, { paddingTop: pad.top + 4, paddingBottom: pad.bottom + 4 }]}
         >
@@ -190,6 +197,8 @@ export function Page({ title, lede, step, stepName, onBack, backLabel, actions, 
       {bar ? <View style={{ paddingTop: pad.top, paddingLeft: pad.left, paddingRight: pad.right }}><View style={s.column}>{bar}</View></View> : null}
       <ScrollView
         style={s.fill}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
         contentContainerStyle={{ paddingLeft: pad.left, paddingRight: pad.right, paddingTop: bar ? 12 : pad.top + 16, paddingBottom: end, alignItems: 'center' }}
       >
         <View style={[s.column, s.cards]}>
@@ -207,7 +216,7 @@ export function Page({ title, lede, step, stepName, onBack, backLabel, actions, 
           </View>
         </View>
       ) : null}
-      {inStrip ? <Strip at={shape.strip} main={main} others={others} /> : null}
+      {inStrip ? <Strip at={shape.strip} main={main} others={stripped} /> : null}
     </View>
   );
 }

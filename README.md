@@ -78,7 +78,9 @@ App Store: it goes to your iPhone through TestFlight.
     it was 477 by 268), and the step's words and buttons share one slim bar under it, 16 points in from the screen's
     sides and clear of the bottom safe area: where you are and the heading, a sentence of guidance, the buttons.
     Calling's bar has the count, the last call, Mute, View, Clip and Stop; the earlier calls are in the open Duo's
-    looking back.
+    looking back. With a match on, the bar has the score with the last call under it (still touched to open it from
+    above), a point button for each side by its name, Undo and Stop, and Mute, View and Clip float over the
+    picture's top right; once the match is won, who won, then the count and the last call.
   - *iPhone on its side:* a bar would leave a smaller picture, so the picture runs from one screen edge (579 by 326
     points, where it was 487 by 274) to a panel of words about 200 points wide, inside the safe area on the other
     side, with Calling's earlier calls listed in it.
@@ -89,10 +91,16 @@ App Store: it goes to your iPhone through TestFlight.
   side and draws only the clock and a status ring near its top. A page's buttons live in the rest of it (Francisco,
   29 November 2026, of the first screen: "[Why] are you not using the vertical space the iphone duo has for
   buttons/menus?"): the main one (Set Up, Continue) a green disc at the strip's foot, clear of the bottom safe area;
-  the other ways on (Test Clips, Try It Here, and Back to Checks when a court is kept) glass discs in a column from
-  238 points down, below where the clock and status sit even when the Dynamic Island has moved them; each with its
-  name under it, all on the system's own line, 48 points in from the screen's edge. What is in the strip is not in
-  the page as well, so the first screen is shorter there and nothing is pinned at its foot. Only the screen's shape
+  the other ways on glass discs of 48 in a column from 238 points down, below where the clock and status sit even
+  when the Dynamic Island has moved them; each with its name under it, all on the system's own line, 48 points in
+  from the screen's edge. What is in the strip is not in the page as well, so the first screen is shorter there and
+  nothing is pinned at its foot. The column holds three discs above the main one at their usual size and spacing
+  (`stripHolds`); the first screen has five other ways on with a court kept (Sessions, Match, Test Clips, Try It
+  Here, Back to Checks), which would need 460 points even as discs of 44 packed 8 apart, where the column has 396.
+  So Sessions, Match and Back to Checks are the discs, and Test Clips and Try It Here stay rows of the page under
+  Spoken Directions (`spare` in `Page`'s `actions`), with a court kept or not, so the strip never changes between
+  one visit and the next and its discs are the size of every other strip's (a session's Share, a call's Previous
+  and Next). Only the screen's shape
   decides (`src/ui/strip.js`: upright, with a safe area of 60 points or more on one side): an iPhone, a screen on
   its side and the open Duo keep the button at the page's foot and the rows in its list, and the camera steps are
   as they were. A screen describes its ways on once (`Page`'s `actions`, `src/ui/layout.js`) and the page puts them
@@ -108,6 +116,15 @@ App Store: it goes to your iPhone through TestFlight.
   taken every second and a half and shown exactly where the live picture goes. Where the live one works it covers
   the still; where it doesn't, the still is what you aim by. The next build also gives the live picture a view of
   its own and reports whether it is showing (`status.previewing`); the still is then left out.
+
+- **Recorded calls in The Tennis Broker voice** (30 November 2026): "Out" at three strengths, several takes each, the
+  chair's lines and the game scores, played the moment they are due; the iPhone voice says anything not recorded,
+  and anything a recording can't play (`src/voice.js`, `docs/calls.md`).
+- **Match** (first screen: a row; a disc in the strip of a closed, upright Duo): singles or doubles, first names,
+  who serves, the format. While calling, the score beside the picture, a point button for each side, Undo, and the
+  chair calling the score after every point and every change of ends; an "Out" gives the point to the side at that
+  end. With Francisco's ElevenLabs key (ElevenLabs Key, first screen; it stays on the iPhone) sentences with names
+  are made once in The Tennis Broker voice and kept; without it, the iPhone voice says them (`docs/scoring.md`).
 
 What version 1 does not have yet: the Apple Watch (start and stop are on the phone), serve calls, and a ball finder
 trained on your court. The ball finder is simple for now: a yellow spot that has just moved. Expect it to miss far
@@ -132,13 +149,13 @@ The same logic as the line-calling mock, tested here on simulated play (`npm tes
 
 | Folder | What is in it |
 | --- | --- |
-| `src/core` | The logic, plain JavaScript: the court and the camera (`geometry.js`), the umpire (`umpire.js`), the setup guidance (`guide.js`), what is said about a ball and how (`calls.js`), a session's calls read back for looking over them (`review.js`), a ball's way into its bounce (`path.js`), a call close up from above (`closeup.js`), and for later the score and the chair umpire's words (`score.js`) |
-| `src` | The app's shell (`App.js`: the screens, the one camera, which way up), what it remembers (`store.js`), keeping the screen on (`awake.js`) |
+| `src/core` | The logic, plain JavaScript: the court and the camera (`geometry.js`), the umpire (`umpire.js`), the setup guidance (`guide.js`), what is said about a ball and how (`calls.js`), which recording says it and when (`voice.js`), a session's calls read back for looking over them (`review.js`), a ball's way into its bounce (`path.js`), a call close up from above (`closeup.js`), the score and the chair umpire's words (`score.js`), a match as it is kept (`match.js`), sentences made in The Tennis Broker voice (`phrases.js`) |
+| `src` | The app's shell (`App.js`: the screens, the one camera, which way up, the match being played), what it remembers (`store.js`), secrets kept on the phone (`secure.js`), keeping the screen on (`awake.js`), the voice (`voice.js`, with the recordings listed in `voice-files.js`), names made by ElevenLabs (`broker.js`), the clipboard (`paste.js`) |
 | `src/demo` | Try It Here: the made-up rally (`play.js`), its drawn court (`DrawnCourt.js`), and the simulator behind it and behind the tests (`sim.js`: play, what a ball finder would report of it, and where each ball really landed) |
 | `docs` | Plans: calls like a real umpire, with recorded voices (`calls.md`), and keeping the score (`scoring.md`) |
-| `src/screens` | The screens: Home, Speaker, Aim, Mark, Checks, Calling, Clips, Review (looking back: the first screen of an iPhone Duo that is open, and Sessions everywhere else), CallView (a call from above, over the screen it was opened from), and Turn (shown over a camera step while the phone is upright, or the Duo open) |
-| `src/ui` | The look: the controls every screen is made of (`kit.js`), how a screen is laid out at any shape (`layout.js`: a page, or a camera step's words; `stage.js`: where a camera step's picture and its words go, and `strip.js`: where a page's buttons go in the strip down the side of a closed, upright iPhone Duo, both plain arithmetic with tests), what floats over the camera (`camera.js`), the court from above with its balls (`plan.js`), the pictures (`icons.js`), picture pixels to screen points (`mapping.js`) |
-| `tools` | `preview.mjs`: every screen at every shape, photographed in a browser. `find-ball.mjs`: the phone's ball finder run over a test clip here, to try its settings before they are sent to the phone (`ball-finder.mjs` is the Swift's twin). `replay.mjs`: a session's calls, or a clip's note played through the umpire again, read out plainly. `call-texts.mjs`: every clip recorded voices would need (it makes nothing) |
+| `src/screens` | The screens: Home, Speaker, Aim, Mark, Checks, Calling, Clips, Match, Key (the ElevenLabs key), Review (looking back: the first screen of an iPhone Duo that is open, and Sessions everywhere else), CallView (a call from above, over the screen it was opened from), and Turn (shown over a camera step while the phone is upright, or the Duo open) |
+| `src/ui` | The look: the controls every screen is made of (`kit.js`), how a screen is laid out at any shape (`layout.js`: a page, or a camera step's words; `stage.js`: where a camera step's picture and its words go, and `strip.js`: where a page's buttons go in the strip down the side of a closed, upright iPhone Duo, both plain arithmetic with tests), what floats over the camera (`camera.js`), a match's score and point buttons while calling (`match.js`), the court from above with its balls (`plan.js`), the pictures (`icons.js`), picture pixels to screen points (`mapping.js`) |
+| `tools` | `preview.mjs`: every screen at every shape, photographed in a browser. `voice-files.mjs`: writes `src/voice-files.js` from `assets/voice`. `find-ball.mjs`: the phone's ball finder run over a test clip here, to try its settings before they are sent to the phone (`ball-finder.mjs` is the Swift's twin). `replay.mjs`: a session's calls, or a clip's note played through the umpire again, read out plainly. `call-texts.mjs`: every clip recorded voices would need (it makes nothing) |
 | `modules/line-umpire-camera` | The native side, in Swift: the camera at full frame rate, the ball finder, the line finder, test clips, the voice, the motion sensor. `index.web.js` stands in for it in the browser preview |
 | `test` | The tests (the simulator they play is `src/demo/sim.js`) |
 

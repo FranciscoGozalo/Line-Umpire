@@ -26,7 +26,7 @@ test('a game is called with the server’s score first', () => {
 
 test('deuce, advantage, and the game', () => {
   const { s, said } = play(newMatch({ names: NAMES, server: 0 }), '000111' + '1' + '0' + '0' + '0');
-  assert.deepEqual(said.slice(5), ['Deuce.', 'Advantage Jones.', 'Deuce.', 'Advantage Smith.', 'Game Smith. First game. Change ends.']);
+  assert.deepEqual(said.slice(5), ['Deuce.', 'Advantage Jones.', 'Deuce.', 'Advantage Smith.', 'Game, Smith. First game. Change ends.']);
   assert.deepEqual(s.games, [1, 0]);
   assert.equal(serverNow(s), 1);
   assert.equal(endOf(s, 0), 'far');
@@ -47,11 +47,11 @@ test('games are called with the leader, and ends change after odd games', () => 
     said.push(r.said[3]);
   }
   assert.deepEqual(said, [
-    'Game Smith. First game. Change ends.',
-    'Game Jones. One game all.',
-    'Game Jones. Jones leads two games to one. Change ends.',
-    'Game Smith. Two games all.',
-    'Game Smith. Smith leads three games to two. Change ends.',
+    'Game, Smith. First game. Change ends.',
+    'Game, Jones. One game all.',
+    'Game, Jones. Jones leads two games to one. Change ends.',
+    'Game, Smith. Two games all.',
+    'Game, Smith. Smith leads three games to two. Change ends.',
   ]);
   assert.equal(endOf(s, 0), 'far');
 });
@@ -63,14 +63,14 @@ test('a set, the sets so far, and who serves next', () => {
   assert.deepEqual(s.sets, [[6, 4]]);
   assert.deepEqual(s.games, [0, 0]);
   const g = play(s, '0000');
-  assert.equal(g.said[3], 'Game Smith. First game, second set. Change ends.');
+  assert.equal(g.said[3], 'Game, Smith. First game, second set. Change ends.');
 });
 
 test('a tie-break: who serves, the ends, zero not love, and the set', () => {
   let s = games(newMatch({ names: NAMES, server: 0, nearEnd: 0 }), [0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0]); // 6–5
   const r = play(s, '1111');
   s = r.s;
-  assert.equal(r.said[3], 'Game Jones. Six games all. Tie-break.');
+  assert.equal(r.said[3], 'Game, Jones. Six games all. Tie-break.');
   assert.ok(s.tiebreak);
   const first = serverNow(s);
   assert.equal(first, 0);

@@ -1,8 +1,9 @@
 /* Step 1: where the calls will be heard. It shows where sound goes now, Apple's own button chooses the speaker, and
-   a test call proves it. */
+   a test call proves it: the chair's "You will hear the calls from here." and an "Out", as calling will say them. */
 import React, { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { audioRoute, say, RoutePicker } from '../../modules/line-umpire-camera';
+import { audioRoute, RoutePicker } from '../../modules/line-umpire-camera';
+import { hush, sayChair, sayLine } from '../voice';
 import { ArrowIcon, SpeakerBox } from '../ui/icons';
 import { C, Divider, Group, Row, T, Tx } from '../ui/kit';
 import { Page } from '../ui/layout';
@@ -15,7 +16,8 @@ export default function Speaker({ go }) {
     const read = () => { try { setRoute(audioRoute()); } catch (e) { /* not on this device */ } };
     read();
     const id = setInterval(read, 1000);
-    return () => clearInterval(id);
+    // the test call's "Out" waits its turn: it isn't said once the page is left
+    return () => { clearInterval(id); hush(); };
   }, []);
   const external = SPEAKERS.includes(route.type);
   const name = external ? route.name || 'Your speaker' : 'The phone’s own speaker';
@@ -46,7 +48,7 @@ export default function Speaker({ go }) {
           right={<View style={s.picker}><RoutePicker style={s.pickerInner} /></View>}
         />
         <Divider />
-        <Row title="Play a Test Call" tint onPress={() => say('You’ll hear the calls from here.')} />
+        <Row title="Play a Test Call" tint onPress={() => { sayChair('test', { interrupt: true }); sayLine('firm', { inTurn: true }); }} />
       </Group>
     </Page>
   );

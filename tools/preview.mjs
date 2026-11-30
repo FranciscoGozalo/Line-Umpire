@@ -66,6 +66,22 @@ export const STATES = [
   ['demo', 'screen=demo'],
   ['clips-none', 'screen=clips&clips=0'],
   ['note', 'screen=speaker&note=Test+clip+saved.+Find+it+under+Test+Clips+on+the+first+screen.'],
+  // keeping the score: the Match page, Calling with a match, the ElevenLabs Key page
+  ['home-match', 'screen=home&match=play&cal=1'],
+  ['match', 'screen=match'],
+  ['match-filled', 'screen=match&match=setup&results=1'],
+  ['match-doubles', 'screen=match&match=setup-doubles'],
+  ['match-in-play', 'screen=match&match=play'],
+  ['match-over', 'screen=match&match=over&results=1'],
+  ['calling-match', `screen=calling&calls=8&match=play&${JBL}`],
+  ['calling-match-out', 'screen=calling&calls=8&last=out&match=play'],
+  ['calling-match-doubles', 'screen=calling&calls=3&match=doubles'],
+  ['calling-match-long', 'screen=calling&calls=5&match=long&recording=1'],
+  ['calling-match-over', 'screen=calling&calls=8&match=over'],
+  ['calling-match-paused', 'screen=calling&calls=8&match=play&paused=1'],
+  ['key', 'screen=key&key=none'],
+  ['key-added', 'screen=key&key=ready'],
+  ['key-refused', 'screen=key&key=refused'],
   // an upright window whose camera picture is on its side all the same (should iOS not turn the screen)
   ['aim-picture-sideways', 'screen=aim&roll=1.5&picture=landscape', 'upright'],
   // looking back, the first screen of an iPhone Duo that is open (there, 'home' above is this with nothing kept yet)
@@ -91,6 +107,8 @@ export const STATES = [
   ['call-close', 'screen=review&sessions=4&session=0&call=7&view=1'],
   ['call-old-file', 'screen=review&sessions=4&session=3&call=2&view=1'],
   ['calling-call', 'screen=calling&calls=8&last=out&view=1'],
+  // both at once: a match being called, and one of its calls opened from above over it
+  ['calling-match-call', 'screen=calling&calls=8&last=out&match=play&view=1'],
 ];
 
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.png': 'image/png', '.ico': 'image/x-icon', '.css': 'text/css' };

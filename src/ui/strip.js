@@ -40,3 +40,37 @@ export function stripFor(w, h, inset) {
     box: { x: line - STRIP_WIDTH / 2, y: STRIP_TOP, w: STRIP_WIDTH, h: Math.max(0, h - foot - STRIP_TOP) },
   };
 }
+
+/* The discs in the strip, as kit.js DiscButton draws them: a disc, 6 points, and its name under it in lines of 14
+   (a name longer than 11 letters takes two in the strip's 72 points). The main one is a disc of 60 with a name of
+   16, kept 12 points clear of the others. Discs are 48, 18 points apart; never less than 44 (the least a control
+   is anywhere) and never closer than 8. */
+export const DISC = 48;
+export const DISC_LEAST = 44;
+export const DISC_MAIN = 60;
+export const DISC_GAP = 18;
+const GAP_LEAST = 8;
+const NAME_LINE = 14;
+const ONE_LINE = 11;
+const MAIN_TAKES = DISC_MAIN + 6 + 16 + 12;
+const discTakes = (title, d) => d + 6 + (String(title).length > ONE_LINE ? 2 : 1) * NAME_LINE;
+
+/* How many of a page's other ways on the strip holds at their usual size, whatever their names: discs of 48 with
+   names of two lines, 18 points apart, above the main one. A closed, upright iPhone Duo's holds three (test). A page
+   with more ways on than that keeps the ones it can spare as rows of its own list (layout.js Page), so the strip
+   shows the same discs at the same size every time the page opens, whether or not it has one way on more. */
+export function stripHolds(h, main) {
+  const each = discTakes('two lines of name', DISC) + DISC_GAP;
+  return Math.max(0, Math.floor((h - (main ? MAIN_TAKES : 0) + DISC_GAP) / each));
+}
+
+/* How the strip spaces the discs it is given (titles, in order) in a column h high: 48 and 18 apart where they fit,
+   closer where that many would reach the main one, and only where even 8 apart they wouldn't, discs of 44. Returns
+   { disc, gap }. */
+export function stripSpacing(h, main, titles) {
+  const n = titles.length;
+  const free = (d) => h - (main ? MAIN_TAKES : 0) - titles.reduce((sum, t) => sum + discTakes(t, d), 0);
+  const gapAt = (d) => (n > 1 ? free(d) / (n - 1) : DISC_GAP);
+  if (gapAt(DISC) >= GAP_LEAST) return { disc: DISC, gap: Math.min(DISC_GAP, gapAt(DISC)) };
+  return { disc: DISC_LEAST, gap: Math.max(GAP_LEAST, Math.min(DISC_GAP, gapAt(DISC_LEAST))) };
+}

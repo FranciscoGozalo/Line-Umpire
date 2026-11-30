@@ -7,13 +7,23 @@
 
    Any call listed (in the panel beside the picture) or shown (the last one, in the bar under it) can be touched to
    look at it from above (CallView.js). That view is laid over this screen: calling carries on under it, and a new
-   call never takes the view away from the one being looked at. */
+   call never takes the view away from the one being looked at.
+
+   Everything is said through the app's voice (src/voice.js): recorded in The Tennis Broker voice where there is a
+   recording, the iPhone voice where there isn't.
+
+   With a match on (Match.js), the score shows beside the picture with a button for each side's point and Undo; an
+   "Out" that is said gives the point to the side at that end of the court if the match says so (match.js
+   pointFromOut), and the chair announces the score after every point, once the "Out" has been said. Each call
+   kept in the session's notes has the score as it stood, and the notes keep the match. */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, Pressable, StyleSheet, View } from 'react-native';
 import Svg, { Circle, Line } from 'react-native-svg';
-import { battery, keepSpeakerAwake, motion, say, setCalling, thermalState } from '../../modules/line-umpire-camera';
+import { battery, keepSpeakerAwake, motion, setCalling, thermalState } from '../../modules/line-umpire-camera';
 import { again } from '../awake';
-import { doubtAt, IPHONE_VOICE, lineCall } from '../core/calls';
+import { ahead, open as openPhrases } from '../broker';
+import { doubtAt, lineCall } from '../core/calls';
+import { aheadPhrases, give, nextSentences, opening, pointFromOut, scoreboard, scoreLine, stateOf, takeBack } from '../core/match';
 import { applyH, lineSegments } from '../core/geometry';
 import { searchArea } from '../core/guide';
 import { wayIn } from '../core/path';
@@ -21,17 +31,19 @@ import { planFor, readCall } from '../core/review';
 import { Steady } from '../core/steady';
 import { LiveUmpire } from '../core/umpire';
 import { SPEAKER_AWAKE } from '../tuning';
-import { HALO, LINE, TopCorners } from '../ui/camera';
-import { Disclosure, EyeIcon, RecordDot, SpeakerIcon } from '../ui/icons';
+import { ClipButton, GlassButton, HALO, LINE, TopCorners } from '../ui/camera';
+import { Disclosure, EyeIcon, RecordDot, SpeakerIcon, UndoIcon } from '../ui/icons';
 import { Button, C, SIZE, T, Tx } from '../ui/kit';
 import { BAR_ROOMY, BAR_TEXT, boxStyle, StepPanel } from '../ui/layout';
+import { PointButton, ScoreBlock } from '../ui/match';
+import { hush, sayChair, sayLine, sayScore, sayWords, unrecorded } from '../voice';
 import CallView from './CallView';
 
 const cm = (m) => { const v = Math.abs(m) * 100; return v >= 100 ? `${(v / 100).toFixed(1)} m` : `${v < 10 ? v.toFixed(1) : Math.round(v)} cm`; };
 
 // A round control with its name under it; the control alone (bare) where the bar under the picture is too slim for
 // the name. VoiceOver reads its label either way.
-function Tool({ title, label, on, disabled, onPress, bare, children }) {
+function Tool({ title, label, on, disabled, onPress, bare, narrow, children }) {
   return (
     <Pressable
       accessibilityRole="button"
@@ -39,7 +51,7 @@ function Tool({ title, label, on, disabled, onPress, bare, children }) {
       accessibilityState={{ selected: !!on, disabled: !!disabled }}
       disabled={disabled}
       onPress={onPress}
-      style={({ pressed }) => [bare ? s.toolBare : s.tool, { opacity: disabled ? 0.45 : pressed ? 0.7 : 1 }]}
+      style={({ pressed }) => [bare ? s.toolBare : s.tool, narrow && s.toolNarrow, { opacity: disabled ? 0.45 : pressed ? 0.7 : 1 }]}
     >
       <View style={[s.toolDisc, on && s.toolOn]}>{children}</View>
       {bare ? null : <Tx style={s.toolText} numberOfLines={1}>{title}</Tx>}
@@ -56,7 +68,7 @@ const ITEM = 32;
 
 /* demo: Try It Here. A made-up rally is being played through the umpire: nothing of the real phone is watched (it is
    in your hand, not on a fence), the screen stays bright, and nothing is kept afterwards. */
-export default function Calling({ go, cal, setCal, status, settings, setDetecting, setRoi, framesListener, map, frame, record, recording, initial, setWantPicture, saveNotes, demo }) {
+export default function Calling({ go, cal, setCal, status, settings, setDetecting, setRoi, framesListener, map, frame, record, recording, initial, setWantPicture, saveNotes, demo, match, setMatch }) {
   // a court remembered from before the app was closed is checked against the picture before it is trusted
   const [paused, setPaused] = useState(!!(initial && initial.paused) || !!(cal && cal.remembered));
   const [muted, setMuted] = useState(false);
@@ -102,6 +114,52 @@ export default function Calling({ go, cal, setCal, status, settings, setDetectin
   // have already gone
   const about = useRef({});
   about.current = { cal: cal || about.current.cal, status: status || about.current.status, settings };
+  // the match as it stands (Try It Here plays none): a point given here is in it at once, before the screen redraws
+  const matchOn = !!match && !demo;
+  const matchRef = useRef(null);
+  matchRef.current = matchOn ? match : null;
+  // the sentences with names the next point could bring, asked for while it is played (src/broker.js)
+  const phrases = useRef(null);
+  useEffect(() => {
+    phrases.current = openPhrases();
+    return () => { phrases.current.close(); phrases.current = null; hush(); };
+  }, []);
+  const wantNext = (st) => { if (st && phrases.current) phrases.current.want(unrecorded(nextSentences(st))); };
+  useEffect(() => {
+    const m = matchRef.current;
+    if (!m) return;
+    ahead(unrecorded(aheadPhrases(m.setup)));
+    wantNext(stateOf(m));
+  }, [matchOn]);
+
+  // A point to side 0 or 1 ('tap', or 'out' from a call), announced in its turn (after an "Out" that gave it).
+  function givePoint(to, by) {
+    const m = matchRef.current;
+    if (!m) return null;
+    const r = give(m, to, by);
+    if (r.match === m) return null;
+    matchRef.current = r.match;
+    setMatch(r.match);
+    notes.current.points = (notes.current.points || 0) + 1;
+    sayScore(r.said);
+    wantNext(r.state);
+    return r;
+  }
+
+  // The last point taken back, however it was given: "Correction." and the score as it now stands.
+  function undoPoint() {
+    const m = matchRef.current;
+    if (!m) return;
+    const r = takeBack(m);
+    if (!r.taken) return;
+    matchRef.current = r.match;
+    setMatch(r.match);
+    notes.current.points = (notes.current.points || 0) + 1;
+    // the score of the point taken back, if it is still waiting to be said, isn't said
+    hush();
+    sayScore(r.said);
+    wantNext(r.state);
+  }
 
   // paused, the court's lines are checked against the picture: ask for the picture to be there
   useEffect(() => {
@@ -113,9 +171,10 @@ export default function Calling({ go, cal, setCal, status, settings, setDetectin
   useEffect(() => () => {
     const n = notes.current;
     const letGo = (n.letGo || []).concat(ump.current ? ump.current.letGo : []).slice(-300);
-    // a session where nothing was judged is kept too, if it says why
-    if ((!n.events.length && !letGo.length) || !saveNotes || demo) return;
+    // a session where nothing was judged is kept too, if it says why, or if points of a match were played
+    if ((!n.events.length && !letGo.length && !n.points) || !saveNotes || demo) return;
     const { cal: c, status: st, settings: se } = about.current;
+    const m = matchRef.current;
     saveNotes({
       started: n.started,
       ended: new Date().toISOString(),
@@ -126,6 +185,8 @@ export default function Calling({ go, cal, setCal, status, settings, setDetectin
       events: n.events,
       // turns in the ball's flight it looked at and did not take for a bounce, with why
       letGo,
+      // the match (match.js: its setup and every point), with the score as calling stopped
+      ...(m ? { match: { ...m, score: scoreLine(stateOf(m)) } } : null),
     });
   }, []);
 
@@ -134,7 +195,7 @@ export default function Calling({ go, cal, setCal, status, settings, setDetectin
       // the court no longer belongs to the picture (the phone was turned): nothing is called until you say it lines up
       if (begun.current && !pausedRef.current) {
         setPaused(true);
-        say('Phone moved. Calls paused.').catch(() => {});
+        sayChair('moved', { interrupt: true });
       }
       return undefined;
     }
@@ -152,7 +213,12 @@ export default function Calling({ go, cal, setCal, status, settings, setDetectin
     if (!demo) setCalling(!pausedRef.current && !lookingRef.current).catch(() => {}).then(again);
     if (!begun.current) {
       begun.current = true;
-      say(demo ? 'A made-up rally. This is how the calls will sound.' : pausedRef.current ? 'Check the court still lines up.' : 'Line umpire on.').catch(() => {});
+      const m = matchRef.current;
+      if (demo) sayWords('A made-up rally. This is how the calls will sound.');
+      else if (pausedRef.current) sayWords('Check the court still lines up.');
+      // a match not yet begun: "Sam to serve. Play."
+      else if (m && !m.points.length) sayScore(opening(stateOf(m)));
+      else sayChair('ready');
     }
     framesListener.current = (e) => {
       // while the phone shakes the picture is moving: nothing is judged until it is still again
@@ -172,9 +238,15 @@ export default function Calling({ go, cal, setCal, status, settings, setDetectin
           const call = lineCall(ev, { doubt });
           const close = !!(call && !call.said);
           const said = !!(call && call.said) && !mutedRef.current;
-          if (said) say(call.words, IPHONE_VOICE[call.level]).catch(() => {});
+          if (said) sayLine(call.level);
           const n = ++judged.current;
           setCalls((list) => [{ ...ev, close, at: Date.now(), n }, ...list].slice(0, 30));
+          // with a match on: the score as the call was made, and the point an "Out" that was said gave
+          const m = matchRef.current;
+          const before = m ? stateOf(m) : null;
+          const to = said && before && !before.over && m.setup.fromOuts ? pointFromOut(before, ev.half) : null;
+          const scored = before ? { score: scoreLine(before), ...(to != null ? { point: to } : null) } : null;
+          if (to != null) givePoint(to, 'out');
           /* A judged call, as the session's file keeps it (and the Apple Watch reads it):
                t, bounce  when the call was made and when the ball bounced: seconds on the camera's own clock
                x, y       where it bounced: metres from the middle of the net, x across (right as seen from the
@@ -191,10 +263,12 @@ export default function Calling({ go, cal, setCal, status, settings, setDetectin
                           frames before the bounce as one flight under gravity (src/core/path.js says why frames can't
                           simply be put on the court). Nothing after the bounce is kept; a later version may add
                           points with s > 0, so a reader draws what is there, in order.
+               score, point  only with a match on: the score as the call was made (match.js scoreLine), and the side
+                          (0 or 1) the "Out" gave the point to, where it gave one (docs/scoring.md)
              doubt and path are new with this version: older files lack them (review.js works the doubt out again
              from the session's court where it can, and draws no way in). */
           const path = wayIn(cal, ump.current.pts, ev);
-          const event = { ...note, out: ev.out, margin: r3(ev.margin), line: ev.line, called: close ? 'too close' : ev.out ? (said ? 'out' : 'out, muted') : 'in', doubt: r3(doubt), ...(path ? { path } : null) };
+          const event = { ...note, ...scored, out: ev.out, margin: r3(ev.margin), line: ev.line, called: close ? 'too close' : ev.out ? (said ? 'out' : 'out, muted') : 'in', doubt: r3(doubt), ...(path ? { path } : null) };
           notes.current.events.push(event);
           if (ev.out && !close) outsSeen.current++;
           viewCalls.current = viewCalls.current.concat(readCall(event, n)).slice(-VIEW_KEEPS);
@@ -218,7 +292,7 @@ export default function Calling({ go, cal, setCal, status, settings, setDetectin
           setShake(false);
           setPaused(true);
           setDetecting(false);
-          say('Phone moved. Calls paused.').catch(() => {});
+          sayChair('moved', { interrupt: true });
         } else {
           shaking.current = now === 'shaking';
           if (was !== shaking.current) {
@@ -230,10 +304,10 @@ export default function Calling({ go, cal, setCal, status, settings, setDetectin
       }
       if (Date.now() - started.current > 5000) {
         const heat = thermalState();
-        if ((heat === 'serious' || heat === 'critical') && !warned.current.heat) { warned.current.heat = true; say('The phone is getting hot. Shade it if you can.').catch(() => {}); }
+        if ((heat === 'serious' || heat === 'critical') && !warned.current.heat) { warned.current.heat = true; sayChair('hot'); }
         try {
           const b = await battery();
-          if (b.level >= 0 && b.level < 0.15 && b.state !== 'charging' && !warned.current.battery) { warned.current.battery = true; say('Battery low.').catch(() => {}); }
+          if (b.level >= 0 && b.level < 0.15 && b.state !== 'charging' && !warned.current.battery) { warned.current.battery = true; sayChair('battery'); }
         } catch (e) { /* not on this device */ }
       }
     }, 200);
@@ -281,12 +355,16 @@ export default function Calling({ go, cal, setCal, status, settings, setDetectin
     if (ump.current) ump.current.reset();
     setPaused(false);
     setDetecting(true);
-    say('Back on.').catch(() => {});
+    // "Play.", or for a match not yet begun "Sam to serve. Play."
+    const m = matchRef.current;
+    if (m && !m.points.length) sayScore(opening(stateOf(m)));
+    else sayChair('resumed');
     if (cal && cal.remembered) setCal({ ...cal, remembered: false });
   }
 
   function stop() {
-    say(demo ? 'That’s the demonstration.' : 'Line umpire off.').catch(() => {});
+    if (demo) sayWords('That’s the demonstration.', { interrupt: true });
+    else sayChair('off', { interrupt: true });
     go('home');
   }
 
@@ -319,54 +397,89 @@ export default function Calling({ go, cal, setCal, status, settings, setDetectin
   const big = Math.max(72, Math.min(stage.h * 0.46, stage.w * 0.3, 220));
   const counts = `${total} ${total === 1 ? 'call' : 'calls'} · ${outs} out`;
   const info = demo ? 'A demonstration' : status ? `${Math.round(status.measuredFps || status.fps)} fps · ${(status.procMs || 0).toFixed(1)} ms a frame` : '';
-  // the earlier calls are listed where there is a panel to hold them: as many as its height takes, each a button
-  const shown = calls.slice(0, column ? Math.max(1, Math.min(6, Math.floor((panel.h - 196) / ITEM))) : 2);
+  // the match's score, for the bar or the panel (scoreboard: the same values the Watch is to show)
+  const board = matchOn ? scoreboard(stateOf(match)) : null;
+  // the earlier calls are listed where there is a panel to hold them: as many as its height takes, each a button (a
+  // match's score and its point buttons take some of it)
+  const room = panel.h - 196 - (board ? 84 : 0);
+  const shown = calls.slice(0, column ? Math.max(board ? 0 : 1, Math.min(6, Math.floor(room / ITEM))) : 2);
   // a call that can be looked at from above: one this session still keeps (calls listed before a preview's made-up
   // ones were kept have none)
   const canLook = (c) => !!c && c.n != null && viewCalls.current.length > 0 && c.n >= viewCalls.current[0].n;
   const words = (c) => `${verdict(c)} · ${cm(c.margin)} · ${c.line}`;
   const dot = (c) => ({ backgroundColor: c.close ? C.warn : c.out ? C.stop : C.go });
 
+  // with a match, the panel's four controls share its width; in the bar, beside the score, the last call and the
+  // point buttons, there is room for Undo only, and Mute, View and Clip float over the picture's top right
+  const narrow = !!board && !bar;
+  const undoTool = board ? (
+    <Tool key="undo" bare={!named} narrow={narrow} title="Undo" label="Undo the Last Point" disabled={!match.points.length} onPress={undoPoint}>
+      <UndoIcon />
+    </Tool>
+  ) : null;
+  const muteTool = (
+    <Tool key="mute" bare={!named} narrow={narrow} title={muted ? 'Muted' : 'Mute'} label={muted ? 'Unmute the Calls' : 'Mute the Calls'} on={muted} onPress={() => setMuted(!muted)}>
+      <SpeakerIcon muted={muted} color={muted ? '#000' : '#fff'} />
+    </Tool>
+  );
+  const viewTool = (
+    <Tool key="view" bare={!named} narrow={narrow} title="View" label={seeing ? 'Hide What It Sees' : 'Show What It Sees'} on={seeing} onPress={() => setSeeing(!seeing)}>
+      <EyeIcon color={seeing ? '#000' : '#fff'} />
+    </Tool>
+  );
+  const clipTool = (
+    <Tool key="clip" bare={!named} narrow={narrow} title="Clip" label={demo ? 'Test clips are recorded on a real court' : recording ? 'Recording a test clip' : 'Record a Test Clip'} disabled={!!recording || !!demo} onPress={() => record()}>
+      <RecordDot />
+    </Tool>
+  );
+  const floating = !!board && bar;
   const tools = (
     <View style={bar ? s.toolsBar : s.tools}>
-      <Tool bare={!named} title={muted ? 'Muted' : 'Mute'} label={muted ? 'Unmute the Calls' : 'Mute the Calls'} on={muted} onPress={() => setMuted(!muted)}>
-        <SpeakerIcon muted={muted} color={muted ? '#000' : '#fff'} />
-      </Tool>
-      <Tool bare={!named} title="View" label={seeing ? 'Hide What It Sees' : 'Show What It Sees'} on={seeing} onPress={() => setSeeing(!seeing)}>
-        <EyeIcon color={seeing ? '#000' : '#fff'} />
-      </Tool>
-      <Tool bare={!named} title="Clip" label={demo ? 'Test clips are recorded on a real court' : recording ? 'Recording a test clip' : 'Record a Test Clip'} disabled={!!recording || !!demo} onPress={() => record()}>
-        <RecordDot />
-      </Tool>
+      {floating ? [undoTool] : [undoTool, muteTool, viewTool, clipTool].filter(Boolean)}
     </View>
   );
-  // in the bar: the count with what the camera is doing beside it, and under them the last call's words
+  // a point to a side, by its name; none once the match is won
+  const points = board && !board.over
+    ? [0, 1].map((side) => <PointButton key={side} name={board.names[side]} serving={board.server === side} grow={!bar} onPress={() => givePoint(side, 'tap')} />)
+    : null;
+  const matchBlock = board && !bar ? (
+    <View style={column ? s.matchBlock : s.matchBlockRow}>
+      <ScoreBlock board={board} />
+      {points ? <View style={s.points}>{points}</View> : null}
+    </View>
+  ) : null;
+  // in the bar, the last call's words, touched to open it from above: under the count, or under a match's score
+  const lastCall = bar ? (
+    <Pressable
+      style={({ pressed }) => [s.itemBar, pressed && s.pressed]}
+      accessibilityRole={canLook(last) ? 'button' : undefined}
+      accessibilityLabel={last ? `The last call: ${words(last)}` : 'No calls yet'}
+      accessibilityHint={canLook(last) ? 'Opens it from above.' : undefined}
+      disabled={!canLook(last)}
+      hitSlop={{ top: 12, bottom: 12 }}
+      onPress={() => setLooking(last.n)}
+    >
+      {last ? <View style={[s.itemDot, dot(last)]} /> : null}
+      <Tx style={[T.sub, T.num, s.itemText, last && last.out && !last.close && { color: C.ink }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} maxFontSizeMultiplier={BAR_TEXT}>{last ? words(last) : 'No calls yet.'}</Tx>
+      {canLook(last) ? <Disclosure size={12} /> : null}
+    </Pressable>
+  ) : null;
+  // in the bar: the count with what the camera is doing beside it (not beside a match's result: no room), and under
+  // them the last call's words
   const tally = bar ? (
     <View style={s.tallyBar}>
       <View style={s.countsBar}>
         <Tx style={[T.head, T.num]} numberOfLines={1} maxFontSizeMultiplier={BAR_TEXT} accessibilityLiveRegion="polite">{counts}</Tx>
-        {info ? <Tx style={[T.foot, T.num, s.itemText]} numberOfLines={1} maxFontSizeMultiplier={BAR_TEXT}>{info}</Tx> : null}
+        {info && !board ? <Tx style={[T.foot, T.num, s.itemText]} numberOfLines={1} maxFontSizeMultiplier={BAR_TEXT}>{info}</Tx> : null}
       </View>
-      <Pressable
-        style={({ pressed }) => [s.itemBar, pressed && s.pressed]}
-        accessibilityRole={canLook(last) ? 'button' : undefined}
-        accessibilityLabel={last ? `The last call: ${words(last)}` : 'No calls yet'}
-        accessibilityHint={canLook(last) ? 'Opens it from above.' : undefined}
-        disabled={!canLook(last)}
-        hitSlop={{ top: 12, bottom: 12 }}
-        onPress={() => setLooking(last.n)}
-      >
-        {last ? <View style={[s.itemDot, dot(last)]} /> : null}
-        <Tx style={[T.sub, T.num, s.itemText, last && last.out && !last.close && { color: C.ink }]} numberOfLines={1} maxFontSizeMultiplier={BAR_TEXT}>{last ? words(last) : 'No calls yet.'}</Tx>
-        {canLook(last) ? <Disclosure size={12} /> : null}
-      </Pressable>
+      {lastCall}
     </View>
   ) : (
     <View style={s.tally}>
-      <Tx style={[T.title, T.num]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} accessibilityLiveRegion="polite">{counts}</Tx>
-      {info ? <Tx style={[T.foot, T.num]} numberOfLines={1}>{info}</Tx> : null}
-      <View style={s.list} accessibilityLabel="The latest calls">
-        {shown.length === 0 ? <Tx style={T.foot}>No calls yet.</Tx> : null}
+      <Tx style={[board ? T.head : T.title, T.num]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} accessibilityLiveRegion="polite">{counts}</Tx>
+      {info && !board ? <Tx style={[T.foot, T.num]} numberOfLines={1}>{info}</Tx> : null}
+      <View style={[s.list, board && s.listMatch]} accessibilityLabel="The latest calls">
+        {shown.length === 0 && !(board && calls.length) ? <Tx style={T.foot}>No calls yet.</Tx> : null}
         {shown.map((c, i) => (
           <Pressable
             key={`${c.at}-${i}`}
@@ -385,6 +498,15 @@ export default function Calling({ go, cal, setCal, status, settings, setDetectin
       </View>
     </View>
   );
+
+  /* The bar's start. With a match, the score with the last call under it (the names are on the point buttons beside
+     it); once the match is won, and there are no point buttons, who won with the count and the last call beside it. */
+  const barStart = !bar ? null : !board ? tally : board.over ? (
+    <>
+      <ScoreBlock board={board} bar />
+      {tally}
+    </>
+  ) : <ScoreBlock board={board} bar under={lastCall} />;
 
   return (
     <View style={StyleSheet.absoluteFill}>
@@ -418,6 +540,13 @@ export default function Calling({ go, cal, setCal, status, settings, setDetectin
         ) : null}
         <TopCorners
           over={frame.over}
+          right={floating && !paused ? (
+            <>
+              <GlassButton label={muted ? 'Unmute the Calls' : 'Mute the Calls'} icon={<SpeakerIcon muted={muted} color={muted ? '#000' : '#fff'} />} showTitle={false} on={muted} onPress={() => setMuted(!muted)} />
+              <GlassButton label={seeing ? 'Hide What It Sees' : 'Show What It Sees'} icon={<EyeIcon color={seeing ? '#000' : '#fff'} />} showTitle={false} on={seeing} onPress={() => setSeeing(!seeing)} />
+              {recording ? <View style={s.recordingRoom} /> : <ClipButton record={record} recording={recording} showTitle={false} />}
+            </>
+          ) : null}
           left={(
             <View style={[s.pill, { backgroundColor: paused ? '#8A6A00' : '#C8261F' }]} accessible accessibilityLabel={paused ? 'Calls paused' : shake ? 'Steadying after a shake' : demo ? 'A made-up rally' : 'Calling'}>
               {paused ? null : <View style={s.pillDot} />}
@@ -447,13 +576,15 @@ export default function Calling({ go, cal, setCal, status, settings, setDetectin
           <Button title="Mark Again" onPress={() => go('mark')} />
         </StepPanel>
       ) : bar ? (
-        <View style={[boxStyle(panel), s.bar]}>
-          {tally}
+        <View style={[boxStyle(panel), s.bar, board && s.barMatch]}>
+          {barStart}
+          {points}
           {tools}
           <Button title="Stop" kind="stop" size="card" onPress={stop} label="Stop Calling" style={s.stopBar} />
         </View>
       ) : (
         <View style={[boxStyle(panel), frame.side ? s.column : column ? s.stack : s.row]}>
+          {matchBlock}
           {tally}
           <View style={column ? s.controls : s.controlsRow}>
             {tools}
@@ -470,6 +601,12 @@ export default function Calling({ go, cal, setCal, status, settings, setDetectin
 
 const s = StyleSheet.create({
   bar: { flexDirection: 'row', alignItems: 'center', gap: 16 },
+  barMatch: { gap: 12 },
+  matchBlock: { gap: 10 },
+  matchBlockRow: { flex: 1, gap: 8 },
+  points: { flexDirection: 'row', gap: 8 },
+  listMatch: { marginTop: 2 },
+  recordingRoom: { width: 72 },
   column: { justifyContent: 'space-between', gap: 12 },
   stack: { gap: 16 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 16 },
@@ -489,6 +626,7 @@ const s = StyleSheet.create({
   tools: { flexDirection: 'row', justifyContent: 'space-between', gap: 8 },
   toolsBar: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   tool: { minWidth: 52, alignItems: 'center', gap: 4 },
+  toolNarrow: { minWidth: SIZE.control },
   toolBare: { alignItems: 'center' },
   toolDisc: { width: SIZE.control, height: SIZE.control, borderRadius: SIZE.control / 2, backgroundColor: C.raised, alignItems: 'center', justifyContent: 'center' },
   toolOn: { backgroundColor: C.ink },

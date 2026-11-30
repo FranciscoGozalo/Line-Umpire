@@ -3,13 +3,17 @@
    way back to it.
 
    Its ways on are described once (Page's actions) and the page puts them where the screen's shape has room: Set Up
-   pinned at the foot, Back to Checks beside it, Sessions, Test Clips and Try It Here as rows under Spoken Directions;
-   or all of them in the strip down the side of an iPhone Duo that is closed and upright. Sessions (looking back over
-   the calls, Review.js) is left out where this page was opened from there, on an iPhone Duo that is open. */
+   pinned at the foot, Back to Checks beside it, Sessions, Match, Test Clips and Try It Here as rows under Spoken
+   Directions. In the strip down the side of an iPhone Duo that is closed and upright there is room for three discs
+   above Set Up: Sessions, Match and Back to Checks are discs there, and Test Clips and Try It Here stay rows of the
+   page (spare), whether or not a court is kept, so the strip is the same every time. Sessions (looking back over the
+   calls, Review.js) is left out where this page was opened from there, on an iPhone Duo that is open. The
+   ElevenLabs Key is a row of the page at every shape. */
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
-import { ArrowIcon, ChecksIcon, ClipIcon, PlayIcon, SessionsIcon } from '../ui/icons';
-import { Group, Segmented, SwitchRow, T, Tx } from '../ui/kit';
+import { scoreLine, sideNames, stateOf } from '../core/match';
+import { ArrowIcon, ChecksIcon, ClipIcon, Disclosure, MatchIcon, PlayIcon, SessionsIcon } from '../ui/icons';
+import { Divider, Group, Row, Segmented, SwitchRow, T, Tx } from '../ui/kit';
 import { ListedActions, Page } from '../ui/layout';
 
 const CAMERAS = {
@@ -18,8 +22,13 @@ const CAMERAS = {
   backWide: 'Sees the whole court from close to the baseline, with less detail.',
 };
 
-export default function Home({ go, settings, setSettings, cal, version, onBack }) {
+export default function Home({ go, settings, setSettings, cal, version, onBack, match }) {
   const set = (k) => (v) => setSettings({ ...settings, [k]: v });
+  const state = match ? stateOf(match) : null;
+  const names = match ? sideNames(match.setup) : null;
+  const matchDetail = !state
+    ? 'Keep the score: the chair calls it after every point.'
+    : state.over ? `Over: ${names[state.winner]} won.` : `In play: ${names[0]} v ${names[1]} · ${scoreLine(state)}`;
   return (
     <Page
       title="Line Umpire"
@@ -29,8 +38,9 @@ export default function Home({ go, settings, setSettings, cal, version, onBack }
         main: { title: 'Set Up', icon: ArrowIcon, onPress: () => go('speaker') },
         others: [
           onBack ? null : { title: 'Sessions', icon: SessionsIcon, detail: 'Every call of each session, from above.', onPress: () => go('review'), listed: true },
-          { title: 'Test Clips', icon: ClipIcon, onPress: () => go('clips'), listed: true },
-          { title: 'Try It Here', icon: PlayIcon, detail: 'A made-up rally, to hear the calls and see the screen without a court.', onPress: () => go('demo'), listed: true },
+          { title: 'Match', icon: MatchIcon, detail: matchDetail, onPress: () => go('match'), listed: true },
+          { title: 'Test Clips', icon: ClipIcon, onPress: () => go('clips'), listed: true, spare: true },
+          { title: 'Try It Here', icon: PlayIcon, detail: 'A made-up rally, to hear the calls and see the screen without a court.', onPress: () => go('demo'), listed: true, spare: true },
           cal && cal.ok ? { title: 'Back to Checks', icon: ChecksIcon, onPress: () => go('checks') } : null,
         ],
       }}
@@ -49,6 +59,8 @@ export default function Home({ go, settings, setSettings, cal, version, onBack }
       <Group>
         <SwitchRow title="Spoken Directions" detail="The phone talks you through setting up." value={!!settings.voice} onChange={set('voice')} />
         <ListedActions />
+        <Divider />
+        <Row title="ElevenLabs Key" detail="For the players’ names in The Tennis Broker voice." onPress={() => go('key')} chevron={<Disclosure />} />
       </Group>
     </Page>
   );

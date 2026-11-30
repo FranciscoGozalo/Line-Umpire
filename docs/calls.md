@@ -2,7 +2,8 @@
 
 A plan for how Line Umpire should sound, written on 28 November 2026 after Francisco's "think about for later using
 multiple variations of the calls like a real umpire would. We will then leverage ElevenLabs." The rules are built and
-tested (`src/core/calls.js`, `src/core/score.js`); the recorded voices are not made yet.
+tested (`src/core/calls.js`, `src/core/score.js`). The recordings were made on 30 November 2026 in The Tennis Broker
+voice (male) and are in the app: see **What plays, and when** below.
 
 ## How real umpires call
 
@@ -50,12 +51,12 @@ comes back, and a new round never starts with the take just heard.
 
 ### The chair umpire's voice
 
-Fixed lines (`CHAIR_LINES`), two takes each:
+Fixed lines (`CHAIR_LINES`), one recording each where recorded (the words are the recordings'):
 
 | When | Words |
 | --- | --- |
-| Calling starts | Line Umpire ready. Play. |
-| Calling stops | Line Umpire off. |
+| Calling starts | Line umpire ready. Play. |
+| Calling stops | Line umpire off. |
 | The phone is knocked | Let. The phone has moved. Calls are paused. |
 | Calls carry on | Play. |
 | A call is overruled from the Watch | Correction. The ball was good. |
@@ -64,18 +65,21 @@ Fixed lines (`CHAIR_LINES`), two takes each:
 | After a first fault | Second service. |
 | After a second | Double fault. |
 | Heat, battery | The phone is getting hot. Shade it if you can. · Battery low. |
+| The Speaker step's test call | You will hear the calls from here. |
+| The court found by itself (for the Aim step to come) | Court found. Calling starts in three seconds. · I can't find the court. Hold the phone still, or mark it yourself. |
 
 The score (`announce` in `src/core/score.js`), for when the score is kept (`docs/scoring.md`):
 
 | After | Words |
 | --- | --- |
 | A point | Fifteen–love. · Thirty–all. · Deuce. · Advantage Morag. |
-| A game | Game Sam. Sam leads three games to two. · Game Morag. Two games all. · Game Sam. First game. |
-| Six games all | Game Morag. Six games all. Tie-break. |
+| A game | Game, Sam. Sam leads three games to two. · Game, Morag. Two games all. · Game, Sam. First game. |
+| Six games all | Game, Morag. Six games all. Tie-break. |
 | A tie-break point | One–zero, Sam. · Three–all. Change ends. |
 | A set | Game and first set, Morag. Six games to four. Morag leads one set to love. Sam to serve. |
 | The match | Game, set and match, Morag. Six–four, three–six, ten–seven. |
 | The start | Morag to serve. Play. |
+| A point taken back (Undo) | Correction. Thirty–fifteen. |
 
 "Change ends." is ours: a chair umpire calls "Time" after the break instead, but players without one need telling.
 
@@ -114,7 +118,7 @@ after a long rally, or after a pause, clipped at its start? If it is, that is th
 - The account had about 1,200 credits left on 28 November 2026 and renews on 30 November, so nothing is made before
   then.
 
-## Getting them into the app (needs the next build)
+## Getting them into the app (done: build 0.2.0's player, 30 November 2026)
 
 The build on TestFlight can only speak with the iPhone voice. Playing recordings at once needs a small player in the
 app's native side: clips loaded when calling starts, each started within a few hundredths of a second, mixed over
@@ -137,6 +141,38 @@ Until then: the iPhone voice says "Out", and from this version it stays silent o
 
 `node tools/call-texts.mjs --names Morag,Sam` lists every sentence a match between two players can produce (about
 540: 344 the same for everyone, 196 with a name).
+
+## What plays, and when (30 November 2026)
+
+`src/voice.js` and `src/core/voice.js`, tested in `test/voice.test.mjs`.
+
+- **The recordings** (`assets/voice`, listed with their lengths in `src/voice-files.js`, written by
+  `node tools/voice-files.mjs`): "Out" in five tight takes, four firm and three clear; nine chair lines; the sixteen
+  game scores that name nobody ("Fifteen–love." to "Deuce. Deciding point."). The update brings them to the phone;
+  as the app opens each one's file is found with expo-asset and all are loaded into the build's player, "Out"
+  first. A loaded recording starts at once.
+- **"Out"** is played the moment the umpire calls it, cutting off whatever is being said: the next take at that
+  strength from a shuffled round, so the same take never comes twice running.
+- **The chair and the score** wait their turn: a score waits for the "Out" that gave the point, then its sentences
+  play one after another with a short pause. "Let. The phone has moved." and "Line umpire off." are said at once.
+- **One voice for each thing said.** If every sentence of a score can play as a recording (the game scores, the
+  chair's "Play.", and sentences with names made in The Tennis Broker voice, below), it is played; if any can't, the
+  iPhone voice says all of it at once. Without a key, a point's score ("Thirty–fifteen.") is The Tennis Broker's
+  and a game's ("Game, Sam. Sam leads three games to two.") is the iPhone voice's.
+- **Nothing goes silent.** No recording, a build without the player (0.1.0), loading not finished, or a recording
+  that doesn't start: the iPhone voice says the same words, at the strength's rate and pitch for "Out".
+- The Speaker step's test call is the chair's "You will hear the calls from here." and then an "Out".
+
+**Names in The Tennis Broker voice** (`src/broker.js`, `src/core/phrases.js`): with Francisco's ElevenLabs key
+(ElevenLabs Key, on the first screen; kept only on the iPhone, `src/secure.js`), each sentence with a name is made
+once by ElevenLabs (the voice found by its name, model `eleven_v4`, MP3 at 128 kilobits) and kept in Documents ›
+phrases by its exact words, so it costs credits only the first time. As a match starts its likely sentences are
+made ("Game, Sam.", "Advantage Sam.", "Sam to serve.", the set and match lines, "Change ends.", "Correction."); while
+calling, what either way the next point could go would bring is made while it is played (way 1 above, as it was
+planned). A first match between two players asks for about 900 to 2,000 characters; the same two players, match
+after match, about 5,500 in all, after which nothing more is made. Two requests at a time, each given up after 20
+seconds; leaving Calling drops what it asked for and hasn't started. A sentence that isn't ready when it is due is
+said by the iPhone voice, at once.
 
 ## For Francisco to decide
 

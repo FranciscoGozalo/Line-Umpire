@@ -114,6 +114,40 @@ export function ArrowIcon({ size = 24, color = '#fff' }) {
   return <Icon size={size}><Path d="M5 12h14M13 6l6 6-6 6" {...line(color, 2.6)} /></Icon>;
 }
 
+/* A match: two rows of a scoreboard, a name and a score each, the ball beside the side serving. Drawn without a
+   frame, so it never reads as Sessions' court beside it (in the strip of a closed, upright iPhone Duo they are
+   neighbours). For the Match way in, wherever it is drawn. */
+export function MatchIcon({ size = 24, color = '#fff' }) {
+  return (
+    <Icon size={size}>
+      <Circle cx={4} cy={7.5} r={1.9} fill={color} />
+      <Path d="M8 7.5h6.5M8 16.5h6.5" {...line(color, 2)} />
+      <Rect x={17} y={4.5} width={4.5} height={6} rx={1.3} {...line(color, 1.8)} />
+      <Rect x={17} y={13.5} width={4.5} height={6} rx={1.3} {...line(color, 1.8)} />
+    </Icon>
+  );
+}
+
+// Taking the last point back: an arrow turning back on itself.
+export function UndoIcon({ size = 22, color = '#fff' }) {
+  return (
+    <Icon size={size}>
+      <Path d="M9 5.5 4.5 10 9 14.5" {...line(color, 2)} />
+      <Path d="M4.8 10h9.7a5 5 0 0 1 0 10H11" {...line(color, 2)} />
+    </Icon>
+  );
+}
+
+// A key, for the ElevenLabs Key page.
+export function KeyIcon({ size = 24, color = '#fff' }) {
+  return (
+    <Icon size={size}>
+      <Circle cx={8} cy={12} r={4.5} {...line(color, 1.9)} />
+      <Path d="M12.5 12h9M18.5 12v3.5M21.5 12v2.5" {...line(color, 1.9)} />
+    </Icon>
+  );
+}
+
 // Apple's own picture for choosing a speaker is drawn by iOS; this one stands beside a speaker's name.
 export function SpeakerBox({ size = 28, color = '#fff' }) {
   return (
