@@ -2,7 +2,9 @@
    index.js and the Swift). The camera shows a drawn tennis court as a phone on the back fence would see it: a pinhole
    camera 2.6 m up, 6 m behind the baseline, a 72° lens. The line finder answers with where the crossings really are,
    so Mark the court works as it does on the phone. `sim` holds what the phone would report (which way up it is, the
-   speaker, the battery, the heat); src/preview.web.js sets it from the page's address. */
+   speaker, the battery, the heat, what the build can do); src/preview.web.js sets it from the page's address. Like
+   0.2.0 it can do nothing beyond the first build, unless the address asks for the ball network (&net=): then it says
+   it has 'ballNet', and while the camera is given the network it reports it as sim.netState says. */
 import React, { forwardRef, useEffect, useImperativeHandle, useMemo } from 'react';
 import { Image, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
@@ -17,6 +19,10 @@ export const sim = {
   battery: { level: 0.82, state: 'unplugged' },
   heat: 'nominal',
   said: [],
+  // what this build can do beyond the first (FEATURES): nothing, unless the address asks for the ball network
+  features: [],
+  // the ball network's state while the camera is given it ('ready', 'loading', 'failed: why')
+  netState: 'ready',
 };
 
 const HFOV = 72;
@@ -79,7 +85,7 @@ function sceneSvg(w, h) {
 const uriOf = (svg) => `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 const FPS = { front: 120, back: 240, backWide: 60 };
 
-export const CameraView = forwardRef(function CameraView({ style, position = 'front', onStatus }, ref) {
+export const CameraView = forwardRef(function CameraView({ style, position = 'front', onStatus, ballNet }, ref) {
   const win = useWindowDimensions();
   const { w, h } = pictureSize(win.width, win.height);
   const uri = useMemo(() => uriOf(sceneSvg(w, h)), [w, h]);
@@ -101,12 +107,15 @@ export const CameraView = forwardRef(function CameraView({ style, position = 'fr
     stopClip: async () => {},
   }), [uri, w, h]);
 
+  // given the ball network (a build that has it), the status says how it is, as the phone's does
+  const netOn = !!(ballNet && ballNet.on);
   useEffect(() => {
-    const send = () => onStatus && onStatus({ nativeEvent: { fps: FPS[position] || 120, measuredFps: (FPS[position] || 120) - 1.6, procMs: 2.1, w, h, fov: HFOV, position, mirrored, recording: false } });
+    const net = netOn ? { netState: sim.netState, netMs: sim.netState === 'ready' ? 2.1 : 0, netCoreMs: sim.netState === 'ready' ? 1.4 : 0, netChecks: sim.netState === 'ready' ? 58 : 0, netSkipped: 0 } : null;
+    const send = () => onStatus && onStatus({ nativeEvent: { fps: FPS[position] || 120, measuredFps: (FPS[position] || 120) - 1.6, procMs: 2.1, w, h, fov: HFOV, position, mirrored, recording: false, ...net } });
     send();
     const id = setInterval(send, 1000);
     return () => clearInterval(id);
-  }, [w, h, position, mirrored]);
+  }, [w, h, position, mirrored, netOn]);
 
   return (
     <View style={[style, s.camera]}>
@@ -128,8 +137,8 @@ export function RoutePicker({ style }) {
   );
 }
 
-export const FEATURES = [];
-export const can = () => false;
+export const FEATURES = sim.features;
+export const can = (feature) => sim.features.includes(feature);
 export const loadClips = async () => [];
 export const playClip = async () => false;
 export const keepSpeakerAwake = async () => false;

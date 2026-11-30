@@ -12,9 +12,14 @@
    ElevenLabs Key is a row of the page at every shape.
 
    Its hero, where there is something to show (ui/feature.js): the court kept, ready to call, and the match in play
-   with its score. */
+   with its score.
+
+   Neural Ball Finder, under Lines, only where the build has the ball network (can('ballNet'): 0.3.0 on; never on
+   0.2.0, where the page is exactly as it was): each ball is checked by the network before it is called
+   (docs/ball-net.md). Off until turned on, and remembered with the camera and the lines (settings.ballNet). */
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
+import { can } from '../../modules/line-umpire-camera';
 import { scoreLine, sideNames, stateOf } from '../core/match';
 import { useShare } from '../live';
 import { ArrowIcon, ChecksIcon, ClipIcon, Disclosure, KeyIcon, LiveIcon, MatchIcon, PlayIcon, QrIcon, SessionsIcon } from '../ui/icons';
@@ -37,6 +42,9 @@ const SHARING = {
 };
 
 const CAMERA_NAMES = { front: 'Front camera', back: 'Back camera', backWide: 'Back Wide camera' };
+
+// What Neural Ball Finder does, under its switch.
+export const NEURAL = 'A new neural network checks each ball before it’s called: compare its sessions with the standard finder’s.';
 
 /* The page's hero: the court kept from setting up, so calling is a check away, and the match in play with its score
    (the score as the chair calls it, in lime). Nothing, until there is one or the other. */
@@ -108,6 +116,11 @@ export default function Home({ go, settings, setSettings, cal, version, onBack, 
           <Segmented label="Lines" value={settings.lines} onChange={set('lines')} options={[['singles', 'Singles'], ['doubles', 'Doubles']]} />
         </View>
       </Group>
+      {can('ballNet') ? (
+        <Group footer={NEURAL}>
+          <SwitchRow title="Neural Ball Finder" value={settings.ballNet === true} onChange={set('ballNet')} />
+        </Group>
+      ) : null}
       <Group>
         <SwitchRow title="Spoken Directions" detail="The phone talks you through setting up." value={!!settings.voice} onChange={set('voice')} />
         <ListedActions />

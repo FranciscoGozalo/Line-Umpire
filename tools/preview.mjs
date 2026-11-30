@@ -161,6 +161,18 @@ export const STATES = [
   ['follow-not-a-link', 'screen=follow&link=hello'],
   // the site's own front page (line-umpire.netlify.app), as its build shows it at the root
   ['site', 'screen=site'],
+  // Neural Ball Finder, on a build with the ball network (0.3.0): the first screen with it off and on; Calling with it
+  // confirming the calls (with a match too, where the badge says so), still loading, and failed to start (the calm
+  // line); and the sessions called with it
+  ['home-neural-off', 'screen=home&net=off'],
+  ['home-neural', 'screen=home&net=on&cal=1'],
+  ['calling-neural', `screen=calling&calls=8&net=on&${JBL}`],
+  ['calling-neural-match', 'screen=calling&calls=8&match=play&net=on'],
+  ['calling-neural-loading', 'screen=calling&calls=8&net=loading'],
+  ['calling-neural-failed', 'screen=calling&calls=8&net=failed'],
+  ['review-neural', 'screen=home&sessions=4&call=12&net=on', 'open'],
+  ['sessions-neural', 'screen=review&sessions=4&net=on', 'closed'],
+  ['session-neural', 'screen=review&sessions=4&session=0&call=12&net=on', 'closed'],
 ];
 
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.png': 'image/png', '.ico': 'image/x-icon', '.css': 'text/css' };

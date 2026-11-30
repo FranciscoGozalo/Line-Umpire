@@ -366,9 +366,9 @@ export default function Review({ setNote, initial, onSetUp, onBack }) {
       >
         <Row
           title={w.day}
-          detail={side ? w.detail : `${w.detail} · ${w.counts}`}
+          detail={`${side ? w.detail : `${w.detail} · ${w.counts}`}${w.finder ? `\n${w.finder}` : ''}`}
           right={side ? <Tx style={[T.foot, T.num]} numberOfLines={1}>{w.counts}</Tx> : null}
-          label={`${w.title}, ${w.lines}, ${w.counts.replace(' · ', ', ')}`}
+          label={`${w.title}, ${w.lines}, ${w.finder ? `${w.finder}, ` : ''}${w.counts.replace(' · ', ', ')}`}
           selected={both ? it === session : undefined}
           chevron={both ? null : <Disclosure />}
           onPress={() => (leaving ? null : swiped ? setSwiped(null) : pick(it))}

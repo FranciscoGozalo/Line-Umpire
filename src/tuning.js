@@ -18,9 +18,12 @@ export const CLIP_MEGABITS = { 5: 24, 30: 45 };
    keeps the link open but may not keep every speaker awake), hz how low. null: don't. */
 export const SPEAKER_AWAKE = { level: 0.002, hz: 20 };
 
-/* The ball network (docs/ball-net.md; a build that has it: 'ballNet'). null: off, and nothing of it runs: the app
-   calls exactly as it does without it. An object switches it on (on: false keeps it off), with any of these where
-   they should differ from the defaults shown:
+/* The ball network (docs/ball-net.md; a build that has it: 'ballNet'), the settings it calls with. Whether it calls
+   at all is the person's choice: Neural Ball Finder on the first screen (settings.ballNet, remembered with the
+   camera and the lines; off until turned on), shown only where the build has the network (0.3.0 on; 0.2.0 never
+   hears of it, nor the browser preview unless its address asks: &net=). Off, nothing of it runs: the app calls
+   exactly as it does without it. On, the camera and the umpire are given these, with any of the following where they
+   should differ from the defaults:
    - for the camera (LineUmpireCameraView.swift): every 1 (judge one in this many of the frames it keeps, which are
      1/30 of a second apart: 4 frames at 120 a second, 8 at 240; spacing sets that gap in frames instead), perFrame 2
      (places looked at in each frame judged: the hand-made finder's spots, and where the network followed the ball
@@ -28,8 +31,24 @@ export const SPEAKER_AWAKE = { level: 0.002, hz: 20 };
      96: the network's square, in its pixels), ballPixels 4 (a crop is shrunk until the ball is about this many of
      them across), threshold 0.5 (its heatmap's cut-off), units 'all' ('cpu', 'cpuAndGPU', 'cpuAndNeuralEngine');
    - for the umpire (src/core/umpire.js BALL_NET_DEFAULTS): minConfidence 0.5, near 6 (pixels), within 0.04 and
-     hold 0.25 (seconds), ask true.
+     hold 0.25 (seconds), ask true, quiet 0.5 (seconds before a held bounce's frames from which no answer at all
+     means the network has stopped answering).
    With it on, a bounce is called only if the network saw the ball in the frames either side of it; any other is
    kept in the session's letGo with what the network did, and the status line on Calling says what each check costs
-   (netMs). For example: { every: 1, perFrame: 2, minConfidence: 0.5 }. */
-export const BALL_NET = null;
+   (netMs). Until the network is ready, and should it fail or stop answering, the standard finder calls on its own
+   (Calling.js says so once), and each session's calls file says which finder called (finder, ballNet).
+
+   These are the ones docs/ball-net.md recommends for the first calls with it: every remembered frame judged (30 a
+   second, the rate it learnt at, so every 4th frame at 120 a second), at two places (the finder's spot nearest the
+   ball's path and where the network followed the ball to: about 60 predictions a second, 0.1 to 0.2 s of the Neural
+   Engine's time each second, little heat), and a spot counted at confidence 0.5, the cut-off it was measured at (92.5%
+   of the finder's spots that were the ball confirmed, 3.7% of those that weren't). null switches it off everywhere,
+   whatever the switch says; on: false too. */
+export const BALL_NET = { every: 1, perFrame: 2, minConfidence: 0.5 };
+
+// The ball network's settings to call with: BALL_NET where the switch is on (settings.ballNet === true) and the build
+// has the network (has: can('ballNet')); null otherwise, and then nothing of it runs.
+export function ballNetFor(settings, has) {
+  if (!has || !settings || settings.ballNet !== true) return null;
+  return BALL_NET && typeof BALL_NET === 'object' && BALL_NET.on !== false ? BALL_NET : null;
+}

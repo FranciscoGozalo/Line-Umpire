@@ -2,7 +2,9 @@
    is wired to the camera. No network runs here: simulated play goes through the real umpire, and made-up answers
    stand in for the network's, judged as the phone judges them (one frame in 4 at 120 a second, each arriving a few
    frames after it, and the frames the umpire asks about around each bounce it holds). With the switch off the umpire
-   is exactly as it was; with it on, a call goes out only when the network saw the ball either side of the bounce. */
+   is exactly as it was; with it on, a call goes out only when the network saw the ball either side of the bounce,
+   while the network is working: until it is ready, once it has failed and while it has stopped answering, the
+   standard finder calls on its own, and no call is held back. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
@@ -10,7 +12,7 @@ import { createRequire } from 'node:module';
 import { join, resolve } from 'node:path';
 import { intrinsics, calibrateFromCorners, predictKeypoints, refineCalibration } from '../src/core/geometry.js';
 import { BALL_NET_DEFAULTS, LiveUmpire } from '../src/core/umpire.js';
-import { BALL_NET } from '../src/tuning.js';
+import { BALL_NET, ballNetFor } from '../src/tuning.js';
 import { markCorners } from './helpers/live.mjs';
 
 const root = resolve(new URL('..', import.meta.url).pathname);
@@ -36,12 +38,14 @@ function courtFor(cfg, rand) {
    the ball really was, the bounces so far and whether the umpire asked about it: 'ball' (a spot on it), 'nothing' (it
    looked there and saw none), 'elsewhere' (a spot 30 pixels away) or 'none' (no answer for that frame);
    `answerAsks`: whether the frames the umpire asks about are judged (those still kept: 6 kept frames back, as the
-   phone keeps 8). The random draws of play are the same whatever the network does, so runs compare call by call. */
-function play(cfg, nPoints, seed, { net, sees = () => 'ball', answerAsks = true } = {}) {
+   phone keeps 8); `ready`: whether the camera says the network is ready as the umpire is made (Calling's netReady;
+   left out, as the umpire takes it: ready); `each(t, ump)`: called before each frame, to change that as play goes.
+   The random draws of play are the same whatever the network does, so runs compare call by call. */
+function play(cfg, nPoints, seed, { net, sees = () => 'ball', answerAsks = true, ready, each } = {}) {
   const rand = SIM.makeRand(seed);
   const noise = SIM.makeRand(seed + 1000);
   const { cam, cal } = courtFor(cfg, rand);
-  const ump = new LiveUmpire(cal, cfg.fps, { lines: cfg.lines, ...(net !== undefined ? { ballNet: net } : null) });
+  const ump = new LiveUmpire(cal, cfg.fps, { lines: cfg.lines, ...(net !== undefined ? { ballNet: net } : null), ...(ready !== undefined ? { netReady: ready } : null) });
   const match = new SIM.Match(seed + 7, { closeProb: cfg.closeProb, lines: cfg.lines });
   const spacing = Math.round(cfg.fps / 30);
   const events = [];
@@ -70,6 +74,7 @@ function play(cfg, nPoints, seed, { net, sees = () => 'ball', answerAsks = true 
     const f1 = Math.floor((pt.end + 0.1) * cfg.fps);
     for (let k = f0; k <= f1; k++) {
       const t = k / cfg.fps;
+      if (each) each(t, ump);
       const pos = SIM.ballAt(pt, t);
       const prev = SIM.ballAt(pt, t - 1 / cfg.fps);
       const cands = SIM.detectFrame(cam, pos, prev, rand, 0.01).map((c) => ({ u: c.u, v: c.v, d: c.D * (1 + 0.15 * rand.gauss()) }));
@@ -117,8 +122,12 @@ test('switched off, the umpire is exactly as it was', () => {
     assert.equal(r.ump.bnet, null);
     assert.equal(r.asks.length, 0);
   }
-  // and src/tuning.js leaves it off
-  assert.equal(BALL_NET, null);
+  // and it is off until Neural Ball Finder is switched on, on a build that has the network (src/tuning.js)
+  for (const settings of [undefined, null, {}, { camera: 'front', lines: 'singles', voice: true, clipSeconds: 30 }, { ballNet: false }, { ballNet: 'on' }]) {
+    assert.equal(ballNetFor(settings, true), null);
+  }
+  assert.equal(ballNetFor({ ballNet: true }, false), null);
+  assert.equal(ballNetFor({ ballNet: true }, true), BALL_NET);
 });
 
 test('when the network sees the ball, the calls are the ones made without it, a moment later', () => {
@@ -183,13 +192,99 @@ test('a spot away from where the umpire put the ball is not the ball', () => {
   assert.ok(r.letGo.some((l) => l.why === 'the ball network did not see the ball either side of the bounce'));
 });
 
-test('no answers from the network: nothing is called, and the notes say it did not look', () => {
+test('no answers from the network at all: it has stopped answering, and the standard finder calls on its own', () => {
   const without = play(FRONT, 15, 31);
   const r = play(FRONT, 15, 31, { net: {}, sees: () => 'none' });
+  // every call is made, as without the network: none is held back, none let go for want of an answer
+  assert.deepEqual(r.calls.map(key), without.calls.map(key));
+  for (const c of r.calls) assert.equal(c.net, undefined);
+  assert.equal(r.letGo.filter((l) => NET_WHY.test(l.why)).length, 0);
+  assert.deepEqual(r.letGo, without.letGo);
+  // the first waited for it, the hold at most; from then on, none waits
+  assert.equal(r.ump.netQuiet, true);
+  assert.equal(r.ump.netCalling(), false);
+  assert.deepEqual(r.ump.netChanges.map((c) => [c.to, c.why]), [['standard', 'the ball network stopped answering']]);
+  assert.ok(r.ump.netChanges[0].t - without.calls[0].t <= BALL_NET_DEFAULTS.hold + 0.01);
+});
+
+test('answers missing only for a moment around a bounce: that call is let go, as before (the network is still there)', () => {
+  // the network answers all along, but says nothing of the frames around the latest bounce, and isn't asked about them
+  const r = play(FRONT, 15, 31, {
+    net: {},
+    answerAsks: false,
+    sees: (t, { bounces }) => (bounces.some((b) => Math.abs(t - b.t) < 0.2) ? 'none' : 'nothing'),
+  });
   assert.equal(r.calls.length, 0);
-  const held = r.letGo.filter((l) => NET_WHY.test(l.why));
-  assert.equal(held.length, without.calls.length);
-  for (const l of held) assert.equal(l.why, 'the ball network did not look at the ball either side of the bounce');
+  assert.equal(r.ump.netQuiet, false);
+  assert.ok(r.letGo.some((l) => l.why === 'the ball network did not look at the ball either side of the bounce'));
+});
+
+test('quiet, then answering again: calls go out without it meanwhile, and wait for it once more after', () => {
+  const without = play(FRONT, 25, 31);
+  const half = without.calls[Math.floor(without.calls.length / 2)].t;
+  const r = play(FRONT, 25, 31, { net: {}, sees: (t) => (t < half ? 'none' : 'ball') });
+  assert.deepEqual(r.ump.netChanges.map((c) => c.to), ['standard', 'neural']);
+  assert.equal(r.ump.netChanges[1].why, 'the ball network is answering again');
+  const got = new Set(r.calls.map(key));
+  // before: every call, by the standard finder; after: confirmed by the network
+  const before = without.calls.filter((c) => c.t < half - 0.5);
+  assert.ok(before.length >= 5);
+  for (const c of before) assert.ok(got.has(key(c)));
+  const after = r.calls.filter((c) => c.t > half + 1);
+  assert.ok(after.length >= 5);
+  for (const c of after) assert.deepEqual([c.net.before, c.net.after], ['seen', 'seen']);
+});
+
+test('until the camera says the network is ready, and once it has failed, the standard finder calls at once', () => {
+  const without = play(FRONT, 25, 31);
+  // never ready (still loading, or failed to start): exactly as without it, nothing held and nothing asked
+  const loading = play(FRONT, 25, 31, { net: {}, ready: false, sees: () => 'none' });
+  assert.deepEqual(loading.events, without.events);
+  assert.deepEqual(loading.letGo, without.letGo);
+  assert.equal(loading.asks.length, 0);
+  assert.deepEqual(loading.ump.netChanges, []);
+  // ready a third of the way in (it had been loading): from then on the calls wait for it, and are confirmed
+  const from = without.calls[Math.floor(without.calls.length / 3)].t;
+  const later = play(FRONT, 25, 31, { net: {}, ready: false, each: (t, ump) => { if (t >= from && !ump.netIsReady) ump.netReady(true, 'the ball network is ready'); } });
+  assert.deepEqual(later.calls.map(key), without.calls.map(key));
+  assert.ok(later.calls.filter((c) => c.t < from - 0.3).every((c) => c.net === undefined));
+  assert.ok(later.calls.filter((c) => c.t > from + 0.3).every((c) => c.net && c.net.before === 'seen'));
+  assert.deepEqual(later.ump.netChanges.map((c) => [c.to, c.why]), [['neural', 'the ball network is ready']]);
+  // failed two thirds of the way in: the calls held then are made, not lost, and the rest go out at once
+  const fails = without.calls[Math.floor((2 * without.calls.length) / 3)].t;
+  const failed = play(FRONT, 25, 31, {
+    net: {},
+    // nothing confirmed, so every call is held until it fails
+    sees: () => 'nothing',
+    each: (t, ump) => { if (t >= fails && ump.netIsReady) ump.netReady(false, 'the ball network is failed: Core ML refused'); },
+  });
+  assert.deepEqual(failed.calls.map(key), without.calls.filter((c) => c.t >= fails - BALL_NET_DEFAULTS.hold).map(key));
+  assert.deepEqual(failed.ump.netChanges.map((c) => [c.to, c.why]), [['standard', 'the ball network is failed: Core ML refused']]);
+});
+
+test('calls held when the network stops being ready are made then, in order, not lost', () => {
+  const cal = courtFor(FRONT, SIM.makeRand(5)).cal;
+  const ump = new LiveUmpire(cal, 120, { ballNet: { ask: false } });
+  const held = (t, tb, y) => ({ ev: { type: 'call', t, tb, x: 1, y, out: true, margin: -0.02, line: 'baseline' }, t, tb, cu: [0, 0, 0, 0, 0], cv: [0, 0, 0, 0, 0], d: 4, pre: 0.05, post: 0.04 });
+  ump.held.push(held(1, 0.95, 11.9), held(1.1, 1.05, -11.9));
+  ump.frame(1.12, []);
+  ump.netReady(false, 'the ball network is failed: no model');
+  assert.equal(ump.held.length, 0);
+  const out = [ump.frame(1.13, []), ump.frame(1.14, []), ump.frame(1.15, [])];
+  assert.deepEqual(out.map((e) => e && e.tb), [0.95, 1.05, null]);
+  assert.equal(out[0].net, undefined);
+  assert.deepEqual(ump.netChanges, [{ t: 1.12, to: 'standard', why: 'the ball network is failed: no model' }]);
+  // ready again: calls wait for it once more; told the same twice, nothing new is noted
+  ump.netReady(true, 'the ball network is ready');
+  ump.netReady(true, 'the ball network is ready');
+  assert.equal(ump.netCalling(), true);
+  assert.equal(ump.netChanges.length, 2);
+  // and switched off, none of it is there to change
+  const off = new LiveUmpire(cal, 120, {});
+  off.netReady(false, 'x');
+  off.netReady(true, 'y');
+  assert.deepEqual(off.netChanges, []);
+  assert.equal(off.netCalling(), false);
 });
 
 test('seen before the bounce only: held back, saying which side', () => {
@@ -248,16 +343,23 @@ test('the switch reaches the camera only where the build says it has the network
   assert.match(MODULE, /Constant\("features"\)[\s\S]*?"ballNet"/);
   assert.match(MODULE, /Prop\("ballNet"\) \{ \(view: LineUmpireCameraView, value: \[String: Any\]\) in\s*view\.setBallNet\(value\)/);
   assert.match(MODULE, /AsyncFunction\("ballNetLook"\) \{ \(view: LineUmpireCameraView, path: \[\[Double\]\]\) in\s*view\.ballNetLook\(path\)/);
-  // App.js sends it only when it is on and the build can take it, made once
+  // App.js sends it only while Neural Ball Finder is on and the build can take it, made again only when that changes
   const app = read('src/App.js');
-  assert.match(app, /const BALL_NET_PROP = BALL_NET && BALL_NET\.on !== false \? \{ \.\.\.BALL_NET, on: true \} : null;/);
-  assert.match(app, /\.\.\.\(BALL_NET_PROP && can\('ballNet'\) \? \{ ballNet: BALL_NET_PROP \} : null\)/);
+  assert.match(app, /const ballNet = ballNetFor\(settings, can\('ballNet'\)\);/);
+  assert.match(app, /const ballNetProp = useMemo\(\(\) => \(ballNet \? \{ \.\.\.ballNet, on: true \} : null\), \[ballNet\]\);/);
+  assert.match(app, /\.\.\.\(ballNetProp \? \{ ballNet: ballNetProp \} : null\)/);
+  assert.doesNotMatch(app, /\bBALL_NET\b/);
   // Calling asks the umpire for it the same way, never for the made-up rally, and the camera only where it has it
   const calling = read('src/screens/Calling.js');
-  assert.match(calling, /!demo && BALL_NET && BALL_NET\.on !== false && can\('ballNet'\) \? BALL_NET : null/);
+  assert.match(calling, /const ballNet = demo \? null : ballNetFor\(settings, can\('ballNet'\)\);/);
+  assert.match(calling, /new LiveUmpire\(cal, status\.fps \|\| 120, \{ lines: settings\.lines, \.\.\.\(ballNet \? \{ ballNet, netReady \} : null\) \}\)/);
   assert.match(calling, /cam\.current\.ballNetLook\) cam\.current\.ballNetLook\(path\)/);
-  // the browser preview's stand-in has nothing (as 0.2.0)
-  assert.match(read('modules/line-umpire-camera/index.web.js'), /export const can = \(\) => false;/);
+  assert.doesNotMatch(calling, /\bBALL_NET\b/);
+  // the browser preview's stand-in has nothing (as 0.2.0) unless its address asks for the network
+  const web = read('modules/line-umpire-camera/index.web.js');
+  assert.match(web, /features: \[\],/);
+  assert.match(web, /export const can = \(feature\) => sim\.features\.includes\(feature\);/);
+  assert.match(read('src/preview.web.js'), /if \(net && !sim\.features\.includes\('ballNet'\)\) sim\.features\.push\('ballNet'\);/);
   // the Swift turns it on only for on: true
   assert.match(VIEW, /let on = \(value\["on"\] as\? Bool\) == true/);
 });

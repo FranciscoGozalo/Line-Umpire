@@ -42,7 +42,7 @@ import { stayAwake } from './awake';
 import { useWatchPhone } from './watch';
 import { resumeSharing } from './live';
 import { idFromPath } from './core/live';
-import { BALL_NET, CLIP_MEGABITS, FINDER } from './tuning';
+import { ballNetFor, CLIP_MEGABITS, FINDER } from './tuning';
 import { DEMO_FPS, DEMO_STATUS, DemoPlay, demoCourt } from './demo/play';
 import DrawnCourt from './demo/DrawnCourt';
 import Home from './screens/Home';
@@ -65,9 +65,6 @@ const CAMERA_SCREENS = ['aim', 'mark', 'checks', 'calling'];
 // where the way back leads from each camera step, for the screen that asks you to turn the phone
 const BACK_FROM = { aim: 'speaker', mark: 'aim', checks: 'mark', calling: 'home' };
 export const VERSION = '0.3.0';
-// the ball network's switch as the camera takes it (src/tuning.js): made once, so the camera isn't told it again at
-// every redraw
-const BALL_NET_PROP = BALL_NET && BALL_NET.on !== false ? { ...BALL_NET, on: true } : null;
 
 // The way the app itself last turned the screen: 'side' or 'up' (null until it has).
 let turnedByApp = null;
@@ -296,6 +293,11 @@ function Shell() {
   const holdStills = useCallback((on) => { stillsHeld.current = !!on; }, []);
   const camRef = useRef(null);
   const framesListener = useRef(null);
+  // the ball network as the camera takes it: its settings (src/tuning.js) while Neural Ball Finder is on (the first
+  // screen) and the build has it, else nothing; made again only when that changes, so the camera isn't told it again
+  // at every redraw
+  const ballNet = ballNetFor(settings, can('ballNet'));
+  const ballNetProp = useMemo(() => (ballNet ? { ...ballNet, on: true } : null), [ballNet]);
   // the real camera and court, whatever Try It Here is showing: a clip's note is about these
   const realRef = useRef({});
   realRef.current = { status: camStatus, cal: realCal, lines: settings.lines };
@@ -514,8 +516,8 @@ function Shell() {
   const tuned = {
     ...(FINDER && can('finder') ? { finder: FINDER } : null),
     ...(can('clipMegabits') ? { clipMegabits: CLIP_MEGABITS[clipSeconds] } : null),
-    // the ball network: only when switched on, and only to a build that has it (0.2.0 never hears of it)
-    ...(BALL_NET_PROP && can('ballNet') ? { ballNet: BALL_NET_PROP } : null),
+    // the ball network: only while Neural Ball Finder is on, and only to a build that has it (0.2.0 never hears of it)
+    ...(ballNetProp ? { ballNet: ballNetProp } : null),
   };
   // a still under the live picture where a step needs the picture and it can't be told that the live one is showing
   const stillUnder = cameraOn && !turn && !!status && !(status.previewing === true) && (screen === 'aim' || wantPicture);

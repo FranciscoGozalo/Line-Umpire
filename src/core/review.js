@@ -15,6 +15,7 @@
 import { COURT, lineSegments, serveRect } from './geometry.js';
 import { doubtAt } from './calls.js';
 import { pathOf } from './path.js';
+import { finderOf, finderWords } from './finder.js';
 
 /* How far, in words, exactly as the Calling screen writes it (its `cm`): "4.2 cm", "31 cm", "1.2 m".
    test/review.test.mjs reads Calling's own and holds this one to it. */
@@ -168,7 +169,8 @@ const moment = (v) => {
 };
 
 /* A session, from its file and the file's name: when it started and ended (milliseconds; a file that doesn't say
-   when it started is dated by its name), which lines were called, its calls and their totals. */
+   when it started is dated by its name), which lines were called, which ball finder called them, its calls and their
+   totals. */
 export function lookBack(file, name = '') {
   const calls = judgedCalls(file);
   const ended = moment(file && file.ended);
@@ -178,6 +180,7 @@ export function lookBack(file, name = '') {
     started: started != null ? started : ended != null ? ended : stamp,
     ended: ended != null ? ended : stamp,
     lines: file && file.lines === 'doubles' ? 'doubles' : 'singles',
+    finder: finderOf(file),
     calls,
     totals: totalsOf(calls),
   };
@@ -202,15 +205,20 @@ export function clockWords(ms) {
   return `${two(d.getHours())}:${two(d.getMinutes())}`;
 }
 
-// The words a session goes by: its row ("Today", "14:05 · Singles", "38 calls · 9 out") and its heading.
+/* The words a session goes by: its row ("Today", "14:05 · Singles", "38 calls · 9 out") and its heading. A session
+   called with the neural ball finder says so (finder: "Neural ball finder"), on a line of its own under its row's
+   detail (Review.js), so sessions can be compared side by side in the list; one called by the standard finder says
+   nothing new, and its words, and every heading's, are exactly as before. */
 export function sessionWords(session, now = Date.now()) {
   const known = session.started != null;
   const day = known ? dayWords(session.started, now) : 'A session';
   const clock = known ? clockWords(session.started) : '';
   const lines = session.lines === 'doubles' ? 'Doubles' : 'Singles';
+  const finder = finderWords(session.finder);
   return {
     day,
     lines,
+    finder,
     title: join([day, clock], ', '),
     detail: join([clock, lines], ' · '),
     counts: countsWords(session.totals),

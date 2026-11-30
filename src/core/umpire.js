@@ -33,11 +33,16 @@
    If in doubt, it's in: a serve measured out by less than the camera can tell is good. After a fault the next bounce
    across the net is a serve again, the second, from the same end, even after a pause of up to `again` seconds.
 
-   The ball network as a second opinion (opts.ballNet, from src/tuning.js BALL_NET, only where the build has it;
-   docs/ball-net.md): a bounce the umpire would call is held until the network has judged the frames either side of
-   it, and called only if the network saw the ball in both, where the umpire's own two curves put it. Otherwise it is
-   not called, and is kept in letGo with what the network saw, as any other bounce let go. Its answers come from the
-   camera (netSaid), and the umpire asks the camera to look at the frames around each bounce it holds (netAsks).
+   The ball network as a second opinion (opts.ballNet: src/tuning.js BALL_NET, given only while Neural Ball Finder is
+   switched on and the build has the network; docs/ball-net.md): a bounce the umpire would call is held until the
+   network has judged the frames either side of it, and called only if the network saw the ball in both, where the
+   umpire's own two curves put it. Otherwise it is not called, and is kept in letGo with what the network saw, as any
+   other bounce let go. Its answers come from the camera (netSaid), and the umpire asks the camera to look at the
+   frames around each bounce it holds (netAsks). Only while the network is working: until the camera says it is ready
+   (netReady, from the status's netState; ready unless told otherwise), once it has failed, and while it has gone
+   quiet (no answer at all from a little before a held bounce's frames to the end of its hold: Core ML refusing, say),
+   calls are made by the standard finder alone, at once, as without it; calls held when it stops are made then, not
+   lost, and each time the standard finder takes over, or the network back, it is noted in netChanges.
    Without opts.ballNet none of this runs, and the umpire is exactly as it was. */
 
 import { BALL_R, COURT, lstsq, toCourt, calProject, judge, rallyRect, serveRect } from './geometry.js';
@@ -75,6 +80,7 @@ export const BALL_NET_DEFAULTS = {
   within: 0.04, // seconds either side of the bounce whose frames count, at least (more where the curves run longer)
   hold: 0.25, // seconds a call waits for the network before it is let go
   ask: true, // ask the camera to judge the frames around each bounce held, where the curves put the ball
+  quiet: 0.5, // seconds before a held bounce's frames from which no answer at all means the network has gone quiet
 };
 
 // What the network did either side of a bounce, in words, for letGo.
@@ -123,6 +129,13 @@ export class LiveUmpire {
     this.held = [];
     this.ready = [];
     this.wants = [];
+    // whether the network is working: ready (as the camera says: netReady), and not gone quiet; the time of the
+    // latest frame it answered about; and each time the standard finder took over calling, or the network came back
+    this.netIsReady = opts.netReady !== false;
+    this.netQuiet = false;
+    this.netLast = -Infinity;
+    this.netChanges = [];
+    this.lastT = null;
     this.reset();
   }
 
@@ -172,6 +185,7 @@ export class LiveUmpire {
      Returns an event when a bounce is decided ({type: 'call' | 'bounce', ...}), otherwise null. With the ball network
      on, a call comes out once the network has confirmed it (a frame or more later), with what it saw (`net`). */
   frame(t, cands) {
+    this.lastT = t;
     const ev = this.follow(t, cands);
     return this.bnet ? this.netGate(t, ev) : ev;
   }
@@ -370,7 +384,7 @@ export class LiveUmpire {
     const hitter = half === 'far' ? 'near' : 'far';
     const j = judge(rallyRect(hitter, this.lines), g[0], g[1]);
     const call = { type: 'call', ...ev, margin: j.margin, out: j.out, line: j.line };
-    return this.bnet ? this.hold(call, best, dMeas || dExp) : call;
+    return this.netCalling() ? this.hold(call, best, dMeas || dExp) : call;
   }
 
   // ---------- the serve ----------
@@ -443,7 +457,7 @@ export class LiveUmpire {
     pt.server = fault && pt.faults >= 2 ? null : end;
     this.lastFault = fault && pt.faults === 1 ? { t: ev.t, end } : null;
     const call = { type: 'call', ...ev, serve: court || 'either', ...(from ? { from } : null), margin: j.margin, out: j.out, line: j.line, doubt };
-    return this.bnet ? this.hold(call, best, size) : call;
+    return this.netCalling() ? this.hold(call, best, size) : call;
   }
 
   // ---------- the ball network (only with opts.ballNet) ----------
@@ -456,8 +470,43 @@ export class LiveUmpire {
     for (const r of rows) {
       if (!r || !Number.isFinite(r.t)) continue;
       this.netSeen.push({ t: r.t, looked: Array.isArray(r.looked) ? r.looked : [], spots: Array.isArray(r.spots) ? r.spots : [] });
+      if (r.t > this.netLast) this.netLast = r.t;
+      // answering again after it had gone quiet: calls wait for it once more
+      if (this.netQuiet) {
+        this.netQuiet = false;
+        if (this.netIsReady) this.netChange('neural', 'the ball network is answering again');
+      }
     }
     if (this.netSeen.length > 300) this.netSeen.splice(0, this.netSeen.length - 300);
+  }
+
+  // Whether calls are held for the network now: it is on, ready, and answering.
+  netCalling() {
+    return !!this.bnet && this.netIsReady && !this.netQuiet;
+  }
+
+  /* Whether the network is ready, as the camera's status says (netState 'ready'; 'loading', 'idle', 'failed: why' or
+     none are not): until it is, and once it isn't, the standard finder calls on its own, and any call held is made
+     now rather than lost. why: what the camera said, kept in netChanges. */
+  netReady(ready, why = null) {
+    const was = this.netCalling();
+    this.netIsReady = !!ready;
+    if (!this.bnet || was === this.netCalling()) return;
+    if (was) {
+      this.netChange('standard', why || 'the ball network is not ready');
+      this.releaseHeld();
+    } else this.netChange('neural', why || 'the ball network is ready');
+  }
+
+  netChange(to, why) {
+    this.netChanges.push({ t: this.lastT == null ? null : Math.round(this.lastT * 1000) / 1000, to, why });
+    if (this.netChanges.length > 100) this.netChanges.shift();
+  }
+
+  // The calls held for the network, made as the standard finder would have made them (a moment late), in order.
+  releaseHeld() {
+    for (const h of this.held) this.ready.push(h.ev);
+    this.held = [];
   }
 
   // The frames to ask the camera to judge, one list for each bounce held since the last ask: [t, u, v, across] for
@@ -531,6 +580,14 @@ export class LiveUmpire {
       if (sides.before === 'seen' && sides.after === 'seen') {
         this.held.splice(i, 1);
         this.ready.push({ ...h.ev, net: { ...sides, at: Math.round(t * 1000) / 1000 } });
+      } else if (t - h.t >= this.bnet.hold && this.netLast < h.tb - h.pre - this.bnet.quiet) {
+        // not a word from the network about any frame since a little before this bounce's: it has gone quiet, not
+        // missed the ball. The standard finder calls on its own until it answers again, this call and those held
+        // after it included
+        this.netQuiet = true;
+        this.netChange('standard', 'the ball network stopped answering');
+        this.releaseHeld();
+        break;
       } else if (t - h.t >= this.bnet.hold) {
         this.held.splice(i, 1);
         this.letHeld(h.ev, netWhy(sides.before, sides.after), sides);

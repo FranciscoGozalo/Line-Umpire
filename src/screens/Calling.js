@@ -19,7 +19,13 @@
    told where each serve comes from (match.js serveOf: the server's end and court, so the box), and a second "Fault"
    on a point is a double fault: the point to the receiver, kept as 'fault' (match.js afterCall). The chair says
    nothing after a first fault, as the ITF's procedure has it. Each call kept in the session's notes has the score as
-   it stood, and the notes keep the match. */
+   it stood, and the notes keep the match.
+
+   With Neural Ball Finder on (the first screen; only where the build has the ball network: src/tuning.js
+   ballNetFor), each call waits for the network to confirm the ball (src/core/umpire.js) while the camera says it is
+   ready; the badge over the picture then reads "Calling · Neural", and the status line what each of its checks costs.
+   Until it is ready the standard finder calls on its own; if it fails to start, or stops answering, the standard
+   finder carries on calling and a calm line says so, once. The session's notes say which finder called. */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, Pressable, StyleSheet, View } from 'react-native';
 import Svg, { Circle, Line } from 'react-native-svg';
@@ -27,6 +33,7 @@ import { battery, can, keepSpeakerAwake, motion, setCalling, thermalState } from
 import { again } from '../awake';
 import { ahead, open as openPhrases } from '../broker';
 import { doubtAt, lineCall } from '../core/calls';
+import { FELL_BACK, finderInfo, finderNow, sessionFinder } from '../core/finder';
 import { afterCall, aheadPhrases, give, nextSentences, opening, scoreboard, scoreLine, serveOf, stateOf, takeBack } from '../core/match';
 import { applyH, lineSegments } from '../core/geometry';
 import { searchArea } from '../core/guide';
@@ -34,7 +41,7 @@ import { wayIn } from '../core/path';
 import { planFor, readCall } from '../core/review';
 import { Steady } from '../core/steady';
 import { LiveUmpire } from '../core/umpire';
-import { BALL_NET, SPEAKER_AWAKE } from '../tuning';
+import { ballNetFor, SPEAKER_AWAKE } from '../tuning';
 import { useWatchCalling, useWatchMatch } from '../watch';
 import { ClipButton, GlassButton, HALO, LINE, TopCorners } from '../ui/camera';
 import { Disclosure, EyeIcon, RecordDot, SpeakerIcon, UndoIcon } from '../ui/icons';
@@ -80,7 +87,7 @@ const ITEM = 32;
 
 /* demo: Try It Here. A made-up rally is being played through the umpire: nothing of the real phone is watched (it is
    in your hand, not on a fence), the screen stays bright, and nothing is kept afterwards. */
-export default function Calling({ go, cam, cal, setCal, status, settings, setDetecting, setRoi, framesListener, map, frame, record, recording, initial, setWantPicture, saveNotes, demo, match, setMatch, openShare, shareOpen }) {
+export default function Calling({ go, cam, cal, setCal, status, settings, setDetecting, setRoi, framesListener, map, frame, record, recording, initial, setWantPicture, saveNotes, setNote, demo, match, setMatch, openShare, shareOpen }) {
   // a court remembered from before the app was closed is checked against the picture before it is trusted
   const [paused, setPaused] = useState(!!(initial && initial.paused) || !!(cal && cal.remembered));
   const [muted, setMuted] = useState(false);
@@ -103,6 +110,13 @@ export default function Calling({ go, cam, cal, setCal, status, settings, setDet
   const started = useRef(Date.now());
   const begun = useRef(false);
   const notes = useRef({ events: [], started: new Date().toISOString() });
+  /* The ball network, with Neural Ball Finder on and a build that has it (never for the made-up rally, which has no
+     camera): its settings (null: off), what the camera last said of it, whether it has confirmed calls this session
+     (then the session was called with the neural finder), each time the standard finder took over or the network
+     came back (the umpire's netChanges, gathered as letGo is), and whether the calm line has been shown. */
+  const ballNet = demo ? null : ballNetFor(settings, can('ballNet'));
+  const net = useRef({ state: null, used: false, changes: [], told: false });
+  net.current.state = status && status.netState ? status.netState : net.current.state;
   /* Every call of the session as it can be looked at from above (review.js readCall), oldest first, each with its
      number in the session (n, from 1) for good: a newer call never renumbers it. A new array with each call, so the
      view sees it come. In the preview, the made-up calls the address asked for. */
@@ -214,6 +228,12 @@ export default function Calling({ go, cam, cal, setCal, status, settings, setDet
       letGo,
       // the match (match.js: its setup and every point), with the score as calling stopped
       ...(m ? { match: { ...m, score: scoreLine(stateOf(m)) } } : null),
+      /* which ball finder called (src/core/finder.js sessionFinder): finder, 'neural' where Neural Ball Finder was on
+         and the network was ready to confirm the calls for at least part of the session (each call it confirmed has
+         `net`; any other was the standard finder's), else 'standard'; with it on, ballNet: the settings it called
+         with, what the camera last said of it, and each time the standard finder took over or the network came back.
+         Older files have neither, and read as the standard finder (finder.js finderOf). */
+      ...sessionFinder({ settings: ballNet, used: net.current.used, state: net.current.state, changes: net.current.changes.concat(ump.current ? ump.current.netChanges : []) }),
     });
   }, []);
 
@@ -227,11 +247,15 @@ export default function Calling({ go, cam, cal, setCal, status, settings, setDet
       return undefined;
     }
     // a new umpire for a court found again: what the last one let go is kept for the notes
-    if (ump.current) notes.current.letGo = (notes.current.letGo || []).concat(ump.current.letGo);
-    // the ball network as a second opinion, where it is switched on and the build has it (never for the made-up rally,
-    // which has no camera): a bounce it doesn't confirm is not called (src/core/umpire.js)
-    const ballNet = !demo && BALL_NET && BALL_NET.on !== false && can('ballNet') ? BALL_NET : null;
-    ump.current = new LiveUmpire(cal, status.fps || 120, { lines: settings.lines, ...(ballNet ? { ballNet } : null) });
+    if (ump.current) {
+      notes.current.letGo = (notes.current.letGo || []).concat(ump.current.letGo);
+      net.current.changes = net.current.changes.concat(ump.current.netChanges);
+    }
+    // the ball network as a second opinion, where Neural Ball Finder is on and the build has it: a bounce it doesn't
+    // confirm is not called (src/core/umpire.js), once the camera says it is ready
+    const netReady = net.current.state === 'ready';
+    ump.current = new LiveUmpire(cal, status.fps || 120, { lines: settings.lines, ...(ballNet ? { ballNet, netReady } : null) });
+    if (ballNet && netReady) net.current.used = true;
     tellServe();
     ref.current = demo ? null : motion();
     steady.current = ref.current && ref.current.gx != null ? new Steady(ref.current) : null;
@@ -330,11 +354,12 @@ export default function Calling({ go, cam, cal, setCal, status, settings, setDet
       }
       view.current.track = ump.current.pts.slice(-40);
       // the frames around each bounce held for the ball network, for the camera to judge where the umpire's curves put
-      // the ball
+      // the ball; and, should it have stopped answering, the calm line saying the standard finder carries on
       if (ump.current.bnet) {
         for (const path of ump.current.netAsks()) {
           if (cam && cam.current && cam.current.ballNetLook) cam.current.ballNetLook(path).catch(() => {});
         }
+        if (ump.current.netQuiet) tellFellBack('quiet');
       }
     };
     // knocks, heat and battery
@@ -378,6 +403,25 @@ export default function Calling({ go, cam, cal, setCal, status, settings, setDet
       if (!demo) setCalling(false).catch(() => {}).then(again);
     };
   }, [cal, status && status.fps]);
+
+  /* The network as the camera reports it (status.netState, each second): the umpire holds calls for it only while it
+     is ready; until then, and once it has failed, the standard finder calls on its own (calls held as it stops are
+     made then). Failing to start is said once, calmly. */
+  const netState = status && status.netState;
+  useEffect(() => {
+    if (!ballNet || !netState) return;
+    const ready = netState === 'ready';
+    if (ump.current && ump.current.bnet) ump.current.netReady(ready, ready ? 'the ball network is ready' : `the ball network is ${netState}`);
+    if (ready) net.current.used = true;
+    if (netState.startsWith('failed')) tellFellBack('failed');
+  }, [netState]);
+
+  // The calm line, once a session, when the standard finder carries on in the neural one's place.
+  function tellFellBack(why) {
+    if (net.current.told || !setNote) return;
+    net.current.told = true;
+    setNote(FELL_BACK[why]);
+  }
 
   // the screen's brightness follows: dim while calling, bright while paused, and bright while a call is looked at
   // from above (it is still calling: only the screen is brighter, for as long as the call is open)
@@ -471,8 +515,10 @@ export default function Calling({ go, cam, cal, setCal, status, settings, setDet
   const lastWord = last ? (last.out ? (last.serve ? 'FAULT' : 'OUT') : 'IN') : '';
   const wordRoom = 2 * Math.min(stage.w / 2 - frame.over.left, stage.w / 2 - frame.over.right);
   const lastSize = Math.max(40, Math.min(big, wordRoom / (Math.max(3, lastWord.length) * 0.72)));
-  // with the ball network on: whether it is ready, and what each of its checks costs (status.netMs)
-  const netInfo = status && status.netState ? ` · net ${status.netState === 'ready' ? `${(status.netMs || 0).toFixed(1)} ms` : status.netState.split(':')[0]}` : '';
+  // with Neural Ball Finder on: which finder is calling, and while the network confirms the calls, what each of its
+  // checks costs (status.netMs); the badge over the picture says it too, where the status line has no room (a match)
+  const finder = finderNow(!!ballNet, netState, !!(ump.current && ump.current.netQuiet));
+  const netInfo = finderInfo(finder, status && status.netMs);
   const info = demo ? 'A demonstration' : status ? `${Math.round(status.measuredFps || status.fps)} fps · ${(status.procMs || 0).toFixed(1)} ms a frame${netInfo}` : '';
   // the match's score, for the bar or the panel (scoreboard: the same values the Watch is to show)
   const board = matchOn ? scoreboard(stateOf(match)) : null;
@@ -546,7 +592,7 @@ export default function Calling({ go, cam, cal, setCal, status, settings, setDet
   const tally = bar ? (
     <View style={s.tallyBar}>
       <View style={s.countsBar}>
-        <Tx style={[T.head, T.num]} numberOfLines={1} maxFontSizeMultiplier={BAR_TEXT} accessibilityLiveRegion="polite">{counts}</Tx>
+        <Tx style={[T.head, T.num, s.countsKept]} numberOfLines={1} maxFontSizeMultiplier={BAR_TEXT} accessibilityLiveRegion="polite">{counts}</Tx>
         {info && !board ? <Tx style={[T.foot, T.num, s.itemText]} numberOfLines={1} maxFontSizeMultiplier={BAR_TEXT}>{info}</Tx> : null}
       </View>
       {lastCall}
@@ -632,9 +678,9 @@ export default function Calling({ go, cam, cal, setCal, status, settings, setDet
             </>
           )}
           left={(
-            <View style={[s.pill, { backgroundColor: paused ? '#8A6A00' : C.danger }]} accessible accessibilityLabel={paused ? 'Calls paused' : shake ? 'Steadying after a shake' : demo ? 'A made-up rally' : 'Calling'}>
+            <View style={[s.pill, { backgroundColor: paused ? '#8A6A00' : C.danger }]} accessible accessibilityLabel={paused ? 'Calls paused' : shake ? 'Steadying after a shake' : demo ? 'A made-up rally' : finder === 'neural' ? 'Calling with the neural ball finder' : 'Calling'}>
               {paused ? null : <View style={s.pillDot} />}
-              <Tx style={s.pillText}>{paused ? 'Paused' : shake ? 'Steadying' : demo ? 'A Made-Up Rally' : 'Calling'}</Tx>
+              <Tx style={s.pillText}>{paused ? 'Paused' : shake ? 'Steadying' : demo ? 'A Made-Up Rally' : finder === 'neural' ? 'Calling · Neural' : 'Calling'}</Tx>
             </View>
           )}
         />
@@ -697,6 +743,8 @@ const s = StyleSheet.create({
   tally: { flex: 1, gap: 4, overflow: 'hidden' },
   tallyBar: { flex: 1 },
   countsBar: { flexDirection: 'row', alignItems: 'flex-end', gap: 10 },
+  // the count stays whole beside the status line, which is cut where its room ends
+  countsKept: { flexShrink: 0 },
   list: { marginTop: 2 },
   item: { flexDirection: 'row', alignItems: 'center', gap: 8, height: ITEM },
   itemBar: { flexDirection: 'row', alignItems: 'center', gap: 8 },

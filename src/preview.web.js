@@ -29,6 +29,9 @@
    &match=setup|setup-doubles (the Match page filled in) |new|play|doubles|over|long (a match being played, or won;
    Calling then shows its score) &results=1 (a result kept from an earlier match)
    &key=none|ready|novoice|refused|offline (the ElevenLabs Key page: no key, or one kept and what ElevenLabs said)
+   &net=off|on|loading|failed (a build with the ball network, as 0.3.0 is: Neural Ball Finder shows on the first
+   screen, off or on; on, Calling is given the network, ready, still loading or failed to start; and in Sessions,
+   today's session and the one three days before were called with it)
    The live link (README, "Second phone"):
    ?screen=viewer&live=match|calls|waiting|stale|quiet|paused|stopped|gone|refused (a second phone following: live with a
    match, live without one, waiting for calling to start, last heard 2 minutes ago, calling stopped, paused, sharing
@@ -43,6 +46,7 @@ import { DEFAULT_FORMAT } from './core/score';
 import { give, resultOf, startMatch } from './core/match';
 import { judgedCalls } from './core/review';
 import { linkFor, liveCall, liveState } from './core/live';
+import { BALL_NET } from './tuning';
 
 /* Matches for the preview: a setup, and points played through the real scoring. Each game is won to love by the side
    listed; then the points of the game in play. */
@@ -304,6 +308,9 @@ function madeLive(kind, lines) {
   };
 }
 
+// &net=: the switch on, with the network as the camera reports it
+const NET_STATES = { on: 'ready', loading: 'loading', failed: 'failed: The ball network isn’t in this build.' };
+
 const SHARES = {
   on: { phase: 'on', link: linkFor(LIVE_ID) },
   offline: { phase: 'offline', link: linkFor(LIVE_ID) },
@@ -322,6 +329,10 @@ export function previewState() {
   document.head.appendChild(style);
 
   const screen = q.get('screen');
+  // a build with the ball network (0.3.0), and the network as the camera would report it
+  const net = q.get('net');
+  if (net && !sim.features.includes('ballNet')) sim.features.push('ballNet');
+  if (NET_STATES[net]) sim.netState = NET_STATES[net];
   if (q.get('speaker')) sim.route = { name: q.get('speaker'), type: 'BluetoothA2DPOutput' };
   if (q.get('roll')) sim.roll = +q.get('roll');
   if (q.get('battery')) sim.battery = { level: +q.get('battery') / 100, state: 'unplugged' };
@@ -355,8 +366,10 @@ export function previewState() {
       }))
     : null;
 
-  // looking back: never the browser's own files
-  const sessions = Array.from({ length: +(q.get('sessions') || 0) }, (_, i) => madeSession(i, !!q.get('quiet') && i === +(q.get('session') || 0)));
+  // looking back: never the browser's own files. With &net=, today's session and the one three days ago were called
+  // with the neural ball finder
+  const sessions = Array.from({ length: +(q.get('sessions') || 0) }, (_, i) => madeSession(i, !!q.get('quiet') && i === +(q.get('session') || 0)))
+    .map((it, i) => (net && (i === 0 || i === 2) ? { ...it, data: { ...it.data, finder: 'neural', ballNet: { settings: BALL_NET, state: 'ready', changes: [] } } } : it));
   // two test clips recorded during the first session, 10 and 31 minutes in, named as the camera names them
   const clipNames = sessions.length
     ? [10, 31].map((m) => `clip-${new Date(Date.parse(sessions[0].data.started) + m * 60000).toISOString().slice(0, 19).replace(/:/g, '-')}Z.mov`)
@@ -364,7 +377,7 @@ export function previewState() {
 
   return {
     screen,
-    settings: { camera: q.get('camera') || 'front', lines: q.get('lines') || 'singles', voice: q.get('voice') !== '0' },
+    settings: { camera: q.get('camera') || 'front', lines: q.get('lines') || 'singles', voice: q.get('voice') !== '0', ...(net ? { ballNet: net !== 'off' } : null) },
     cal: cal && q.get('remembered') ? { ...cal, remembered: true } : cal,
     calls,
     callEvents,

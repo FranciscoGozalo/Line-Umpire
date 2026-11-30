@@ -2,9 +2,9 @@
 
 Written on 30 November 2026, after Francisco asked to "use the best neural network available to reliably make the
 calls". This is the survey, the choice, what the chosen network did on real tennis, and what is ready for the next
-native build. **It is wired into 0.3.0 (the branch `native`) and switched off:** the app still finds the ball with
-the hand-made finder, and the build that carries the network changes nothing until a JavaScript switch
-(`src/tuning.js` `BALL_NET`, `null`) turns it on (below, "In the next build").
+native build. **It is wired into 0.3.0 (the branch `native`), and off until Francisco turns it on:** the app finds
+the ball with the hand-made finder, and the build that carries the network changes nothing until Neural Ball Finder,
+a switch on the first screen, is turned on (below, "In the next build" and "The switch").
 
 ## In short
 
@@ -187,8 +187,8 @@ At 120 frames a second a frame lasts 8.3 ms. So:
 
 ## How it would be used
 
-`modules/line-umpire-camera/ios/BallNet.swift`, a class on its own, called by the camera view only while the switch
-is on (below):
+`modules/line-umpire-camera/ios/BallNet.swift`, a class on its own, called by the camera view only while Neural Ball
+Finder is on (below):
 
 - `BallNet()` finds each model (`BallNet128.mlmodelc` if Xcode compiled it, else `BallNet128.mlpackage`, and so on) in
   the app's bundles (`BallNet(modelFolder:)` points it at a folder instead); `load()` compiles each package at first
@@ -211,7 +211,7 @@ court are run through `tools/ball-net/eval/on_clip.py` here (the hand-made finde
 `node tools/find-ball.mjs clip.mov --out seen.json`, each judged by the network as the phone would), to see on his own
 court how many of the finder's spots it confirms and whether they are the ball.
 
-### In the next build (0.3.0, wired on `native`, switched off)
+### In the next build (0.3.0, wired on `native`, off until switched on)
 
 1. **The models ship with the camera's pod.** `LineUmpireCamera.podspec` links Core ML and has
    `s.resource_bundles = { 'LineUmpireBallNet' => ['BallNet/*.mlpackage', 'BallNet/LICENSE-WASB.txt'] }`.
@@ -221,9 +221,9 @@ court how many of the finder's spots it confirms and whether they are the ball.
    `BallNet.swift` looks in that bundle for each model, `BallNet128.mlmodelc` (if Xcode compiled the package on the
    way), else `BallNet128.mlpackage`, which the phone compiles once at first use. Without them, `load()` ends in
    `failed`.
-2. **The switch:** `src/tuning.js` `BALL_NET = null` (off). An object turns it on, by update, for a build whose
-   `FEATURES` include `ballNet` (0.3.0 on; 0.2.0 never hears of it): for example `{ every: 1, perFrame: 2,
-   minConfidence: 0.5 }`. Its settings, and their defaults, are set out there.
+2. **The switch:** Neural Ball Finder on the first screen (below, "The switch"), shown only on a build whose
+   `FEATURES` include `ballNet` (0.3.0 on; 0.2.0 never hears of it). `src/tuning.js` `BALL_NET` keeps the settings it
+   calls with, `{ every: 1, perFrame: 2, minConfidence: 0.5 }`; its settings, and their defaults, are set out there.
 3. **The camera** (`LineUmpireCameraView.swift`, the `ballNet` prop) keeps a `BallNet` while it is on. While calling,
    one frame in `spacing` (4 at 120 a second, 8 at 240: 1/30 of a second apart) is remembered, 8 kept (about 24 MB),
    and the one before the newest is judged, on a queue of its own (a check still running when the next is due is
@@ -233,22 +233,85 @@ court how many of the finder's spots it confirms and whether they are the ball.
    around a bounce judged too. The answers go to JavaScript with the next frames, as `net` beside `frames` (unchanged):
    for each frame judged, `{ t, looked: [[x0, y0, side]], spots: [[u, v, confidence]], ball, asked }`. The status
    adds `netState`, `netMs` (each check, its pixels and Core ML, averaged over the last second), `netCoreMs`,
-   `netChecks` and `netSkipped`; Calling's line shows "net 2.1 ms".
+   `netChecks` and `netSkipped`; Calling's line shows "net 2.1 ms", and its badge "Calling · Neural".
 4. **The umpire** (`src/core/umpire.js`, `opts.ballNet`) holds each call until the network has judged the frames
    either side of the bounce (within the stretch its two curves were fitted on, at least 0.04 s), and asks the camera
    to judge them where its curves put the ball. The call goes out once a spot of the network's (confidence 0.5 or more)
    lies within 6 pixels, or the ball's own size, of where the curves put it, before the bounce and after it; one not
    confirmed within 0.25 s is not called and is kept in the session's `letGo` with what the network did ("the ball
    network did not see the ball after the bounce", with `before` and `after`: seen, not seen or not looked). Bounces
-   that are not calls (serves, second bounces) go on as before. Switched off, it is exactly as it was
-   (`test/ball-net.test.mjs` plays simulated points through it both ways, with made-up answers from the network).
+   that are not calls (serves, second bounces) go on as before. It holds calls only while the network is working:
+   from when the camera's status says `ready` (Calling tells it, `netReady`), and not once it has failed, nor while it
+   has stopped answering (not a word from it about any frame from 0.5 s before a held bounce's to the end of its
+   hold: `quiet`); otherwise the standard finder calls at once, and calls held as it stops are made then, not lost
+   (each change kept in `netChanges`). Switched off, it is exactly as it was (`test/ball-net.test.mjs` plays
+   simulated points through it every way, with made-up answers from the network).
 5. **Test Clips' notes** keep the network's answers beside the finder's (`ballNet`), so the two can be compared on
    his court before anything depends on them.
 
 Not checked here (no Mac, no iPhone): that the Swift compiles (its syntax was parsed and the new code type-checked
 against stand-ins for Apple's types; the simulator workflow builds it), what Xcode does with the packages in the
-bundle (compiled or copied: either is found), and anything at 120 frames a second on a phone. Don't switch it on
-before Actions > Ball net passes on the Mac.
+bundle (compiled or copied: either is found), and anything at 120 frames a second on a phone. Actions > Ball net
+(Core ML on a Mac) has still not been run: a model that fails to load, or predictions Core ML refuses, leave the
+standard finder calling (below), but a crash inside Core ML itself would close the app, and nothing in JavaScript
+can catch that. Turned off again, nothing of the network runs.
+
+### The switch
+
+Francisco, 30 November 2026: "focus on the functionalities". The hand-made finder found 29% of the balls on public
+clips from a back fence (1% on the far half); the network, aimed where the ball should be, 96% (far half 97%). It has
+never seen an iPhone's picture, so the way to know is to call with it at the court and compare. So it is a choice
+the person makes, as the camera and the lines are, and nothing more is shipped to make it: a JavaScript update to
+0.3.0, nothing native.
+
+- **Where:** the first screen, its own card under Lines, beside the other choices that shape calling (the camera, the
+  lines) and before Spoken Directions: "Neural Ball Finder", a switch, with one sentence under it, "A new neural
+  network checks each ball before it's called: compare its sessions with the standard finder's." Not on Checks,
+  which holds how close the calls should be: when Aim finds the court by itself, calling starts without Checks, so a
+  switch there could be missed. It is in the page, never the strip of a closed, upright iPhone Duo (`src/ui/strip.js`:
+  the strip's room is fixed). VoiceOver reads it by its name, on or off.
+- **Only where the build has it:** shown, and given to the camera and the umpire, only where `can('ballNet')` (0.3.0
+  yes; 0.2.0 no, and its first screen is exactly as it was). The browser preview shows it with `&net=off|on|loading|
+  failed` in its address (the stand-in camera then says it has `ballNet`, and reports the network as asked).
+- **Remembered** with the first screen's other choices (`settings.ballNet` in `line-umpire.json`, `src/store.js`),
+  **off by default**: only `true` turns it on, and settings kept before the switch read as off.
+- **What it gives:** `src/tuning.js` `ballNetFor(settings, can('ballNet'))` is `BALL_NET` or null. App.js gives the
+  camera `{ ...BALL_NET, on: true }` only while it is on (no prop at all while off, as before); Calling gives the
+  umpire `ballNet` (never for Try It Here). The settings, `{ every: 1, perFrame: 2, minConfidence: 0.5 }`, are this
+  document's: every remembered frame judged (30 a second, the rate it learnt at: every 4th frame at 120 a second), at
+  two places (the finder's spot nearest the ball's path, and where the network followed the ball to): about 60
+  predictions a second, 0.1 to 0.2 s of the Neural Engine's time each second; and a spot counted at confidence 0.5,
+  the cut-off it was measured at (92.5% of the finder's spots that were the ball confirmed, 3.7% of those that
+  weren't). The rest are the defaults (`crop` 128, `ballPixels` 4, `hold` 0.25 s, the umpire asking about each bounce).
+- **While calling:** the badge over the picture reads "Calling · Neural" while the network confirms the calls (VoiceOver:
+  "Calling with the neural ball finder"), and "Calling" while the standard finder calls; the status line after it
+  shows "net 2.1 ms" (or "net loading", "net failed", "net not answering"), where it has room (not beside a match's
+  score: the badge says it there).
+- **If it doesn't work:** what happened before this switch, with `BALL_NET` set: the umpire held every call for the
+  network, and a network that failed to load, or never answered (Core ML refusing), had every call let go after
+  0.25 s, kept only in the session's `letGo`: calling went silent. Now the camera's `netState` decides: while it is
+  `loading` (the models are compiled once, at first use, taking seconds: usually during Aim) the standard finder
+  calls; `ready`, the network confirms each call; `failed: …`, the standard finder carries on and a calm line says so
+  once, over the picture, "The neural ball finder couldn't start, so the standard finder is calling." And should a
+  network that says it is ready give no answer at all around a held call, the umpire takes it as having stopped
+  answering: that call and any held with it are made at once, the standard finder calls until the network answers
+  again, and the line says "The neural ball finder stopped answering, so the standard finder is calling." No call is
+  held back for longer than the 0.25 s hold. A network that answers, and doesn't see the ball, still lets the call go
+  (kept in `letGo` with why), as designed: that is a judgement, not a failure.
+- **Each session says which finder called it:** its calls file has `finder`, `'neural'` where it was on and the
+  network was ready for at least part of the session (each call it confirmed has `net`; any other was the standard
+  finder's), else `'standard'`; with it on, also `ballNet: { settings, state, changes }` (the camera's last
+  `netState`, and each time the standard finder took over or the network came back, with the camera's time and why:
+  `src/core/finder.js` `sessionFinder`). Files from before have neither, and read as the standard finder. Sessions
+  shows "Neural ball finder" under the session's row, beside its totals; the standard finder's sessions look as they
+  always have. So two sessions on the same court, one each way, can be put side by side: how many calls, how
+  many let go (`letGo`), and from his Test Clips which were right.
+- **The Apple Watch and the second phone** are given nothing new: they show the calls as they come, whichever finder
+  made them.
+- **Proof:** `test/net-switch.test.mjs` (the switch: off by default, remembered, ignored without `ballNet`, the
+  settings given only when on; which finder is calling; the session's record, older files as standard) and
+  `test/ball-net.test.mjs` (the umpire never ready, ready part way, failing with calls held, going quiet and coming
+  back); `node tools/preview.mjs --only neural` photographs each state.
 
 ## What it would take to make it reliable
 
@@ -289,7 +352,9 @@ public clips is not a court. To trust it with calls it needs training on that vi
 
 | File | What it is |
 | --- | --- |
-| `modules/line-umpire-camera/ios/BallNet.swift` | The class the next build compiles, called by `LineUmpireCameraView.swift` while `BALL_NET` is on |
+| `modules/line-umpire-camera/ios/BallNet.swift` | The class the next build compiles, called by `LineUmpireCameraView.swift` while Neural Ball Finder is on |
+| `src/tuning.js` `BALL_NET`, `ballNetFor` | The settings it calls with, and the switch's choice between them and none |
+| `src/core/finder.js` | Which finder is calling (Calling's badge, status line and calm line), and which called a session (its file, Sessions) |
 | `modules/line-umpire-camera/ios/BallNet/` | The models (`BallNet128`, `BallNet96`, `BallNet288x512` `.mlpackage`) and their licence |
 | `tools/ball-net/convert.py`, `ballnet_model.py`, `hrnet_wasb.py`, `wasb.yaml` | Making the model from the published weights (`requirements.txt`) |
 | `tools/ball-net/make_testdata.py`, `testdata/` | The test frames and the original's answers on them |
