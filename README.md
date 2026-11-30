@@ -589,6 +589,15 @@ team's App Store Connect key in the session's environment (`EXPO_ASC_KEY_ID`, `E
   Francisco: "How about we build a qr connection to another phone … their internet connection must still work"; of
   the ways offered, a link over the internet, and view and score. The site was deployed and checked end to end
   first, and Actions > iPhone simulator passed on `0d9cd8d` (run 46417469035).
+- **The seventh update to 0.3.0 (2), and the thirteenth to 0.2.0 (1), 30 November 2026** (`a75f51f7-ae19-4465-821a-cd5c092f4f46`
+  and `7e9a1cb0-a626-4f06-a947-a8f969e80460`, from `release` at `bb35eff`): the new look (The look, above). Francisco:
+  "Can we ensure both the site and the app have a premium UI like The Tennis Broker?"; of the before-and-after
+  pictures, "Publish". Both builds were made dark only (`userInterfaceStyle`), so on them the app shows the dark
+  version; `app.json` now asks for `automatic`, which the next build carries. The site was deployed first (deploy
+  `6b0d87643facad3e7dd8f460`, from a clean copy of `release` at `bb35eff`; its root checked in light and dark, the Apple
+  file and a link opened with `curl`), and Actions > iPhone simulator passed on `bb35eff` (run 46438705662, no
+  JavaScript errors). He added: "The Tennis Broker was given as an inspiration/suggestion, I did not expect you to
+  copy verbatim"; a look of Line Umpire's own is being mocked on `own-look`.
 - **To make the next one** (each build is one of the team account's fifteen a month on Expo's free plan, shared
   with The Tennis Broker):
   1. Actions > iPhone simulator on `next-build` passes, and Actions > Ball finder.
