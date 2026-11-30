@@ -31,7 +31,7 @@
      baseline can still come back as the edge of something beside it, all its crossings together; the net's centre
      (the only crossing off the ground, so it pins how far the phone looks down) must agree too. */
 
-import { COURT, KEYPOINTS, applyH, calibrateFromPoints, calibrationFrom, cornerPoints } from './geometry.js';
+import { COURT, KEYPOINTS, applyH, calibrateFromPoints, calibrationFrom, cornerPoints, lineSegments } from './geometry.js';
 import { levelFrom } from './guide.js';
 
 const RAD = Math.PI / 180;
@@ -61,6 +61,8 @@ export const SEARCH = {
   budget: 10000, // spots asked about in an attempt (more only to finish refining a guess)
   looking: 0.65, // the share of them spent looking (step 1); the rest on guesses
   strong: 3, // a guess this strong (crossings it rests on, to a few pixels) is refined before the look is done
+  firm: 4, // a crossing found by this many questions in step 1 may not lie inside the court kept, away from its lines,
+  clear: 0.3, // metres: how far from every line of the court such a crossing must be to contradict it
   batch: 1500, // spots in one call to the line finder
 };
 
@@ -808,6 +810,54 @@ function lined(pose, answers, K, size, o) {
   return seen ? on / seen : 0;
 }
 
+/* Whether what the look found contradicts a court: a crossing found by many questions (`firm`), which on that court
+   lies on the ground in the court, a metre beside it or up to four metres behind its near baseline, more than `clear`
+   metres from any of its lines, and not by the net in the picture. A court with a firm crossing in the middle of a
+   service box, or on the ground just behind its baseline, is not the court in the picture: it has put its lines on
+   other things (seen on rendered courts: a court shrunk into the band by the net, and one shrunk inside the real one).
+   Answers the contradicting crossings. */
+export function contradictions(cal, pose, groups, K, o = SEARCH) {
+  const H = cal.H;
+  const [a, b, c] = H[0];
+  const [d, e, f] = H[1];
+  const [g, h, i] = H[2];
+  const A = e * i - f * h;
+  const B = -(d * i - f * g);
+  const Cc = d * h - e * g;
+  const det = a * A + b * B + c * Cc;
+  const inv = [[A / det, -(b * i - c * h) / det, (b * f - c * e) / det], [B / det, (a * i - c * g) / det, -(a * f - c * d) / det], [Cc / det, -(a * h - b * g) / det, (a * e - b * d) / det]];
+  const cam = poseCam(pose, K);
+  const segs = lineSegments();
+  const out = [];
+  for (const gr of groups) {
+    if (gr.n < o.firm) continue;
+    const w = inv[2][0] * gr.u + inv[2][1] * gr.v + inv[2][2];
+    if (!(w > 0) && !(w < 0)) continue;
+    const X = (inv[0][0] * gr.u + inv[0][1] * gr.v + inv[0][2]) / w;
+    const Y = (inv[1][0] * gr.u + inv[1][1] * gr.v + inv[1][2]) / w;
+    // on the ground in front of the camera: in the court, a metre beside it, or up to four behind its near baseline
+    if (!(Math.abs(X) < COURT.halfD + 1 && Y > -COURT.halfL - 4 && Y < COURT.halfL - 0.1)) continue;
+    const p = project(cam, X, Y, 0);
+    if (!p || Math.hypot(p.u - gr.u, p.v - gr.v) > 1) continue;
+    // how far from the nearest of the court's lines
+    let near = Infinity;
+    for (const [[x0, y0], [x1, y1]] of segs) {
+      const dx = x1 - x0;
+      const dy = y1 - y0;
+      const t = Math.max(0, Math.min(1, ((X - x0) * dx + (Y - y0) * dy) / (dx * dx + dy * dy)));
+      near = Math.min(near, Math.hypot(X - x0 - t * dx, Y - y0 - t * dy));
+    }
+    if (near <= o.clear) continue;
+    // the net, its posts and what is seen through it are not on the ground
+    const top = project(cam, X, 0, COURT.netP + 0.1);
+    const base = project(cam, X, 0, 0);
+    if (top && base && gr.v > Math.min(top.v, base.v) - 15 && gr.v < Math.max(top.v, base.v) + 15) continue;
+    if (Y > 0 && base && gr.v < base.v) continue;
+    out.push({ u: gr.u, v: gr.v, X, Y, n: gr.n });
+  }
+  return out;
+}
+
 /* From a guess: every crossing asked about where the pose puts it (first a wider look, then the ways above), the pose
    fitted to all the answers so far, and again; after each round, the court is decided on. Answers the decision. */
 export async function refine(start, K, level, size, call, cancelled, o = SEARCH) {
@@ -874,7 +924,9 @@ export async function findCourt({ w, h, fov, gravity, camera = 'front', ask, can
   const attempt = async (g) => {
     if (tried.some((t) => Math.abs(t.height - g.pose.height) < 0.04 * g.pose.height && Math.abs(t.x - g.pose.x) < 0.25 && Math.abs(t.yaw - g.pose.yaw) < 1 && Math.abs(t.back - g.pose.back) < 0.4)) return null;
     tried.push(g.pose);
-    const verdict = await refine(g.pose, K, level, size, call, cancelled, o);
+    let verdict = await refine(g.pose, K, level, size, call, cancelled, o);
+    // what the look found must not contradict it
+    if (verdict.ok && contradictions(verdict.cal, verdict.pose, gather(answers), K, o).length) verdict = { ok: false, why: 'a crossing found lies inside it, off its lines', pose: verdict.pose };
     if (o.trace) o.trace(g, verdict);
     return verdict;
   };

@@ -8,7 +8,7 @@ import { gravityFor, makeCamera, makePicture, project as renderProject } from '.
 import { LineFinder, findCrossings } from '../tools/line-finder.mjs';
 import { setup, pictureOf, howWrong } from '../tools/find-court.mjs';
 import {
-  CENTRE_T, NET, POINTS, askFor, byTheNet, cameraOf, decide, findCourt, fromGravity, groundRay, homographyOf, lensOf,
+  CENTRE_T, NET, POINTS, askFor, byTheNet, cameraOf, contradictions, decide, findCourt, fromGravity, groundRay, homographyOf, lensOf,
   posesFromPair, project, refine, SEARCH,
 } from '../src/core/findCourt.js';
 import { applyH, KEYPOINTS } from '../src/core/geometry.js';
@@ -168,4 +168,18 @@ test('on rendered pictures: a court that is there is found from near its place; 
   const blank = new LineFinder(empty, empty.w, empty.h);
   const res = await findCourt({ w: empty.w, h: empty.h, fov: 72, gravity: gravityFor(empty.cam, 'front'), camera: 'front', ask: async (pts) => findCrossings(blank, pts), budget: 3000 });
   assert.equal(res.ok, false);
+});
+
+test('a crossing found firmly in the middle of a service box, off every line, contradicts the court', () => {
+  const cam = makeCamera({ hfov: 72, back: 5, height: 2.6, x: 0.2, aim: 0.2 });
+  const K = lensOf(W, H, 72);
+  const pose = poseOf(cam);
+  const cal = { H: homographyOf(cameraOf({ ...pose, f: K.f, cx: K.cx, cy: K.cy })) };
+  const at = (X, Y, Z = 0, n = 6) => { const p = renderProject(cam, [X, Y, Z]); return { u: p.u, v: p.v, n }; };
+  // on lines, on the net, or found by few questions: no contradiction
+  const fine = [at(0, -6.375), at(4.09, -11.86), at(-4.11, -2), at(0, 0, 0.9), at(-2, -3, 0, 2)];
+  assert.deepEqual(contradictions(cal, pose, fine, K), []);
+  // in the middle of the near left service box, and between the service line and the baseline
+  const odd = contradictions(cal, pose, [at(-2, -3), at(1, -9)], K);
+  assert.equal(odd.length, 2);
 });

@@ -3,7 +3,7 @@
    either side, and pictures with no court at all. It says how often the court was found, how often a wrong one was
    found (far worse than none), how wrong, and what each attempt cost in questions to the line finder.
 
-     node tools/find-court.mjs [--n 60] [--seed 1] [--empty 0.2] [--budget 8000] [--only <index>] [--png <folder>]
+     node tools/find-court.mjs [--n 60] [--seed 1] [--empty 0.2] [--budget 10000] [--only <index>] [--png <folder>]
 
    A court found is right when every crossing of the singles court in the picture is where it really is, to 10 cm on
    the near half and 50 cm on the far half (at the far baseline a pixel spans 15 to 30 cm along the court, and the line finder is a pixel or two off there). The
@@ -12,7 +12,7 @@ import { writeFileSync, mkdirSync } from 'node:fs';
 import { deflateSync } from 'node:zlib';
 import { gravityFor, makePicture, makeRand, OTHER_LINES } from './court-picture.mjs';
 import { LineFinder, findCrossings } from './line-finder.mjs';
-import { findCourt } from '../src/core/findCourt.js';
+import { findCourt, SEARCH } from '../src/core/findCourt.js';
 import { COURT, KEYPOINTS, applyH, lineSegments } from '../src/core/geometry.js';
 
 const arg = (name, dflt) => { const i = process.argv.indexOf(`--${name}`); return i > 0 ? process.argv[i + 1] : dflt; };
@@ -102,7 +102,7 @@ export async function attempt(s, options = {}) {
   const res = await findCourt({
     w: pic.w, h: pic.h, fov: s.hfov, gravity, camera: s.camera,
     ask: async (points) => findCrossings(finder, points),
-    budget: options.budget || 8000,
+    budget: options.budget || SEARCH.budget,
   });
   const wrong = res.ok ? (s.court ? howWrong(pic, res.cal) : { near: Infinity, far: Infinity, right: false }) : null;
   return { pic, res, wrong };
@@ -147,7 +147,7 @@ async function main() {
     if (only != null && i !== +only) continue;
     const s = setup(seed + i, empty);
     const t0 = Date.now();
-    const { pic, res, wrong } = await attempt(s, { budget: +arg('budget', 8000) });
+    const { pic, res, wrong } = await attempt(s, { budget: +arg('budget', SEARCH.budget) });
     const what = !res.ok ? `not found (${res.why})` : !s.court ? 'FOUND A COURT THAT ISN\'T THERE' : wrong.right ? `found, off by ${wrong.near.toFixed(1)} cm near, ${wrong.far.toFixed(1)} cm far` : `FOUND A WRONG COURT: ${wrong.near.toFixed(0)} cm near, ${wrong.far.toFixed(0)} cm far`;
     const where = s.court ? `${s.height.toFixed(1)} m up, ${s.back.toFixed(1)} m back, ${s.x.toFixed(1)} m off, turned ${s.yaw.toFixed(0)}°, ${s.lens}` : `no court${s.lines ? ` (${s.lines})` : ''}, ${s.lens}`;
     console.log(`${String(i).padStart(3)} ${where}: ${what}; ${res.stats.calls} calls, ${res.stats.points} points, ${Date.now() - t0} ms here`);
