@@ -6,6 +6,7 @@
    a disc of 60 and its other ways on discs of 48. Nothing else is invented on a screen. */
 import React, { useEffect, useState } from 'react';
 import { AccessibilityInfo, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+import { Glass, liquidGlass } from './glass';
 
 export const C = {
   bg: '#0A0D0B',
@@ -204,8 +205,24 @@ export function Steps({ step, name, compact }) {
   );
 }
 
-// A round control: the way back on a page, and the controls that float over the camera.
+// A round control: the way back on a page, and the controls that float over the camera. With glass it is glass
+// (ui/glass.js: Apple's Liquid Glass where the iPhone has it, which answers a finger itself, so it doesn't dim).
 export function RoundButton({ onPress, label, children, glass, style, disabled }) {
+  if (glass) {
+    return (
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        accessibilityState={{ disabled: !!disabled }}
+        disabled={disabled}
+        onPress={onPress}
+        hitSlop={4}
+        style={({ pressed }) => [s.round, { opacity: disabled ? 0.45 : pressed && !liquidGlass ? 0.7 : 1 }, style]}
+      >
+        <Glass style={s.round} fallback={s.glass}>{children}</Glass>
+      </Pressable>
+    );
+  }
   return (
     <Pressable
       accessibilityRole="button"
@@ -214,7 +231,7 @@ export function RoundButton({ onPress, label, children, glass, style, disabled }
       disabled={disabled}
       onPress={onPress}
       hitSlop={4}
-      style={({ pressed }) => [s.round, glass ? s.glass : s.roundSolid, { opacity: disabled ? 0.45 : pressed ? 0.7 : 1 }, style]}
+      style={({ pressed }) => [s.round, s.roundSolid, { opacity: disabled ? 0.45 : pressed ? 0.7 : 1 }, style]}
     >
       {children}
     </Pressable>
@@ -222,11 +239,12 @@ export function RoundButton({ onPress, label, children, glass, style, disabled }
 }
 
 /* A disc with its name under it: one of a page's buttons where they live in the strip down the side of the screen
-   (layout.js). main is the page's one main step, green and larger; the others are glass. The disc and its name are
-   one button. The name is never cut short: it takes a second line where it needs one, and grows only a little with
-   Larger Text, as the strip has no width to give it. */
+   (layout.js). main is the page's one main step, green and larger; the others are glass (ui/glass.js). The disc and
+   its name are one button. The name is never cut short: it takes a second line where it needs one, and grows only a
+   little with Larger Text, as the strip has no width to give it. */
 export function DiscButton({ title, onPress, main, children, label, hint, disabled }) {
   const d = main ? SIZE.discMain : SIZE.disc;
+  const shape = [s.disc, { width: d, height: d, borderRadius: d / 2 }];
   return (
     <Pressable
       accessibilityRole="button"
@@ -235,9 +253,9 @@ export function DiscButton({ title, onPress, main, children, label, hint, disabl
       accessibilityState={{ disabled: !!disabled }}
       disabled={disabled}
       onPress={onPress}
-      style={({ pressed }) => [s.discButton, { opacity: disabled ? 0.45 : pressed ? 0.7 : 1 }]}
+      style={({ pressed }) => [s.discButton, { opacity: disabled ? 0.45 : pressed && !(liquidGlass && !main) ? 0.7 : 1 }]}
     >
-      <View style={[s.disc, { width: d, height: d, borderRadius: d / 2 }, main ? s.discMain : s.discGlass]}>{children}</View>
+      {main ? <View style={[shape, s.discMain]}>{children}</View> : <Glass style={shape} fallback={s.discGlass}>{children}</Glass>}
       <Tx style={[s.discName, main && s.discNameMain]} maxFontSizeMultiplier={1.1}>{title}</Tx>
     </Pressable>
   );

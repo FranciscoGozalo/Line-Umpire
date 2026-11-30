@@ -4,6 +4,7 @@
 import React from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { RecordDot } from './icons';
+import { Glass, liquidGlass } from './glass';
 import { C, SIZE, Steps, T, Tx } from './kit';
 
 /* Guides drawn over the picture (the level, the far baseline's marks, the court's lines): one fine line, white, with
@@ -14,8 +15,16 @@ export const GUIDE = 'rgba(255, 255, 255, 0.94)';
 export const HALO = 'rgba(0, 0, 0, 0.32)';
 export const guideText = { color: GUIDE, fontWeight: '600', textShadowColor: 'rgba(0, 0, 0, 0.75)', textShadowOffset: { width: 0, height: 0 }, textShadowRadius: 3 };
 
-// A glass capsule with a picture and, where there is room, its name.
+// A glass capsule with a picture and, where there is room, its name (ui/glass.js: Apple's Liquid Glass where the
+// iPhone has it). Turned on, it is solid white.
 export function GlassButton({ onPress, title, label, icon, disabled, showTitle = true, on }) {
+  const shape = [s.capsule, !showTitle && s.round];
+  const inside = (
+    <>
+      {icon}
+      {showTitle && title ? <Tx numberOfLines={1} style={[s.glassText, on && s.onText]}>{title}</Tx> : null}
+    </>
+  );
   return (
     <Pressable
       accessibilityRole="button"
@@ -24,10 +33,9 @@ export function GlassButton({ onPress, title, label, icon, disabled, showTitle =
       disabled={disabled}
       onPress={onPress}
       hitSlop={4}
-      style={({ pressed }) => [s.glass, !showTitle && s.round, on && s.on, { opacity: disabled ? 0.5 : pressed ? 0.7 : 1 }]}
+      style={({ pressed }) => ({ opacity: disabled ? 0.5 : pressed && (on || !liquidGlass) ? 0.7 : 1 })}
     >
-      {icon}
-      {showTitle && title ? <Tx numberOfLines={1} style={[s.glassText, on && s.onText]}>{title}</Tx> : null}
+      {on ? <View style={[shape, s.on]}>{inside}</View> : <Glass style={shape} fallback={s.glassLook}>{inside}</Glass>}
     </Pressable>
   );
 }
@@ -78,7 +86,8 @@ export function StepCaption({ step, name, info, bar }) {
 }
 
 const s = StyleSheet.create({
-  glass: { height: SIZE.control, borderRadius: SIZE.control / 2, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 14, backgroundColor: C.glass, borderWidth: StyleSheet.hairlineWidth, borderColor: C.edge },
+  capsule: { height: SIZE.control, borderRadius: SIZE.control / 2, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 14 },
+  glassLook: { backgroundColor: C.glass, borderWidth: StyleSheet.hairlineWidth, borderColor: C.edge },
   round: { width: SIZE.control, paddingHorizontal: 0, justifyContent: 'center' },
   glassText: { color: C.ink, fontSize: 15, fontWeight: '600' },
   on: { backgroundColor: C.ink },
