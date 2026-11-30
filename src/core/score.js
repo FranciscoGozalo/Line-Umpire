@@ -5,8 +5,9 @@
    player is at. Each step returns a new state; the one before is kept, so a point can always be taken back.
 
    The words follow the ITF's procedure for chair umpires: the server's score first ("Fifteen–love"), "Deuce",
-   "Advantage Smith", "Game Smith. Smith leads three games to two.", zero rather than love in a tie-break with
-   the leader named after the score ("Four–three, Jones"). Players 0 and 1 are the two players, or the two
+   "Advantage Smith", "Game, Smith. Smith leads three games to two.", zero rather than love in a tie-break with
+   the leader named after the score ("Four–three, Jones"). The comma after "Game" is the pause an umpire makes
+   before the name, which a voice reading the words needs written. Players 0 and 1 are the two players, or the two
    pairs in doubles. */
 
 export const DEFAULT_FORMAT = {
@@ -224,7 +225,7 @@ export function announce(state, events, { sayEnds = true } = {}) {
     if (tb) out.push(`Final set: a match tie-break, first to ${numberWord(s.tiebreak.to)}.`);
     out.push(`${s.names[serverNow(s)]} to serve.`);
   } else if (game) {
-    out.push(`Game ${s.names[game.winner]}.`, gamesWords(s));
+    out.push(`Game, ${s.names[game.winner]}.`, gamesWords(s));
     if (has('tiebreak')) out.push('Tie-break.');
   } else if (has('point')) {
     const words = gameScoreWords(s);
@@ -251,4 +252,41 @@ export function scoreLine(s) {
   const parts = s.sets.map((g, i) => (s.tiebreaks[i] && s.tiebreaks[i].match ? `${s.tiebreaks[i].points[0]}–${s.tiebreaks[i].points[1]}` : `${g[0]}–${g[1]}`));
   if (!s.over) parts.push(`${s.games[0]}–${s.games[1]}`, pts);
   return parts.join(' · ');
+}
+
+/* The score as plain values, for whatever shows it beside the phone's own screen (the Apple Watch): nothing in it
+   but strings, numbers, booleans and null, so it is sent as it is. Side 0 and side 1 are the two players, or the
+   two pairs in doubles, always in that order (never the server's first, as the spoken score is).
+     names     [side 0's, side 1's]: a first name, or "Ana & Ben"
+     server    the side serving the next point (0 or 1)
+     court     'deuce' or 'ad': where that serve comes from
+     near      the side at the phone's end
+     points    this game as a scoreboard shows it, [side 0's, side 1's]: '0', '15', '30', '40', 'Ad' (the other
+               side then '40'; at deuce both '40'), or in a tie-break its points as numbers in strings ('5', '3')
+     games     this set's games, [side 0's, side 1's]
+     sets      each finished set, [side 0's, side 1's] games (a match tie-break played as the final set: its points)
+     tiebreak  null, 'set' (a set's tie-break) or 'match' (a match tie-break)
+     over      true once the match is won; winner is then 0 or 1, else null
+     line      the score in one line as the phone shows it (scoreLine) */
+export function scoreboard(s) {
+  const sv = serverNow(s);
+  let pts;
+  if (s.tiebreak) pts = [String(s.points[0]), String(s.points[1])];
+  else if (s.points[0] >= 3 && s.points[1] >= 3) {
+    const d = s.points[0] - s.points[1];
+    pts = d === 0 ? ['40', '40'] : d > 0 ? ['Ad', '40'] : ['40', 'Ad'];
+  } else pts = s.points.map((p) => ['0', '15', '30', '40'][p]);
+  return {
+    names: s.names.slice(),
+    server: sv,
+    court: sideNow(s),
+    near: s.nearEnd,
+    points: s.over ? ['', ''] : pts,
+    games: s.games.slice(),
+    sets: s.sets.map((g, i) => (s.tiebreaks[i] && s.tiebreaks[i].match ? s.tiebreaks[i].points.slice() : g.slice())),
+    tiebreak: s.tiebreak ? (s.tiebreak.match ? 'match' : 'set') : null,
+    over: !!s.over,
+    winner: s.over ? s.winner : null,
+    line: scoreLine(s),
+  };
 }

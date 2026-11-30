@@ -3,9 +3,10 @@
 
    Sizes: a page's main buttons are 50 points tall, buttons inside cards and over the camera 44, a list row at least
    48, the segmented control 36; in the strip down the side of a closed, upright iPhone Duo, a page's main button is
-   a disc of 60 and its other ways on discs of 48. Nothing else is invented on a screen. */
+   a disc of 60 and its other ways on discs of 48; a field to type in sits in a row of 48. Nothing else is invented
+   on a screen. */
 import React, { useEffect, useState } from 'react';
-import { AccessibilityInfo, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+import { AccessibilityInfo, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 
 export const C = {
   bg: '#0A0D0B',
@@ -141,13 +142,14 @@ export function Rows({ children }) {
 }
 
 /* A row: its name on the left, and on the right a value (coloured by tone), a control, or a chevron when it opens
-   something. With onPress the whole row is the button; selected (true or false) is for a row that is one of a list
-   to choose from, and marks the one chosen. */
-export function Row({ title, detail, value, tone, right, onPress, tint, chevron, label, disabled, selected }) {
+   something. With onPress the whole row is the button (tint: green words, a step on; danger: red words, a step
+   that ends or removes something); selected (true or false) is for a row that is one of a list to choose from, and
+   marks the one chosen. */
+export function Row({ title, detail, value, tone, right, onPress, tint, danger, chevron, label, disabled, selected }) {
   const inside = (
     <>
       <View style={s.rowText}>
-        <Tx style={[T.body, tint && { color: C.go }, disabled && { color: C.faint }]}>{title}</Tx>
+        <Tx style={[T.body, tint && { color: C.go }, danger && { color: C.stop }, disabled && { color: C.faint }]}>{title}</Tx>
         {detail ? <Tx style={T.foot}>{detail}</Tx> : null}
       </View>
       {value != null ? <Tx style={[T.body, T.num, s.rowValue, { color: toneColour(tone) }]}>{value}</Tx> : null}
@@ -192,6 +194,33 @@ export function SwitchRow({ title, detail, value, onChange }) {
   );
 }
 
+/* A field to type a few words in (a first name), drawn as a row's value is: no box, the words in the row's own size.
+   It takes what a TextInput takes. */
+export function Field({ style, ...rest }) {
+  return (
+    <TextInput
+      placeholderTextColor={C.faint}
+      selectionColor={C.go}
+      keyboardAppearance="dark"
+      autoCorrect={false}
+      spellCheck={false}
+      maxFontSizeMultiplier={1.3}
+      {...rest}
+      style={[s.field, style]}
+    />
+  );
+}
+
+// A row holding fields: its name on the left, and the fields (with anything between them) filling the rest.
+export function FieldRow({ title, children }) {
+  return (
+    <View style={s.row}>
+      <Tx style={[T.body, s.fieldName]} numberOfLines={1}>{title}</Tx>
+      <View style={s.fields}>{children}</View>
+    </View>
+  );
+}
+
 // Where you are in the four steps of setting up.
 export function Steps({ step, name, compact }) {
   return (
@@ -225,8 +254,9 @@ export function RoundButton({ onPress, label, children, glass, style, disabled }
    (layout.js). main is the page's one main step, green and larger; the others are glass. The disc and its name are
    one button. The name is never cut short: it takes a second line where it needs one, and grows only a little with
    Larger Text, as the strip has no width to give it. */
-export function DiscButton({ title, onPress, main, children, label, hint, disabled }) {
-  const d = main ? SIZE.discMain : SIZE.disc;
+export function DiscButton({ title, onPress, main, children, label, hint, disabled, compact }) {
+  // compact: where the strip has more ways on than room, a disc of 44, the least a control is anywhere
+  const d = main ? SIZE.discMain : compact ? SIZE.control : SIZE.disc;
   return (
     <Pressable
       accessibilityRole="button"
@@ -262,6 +292,9 @@ const s = StyleSheet.create({
   rowPressed: { backgroundColor: C.raised },
   rowText: { flex: 1, gap: 2 },
   rowValue: { flexShrink: 1, textAlign: 'right', maxWidth: '60%' },
+  field: { flex: 1, minWidth: 0, minHeight: 28, paddingVertical: 4, paddingHorizontal: 0, color: C.ink, fontSize: 17 },
+  fieldName: { width: 76 },
+  fields: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10 },
   steps: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   stepBars: { flexDirection: 'row', gap: 4 },
   stepBar: { width: 14, height: 4, borderRadius: 2, backgroundColor: C.raised },

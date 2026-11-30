@@ -7,7 +7,9 @@ import { readdirSync, readFileSync, statSync, existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
 const root = resolve(new URL('..', import.meta.url).pathname);
-const PACKAGES = ['expo-screen-orientation', 'expo-keep-awake', 'expo-file-system', 'expo-sharing', 'expo-status-bar'];
+const PACKAGES = ['expo-screen-orientation', 'expo-keep-awake', 'expo-file-system', 'expo-sharing', 'expo-status-bar', 'expo-asset'];
+// expo-asset comes with expo, and is installed inside it
+const where = (pkg) => [join(root, 'node_modules', pkg), join(root, 'node_modules', 'expo', 'node_modules', pkg)].find((p) => existsSync(join(p, 'build')));
 
 function files(dir, pick) {
   const out = [];
@@ -20,12 +22,12 @@ function files(dir, pick) {
 }
 
 const sources = files(join(root, 'src'), (p) => p.endsWith('.js') && !p.endsWith('.web.js'));
-const declared = (pkg) => files(join(root, 'node_modules', pkg, 'build'), (p) => p.endsWith('.d.ts')).map((p) => readFileSync(p, 'utf8')).join('\n');
+const declared = (pkg) => files(join(where(pkg), 'build'), (p) => p.endsWith('.d.ts')).map((p) => readFileSync(p, 'utf8')).join('\n');
 
 test('every name taken from an Expo package is one the package has', () => {
   const missing = [];
   for (const pkg of PACKAGES) {
-    assert.ok(existsSync(join(root, 'node_modules', pkg, 'build')), `${pkg} is installed`);
+    assert.ok(where(pkg), `${pkg} is installed`);
     const types = declared(pkg);
     const has = (name) => new RegExp(`\\b${name}\\b`).test(types);
     for (const file of sources) {

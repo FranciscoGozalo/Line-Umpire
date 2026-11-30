@@ -2,7 +2,7 @@
 
 A plan, written on 28 November 2026 after Francisco's "would it be able to keep tabs on the score automatically and
 announce it? Based on who's serving, etc?" The rules and the words are built and tested (`src/core/score.js`,
-`test/score.test.mjs`); nothing on screen uses them yet.
+`test/score.test.mjs`), and since 30 November 2026 the phone keeps the score of a match (below: The Match page).
 
 ## What it will do
 
@@ -21,6 +21,71 @@ the match, and says when to change ends. The words are in `docs/calls.md`.
 - Which side the serve comes from (deuce or ad court) and which end each player is at, with the changes of ends.
 - Every point can be taken back (`undo`).
 - What the chair says after each point (`announce`), and the score for the screen (`scoreLine`).
+
+## The Match page (30 November 2026)
+
+Francisco: "Use ElevenLabs tennis broker male to record the calls and/or to be able to call points in a match if the
+player provides the players' first names."
+
+- **Match**, on the first screen (a row; in the strip of a closed, upright iPhone Duo, a disc): singles or doubles;
+  first names (doubles: each team by both, "Ana & Ben"); who serves first; the format (best of three or one set, a
+  tie-break at 6–6, a match tie-break to ten in place of a final set, no-ad); and **Points from Out Calls**, on by
+  default, with which side starts at the phone's end.
+- **While calling** the score is in Calling's bar (iPhone Duo closed, on its side) or panel (iPhone on its side),
+  with a button for each side's point by its name (a small ball beside the side serving), and Undo, which takes the
+  last point back however it was given. In the bar, View and Clip float over the picture's top right.
+- **Points from Out calls:** an "Out" that is said on one half gives the point to the side at that end (the other
+  side hit it out); serves are not called yet, so only rally balls. A muted "Out" gives nothing, and a ball too
+  close to call is in.
+- **The chair** announces the score after every point, and every change of ends ("Change ends."), after the "Out"
+  that gave it; a match not yet begun starts with "Sam to serve. Play."; Undo says "Correction." and the score as it
+  now stands. The score is announced even with the calls muted.
+- **Kept:** the match is remembered (closing the app, or calling stopping and starting, doesn't lose it); each
+  session's notes have the match, and every call in them the score as it stood (`score`) and the point it gave
+  (`point`). A match won is kept among the results at once; one ended before it is won (End Match, asked first)
+  is kept as it stood. The Match page shows the last result.
+
+### The match as it is kept (`src/core/match.js`)
+
+The score is never kept, only the points, and the score is worked out again from them, so Undo is dropping the
+last point and a match reads back exactly from a file:
+
+    {
+      started: '2026-11-30T14:05:09.000Z',   // when it began
+      setup: {
+        kind: 'singles' | 'doubles',
+        players: [['Ana', 'Ben'], ['Cat', 'Dan']],   // first names a side (the second only in doubles)
+        server: 0 | 1,        // the side serving first
+        near: 0 | 1,          // the side starting at the phone's end
+        format: { bestOf, games, tiebreakAt, tiebreakTo, finalSet, matchTiebreakTo, noAd },   // score.js
+        fromOuts: true,       // points from Out calls
+      },
+      points: [{ to: 0 | 1, by: 'tap' | 'out' | 'watch', t: 12.3 }],   // each point: the side, how, seconds in
+      ended: null | '2026-11-30T15:12:40.000Z',
+    }
+
+### The scoreboard, for the Apple Watch (`scoreboard` in `src/core/score.js`)
+
+What the Watch is to show: plain values only (strings, numbers, booleans, null), side 0 and side 1 always in that
+order. Worked out from the match with `scoreboard(stateOf(match))`.
+
+    {
+      names: ['Francisco', 'Sam'],   // side 0's, side 1's: a first name, or 'Ana & Ben'
+      server: 0,                     // the side serving the next point
+      court: 'deuce' | 'ad',         // where that serve comes from
+      near: 0,                       // the side at the phone's end
+      points: ['30', '15'],          // this game: '0' '15' '30' '40'; 'Ad' and '40' at advantage, '40' '40' at deuce;
+                                     // in a tie-break its points ('5', '3'); ['', ''] once the match is over
+      games: [3, 2],                 // this set
+      sets: [[6, 4]],                // each finished set's games (a match tie-break: its points)
+      tiebreak: null | 'set' | 'match',
+      over: false,
+      winner: null | 0 | 1,
+      line: '6–4 · 3–2 · 30–15',     // as the phone shows it: the points with the server's first, as called
+    }
+
+A point from the Watch is `give(match, side, 'watch')`, and its undo `takeBack(match)`: the phone then announces
+the score as it does for a tap.
 
 ## How it learns who won a point
 

@@ -9,19 +9,25 @@
    round.
 
    An iPhone Duo that is open is for looking back: its first screen is Review (the sessions called so far), with Home
-   a tap away from it, and the camera steps ask for it to be closed. */
+   a tap away from it, and the camera steps ask for it to be closed.
+
+   The match being played (Match, src/core/match.js) lives here, so it carries on through the camera steps, calling
+   stopping and starting, and the app being closed (it is remembered in src/store.js). A match ended, or won, is
+   kept among the results. The app's voice (src/voice.js) loads its recordings as the app opens. */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AccessibilityInfo, Image, Linking, Platform, Settings, StyleSheet, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import * as ScreenOrientation from 'expo-screen-orientation';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { File } from 'expo-file-system';
-import { CameraView, can, motion, say } from '../modules/line-umpire-camera';
+import { CameraView, can, motion } from '../modules/line-umpire-camera';
 import { C, T, Tx } from './ui/kit';
 import { boxStyle, Sized, stageFor, useShape } from './ui/layout';
 import { makeMapping } from './ui/mapping';
 import { previewState } from './preview';
-import { saveCourt, savedCourt, savedSettings, saveSettings } from './store';
+import { forgetResult, saveCourt, savedCourt, savedMatch, savedResults, savedSettings, saveMatch, saveResult, saveSettings } from './store';
+import { endMatch, resultOf, stateOf } from './core/match';
+import { sayChair, startVoice } from './voice';
 import { clipsDirectory } from './clips';
 import { stayAwake } from './awake';
 import { CLIP_MEGABITS, FINDER } from './tuning';
@@ -36,6 +42,8 @@ import Calling from './screens/Calling';
 import Clips from './screens/Clips';
 import Review from './screens/Review';
 import Turn from './screens/Turn';
+import Match from './screens/Match';
+import Key from './screens/Key';
 
 const CAMERA_SCREENS = ['aim', 'mark', 'checks', 'calling'];
 // where the way back leads from each camera step, for the screen that asks you to turn the phone
@@ -251,6 +259,38 @@ function Shell() {
   const realRef = useRef({});
   realRef.current = { status: camStatus, cal: realCal, lines: settings.lines };
 
+  // the recordings, loaded once as the app opens (nothing in the browser preview: it has no player for them)
+  useEffect(() => { startVoice(); }, []);
+
+  /* The match being played, and the results of the last ones. A match that is won is kept among the results at
+     once (and taken out again should its last point be undone); one ended before it is won, when it is ended. */
+  const [match, setMatchNow] = useState(() => (preview ? preview.match || null : savedMatch()));
+  const [results, setResults] = useState(() => (preview ? preview.results || [] : savedResults()));
+  const keepResult = useCallback((result) => {
+    setResults((list) => [result, ...list.filter((r) => r.started !== result.started)].slice(0, 30));
+    if (!preview) saveResult(result);
+  }, [preview]);
+  const keepMatch = useCallback((next) => {
+    setMatchNow(next);
+    if (preview) return;
+    saveMatch(next);
+    if (!next) return;
+    if (stateOf(next).over) keepResult(resultOf(next));
+    else {
+      setResults((list) => list.filter((r) => r.started !== next.started));
+      forgetResult(next.started);
+    }
+  }, [preview, keepResult]);
+  const matchNow = useRef(match);
+  matchNow.current = match;
+  // End Match, or New Match once one is won: the result is kept (a match with no point played leaves none)
+  const finishMatch = useCallback(() => {
+    const m = matchNow.current;
+    if (m && m.points.length) keepResult(resultOf(endMatch(m)));
+    setMatchNow(null);
+    if (!preview) saveMatch(null);
+  }, [preview, keepResult]);
+
   useEffect(() => {
     if (!note) return undefined;
     AccessibilityInfo.announceForAccessibility(note);
@@ -395,7 +435,7 @@ function Shell() {
         ],
       });
     }
-    if (['home', 'speaker', 'clips', 'demo', ...CAMERA_SCREENS].includes(q.screen)) setScreen(q.screen);
+    if (['home', 'speaker', 'clips', 'demo', 'match', 'key', ...CAMERA_SCREENS].includes(q.screen)) setScreen(q.screen);
     // Review belongs to an open iPhone Duo, which no simulator is: asked for by name, it shows whatever the shape
     if (q.screen === 'review') { setScreen('home'); setLook(true); }
   });
@@ -405,6 +445,7 @@ function Shell() {
   const props = {
     go, screen, settings, setSettings: changeSettings, cam: camRef, status, cal: calFits && !(cameraOn && open) ? cal : null, setCal: keepCal, map, frame,
     setDetecting, setRoi, framesListener, record, recording, setNote, initial: preview, setWantPicture, saveNotes, version: VERSION,
+    match, setMatch: keepMatch, finishMatch, results,
   };
   // what only a later build's camera takes: asked for only where the build says it can (src/tuning.js)
   const tuned = {
@@ -464,13 +505,15 @@ function Shell() {
         {screen === 'calling' && <Calling {...props} />}
         {demo && <Calling {...props} demo />}
         {screen === 'clips' && <Clips {...props} />}
+        {screen === 'match' && <Match {...props} />}
+        {screen === 'key' && <Key {...props} />}
       </View>
       {turn ? (
         <Turn
           screen={screen}
           fold={open}
           onBack={() => {
-            if (screen === 'calling') say('Line umpire off.').catch(() => {});
+            if (screen === 'calling') sayChair('off', { interrupt: true });
             go(BACK_FROM[screen]);
           }}
         />

@@ -14,9 +14,43 @@
    it) &session=2 (which is chosen, from 0) &quiet=1 (nothing was judged in it) &show=out|close &call=12
    &setup=1 (the first screen's own page, as opened from looking back) &larger=1 (the arrangement it takes with
    Larger Text on; the words themselves are not drawn larger in a browser)
-   &picture=landscape|portrait (which way the camera's picture is, whatever the window's shape) */
+   &picture=landscape|portrait (which way the camera's picture is, whatever the window's shape)
+   &match=setup|setup-doubles (the Match page filled in) |new|play|doubles|over|long (a match being played, or won;
+   Calling then shows its score) &results=1 (a result kept from an earlier match)
+   &key=none|ready|novoice|refused|offline (the ElevenLabs Key page: no key, or one kept and what ElevenLabs said) */
 import { COURT, FOOT, calibrateFromCorners, cornerPoints, intrinsics, judge, predictKeypoints, rallyRect, refineCalibration } from './core/geometry';
 import { pictureSize, project, sim } from '../modules/line-umpire-camera';
+import { DEFAULT_FORMAT } from './core/score';
+import { give, resultOf, startMatch } from './core/match';
+
+/* Matches for the preview: a setup, and points played through the real scoring. Each game is won to love by the side
+   listed; then the points of the game in play. */
+const SINGLES = { kind: 'singles', players: [['Francisco', ''], ['Sam', '']], server: 0, near: 0, fromOuts: true, format: DEFAULT_FORMAT };
+const DOUBLES = { kind: 'doubles', players: [['Ana', 'Ben'], ['Cat', 'Dan']], server: 1, near: 1, fromOuts: true, format: { ...DEFAULT_FORMAT, finalSet: 'matchTiebreak', noAd: true } };
+function played(setup, games, points, minutesAgo = 52) {
+  const t0 = Date.now() - minutesAgo * 60000;
+  let m = startMatch(setup, t0);
+  let t = t0;
+  const add = (to) => { t += 38000; m = give(m, to, 'tap', t).match; };
+  for (const g of games) for (let i = 0; i < 4; i++) add(g);
+  for (const p of points) add(p);
+  return m;
+}
+const MATCHES = {
+  new: () => played(SINGLES, [], []),
+  play: () => played(SINGLES, [0, 1, 0, 1, 0, 1, 0, 1, 0, 0, 0, 1, 0, 1, 0], [0, 0, 1]),
+  doubles: () => played(DOUBLES, [1, 0, 1, 0, 0, 1, 1], [1, 0, 1]),
+  over: () => played(SINGLES, [0, 1, 0, 1, 0, 1, 0, 1, 0, 0, 0, 0, 1, 0, 0, 1, 0, 1, 0], [], 96),
+  // a long name each side, to see the buttons and the score shrink to fit
+  long: () => played({ ...SINGLES, players: [['Maximiliano', ''], ['Bartholomew', '']] }, [0, 1, 0, 1, 0, 1, 0, 1, 1, 0, 1, 0, 0, 1, 1, 0], [0, 1, 0, 1, 0, 1, 0]),
+};
+const KEYS = {
+  none: { key: null, state: 'none' },
+  ready: { key: 'sk_…9f3a', state: 'ready' },
+  novoice: { key: 'sk_…9f3a', state: 'novoice' },
+  refused: { key: 'sk_…9f3a', state: 'refused' },
+  offline: { key: 'sk_…9f3a', state: 'offline' },
+};
 
 function trueMarks(w, h, off = 5) {
   const c = cornerPoints('singles');
@@ -195,5 +229,10 @@ export function previewState() {
     setUp: !!q.get('setup'),
     largerText: !!q.get('larger'),
     note: q.get('note'),
+    // a match being played, the Match page filled in, a result kept, the ElevenLabs Key page
+    match: MATCHES[q.get('match')] ? MATCHES[q.get('match')]() : null,
+    matchSetup: q.get('match') === 'setup' ? SINGLES : q.get('match') === 'setup-doubles' ? DOUBLES : null,
+    results: q.get('results') ? [resultOf({ ...MATCHES.over(), ended: new Date(Date.now() - 86400000).toISOString() })] : [],
+    keyState: KEYS[q.get('key')] || null,
   };
 }

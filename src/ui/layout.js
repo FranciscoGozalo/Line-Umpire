@@ -84,7 +84,7 @@ export function ListedActions() {
   return rows.map((a) => (
     <React.Fragment key={a.title}>
       <Divider />
-      <Row title={a.title} detail={a.detail} onPress={a.onPress} chevron={<Disclosure />} />
+      <Row title={a.title} detail={a.detail} onPress={a.onPress} disabled={a.disabled} chevron={<Disclosure />} />
     </React.Fragment>
   ));
 }
@@ -92,22 +92,28 @@ export function ListedActions() {
 /* A page's buttons in the strip: its other ways on as glass discs from the strip's top down, its main button a green
    disc at the strip's foot, each with its name under it, all on the system's own line. Between them the strip is
    empty and lets touches through to the page. */
+// what a disc with a name of two lines takes, with the gap after it, and the main disc with its name
+const STRIP_EACH = 86;
+const STRIP_MAIN = 82;
+
 function Strip({ at, main, others }) {
   const MainPicture = main && main.icon;
+  // more ways on than the strip holds at their usual size (four, with Match): smaller discs, closer together
+  const crowded = others.length * STRIP_EACH + (main ? STRIP_MAIN : 0) > at.box.h;
   return (
     <View style={[boxStyle(at.box), s.strip]} pointerEvents="box-none">
-      <View style={s.stripOthers} pointerEvents="box-none">
+      <View style={[s.stripOthers, crowded && s.stripCrowded]} pointerEvents="box-none">
         {others.map((a) => {
           const Picture = a.icon;
           return (
-            <DiscButton key={a.title} title={a.title} hint={a.detail} onPress={a.onPress}>
-              {Picture ? <Picture size={24} color={C.ink} /> : null}
+            <DiscButton key={a.title} title={a.title} hint={a.detail} onPress={a.onPress} disabled={a.disabled} compact={crowded}>
+              {Picture ? <Picture size={crowded ? 22 : 24} color={C.ink} /> : null}
             </DiscButton>
           );
         })}
       </View>
       {main ? (
-        <DiscButton main title={main.title} onPress={main.onPress}>
+        <DiscButton main title={main.title} onPress={main.onPress} disabled={main.disabled}>
           {MainPicture ? <MainPicture size={28} color={C.goInk} /> : null}
         </DiscButton>
       ) : null}
@@ -118,8 +124,8 @@ function Strip({ at, main, others }) {
 /* A page. step (1 to 4) shows where you are in setting up.
 
    actions describes the page's ways on, once, and the page draws them where the screen's shape puts them:
-     main    its one main button: { title, onPress, icon }
-     others  its quieter ways on, in order: { title, onPress, icon, detail, listed }. listed marks one that is a row
+     main    its one main button: { title, onPress, icon, disabled }
+     others  its quieter ways on, in order: { title, onPress, icon, detail, listed, disabled }. listed marks one that is a row
              of the page's own list, which the page places with <ListedActions /> in one of its cards.
    icon is one of the pictures of icons.js (the component itself: the strip gives it its size and colour).
    - Where the screen has a strip down one side that belongs to the system (strip.js: an iPhone Duo closed, upright)
@@ -136,8 +142,8 @@ export function Page({ title, lede, step, stepName, onBack, backLabel, actions, 
   const main = (actions && actions.main) || null;
   const others = ((actions && actions.others) || []).filter(Boolean);
   const inStrip = !!shape.strip && !!(main || others.length);
-  const mainButton = main && !inStrip ? <Button title={main.title} kind="primary" onPress={main.onPress} /> : primary;
-  const quiet = inStrip ? [] : others.filter((a) => !a.listed).map((a) => <Button key={a.title} title={a.title} onPress={a.onPress} />);
+  const mainButton = main && !inStrip ? <Button title={main.title} kind="primary" onPress={main.onPress} disabled={main.disabled} /> : primary;
+  const quiet = inStrip ? [] : others.filter((a) => !a.listed).map((a) => <Button key={a.title} title={a.title} onPress={a.onPress} disabled={a.disabled} kind={a.kind} />);
   const body = <Listed.Provider value={inStrip ? null : others.filter((a) => a.listed)}>{children}</Listed.Provider>;
   const bar = onBack || step ? (
     <View style={s.bar}>
@@ -167,6 +173,8 @@ export function Page({ title, lede, step, stepName, onBack, backLabel, actions, 
         </View>
         <ScrollView
           style={s.fill}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
           showsVerticalScrollIndicator={false}
           contentContainerStyle={[s.cards, { paddingTop: pad.top + 4, paddingBottom: pad.bottom + 4 }]}
         >
@@ -184,6 +192,8 @@ export function Page({ title, lede, step, stepName, onBack, backLabel, actions, 
       {bar ? <View style={{ paddingTop: pad.top, paddingLeft: pad.left, paddingRight: pad.right }}><View style={s.column}>{bar}</View></View> : null}
       <ScrollView
         style={s.fill}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
         contentContainerStyle={{ paddingLeft: pad.left, paddingRight: pad.right, paddingTop: bar ? 12 : pad.top + 16, paddingBottom: end, alignItems: 'center' }}
       >
         <View style={[s.column, s.cards]}>
@@ -270,6 +280,7 @@ const s = StyleSheet.create({
   footRow: { flexDirection: 'row', gap: 12 },
   strip: { justifyContent: 'space-between' },
   stripOthers: { gap: 18 },
+  stripCrowded: { gap: 8 },
   stepBar: { flexDirection: 'row', alignItems: 'center', gap: 16 },
   barHead: { maxWidth: '42%', flexShrink: 0 },
   barButtons: { flexDirection: 'row', alignItems: 'center', gap: 10, flexShrink: 0 },
