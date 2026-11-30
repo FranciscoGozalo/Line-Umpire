@@ -44,9 +44,11 @@ function verdictOf(e) {
    doesn't say), and for looking at it from above:
      path   the ball's way in over the court ([[s, x, y], ...], src/core/path.js), or null: older files don't have
             it, and nor does a call whose flight couldn't be fitted
-     doubt  how far out a ball there had to be measured before it was called (metres), or null. Older files kept
-            none, so it is worked out again from the session's court where the file has one (calls.js doubtAt, the
-            same rule calling used)
+     doubt  how far out the ball had to be measured before it was called (metres), or null: the spot's doubt, grown
+            by the ball's speed across the line (calls.js doubtFor). Older files kept none, so it is worked out again
+            from the session's court where the file has one (calls.js doubtAt, the same rule calling used then)
+     doubtSpeed  the part of the doubt that came from the ball's speed (metres), or null: files from before 30
+            November 2026 have none, nor does a call whose speed wasn't known
    and for a serve (kept with `serve`; null and false for a rally ball):
      serve  the box it was judged against: 'deuce' or 'ad' (the court served from, so the box diagonally opposite),
             or 'either' where it couldn't be told (then only the lines both boxes share were judged)
@@ -61,6 +63,7 @@ export function readCall(e, n, calibration = null) {
   if (doubt == null && placed && calibration && Array.isArray(calibration.H)) {
     try { const d = doubtAt(calibration, e.x, e.y); doubt = Number.isFinite(d) && d > 0 ? d : null; } catch (err) { doubt = null; }
   }
+  const doubtSpeed = doubt != null && Number.isFinite(e.doubtSpeed) && e.doubtSpeed > 0 && e.doubtSpeed <= doubt ? e.doubtSpeed : null;
   const half = e.half === 'near' || e.half === 'far' ? e.half : placed ? (e.y > 0 ? 'far' : 'near') : null;
   const serve = SERVE_BOXES.includes(e.serve) && half ? e.serve : null;
   return {
@@ -76,11 +79,27 @@ export function readCall(e, n, calibration = null) {
     y: placed ? e.y : null,
     path: placed ? pathOf(e.path) : null,
     doubt,
+    doubtSpeed,
     serve,
     // the box is on the receiver's half, where the serve landed: the server is at the other end
     box: serve ? serveRect(half === 'far' ? 'near' : 'far', serve === 'either' ? null : serve) : null,
     second: !!(serve && e.second),
   };
+}
+
+/* What the doubt at this spot means for this call, in a sentence (the close-up's, src/screens/CallView.js), and for a
+   serve whose box couldn't be told, what that meant; nothing where the file can't say. Where the doubt grew with the
+   ball's speed (doubtSpeed, kept since 30 November 2026: calls.js doubtFor) it says so: the ring is how far this
+   camera can be off for a ball crossing the line that fast. Older files' calls read as they did. */
+export function doubtWords(call) {
+  const either = call.serve === 'either' ? 'Which box it was served to wasn’t known, so the centre line wasn’t judged.' : null;
+  if (!call.doubt) return either;
+  const d = distance(call.doubt);
+  const fast = call.doubtSpeed > 0;
+  const said = call.verdict === 'close'
+    ? `Out by less than this camera can tell here${fast ? ' at that speed' : ''} (${d}), so it was played as ${call.serve ? 'good' : 'in'}.`
+    : fast ? `At that speed, this camera can be off by ${d} here: the faint ring.` : `This camera is typically within ${d} here: the faint ring.`;
+  return either ? `${said} ${either}` : said;
 }
 
 // A serve's box in words: "deuce court", "ad court", or "box not known"; null for a rally ball.

@@ -37,9 +37,10 @@ export function replayNote(note, { params, frames, lines } = {}) {
     const ev = ump.frame(row[0], cands);
     if (!ev) continue;
     if (ev.type === 'call') {
-      // a serve, judged against its box with the doubt the umpire used; a rally ball against its half
+      // a serve judged against its box, a rally ball against its half, each with the doubt the umpire used (grown by
+      // the ball's speed: calls.js doubtFor)
       const serve = !!ev.serve;
-      const call = lineCall(ev, { serve, doubt: serve ? ev.doubt : doubtAt(cal, ev.x, ev.y) });
+      const call = lineCall(ev, { serve, doubt: Number.isFinite(ev.doubt) ? ev.doubt : doubtAt(cal, ev.x, ev.y) });
       events.push({ t: ev.t, bounce: ev.tb, x: ev.x, y: ev.y, half: ev.half, out: ev.out, margin: ev.margin, line: ev.line, called: call ? (call.said ? (serve ? 'fault' : 'out') : 'too close') : 'in', ...(serve ? { serve: ev.serve } : null) });
     } else {
       events.push({ t: ev.t, bounce: ev.tb, x: ev.x, y: ev.y, half: ev.half, notCalled: ev.why });

@@ -45,6 +45,7 @@ import { pictureSize, project, sim } from '../modules/line-umpire-camera';
 import { DEFAULT_FORMAT } from './core/score';
 import { give, resultOf, startMatch } from './core/match';
 import { judgedCalls } from './core/review';
+import { MOST_DOUBT, SPEED_DOUBT } from './core/calls';
 import { linkFor, liveCall, liveState } from './core/live';
 import { BALL_NET } from './tuning';
 
@@ -101,6 +102,16 @@ const LINES = ['baseline', 'sideline'];
 
 // how little the made-up camera can tell at a spot: about 1.5 cm near the phone, about 5 cm at the far baseline
 const doubtHere = (y) => 0.015 + 0.035 * ((y + COURT.halfL) / (2 * COURT.halfL));
+
+/* and how much more for a ball crossing the line at `across` metres a second, as calling grows it (calls.js doubtFor,
+   at 120 frames a second): a pixel covers about 1 cm of court by the phone's baseline and 23 cm by the far one */
+const pixelHere = (y) => { const f = (y + COURT.halfL) / (2 * COURT.halfL); return (0.9 + 7.2 * f + 15.2 * f * f) / 100; };
+const speedHere = (y, across) => Math.min(MOST_DOUBT - doubtHere(y), SPEED_DOUBT * (across / 120) * (pixelHere(y) / 0.1));
+// how fast a way in (madeWay's, serveWay's) crossed the line it was judged against: its speed onto the line's normal
+const acrossOf = (path, x, y, line) => {
+  const [s, px, py] = path[path.length - 1];
+  return Math.abs(/sideline|centre/.test(line) ? (x - px) / -s : (y - py) / -s);
+};
 
 /* A ball's way in, as calling keeps it (src/core/path.js): hit from behind the other baseline, at about 20 m/s across
    the court, the point under it 0.15, 0.1 and 0.05 seconds before the bounce. */
@@ -186,7 +197,9 @@ function madeSession(index, quiet) {
     if (kinds[i] === 'in' && i % 6 === 2) y = far * (L - r() * 0.12);
     if (kinds[i] !== 'in') {
       const long = r() < 0.55;
-      const by = kinds[i] === 'close' ? doubt(far * L) * (0.3 + 0.5 * r()) : 0.055 + r() * r() * (long ? 1.7 : 1.1);
+      let by = kinds[i] === 'close' ? doubt(far * L) * (0.3 + 0.5 * r()) : 0.055 + r() * r() * (long ? 1.7 : 1.1);
+      // an out stays out, beyond the doubt a ball crossing the line there that fast is given
+      if (kinds[i] === 'out') by = Math.max(by, doubt(long ? far * L : y) + speedHere(long ? far * L : y, long ? 25 : 10) + 0.015);
       if (long) y = far * (L + FOOT + by); else x = (r() < 0.5 ? -1 : 1) * (hw + FOOT + by);
     }
     // call 12 of today's session: out by 4.2 cm at the phone's baseline
@@ -205,16 +218,21 @@ function madeSession(index, quiet) {
       const [end, court, sx, sy] = sv;
       const box = serveRect(end, court);
       const k = judge(box, sx, sy);
+      const path = serveWay(sx, sy, end, court);
+      const fast = speedHere(sy, acrossOf(path, sx, sy, k.line));
       events.push({
         t: r3(t - 3.1), bounce: r3(t - 3.14), x: r3(sx), y: r3(sy), half: sy > 0 ? 'far' : 'near', out: k.out, margin: r3(k.margin), line: k.line,
-        called: k.out ? (-k.margin <= doubt(sy) ? 'too close' : 'fault') : 'in', doubt: r3(doubt(sy)), path: serveWay(sx, sy, end, court),
+        called: k.out ? (-k.margin <= doubt(sy) + fast ? 'too close' : 'fault') : 'in', doubt: r3(doubt(sy) + fast), ...(r3(fast) > 0 ? { doubtSpeed: r3(fast) } : null), path,
         serve: court || 'either', ...(court ? { from: 'match' } : null),
       });
     } else if (i % 5 === 0) events.push({ t: r3(t - 3.1), bounce: r3(t - 3.14), x: r3(r() * 3 - 1.5), y: r3(far * 5.2), half, notCalled: 'serve' });
+    // an older file kept neither the way in nor the doubt; since 30 November 2026 the doubt grows with the speed
+    const path = old ? null : madeWay(x, y, r);
+    const fast = path ? speedHere(y, acrossOf(path, x, y, j.line)) : 0;
     events.push({
       t: r3(t), bounce: r3(t - 0.04), x: r3(x), y: r3(y), half, out: j.out, margin: r3(j.margin), line: j.line,
-      called: j.out ? (-j.margin <= doubt(y) ? 'too close' : 'out') : 'in',
-      ...(old ? null : { doubt: r3(doubt(y)), path: madeWay(x, y, r) }),
+      called: j.out ? (-j.margin <= doubt(y) + fast ? 'too close' : 'out') : 'in',
+      ...(old ? null : { doubt: r3(doubt(y) + fast), ...(r3(fast) > 0 ? { doubtSpeed: r3(fast) } : null), path }),
     });
   }
   if (!total) events.push({ t: r3(t), bounce: r3(t - 0.04), x: 0.4, y: 5.1, half: 'far', notCalled: 'serve' });
@@ -251,8 +269,10 @@ function madeCalls(count, hold, lines) {
       const x = 2.1;
       const y = -(COURT.svc + FOOT + 0.042);
       const k = judge(serveRect('far', 'deuce'), x, y);
-      const doubt = Math.min(doubtHere(y), -k.margin - 0.004);
-      callEvents.push({ t: 100 + n * 7, bounce: 100 + n * 7 - 0.04, x: r3(x), y: r3(y), half: 'near', out: true, margin: r3(k.margin), line: k.line, called: 'fault', doubt: r3(doubt), path: serveWay(x, y, 'far', 'deuce'), serve: 'deuce', from: 'match' });
+      const path = serveWay(x, y, 'far', 'deuce');
+      const doubt = Math.min(doubtHere(y) + speedHere(y, acrossOf(path, x, y, k.line)), -k.margin - 0.004);
+      const fast = r3(doubt - doubtHere(y)) > 0 ? { doubtSpeed: r3(doubt - doubtHere(y)) } : null;
+      callEvents.push({ t: 100 + n * 7, bounce: 100 + n * 7 - 0.04, x: r3(x), y: r3(y), half: 'near', out: true, margin: r3(k.margin), line: k.line, called: 'fault', doubt: r3(doubt), ...fast, path, serve: 'deuce', from: 'match' });
       calls.unshift({ type: 'call', n, x, y, out: true, close: false, margin: k.margin, line: k.line, half: 'near', serve: 'deuce', at: Date.now() + 1e9 });
       continue;
     }
@@ -267,9 +287,13 @@ function madeCalls(count, hold, lines) {
     if (line === 'baseline') { x = (r() * 2 - 1) * (hw - 0.6); y = sy * (L + s); } else { x = (i % 4 < 2 ? 1 : -1) * (hw + s); y = sy * (4 + r() * 6); }
     const half = far ? 'far' : 'near';
     const j = judge(rallyRect(far ? 'near' : 'far', lines), x, y);
-    const doubt = kind === 'close' ? Math.max(doubtHere(y), by + 0.004) : Math.min(doubtHere(y), j.out ? -j.margin - 0.004 : 1);
+    const path = madeWay(x, y, r);
+    // the doubt grown by the ball's speed across the line, then held either side of the ball's call, as it is drawn
+    const grown = doubtHere(y) + speedHere(y, acrossOf(path, x, y, j.line));
+    const doubt = kind === 'close' ? Math.max(grown, by + 0.004) : Math.min(grown, j.out ? -j.margin - 0.004 : 1);
     const called = !j.out ? 'in' : -j.margin <= doubt ? 'too close' : 'out';
-    callEvents.push({ t: 100 + n * 7, bounce: 100 + n * 7 - 0.04, x: r3(x), y: r3(y), half, out: j.out, margin: r3(j.margin), line: j.line, called, doubt: r3(doubt), path: madeWay(x, y, r) });
+    const fast = r3(doubt - doubtHere(y)) > 0 ? { doubtSpeed: r3(doubt - doubtHere(y)) } : null;
+    callEvents.push({ t: 100 + n * 7, bounce: 100 + n * 7 - 0.04, x: r3(x), y: r3(y), half, out: j.out, margin: r3(j.margin), line: j.line, called, doubt: r3(doubt), ...fast, path });
     calls.unshift({
       type: 'call', n, x, y, out: j.out, close: called === 'too close', margin: j.margin, line: j.line, half,
       at: i === 0 && hold ? Date.now() + 1e9 : Date.now() - 60000 - i * 9000,

@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DemoPlay, DEMO_FPS, DEMO_STATUS, demoCourt } from '../src/demo/play.js';
 import { LiveUmpire } from '../src/core/umpire.js';
-import { doubtAt, lineCall } from '../src/core/calls.js';
+import { lineCall } from '../src/core/calls.js';
 
 test('the made-up court is found as the app finds a real one', () => {
   const cal = demoCourt();
@@ -30,7 +30,8 @@ test('two minutes of the made-up rally: calls are made, some out, some too close
       for (let k = 0; k < row[1]; k++) cands.push({ u: row[2 + k * 3], v: row[3 + k * 3], d: row[4 + k * 3] });
       const ev = ump.frame(row[0], cands);
       if (ev && ev.type === 'call') {
-        const call = lineCall(ev, { doubt: doubtAt(cal, ev.x, ev.y) });
+        // with the doubt the umpire judged it with, as Calling calls it
+        const call = lineCall(ev, { doubt: ev.doubt });
         if (!call) said.in++; else if (call.said) said.out++; else said.close++;
       }
     }

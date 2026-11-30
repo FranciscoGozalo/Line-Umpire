@@ -43,10 +43,12 @@ The three levels (`lineCall`):
 | Firm | 10 to 35 cm | Calm and certain, at speaking volume: the ordinary call | Out 5, Fault 3 |
 | Clear | over 35 cm | Matter-of-fact and unhurried | Out 4, Fault 4 |
 
-**If in doubt, it's in** (`doubtAt`): a ball measured out by less than the camera can tell at that spot isn't called.
-That is about 1.5 cm near the phone and about 5 cm at the far baseline on a well-found court, and three times as much
-when only your marks were used. In the simulator this halves the wrong "Out" calls (28 to 13 in 867 bounces) and lets
-about two close outs go for each one it saves. The screen still lists every close ball with what was measured.
+**If in doubt, it's in** (`doubtFor`): a ball measured out by less than the camera can tell isn't called. What it can
+tell is the spot's doubt (`doubtAt`: about 1.5 cm near the phone and about 5 cm at the far baseline on a well-found
+court, and three times as much when only your marks were used), grown since 30 November 2026 by how fast the ball
+comes across the line (**The doubt grows with the ball's speed**, below). The spot's doubt alone halved the wrong
+"Out" calls in the simulator (28 to 13 in 867 bounces) and let about two close outs go for each one it saved. The
+screen still lists every close ball with what was measured.
 
 **Takes** (`Takes`): each call and level has its own shuffled round of takes. Every take is heard once before any
 comes back, and a new round never starts with the take just heard.
@@ -220,8 +222,8 @@ caught, a ball sent over to the server, a short pause after a fault).
 line, the centre service line (in both boxes, so a ball on it is good either side), the singles sideline, in doubles
 too (called the "singles sideline" there), and the net. Out of it: "Fault", at the strength its margin gives
 (`lineCall(ev, { serve: true })`, the calm "Fault" takes, `sayLine(level, { call: 'fault' })`). In: nothing. Measured
-out by less than the camera can tell there: nothing, listed as too close to call, with the same doubt as a rally ball
-(`doubtAt`), and the serve is good: play is on.
+out by less than the camera can tell there: nothing, listed as too close to call, with the doubt a rally ball gets
+(`doubtFor`: the spot's, grown by the serve's speed across the line), and the serve is good: play is on.
 
 **Which box.**
 
@@ -272,7 +274,8 @@ call also carries `serve` and `box` (`src/core/watch.js`), from which **the next
 the call against its box's line (`targets/watch`: `CallInfo.name`, `ReplayView` `boxEdge`). A tap on the wrist for a
 fault, as for an "Out", on both.
 
-**On the simulator** (400 points a run, front camera at 120 frames a second, 2.6 m up, 5 m back):
+**On the simulator** (400 points a run, front camera at 120 frames a second, 2.6 m up, 5 m back), as built that
+morning, with the spot's doubt alone:
 
 | | Serves judged | Box wrong | Faults out by 10 cm or more missed | Good serves called Fault |
 | --- | --- | --- | --- | --- |
@@ -285,7 +288,8 @@ Rally calls are as they were (within 0.6%). A good serve called "Fault" is one p
 centimetres more than the doubt: a serve comes in at 25 to 45 m/s, and the bounce is placed least well along the
 ball's way (near the phone, half the serves within 2 cm, nine in ten within 6; at the far service line, 3 and 9 cm),
 as a rally ball's is at the far baseline. A doubt that grows with the ball's speed along its way would take most of
-these out, for rally balls too, at the cost of some close calls: for Francisco to decide.
+these out, for rally balls too, at the cost of some close calls. Francisco said yes, and it is built: **The doubt
+grows with the ball's speed**, below.
 
 **What it can't do.**
 
@@ -303,3 +307,138 @@ these out, for rally balls too, at the cost of some close calls: for Francisco t
   within 1.2 m past the box, that is a "Fault" that wasn't one. On the simulator 2 serves' bounces in 478 were missed.
 - Without a match and the box not told, a serve over the centre line is not called.
 
+
+## The doubt grows with the ball's speed (30 November 2026)
+
+**Serves**, above, found good serves called "Fault" now and then, and proposed a doubt that grows with the ball's speed
+along its way, for rally balls too, at the cost of some close calls. Asked "yes or no", Francisco said "yes" (30
+November 2026). Built in `src/core/calls.js` (`doubtFor`) and `src/core/umpire.js` (`doubtOf`), for rally balls and
+serves alike.
+
+**How a bounce is placed.** Measured on the simulator, front camera at 120 frames a second, 2.6 m up and 5 m back (a
+thousand points in singles and doubles), how far each bounce was placed from where the ball really landed. Half were
+within the first figure, nine in ten within the second:
+
+| Where | The ball's speed (median) | Across its way | Along its way | Across the line it was judged against (nine in ten, 99 in 100) |
+| --- | --- | --- | --- | --- |
+| Near baseline | 23 m/s | 0.3, 0.6 cm | 0.7, 1.8 cm | 1.8, 7.7 cm |
+| Far baseline | 23 m/s | 0.8, 2.2 cm | 5.4, 14 cm | 14, 23 cm |
+| Near sideline | 21 m/s | 0.5, 1.5 cm | 1.0, 2.9 cm | 1.0, 2.1 cm |
+| Far sideline | 21 m/s | 0.7, 1.7 cm | 4.3, 11 cm | 2.5, 5.4 cm |
+| Near service line (serves) | 39 m/s | 0.4, 1.4 cm | 1.5, 5.6 cm | 5.7, 8.8 cm |
+| Far service line (serves) | 38 m/s | 0.3, 0.9 cm | 3.9, 16 cm | 16, 20 cm |
+
+Across the ball's way a bounce is placed within a centimetre or two anywhere on the court; along it, up to ten times
+worse. So what matters for a line is how much of the ball's way crosses it: a ball coming straight at a baseline or a
+service line is placed least well across that line, one running along a sideline hardly worse than across its way.
+How far along its way: near the phone it goes with how far the ball travels in a frame (the error follows the error
+in when the bounce happened, times the ball's speed); further away it grows with how much court a pixel covers there
+(about 1 cm by the phone's baseline and 23 cm by the far one), which is what the spot's doubt was made from.
+
+**The rule** (`doubtFor`, beside `doubtAt`):
+
+    doubt = the spot's doubt + SPEED_DOUBT × (v·n ÷ frames a second) × (pixel ÷ 10 cm), at most 30 cm
+
+- the spot's doubt is the one used until now (`doubtAt`: about 1.5 cm near the phone, 5 cm at the far baseline);
+- v·n is the ball's speed across the line: its velocity coming into the bounce (`path.js` `flightInto`, the way in
+  over the last quarter second, as Calling keeps it) onto the way out across the line it was judged against (the line,
+  or the corner, nearest the ball: `closeup.js` `edgeNearest`). Divided by the frames a second, it is how far the ball
+  goes across the line in one frame;
+- pixel is how much court a pixel covers there, along the court (`guide.js` `pixelAt`);
+- SPEED_DOUBT is the share of that frame's travel allowed where a pixel covers 10 cm: **0.25**, chosen below;
+- at most 30 cm (`MOST_DOUBT`), so a way in fitted badly can't grow it without end.
+
+Where the speed isn't known (no way in could be fitted, or a file from before), the doubt is the spot's alone, as it
+was. A serve's speed is taken from the same quarter second as a rally ball's: the longer stretch fitted to tell its
+box (0.4 seconds) takes in the hit for about one serve in twelve landing near the service line, and then can't be
+fitted.
+
+What it comes to on the simulator's court, front camera at 120 frames a second (half the balls had a doubt up to the
+first figure, nine in ten up to the second):
+
+| Where | Before: the spot's doubt | Now |
+| --- | --- | --- |
+| Near baseline | 1.5 cm | 1.8, 1.9 cm |
+| Far baseline | 4.1 cm | 14, 20 cm |
+| Near sideline | 1.5 cm | 1.6, 1.8 cm |
+| Far sideline | 2.4 cm | 3.3, 4.4 cm |
+| Near service line (serves) | 1.6 cm | 3.6, 4.3 cm |
+| Far service line (serves) | 2.8 cm | 13, 19 cm |
+| The boxes' sidelines and centre line (serves) | 1.7 to 2.9 cm | 1.9 to 3.4 cm |
+
+At 240 frames a second (the back camera) the speed's part is half as much; the placing there is better too, though by
+less than half.
+
+**Choosing the strength** (`node tools/doubt-sim.mjs`: 1,200 points a run, all through the real umpire. Serves in a
+match, without one in singles and doubles, and with balls sent to the server, front camera at 120 frames a second;
+rallies in singles and doubles, front camera at 120 and back camera at 240 frames a second, 2 m up and 6 m back. The
+same points at every strength.) Every judged bounce, serves and rallies together:
+
+| Strength | Good balls called out (serves: "Fault") | Outs by 10 cm or more missed | Outs by 3 to 10 cm missed | Too close to call |
+| --- | --- | --- | --- | --- |
+| 0 (the spot's doubt alone, as before) | 146 of 16,314 | 51 of 1,677 | 127 of 1,326 | 554 |
+| 0.2 | 45 of 16,333 | 78 of 1,680 | 228 of 1,329 | 888 |
+| **0.25** | **35 of 16,340** | **88 of 1,680** | **255 of 1,329** | **947** |
+| 0.3 | 30 of 16,337 | 102 of 1,679 | 276 of 1,329 | 999 |
+| 0.35 | 26 of 16,339 | 114 of 1,680 | 305 of 1,329 | 1,052 |
+| 0.4 | 25 of 16,340 | 125 of 1,679 | 326 of 1,329 | 1,097 |
+| 0.5 | 16 of 16,341 | 146 of 1,679 | 354 of 1,329 | 1,166 |
+
+Good serves called "Fault" are 29 at 0 and 4 at every strength from 0.2 (3 at 0.5); good balls called "Out" on the
+phone's half 3 at 0, 2 at 0.25 and none from 0.35. What keeps falling is the far half.
+
+Francisco's priority is that a wrong call is worse than a missed one, and none of these strengths reaches no wrong
+call at all without also missing outs of 10 cm or more. Up to 0.2 each good ball saved costs a quarter of an out of 10
+cm or more; from 0.2 to 0.25, one; from 0.25 on, between two and eleven (0.25 to 0.3: 5 saved, 14 let go, and 21 more
+of 3 to 10 cm; 0.3 to 0.35: 4 and 12; 0.35 to 0.4: 1 and 11), the good balls still called out being those placed
+furthest wrong, out in the tail where neither the spot nor the speed says how far. So **0.25**: the strongest at which
+every step still saves at least as many good balls as it lets go outs of 10 cm or more. It takes three quarters of the
+good balls called out away, and nearly every good serve called "Fault".
+
+**Before and after** (strength 0 and 0.25; 1,200 points a run). Serves, front camera at 120 frames a second:
+
+| | Good serves called "Fault" | Faults by 10 cm or more missed | Faults by 3 to 10 cm missed | Too close to call |
+| --- | --- | --- | --- | --- |
+| In a match | 9 of 1,176 → 2 | 0 of 133 → 2 | 1 of 86 → 11 | 36 → 69 |
+| No match, singles | 7 of 1,135 → 1 | 18 of 127 → 20 | 18 of 76 → 26 | 23 → 51 |
+| No match, doubles | 10 of 1,091 → 1 | 1 of 103 → 2 | 2 of 91 → 18 | 45 → 84 |
+| No match, balls sent to the server | 3 of 1,125 → 0 | 19 of 125 → 20 | 29 of 96 → 46 | 27 → 51 |
+
+(Without a match most faults of 10 cm or more missed are over the centre line with the box not told, as before.)
+
+Rallies:
+
+| | Good balls called "Out" | Outs by 10 cm or more missed | Outs by 3 to 10 cm missed | Too close to call |
+| --- | --- | --- | --- | --- |
+| Front camera, singles, near half | 1 of 1,474 → 1 | 0 of 151 → 0 | 0 of 134 → 1 | 31 → 35 |
+| Front camera, singles, far half | 31 of 1,483 → 7 | 2 of 152 → 10 | 12 of 123 → 32 | 73 → 146 |
+| Front camera, doubles, near half | 0 of 1,408 → 0 | 0 of 94 → 0 | 0 of 79 → 0 | 26 → 27 |
+| Front camera, doubles, far half | 30 of 1,470 → 5 | 3 of 173 → 17 | 25 of 137 → 48 | 68 → 152 |
+| Back camera, singles, near half | 0 of 1,463 → 0 | 0 of 163 → 0 | 0 of 138 → 0 | 41 → 43 |
+| Back camera, singles, far half | 26 of 1,478 → 6 | 5 of 171 → 9 | 22 of 139 → 46 | 75 → 136 |
+| Back camera, doubles, near half | 2 of 1,482 → 1 | 0 of 129 → 0 | 2 of 107 → 3 | 28 → 33 |
+| Back camera, doubles, far half | 27 of 1,529 → 11 | 3 of 156 → 8 | 16 of 120 → 24 | 81 → 120 |
+
+**What it costs, plainly.** On the phone's half, almost nothing: a couple more balls out by under 10 cm go uncalled.
+Good serves called "Fault" fall from one in 156 to one in 1,100 (29 to 4 in 4,527), and good balls called "Out" on
+the far half from one in 52 to one in 206 (114 to 29 in 5,971). In exchange, on the far half outs of 10 cm or more
+missed go from one in 50 to one in 15 (13 to 44 in 654), and outs of 3 to 10 cm missed from one in seven to two in
+seven (75 to 150 in 522); in a match, two faults in 133 of 10 cm or more long of the far service line go uncalled,
+where none did, and ten more of 3 to 10 cm. Balls listed as too close to call go from 554 to 947. Every one is
+listed with what was measured, and a tap gives the point. The far end is where one camera on the back fence sees
+least: it can't tell a fast ball at the far baseline closer than about 10 to 15 cm without calling good balls out.
+
+**Kept and shown.** Each judged call keeps the doubt it was judged with (`doubt`), and now its part from the ball's
+speed (`doubtSpeed`, metres; absent where the speed wasn't known), in the session's file, the live link and Sessions.
+The close-up's ring is the doubt kept, so it still reaches the line exactly when the ball was too close to call; its
+words say so where the speed counted: "Out by less than this camera can tell here at that speed (15 cm), so it was
+played as in." and "At that speed, this camera can be off by 1.9 cm here: the faint ring." Older files read as
+before, with the spot's doubt and the words they had ("This camera is typically within 3.8 cm here: the faint
+ring."). The levels of "Out" (clear, firm, tight) are by how far out the ball was, as before: only a ball the doubt
+lets through is called, so a "tight" call is rarer at the far end. The Apple Watch is sent the doubt as before.
+
+**What it doesn't do.** The few good balls still called out were placed 4 to 32 cm wrong, further than this camera
+usually is there (and one or two by metres, where the track took something else for the ball): a doubt for how well a
+bounce is usually placed doesn't cover them. A ball whose way in can't be fitted gets the spot's doubt alone. The
+speed's part was measured at 120 and 240 frames a second; at 60 it would be twice 120's, about 25 cm at the far
+baseline.

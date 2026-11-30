@@ -9,7 +9,7 @@ import {
 } from '../src/core/match.js';
 import { DEFAULT_FORMAT, announce, newMatch, point, scoreLine } from '../src/core/score.js';
 import { calibrateFromCorners, cornerPoints, intrinsics } from '../src/core/geometry.js';
-import { doubtAt, lineCall } from '../src/core/calls.js';
+import { lineCall } from '../src/core/calls.js';
 import { LiveUmpire } from '../src/core/umpire.js';
 
 const SIM = createRequire(import.meta.url)('./helpers/sim.cjs');
@@ -123,7 +123,7 @@ test('points from Out calls, through the real umpire: each out rally ball is a p
       const cands = SIM.detectFrame(cam, SIM.ballAt(pt, t), SIM.ballAt(pt, t - 1 / mount.fps), rand, 0.01).map((c) => ({ u: c.u, v: c.v, d: c.D }));
       const ev = ump.frame(t, cands);
       if (!ev || ev.type !== 'call') continue;
-      const call = lineCall(ev, { doubt: doubtAt(cal, ev.x, ev.y) });
+      const call = lineCall(ev, { doubt: ev.doubt });
       if (!(call && call.said)) continue;
       // as Calling does it
       const before = stateOf(m);

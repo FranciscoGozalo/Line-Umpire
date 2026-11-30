@@ -3,8 +3,9 @@
    large enough to read from across the court. If the phone is knocked, or turned, calls pause until you say the
    court still lines up.
 
-   If in doubt, it's in: a ball measured out by less than the camera can tell at that spot is not called (it is
-   listed as too close to call). When calling stops, what it decided is kept beside the test clips.
+   If in doubt, it's in: a ball measured out by less than the camera can tell at that spot, for a ball crossing the
+   line that fast, is not called (it is listed as too close to call). When calling stops, what it decided is kept
+   beside the test clips.
 
    Any call listed (in the panel beside the picture) or shown (the last one, in the bar under it) can be touched to
    look at it from above (CallView.js). That view is laid over this screen: calling carries on under it, and a new
@@ -291,7 +292,7 @@ export default function Calling({ go, cam, cal, setCal, status, settings, setDet
         const r3 = (v) => Math.round(v * 1000) / 1000;
         const note = { t: r3(ev.t), bounce: r3(ev.tb), x: r3(ev.x), y: r3(ev.y), half: ev.half };
         if (ev.type === 'call') {
-          // a serve's bounce, judged against its service box by the umpire, with the doubt it used
+          // judged by the umpire, a serve against its service box, with the doubt it used (grown by the ball's speed)
           const serve = !!ev.serve;
           const doubt = Number.isFinite(ev.doubt) ? ev.doubt : doubtAt(cal, ev.x, ev.y);
           const call = lineCall(ev, { serve, doubt });
@@ -325,8 +326,12 @@ export default function Calling({ go, cam, cal, setCal, status, settings, setDet
                           'either' where it couldn't be told (then only the lines both boxes share were judged: never
                           the centre line); from, how the box was known: 'match' or 'way in' (src/core/umpire.js);
                           second, true for a second serve in a match
-               doubt      metres: how far out a ball at that spot had to be measured to be called (calls.js doubtAt);
-                          out by no more than this is 'too close'
+               doubt      metres: how far out the ball had to be measured to be called (calls.js doubtFor): the
+                          spot's doubt, grown by the ball's speed across the line; out by no more than this is
+                          'too close'
+               doubtSpeed metres: the part of the doubt that came from the ball's speed (new with the doubt that grows
+                          with speed, 30 November 2026); absent where the speed wasn't known (the doubt is then the
+                          spot's alone) or added less than half a millimetre
                path       the ball's way in over the court, or absent where it couldn't be told: [[s, x, y], ...],
                           oldest first, s seconds before the bounce (negative; −0.15, −0.1 and −0.05 where seen that
                           far back), x and y metres as above, the point on the court under the ball then. Fitted to the
@@ -342,7 +347,8 @@ export default function Calling({ go, cam, cal, setCal, status, settings, setDet
              doubt out again from the session's court where it can, and draws no way in; their serves were never
              judged, and are kept with notCalled). */
           const path = wayIn(cal, ump.current.pts, ev);
-          const event = { ...note, ...scored, out: ev.out, margin: r3(ev.margin), line: ev.line, called: close ? 'too close' : ev.out ? (said ? (serve ? 'fault' : 'out') : (serve ? 'fault, muted' : 'out, muted')) : 'in', doubt: r3(doubt), ...(path ? { path } : null), ...(serve ? { serve: ev.serve, ...(ev.from ? { from: ev.from } : null), ...(second ? { second } : null) } : null), ...(ev.net ? { net: ev.net } : null) };
+          const fast = Number.isFinite(ev.doubtSpeed) && r3(ev.doubtSpeed) > 0 ? { doubtSpeed: r3(ev.doubtSpeed) } : null;
+          const event = { ...note, ...scored, out: ev.out, margin: r3(ev.margin), line: ev.line, called: close ? 'too close' : ev.out ? (said ? (serve ? 'fault' : 'out') : (serve ? 'fault, muted' : 'out, muted')) : 'in', doubt: r3(doubt), ...fast, ...(path ? { path } : null), ...(serve ? { serve: ev.serve, ...(ev.from ? { from: ev.from } : null), ...(second ? { second } : null) } : null), ...(ev.net ? { net: ev.net } : null) };
           notes.current.events.push(event);
           if (ev.out && !close) outsSeen.current++;
           if (serve && ev.out && !close) faultsSeen.current++;

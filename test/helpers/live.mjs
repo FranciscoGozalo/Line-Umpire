@@ -97,6 +97,8 @@ export function runLive(cfg, nPoints, seed, params) {
     servesOut: serves.filter((b) => b.out).length,
     serveCalls: serveCalls.length,
     serveRows: serveCalls,
+    // every call matched to the bounce it was about: { c (the umpire's call), b (where the ball really landed) }
+    rows: matched,
     // a box told (in a match, or from the way in) that wasn't the one served to
     wrongBox: serveCalls.filter((r) => r.c.serve !== 'either' && r.c.serve !== r.b.side).length,
     boxes: { deuce: serveCalls.filter((r) => r.c.serve === 'deuce').length, ad: serveCalls.filter((r) => r.c.serve === 'ad').length, either: serveCalls.filter((r) => r.c.serve === 'either').length },

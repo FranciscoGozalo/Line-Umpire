@@ -74,6 +74,12 @@ export function missAt(cal, x, y) {
   return (cal.refined ? cm : 3 * cm) / 100;
 }
 
+// How much court one pixel of the picture covers at this spot, along the court (metres); null where it can't be told.
+export function pixelAt(cal, x, y) {
+  const cm = cmPerPx(cal, x, y);
+  return cm == null || !Number.isFinite(cm) ? null : cm / 100;
+}
+
 // How far off a typical call should be on each half (from the simulator's results), and plain advice.
 export function expectations(cal) {
   const near = cmPerPx(cal, 0, -COURT.halfL);

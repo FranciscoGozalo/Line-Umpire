@@ -5,9 +5,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
-import { COURT, FOOT, calibrateFromCorners, cornerPoints, intrinsics, judge, serveRect } from '../src/core/geometry.js';
-import { doubtAt, lineCall } from '../src/core/calls.js';
-import { closeUp } from '../src/core/closeup.js';
+import { COURT, FOOT, calibrateFromCorners, cornerPoints, intrinsics, judge, rallyRect, serveRect } from '../src/core/geometry.js';
+import { doubtAt, doubtFor, lineCall } from '../src/core/calls.js';
+import { closeUp, edgeNearest } from '../src/core/closeup.js';
+import { flightInto } from '../src/core/path.js';
 import { afterCall, faultOn, give, serveOf, setupOf, startMatch, stateOf, takeBack } from '../src/core/match.js';
 import { announce } from '../src/core/score.js';
 import { callWords, countsWords, readCall, serveWords, totalsOf, totalsWords } from '../src/core/review.js';
@@ -252,12 +253,55 @@ test('a serve kept as Calling keeps it reads back as a fault against its box, on
   assert.equal(callForWatch(rally).serve, undefined);
 });
 
-test('the doubt a serve is judged with is the camera’s at that spot, as for a rally ball', () => {
-  const r = runLive({ ...FRONT, match: true }, 20, 3);
-  assert.ok(r.serveRows.length >= 15);
-  for (const x of r.serveRows) {
-    assert.ok(Math.abs(x.c.doubt - doubtAt(r.cal, x.c.x, x.c.y)) < 1e-12);
-    const call = lineCall(x.c, { serve: true, doubt: x.c.doubt });
-    if (call) assert.equal(call.said, -x.c.margin > x.c.doubt);
+test('serves and rally balls alike are judged with the doubt grown by their speed across the line', () => {
+  // played through the real umpire as in a match; each call's doubt worked out again from what the umpire had then
+  const mount = { lens: 'front', fps: 120, height: 2.6, back: 5, offsetX: 0.3 };
+  const rand = SIM.makeRand(43);
+  const cam = SIM.makeCamera(mount);
+  const K = intrinsics(cam.W, cam.H, cam.hfov);
+  const marks = Object.values(cornerPoints('singles')).map(([X, Y]) => { const p = SIM.project(cam, [X, Y, 0]); return { u: p.u, v: p.v }; });
+  const cal = { ...calibrateFromCorners(marks, K, 'singles'), refined: true };
+  const ump = new LiveUmpire(cal, mount.fps, { lines: 'singles' });
+  const play = new SIM.Match(47, { closeProb: 0.4, lines: 'singles' });
+  const seen = { serve: [], rally: [] };
+  let t0 = 1;
+  for (let i = 0; i < 30; i++) {
+    const pt = play.next(t0);
+    ump.serveFrom({ end: pt.server, court: pt.side });
+    for (let k = Math.ceil(pt.t0 * mount.fps); k <= Math.floor((pt.end + 0.1) * mount.fps); k++) {
+      const t = k / mount.fps;
+      const cands = SIM.detectFrame(cam, SIM.ballAt(pt, t), SIM.ballAt(pt, t - 1 / mount.fps), rand, 0.01).map((c) => ({ u: c.u, v: c.v, d: c.D }));
+      const ev = ump.frame(t, cands);
+      if (!ev || ev.type !== 'call') continue;
+      // the way in over the last quarter second, a serve's as a rally ball's, and the line it was judged against
+      const f = flightInto(cal, ump.pts, ev);
+      const rect = ev.serve ? serveRect(ev.half === 'far' ? 'near' : 'far', ev.serve, 'singles') : rallyRect(ev.half === 'far' ? 'near' : 'far', 'singles');
+      const want = doubtFor(cal, ev.x, ev.y, { v: f ? f.v : null, n: edgeNearest(rect, ev.x, ev.y).n, fps: mount.fps });
+      assert.ok(Math.abs(ev.doubt - want.doubt) < 1e-12, `${ev.doubt} and ${want.doubt}`);
+      assert.equal(ev.doubtSpeed, want.speed == null ? undefined : want.speed);
+      assert.ok(ev.doubt >= doubtAt(cal, ev.x, ev.y));
+      // a serve is a fault, and a rally ball out, only when out by more than that doubt
+      const call = lineCall(ev, { serve: !!ev.serve, doubt: ev.doubt });
+      if (call) assert.equal(call.said, -ev.margin > ev.doubt);
+      seen[ev.serve ? 'serve' : 'rally'].push(ev);
+    }
+    t0 = pt.end + 2.4;
+  }
+  for (const kind of ['serve', 'rally']) {
+    const calls = seen[kind];
+    assert.ok(calls.length >= 20, `${calls.length} ${kind} calls`);
+    // the speed was known for nearly every one, and grew the doubt where the ball came across the line
+    assert.ok(calls.filter((c) => c.doubtSpeed != null).length >= 0.9 * calls.length);
+    const across = calls.filter((c) => /baseline|service line/.test(c.line) && c.doubtSpeed != null);
+    const along = calls.filter((c) => /sideline|centre line/.test(c.line) && c.doubtSpeed != null);
+    const mean = (a) => a.reduce((x, c) => x + c.doubtSpeed, 0) / a.length;
+    assert.ok(across.length && along.length && mean(across) > 4 * mean(along), `${kind}: ${mean(across)} across a baseline or service line, ${mean(along)} across a sideline`);
+  }
+  // with the strength 0 the doubt is the spot's alone, as it was before 30 November 2026
+  const flat = runLive({ ...FRONT, match: true }, 12, 3, { speedDoubt: 0 });
+  assert.ok(flat.rows.length >= 30);
+  for (const { c } of flat.rows) {
+    assert.ok(Math.abs(c.doubt - doubtAt(flat.cal, c.x, c.y)) < 1e-12);
+    assert.ok(c.doubtSpeed == null || c.doubtSpeed === 0);
   }
 });

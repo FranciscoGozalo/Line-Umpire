@@ -33,6 +33,12 @@
    If in doubt, it's in: a serve measured out by less than the camera can tell is good. After a fault the next bounce
    across the net is a serve again, the second, from the same end, even after a pause of up to `again` seconds.
 
+   The doubt. Every call, a rally ball's and a serve's alike, carries the doubt it is to be judged with (`doubt`,
+   metres: calls.js doubtFor): the spot's, grown by the ball's speed across the line it was judged against, from its
+   way in over the last quarter second (path.js flightInto, as Calling keeps it), and that speed's part on its own
+   (`doubtSpeed`, absent where the way in couldn't be fitted, when the doubt is the spot's alone). Its strength is
+   `speedDoubt` (calls.js SPEED_DOUBT; 0, the spot's alone, as before 30 November 2026).
+
    The ball network as a second opinion (opts.ballNet: src/tuning.js BALL_NET, given only while Neural Ball Finder is
    switched on and the build has the network; docs/ball-net.md): a bounce the umpire would call is held until the
    network has judged the frames either side of it, and called only if the network saw the ball in both, where the
@@ -46,7 +52,8 @@
    Without opts.ballNet none of this runs, and the umpire is exactly as it was. */
 
 import { BALL_R, COURT, lstsq, toCourt, calProject, judge, rallyRect, serveRect } from './geometry.js';
-import { doubtAt } from './calls.js';
+import { doubtFor, SPEED_DOUBT } from './calls.js';
+import { edgeNearest } from './closeup.js';
 import { flightInto } from './path.js';
 
 export const UMPIRE_DEFAULTS = {
@@ -60,6 +67,7 @@ export const UMPIRE_DEFAULTS = {
   keep: 1.2, // seconds of track kept
   refractory: 0.12, // seconds after an event in which no other is looked for
   sizeTolerance: 0.35, // how far the ball's size may differ from a ball on the ground there
+  speedDoubt: SPEED_DOUBT, // how much the doubt grows with the ball's speed across the line (calls.js doubtFor)
   serve: {
     hand: 2.5, // metres inside a baseline, or anywhere behind it, where a ball bounced by hand is the server's
     handSpeed: 2.5, // metres a second across the court, at most, for a ball bounced straight down by hand
@@ -382,9 +390,19 @@ export class LiveUmpire {
     pt.crossings = 0;
     if (!pt.serveDone) return this.serve(ev, best, dMeas || dExp);
     const hitter = half === 'far' ? 'near' : 'far';
-    const j = judge(rallyRect(hitter, this.lines), g[0], g[1]);
-    const call = { type: 'call', ...ev, margin: j.margin, out: j.out, line: j.line };
+    const rect = rallyRect(hitter, this.lines);
+    const j = judge(rect, g[0], g[1]);
+    const call = { type: 'call', ...ev, margin: j.margin, out: j.out, line: j.line, ...this.doubtOf(ev, rect, flightInto(this.cal, this.pts, ev)) };
     return this.netCalling() ? this.hold(call, best, dMeas || dExp) : call;
+  }
+
+  /* The doubt a call is judged with (calls.js doubtFor): the spot's, grown by the ball's speed across the line of
+     `rect` it is nearest (f: its flight in, path.js flightInto, or null). { doubt, doubtSpeed } (metres), doubtSpeed
+     only where the speed was known. */
+  doubtOf(ev, rect, f) {
+    const { n } = edgeNearest(rect, ev.x, ev.y);
+    const d = doubtFor(this.cal, ev.x, ev.y, { v: f ? f.v : null, n, fps: this.fps, strength: this.p.speedDoubt });
+    return { doubt: d.doubt, ...(d.speed != null ? { doubtSpeed: d.speed } : null) };
   }
 
   // ---------- the serve ----------
@@ -412,7 +430,7 @@ export class LiveUmpire {
 
   /* The first bounce across the net before the serve has been made: the serve's, judged against its box, or why it
      isn't. Returns the event; for a serve judged, a call with `serve` (the box's court, or 'either' where it couldn't
-     be told), `from` ('match' or 'way in': how the box was known, absent for 'either') and `doubt`. */
+     be told), `from` ('match' or 'way in': how the box was known, absent for 'either'), `doubt` and `doubtSpeed`. */
   serve(ev, best, size) {
     const pt = this.point;
     const sv = this.p.serve;
@@ -446,17 +464,20 @@ export class LiveUmpire {
       court = this.courtFrom(f.v, ev, end);
       if (court) from = 'way in';
     }
-    const j = judge(serveRect(end, court, this.lines), ev.x, ev.y);
-    const doubt = doubtAt(this.cal, ev.x, ev.y);
+    const rect = serveRect(end, court, this.lines);
+    const j = judge(rect, ev.x, ev.y);
+    // the doubt grows with the serve's speed across the line, as a rally ball's does, from its way in over the last
+    // quarter second (path.js SPAN), which can be fitted where the longer span, for the box, takes in the hit
+    const doubt = this.doubtOf(ev, rect, flightInto(this.cal, this.pts, ev));
     // a fault: the next bounce across the net is the second serve, from the same end. Too close to call, it is good,
     // and play is on
-    const fault = j.out && -j.margin > doubt;
+    const fault = j.out && -j.margin > doubt.doubt;
     pt.serveDone = !fault;
     pt.faults = fault ? pt.faults + 1 : 0;
     // after a second fault the next point may be served from the other end (a new game): nothing is carried
     pt.server = fault && pt.faults >= 2 ? null : end;
     this.lastFault = fault && pt.faults === 1 ? { t: ev.t, end } : null;
-    const call = { type: 'call', ...ev, serve: court || 'either', ...(from ? { from } : null), margin: j.margin, out: j.out, line: j.line, doubt };
+    const call = { type: 'call', ...ev, serve: court || 'either', ...(from ? { from } : null), margin: j.margin, out: j.out, line: j.line, ...doubt };
     return this.netCalling() ? this.hold(call, best, size) : call;
   }
 

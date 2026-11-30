@@ -3,8 +3,9 @@
    on underneath (calling never stops for it) and is just as it was when this is closed.
 
    - The close-up from above, edge to edge: the line the call was about at its true width (5 cm), the ball's mark
-     where it landed, the gap between them measured, and a faint ring for how far this camera can be off there
-     (src/core/closeup.js says how each is placed). This camera is not Hawk-Eye, and the ring says so.
+     where it landed, the gap between them measured, and a faint ring for how far this camera can be off there, for a
+     ball crossing the line that fast (src/core/closeup.js says how each is placed). This camera is not Hawk-Eye, and
+     the ring says so.
    - The verdict, large, and the call in Calling's own words ("Out by 4.2 cm · baseline"; a serve's, "Fault by 4.2 cm ·
      service line", with which serve and which box under it).
    - The court from above: this ball ringed, its way in (solid) and on (dashed), the session's other balls faint; for
@@ -27,7 +28,7 @@ import Svg, { Line, Path, Rect } from 'react-native-svg';
 import { COURT, STRIPS } from '../core/geometry';
 import { closeUp, closeUpArea, outline, scaleBar } from '../core/closeup';
 import { headingOf } from '../core/path';
-import { PLAN_SHAPE, callSpoken, callWords, distance, planFor, serveWords, stepFrom } from '../core/review';
+import { PLAN_SHAPE, callSpoken, callWords, distance, doubtWords, planFor, serveWords, stepFrom } from '../core/review';
 import { HALO, LINE } from '../ui/camera';
 import { Chevron, CloseIcon } from '../ui/icons';
 import { Glass } from '../ui/glass';
@@ -212,18 +213,6 @@ const barWords = (m) => (m >= 1 ? `${m} m` : `${Math.round(m * 100)} cm`);
 // The verdict's size: as large as it is drawn, smaller where its words would not fit the width on one line (heavy
 // capitals are about two thirds of their size wide).
 const verdictSize = (words, width) => Math.max(24, Math.min(46, Math.floor(width / (words.length * 0.66))));
-
-// What the doubt at this spot means for this call, in a sentence, and for a serve whose box couldn't be told, what
-// that meant; nothing where the file can't say.
-function doubtWords(call) {
-  const either = call.serve === 'either' ? 'Which box it was served to wasn’t known, so the centre line wasn’t judged.' : null;
-  if (!call.doubt) return either;
-  const d = distance(call.doubt);
-  const said = call.verdict === 'close'
-    ? `Out by less than this camera can tell here (${d}), so it was played as ${call.serve ? 'good' : 'in'}.`
-    : `This camera is typically within ${d} here: the faint ring.`;
-  return either ? `${said} ${either}` : said;
-}
 
 // A glass capsule floating over the content (ui/glass.js: Apple's Liquid Glass where the iPhone has it): Previous on
 // its left half, Next on its right.

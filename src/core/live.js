@@ -34,7 +34,8 @@
      called    'in', 'out', 'out, muted', 'fault', 'fault, muted' or 'too close'
      x, y      where it landed (metres); half 'near' or 'far'
      margin    metres from the line to the ball's mark, negative when out; line, the line it was judged against
-     doubt     metres, where calling kept it; path [[s, x, y], …] its way in, where there is one (src/core/path.js)
+     doubt     metres, where calling kept it, and doubtSpeed, its part from the ball's speed, where it has one; path
+               [[s, x, y], …] its way in, where there is one (src/core/path.js)
      serve     only for a serve: 'deuce', 'ad' or 'either'; second: true for a second serve in a match
    What only the file needs (the camera's clock, the ball network's notes, the score as the call was made) isn't sent.
 
@@ -131,6 +132,7 @@ export function liveCall(c) {
   if (finite(c.margin)) call.margin = r3(c.margin);
   if (typeof c.line === 'string' && c.line) call.line = c.line;
   if (finite(c.doubt) && c.doubt > 0) call.doubt = r3(c.doubt);
+  if (call.doubt && finite(c.doubtSpeed) && c.doubtSpeed > 0) call.doubtSpeed = r3(c.doubtSpeed);
   const path = pathOf(c.path);
   if (path) call.path = path.slice(-PATH_POINTS).map(([s, x, y]) => [r3(s), r3(x), r3(y)]);
   if (serve) {

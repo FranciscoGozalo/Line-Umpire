@@ -8,13 +8,14 @@
 
    So this file decides three things for each bounce the umpire judges:
      · whether to call it at all. "If in doubt, it's in": a ball measured out by less than the camera can tell
-       at that spot is played as good, as the rules ask of anyone calling a line;
+       at that spot, for a ball coming across the line that fast, is played as good, as the rules ask of anyone
+       calling a line;
      · which call, and how firmly (clear, firm or tight), from how far out it was;
      · which recording of it to play (its take), so the same one is never heard twice running.
    The iPhone voice says the words for now; with recorded voices (docs/calls.md) each call, level and take is a
    clip of its own, named by clipName. */
 
-import { missAt } from './guide.js';
+import { missAt, pixelAt } from './guide.js';
 
 // How firmly a call is made, by how far out the ball was (metres).
 export const LEVELS = ['clear', 'firm', 'tight'];
@@ -68,9 +69,51 @@ export const CHAIR_LINES = {
 };
 export const CHAIR_TAKES = 2;
 
-// How far out (metres) a ball must be measured before it is called, at this spot on this court.
+// How far out (metres) a ball must be measured before it is called, at this spot on this court: the spot's doubt.
 export function doubtAt(cal, x, y) {
   return Math.min(0.15, Math.max(0.015, missAt(cal, x, y)));
+}
+
+/* How the doubt grows with the ball's speed (Francisco, 30 November 2026: yes to "a doubt that grows with the
+   ball's speed along its way… for rally balls too, at the cost of some close calls"; docs/calls.md, "If in doubt,
+   it's in").
+
+   Where a bounce lands is placed least well along the ball's way: across its way, half the balls on the simulator
+   are placed within about half a centimetre anywhere on the court; along it, half within 1 cm by the phone's baseline
+   and 7 cm by the far one, and one in ten 3 and 18 cm off. The bounce falls between two frames: near the phone how
+   far off it is placed goes with how far the ball goes in a frame, and further away each pixel covers more court, so
+   the ball moves fewer pixels in a frame and the share of a frame's travel the bounce can be placed off by grows with
+   the pixel. So the doubt has two parts:
+
+     doubt = the spot's (doubtAt) + SPEED_DOUBT × (v·n ÷ fps) × (pixel ÷ 10 cm), at most MOST_DOUBT
+
+   where v·n is the ball's speed across the line (its way in, path.js flightInto, onto the line's normal: a ball
+   coming straight at a baseline crosses it at its full speed, one running along a sideline hardly at all), v·n ÷ fps
+   how far it goes across the line in one frame, and pixel how much court a pixel covers there (guide.js pixelAt:
+   about 1 cm by the phone's baseline and 23 cm by the far one, with the phone 2.6 m up and 5 m back). SPEED_DOUBT is
+   the share of a frame's travel allowed where a pixel covers 10 cm, chosen on the simulator where calling fewer good
+   balls out stops being worth the outs it lets go (docs/calls.md has the table): at 120 frames a second a ball
+   crossing the far baseline at 25 m/s gets about 12 cm more, the near baseline under 1 cm more, a sideline a
+   centimetre or so at most.
+   MOST_DOUBT keeps a way in fitted badly from growing it without end. Where the speed isn't known (no way in could be
+   fitted, or a file from before), the doubt is the spot's alone. */
+export const SPEED_DOUBT = 0.25;
+export const MOST_DOUBT = 0.3;
+
+/* The doubt for a judged bounce at x, y: { doubt, spot, speed } in metres, doubt = spot + speed (speed null where the
+   ball's speed isn't known: then doubt is the spot's alone).
+     v         the ball's velocity coming into the bounce ([vx, vy, …], metres a second, court axes), or null
+     n         the way out across the line it was judged against (a unit vector, closeup.js edgeNearest), or null
+     fps       the camera's frames a second
+     strength  SPEED_DOUBT unless another is being tried (the umpire's params.speedDoubt; 0: the spot's alone) */
+export function doubtFor(cal, x, y, { v = null, n = null, fps = null, strength = SPEED_DOUBT } = {}) {
+  const spot = doubtAt(cal, x, y);
+  const known = Array.isArray(v) && Array.isArray(n) && [v[0], v[1], n[0], n[1]].every(Number.isFinite) && fps > 0;
+  const pixel = known ? pixelAt(cal, x, y) : null;
+  if (!pixel || !(strength >= 0)) return { doubt: spot, spot, speed: null };
+  const across = Math.abs(v[0] * n[0] + v[1] * n[1]);
+  const doubt = Math.max(spot, Math.min(MOST_DOUBT, spot + strength * (across / fps) * (pixel / 0.1)));
+  return { doubt, spot, speed: doubt - spot };
 }
 
 /* The call for a judged bounce. `ev` is the umpire's call event ({out, margin, line, x, y}: margin in metres,

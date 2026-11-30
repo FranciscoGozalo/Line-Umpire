@@ -50,8 +50,16 @@ App Store: it goes to your iPhone through TestFlight.
   when the ball is in. Each call shows large enough to read from across the court,
   with the count and the last call beside Mute, View (what the phone sees), Clip and Stop. The picture dims
   to keep the phone cool. If the phone gets knocked, or turned, calls pause until you confirm the court still lines up.
-- **If in doubt, it's in.** A ball measured out by less than the camera can tell at that spot (about 1.5 cm near the
-  phone, about 5 cm at the far baseline) is not called. It is listed as too close to call, with what was measured.
+- **If in doubt, it's in.** A ball measured out by less than the camera can tell is not called. It is listed as too
+  close to call, with what was measured. What the camera can tell depends on the spot (about 1.5 cm near the phone,
+  about 5 cm at the far baseline) and, since 30 November 2026, on how fast the ball comes across the line (Francisco,
+  asked whether the doubt should grow with the ball's speed: "yes"): a bounce is placed least well along the ball's
+  way, the more so the further it is from the phone, so a ball coming straight at a baseline or a service line is
+  given more doubt than one running along a sideline. At 120 frames a second a fast ball at the far baseline is given
+  about 12 cm more, one at the phone's baseline under 1 cm more, a ball along a sideline next to nothing. On the
+  simulator good serves called "Fault" fall from 29 in 4,527 to 4, and good balls called out on the far half from 114
+  in 5,971 to 29; the cost is that more outs at the far end go uncalled (outs of 10 cm or more there, 13 in 654 to 44)
+  (`docs/calls.md`, "The doubt grows with the ball's speed").
 - **Test clips.** 5 or 30 seconds straight from the camera (chosen under Test Clips), at full frame rate, with a note
   of the court the phone found and, while calling, every spot the ball finder reported in each frame. When calling
   stops, the calls of that session are kept there too (where each bounce landed, by how much, and what was said):
@@ -91,15 +99,16 @@ App Store: it goes to your iPhone through TestFlight.
   from, which carries on underneath (calling doesn't stop, and the screen is brighter while a call is open):
   - the close-up from above, edge to edge: the line the call was about at its true width (5 cm), the ball's mark (an
     oval about 4.4 cm wide, longer along its way in), the gap measured between them, and a faint ring of how far
-    this camera can be off there. The ring reaches the line exactly when the ball was too close to call
-    (`src/core/closeup.js`);
+    this camera can be off there, for a ball crossing the line that fast. The ring reaches the line exactly when the
+    ball was too close to call (`src/core/closeup.js`);
   - the verdict large ("OUT", "IN", "TOO CLOSE TO CALL") with the call in Calling's own words ("Out by 4.2 cm ·
     baseline");
   - the court from above: this ball ringed with its way in (solid) and on (dashed), the session's other balls faint;
   - Previous and Next (a glass capsule; discs in the strip of a closed, upright Duo), a swipe across, and for
     VoiceOver the call itself is adjustable.
-  To draw it, calling now keeps two more things with each judged call: the doubt at that spot, and the ball's way in
-  over the court (`src/core/path.js`). The way in is fitted, not read off the frames: a ball even 5 cm up is put on
+  To draw it, calling now keeps two more things with each judged call: the doubt it was judged with (and, from 30
+  November 2026, the part of it that came from the ball's speed), and the ball's way in over the court
+  (`src/core/path.js`). The way in is fitted, not read off the frames: a ball even 5 cm up is put on
   the court half a metre beyond where it was at the far baseline, so the frames before a far bounce land beyond it.
   Fitted as one flight under gravity into the bounce, its direction comes out within about 1.5 degrees on the
   simulator. Nothing of the flight after the bounce can be placed by one camera, so the way on is drawn along the way
@@ -179,20 +188,21 @@ App Store: it goes to your iPhone through TestFlight.
   end, and a double fault to the receiver. With Francisco's ElevenLabs key (ElevenLabs Key, first screen; it stays on
   the iPhone) sentences with names are made once in The Tennis Broker voice and kept; without it, the iPhone voice
   says them (`docs/scoring.md`).
-- **Serve calls** (Francisco, 30 November 2026: "You need to add the serve check into the app"). A serve's first bounce
-  is judged against the service box diagonally opposite the server: the service line, the centre service line, the
-  singles sideline (in doubles too) and the net. Out of it, "Fault", at the strength its margin gives, from the calm
-  recordings; in, nothing; too close to call, nothing, and listed as too close, as a rally ball is. Which box: in a
-  match, from the score (who serves, from which court, and which end each side is at: the Match page now always asks
-  who starts at the phone's end); without one, from the ball's way in followed back to the server's baseline, and
-  where that passes within a metre of the centre mark, the two boxes as one, so only the lines they share are judged
-  and the centre line never is (a wrong box is never called). After a fault the next serve is the second; in a match
-  a second "Fault" on a point is a double fault, the point to the receiver (kept as `fault`), and the chair announces
-  the score, saying nothing after a first fault, as the ITF's procedure has it. The server bouncing the ball, a toss
-  caught and bounced again, and a ball sent over to the server between points are never taken for the serve. A serve
-  shows as "FAULT" on Calling, in Sessions and from above (with the box it was judged against lit on the court); the
-  Watch app on 0.3.0 shows it as "OUT" by the service line, and from the next build as "FAULT", drawn against its
-  box's line. How it decides, what it can't do, and how it did on the simulator: `docs/calls.md`, "Serves".
+- **Serve calls** (Francisco, 30 November 2026: "You need to add the serve check into the app"). A serve's first
+  bounce is judged against the service box diagonally opposite the server: the service line, the centre service line,
+  the singles sideline (in doubles too) and the net. Out of it, "Fault", at the strength its margin gives, from the
+  calm recordings; in, nothing; too close to call (the doubt grown by the serve's speed across the line, as a rally
+  ball's is), nothing, and listed as too close, as a rally ball is. Which box: in a match, from the score (who serves,
+  from which court, and which end each side is at: the Match page now always asks who starts at the phone's end);
+  without one, from the ball's way in followed back to the server's baseline, and where that passes within a metre of
+  the centre mark, the two boxes as one, so only the lines they share are judged and the centre line never is (a wrong
+  box is never called). After a fault the next serve is the second; in a match a second "Fault" on a point is a double
+  fault, the point to the receiver (kept as `fault`), and the chair announces the score, saying nothing after a first
+  fault, as the ITF's procedure has it. The server bouncing the ball, a toss caught and bounced again, and a ball sent
+  over to the server between points are never taken for the serve. A serve shows as "FAULT" on Calling, in Sessions
+  and from above (with the box it was judged against lit on the court); the Watch app on 0.3.0 shows it as "OUT" by
+  the service line, and from the next build as "FAULT", drawn against its box's line. How it decides, what it can't
+  do, and how it did on the simulator: `docs/calls.md`, "Serves".
 
 What version 1 does not have yet: the Apple Watch (start and stop are on the phone) and a ball finder
 trained on your court. The ball finder is simple for now: a yellow spot that has just moved. Expect it to miss far
@@ -379,11 +389,12 @@ The same logic as the line-calling mock, tested here on simulated play (`npm tes
 3. **The bounce.** One smooth curve is fitted to the flight just before a moment and one just after; where two fit much
    better than one, and the ball turns upward, it bounced. Near the phone it also checks the ball's size against how
    big a ball on the ground there would look, so a racket hit a metre up is not taken for a bounce.
-4. **The call.** The bounce is placed on the court. The ball is in if its mark touches the line. A bounce is only
-   called if the ball crossed the net since the last one (so a second bounce, or a player bouncing the ball before
-   serving, is never called). The first bounce across the net after a pause (or after the server bounced the ball, or
-   after a fault) is the serve's, judged against its service box; the rest are judged against the half they landed
-   in (`src/core/umpire.js`, `docs/calls.md`).
+4. **The call.** The bounce is placed on the court. The ball is in if its mark touches the line, and called out only
+   if it is out by more than the doubt there: the spot's, grown by the ball's speed across the line
+   (`src/core/calls.js` `doubtFor`). A bounce is only called if the ball crossed the net since the last one (so a
+   second bounce, or a player bouncing the ball before serving, is never called). The first bounce across the net
+   after a pause (or after the server bounced the ball, or after a fault) is the serve's, judged against its service
+   box; the rest are judged against the half they landed in (`src/core/umpire.js`, `docs/calls.md`).
 
 ## Folders
 

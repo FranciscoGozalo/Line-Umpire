@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { COURT, calibrateFromCorners, cornerPoints, intrinsics, judge, rallyRect, serveRect } from '../src/core/geometry.js';
 import { LiveUmpire } from '../src/core/umpire.js';
-import { doubtAt, lineCall } from '../src/core/calls.js';
+import { lineCall } from '../src/core/calls.js';
 import {
   LABEL, PLAN_SHAPE, callDetail, callSpoken, callWords, clockWords, countsWords, courtLines, dayWords, distance, fitPlan, judgedCalls, lookBack,
   nearestShown, phoneLabelTop, placeOf, planFor, sessionWords, shownAt, shownCalls, stampOf, stepFrom, totalsOf, totalsWords,
@@ -37,9 +37,9 @@ function playedSession({ seed = 5, points = 40, lines = 'singles', mutedFrom = I
       if (!ev) continue;
       const note = { t: r3(ev.t), bounce: r3(ev.tb), x: r3(ev.x), y: r3(ev.y), half: ev.half };
       if (ev.type === 'call') {
-        // a serve judged against its box, with the doubt the umpire used, as Calling keeps it
+        // judged with the doubt the umpire used (a serve against its box), as Calling keeps it
         const serve = !!ev.serve;
-        const call = lineCall(ev, { serve, doubt: serve ? ev.doubt : doubtAt(cal, ev.x, ev.y) });
+        const call = lineCall(ev, { serve, doubt: ev.doubt });
         const close = !!(call && !call.said);
         const said = !!(call && call.said) && i < mutedFrom;
         events.push({ ...note, out: ev.out, margin: r3(ev.margin), line: ev.line, called: close ? 'too close' : ev.out ? (said ? (serve ? 'fault' : 'out') : (serve ? 'fault, muted' : 'out, muted')) : 'in', ...(serve ? { serve: ev.serve } : null) });

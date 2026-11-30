@@ -9,7 +9,8 @@ import { LiveUmpire } from '../src/core/umpire.js';
 import { doubtAt, lineCall } from '../src/core/calls.js';
 import { KEEP, headingOf, pathOf, wayIn } from '../src/core/path.js';
 import { MARK, closeUp, closeUpArea, edgeNearest, outline, scaleBar } from '../src/core/closeup.js';
-import { judgedCalls, readCall } from '../src/core/review.js';
+import { doubtWords, judgedCalls, readCall } from '../src/core/review.js';
+import { liveCall, readLiveCall } from '../src/core/live.js';
 
 const SIM = createRequire(import.meta.url)('./helpers/sim.cjs');
 const CALLING = readFileSync(new URL('../src/screens/Calling.js', import.meta.url), 'utf8');
@@ -155,6 +156,52 @@ test('the ring reaches the line exactly when the ball was too close to call', ()
     assert.equal(ringIn <= 1e-4, !said.said, `out by ${by}`);
     assert.ok(Math.abs(ringIn - (by - doubt)) < 2e-4);
   }
+});
+
+test('with the doubt grown by the ball’s speed, the ring still reaches the line exactly when it was too close to call', () => {
+  // the umpire's own calls, kept as Calling keeps them (to the millimetre) and read back
+  const r3 = (v) => Math.round(v * 1000) / 1000;
+  const outs = played({ seed: 33, points: 60 }).map(({ ev }) => ev).filter((ev) => ev.out);
+  let close = 0;
+  let said = 0;
+  for (const ev of outs) {
+    const call = lineCall(ev, { doubt: ev.doubt });
+    const kept = { x: r3(ev.x), y: r3(ev.y), half: ev.half, out: true, margin: r3(ev.margin), line: ev.line, called: call.said ? 'out' : 'too close', doubt: r3(ev.doubt), ...(r3(ev.doubtSpeed) > 0 ? { doubtSpeed: r3(ev.doubtSpeed) } : null) };
+    const c = closeUp(readCall(kept, 1));
+    assert.equal(c.doubt, kept.doubt, 'the ring is the doubt the call was judged with, speed and all');
+    const ringIn = nearest(c, outline(c, c.doubt, 720));
+    assert.ok(Math.abs(ringIn - (c.gap - c.doubt)) < 2e-4);
+    // a millimetre either side of the line between them is left to the rounding
+    if (Math.abs(-kept.margin - kept.doubt) < 0.001) continue;
+    assert.equal(ringIn <= 1e-4, !call.said, `out by ${-ev.margin}, doubt ${ev.doubt}`);
+    if (call.said) said++; else if (kept.doubtSpeed) close++;
+  }
+  assert.ok(close >= 3 && said >= 3, `${close} too close with a speed's part, ${said} called`);
+});
+
+test('a call keeps its doubt’s part from the speed; files from before read as they did', () => {
+  // Calling keeps it beside the doubt, where there is one
+  const line = CALLING.split('\n').find((l) => l.includes('called:'));
+  assert.ok(/\bdoubt: r3\(doubt\), \.\.\.fast\b/.test(line));
+  assert.ok(/const fast = Number\.isFinite\(ev\.doubtSpeed\) && r3\(ev\.doubtSpeed\) > 0 \? \{ doubtSpeed: r3\(ev\.doubtSpeed\) \} : null;/.test(CALLING));
+  const e = { x: 1.9, y: 11.99, half: 'far', out: true, margin: -0.09, line: 'baseline', called: 'too close', doubt: 0.172, doubtSpeed: 0.134 };
+  const c = readCall(e, 3);
+  assert.deepEqual([c.verdict, c.doubt, c.doubtSpeed], ['close', 0.172, 0.134]);
+  assert.equal(doubtWords(c), 'Out by less than this camera can tell here at that speed (17 cm), so it was played as in.');
+  assert.equal(doubtWords(readCall({ ...e, margin: -0.4, called: 'out' }, 3)), 'At that speed, this camera can be off by 17 cm here: the faint ring.');
+  // the second phone reads the same
+  assert.equal(readLiveCall(liveCall(c)).doubtSpeed, 0.134);
+  // a file from before the doubt grew with speed: its doubt alone, and the words it had
+  const old = readCall({ ...e, doubt: 0.038, doubtSpeed: undefined }, 3);
+  assert.deepEqual([old.doubt, old.doubtSpeed], [0.038, null]);
+  assert.equal(doubtWords(old), 'Out by less than this camera can tell here (3.8 cm), so it was played as in.');
+  assert.equal(doubtWords({ ...old, verdict: 'out' }), 'This camera is typically within 3.8 cm here: the faint ring.');
+  assert.equal(readLiveCall(liveCall(old)).doubtSpeed, null);
+  // a speed's part that makes no sense is not read
+  assert.equal(readCall({ ...e, doubtSpeed: 0.5 }, 3).doubtSpeed, null);
+  assert.equal(readCall({ ...e, doubt: undefined }, 3).doubtSpeed, null);
+  // a serve whose box wasn't known says that too
+  assert.equal(doubtWords(readCall({ ...e, y: -6.46, half: 'near', line: 'service line', called: 'fault', margin: -0.3, serve: 'either' }, 4)), 'At that speed, this camera can be off by 17 cm here: the faint ring. Which box it was served to wasn’t known, so the centre line wasn’t judged.');
 });
 
 test('the edge a call was about: its nearest line, or the corner it went past', () => {
