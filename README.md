@@ -89,6 +89,29 @@ What version 1 does not have yet: the Apple Watch (start and stop are on the pho
 trained on your court. The ball finder is simple for now: a yellow spot that has just moved. Expect it to miss far
 balls and to be fooled by yellow things until it is tuned on your clips.
 
+## Version 0.3.0: the next build (prepared on `native`, not built yet)
+
+- **Line Umpire on the Apple Watch** (`targets/watch`, SwiftUI, watchOS 10 and later). Three pages, one above the
+  other: *Calling* (Start Calling once the court is set on the iPhone, else what to do there; then the latest call
+  large, "OUT" with "4.2 cm · baseline", Mute and Stop), *the score* while a match is scored on the iPhone (a Point
+  button for each player by first name, and Undo; the iPhone keeps the score and announces it) and *the calls* of the
+  session. A call opens seen from above, as a line-call replay shows it: the line at its true width, the ball's mark
+  where it landed, the distance, and the measurement's doubt as a faint band; the Digital Crown goes to the call
+  before or after. A tap on the wrist for each "Out", while the Watch app is in front.
+- **How they talk:** the iPhone sends a small state whenever it changes and the Watch sends commands, in the formats
+  of `src/core/watch.js` (set out there, in one place), through WatchConnectivity (`modules/watch-link`). The
+  screens give their part through `src/watch.js`: `useWatchPhone` (App.js), `useWatchCalling` (Calling.js), and
+  `useWatchMatch` for the scoring to come.
+- **Liquid Glass** on iOS 26 (`src/ui/glass.js`, expo-glass-effect) for what floats over content: the controls over
+  the camera's picture, the way back, the strip's discs. Content stays opaque. Calling's bar never lies over the
+  picture at any shape (`stage.js` keeps them apart), so it stays as it is.
+- **Apple's own symbols** (SF Symbols, expo-symbols) for the app's pictures that have one, at the same size.
+- **The Keychain** for secrets such as an ElevenLabs key (`src/secure.js`, expo-secure-store): `getSecret`,
+  `setSecret`.
+- **The same JavaScript runs on 0.2.0**, which has none of this: each native piece is asked for with
+  `requireOptionalNativeModule` and loaded only where the build has it; otherwise the app looks and works exactly
+  as it does today (checked picture for picture in the browser preview, which has none of them either).
+
 ## How it decides
 
 The same logic as the line-calling mock, tested here on simulated play (`npm test`).
@@ -108,14 +131,16 @@ The same logic as the line-calling mock, tested here on simulated play (`npm tes
 
 | Folder | What is in it |
 | --- | --- |
-| `src/core` | The logic, plain JavaScript: the court and the camera (`geometry.js`), the umpire (`umpire.js`), the setup guidance (`guide.js`), what is said about a ball and how (`calls.js`), a session's calls read back for looking over them (`review.js`), and for later the score and the chair umpire's words (`score.js`) |
-| `src` | The app's shell (`App.js`: the screens, the one camera, which way up), what it remembers (`store.js`), keeping the screen on (`awake.js`) |
+| `src/core` | The logic, plain JavaScript: the court and the camera (`geometry.js`), the umpire (`umpire.js`), the setup guidance (`guide.js`), what is said about a ball and how (`calls.js`), a session's calls read back for looking over them (`review.js`), for later the score and the chair umpire's words (`score.js`), and what the iPhone and the Apple Watch say to each other (`watch.js`) |
+| `src` | The app's shell (`App.js`: the screens, the one camera, which way up), what it remembers (`store.js`), keeping the screen on (`awake.js`), the Apple Watch from the iPhone's side (`watch.js`), keeping a secret in the Keychain (`secure.js`) |
 | `src/demo` | Try It Here: the made-up rally (`play.js`), its drawn court (`DrawnCourt.js`), and the simulator behind it and behind the tests (`sim.js`: play, what a ball finder would report of it, and where each ball really landed) |
 | `docs` | Plans: calls like a real umpire, with recorded voices (`calls.md`), and keeping the score (`scoring.md`) |
 | `src/screens` | The screens: Home, Speaker, Aim, Mark, Checks, Calling, Clips, Review (looking back: the first screen of an iPhone Duo that is open), and Turn (shown over a camera step while the phone is upright, or the Duo open) |
-| `src/ui` | The look: the controls every screen is made of (`kit.js`), how a screen is laid out at any shape (`layout.js`: a page, or a camera step's words; `stage.js`: where a camera step's picture and its words go, and `strip.js`: where a page's buttons go in the strip down the side of a closed, upright iPhone Duo, both plain arithmetic with tests), what floats over the camera (`camera.js`), the pictures (`icons.js`), picture pixels to screen points (`mapping.js`) |
+| `src/ui` | The look: the controls every screen is made of (`kit.js`), how a screen is laid out at any shape (`layout.js`: a page, or a camera step's words; `stage.js`: where a camera step's picture and its words go, and `strip.js`: where a page's buttons go in the strip down the side of a closed, upright iPhone Duo, both plain arithmetic with tests), what floats over the camera (`camera.js`), glass (`glass.js`), the pictures (`icons.js`, Apple's symbols where the build has them: `symbol.ios.js`), picture pixels to screen points (`mapping.js`) |
 | `tools` | `preview.mjs`: every screen at every shape, photographed in a browser. `find-ball.mjs`: the phone's ball finder run over a test clip here, to try its settings before they are sent to the phone (`ball-finder.mjs` is the Swift's twin). `replay.mjs`: a session's calls, or a clip's note played through the umpire again, read out plainly. `call-texts.mjs`: every clip recorded voices would need (it makes nothing) |
 | `modules/line-umpire-camera` | The native side, in Swift: the camera at full frame rate, the ball finder, the line finder, test clips, the voice, the motion sensor. `index.web.js` stands in for it in the browser preview |
+| `modules/watch-link` | The iPhone's side of the Apple Watch app, in Swift: WatchConnectivity (from 0.3.0) |
+| `targets/watch` | The Apple Watch app, in SwiftUI, added to the Xcode project at each prebuild by `@bacons/apple-targets` (from 0.3.0) |
 | `test` | The tests (the simulator they play is `src/demo/sim.js`) |
 
 ## Seeing every screen without a phone
@@ -269,10 +294,43 @@ team's App Store Connect key in the session's environment (`EXPO_ASC_KEY_ID`, `E
 - **To make the next one** (each build is one of the team account's fifteen a month on Expo's free plan, shared
   with The Tennis Broker):
   1. Actions > iPhone simulator on `next-build` passes, and Actions > Ball finder.
-  2. Raise `version` in `app.json` and `VERSION` in `src/App.js`. Build from the branch, and merge it into `main`
+  2. Raise `version` in `app.json`, `VERSION` in `src/App.js` and, from 0.3.0, `CFBundleShortVersionString` in
+     `targets/watch/Info.plist` (`npm test` checks the three agree). Build from the branch, and merge it into `main`
      once Expo has accepted the build: until then `main` stays at the version on TestFlight, so updates can still
      be published to it.
   3. The key file, then `npx eas-cli build --platform ios --profile production --non-interactive --no-wait`, and
      when it has finished `npx eas-cli submit --platform ios --profile production --id <build id> --non-interactive`.
   4. From then on updates are published from 0.2.0 and reach that build only; 0.1.0 (1) keeps the last update it
      was sent.
+
+## Signing the Apple Watch app (from 0.3.0)
+
+Build 0.3.0 carries a second app inside the iPhone app, so Apple has to know it and EAS has to sign it. Nothing else
+changes: the same team, distribution certificate, project, channel and App Store Connect record. The Watch app has
+no capabilities and no entitlements (WatchConnectivity needs none), so nothing has to be turned on for it.
+
+- **Its bundle identifier:** `com.franciscogozalo.lineumpire.watchkitapp` (`targets/watch/expo-target.config.js`;
+  its Xcode target is `LineUmpireWatch`, the iPhone app's `LineUmpire`).
+- **Its App ID:** an explicit App ID for that identifier in the team's Apple Developer account, with no capabilities.
+  EAS registers it with the team's App Store Connect key as it makes the profile; if it can't, add it by hand:
+  developer.apple.com > Certificates, Identifiers & Profiles > Identifiers > + > App IDs > App, "Line Umpire Watch",
+  explicit, `com.franciscogozalo.lineumpire.watchkitapp`, nothing ticked.
+- **Its provisioning profile:** an App Store profile for that App ID, made with the same distribution certificate
+  as the iPhone app's (it expires on 26 October 2027).
+- **In order** (as The Tennis Broker's Watch app was done):
+  1. Actions > iPhone simulator on this branch passes: it builds the Watch app for the watchOS simulator, on its own
+     and inside the iPhone app, and fails if either fails.
+  2. With the key file written as for any build, once, in a terminal that can answer (a pseudo-terminal: EAS makes
+     a new target's first profile only when it may ask), with no build queued, so a problem here costs nothing:
+     `npx eas-cli credentials:configure-build -p ios -e production`. To "Generate a new Apple Provisioning
+     Profile?" for `LineUmpireWatch`: yes; to "Set up Push Notifications?": no. Its output should name both
+     `com.franciscogozalo.lineumpire` and `com.franciscogozalo.lineumpire.watchkitapp`.
+  3. The build as before (`--non-interactive` works again from then on), then the submit. TestFlight takes the
+     Watch app with the iPhone app: on the iPhone, the Watch app's Available Apps lists Line Umpire to install
+     (or it installs itself with Automatic App Install on).
+- **If the build is made on the other Expo account again** with local credentials, `credentials.json` needs an
+  entry for each target, keyed by the target's name: `"ios": { "LineUmpire": { … }, "LineUmpireWatch": {
+  "provisioningProfilePath": "…", "distributionCertificate": { … } } }`, the Watch app's profile made first as
+  above.
+- **What prebuild says:** `@bacons/apple-targets` warns that `ios.appleTeamId` is missing. EAS sets the team as it
+  signs, as for The Tennis Broker, which has none either; the simulator build doesn't sign.
