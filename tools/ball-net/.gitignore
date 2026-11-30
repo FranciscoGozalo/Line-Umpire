@@ -1,0 +1,3 @@
+# made locally by convert.py and make_testdata.py; never committed
+*.pth.tar
+__pycache__/
