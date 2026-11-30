@@ -53,3 +53,17 @@ export function saveCourt(cal, camera) {
   const { foundPoints, remembered, ...keep } = cal;
   write({ court: { cal: keep, camera, at: Date.now() } });
 }
+
+// A value kept under a name of its own, or null (src/secure.js keeps a secret here on a build without the Keychain).
+export function savedValue(name) {
+  const kept = read().kept;
+  return kept && typeof kept === 'object' && Object.prototype.hasOwnProperty.call(kept, name) ? kept[name] : null;
+}
+
+// Keeps a value under its name; null forgets it.
+export function saveValue(name, value) {
+  const kept = { ...(read().kept || {}) };
+  if (value == null) delete kept[name];
+  else kept[name] = value;
+  write({ kept });
+}
