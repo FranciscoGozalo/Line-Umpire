@@ -30,7 +30,7 @@ import { Chevron, Disclosure, ShareIcon, TrashIcon } from '../ui/icons';
 import { Card, RoundButton, Row, Rows, Segmented, SIZE, Tx, useReduceMotion } from '../ui/kit';
 import { BackButton, Page, Strip, useShape } from '../ui/layout';
 import { CourtPlan, MAP_PAD, verdictColour } from '../ui/plan';
-import { BRAND, themed, useColours, useType } from '../ui/theme';
+import { FEATURE, themed, useColours, useType } from '../ui/theme';
 import { SwipeRow } from '../ui/swipeRow';
 import CallView from './CallView';
 
@@ -126,7 +126,7 @@ function Stepper({ shown, total, call, width, onChoose, onStep }) {
   return (
     <View style={s.bar}>
       <RoundButton look="lime" label="Previous Call" disabled={!call || stepFrom(shown, call.n, -1) == null} onPress={() => onStep(-1, true)}>
-        <Chevron size={20} color={BRAND.lime} />
+        <Chevron size={20} color={FEATURE.lime} />
       </RoundButton>
       <View
         style={s.scrub}
@@ -153,7 +153,7 @@ function Stepper({ shown, total, call, width, onChoose, onStep }) {
         </View>
       </View>
       <RoundButton look="lime" label="Next Call" disabled={!call || stepFrom(shown, call.n, 1) == null} onPress={() => onStep(1, true)}>
-        <Chevron size={20} dir="right" color={BRAND.lime} />
+        <Chevron size={20} dir="right" color={FEATURE.lime} />
       </RoundButton>
     </View>
   );
@@ -619,8 +619,8 @@ const useS = themed((C) => StyleSheet.create({
   what: { color: '#FFFFFF', fontWeight: '600' },
   track: { height: THUMB },
   rail: { position: 'absolute', left: 0, right: 0, top: (THUMB - RAIL) / 2, height: RAIL, borderRadius: RAIL / 2, backgroundColor: 'rgba(255, 255, 255, 0.2)' },
-  railOn: { position: 'absolute', left: 0, top: (THUMB - RAIL) / 2, height: RAIL, borderRadius: RAIL / 2, backgroundColor: BRAND.lime },
-  thumb: { position: 'absolute', top: 0, width: THUMB, height: THUMB, borderRadius: THUMB / 2, backgroundColor: BRAND.lime, boxShadow: '0 1px 4px rgba(0, 0, 0, 0.35)' },
+  railOn: { position: 'absolute', left: 0, top: (THUMB - RAIL) / 2, height: RAIL, borderRadius: RAIL / 2, backgroundColor: FEATURE.lime },
+  thumb: { position: 'absolute', top: 0, width: THUMB, height: THUMB, borderRadius: THUMB / 2, backgroundColor: FEATURE.lime, boxShadow: '0 1px 4px rgba(0, 0, 0, 0.35)' },
   // the calls, in a card of their own
   listCard: { flex: 1, backgroundColor: C.card, borderRadius: 16 },
   // two columns of calls sit side by side in the card, their own margins the gap between them

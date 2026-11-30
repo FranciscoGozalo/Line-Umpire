@@ -9,7 +9,7 @@
 import React from 'react';
 import { Platform, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { Glass, liquidGlass } from './glass';
-import { BRAND, RADIUS, themed, useColours, useType } from './theme';
+import { BRAND, FEATURE, RADIUS, themed, useColours, useType } from './theme';
 
 export { useReduceMotion } from './theme';
 
@@ -21,7 +21,7 @@ export function Tx({ style, children, ...rest }) {
 }
 
 // The colour of a value by what it says: good (green), warn (amber), bad (red), or plain.
-export const toneColour = (C, tone) => (tone === 'good' ? C.greenInk : tone === 'warn' ? C.warn : tone === 'bad' ? C.dangerInk : C.dim);
+export const toneColour = (C, tone) => (tone === 'good' ? C.good : tone === 'warn' ? C.warn : tone === 'bad' ? C.dangerInk : C.dim);
 
 const BUTTON = {
   primary: (C) => ({ bg: C.green, ink: C.onGreen }),
@@ -187,9 +187,9 @@ export function SwitchRow({ title, detail, value, onChange }) {
         accessibilityLabel={title}
         value={value}
         onValueChange={onChange}
-        trackColor={{ false: C.dark ? C.raised : '#DCE2D6', true: BRAND.green }}
+        trackColor={{ false: C.switchOff, true: C.switchOn }}
         {...(Platform.OS === 'ios' ? null : { thumbColor: '#FFFFFF' })}
-        ios_backgroundColor={C.dark ? C.raised : '#DCE2D6'}
+        ios_backgroundColor={C.switchOff}
       />
     </View>
   );
@@ -242,7 +242,7 @@ export function Steps({ step, name, small }) {
           <React.Fragment key={n}>
             {n > 1 ? <View style={[s.stepLine, { width: small ? 8 : 12, backgroundColor: n <= step ? C.green : C.line }]} /> : null}
             <View style={[s.stepDot, { width: d, height: d, borderRadius: d / 2 }, done ? s.stepDone : at ? s.stepAt : s.stepToCome]}>
-              {done ? <StepTick size={d} /> : <Tx style={[s.stepN, { fontSize: small ? 10 : 12, color: at ? BRAND.limeInk : C.dim }]} maxFontSizeMultiplier={1}>{`${n}`}</Tx>}
+              {done ? <StepTick size={d} colour={C.onGreen} /> : <Tx style={[s.stepN, { fontSize: small ? 10 : 12, color: at ? BRAND.limeInk : C.dim }]} maxFontSizeMultiplier={1}>{`${n}`}</Tx>}
             </View>
           </React.Fragment>
         );
@@ -252,10 +252,10 @@ export function Steps({ step, name, small }) {
 }
 
 // a tick drawn with two strokes, in a step done (no picture needed, so no symbol and no drawing)
-function StepTick({ size }) {
+function StepTick({ size, colour }) {
   const w = Math.max(1.5, size / 11);
   return (
-    <View style={{ width: size * 0.46, height: size * 0.26, borderLeftWidth: w, borderBottomWidth: w, borderColor: '#FFFFFF', transform: [{ rotate: '-45deg' }], marginTop: -size * 0.08 }} />
+    <View style={{ width: size * 0.46, height: size * 0.26, borderLeftWidth: w, borderBottomWidth: w, borderColor: colour, transform: [{ rotate: '-45deg' }], marginTop: -size * 0.08 }} />
   );
 }
 
@@ -323,21 +323,21 @@ export function DiscButton({ title, onPress, main, children, label, hint, disabl
 const useS = themed((C) => StyleSheet.create({
   grow: { flex: 1 },
   button: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 16 },
-  lift: { boxShadow: '0 8px 20px rgba(47, 107, 79, 0.28)' },
+  lift: C.lift ? { boxShadow: `0 8px 20px ${C.lift}` } : {},
   buttonText: { fontSize: 17, fontWeight: '600', flexShrink: 1 },
   buttonTextFoot: { fontSize: 18 },
   buttonTextCard: { fontSize: 16 },
   seg: { flexDirection: 'row', height: SIZE.segmented, borderRadius: 10, backgroundColor: C.raised, padding: 2 },
   segItem: { flex: 1, borderRadius: 8, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 },
   segSnug: { borderRadius: 8, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 14 },
-  segOn: { backgroundColor: BRAND.green, boxShadow: '0 1px 3px rgba(15, 21, 18, 0.12)' },
+  segOn: { backgroundColor: C.green, boxShadow: '0 1px 3px rgba(15, 21, 18, 0.12)' },
   segText: { color: C.ink, fontSize: 14, fontWeight: '400' },
-  segTextOn: { color: '#FFFFFF', fontWeight: '600' },
+  segTextOn: { color: C.onGreen, fontWeight: '600' },
   groupTitle: { marginLeft: 16, marginBottom: 6 },
   groupFoot: { marginHorizontal: 16, marginTop: 7, gap: 4 },
   list: { backgroundColor: C.card, borderRadius: RADIUS.list, overflow: 'hidden' },
   card: { backgroundColor: C.card, borderRadius: RADIUS.card, overflow: 'hidden' },
-  divider: { height: StyleSheet.hairlineWidth, backgroundColor: C.dark ? C.edge : 'rgba(22, 35, 29, 0.14)', marginLeft: 16 },
+  divider: { height: StyleSheet.hairlineWidth, backgroundColor: C.hair, marginLeft: 16 },
   row: { minHeight: SIZE.row, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 10 },
   rowPressed: { backgroundColor: C.raised },
   rowChosen: { backgroundColor: C.tint },
@@ -352,17 +352,17 @@ const useS = themed((C) => StyleSheet.create({
   steps: { flexDirection: 'row', alignItems: 'center' },
   stepLine: { height: 2, borderRadius: 1, marginHorizontal: 3 },
   stepDot: { alignItems: 'center', justifyContent: 'center' },
-  stepDone: { backgroundColor: BRAND.green },
+  stepDone: { backgroundColor: C.green },
   stepAt: { backgroundColor: BRAND.lime },
-  stepToCome: { borderWidth: 1.5, borderColor: C.dark ? '#3A4A42' : '#C9D2C4' },
+  stepToCome: { borderWidth: 1.5, borderColor: C.stepRing },
   stepN: { fontWeight: '700', fontVariant: ['tabular-nums'] },
   round: { width: SIZE.control, height: SIZE.control, borderRadius: SIZE.control / 2, alignItems: 'center', justifyContent: 'center' },
   roundTint: { backgroundColor: C.tint },
   roundDanger: { backgroundColor: C.dangerTint },
-  roundLime: { backgroundColor: 'rgba(215, 242, 74, 0.16)' },
+  roundLime: { backgroundColor: FEATURE.limeTint },
   discButton: { alignSelf: 'stretch', alignItems: 'center', gap: 6 },
   disc: { alignItems: 'center', justifyContent: 'center' },
-  discMain: { backgroundColor: BRAND.green, ...(C.dark ? null : { boxShadow: '0 6px 16px rgba(47, 107, 79, 0.3)' }) },
+  discMain: { backgroundColor: C.green, ...(C.lift ? { boxShadow: `0 6px 16px ${C.lift}` } : null) },
   discName: { alignSelf: 'stretch', textAlign: 'center', color: C.dim, fontSize: 11, lineHeight: 14, fontWeight: '600' },
   discNameMain: { color: C.ink, fontSize: 12, lineHeight: 16 },
   discNameDanger: { color: C.dangerInk },

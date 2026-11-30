@@ -359,6 +359,23 @@ green `#2F6B4F` and lime `#D7F24A` on TTB's calm ground, light or dark as the iP
   Transparency.
 - **Seeing it**: `node tools/preview.mjs --scheme dark` (light by default, as an iPhone comes); `?screen=site` is the
   site's root.
+- **Looks of its own, being mocked** (branch `own-look`; Francisco, 30 November 2026: "The Tennis Broker was given as
+  an inspiration/suggestion, I did not expect you to copy verbatim"). Every colour above now comes from one look in
+  `src/ui/looks.js`, chosen as the app is exported: `EXPO_PUBLIC_LOOK=a`, `b` or `c` (the shipped look when unset,
+  pixel for pixel as before). Each keeps TTB's quality (one hero a page, the ground fading by the first cards, glass
+  only for what floats, light and dark, the camera dark) in a family and a ground of Line Umpire's own; the words, the
+  layouts and the calls' colours (out red, too close amber, in green) are the same in all. `test/looks.test.mjs` holds
+  each to being complete and readable.
+  - **A, Hard Court**: a hard court's blue `#1F5AAE` with a sky accent `#9FD0FF`, the optic-yellow ball only where a
+    ball is; the ground is the court as the phone on the fence sees it, its lines converging (`ground.js` `fence`).
+  - **B, Instrument**: graphite `#1B1C1F` and paper `#F4F4F1` with one signal cyan `#3FD0EE` (`#066F94` for words);
+    the main button is paper in dark, as Apple's Camera draws its own; the ground is a measuring scale down each side
+    over a fine grid (`scale`).
+  - **C, Centre Court**: championship purple `#5A2A82` and ivory `#F7F4EF` with a lilac accent `#CDB4FF`; the ground
+    is a ball's flights, strobed frame by frame, with its mark at each bounce (`flight`).
+  - The app's icon in each look's colours is drawn on the site only (`Site.js` `LookIcon`); the real icon is a native
+    asset, so changing it is a new build.
+  - Seeing one: `EXPO_PUBLIC_LOOK=b node tools/preview.mjs --out <folder>` (the export reads it).
 
 ## How it decides
 
@@ -386,7 +403,7 @@ The same logic as the line-calling mock, tested here on simulated play (`npm tes
 | `src/demo` | Try It Here: the made-up rally (`play.js`), its drawn court (`DrawnCourt.js`), and the simulator behind it and behind the tests (`sim.js`: play, what a ball finder would report of it, and where each ball really landed) |
 | `docs` | Plans: calls like a real umpire, with recorded voices (`calls.md`), keeping the score (`scoring.md`), the ball network (`ball-net.md`), and the live link (`live-link.md`) |
 | `src/screens` | The screens: Home, Speaker, Aim, Mark, Checks, Calling, Clips, Match, Key (the ElevenLabs key), Review (looking back: the first screen of an iPhone Duo that is open, and Sessions everywhere else), CallView (a call from above, over the screen it was opened from), Turn (shown over a camera step while the phone is upright, or the Duo open), Share (the live link's sheet, and its button over the camera), Follow (Follow Another Phone), Viewer (the second phone's view, in Safari and in the app) and Site (the site's root) |
-| `src/ui` | The look ("The look", above): its colours, type and light or dark (`theme.js`), TTB's ground and scroll edges (`ground.js`), the deep green feature card (`feature.js`), the controls every screen is made of (`kit.js`), how a screen is laid out at any shape (`layout.js`: a page, or a camera step's words; `stage.js`: where a camera step's picture and its words go, and `strip.js`: where a page's buttons go in the strip down the side of a closed, upright iPhone Duo, both plain arithmetic with tests), what floats over the camera (`camera.js`), glass (`glass.js`), a match's score and point buttons while calling (`match.js`), the court from above with its balls (`plan.js`), the pictures (`icons.js`, Apple's symbols where the build has them: `symbol.ios.js`), picture pixels to screen points (`mapping.js`), asking first in an action sheet (`ask.js`; iOS's own on iPhone: `ask.ios.js`), a row swiped left to delete (`swipeRow.js`, and where a swipe ends, `swipe.js`, plain arithmetic with tests), a QR code (`qr.js`) |
+| `src/ui` | The look ("The look", above): its colours, type and light or dark (`theme.js`, from the look chosen in `looks.js`), the ground and scroll edges (`ground.js`), the feature card (`feature.js`), the controls every screen is made of (`kit.js`), how a screen is laid out at any shape (`layout.js`: a page, or a camera step's words; `stage.js`: where a camera step's picture and its words go, and `strip.js`: where a page's buttons go in the strip down the side of a closed, upright iPhone Duo, both plain arithmetic with tests), what floats over the camera (`camera.js`), glass (`glass.js`), a match's score and point buttons while calling (`match.js`), the court from above with its balls (`plan.js`), the pictures (`icons.js`, Apple's symbols where the build has them: `symbol.ios.js`), picture pixels to screen points (`mapping.js`), asking first in an action sheet (`ask.js`; iOS's own on iPhone: `ask.ios.js`), a row swiped left to delete (`swipeRow.js`, and where a swipe ends, `swipe.js`, plain arithmetic with tests), a QR code (`qr.js`) |
 | `tools` | `preview.mjs`: every screen at every shape, photographed in a browser. `voice-files.mjs`: writes `src/voice-files.js` from `assets/voice`. `find-ball.mjs`: the phone's ball finder run over a test clip here, to try its settings before they are sent to the phone (`ball-finder.mjs` is the Swift's twin). `replay.mjs`: a session's calls, or a clip's note played through the umpire again, read out plainly. `call-texts.mjs`: every clip recorded voices would need (it makes nothing). `find-court.mjs`: the search that finds the court by itself tried on rendered courts (`court-picture.mjs`) through the line finder's twin (`line-finder.mjs`): how often it finds the court, how often a wrong one, and what an attempt costs. `ball-net/`: the ball network, converted to Core ML and checked. `live-local.mjs`: the live link's site and server on this computer, with a made-up phone on the fence (or the app itself), photographed |
 | `modules/line-umpire-camera` | The native side, in Swift: the camera at full frame rate, the ball finder, the line finder, test clips, the voice, the motion sensor, and from 0.3.0 the ball network (`BallNet.swift` and its models in `BallNet/`, run only while `BALL_NET` is on). `index.web.js` stands in for it in the browser preview |
 | `modules/watch-link` | The iPhone's side of the Apple Watch app, in Swift: WatchConnectivity (from 0.3.0) |

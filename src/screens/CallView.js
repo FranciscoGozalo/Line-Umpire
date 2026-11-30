@@ -34,7 +34,7 @@ import { Glass } from '../ui/glass';
 import { RoundButton, Tx } from '../ui/kit';
 import { Strip, useShape } from '../ui/layout';
 import { CourtPlan, DOT, verdictColour } from '../ui/plan';
-import { BRAND, COURT as LOOK, themed, useColours, useType } from '../ui/theme';
+import { COURT as LOOK, themed, useColours, useType } from '../ui/theme';
 
 const GUTTER = 16;
 const NAV_H = 50;
@@ -170,7 +170,7 @@ const CloseUp = React.memo(function CloseUp({ call, lines, box, focus }) {
         <Svg width={box.w} height={box.h} pointerEvents="none" {...hidden}>
           {drawing.court ? <Rect {...drawing.court} fill={COURTSIDE} /> : null}
           {drawing.strips}
-          {drawing.way ? <Path d={drawing.way} stroke={BRAND.lime} strokeOpacity={0.55} strokeWidth={LINE} strokeDasharray="1 5" strokeLinecap="round" fill="none" /> : null}
+          {drawing.way ? <Path d={drawing.way} stroke={LOOK.way} strokeOpacity={0.55} strokeWidth={LINE} strokeDasharray="1 5" strokeLinecap="round" fill="none" /> : null}
           {drawing.ring ? (
             <>
               <Path d={drawing.ring} fill={colour} fillOpacity={0.14} stroke="none" />

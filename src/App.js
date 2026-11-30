@@ -668,7 +668,7 @@ const useS = themed((C) => StyleSheet.create({
   cameraTint: { backgroundColor: '#8A4B00' },
   noteWrap: { position: 'absolute', alignItems: 'center' },
   note: {
-    backgroundColor: C.dark ? 'rgba(34, 45, 39, 0.94)' : 'rgba(255, 255, 255, 0.96)',
+    backgroundColor: C.note,
     borderRadius: 22,
     borderWidth: 1,
     borderColor: C.glassLine,

@@ -1,7 +1,12 @@
-/* The page's ground, as The Tennis Broker's (its Page.js Texture and Echo): a lime light in the top left corner, a
-   fresh green one opposite and a spark between them, with fine court lines curving across like a guilloche and a
-   racquet's sweep of arcs from the corner, all fading into the plain ground by the first cards, so lists and numbers
-   stay calm. Echoed at the page's foot, turned over and fainter, anchored to the screen's foot behind the page.
+/* The page's ground, as The Tennis Broker's quality has it (its Page.js Texture and Echo): soft lights in the top
+   corners and a spark between them, with a fine motif across them, all fading into the plain ground by the first
+   cards, so lists and numbers stay calm. Echoed at the page's foot, turned over and fainter, anchored to the screen's
+   foot behind the page. The lights and the motif are the look's (ui/looks.js ground):
+   - waves: the shipped look's, TTB's fine court lines curving across like a guilloche and a racquet's sweep of arcs.
+   - fence: the court as the phone on the fence sees it, its lines converging.
+   - scale: a measuring scale down each side, in points as a ruler's millimetres, over a fine grid.
+   - flight: a ball's flights seen from the side, the ball strobed along each as the camera sees it frame by frame,
+     and its mark where it bounced.
 
    - Ground: behind a page's top (absolute, from the screen's top).
    - Echo: behind a page's foot (absolute, at the screen's foot).
@@ -13,20 +18,17 @@
 import React, { useId, useMemo } from 'react';
 import { View } from 'react-native';
 import Svg, { Defs, G, LinearGradient, Mask, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
-import { BRAND, useColours } from './theme';
+import { LOOK, useColours } from './theme';
 
 const EDGE_FADE = 22;
 export const GROUND_H = 470;
 const ECHO_OPACITY = 0.33;
-const LOOK = {
-  light: { lime: 0.6, limeMid: 0.2, green: '#5FB98A', greenAt: 0.28, spark: 0.5, line: 'rgba(47,107,79,0.12)', arc: 'rgba(47,107,79,0.09)' },
-  dark: { lime: 0.24, limeMid: 0.07, green: '#2F6B4F', greenAt: 0.5, spark: 0.1, line: 'rgba(215,242,74,0.09)', arc: 'rgba(143,211,174,0.11)' },
-};
 const hidden = { accessibilityElementsHidden: true, importantForAccessibility: 'no-hide-descendants' };
+const f1 = (n) => n.toFixed(1);
 
-// The lines, for a width: one family of waves, each shifted a little (a guilloche), and the arcs from the corner.
-function groundLines(width) {
-  const waves = [];
+// waves: one family of waves, each shifted a little (a guilloche), and the arcs from the corner
+function waves(width) {
+  const out = [];
   for (let i = 0; i < 22; i += 1) {
     const y = 18 + i * 13;
     const amp = 16 + 10 * Math.sin(i * 0.55);
@@ -36,15 +38,117 @@ function groundLines(width) {
       const yy = y + amp * Math.sin(x / 62 + ph) + 8 * Math.sin(x / 23 - ph * 1.7);
       d += `${x === -20 ? 'M' : ' L'}${x} ${yy.toFixed(1)}`;
     }
-    waves.push(d);
+    out.push({ d, kind: 'line' });
   }
-  const arcs = [];
   for (let k = 0; k < 9; k += 1) {
     const r = 90 + k * 34;
-    arcs.push(`M ${width + 40 - r} -10 A ${r} ${r} 0 0 0 ${width + 40} ${r - 10}`);
+    out.push({ d: `M ${width + 40 - r} -10 A ${r} ${r} 0 0 0 ${width + 40} ${r - 10}`, kind: 'arc' });
   }
-  return { waves, arcs };
+  return out;
 }
+
+/* fence: the court as the phone on the back fence sees it, its lines converging: the far baseline near the top, the
+   net across the title and the near baseline low, where the ground has faded; its sidelines run on, faintly, towards
+   where they meet. On a phone the near corners just reach the screen's edges; wider, the court keeps its size. */
+function fence(width) {
+  const out = [];
+  const cx = width / 2;
+  // a camera above the middle of the back fence: points across (x) and along (y, from the near baseline), in metres
+  const f = 415.7;
+  const fH = 4082;
+  const hz = -85.4;
+  const back = 8.77;
+  const P = (x, y) => { const z = y + back; return [cx + (f * x) / z, hz + fH / z]; };
+  const seg = (a, b) => `M${f1(a[0])} ${f1(a[1])} L${f1(b[0])} ${f1(b[1])}`;
+  const L = 23.77;
+  const net = L / 2;
+  const D = 5.485;
+  const S = 4.115;
+  const lines = [
+    [[-D, 0], [D, 0]], [[-D, L], [D, L]],
+    [[-D, 0], [-D, L]], [[D, 0], [D, L]],
+    [[-S, 0], [-S, L]], [[S, 0], [S, L]],
+    [[-S, net - 6.4], [S, net - 6.4]], [[-S, net + 6.4], [S, net + 6.4]],
+    [[0, net - 6.4], [0, net + 6.4]],
+  ];
+  for (const [a, b] of lines) out.push({ d: seg(P(a[0], a[1]), P(b[0], b[1])), kind: 'line', width: 1.1 });
+  // the net, a band from post to post
+  out.push({ d: `${seg(P(-6.4, net), P(6.4, net))} ${seg(P(-6.4, net + 0.25), P(6.4, net + 0.25))}`, kind: 'line', width: 1.1 });
+  // the sidelines and the centre mark run on past the far baseline, and the near baseline out to the edges
+  for (const x of [-D, -S, S, D]) out.push({ d: seg(P(x, L), P(x, L + 60)), kind: 'arc', width: 1 });
+  out.push({ d: seg(P(-40, 0), P(40, 0)), kind: 'arc', width: 1 });
+  out.push({ d: seg(P(-40, L), P(40, L)), kind: 'arc', width: 1 });
+  for (const x of [-D, D]) out.push({ d: seg(P(x, 0), P(x * 3, -6)), kind: 'arc', width: 1 });
+  return out;
+}
+
+/* scale: a ruler down each side, a tick every 6 points, longer at every fifth and tenth, over a fine grid of 12
+   points with every fifth line drawn again. */
+function scale(width) {
+  const out = [];
+  const h = 470;
+  let grid = '';
+  for (let x = 6; x <= width; x += 12) grid += `M${x} 0 V${h} `;
+  for (let y = 6; y <= h; y += 12) grid += `M0 ${y} H${width} `;
+  out.push({ d: grid, kind: 'arc', width: 0.5 });
+  let major = '';
+  for (let x = 6; x <= width; x += 60) major += `M${x} 0 V${h} `;
+  for (let y = 6; y <= h; y += 60) major += `M0 ${y} H${width} `;
+  out.push({ d: major, kind: 'arc', width: 0.9 });
+  let ticks = '';
+  for (let i = 0, y = 6; y <= h; i += 1, y += 6) {
+    const len = i % 10 === 0 ? 13 : i % 5 === 0 ? 8.5 : 4.5;
+    ticks += `M0 ${y} H${len} M${width} ${y} H${width - len} `;
+  }
+  out.push({ d: ticks, kind: 'line', width: 0.9 });
+  out.push({ d: `M0.5 0 V${h} M${width - 0.5} 0 V${h}`, kind: 'line', width: 0.9 });
+  return out;
+}
+
+/* flight: three flights seen from the side, each a parabola to its bounce and a lower one after it; the ball strobed
+   along it at equal steps across (as frames at a steady speed), and its mark where it bounced. */
+function flight(width) {
+  const out = [];
+  const w = width;
+  const flights = [
+    // [vertex x, vertex y, bounce x, ground y, second vertex x, second vertex y, direction]
+    [0.18 * w, 58, 0.5 * w, 238, 0.74 * w, 150, 1],
+    [0.8 * w, 186, 0.42 * w, 346, 0.16 * w, 280, -1],
+    [0.55 * w, 8, 0.9 * w, 128, 1.06 * w, 84, 1],
+  ];
+  for (const [vx, vy, bx, gy, v2x, v2y, dir] of flights) {
+    const k1 = (gy - vy) / ((bx - vx) ** 2);
+    const k2 = (gy - v2y) / ((bx - v2x) ** 2);
+    const y1 = (x) => vy + k1 * (x - vx) ** 2;
+    const y2 = (x) => v2y + k2 * (x - v2x) ** 2;
+    const from = dir > 0 ? -30 : w + 30;
+    const to = dir > 0 ? w + 30 : -30;
+    let d = '';
+    let dots = '';
+    const steps = 48;
+    for (let i = 0; i <= steps; i += 1) {
+      const x = from + ((bx - from) * i) / steps;
+      d += `${i ? ' L' : 'M'}${f1(x)} ${f1(y1(x))}`;
+    }
+    for (let i = 1; i <= steps; i += 1) {
+      const x = bx + ((to - bx) * i) / steps;
+      const y = y2(x);
+      if (y > gy + 40) break;
+      d += ` L${f1(x)} ${f1(y)}`;
+    }
+    out.push({ d, kind: 'line', width: 0.9 });
+    const r = 1.5;
+    const dot = (x, y) => `M${f1(x - r)} ${f1(y)} a${r} ${r} 0 1 0 ${2 * r} 0 a${r} ${r} 0 1 0 ${-2 * r} 0 `;
+    for (let x = bx - dir * 16; dir > 0 ? x > from : x < from; x -= dir * 16) dots += dot(x, y1(x));
+    for (let x = bx + dir * 13; dir > 0 ? x < to : x > to; x += dir * 13) { const y = y2(x); if (y > gy + 40) break; dots += dot(x, y); }
+    out.push({ d: dots, kind: 'arc', fill: true });
+    out.push({ d: `M${f1(bx - 7)} ${gy + 1} a7 2.4 0 1 0 14 0 a7 2.4 0 1 0 -14 0`, kind: 'arc', width: 1 });
+  }
+  return out;
+}
+
+const MOTIFS = { waves, fence, scale, flight };
+const motifOf = (width) => (MOTIFS[LOOK.ground.motif] || waves)(width);
 
 // each drawing's own names for its gradients and masks: in a browser every page shares one document
 const useSvgIds = () => useId().replace(/[^A-Za-z0-9]/g, '');
@@ -54,18 +158,17 @@ const useSvgIds = () => useId().replace(/[^A-Za-z0-9]/g, '');
    echo, which lies over the page's foot). */
 function Texture({ width, edge = 0, foot = 0, clear = false }) {
   const C = useColours();
-  const g = C.dark ? LOOK.dark : LOOK.light;
+  const g = C.dark ? LOOK.ground.dark : LOOK.ground.light;
   const h = GROUND_H;
   const id = `g${useSvgIds()}`;
-  const { waves, arcs } = useMemo(() => groundLines(width), [width]);
+  const marks = useMemo(() => motifOf(width), [width]);
   const cut = edge || foot;
   const lights = (
     <>
-      <Rect x={0} y={0} width={width} height={h} fill={`url(#${id}Green)`} />
-      <Rect x={0} y={0} width={width} height={h} fill={`url(#${id}Lime)`} />
-      <Rect x={0} y={0} width={width} height={h} fill={`url(#${id}Spark)`} />
-      {waves.map((d) => <Path key={d} d={d} stroke={g.line} strokeWidth={0.8} fill="none" />)}
-      {arcs.map((d) => <Path key={d} d={d} stroke={g.arc} strokeWidth={0.8} fill="none" />)}
+      {g.lights.map((l, i) => <Rect key={`l${i}`} x={0} y={0} width={width} height={h} fill={`url(#${id}L${i})`} />)}
+      {marks.map((m, i) => (m.fill
+        ? <Path key={`m${i}`} d={m.d} fill={g[m.kind]} />
+        : <Path key={`m${i}`} d={m.d} stroke={g[m.kind]} strokeWidth={m.width || 0.8} fill="none" />))}
     </>
   );
   const ground = (
@@ -79,19 +182,13 @@ function Texture({ width, edge = 0, foot = 0, clear = false }) {
   const drawing = (
     <Svg pointerEvents="none" width={width} height={tall} style={foot ? null : { position: 'absolute', top: 0, left: 0 }} {...hidden}>
       <Defs>
-        <RadialGradient id={`${id}Lime`} cx={40} cy={10} r={300} gradientUnits="userSpaceOnUse">
-          <Stop offset="0" stopColor={BRAND.lime} stopOpacity={g.lime} />
-          <Stop offset="0.55" stopColor={BRAND.lime} stopOpacity={g.limeMid} />
-          <Stop offset="1" stopColor={BRAND.lime} stopOpacity={0} />
-        </RadialGradient>
-        <RadialGradient id={`${id}Green`} cx={width - 10} cy={120} r={290} gradientUnits="userSpaceOnUse">
-          <Stop offset="0" stopColor={g.green} stopOpacity={g.greenAt} />
-          <Stop offset="1" stopColor={g.green} stopOpacity={0} />
-        </RadialGradient>
-        <RadialGradient id={`${id}Spark`} cx={width * 0.64} cy={34} r={120} gradientUnits="userSpaceOnUse">
-          <Stop offset="0" stopColor="#EEFF9E" stopOpacity={g.spark} />
-          <Stop offset="1" stopColor="#EEFF9E" stopOpacity={0} />
-        </RadialGradient>
+        {g.lights.map((l, i) => (
+          <RadialGradient key={`l${i}`} id={`${id}L${i}`} cx={l.fx * width + l.dx} cy={l.y} r={l.r} gradientUnits="userSpaceOnUse">
+            <Stop offset="0" stopColor={l.colour} stopOpacity={l.opacity} />
+            {l.mid != null ? <Stop offset="0.55" stopColor={l.colour} stopOpacity={l.mid} /> : null}
+            <Stop offset="1" stopColor={l.colour} stopOpacity={0} />
+          </RadialGradient>
+        ))}
         <LinearGradient id={`${id}Fade`} x1="0" y1="0" x2="0" y2={h} gradientUnits="userSpaceOnUse">
           <Stop offset="0.42" stopColor={C.bg} stopOpacity={0} />
           <Stop offset="1" stopColor={C.bg} stopOpacity={1} />

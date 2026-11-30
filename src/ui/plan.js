@@ -1,5 +1,5 @@
 /* The court from above, as looking back draws it (src/screens/Review.js, src/screens/CallView.js, the second phone's
-   Viewer.js): a picture of a court in the app's own greens (ui/theme.js COURT), the same on a light page as on a dark
+   Viewer.js): a picture of a court in the look's own colours (ui/theme.js COURT), the same on a light page as on a dark
    one, the phone's end on the left, every judged ball a dot where it landed (lime in, red out, amber too close to
    call), the chosen one ringed, and where it was a serve, the service box it was judged against, lit (review.js
    readCall's box). Fine white lines, as painted.
@@ -16,7 +16,7 @@ import { headingOf, pathOf } from '../core/path';
 import { courtLines, fitPlan, LABEL, phoneLabelTop } from '../core/review';
 import { HALO, LINE } from './camera';
 import { Tx } from './kit';
-import { COURT as LOOK, BRAND, useType } from './theme';
+import { COURT as LOOK, useType } from './theme';
 
 // the court's own colours, and each ball's on it
 export const SURFACE = LOOK.surface;
@@ -164,9 +164,9 @@ export const CourtPlan = React.memo(function CourtPlan({ width, height, lines, p
         {way ? (
           <>
             <Path d={polyline(way.into)} fill="none" stroke={HALO} strokeWidth={LINE + 2} strokeLinecap="round" strokeLinejoin="round" />
-            <Path d={polyline(way.into)} fill="none" stroke={BRAND.lime} strokeWidth={LINE + 0.25} strokeLinecap="round" strokeLinejoin="round" />
-            <Path d={polyline(way.on)} fill="none" stroke={BRAND.lime} strokeOpacity={0.8} strokeWidth={LINE} strokeDasharray="2.5 3" />
-            <Path d={arrowHead(way.on[0], way.on[1])} fill="none" stroke={BRAND.lime} strokeOpacity={0.8} strokeWidth={LINE} strokeLinecap="round" strokeLinejoin="round" />
+            <Path d={polyline(way.into)} fill="none" stroke={LOOK.way} strokeWidth={LINE + 0.25} strokeLinecap="round" strokeLinejoin="round" />
+            <Path d={polyline(way.on)} fill="none" stroke={LOOK.way} strokeOpacity={0.8} strokeWidth={LINE} strokeDasharray="2.5 3" />
+            <Path d={arrowHead(way.on[0], way.on[1])} fill="none" stroke={LOOK.way} strokeOpacity={0.8} strokeWidth={LINE} strokeLinecap="round" strokeLinejoin="round" />
           </>
         ) : null}
         {ring ? (

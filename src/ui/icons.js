@@ -9,7 +9,7 @@ import React from 'react';
 import { View } from 'react-native';
 import Svg, { Circle, G, Path, Rect } from 'react-native-svg';
 import { SymbolView } from './symbol';
-import { BRAND, useColours } from './theme';
+import { BRAND, PALETTES, useColours } from './theme';
 
 // The colour asked for, else the theme's own for where the picture is drawn: its ink (or, for a chevron, faint).
 function useInk(given, kind = 'ink') {
@@ -230,7 +230,7 @@ export function PhoneTurn({ size = 132, color: given, accent = BRAND.lime, turn 
     <Svg width={size} height={size} viewBox="0 0 132 132" {...hidden}>
       <Rect x={47} y={30} width={38} height={72} rx={8} stroke={color} strokeOpacity={0.28} strokeWidth={2.5} fill="none" strokeDasharray="5 5" />
       <G transform={`rotate(${angle} 66 66)`}>
-        <Rect x={47} y={30} width={38} height={72} rx={8} stroke={color} strokeWidth={3} fill="#18211C" />
+        <Rect x={47} y={30} width={38} height={72} rx={8} stroke={color} strokeWidth={3} fill={PALETTES.dark.card} />
         <Rect x={59} y={35} width={14} height={4.5} rx={2.25} fill={color} />
       </G>
       <Path d="M43.2 17.1A54 54 0 0 0 15.3 47.5" {...line(accent, 3.5)} />
@@ -249,7 +249,7 @@ export function DuoClose({ size = 148, color: given, accent = BRAND.lime, close 
     <Svg width={size} height={size * 0.78} viewBox="0 0 148 116" {...hidden}>
       <Rect x={26} y={20} width={96} height={76} rx={9} stroke={color} strokeOpacity={0.28} strokeWidth={2} fill="none" strokeDasharray="5 5" />
       <Path d="M74 22v72" stroke={color} strokeOpacity={0.28} strokeWidth={2} strokeDasharray="5 5" />
-      <Rect x={74 - half} y={20 + 11 * close} width={2 * half} height={76 - 22 * close} rx={9} stroke={color} strokeWidth={2.5} fill="#18211C" />
+      <Rect x={74 - half} y={20 + 11 * close} width={2 * half} height={76 - 22 * close} rx={9} stroke={color} strokeWidth={2.5} fill={PALETTES.dark.card} />
       {close < 0.98 ? <Path d={`M74 ${22 + 11 * close}v${72 - 22 * close}`} stroke={color} strokeOpacity={0.5} strokeWidth={1.5} /> : <Rect x={74 + half - 9} y={51} width={4} height={14} rx={2} fill={color} />}
       <Path d="M8 58h12m-5-5 5 5-5 5" {...line(accent, 3)} />
       <Path d="M140 58h-12m5-5-5 5 5 5" {...line(accent, 3)} />

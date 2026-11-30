@@ -35,7 +35,7 @@ const LISTED = 30;
 // the palette's colour (ui/theme.js) for how the link is
 const TONE = { live: 'greenInk', warn: 'warn', quiet: 'dim', gone: 'dim' };
 // a verdict on the hero's green
-const ON_GREEN = { out: FEATURE.out, in: FEATURE.lime, close: FEATURE.close };
+const ON_GREEN = { out: FEATURE.out, in: FEATURE.in, close: FEATURE.close };
 const BIG = { out: 'OUT', in: 'IN', close: 'TOO CLOSE TO CALL' };
 const bigWord = (c) => (c.serve && c.verdict === 'out' ? 'FAULT' : BIG[c.verdict]);
 // "Call 38 · far half", or for a serve "Call 40 · Serve · deuce court"
@@ -345,12 +345,13 @@ const useS = themed((C) => StyleSheet.create({
   // the game in play: lime on the dark, the app's green on the light (lime can't be read there)
   boardPoints: { color: C.dark ? C.lime : C.greenInk, minWidth: 34, textAlign: 'right' },
   ball: { width: 8, height: 8, borderRadius: 4, backgroundColor: C.ball, borderWidth: C.dark ? 0 : 1, borderColor: C.ballEdge },
-  ballInk: { backgroundColor: C.lime, borderWidth: 0 },
+  // on the main colour's button: an edge only where that colour is light
+  ballInk: { backgroundColor: C.ball, borderWidth: C.onGreen === '#FFFFFF' ? 0 : 1, borderColor: C.ballEdge },
   points: { flexDirection: 'row', gap: 10 },
   point: { flex: 1, minHeight: 64, borderRadius: 20, backgroundColor: C.green, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 10, paddingVertical: 8 },
-  pointCaps: { color: 'rgba(255, 255, 255, 0.78)', fontSize: 12, fontWeight: '600', letterSpacing: 0.3 },
+  pointCaps: { color: C.onGreen === '#FFFFFF' ? 'rgba(255, 255, 255, 0.78)' : 'rgba(17, 18, 20, 0.66)', fontSize: 12, fontWeight: '600', letterSpacing: 0.3 },
   pointName: { flexDirection: 'row', alignItems: 'center', gap: 6, maxWidth: '100%' },
-  pointText: { color: '#FFFFFF', fontSize: 18, fontWeight: '700', flexShrink: 1 },
+  pointText: { color: C.onGreen, fontSize: 18, fontWeight: '700', flexShrink: 1 },
   won: { color: C.greenInk },
   noteWords: { color: C.warn },
   courtWrap: { gap: 8 },

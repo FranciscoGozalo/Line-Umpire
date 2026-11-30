@@ -101,7 +101,7 @@ const useS = themed((C) => StyleSheet.create({
   nameText: { color: C.dim, flexShrink: 1 },
   v: { color: C.dim },
   won: { color: C.greenInk, fontWeight: '600' },
-  ball: { width: 8, height: 8, borderRadius: 4, backgroundColor: C.ball, borderWidth: C.dark ? 0 : 1, borderColor: C.ballEdge },
+  ball: { width: 8, height: 8, borderRadius: 4, backgroundColor: C.ball, borderWidth: C.dark && C.onGreen === '#FFFFFF' ? 0 : 1, borderColor: C.ballEdge },
   // a point: the app's green, its name in white, as TTB's buttons with one purpose are
   point: { height: SIZE.control, borderRadius: SIZE.control / 2, backgroundColor: C.green, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, paddingHorizontal: 14 },
   snug: { minWidth: 84, maxWidth: 132, flexShrink: 1 },
