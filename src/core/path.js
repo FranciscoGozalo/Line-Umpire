@@ -69,20 +69,21 @@ function fit(cal, B, frames) {
   return { v, misses };
 }
 
-/* The way in to a bounce, as kept with its call: [[s, x, y], ...], s the seconds before the bounce (negative) and x, y
-   the point on the court under the ball then (metres, as the bounce's own), oldest first; or null where it can't be
-   told well enough (too few frames, a flight that doesn't fit one throw, or one that makes no sense for a rally ball).
+/* The flight into a bounce, fitted as one throw under gravity: { v, earliest } (v the ball's velocity at the bounce,
+   metres a second, z up; earliest the seconds before the bounce of the first frame fitted, negative), or null where it
+   can't be fitted well enough (too few frames, too short a stretch of them, or ones that don't fit one throw). Nothing
+   is asked of where it came from or how fast: wayIn asks that of a rally ball, and the umpire asks its own of a serve
+   and of a ball bounced by hand (src/core/umpire.js).
      cal   the court and camera (its pose: r1, r2, r3, t and K)
      pts   the umpire's track: [{t, u, v}], picture pixels, on the camera's clock
-     tb    when the ball bounced, on the same clock
-     x, y  where it bounced (metres)
-     half  'near' or 'far': which half it landed in, so which way a rally ball must have been going */
-export function wayIn(cal, pts, { tb, x, y, half }) {
+     tb    when the ball bounced, on the same clock; x, y where (metres)
+     span  how long before the bounce the frames fitted may be (seconds) */
+export function flightInto(cal, pts, { tb, x, y }, span = SPAN) {
   if (!cal || !cal.r1 || !cal.r2 || !cal.r3 || !cal.t || !cal.K || !Array.isArray(pts)) return null;
   if (![tb, x, y].every(Number.isFinite)) return null;
   const B = [x, y, BALL_R];
   let frames = pts
-    .filter((p) => p && Number.isFinite(p.t) && Number.isFinite(p.u) && Number.isFinite(p.v) && p.t - tb >= -SPAN && p.t - tb <= -0.002)
+    .filter((p) => p && Number.isFinite(p.t) && Number.isFinite(p.u) && Number.isFinite(p.v) && p.t - tb >= -span && p.t - tb <= -0.002)
     .map((p) => ({ s: p.t - tb, u: p.u, v: p.v }));
   if (frames.length < LEAST_FRAMES) return null;
   let f = fit(cal, B, frames);
@@ -99,12 +100,26 @@ export function wayIn(cal, pts, { tb, x, y, half }) {
   }
   const earliest = Math.min(...frames.map((q) => q.s));
   if (-earliest < LEAST_SPAN) return null;
+  return { v: f.v, earliest };
+}
+
+/* The way in to a bounce, as kept with its call: [[s, x, y], ...], s the seconds before the bounce (negative) and x, y
+   the point on the court under the ball then (metres, as the bounce's own), oldest first; or null where it can't be
+   told well enough (too few frames, a flight that doesn't fit one throw, or one that makes no sense for a rally ball).
+     cal   the court and camera (its pose: r1, r2, r3, t and K)
+     pts   the umpire's track: [{t, u, v}], picture pixels, on the camera's clock
+     tb    when the ball bounced, on the same clock
+     x, y  where it bounced (metres)
+     half  'near' or 'far': which half it landed in, so which way a rally ball must have been going */
+export function wayIn(cal, pts, { tb, x, y, half }) {
+  const f = flightInto(cal, pts, { tb, x, y });
+  if (!f) return null;
   const [vx, vy, vz] = f.v;
   const speed = Math.hypot(vx, vy);
   // a rally ball comes down into its bounce, across the net from where it was hit
   if (!(speed >= SPEED[0] && speed <= SPEED[1]) || !(vz < 0)) return null;
   if (half === 'far' ? !(vy > 0) : half === 'near' ? !(vy < 0) : false) return null;
-  const keep = KEEP.filter((s) => s >= earliest - 0.01);
+  const keep = KEEP.filter((s) => s >= f.earliest - 0.01);
   if (!keep.length) return null;
   return keep.map((s) => [r3(s), r2(x + vx * s), r2(y + vy * s)]);
 }
