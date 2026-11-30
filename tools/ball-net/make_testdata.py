@@ -109,7 +109,9 @@ def main():
         ref[name] = hm.astype(np.float16)
         mid = spots(hm[0, 1])
         expected[name] = dict(where, spots=[[where["x0"] + s[0] / where["scale"], where["y0"] + s[1] / where["scale"], s[2], s[3]]
-                                            for s in mid])
+                                            for s in mid],
+                              # every frame's spots in the network's own pixels, for Core ML run on these inputs
+                              network=[spots(hm[0, k]) for k in range(3)])
         print(name, x.shape, "middle frame's spots (frame pixels):", expected[name]["spots"])
     np.savez_compressed(os.path.join(a.out, "reference.npz"), **ref)
     json.dump(list(inputs.keys()), open(os.path.join(a.out, "inputs.json"), "w"))

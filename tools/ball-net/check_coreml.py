@@ -1,21 +1,46 @@
-"""On a Mac: runs BallNet.mlpackage in Apple's own Core ML on the test frames and checks it gives what the original
-network (PyTorch, float32) gave on them here (testdata/reference.npz, made by make_testdata.py).
+"""On a Mac: runs BallNet.mlpackage in Apple's own Core ML, through coremltools, on the test inputs and checks it
+gives what the original network (PyTorch, float32) gave on them here (testdata/reference.npz, made by
+make_testdata.py). The workflow's main check is the Swift one (swift-check/main.swift), which needs no Python; this
+one adds the largest difference anywhere in the heatmaps and, with --plan, which processor Core ML gives each
+operation.
 
-  python3 tools/ball-net/check_coreml.py modules/line-umpire-camera/ios/BallNet/BallNet.mlpackage tools/ball-net/testdata
+  python3 -u tools/ball-net/check_coreml.py BallNet.mlpackage tools/ball-net/testdata [--units all|cpu|cpuAndGPU|cpuAndNeuralEngine] [--plan]
 
-For each processor choice (CPU only, CPU and GPU, CPU and Neural Engine, all) and each test input it prints the
-largest difference anywhere in the heatmaps, the spots found and where, and the time a prediction takes. It fails
-if a clear spot (peak 0.6 or more) moves by more than a pixel or its peak by more than 0.05, or one appears
-or goes.
+For each processor choice asked for (all four one after another if none) and each test input it prints the largest
+difference anywhere in the heatmaps, the spots found and where, and the time a prediction takes. It fails if a clear
+spot (peak 0.6 or more) moves by more than a pixel or its peak by more than 0.05, or one appears or goes. It says
+what it is about to do before it does it, and a crash (even a trap inside Core ML) prints where Python was.
 """
 import os
 import sys
 import time
 import json
+import signal
+import platform
+import faulthandler
 
-import numpy as np
-from PIL import Image
-import coremltools as ct
+# a crash inside Core ML or coremltools' own code shows where Python was (SIGTRAP is Swift's and libc++'s traps)
+faulthandler.enable(all_threads=True)
+for _sig in ("SIGTRAP",):
+    if hasattr(signal, _sig):
+        try:
+            faulthandler.register(getattr(signal, _sig), all_threads=True, chain=True)
+        except (RuntimeError, ValueError, OSError):
+            pass
+
+
+def say(s):
+    print(s, flush=True)
+
+
+say(f"python {platform.python_version()} on macOS {platform.mac_ver()[0]} ({platform.machine()})")
+say("importing numpy and pillow")
+import numpy as np  # noqa: E402
+from PIL import Image  # noqa: E402
+say(f"  numpy {np.__version__}")
+say("importing coremltools")
+import coremltools as ct  # noqa: E402
+say(f"  coremltools {ct.__version__}")
 
 THRESH = 0.5
 
@@ -52,23 +77,35 @@ def load_input(testdata, name):
     return np.concatenate([f.transpose(2, 0, 1) for f in frames], axis=0)[None]
 
 
+UNITS = {"cpu": ("CPU only", "CPU_ONLY"), "cpuAndGPU": ("CPU and GPU", "CPU_AND_GPU"),
+         "cpuAndNeuralEngine": ("CPU and Neural Engine", "CPU_AND_NE"), "all": ("all", "ALL")}
+
+
 def main():
     pkg, testdata = sys.argv[1], sys.argv[2]
+    args = sys.argv[3:]
+    names_asked = [args[args.index("--units") + 1]] if "--units" in args else ["cpu", "all", "cpuAndGPU", "cpuAndNeuralEngine"]
+    say("reading the reference answers")
     ref = np.load(os.path.join(testdata, "reference.npz"))
     names = json.load(open(os.path.join(testdata, "inputs.json")))
     failed = []
-    units = [("CPU only", ct.ComputeUnit.CPU_ONLY), ("CPU and GPU", ct.ComputeUnit.CPU_AND_GPU),
-             ("CPU and Neural Engine", ct.ComputeUnit.CPU_AND_NE), ("all", ct.ComputeUnit.ALL)]
-    for label, cu in units:
+    for key in names_asked:
+        label, attr = UNITS[key]
+        say(f"\n== {label}")
+        say(f"loading the model with compute units {attr} (Core ML compiles the package)")
         t0 = time.time()
-        model = ct.models.MLModel(pkg, compute_units=cu)
-        print(f"\n== {label} (loaded and compiled in {time.time() - t0:.1f} s)")
-        if label == "all":
+        model = ct.models.MLModel(pkg, compute_units=getattr(ct.ComputeUnit, attr))
+        say(f"  loaded and compiled in {time.time() - t0:.1f} s")
+        if "--plan" in args:
+            say("asking Core ML which processor each operation would get")
             plan(model)
         for n in names:
+            say(f"reading the {n} input")
             x = load_input(testdata, n)
             want = ref[n].astype(np.float32)
+            say(f"predicting on {n} ({x.shape[2]} x {x.shape[3]})")
             got = model.predict({"frames": x})["heatmaps"].astype(np.float32)
+            say(f"timing {n}")
             times = []
             for _ in range(3):
                 model.predict({"frames": x})
@@ -77,23 +114,23 @@ def main():
                 model.predict({"frames": x})
                 times.append((time.perf_counter() - t) * 1000)
             diff = float(np.abs(got - want).max())
-            print(f"{n} {x.shape[2]}x{x.shape[3]}: {np.median(times):.2f} ms a prediction (median of 20), "
-                  f"largest difference from PyTorch {diff:.4f}")
+            say(f"{n} {x.shape[2]}x{x.shape[3]}: {np.median(times):.2f} ms a prediction (median of 20), "
+                f"largest difference from PyTorch {diff:.4f}")
             for k in range(3):
                 a, b = spots(want[0, k]), spots(got[0, k])
-                print(f"  frame {k}: PyTorch {fmt(a)}")
-                print(f"           Core ML {fmt(b)}")
+                say(f"  frame {k}: PyTorch {fmt(a)}")
+                say(f"           Core ML {fmt(b)}")
                 # the clear spots (peak 0.6 or more) must match one for one; a faint one at the threshold's edge
                 # may come or go with float16's rounding without meaning anything
                 ca, cb = [p for p in a if p[2] >= 0.6], [q for q in b if q[2] >= 0.6]
                 if len(ca) != len(cb) or any(np.hypot(p[0] - q[0], p[1] - q[1]) > 1.0 or abs(p[2] - q[2]) > 0.05
                                              for p, q in zip(ca, cb)):
                     failed.append(f"{label} {n} frame {k}")
-    print()
+    say("")
     if failed:
-        print("DIFFERENT from the original network:", ", ".join(failed))
+        say("DIFFERENT from the original network: " + ", ".join(failed))
         sys.exit(1)
-    print("Core ML gives the original network's answers on every test input and every processor.")
+    say("Core ML gives the original network's answers on every test input with " + ", ".join(names_asked) + ".")
 
 
 def fmt(sp):
@@ -113,9 +150,9 @@ def plan(model):
                 u = cp.get_compute_device_usage_for_mlprogram_operation(op)
                 d = type(u.preferred_compute_device).__name__ if u else "none"
                 counts[d] = counts.get(d, 0) + 1
-        print("operations by preferred processor:", counts)
+        say(f"  operations by preferred processor: {counts}")
     except Exception as e:  # older macOS or coremltools
-        print("(no compute plan here:", e, ")")
+        say(f"  (no compute plan here: {e})")
 
 
 if __name__ == "__main__":

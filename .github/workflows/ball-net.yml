@@ -1,30 +1,42 @@
 # The ball network (modules/line-umpire-camera/ios/BallNet/BallNet.mlpackage, made on Linux by
 # tools/ball-net/convert.py) checked on one of GitHub's Macs, on Apple's own Core ML:
 #   1. Apple's model compiler compiles it (as the phone does at first use);
-#   2. Core ML's answers on the test frames are compared with the original network's (PyTorch, float32), with each
-#      choice of processor, and timed;
-#   3. the app's own class, BallNet.swift, is built and run on the same frames, as the phone would run it, and the
-#      ball must come out where the original network put it;
-#   4. BallNet.swift is type-checked against the iPhone's SDK.
+#   2. BallNet.swift is type-checked against the iPhone's SDK;
+#   3. in Swift, with no Python (tools/ball-net/swift-check): Core ML's answers on the test inputs must be the
+#      original network's (PyTorch, float32), and the app's own class, BallNet.swift, run as the phone would run it
+#      on the three test frames, must put the ball where the original did; once for each choice of processor, each
+#      in a process of its own, so one that crashes doesn't hide the others;
+#   4. the same Core ML comparison through coremltools in Python, with the largest difference anywhere in the
+#      heatmaps;
+#   5. what macOS wrote about any crash, with the crashing code's own frames.
+# Every step says what it is doing before it does it, and the steps after a failure still run.
 # Run by hand: Actions > Ball net > Run workflow. It builds nothing of the app and spends none of Expo's builds.
-# GitHub's Macs are virtual machines, which can't reach the Neural Engine (and, it seems, the GPU), so the times
-# printed are most likely a Mac's CPU: an iPhone's Neural Engine is expected to be several times faster
-# (docs/ball-net.md). What Core ML gives must match with every choice of processor all the same.
+# GitHub's Macs are virtual machines, which can't reach the Neural Engine (and, it seems, the GPU): the times are
+# most likely a Mac's CPU. Every choice of processor must still give the original's answers.
 name: Ball net
 
 on:
   workflow_dispatch:
+    inputs:
+      coremltools:
+        description: "coremltools version for the Python check (step 4)"
+        required: false
+        default: "9.0"
 
 jobs:
   coreml:
     runs-on: macos-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
+    env:
+      MODEL: modules/line-umpire-camera/ios/BallNet/BallNet.mlpackage
+      TESTDATA: tools/ball-net/testdata
     steps:
       - uses: actions/checkout@v4
 
       - name: The newest Xcode this Mac has
         run: |
           NEWEST=$(ls -d /Applications/Xcode_*.app 2>/dev/null | grep -v -i beta | sort -V | tail -1)
+          echo "choosing $NEWEST"
           if [ -n "$NEWEST" ]; then sudo xcode-select -s "$NEWEST"; fi
 
       - name: The Mac
@@ -37,24 +49,72 @@ jobs:
       - name: Apple's compiler compiles the model
         run: |
           mkdir -p out
-          xcrun coremlcompiler compile modules/line-umpire-camera/ios/BallNet/BallNet.mlpackage out
-          du -sh modules/line-umpire-camera/ios/BallNet/BallNet.mlpackage out/BallNet.mlmodelc
+          echo "== xcrun coremlcompiler compile $MODEL out"
+          xcrun coremlcompiler compile "$MODEL" out
+          du -sh "$MODEL" out/BallNet.mlmodelc
+
+      - name: BallNet.swift builds for iPhone
+        if: ${{ !cancelled() }}
+        run: |
+          echo "== type-checking BallNet.swift against the iPhone SDK (iOS 16.4)"
+          xcrun --sdk iphoneos swiftc -typecheck -target arm64-apple-ios16.4 \
+            -sdk "$(xcrun --sdk iphoneos --show-sdk-path)" modules/line-umpire-camera/ios/BallNet.swift
+          echo "it builds"
+
+      - name: Build the Swift check
+        if: ${{ !cancelled() }}
+        run: |
+          mkdir -p out
+          echo "== swiftc -O BallNet.swift + tools/ball-net/swift-check/main.swift"
+          swiftc -O modules/line-umpire-camera/ios/BallNet.swift tools/ball-net/swift-check/main.swift -o out/ballnet-check
+
+      - name: Core ML and BallNet.swift give the original network's answers (Swift)
+        if: ${{ !cancelled() }}
+        run: |
+          set +e
+          must=0
+          for units in cpu all cpuAndGPU cpuAndNeuralEngine; do
+            echo
+            echo "######## $units: ./out/ballnet-check $MODEL $TESTDATA $units"
+            ./out/ballnet-check "$MODEL" "$TESTDATA" "$units"
+            code=$?
+            echo "######## $units: exit $code"
+            if [ $code -ne 0 ]; then must=1; echo "::error::Swift check with $units failed (exit $code)"; fi
+          done
+          exit $must
 
       - uses: actions/setup-python@v5
+        if: ${{ !cancelled() }}
         with:
           python-version: '3.12'
 
-      - name: Core ML gives the original network's answers
+      - name: Core ML through coremltools (Python)
+        if: ${{ !cancelled() }}
         run: |
-          python -m pip install --quiet coremltools==9.0 numpy pillow
-          python tools/ball-net/check_coreml.py modules/line-umpire-camera/ios/BallNet/BallNet.mlpackage tools/ball-net/testdata
+          echo "== pip install coremltools==${{ inputs.coremltools || '9.0' }} numpy pillow"
+          python -m pip install --quiet "coremltools==${{ inputs.coremltools || '9.0' }}" numpy pillow
+          python -m pip list 2>/dev/null | grep -i -E "^(coremltools|numpy|pillow|protobuf) "
+          set +e
+          must=0
+          for units in cpu all cpuAndGPU cpuAndNeuralEngine; do
+            echo
+            echo "######## $units: python check_coreml.py --units $units"
+            extra=""
+            [ "$units" = all ] && extra="--plan"
+            python -u -X faulthandler tools/ball-net/check_coreml.py "$MODEL" "$TESTDATA" --units "$units" $extra
+            code=$?
+            echo "######## $units: exit $code"
+            if [ $code -ne 0 ]; then must=1; echo "::error::coremltools check with $units failed (exit $code)"; fi
+          done
+          exit $must
 
-      - name: BallNet.swift finds the ball on the test frames
-        run: |
-          swiftc -O modules/line-umpire-camera/ios/BallNet.swift tools/ball-net/swift-check/main.swift -o out/ballnet-check
-          ./out/ballnet-check modules/line-umpire-camera/ios/BallNet/BallNet.mlpackage tools/ball-net/testdata
+      - name: What crashed, if anything did
+        if: ${{ !cancelled() }}
+        run: python3 tools/ball-net/crash_report.py 4 python ballnet
 
-      - name: BallNet.swift builds for iPhone
-        run: |
-          xcrun --sdk iphoneos swiftc -typecheck -target arm64-apple-ios16.4 \
-            -sdk "$(xcrun --sdk iphoneos --show-sdk-path)" modules/line-umpire-camera/ios/BallNet.swift
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: crash-reports
+          path: ~/Library/Logs/DiagnosticReports/*.ips
+          if-no-files-found: ignore
