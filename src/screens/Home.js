@@ -17,7 +17,7 @@ import React from 'react';
 import { StyleSheet, View } from 'react-native';
 import { scoreLine, sideNames, stateOf } from '../core/match';
 import { useShare } from '../live';
-import { ArrowIcon, ChecksIcon, ClipIcon, Disclosure, LiveIcon, MatchIcon, PlayIcon, QrIcon, SessionsIcon } from '../ui/icons';
+import { ArrowIcon, ChecksIcon, ClipIcon, Disclosure, KeyIcon, LiveIcon, MatchIcon, PlayIcon, QrIcon, SessionsIcon } from '../ui/icons';
 import { F, FeatureCard } from '../ui/feature';
 import { Divider, Group, Row, Segmented, SwitchRow, Tx } from '../ui/kit';
 import { ListedActions, Page } from '../ui/layout';
@@ -112,7 +112,7 @@ export default function Home({ go, settings, setSettings, cal, version, onBack, 
         <SwitchRow title="Spoken Directions" detail="The phone talks you through setting up." value={!!settings.voice} onChange={set('voice')} />
         <ListedActions />
         <Divider />
-        <Row title="ElevenLabs Key" detail="For the players’ names in The Tennis Broker voice." onPress={() => go('key')} chevron={<Disclosure />} />
+        <Row title="ElevenLabs Key" icon={KeyIcon} detail="For the players’ names in The Tennis Broker voice." onPress={() => go('key')} chevron={<Disclosure />} />
       </Group>
     </Page>
   );

@@ -178,6 +178,8 @@ export function Page({ title, lede, step, stepName, onBack, backLabel, actions, 
   if (shape.wide) {
     const leftW = clamp(shape.innerW * 0.38, 264, 360);
     const cardsFrom = pad.left + leftW + WIDE_GAP;
+    // the cards scroll up under an edge as deep as the status bar's room (none on its side), and start clear of it
+    const wideEdge = Math.max(4, shape.inset.top);
     return (
       <View style={s.page}>
         <Ground width={w} />
@@ -197,13 +199,13 @@ export function Page({ title, lede, step, stepName, onBack, backLabel, actions, 
             keyboardShouldPersistTaps="handled"
             keyboardDismissMode="on-drag"
             showsVerticalScrollIndicator={false}
-            contentContainerStyle={[s.cards, { paddingTop: pad.top + 4, paddingBottom: pad.bottom + 4 }]}
+            contentContainerStyle={[s.cards, { paddingTop: wideEdge + 26, paddingBottom: pad.bottom + 4 }]}
           >
             {body}
             {note}
           </ScrollView>
         </View>
-        <Edge width={w} depth={pad.top} from={cardsFrom - 8} to={w - pad.right + 8} />
+        <Edge width={w} depth={wideEdge} from={cardsFrom - 8} to={w - pad.right + 8} />
       </View>
     );
   }

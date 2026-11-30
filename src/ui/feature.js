@@ -39,7 +39,8 @@ function split(style) {
   const outer = {};
   const inner = {};
   for (const [k, v] of Object.entries(flat)) (PLACING.has(k) ? outer : inner)[k] = v;
-  if (outer.height != null || outer.minHeight != null || outer.flex != null) inner.flex = 1;
+  // a card given a height fills it
+  if (outer.height != null || outer.minHeight != null) inner.flexGrow = 1;
   return [outer, inner];
 }
 

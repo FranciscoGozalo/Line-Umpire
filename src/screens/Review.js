@@ -623,13 +623,14 @@ const useS = themed((C) => StyleSheet.create({
   thumb: { position: 'absolute', top: 0, width: THUMB, height: THUMB, borderRadius: THUMB / 2, backgroundColor: BRAND.lime, boxShadow: '0 1px 4px rgba(0, 0, 0, 0.35)' },
   // the calls, in a card of their own
   listCard: { flex: 1, backgroundColor: C.card, borderRadius: 16 },
-  pair: { flexDirection: 'row', gap: GAP },
-  call: { flex: 1, height: ROW, flexDirection: 'row', alignItems: 'center', gap: 9, paddingHorizontal: 12, borderRadius: 10 },
+  // two columns of calls sit side by side in the card, their own margins the gap between them
+  pair: { flexDirection: 'row' },
+  call: { flex: 1, height: ROW, flexDirection: 'row', alignItems: 'center', gap: 9, paddingHorizontal: 10, borderRadius: 10 },
   // the place of a call that isn't there, at the end of an odd number of them: as wide as a call
-  blank: { flex: 1, paddingHorizontal: 12 },
+  blank: { flex: 1, paddingHorizontal: 10 },
   callOn: { backgroundColor: C.tint },
   pressed: { opacity: 0.7 },
-  rule: { position: 'absolute', top: 0, left: 12, right: 12, height: StyleSheet.hairlineWidth, backgroundColor: C.dark ? C.edge : 'rgba(22, 35, 29, 0.12)' },
+  rule: { position: 'absolute', top: 0, left: 10, right: 10, height: StyleSheet.hairlineWidth, backgroundColor: C.dark ? C.edge : 'rgba(22, 35, 29, 0.12)' },
   // room for four figures: a session keeps at most 4,000 bounces
   callN: { width: 34, color: C.dim },
   dot: { width: 8, height: 8, borderRadius: 4 },

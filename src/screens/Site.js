@@ -15,6 +15,8 @@ export default function Site() {
   const T = useType();
   const s = useS();
   const { pad, w, h } = useShape();
+  // wide and low (a phone on its side): the name and the promise beside the way to follow, so both are in view
+  const wide = w > h && w >= 700;
   // in Safari, the tab says what it is
   useEffect(() => {
     if (Platform.OS === 'web' && typeof document !== 'undefined') document.title = 'Line Umpire';
@@ -26,13 +28,13 @@ export default function Site() {
       <ScrollView
         contentContainerStyle={[s.scroll, { minHeight: h, paddingTop: pad.top + 32, paddingBottom: pad.bottom + 32, paddingLeft: pad.left, paddingRight: pad.right }]}
       >
-        <View style={s.column}>
-          <View style={s.top}>
+        <View style={wide ? s.across : s.column}>
+          <View style={[s.top, wide && s.topWide]}>
             <Image source={require('../../assets/icon.png')} style={s.icon} accessibilityIgnoresInvertColors accessible={false} />
             <Tx style={[T.large, s.name]} accessibilityRole="header">Line Umpire</Tx>
             <Tx style={s.promise}>An iPhone on the back fence of a tennis court calls the lines out loud.</Tx>
           </View>
-          <FeatureCard style={s.card}>
+          <FeatureCard style={[s.card, wide && s.cardWide]}>
             <View style={s.badge}>
               <QrIcon size={24} color={BRAND.limeInk} />
             </View>
@@ -51,6 +53,9 @@ const useS = themed((C) => StyleSheet.create({
   root: { flex: 1, backgroundColor: C.bg },
   scroll: { justifyContent: 'center' },
   column: { width: '100%', maxWidth: 480, alignSelf: 'center', gap: 28 },
+  across: { width: '100%', maxWidth: 900, alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 36 },
+  topWide: { flex: 1 },
+  cardWide: { flex: 1 },
   top: { alignItems: 'center', gap: 10 },
   icon: { width: 96, height: 96, borderRadius: 22, marginBottom: 10, boxShadow: C.dark ? '0 0 0 1px rgba(255, 255, 255, 0.10)' : '0 14px 30px -12px rgba(23, 58, 42, 0.45)' },
   name: { textAlign: 'center' },

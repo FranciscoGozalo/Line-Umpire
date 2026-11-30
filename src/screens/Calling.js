@@ -632,7 +632,7 @@ export default function Calling({ go, cam, cal, setCal, status, settings, setDet
             </>
           )}
           left={(
-            <View style={[s.pill, { backgroundColor: paused ? '#8A6A00' : '#C8261F' }]} accessible accessibilityLabel={paused ? 'Calls paused' : shake ? 'Steadying after a shake' : demo ? 'A made-up rally' : 'Calling'}>
+            <View style={[s.pill, { backgroundColor: paused ? '#8A6A00' : C.danger }]} accessible accessibilityLabel={paused ? 'Calls paused' : shake ? 'Steadying after a shake' : demo ? 'A made-up rally' : 'Calling'}>
               {paused ? null : <View style={s.pillDot} />}
               <Tx style={s.pillText}>{paused ? 'Paused' : shake ? 'Steadying' : demo ? 'A Made-Up Rally' : 'Calling'}</Tx>
             </View>

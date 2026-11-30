@@ -678,7 +678,7 @@ const useS = themed((C) => StyleSheet.create({
     maxWidth: 440,
   },
   noteText: { color: C.ink, fontSize: 15, lineHeight: 20, fontWeight: '600', textAlign: 'center' },
-  rec: { position: 'absolute', height: 28, flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: '#C8261F', paddingHorizontal: 14, borderRadius: 14 },
+  rec: { position: 'absolute', height: 28, flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: C.danger, paddingHorizontal: 14, borderRadius: 14 },
   recDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: '#fff' },
   recText: { color: '#fff', fontWeight: '700', fontSize: 14, fontVariant: ['tabular-nums'] },
 }));
