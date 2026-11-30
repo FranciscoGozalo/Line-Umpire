@@ -327,6 +327,39 @@ the team's App ID for `/l/*`), and the app would take the address as it opens (`
 takes `lineumpire://show`) and open the link's view (`idFromLink`). The same build could scan a code from Follow
 Another Phone with the camera it already has.
 
+## The look
+
+The same family as The Tennis Broker's, so the two read as siblings (Francisco, 30 November 2026: "Can we ensure both
+the site and the app have a premium UI like the tennis broker? Right now it looks unpolished and amateurish."). Deep
+green `#2F6B4F` and lime `#D7F24A` on TTB's calm ground, light or dark as the iPhone is: `#F7F7F3` with white cards, or
+`#0F1512` with TTB's dark cards. Restraint throughout: the same thing looks the same everywhere.
+
+- **Where it lives.** `src/ui/theme.js`: every colour by what it is for (light and dark), the type, the corners of
+  each kind of surface, `themed` for a screen's own styles, and Reduce Motion, Reduce Transparency and Increase
+  Contrast. `src/ui/ground.js`: TTB's ground behind every page (a lime light in the top corner, a green one opposite,
+  fine court lines), its echo at the foot, and the scroll edges, so a page fades away under the way back and under its
+  main button. `src/ui/feature.js`: the deep green card lit from within, and the words on it. `src/ui/kit.js`: one look
+  for each control (the page's main button 56 tall in the green, a second way on in glass or the green's tint, Stop in
+  red, the segmented control green when chosen, grouped lists with each way on's picture in the green, the four steps
+  as TTB's circles), and `src/ui/glass.js`.
+- **Light and dark.** The pages follow the iPhone. The camera's steps (Aim, Mark, Checks, Calling, the picture asking
+  to turn the phone, and what is laid over them) are always dark around the picture, as Apple's Camera is
+  (`<Scheme dark>` in `App.js`). Builds 0.2.0 and 0.3.0 were made with `"userInterfaceStyle": "dark"`, which iOS
+  applies to the whole app, so there the app shows its dark look whatever the iPhone is set to; `app.json` now asks
+  for `"automatic"`, so the next build follows the iPhone. In Safari (the second phone, the site) it follows the phone
+  already.
+- **One hero a page**, a feature card: Home's Ready to Call (the court kept, and a match in play with its score in
+  lime), Match's score, a session's court with its calls (Sessions), the second phone's latest call, and the site's
+  To follow its calls. With Increase Contrast, the plain green.
+- **The court from above and close up** is a picture of a court in the app's greens, the same in light and dark:
+  lime in, red out, amber too close to call.
+- **The calls**: OUT and FAULT in red, IN in lime, too close in amber, in the heaviest weight, with no shadows.
+- **Glass only for what floats** over content: the way back, the camera's controls, the strip's discs, Close, Previous
+  and Next, a page's second button. Liquid Glass where the build has it, frosted elsewhere, solid with Reduce
+  Transparency.
+- **Seeing it**: `node tools/preview.mjs --scheme dark` (light by default, as an iPhone comes); `?screen=site` is the
+  site's root.
+
 ## How it decides
 
 The same logic as the line-calling mock, tested here on simulated play (`npm test`).
@@ -353,7 +386,7 @@ The same logic as the line-calling mock, tested here on simulated play (`npm tes
 | `src/demo` | Try It Here: the made-up rally (`play.js`), its drawn court (`DrawnCourt.js`), and the simulator behind it and behind the tests (`sim.js`: play, what a ball finder would report of it, and where each ball really landed) |
 | `docs` | Plans: calls like a real umpire, with recorded voices (`calls.md`), keeping the score (`scoring.md`), the ball network (`ball-net.md`), and the live link (`live-link.md`) |
 | `src/screens` | The screens: Home, Speaker, Aim, Mark, Checks, Calling, Clips, Match, Key (the ElevenLabs key), Review (looking back: the first screen of an iPhone Duo that is open, and Sessions everywhere else), CallView (a call from above, over the screen it was opened from), Turn (shown over a camera step while the phone is upright, or the Duo open), Share (the live link's sheet, and its button over the camera), Follow (Follow Another Phone), Viewer (the second phone's view, in Safari and in the app) and Site (the site's root) |
-| `src/ui` | The look: the controls every screen is made of (`kit.js`), how a screen is laid out at any shape (`layout.js`: a page, or a camera step's words; `stage.js`: where a camera step's picture and its words go, and `strip.js`: where a page's buttons go in the strip down the side of a closed, upright iPhone Duo, both plain arithmetic with tests), what floats over the camera (`camera.js`), glass (`glass.js`), a match's score and point buttons while calling (`match.js`), the court from above with its balls (`plan.js`), the pictures (`icons.js`, Apple's symbols where the build has them: `symbol.ios.js`), picture pixels to screen points (`mapping.js`), asking first in an action sheet (`ask.js`; iOS's own on iPhone: `ask.ios.js`), a row swiped left to delete (`swipeRow.js`, and where a swipe ends, `swipe.js`, plain arithmetic with tests), a QR code (`qr.js`) |
+| `src/ui` | The look ("The look", above): its colours, type and light or dark (`theme.js`), TTB's ground and scroll edges (`ground.js`), the deep green feature card (`feature.js`), the controls every screen is made of (`kit.js`), how a screen is laid out at any shape (`layout.js`: a page, or a camera step's words; `stage.js`: where a camera step's picture and its words go, and `strip.js`: where a page's buttons go in the strip down the side of a closed, upright iPhone Duo, both plain arithmetic with tests), what floats over the camera (`camera.js`), glass (`glass.js`), a match's score and point buttons while calling (`match.js`), the court from above with its balls (`plan.js`), the pictures (`icons.js`, Apple's symbols where the build has them: `symbol.ios.js`), picture pixels to screen points (`mapping.js`), asking first in an action sheet (`ask.js`; iOS's own on iPhone: `ask.ios.js`), a row swiped left to delete (`swipeRow.js`, and where a swipe ends, `swipe.js`, plain arithmetic with tests), a QR code (`qr.js`) |
 | `tools` | `preview.mjs`: every screen at every shape, photographed in a browser. `voice-files.mjs`: writes `src/voice-files.js` from `assets/voice`. `find-ball.mjs`: the phone's ball finder run over a test clip here, to try its settings before they are sent to the phone (`ball-finder.mjs` is the Swift's twin). `replay.mjs`: a session's calls, or a clip's note played through the umpire again, read out plainly. `call-texts.mjs`: every clip recorded voices would need (it makes nothing). `find-court.mjs`: the search that finds the court by itself tried on rendered courts (`court-picture.mjs`) through the line finder's twin (`line-finder.mjs`): how often it finds the court, how often a wrong one, and what an attempt costs. `ball-net/`: the ball network, converted to Core ML and checked. `live-local.mjs`: the live link's site and server on this computer, with a made-up phone on the fence (or the app itself), photographed |
 | `modules/line-umpire-camera` | The native side, in Swift: the camera at full frame rate, the ball finder, the line finder, test clips, the voice, the motion sensor, and from 0.3.0 the ball network (`BallNet.swift` and its models in `BallNet/`, run only while `BALL_NET` is on). `index.web.js` stands in for it in the browser preview |
 | `modules/watch-link` | The iPhone's side of the Apple Watch app, in Swift: WatchConnectivity (from 0.3.0) |
@@ -371,8 +404,9 @@ The closed Duo's on its side are measured from Francisco's screenshot of the dev
 system's pill, 25 on the other, 34 at the foot (`--duo-bottom 21` tries another foot).
 It writes one picture a state, a contact sheet a shape (`sheet-<shape>.html`) and `index.html`. Where the system
 draws (the Dynamic Island's band, the Duo's column, the Home indicator) is striped pink, so anything of ours under it
-shows; `--plain` leaves that out, `--only aim` (a screen or a shape) takes fewer, `--no-export` reuses `dist/`. It
-fails if the page logged a warning or an error.
+shows; `--plain` leaves that out, `--only aim` (a screen or a shape) takes fewer, `--no-export` reuses `dist/`,
+`--scheme dark` is the iPhone set to dark (light by default) and `--dist <folder>` photographs another export (an
+earlier build kept to compare with). It fails if the page logged a warning or an error.
 
 In the browser the camera is a stand-in (`modules/line-umpire-camera/index.web.js`): a drawn court as a phone 2.6 m up
 the back fence would see it, whose line finder answers with where the crossings really are. The page's address opens
