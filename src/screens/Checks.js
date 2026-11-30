@@ -1,12 +1,15 @@
 /* Step 4: what the phone has worked out about where it is, how close its calls should be, and a few things to check
-   before you play: the mount (a shake test), the speaker, the battery, the heat. Then Start Calling. */
+   before you play: the mount (a shake test), the speaker, the battery, the heat. Then Start Calling. With Spoken
+   Directions on, the shake test is talked through in The Tennis Broker voice (src/voice.js; core/directions.js), at
+   once, as the iPhone voice said it before. */
 import React, { useEffect, useRef, useState } from 'react';
-import { audioRoute, battery, motion, say, thermalState } from '../../modules/line-umpire-camera';
+import { audioRoute, battery, motion, thermalState } from '../../modules/line-umpire-camera';
 import { expectations, framing, turnedBy } from '../core/guide';
 import { Button, Group, Row, Rows, Tx } from '../ui/kit';
 import { Page } from '../ui/layout';
 import { useColours, useType } from '../ui/theme';
 import { SPEAKERS } from './Speaker';
+import { sayWords } from '../voice';
 
 const MOUNT = { todo: 'Not tested', testing: 'Shake the fence…', solid: 'Solid', wobbly: 'Wobbles: tighten it', moved: 'It moved: aim again' };
 const HEAT = { nominal: 'Normal', fair: 'Warm', serious: 'Hot', critical: 'Too hot' };
@@ -47,7 +50,7 @@ export default function Checks({ go, cal, settings, record, recording, status, i
   const fr = framing(cal);
 
   function testMount() {
-    if (settings.voice) say('Give the fence a gentle shake, then let go.').catch(() => {});
+    if (settings.voice) sayWords('Give the fence a gentle shake, then let go.', { interrupt: true });
     let first = null;
     let last = null;
     let most = 0;
@@ -67,7 +70,7 @@ export default function Checks({ go, cal, settings, record, recording, status, i
         const verdict = settled > 0.4 ? 'moved' : most > 1.5 ? 'wobbly' : 'solid';
         setShake({ state: verdict, most, settled });
         const words = { moved: 'It moved. Aim it and mark the court again.', wobbly: 'It wobbles. Tighten the mount, then test again.', solid: 'Mount is solid.' };
-        if (settings.voice) say(words[verdict]).catch(() => {});
+        if (settings.voice) sayWords(words[verdict], { interrupt: true });
       }
     }, 50);
   }
