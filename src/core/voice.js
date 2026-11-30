@@ -8,7 +8,9 @@
      · the score, a few short sentences said one after the other ("Game, Sam.", "Sam leads three games to two.",
        "Change ends."). A sentence plays as a recording when one says exactly those words: the game scores and the
        chair's lines are recorded (assets/voice), and a sentence with a name in it may have been made in The Tennis
-       Broker voice and kept on the phone (`phrases`, src/broker.js).
+       Broker voice and kept on the phone (`phrases`, src/broker.js);
+     · a direction while setting up ("Turn the phone on its side."), with Spoken Directions on: words with two
+       recorded takes each (directions.js), played in turn so the same take is never heard twice running.
 
    One voice for each thing said: if every sentence of it can play as a recording it is played, one recording after
    another; if any can't, the iPhone voice says all of it, at once. A sentence is never left unsaid, and a voice
@@ -19,6 +21,7 @@
    what comes next is started when the one before has finished; the iPhone voice's length is an estimate. Plain
    JavaScript: the clock, the timers and the two ways of making a sound are handed in, so it is tested. */
 import { CHAIR_LINES, IPHONE_VOICE, LEVELS, Takes } from './calls.js';
+import { DIRECTIONS, directionTakes } from './directions.js';
 
 // The chair's recordings, by the name calls.js gives each line.
 export const CHAIR_CLIPS = {
@@ -79,6 +82,17 @@ export function recordedWords(names) {
   return map;
 }
 
+/* The directions' recordings (directions.js), by their words: a map from wordsKey to the names of the takes
+   recorded, in order. A direction with none recorded isn't in it. */
+export function recordedDirections(names) {
+  const map = new Map();
+  for (const [words, id] of Object.entries(DIRECTIONS)) {
+    const takes = directionTakes(id, names);
+    if (takes.length) map.set(wordsKey(words), { id, takes });
+  }
+  return map;
+}
+
 export class Voice {
   /* say(text, options): the iPhone voice. playClip(name, volume): a loaded recording, answering (or resolving to)
      whether it played. lengths: each recording's seconds. phrases: { lookup(words) } giving { clip, len } for a
@@ -96,6 +110,7 @@ export class Voice {
     this.takes = takesOf(this.names);
     this.faultTakes = takesOf(this.names, 'fault');
     this.byWords = recordedWords(this.names);
+    this.directions = recordedDirections(this.names);
     this.bag = new Takes(seed >>> 0 || 1);
     this.ready = new Set();
     // what is waiting to be said, in order; each part is { clip, len, words } or { words, options }
@@ -149,10 +164,12 @@ export class Voice {
     return part;
   }
 
-  // Words with no recording of their own, in the iPhone voice, in turn (or at once, dropping what was waiting).
+  /* Words, in turn (or at once, dropping what was waiting): a direction's recording where one says exactly these
+     words, else the iPhone voice. */
   words(text, { interrupt = false, options } = {}) {
     if (!text) return null;
-    const part = { words: text, options };
+    const take = this.directionTake(text);
+    const part = take ? { clip: take, len: this.lengths[take] || speakingTime(text), words: text, options } : { words: text, options };
     if (interrupt) this.startNow([part], true);
     else this.enqueue([part]);
     return part;
@@ -166,6 +183,16 @@ export class Voice {
     const missing = list.filter((t, i) => !clips[i]);
     if (!missing.length) return { parts: clips, missing };
     return { parts: [{ words: list.join(' ') }], missing };
+  }
+
+  /* The take of a direction to play for these words: the next of its takes loaded, in a shuffled round so the same
+     one is never heard twice running; null where no recording of them is loaded (the iPhone voice says them). */
+  directionTake(text) {
+    const dir = this.directions.get(wordsKey(text));
+    if (!dir) return null;
+    const ready = dir.takes.filter((n) => this.ready.has(n));
+    if (!ready.length) return null;
+    return ready[this.bag.next(`dir:${dir.id}`, ready.length) % ready.length];
   }
 
   // The score (announce's sentences), in its turn.

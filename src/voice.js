@@ -9,7 +9,8 @@
      sayLine(level, opts)   "Out" at that strength (calls.js LEVELS), at once ({ inTurn: true }: after what is said)
      sayChair(id, opts)     a chair line (calls.js CHAIR_LINES); { interrupt: true } at once, else in its turn
      sayScore(sentences)    the score (score.js announce, or a sentence of its own), in its turn
-     sayWords(text, opts)   words with no recording, in the iPhone voice
+     sayWords(text, opts)   words, in their turn ({ interrupt: true }: at once): a Spoken Direction plays one of its
+                            recorded takes (core/directions.js), anything else is the iPhone voice
      hush()                 what is waiting to be said is dropped (a screen is left)
      unrecorded(list)       of these sentences, those no recording says (what src/broker.js would have to make) */
 import { Asset } from 'expo-asset';

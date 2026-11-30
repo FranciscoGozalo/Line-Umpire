@@ -10,9 +10,10 @@
    it: holdStills, App.js); only while the phone is still, on its side and on Aim; never while a test clip records (the
    line finder works on the camera's own queue, and the clip would lose frames); and it stops when Aim is left.
 
-   Spoken Directions: the court found and not found in The Tennis Broker voice (the chair's lines found and notFound,
-   recorded), the level and the sentence in the iPhone voice, all through src/voice.js, which says a line in the iPhone
-   voice wherever its recording can't play. */
+   Spoken Directions, all in The Tennis Broker voice through src/voice.js: the court found and not found are the
+   chair's recorded lines (found and notFound); the level and the sentence are recorded directions (sayWords plays a
+   take of each where one says exactly its words: core/directions.js). The iPhone voice says a line wherever its
+   recording can't play. */
 import React, { useEffect, useRef, useState } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 import Svg, { Line, Path } from 'react-native-svg';
