@@ -22,6 +22,14 @@
    nothing after a first fault, as the ITF's procedure has it. Each call kept in the session's notes has the score as
    it stood, and the notes keep the match.
 
+   Let, beside Undo (the panel beside the picture; not in the slim bar under it, where it doesn't fit without the
+   rest giving way, so Test Clip floats over the picture's top right in its place in the panel, as it does over the
+   bar): the phone can't see a let, so this says the last serve was one, and it is played again, the same serve,
+   first or second (match.js giveLet). A fault the phone called on that very serve is taken back with it, a double
+   fault's point too. The umpire looks for that serve again (umpire.js letServe), and the chair says "Let. First
+   service." or "Let. Second service." It is offered while the last serve is what it would be about (umpire.js
+   letOpen: not in the middle of a rally), and from the Apple Watch and the second phone too; Undo takes it back.
+
    With Neural Ball Finder on (the first screen; only where the build has the ball network: src/tuning.js
    ballNetFor), each call waits for the network to confirm the ball (src/core/umpire.js) while the camera says it is
    ready; the badge over the picture then reads "Calling · Neural", and the status line what each of its checks costs.
@@ -35,7 +43,7 @@ import { again } from '../awake';
 import { ahead, open as openPhrases } from '../broker';
 import { doubtAt, lineCall } from '../core/calls';
 import { FELL_BACK, finderInfo, finderNow, sessionFinder } from '../core/finder';
-import { afterCall, aheadPhrases, give, nextSentences, opening, scoreboard, scoreLine, serveOf, stateOf, takeBack } from '../core/match';
+import { afterCall, aheadPhrases, canTakeBack, give, giveLet, lastLet, nextSentences, opening, scoreboard, scoreLine, serveOf, stateOf, takeBack } from '../core/match';
 import { applyH, lineSegments } from '../core/geometry';
 import { searchArea } from '../core/guide';
 import { wayIn } from '../core/path';
@@ -45,7 +53,7 @@ import { LiveUmpire } from '../core/umpire';
 import { ballNetFor, SPEAKER_AWAKE } from '../tuning';
 import { useWatchCalling, useWatchMatch } from '../watch';
 import { ClipButton, GlassButton, HALO, LINE, TopCorners } from '../ui/camera';
-import { Disclosure, EyeIcon, RecordDot, SpeakerIcon, UndoIcon } from '../ui/icons';
+import { Disclosure, EyeIcon, LetIcon, RecordDot, SpeakerIcon, UndoIcon } from '../ui/icons';
 import { Button, SIZE, Tx } from '../ui/kit';
 import { BAR_ROOMY, BAR_TEXT, boxStyle, StepPanel } from '../ui/layout';
 import { PointButton, ScoreBlock } from '../ui/match';
@@ -150,6 +158,8 @@ export default function Calling({ go, cam, cal, setCal, status, settings, setDet
   matchRef.current = matchOn ? match : null;
   // the faults called on the point being played (match.js serveOf): the next serve is the second after one
   const faults = useRef(null);
+  // the last serve the umpire saw, for a let to be about (match.js giveLet): { points, second, fault, gave }
+  const lastServe = useRef(null);
   // where the next serve comes from, for the umpire to judge it against its box: from the scoreboard in a match
   const tellServe = () => {
     const m = matchRef.current;
@@ -187,7 +197,8 @@ export default function Calling({ go, cam, cal, setCal, status, settings, setDet
     return r;
   }
 
-  // The last point taken back, however it was given: "Correction." and the score as it now stands.
+  // The last point taken back, however it was given, or a let given since it: "Correction." and the score as it now
+  // stands. A let taken back leaves the faults on the point as they were before it.
   function undoPoint() {
     const m = matchRef.current;
     if (!m) return;
@@ -195,12 +206,47 @@ export default function Calling({ go, cam, cal, setCal, status, settings, setDet
     if (!r.taken) return;
     matchRef.current = r.match;
     setMatch(r.match);
+    if (r.was === 'let') {
+      faults.current = r.faults;
+      lastServe.current = r.last;
+    }
     notes.current.points = (notes.current.points || 0) + 1;
     tellServe();
     // the score of the point taken back, if it is still waiting to be said, isn't said
     hush();
     sayScore(r.said);
     wantNext(r.state);
+  }
+
+  // Whether a let can be given now: a match in play, and the last serve is what it would be about (umpire.js
+  // letOpen). Paused, the umpire isn't watching: a serve is due when calls carry on.
+  function letOpen() {
+    const m = matchRef.current;
+    const st = m ? stateOf(m) : null;
+    if (!st || st.over) return false;
+    return pausedRef.current || !ump.current || ump.current.letOpen();
+  }
+
+  /* A let ('tap' here, 'watch' or 'live'): the last serve is played again, the same serve, first or second, and a
+     fault the phone called on it taken back (match.js giveLet). The umpire looks for that serve again; the chair
+     says "Let. First service." or "Let. Second service." in its turn (a double fault's score taken back with it, if
+     still waiting to be said, isn't said). Returns { said }, or null if nothing was done. */
+  function giveLetNow(by) {
+    const m = matchRef.current;
+    if (!m || !letOpen()) return null;
+    const r = giveLet(m, faults.current, lastServe.current, by);
+    if (r.match === m) return null;
+    matchRef.current = r.match;
+    setMatch(r.match);
+    faults.current = r.faults;
+    lastServe.current = null;
+    notes.current.points = (notes.current.points || 0) + 1;
+    tellServe();
+    if (ump.current) ump.current.letServe({ second: r.second });
+    if (r.took === 'double') hush();
+    sayChair(r.second ? 'letSecond' : 'letFirst');
+    wantNext(r.state);
+    return { said: r.said.join(' ') };
   }
 
   // paused, the court's lines are checked against the picture: ask for the picture to be there
@@ -311,6 +357,8 @@ export default function Calling({ go, cam, cal, setCal, status, settings, setDet
           const to = after ? after.to : null;
           const second = !!(after && after.second);
           const scored = before ? { score: scoreLine(before), ...(to != null ? { point: to } : null) } : null;
+          // the last serve seen, for a let: whether a fault was counted on it, and whether that gave a point
+          if (serve && m) lastServe.current = { points: m.points.length, second, fault: after.by === 'fault', gave: to != null };
           if (to != null) givePoint(to, after.by);
           /* A judged call, as the session's file keeps it (and the Apple Watch reads it):
                t, bounce  when the call was made and when the ball bounced: seconds on the camera's own clock
@@ -355,6 +403,12 @@ export default function Calling({ go, cam, cal, setCal, status, settings, setDet
           viewCalls.current = viewCalls.current.concat(readCall(event, n)).slice(-VIEW_KEEPS);
         } else {
           notes.current.events.push({ ...note, notCalled: ev.why });
+          // a serve taken as good without being judged (too far from the boxes to judge): the last serve, for a let
+          const m = matchRef.current;
+          if (m && typeof ev.why === 'string' && ev.why.startsWith('serve:')) {
+            const at = serveOf(m, faults.current);
+            if (at) lastServe.current = { points: m.points.length, second: at.second, fault: false, gave: false };
+          }
         }
         if (notes.current.events.length > 4000) notes.current.events.shift();
       }
@@ -454,14 +508,21 @@ export default function Calling({ go, cam, cal, setCal, status, settings, setDet
   }, []);
 
   /* The Apple Watch (src/watch.js): this session's calls as they are looked at from above (with their doubt and way
-     in), and Mute and Stop from the wrist; and the match, whose Point and Undo there are this screen's own buttons'
-     (a point given there is 'watch' in the match's points). The live link's second phone (src/live.js) reads the
-     same, and its Point and Undo come through the same handlers (its points are 'live'). */
+     in), and Mute and Stop from the wrist; and the match, whose Point, Undo and Let there are this screen's own
+     buttons' (a point given there is 'watch' in the match's points), with whether the serve to come is the second and
+     a let can be given now. The live link's second phone (src/live.js) reads the same, and its Point, Undo and Let
+     come through the same handlers (its points are 'live'). */
   useWatchCalling({ calls: viewCalls.current, total: judged.current, outs: outsSeen.current, faults: faultsSeen.current, paused, muted, demo, cal, lines: settings.lines, stop: () => stop(), mute: setMuted });
+  const serveNow = matchOn ? serveOf(match, faults.current) : null;
+  const canLet = matchOn && letOpen();
   useWatchMatch(matchOn ? match : null, {
     point: (side, by) => (givePoint(side, by === 'live' ? 'live' : 'watch') ? null : { ok: false, error: 'The point wasn’t added on your iPhone.' }),
     undo: () => { undoPoint(); },
-  });
+    let: (by) => {
+      if (!letOpen()) return { ok: false, error: 'A rally is on. Give the let once it stops.' };
+      return giveLetNow(by === 'live' ? 'live' : 'watch') || { ok: false, error: 'The let wasn’t given on your iPhone.' };
+    },
+  }, { second: !!(serveNow && serveNow.second), canLet });
 
   function resume() {
     if (!demo) {
@@ -538,12 +599,21 @@ export default function Calling({ go, cam, cal, setCal, status, settings, setDet
   const words = (c) => `${verdict(c)} · ${cm(c.margin)} · ${c.line}`;
   const dot = (c) => ({ backgroundColor: c.close ? C.close : c.out ? C.out : C.in });
 
-  // with a match, the panel's four controls share its width; in the bar, beside the score, the last call and the
-  // point buttons, there is room for Undo only, and Mute, View and Clip float over the picture's top right
+  /* with a match, the panel's four controls share its width: Undo and Let (until the match is won), Mute and View,
+     with Test Clip floating over the picture's top right beside Share (once it is won, Undo, Mute, View and Clip, as
+     without Let). In the bar, beside the score, the last call and the point buttons, there is room for Undo only, and
+     Mute, View and Clip float over the picture's top right: Let would make the rest give way, so it is left out
+     there (the Apple Watch and the second phone give it) */
   const narrow = !!board && !bar;
   const undoTool = board ? (
-    <Tool key="undo" bare={!named} narrow={narrow} title="Undo" label="Undo the Last Point" disabled={!match.points.length} onPress={undoPoint}>
+    <Tool key="undo" bare={!named} narrow={narrow} title="Undo" label={lastLet(match) ? 'Undo the Let' : 'Undo the Last Point'} disabled={!canTakeBack(match)} onPress={undoPoint}>
       <UndoIcon />
+    </Tool>
+  ) : null;
+  const letShown = !!board && !bar && !board.over;
+  const letTool = letShown ? (
+    <Tool key="let" bare={!named} narrow={narrow} title="Let" label={`Let: Play the ${serveNow && serveNow.second ? 'Second' : 'First'} Serve Again`} disabled={!canLet} onPress={() => giveLetNow('tap')}>
+      <LetIcon />
     </Tool>
   ) : null;
   const muteTool = (
@@ -564,7 +634,7 @@ export default function Calling({ go, cam, cal, setCal, status, settings, setDet
   const floating = !!board && bar;
   const tools = (
     <View style={bar ? s.toolsBar : s.tools}>
-      {floating ? [undoTool] : [undoTool, muteTool, viewTool, clipTool].filter(Boolean)}
+      {floating ? [undoTool] : letShown ? [undoTool, letTool, muteTool, viewTool] : [undoTool, muteTool, viewTool, clipTool].filter(Boolean)}
     </View>
   );
   // a point to a side, by its name; none once the match is won
@@ -678,9 +748,10 @@ export default function Calling({ go, cam, cal, setCal, status, settings, setDet
             </>
           ) : (
             <>
-              {/* sharing with a second phone (the live link); the time left on a test clip sits beside it */}
+              {/* sharing with a second phone (the live link); the time left on a test clip sits beside it, and with Let in
+                  the panel, Test Clip itself */}
               <ShareButton onPress={openShare} made={initial && initial.shareMade} />
-              {recording ? <View style={s.recordingRoom} /> : null}
+              {recording ? <View style={s.recordingRoom} /> : letShown && !paused ? <ClipButton record={record} recording={recording} /> : null}
             </>
           )}
           left={(

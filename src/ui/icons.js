@@ -196,6 +196,18 @@ export function UndoIcon({ size = 22, color: given }) {
   return <SF name="arrow.uturn.backward" size={size} color={color} fill={0.66} weight="semibold" drawn={drawn} />;
 }
 
+// A let, the serve played again: a tennis ball, as the Apple Watch's Let has it.
+export function LetIcon({ size = 22, color: given }) {
+  const color = useInk(given);
+  const drawn = (
+    <Icon size={size}>
+      <Circle cx={12} cy={12} r={8} {...line(color, 2)} />
+      <Path d="M5.6 7.2c2.2 1.4 3.3 3 3.3 4.8s-1.1 3.4-3.3 4.8M18.4 7.2c-2.2 1.4-3.3 3-3.3 4.8s1.1 3.4 3.3 4.8" {...line(color, 1.7)} />
+    </Icon>
+  );
+  return <SF name="tennisball" size={size} color={color} fill={0.72} weight="semibold" drawn={drawn} />;
+}
+
 // A key, for the ElevenLabs Key page.
 export function KeyIcon({ size = 24, color: given }) {
   const color = useInk(given);

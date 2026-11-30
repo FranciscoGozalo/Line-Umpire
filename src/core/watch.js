@@ -56,7 +56,12 @@
      server    the side serving the next point (0 or 1)
      line      the whole score on one line, as the iPhone shows it: "6–4 · 3–2 · 30–15"
      over      the match is over; winner: 0 or 1 (−1 until then)
-     canUndo   a point can be taken back (the iPhone's Undo: any point played, the winning one too)
+     canUndo   something can be taken back (the iPhone's Undo: any point played, the winning one too, or a let given
+               since the last point)
+     second    the serve to come is a second serve: a fault has been called on the point being played (new with lets,
+               30 November 2026; a Watch app from before reads only what it knows, and ignores this and the next)
+     canLet    a let can be given now (the iPhone's Let: a match being played, and the last serve is what it would be
+               about: not in the middle of a rally, src/core/umpire.js letOpen)
 
    THE COMMANDS (the Watch to the iPhone). Each carries `at` (ms since 1970, the Watch's clock) and an `id`; the
    iPhone answers each with { ok: true } or { ok: false, error: "what to do instead" } (src/watch.js). A command not
@@ -67,12 +72,17 @@
      { action: 'mute', on: true }      Mute the calls (on: false to hear them again)
      { action: 'point', player: 0 }    a point to side 0 or 1: the iPhone keeps the score and announces it, as for its
                                        own Point button (match.js give, by 'watch')
-     { action: 'undo' }                take the last point back, however it was given (match.js takeBack)
+     { action: 'undo' }                take the last point back, however it was given, or a let given since it
+                                       (match.js takeBack)
+     { action: 'let' }                 a let: the last serve is played again, the same serve, first or second
+                                       (match.js giveLet, by 'watch'); answered, when done, with `said`, what the
+                                       chair says ("Let. Second service."). From the next Watch build; the iPhone
+                                       takes it from any Watch, and from the live link's second phone
      { action: 'sync' }                send the state again (the Watch app opening): answered by the module itself */
 
 import { doubtAt } from './calls.js';
 import { COURT, STRIPS, serveRect } from './geometry.js';
-import { scoreboard, stateOf } from './match.js';
+import { canTakeBack, scoreboard, stateOf } from './match.js';
 import { pathOf } from './path.js';
 
 export const WATCH_FORMAT = 1;
@@ -81,7 +91,7 @@ export const WATCH_FORMAT = 1;
 export const CALLS_KEPT = 50;
 // a call's path: the points nearest the bounce, at most
 const PATH_POINTS = 16;
-export const COMMANDS = ['start', 'stop', 'mute', 'point', 'undo', 'sync'];
+export const COMMANDS = ['start', 'stop', 'mute', 'point', 'undo', 'let', 'sync'];
 
 const r3 = (v) => Math.round(v * 1000) / 1000;
 const finite = (v) => typeof v === 'number' && Number.isFinite(v);
@@ -159,9 +169,10 @@ const sideName = (name, i) => {
   return n || `Player ${i + 1}`;
 };
 
-/* A match for the Watch, from the match being played (src/core/match.js: { started, setup, points, ended }), as its
-   scoreboard shows it (scoreboard(stateOf(match))); null for no match. */
-export function matchForWatch(match) {
+/* A match for the Watch, from the match being played (src/core/match.js: { started, setup, points, lets, ended }), as
+   its scoreboard shows it (scoreboard(stateOf(match))); null for no match. serve: what Calling knows of the serve to
+   come, { second, canLet } (without it, a first serve, and a let can be given while the match is on). */
+export function matchForWatch(match, serve = null) {
   if (!match || !match.setup || !Array.isArray(match.points)) return null;
   const state = stateOf(match);
   if (!state) return null;
@@ -175,7 +186,9 @@ export function matchForWatch(match) {
     line: String(b.line || ''),
     over: !!b.over,
     winner: b.over && (b.winner === 0 || b.winner === 1) ? b.winner : -1,
-    canUndo: match.points.length > 0,
+    canUndo: canTakeBack(match),
+    second: !b.over && !!(serve && serve.second),
+    canLet: !b.over && !(serve && serve.canLet === false),
   };
 }
 

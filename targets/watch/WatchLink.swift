@@ -120,6 +120,8 @@ struct MatchInfo: Equatable {
     var over: Bool = false
     var winner: Int = -1
     var canUndo: Bool = false
+    var second: Bool = false         // the serve to come is the second: a fault has been called on this point
+    var canLet: Bool = false         // a let can be given now (false from an iPhone without Let, which never sends it)
 
     init?(_ value: Any?) {
         guard let dict = value as? [String: Any] else { return nil }
@@ -135,6 +137,8 @@ struct MatchInfo: Equatable {
         over = Plain.flag(dict["over"])
         winner = Plain.int(dict["winner"]) ?? -1
         canUndo = Plain.flag(dict["canUndo"])
+        second = Plain.flag(dict["second"])
+        canLet = Plain.flag(dict["canLet"])
     }
 }
 
@@ -263,14 +267,25 @@ final class WatchLink: NSObject, ObservableObject {
         }
     }
 
+    /// A let: the last serve is played again, the same serve. The score doesn't change, so what the chair says
+    /// ("Let. Second service.", the iPhone's answer) shows here for a moment.
+    func giveLet() {
+        ask(["action": "let"], failed: "The let wasn’t given. Try again.", answered: { reply in
+            if let said = reply["said"] as? String, !said.isEmpty { self.say(said) }
+        }) { ok in
+            if ok { WKInterfaceDevice.current().play(.click) }
+        }
+    }
+
     /// The Watch app has come to the front: the iPhone sends its state again (its module answers this itself).
     func refresh() {
         guard shown == nil, phoneInReach else { return }
         WCSession.default.sendMessage(["action": "sync", "at": Date().timeIntervalSince1970 * 1000], replyHandler: nil, errorHandler: nil)
     }
 
-    /// Sends a command and waits for the iPhone's answer; done(true) once it's done. Anything else is said here.
-    private func ask(_ fields: [String: Any], failed: String, done: @escaping (Bool) -> Void) {
+    /// Sends a command and waits for the iPhone's answer; done(true) once it's done (answered first with the answer
+    /// itself, where it says more than ok). Anything else is said here.
+    private func ask(_ fields: [String: Any], failed: String, answered: (([String: Any]) -> Void)? = nil, done: @escaping (Bool) -> Void) {
         guard shown == nil else { done(false); return }
         guard phoneInReach else {
             WKInterfaceDevice.current().play(.failure)
@@ -287,6 +302,7 @@ final class WatchLink: NSObject, ObservableObject {
             DispatchQueue.main.async {
                 self.busy = nil
                 if Plain.flag(reply["ok"]) {
+                    answered?(reply)
                     done(true)
                     return
                 }
@@ -429,6 +445,7 @@ enum Sample {
             state["match"] = [
                 "names": ["Morag", "Sam"], "sets": [[6, 4]], "games": [3, 2], "points": ["30", "15"], "server": 0,
                 "line": "6–4 · 3–2 · 30–15", "over": false, "winner": -1, "canUndo": true,
+                "second": false, "canLet": true,
             ] as [String: Any]
         }
         return state

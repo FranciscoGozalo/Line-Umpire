@@ -1,7 +1,7 @@
 /* Sharing the calls with a second phone, from the phone on the fence: the live link (src/core/live.js sets out the
    formats and the server's addresses; netlify/lib/live.mjs is the server). Share opens a link on the server; from
    then on this phone pushes its state whenever it changes, each call once, and takes what the second phone asked
-   for (a point, Undo) with each push, answering it through the same handlers as the Apple Watch's (src/watch.js
+   for (a point, Undo, a let) with each push, answering it through the same handlers as the Apple Watch's (src/watch.js
    answerCommand). Stop Sharing ends the link on the server.
 
    Calling never waits for any of it. The screens hand their parts to src/watch.js as they always have, which only
@@ -171,7 +171,7 @@ async function push() {
   }
 }
 
-/* A command from the second phone: a point or Undo, done exactly as the Watch's is (src/watch.js answerCommand), and
+/* A command from the second phone: a point, Undo or a let, done exactly as the Watch's is (src/watch.js answerCommand), and
    its answer sent with the next push, a moment later, once the screen has the point it gave. */
 async function take(c, s) {
   if (!c || typeof c.id !== 'string' || !LIVE_COMMANDS.includes(c.action)) return;

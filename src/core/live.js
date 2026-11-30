@@ -1,11 +1,11 @@
 /* The live link: a second phone following the one on the fence, over the internet. The phone on the fence shares a
    link (a QR code); the second phone, in Safari or in the app, sees the calls as they are made, the court from above,
-   each call close up and the score, and with a match on can give points and take the last one back. It can't pause,
-   mute, stop or overrule anything: the phone on the fence calls the lines, and its chair calls the score.
+   each call close up and the score, and with a match on can give points, give a let and take the last one back. It
+   can't pause, mute, stop or overrule anything: the phone on the fence calls the lines, and its chair calls the score.
 
    The second phone is another Apple Watch over the internet. What the fence phone sends is the Watch's STATE
-   (src/core/watch.js), extended below; what the second phone sends are two of the Watch's COMMANDS, point and undo,
-   which the fence phone answers through the very handlers that answer the Watch's (src/watch.js). Between the two
+   (src/core/watch.js), extended below; what the second phone sends are three of the Watch's COMMANDS, point, undo and
+   let, which the fence phone answers through the very handlers that answer the Watch's (src/watch.js). Between the two
    phones is a small server (netlify/lib/live.mjs, on Netlify, with Netlify Blobs): the fence phone pushes to it, the
    second phone asks it, and nothing goes from one phone to the other directly. Set out here, in one place, and used
    by both phones and the server. Plain JavaScript: no React, no Expo.
@@ -18,11 +18,14 @@
      v, ready, hint, calling, paused, muted, demo, session, total, outs, play   as the Watch's
      lines     'singles' or 'doubles' (the Watch has it only as metres, in play)
      faults    of the outs, how many were serves out of their box ("7 out · 2 faults")
-     match     the Watch's MATCH (names, sets, games, points, server, line, over, winner, canUndo), and with it, so the
-               second phone can show a point it gives at once, before the fence phone has answered:
+     match     the Watch's MATCH (names, sets, games, points, server, line, over, winner, canUndo, second, canLet:
+               second and canLet only from a fence phone that has Let, 30 November 2026), and with it, so the second
+               phone can show a point it gives at once, before the fence phone has answered:
                  setup   the match's setup (src/core/match.js: kind, players' first names, server, near, format,
                          fromOuts)
                  won     who won each point so far, in order, one character a point: "0110…"
+                 lets    how many lets the match has had (from a fence phone that has Let), so the second phone sees
+                         its let taken; letLast, whether the latest thing done was a let (Undo would take it back)
      sentAt    when the fence phone sent it (ms, its own clock)
    and without two of the Watch's: `court` (the painted lines: the second phone has them, src/core/geometry.js) and
    `calls`, which go by number instead, below, so a long session isn't sent again with every change. Like the
@@ -60,19 +63,21 @@
                                        clock, as now is; answers: the fence phone's answers to commands
                                        ({ id, ok, error? }) of the last minute. state is left out, with same: true,
                                        when its sentAt is `seen` (the second phone has it already)
-     POST   /api/live/<id>/command     the second phone asks for a point or Undo: { id, action: 'point', player: 0 or 1 }
-                                       or { id, action: 'undo' } (id: its own, to find the answer by). 202 { ok, id }
+     POST   /api/live/<id>/command     the second phone asks for a point, Undo or a let: { id, action: 'point', player:
+                                       0 or 1 }, { id, action: 'undo' } or { id, action: 'let' } (id: its own, to find
+                                       the answer by). 202 { ok, id }. The server takes only these three
+                                       (LIVE_COMMANDS): 'let' from the site deployed with it, 30 November 2026
    A link that has stopped answers 410 { stopped: true }; one not heard from for LIMITS.idle (12 hours), 410
    { gone: true }, and it is deleted; one that never was, 404 { gone: true }. Nothing of a session is kept after it:
    the calls and commands go when the fence phone stops sharing, and an hourly clean-up deletes anything idle. */
-import { give, setupOf, takeBack } from './match.js';
+import { give, lastLet, letsOf, setupOf, takeBack } from './match.js';
 import { pathOf } from './path.js';
 import { countsWords, readCall } from './review.js';
 import { matchForWatch, watchState } from './watch.js';
 
 export const LIVE_FORMAT = 1;
 export const LIVE_ORIGIN = 'https://line-umpire.netlify.app';
-export const LIVE_COMMANDS = ['point', 'undo'];
+export const LIVE_COMMANDS = ['point', 'undo', 'let'];
 
 /* The limits, so a stray link (or a broken phone) can't fill the server's store, and nothing waits too long. */
 export const LIMITS = {
@@ -162,11 +167,12 @@ export function callsToSend(calls, have = 0, most = LIMITS.callsPerPush) {
   return out;
 }
 
-/* The match as the second phone is sent it: the Watch's MATCH, its setup, and who won each point. null for none. */
-export function liveMatch(match) {
-  const board = matchForWatch(match);
+/* The match as the second phone is sent it: the Watch's MATCH, its setup, who won each point and how many lets it has
+   had. null for none. serve: what Calling knows of the serve to come ({ second, canLet }: the Watch's MATCH has it). */
+export function liveMatch(match, serve = null) {
+  const board = matchForWatch(match, serve);
   if (!board) return null;
-  return { ...board, setup: setupOf(match.setup), won: match.points.map((p) => (p.to === 1 ? '1' : '0')).join('') };
+  return { ...board, setup: setupOf(match.setup), won: match.points.map((p) => (p.to === 1 ? '1' : '0')).join(''), lets: letsOf(match).length, letLast: !!lastLet(match) };
 }
 
 /* The whole state, from the parts the screens give (src/watch.js): the Watch's, and `game`, the match being played
@@ -177,7 +183,7 @@ export function liveState(parts = {}) {
   const s = parts.session || {};
   const lines = (parts.calling && parts.calling.lines) || a.lines;
   const state = { ...watch, v: LIVE_FORMAT, lines: lines === 'doubles' ? 'doubles' : 'singles', faults: finite(s.faults) ? s.faults : 0 };
-  const m = liveMatch(parts.game);
+  const m = liveMatch(parts.game, parts.match);
   if (m) state.match = m;
   return state;
 }
@@ -299,15 +305,23 @@ export function matchFromLive(m) {
 }
 
 /* A command from the second phone, as it will turn out if the fence phone takes it: the match (in the STATE's form)
-   with the point given or taken back, worked out by the same scoring (match.js), so it shows at once. null where
-   nothing would change (the match over, no point to take back) or it can't be told. */
+   with the point given or taken back, worked out by the same scoring (match.js), so it shows at once. A let changes
+   no score here (one more let, the latest thing done), as the second phone can't know whether it takes back a fault:
+   the fence phone's state says; and Undo, where the latest thing done was a let (letLast), takes that let back. null
+   where nothing would change (the match over, nothing to take back, a let not open now) or it can't be told. */
 export function predicted(m, command) {
   const match = matchFromLive(m);
   if (!match || !command) return null;
+  const lets = Number.isInteger(m.lets) ? m.lets : 0;
+  if (command.action === 'let') return m.over || m.canLet !== true ? null : { ...m, lets: lets + 1, letLast: true, canUndo: true };
+  if (command.action === 'undo' && m.letLast && lets > 0) return { ...m, lets: lets - 1, letLast: false, canUndo: match.points.length > 0 };
   let next = match;
   if (command.action === 'point' && (command.player === 0 || command.player === 1)) next = give(match, command.player, 'live', 0).match;
   else if (command.action === 'undo') next = takeBack(match).match;
-  return next === match ? null : liveMatch(next);
+  if (next === match) return null;
+  const guess = liveMatch(next, { second: false, canLet: m.canLet !== false });
+  // what only a fence phone with Let sends stays as it was sent (a let isn't a point)
+  return Number.isInteger(m.lets) ? { ...guess, lets } : (({ second, canLet, lets: l, letLast, ...rest }) => rest)(guess);
 }
 
 // A command's own id: short, random enough that two from one phone never meet.

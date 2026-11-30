@@ -33,9 +33,10 @@
    screen, off or on; on, Calling is given the network, ready, still loading or failed to start; and in Sessions,
    today's session and the one three days before were called with it)
    The live link (README, "Second phone"):
-   ?screen=viewer&live=match|calls|waiting|stale|quiet|paused|stopped|gone|refused (a second phone following: live with a
-   match, live without one, waiting for calling to start, last heard 2 minutes ago, calling stopped, paused, sharing
-   stopped with the calls kept, a link that has ended, a point the fence phone didn't take) &view=1 (the latest call
+   ?screen=viewer&live=match|let|rally|calls|waiting|stale|quiet|paused|stopped|gone|refused (a second phone following:
+   live with a match, a let just taken there ("Let. Second service."), a rally on (Let waits), live without a match,
+   waiting for calling to start, last heard 2 minutes ago, calling stopped, paused, sharing stopped with the calls
+   kept, a link that has ended, a point the fence phone didn't take) &view=1 (the latest call
    open from above) &app=1 (in the app, with its way back; without it, as Safari shows the link) &lines=doubles
    &share=on|starting|offline|failed (the share's sheet open) &shared=on|offline (sharing, the sheet closed: Calling's
    glass button and Home's row say so)
@@ -43,7 +44,7 @@
 import { COURT, FOOT, calibrateFromCorners, cornerPoints, intrinsics, judge, predictKeypoints, rallyRect, refineCalibration, serveRect } from './core/geometry';
 import { pictureSize, project, sim } from '../modules/line-umpire-camera';
 import { DEFAULT_FORMAT } from './core/score';
-import { give, resultOf, startMatch } from './core/match';
+import { give, giveLet, resultOf, startMatch } from './core/match';
 import { judgedCalls } from './core/review';
 import { MOST_DOUBT, SPEED_DOUBT } from './core/calls';
 import { linkFor, liveCall, liveState } from './core/live';
@@ -315,12 +316,14 @@ function madeLive(kind, lines) {
   const outs = calls.filter((c) => /^(out|fault)/.test(c.called)).length;
   const faults = calls.filter((c) => /^fault/.test(c.called)).length;
   const calling = !waiting && kind !== 'quiet';
-  const withMatch = ['match', 'stale', 'paused', 'refused', 'stopped'].includes(kind);
+  const withMatch = ['match', 'let', 'rally', 'stale', 'paused', 'refused', 'stopped'].includes(kind);
   const state = liveState({
     app: { ready: true, hint: '', lines },
     calling: calling ? { paused: kind === 'paused', muted: false, demo: false, hint: '', lines } : null,
     session: waiting ? null : { session: '2026-11-30T14:05:09.000Z', demo: false, calls: [], total: calls.length, outs, faults },
-    game: withMatch && calling ? MATCHES.play() : null,
+    game: withMatch && calling ? (kind === 'let' ? ((m) => giveLet(m, { points: m.points.length, n: 1 }).match)(MATCHES.play()) : MATCHES.play()) : null,
+    // what the fence phone knows of the serve to come: after a let on a second serve, the second; a rally on, no let
+    match: kind === 'let' ? { second: true, canLet: true } : kind === 'rally' ? { second: false, canLet: false } : null,
   });
   return {
     reached: true,
@@ -329,6 +332,7 @@ function madeLive(kind, lines) {
     state: { ...state, sentAt: Date.now() - 1200 },
     calls,
     note: kind === 'refused' ? 'The match is over on the phone on the fence.' : null,
+    said: kind === 'let' ? 'Let. Second service.' : null,
   };
 }
 

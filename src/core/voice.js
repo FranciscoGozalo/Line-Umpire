@@ -31,6 +31,8 @@ export const CHAIR_CLIPS = {
   test: 'chair_test',
   found: 'chair_found',
   notFound: 'chair_notfound',
+  letFirst: 'chair_letfirst',
+  letSecond: 'chair_letsecond',
 };
 
 // seconds between two things said one after the other, and between the sentences of a score

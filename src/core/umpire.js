@@ -33,6 +33,13 @@
    If in doubt, it's in: a serve measured out by less than the camera can tell is good. After a fault the next bounce
    across the net is a serve again, the second, from the same end, even after a pause of up to `again` seconds.
 
+   A let. The phone can't see one (the ball clipping the net and landing in its box): it takes that serve as good. In
+   a match, the Let button says so (match.js giveLet), and the umpire is told (letServe): the serve is to come again,
+   from the same end into the same box, so the next bounce across the net is judged as that serve, not as a rally
+   ball. A let is given only while it is about the last serve (letOpen): while a serve is due, while the ball has been
+   away, or within `letWithin` seconds of the serve's bounce; not in the middle of a rally, where it would have the
+   next rally ball judged as a serve.
+
    The doubt. Every call, a rally ball's and a serve's alike, carries the doubt it is to be judged with (`doubt`,
    metres: calls.js doubtFor): the spot's, grown by the ball's speed across the line it was judged against, from its
    way in over the last quarter second (path.js flightInto, as Calling keeps it), and that speed's part on its own
@@ -77,6 +84,7 @@ export const UMPIRE_DEFAULTS = {
     span: 0.4, // seconds of the serve's flight fitted for its way in
     speed: 12, // metres a second across the court a serve comes in at, at least, where nothing else says it was one
     again: 25, // seconds after a fault in which the second serve is looked for from the same end
+    letWithin: 8, // seconds after the serve's bounce in which a let can still be given while the rally goes on
   },
 };
 
@@ -101,10 +109,11 @@ function netWhy(before, after) {
   return `the ball network ${parts.join(' and ')}`;
 }
 
-// A point's state: whether its serve has been made (a fault leaves it to be made again), the net crossings since the
-// last bounce and which side of the net the ball was last seen on, the server's end where it is known (seen bouncing
-// the ball there, or serving from there), and the faults served (a point carried over a pause after a fault has one).
-const newPoint = (server = null) => ({ serveDone: false, crossings: 0, netSide: 0, run: 0, server, faults: server ? 1 : 0 });
+// A point's state: whether its serve has been made (a fault leaves it to be made again) and when it bounced, the net
+// crossings since the last bounce and which side of the net the ball was last seen on, the server's end where it is
+// known (seen bouncing the ball there, or serving from there), and the faults served (a point carried over a pause
+// after a fault has one).
+const newPoint = (server = null) => ({ serveDone: false, servedAt: null, crossings: 0, netSide: 0, run: 0, server, faults: server ? 1 : 0 });
 
 function median(a) {
   if (!a.length) return null;
@@ -180,6 +189,26 @@ export class LiveUmpire {
   serveFrom(serving) {
     const s = serving || {};
     this.serving = (s.end === 'near' || s.end === 'far') && (s.court === 'deuce' || s.court === 'ad') ? { end: s.end, court: s.court } : null;
+  }
+
+  /* A let given (the Let button, in a match: match.js giveLet): the last serve is to be played again, from the same
+     end, so the next bounce across the net is a serve again (the second where `second`: a fault then is the point's
+     second), and nothing is judged against the rally's lines until it has been made. Where the ball was is forgotten
+     (it may be anywhere: caught, knocked back to the server): the next crossing is counted afresh. */
+  letServe({ second = false } = {}) {
+    const end = this.serving ? this.serving.end : this.point.server;
+    this.point = { ...newPoint(end), faults: second ? 1 : 0 };
+    this.lastFault = second && end && this.lastT != null ? { t: this.lastT, end } : null;
+  }
+
+  /* Whether a let can be given now, being about the last serve: a serve is due (none made yet on the point, or a
+     fault left the second to come), or the ball has been away long enough that the next one starts a point (gap), or
+     the serve bounced no more than serve.letWithin seconds ago, as the frames' clock has it. Not in the middle of a
+     rally. Before any frame, a serve is due. */
+  letOpen() {
+    const pt = this.point;
+    if (!pt.serveDone || this.lastT == null || this.lastT - this.lastBall > this.p.gap) return true;
+    return pt.servedAt != null && this.lastT - pt.servedAt <= this.p.serve.letWithin;
   }
 
   // which side of the net's top edge the ball is on, in the picture
@@ -452,10 +481,12 @@ export class LiveUmpire {
       // otherwise taken as the serve, as ever, but too far from the boxes for anyone to need it called, or to be
       // sure it was one
       pt.serveDone = true;
+      pt.servedAt = ev.tb;
       return not('serve: too far from the service boxes to judge');
     }
     if (!known && !fast) {
       pt.serveDone = true;
+      pt.servedAt = ev.tb;
       return not('serve: not judged, as nothing showed it was the serve');
     }
     let court = this.serving ? this.serving.court : null;
@@ -473,6 +504,7 @@ export class LiveUmpire {
     // and play is on
     const fault = j.out && -j.margin > doubt.doubt;
     pt.serveDone = !fault;
+    pt.servedAt = fault ? null : ev.tb;
     pt.faults = fault ? pt.faults + 1 : 0;
     // after a second fault the next point may be served from the other end (a new game): nothing is carried
     pt.server = fault && pt.faults >= 2 ? null : end;

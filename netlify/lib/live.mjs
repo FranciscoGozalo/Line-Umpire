@@ -9,7 +9,8 @@
                           number kept (have) and the lowest (first), and the fence phone's latest answers. Written by
                           the fence phone's requests alone, one at a time, so nothing else races it
      calls/<id>/<piece>   the session's calls, LIMITS.page to a piece (call n is in piece ⌊(n − 1) / page⌋)
-     cmd/<id>/<when>-<c>  each command from a second phone, one blob each (so two at once never overwrite each other),
+     cmd/<id>/<when>-<c>  each command from a second phone (a point, Undo or a let: LIVE_COMMANDS), one blob each (so
+                          two at once never overwrite each other),
                           deleted as the fence phone takes them
    A stopped link keeps only meta/<id>, without its key or its state, for 12 hours, so the second phone can say that
    sharing stopped rather than that the link is unknown. Nothing else is kept: no addresses, no names but the first
@@ -292,7 +293,7 @@ export async function handleCommand({ req, store, id, now = Date.now() }) {
     if (error) return error;
     const { id: cid, action, player } = value;
     if (typeof cid !== 'string' || !/^[\w-]{1,40}$/.test(cid)) return fail(400, 'That wasn’t understood.');
-    if (!LIVE_COMMANDS.includes(action)) return fail(400, 'Only points and Undo can be sent from here.');
+    if (!LIVE_COMMANDS.includes(action)) return fail(400, 'Only points, lets and Undo can be sent from here.');
     if (action === 'point' && player !== 0 && player !== 1) return fail(400, 'That point wasn’t for either side.');
     if ((await keys(store, commandsAt(id))).length >= LIMITS.commandsQueued) return fail(429, 'Too many at once. Wait a moment, then try again.');
     const key = `${commandsAt(id)}${now.toString(36).padStart(9, '0')}-${cid}`;

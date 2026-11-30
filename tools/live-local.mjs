@@ -18,8 +18,10 @@
 
    The made-up phone speaks the live link's protocol as src/live.js does, with the same core (src/core/live.js: the
    state, the calls by number, the Pacer): a call every few seconds, a third of them out, landed and judged by
-   geometry.js, and a match whose points it gives itself now and then. A point or Undo from the browser is taken
-   with its next push and done to the match with match.js, as Calling does it, and answered. */
+   geometry.js, and a match whose points it gives itself now and then. A point, Undo or a let from the browser is
+   taken with its next push and done to the match with match.js, as Calling does it, and answered. With --shots the
+   second phone gives a let too (and, with --app, takes it back), and its words are checked: "Let. First service."
+   once the phone on the fence has taken it. */
 import { createServer } from 'node:http';
 import { execSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, statSync } from 'node:fs';
@@ -27,7 +29,7 @@ import { createRequire } from 'node:module';
 import { extname, join, resolve } from 'node:path';
 import { COURT, FOOT, judge, rallyRect } from '../src/core/geometry.js';
 import { LIVE_FORMAT, Pacer, callsToSend, liveState } from '../src/core/live.js';
-import { SETUP, give, startMatch, stateOf, takeBack } from '../src/core/match.js';
+import { SETUP, give, giveLet, startMatch, stateOf, takeBack } from '../src/core/match.js';
 import { readCall } from '../src/core/review.js';
 import { matchForWatch as boardOf } from '../src/core/watch.js';
 import { handleCommand, handleCreate, handleSession } from '../netlify/lib/live.mjs';
@@ -129,7 +131,7 @@ function madePhone() {
       app: { ready: true, hint: '', lines: 'singles' },
       calling: quiet ? null : { paused: false, muted: false, demo: false, hint: '', lines: 'singles' },
       session: { session, demo: false, calls: [], total: calls.length, outs, faults: 0 },
-      match: quiet ? null : boardOf(match),
+      match: quiet ? null : boardOf(match, { second: false, canLet: true }),
       game: quiet ? null : match,
     };
   }
@@ -142,8 +144,13 @@ function madePhone() {
       if (stateOf(match).over) answer = { id: c.id, ok: false, error: 'The match is over.' };
       else match = give(match, c.player, 'live').match;
     } else if (c.action === 'undo') {
-      if (!match.points.length) answer = { id: c.id, ok: false, error: 'There’s no point to take back.' };
-      else match = takeBack(match).match;
+      const r = takeBack(match);
+      if (!r.taken) answer = { id: c.id, ok: false, error: 'There’s no point to take back.' };
+      else match = r.match;
+    } else if (c.action === 'let') {
+      const r = giveLet(match, null, null, 'live');
+      if (r.match === match) answer = { id: c.id, ok: false, error: 'The match is over.' };
+      else match = r.match;
     }
     answers.push(answer);
     console.log(`  the browser: ${c.action}${c.action === 'point' ? ` to ${c.player}` : ''} → ${answer.ok ? 'done' : answer.error}`);
@@ -195,6 +202,7 @@ function madePhone() {
       return link;
     },
     quiet() { quiet = true; pacer.changed(Date.now()); },
+    lets() { return Array.isArray(match.lets) ? match.lets.length : 0; },
     stopPushing() { clearTimeout(timer); clearInterval(playing); },
     async stop() {
       this.stopPushing();
@@ -233,6 +241,14 @@ async function photograph(link, phone) {
   console.log(`  the score: ${before}\n         at once: ${shown}\n       confirmed: ${confirmed}`);
   if (shown === before) problems.push('the point didn’t show at once');
   if (confirmed !== shown) problems.push('the point shown at once isn’t the one the phone confirmed');
+  // a let: sent, taken by the phone with its next push, and the chair's words once its state confirms it
+  await page.getByRole('button', { name: /^Let: Play the First Serve Again/ }).click();
+  await page.waitForTimeout(3000);
+  await shot('3b-let-taken');
+  const letWords = await page.getByText('Let. First service.').count();
+  console.log(`  a let: ${letWords ? 'taken, "Let. First service."' : 'not seen taken'}; the phone's match has ${(phone.lets && phone.lets()) || 0}`);
+  if (!letWords) problems.push('the let wasn’t seen taken on the second phone');
+  if (!(phone.lets && phone.lets() === 1)) problems.push('the phone on the fence didn’t keep the let');
   await page.getByRole('button', { name: /^The latest call/ }).click();
   await page.waitForTimeout(500);
   await shot('4-call-from-above');
@@ -324,6 +340,19 @@ async function appAsPhone() {
   const undone = { fence: await label(fence, 'Score:'), follower: await label(follower, 'Score:') };
   console.log(`  undone: the fence ${undone.fence}\n          the second ${undone.follower}`);
   if (undone.fence !== before.fence || undone.follower !== before.fence) problems.push('Undo from the second phone didn’t put the score back');
+  // a let from the second phone: Calling's own handler takes it (the same as the Watch's), its chair says it, and the
+  // second phone sees it taken; then Undo takes it back
+  await follower.getByRole('button', { name: /^Let: Play the (First|Second) Serve Again/ }).click();
+  await follower.waitForTimeout(3500);
+  await shot(follower, '5b-second-phone-let');
+  const taken = await follower.getByText(/^Let\. (First|Second) service\.$/).count();
+  const letScore = { fence: await label(fence, 'Score:'), follower: await label(follower, 'Score:') };
+  console.log(`  a let: ${taken ? 'taken by the app on the fence' : 'not seen taken'}; the fence ${letScore.fence}`);
+  if (!taken) problems.push('the app on the fence didn’t take the let from the second phone');
+  if (letScore.fence !== before.fence) problems.push('a let changed the score on the fence');
+  await follower.getByRole('button', { name: 'Undo the Let' }).click();
+  await follower.waitForTimeout(3500);
+  if (!(await follower.getByRole('button', { name: 'Undo the Last Point' }).count())) problems.push('Undo didn’t take the let back');
 
   // calling stops on the fence: the second phone says so, and keeps the calls
   await fence.getByRole('button', { name: 'Stop Calling' }).click();

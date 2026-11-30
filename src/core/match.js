@@ -12,11 +12,16 @@
                by the other), and a double fault to the receiver (afterCall)
 
    The match:
-     { started, setup, points: [{ to, by, t }], ended }
+     { started, setup, points: [{ to, by, t }], lets?: [{ at, t, by, second, took?, point? }], ended }
    started and ended are times (ISO strings; ended null while it is being played), each point the side it went to
    (0 or 1), how it was given ('tap' on the phone, 'out' from a call, 'fault' from a double fault, 'watch' from the
    Apple Watch, 'live' from a second phone following over the live link: src/core/live.js), and when, in seconds from
-   the start. */
+   the start. Each let (giveLet), only once there has been one (a match from before has none, and reads as before):
+   `at`, how many points had been played when it was given (it was on the next); t and by as a point's; `second`,
+   whether the serve played again was the second; and where it took back what the phone did on that serve, `took`:
+   'fault' (a fault called on a first serve) or 'double' (a double fault), with `point`, the point that double fault
+   had given, as it was kept among the points. A let is not a point: the score is the points' alone. */
+import { CHAIR_LINES } from './calls.js';
 import { DEFAULT_FORMAT, announce, callPlay, endOf, gameScoreWords, newMatch, numberWord, point, scoreboard, scoreLine, serverNow, sideNow } from './score.js';
 
 export { scoreboard, scoreLine };
@@ -143,13 +148,88 @@ export function give(match, to, by = 'tap', now = Date.now()) {
   return { match: next, state, events: r.events, said: announce(state, r.events) };
 }
 
-/* The last point taken back, however it was given. Returns { match, state, taken, said }: taken is the point
-   dropped (null if there was none), said what the chair says: "Correction." and the score as it now stands. */
+// The match's lets, oldest first (none in a match from before lets were kept).
+export const letsOf = (match) => (match && Array.isArray(match.lets) ? match.lets : []);
+
+// The let given since the last point, if the latest thing done to the match was one (Undo takes it back first).
+export function lastLet(match) {
+  const lets = letsOf(match);
+  const l = lets[lets.length - 1];
+  return l && match && l.at === match.points.length ? l : null;
+}
+
+// Whether there is anything for Undo to take back: a point, or a let given since the last one.
+export const canTakeBack = (match) => !!match && (match.points.length > 0 || !!lastLet(match));
+
+/* The last thing done taken back: a let given since the last point, else the last point, however it was given.
+   Returns { match, state, taken, was, said }: taken is the point dropped, or the let ({ at, … }), null if there was
+   nothing; was 'point' or 'let'; said what the chair says: "Correction." and the score as it now stands. A let taken
+   back puts back what it had taken back itself (a double fault's point), and says how Calling's count of the faults
+   on the point stood before it (`faults`, as Calling keeps it, and `last`, what it keeps of the last serve: giveLet),
+   so the serve to come is the one it was. */
 export function takeBack(match) {
-  if (!match || !match.points.length) return { match, state: stateOf(match), taken: null, said: [] };
+  const l = lastLet(match);
+  if (l) {
+    const lets = letsOf(match).slice(0, -1);
+    const next = { ...match, points: l.took === 'double' && l.point ? match.points.concat([l.point]) : match.points };
+    if (lets.length) next.lets = lets;
+    else delete next.lets;
+    const state = stateOf(next);
+    // how the faults stood: after a fault taken back, one; after a double fault, none (the next is a first serve, as
+    // after any double fault); else as the let left them, one before a second serve
+    const n = l.took === 'fault' ? 1 : l.took === 'double' ? 0 : l.second ? 1 : 0;
+    const faults = n ? { points: l.at, n } : null;
+    const last = l.took ? { points: l.at, second: l.took === 'double', fault: true, gave: l.took === 'double' && !!l.point } : null;
+    return { match: next, state, taken: l, was: 'let', said: ['Correction.', `${standingWords(state)}.`], faults, last };
+  }
+  if (!match || !match.points.length) return { match, state: stateOf(match), taken: null, was: null, said: [] };
   const next = { ...match, points: match.points.slice(0, -1) };
   const state = stateOf(next);
-  return { match: next, state, taken: match.points[match.points.length - 1], said: ['Correction.', `${standingWords(state)}.`] };
+  return { match: next, state, taken: match.points[match.points.length - 1], was: 'point', said: ['Correction.', `${standingWords(state)}.`] };
+}
+
+/* A let: the last serve touched the net and landed in its box, so it is played again (Francisco, 30 November 2026:
+   "build a Let button now"; the phone can't see a let, and takes such a serve as good). The serve stays the one it
+   was: a let on a first serve leaves the first serve to come, a let on the second (after a fault) the second, so a
+   fault on the serve played again is a double fault. No point is given, and the point isn't over.
+   If the phone called a fault on that very serve (it shouldn't, of a ball that landed in, but it may have misjudged
+   it), the let takes that fault back too: a first fault, and the serve to come is the first again; or a double fault,
+   with the point it gave, and the serve to come is the second.
+     faults  Calling's count of the faults on the point being played (serveOf)
+     last    what Calling keeps of the last serve it saw: { points, second, fault, gave } (how many points had been
+             played when it was made, whether it was the second, whether a fault was called on it and counted, and
+             whether that fault gave a point, a double fault's), or null
+   Returns { match, state, faults, second, took, said }: the match with the let kept (its `lets`), the score, the
+   faults to keep for the point, whether the serve to be played again is the second, what was taken back (null,
+   'fault' or 'double') and what the chair says: "Let. First service." or "Let. Second service." (calls.js
+   CHAIR_LINES letFirst and letSecond). The last serve is used up: Calling keeps none until the next. A match that is
+   over takes none (match unchanged, said empty). */
+export function giveLet(match, faults = null, last = null, by = 'tap', now = Date.now()) {
+  const s = stateOf(match);
+  if (!s || s.over) return { match, state: s, faults, second: false, took: null, said: [] };
+  const n = match.points.length;
+  let next = match;
+  let f = faults;
+  let took = null;
+  let point = null;
+  const prev = match.points[n - 1];
+  if (last && last.fault && last.gave && last.points === n - 1 && prev && prev.by === 'fault') {
+    // a double fault on that serve, its point given: taken back, and the serve to play again is the second
+    point = prev;
+    next = { ...match, points: match.points.slice(0, -1) };
+    f = { points: n - 1, n: 1 };
+    took = 'double';
+  } else if (last && last.fault && !last.gave && last.points === n) {
+    // a fault on that serve, no point given: a first fault taken back (the first serve again); a second (a double
+    // fault with points from calls off, which gave nothing) taken back to the first fault (the second serve again)
+    f = last.second ? { points: n, n: 1 } : null;
+    took = last.second ? 'double' : 'fault';
+  }
+  const second = serveOf(next, f).second;
+  const t = Math.max(0, Math.round((now - Date.parse(match.started)) / 100) / 10);
+  const entry = { at: next.points.length, t, by, second, ...(took ? { took } : null), ...(point ? { point } : null) };
+  next = { ...next, lets: letsOf(match).concat([entry]) };
+  return { match: next, state: stateOf(next), faults: f, second, took, said: [CHAIR_LINES[second ? 'letSecond' : 'letFirst']] };
 }
 
 // The score in this game as it stands, said as the chair would: "Thirty–fifteen", "Love–all", "Zero–all".
@@ -263,6 +343,8 @@ export function resultOf(match) {
     winner: s.over ? s.winner : null,
     sets,
     points: match.points.length,
+    // the lets given, where there were any: not points, so not among them
+    ...(letsOf(match).length ? { lets: letsOf(match).length } : null),
     words,
   };
 }

@@ -141,10 +141,12 @@ App Store: it goes to your iPhone through TestFlight.
     Calling's bar has the count, the last call, Mute, View, Clip and Stop; the earlier calls are in the open Duo's
     looking back. With a match on, the bar has the score with the last call under it (still touched to open it from
     above), a point button for each side by its name, Undo and Stop, and Mute, View and Clip float over the
-    picture's top right; once the match is won, who won, then the count and the last call.
+    picture's top right; once the match is won, who won, then the count and the last call. Let isn't in the bar: it
+    would make the score and the buttons give way (the Apple Watch and the second phone give it there).
   - *iPhone on its side:* a bar would leave a smaller picture, so the picture runs from one screen edge (579 by 326
     points, where it was 487 by 274) to a panel of words about 200 points wide, inside the safe area on the other
-    side, with Calling's earlier calls listed in it.
+    side, with Calling's earlier calls listed in it. With a match being played its controls are Undo, Let, Mute and
+    View, and Test Clip floats over the picture's top right beside Share.
   What floats over the picture (the way back, Test Clip, the time left on a recording, Calling's badge) keeps inside
   the safe areas, clear of the system's pill. The bar runs the screen's width under the picture, pill side included:
   the pill is beside the picture, far above it.
@@ -183,9 +185,15 @@ App Store: it goes to your iPhone through TestFlight.
   game scores, played the moment they are due; the iPhone voice says anything not recorded,
   and anything a recording can't play (`src/voice.js`, `docs/calls.md`).
 - **Match** (first screen: a row; a disc in the strip of a closed, upright Duo): singles or doubles, first names,
-  who serves, the format. While calling, the score beside the picture, a point button for each side, Undo, and the
-  chair calling the score after every point and every change of ends; an "Out" gives the point to the side at that
-  end, and a double fault to the receiver. With Francisco's ElevenLabs key (ElevenLabs Key, first screen; it stays on
+  who serves, the format. While calling, the score beside the picture, a point button for each side, Undo, Let, and
+  the chair calling the score after every point and every change of ends; an "Out" gives the point to the side at that
+  end, and a double fault to the receiver. **Let** (30 November 2026; Francisco: "build a Let button now"): the phone
+  can't see a let and takes that serve as good, so Let says the last serve was one and it is played again, the same
+  serve: still the first, or still the second after a fault, so a fault on the replay is a double fault. No point is
+  given; a fault the phone called on that very serve is taken back with it (a double fault's point too); the umpire
+  looks for that serve again; the chair says "Let. First service." or "Let. Second service." in The Tennis Broker
+  voice. Offered while a serve is due or a rally has just started (not in the middle of one); Undo takes it back; kept
+  in the match's `lets`, never among its points (`docs/scoring.md`, "Lets"). With Francisco's ElevenLabs key (ElevenLabs Key, first screen; it stays on
   the iPhone) sentences with names are made once in The Tennis Broker voice and kept; without it, the iPhone voice
   says them (`docs/scoring.md`).
 - **Serve calls** (Francisco, 30 November 2026: "You need to add the serve check into the app"). A serve's first
@@ -199,7 +207,8 @@ App Store: it goes to your iPhone through TestFlight.
   box is never called). After a fault the next serve is the second; in a match a second "Fault" on a point is a double
   fault, the point to the receiver (kept as `fault`), and the chair announces the score, saying nothing after a first
   fault, as the ITF's procedure has it. The server bouncing the ball, a toss caught and bounced again, and a ball sent
-  over to the server between points are never taken for the serve. A serve shows as "FAULT" on Calling, in Sessions
+  over to the server between points are never taken for the serve. A let can't be seen: Let (Match, above) says
+  so, and the serve is played again as the one it was. A serve shows as "FAULT" on Calling, in Sessions
   and from above (with the box it was judged against lit on the court); the Watch app on 0.3.0 shows it as "OUT" by
   the service line, and from the next build as "FAULT", drawn against its box's line. How it decides, what it can't
   do, and how it did on the simulator: `docs/calls.md`, "Serves".
@@ -279,9 +288,10 @@ the app too … their internet connection must still work." Of the choices put t
   the phone (CallView, with Previous and Next). Where it is wide (on its side, an iPhone Duo open) the calls are a
   column of their own. In the app, Follow Another Phone (a row of the first screen) takes the link pasted or typed and
   opens the same view. The site's root says what this is and never shows the camera's screens.
-- **What the second phone can do:** give a point and take the last one back, with the Watch's rules (a match being
-  called; no point once it is won; Undo while there is a point), and nothing else: it can't pause, mute, stop or
-  overrule a call. A point given there shows at once, worked out by the same scoring, and is confirmed by the fence
+- **What the second phone can do:** give a point, give a let and take the last one back, with the Watch's rules (a
+  match being called; no point once it is won; Undo while there is something to take back; Let while the fence phone
+  says one can be given, beside Undo), and nothing else: it can't pause, mute, stop or overrule a call. A let changes
+  no score there; once the fence phone has taken it, the card says what its chair said ("Let. Second service."). A point given there shows at once, worked out by the same scoring, and is confirmed by the fence
   phone's next state; the fence phone does it through the very handler that does the Watch's, and its chair calls the
   score. Such a point is kept as `live` among the match's points (`docs/scoring.md`). Points can be given only while
   the fence phone is calling and was heard from in the last 15 seconds (a point it hasn't taken within 20 seconds is
@@ -294,7 +304,9 @@ the app too … their internet connection must still work." Of the choices put t
   comes only when it has changed, so most asks are a few hundred bytes. The server between them is
   `netlify/lib/live.mjs` (Netlify Functions in `netlify/functions`, Netlify Blobs): `POST /api/live` opens a link,
   `POST /api/live/<id>` (with the write key) pushes and takes the second phone's commands, `DELETE` stops it,
-  `GET /api/live/<id>` is the second phone's ask and `POST /api/live/<id>/command` its point or Undo.
+  `GET /api/live/<id>` is the second phone's ask and `POST /api/live/<id>/command` its point, Undo or let (`let`
+  since 30 November 2026: the site must be deployed again for it, as the server checks each command's name and the
+  second phone's page is the site's).
 - **What is kept, and for how long.** The link's id is 144 random bits; the write key, which only the fence phone
   holds, is kept on the server only as its SHA-256. The latest state, the session's latest thousand calls and the
   commands waiting: no names but the first names a match already has, no addresses. Stop Sharing deletes all of it at
@@ -344,6 +356,11 @@ ID) would open it in the app instead: the site already serves `apple-app-site-as
 the team's App ID for `/l/*`), and the app would take the address as it opens (`Linking`, as `useShownByAddress`
 takes `lineumpire://show`) and open the link's view (`idFromLink`). The same build could scan a code from Follow
 Another Phone with the camera it already has.
+
+The Apple Watch's **Let** is in the code for the next build (`targets/watch`: the score page has Let beside Undo,
+sending `{ action: 'let' }`, disabled while the iPhone says a let can't be given, and showing the chair's words, "Let.
+Second service.", for a moment once the iPhone has given it). The 0.3.0 Watch has no Let; the iPhone already takes the
+command from any Watch, and the second phone gives a let meanwhile.
 
 ## The look
 

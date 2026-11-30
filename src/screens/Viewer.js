@@ -5,9 +5,10 @@
    Made for a phone held in the hand, upright first, and read at a glance:
    - how the link is: Live (green), Last heard from the phone 2 min ago (yellow), Calling has stopped (grey);
    - the latest call, large ("OUT", "FAULT", "IN"), in Calling's own words under it ("Out by 4.2 cm · baseline");
-   - with a match on, the score as a scoreboard shows it, a Point button for each side by its name, and Undo: the same
-     rules as the Apple Watch's buttons, and a point given here shows at once, confirmed by the phone on the fence,
-     whose chair calls the score;
+   - with a match on, the score as a scoreboard shows it, a Point button for each side by its name, Undo, and Let (the
+     last serve played again, the same serve: from a fence phone that has it, while the serve is what it is about):
+     the same rules as the Apple Watch's buttons, and a point given here shows at once, confirmed by the phone on the
+     fence, whose chair calls the score (and the let: "Let. Second service.");
    - the court from above with the session's calls, and the list of them, newest first.
    Any call, in the list, on the court or the latest, opens from above (CallView.js), with Previous and Next. Nothing
    here moves by itself, so there is nothing for Reduce Motion to still. Where the window is wide (an iPhone on its
@@ -23,7 +24,7 @@ import { useFollow } from '../follow';
 import { F, FeatureCard } from '../ui/feature';
 import { Glass } from '../ui/glass';
 import { Echo, Edge, Ground } from '../ui/ground';
-import { Disclosure, UndoIcon } from '../ui/icons';
+import { Disclosure, LetIcon, UndoIcon } from '../ui/icons';
 import { Button, Card, SIZE, Tx } from '../ui/kit';
 import { BackButton, useShape } from '../ui/layout';
 import { CourtPlan, verdictColour } from '../ui/plan';
@@ -141,10 +142,25 @@ function PointButton({ name, serving, onPress, disabled }) {
 }
 
 /* can: the fence phone is calling and was heard from just now, so a point sent from here reaches it in time (it lets
-   go of one it hasn't taken within 20 seconds). */
-function MatchCard({ match, can, busy, note, onPoint, onUndo }) {
+   go of one it hasn't taken within 20 seconds). Let sits beside Undo where the fence phone has it (its state says
+   whether a let can be given now: canLet), until the match is won; Undo then takes back a let given since the last
+   point first. sending: what is on its way; said: what the chair on the fence said of a let just taken. */
+function MatchCard({ match, can, busy, sending, note, said, onPoint, onUndo, onLet }) {
   const T = useType();
   const s = useS();
+  const lets = typeof match.canLet === 'boolean' && !match.over;
+  const undo = (
+    <Button
+      title="Undo"
+      label={match.letLast ? 'Undo the Let' : 'Undo the Last Point'}
+      size="card"
+      icon={<UndoIcon size={20} />}
+      disabled={!can || busy || !match.canUndo}
+      onPress={onUndo}
+      grow={lets}
+    />
+  );
+  const sent = sending === 'let' ? 'Sent. The chair on the fence calls the let.' : 'Sent. The phone on the fence calls the score.';
   return (
     <Card style={s.matchCard}>
       <Scoreboard match={match} />
@@ -157,9 +173,22 @@ function MatchCard({ match, can, busy, note, onPoint, onUndo }) {
           ))}
         </View>
       )}
-      <Button title="Undo" label="Undo the Last Point" size="card" icon={<UndoIcon size={20} />} disabled={!can || busy || !match.canUndo} onPress={onUndo} />
+      {lets ? (
+        <View style={s.points}>
+          {undo}
+          <Button
+            title="Let"
+            label={`Let: Play the ${match.second ? 'Second' : 'First'} Serve Again`}
+            size="card"
+            icon={<LetIcon size={20} />}
+            disabled={!can || busy || !match.canLet}
+            onPress={onLet}
+            grow
+          />
+        </View>
+      ) : undo}
       <Tx style={[T.foot, note && s.noteWords]} accessibilityLiveRegion="polite">
-        {note || (busy ? 'Sent. The phone on the fence calls the score.' : can ? 'The chair on the fence calls the score after each point.' : 'Points can be given here once the phone on the fence is heard from again.')}
+        {note || said || (busy ? sent : can ? 'The chair on the fence calls the score after each point.' : 'Points can be given here once the phone on the fence is heard from again.')}
       </Tx>
     </Card>
   );
@@ -284,7 +313,7 @@ export default function Viewer({ id, made = null, onBack, view = null }) {
     <>
       {head}
       <Latest call={last} width={columnW} low={shape.h < 500} onOpen={setLooking} />
-      {match ? <MatchCard match={match} can={f.fresh} busy={f.busy} note={f.note} onPoint={f.point} onUndo={f.undo} /> : null}
+      {match ? <MatchCard match={match} can={f.fresh} busy={f.busy} sending={f.sending} note={f.note} said={f.said} onPoint={f.point} onUndo={f.undo} onLet={f.giveLet} /> : null}
       {court}
     </>
   );
