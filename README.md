@@ -165,7 +165,7 @@ What version 1 does not have yet: the Apple Watch (start and stop are on the pho
 trained on your court. The ball finder is simple for now: a yellow spot that has just moved. Expect it to miss far
 balls and to be fooled by yellow things until it is tuned on your clips.
 
-## Version 0.3.0: the next build (prepared on `release`, not built yet)
+## Version 0.3.0: built on 30 November 2026
 
 Everything above (the call from above, Sessions on every shape, the recorded calls and Match), and:
 
@@ -386,6 +386,20 @@ team's App Store Connect key in the session's environment (`EXPO_ASC_KEY_ID`, `E
   call in a session opens it: the line at its true width, the ball's way in and its mark, the distance and its
   doubt), Sessions on every shape, the calls recorded in The Tennis Broker voice (male) and Match, where the chair
   calls the score after every point (Version 1, above). Tried first on the simulator, on the app built as 0.2.0 was.
+- **Made on 30 November 2026: 0.3.0 (2)** (Francisco, going to sleep: "You have full autonomy … deliver the full
+  app, end to end"), from `release` at `089fda3`: everything under Version 0.3.0 above. Made, as 0.2.0 was, on the
+  other account (`faogozalo86s-team`, build `adf63d1b-923c-4673-aef7-3b5a754b4e48`, submission
+  `1ae263d4-24ea-4eba-9a48-8e05d39e2ee3`), the team's iOS builds for November being used up, with a `credentials.json`
+  naming both targets (Signing the Apple Watch app, below). Checked in the .ipa before it was sent: `Expo.plist`'s
+  updates address is the team project's, runtime `0.3.0`, channel `production`; `Watch/LineUmpireWatch.app` inside,
+  `com.franciscogozalo.lineumpire.watchkitapp` 0.3.0 (2) for watchOS 10 with its own App Store profile; the ball
+  network's three models in `LineUmpireBallNet.bundle`; the 37 recordings. Actions > iPhone simulator had passed on
+  `native` at `238a7a7`, whose native code differs from `089fda3` only in two comments.
+- **The first update to 0.3.0 (2), and the seventh to 0.2.0 (1), 30 November 2026** (`a4b98d10-c942-4bd9-a677-b0697cbe2d24`
+  and `0a677bd3-04a0-4e2f-88ac-70f684d0bb5b`, the same JavaScript from `release` at `4f7b886`; for 0.2.0, `version` in
+  `app.json` and `VERSION` in `src/App.js` were set to 0.2.0 for that one command and put back): Aim finding the
+  court by itself, and the word Phone drawn under the balls on the court from above. 0.2.0 has no glass, symbols,
+  Watch link or Keychain, so there it looks and works as the sixth update did, with Aim's search added.
 - **To make the next one** (each build is one of the team account's fifteen a month on Expo's free plan, shared
   with The Tennis Broker):
   1. Actions > iPhone simulator on `next-build` passes, and Actions > Ball finder.
@@ -395,8 +409,9 @@ team's App Store Connect key in the session's environment (`EXPO_ASC_KEY_ID`, `E
      be published to it.
   3. The key file, then `npx eas-cli build --platform ios --profile production --non-interactive --no-wait`, and
      when it has finished `npx eas-cli submit --platform ios --profile production --id <build id> --non-interactive`.
-  4. From then on updates are published from 0.2.0 and reach that build only; 0.1.0 (1) keeps the last update it
-     was sent.
+  4. An update reaches only the build with its version. Until Francisco's iPhone has 0.3.0 from TestFlight, each
+     update is published twice, as the first to 0.3.0 was: once as it is, and once with `version` in `app.json` and
+     `VERSION` in `src/App.js` at 0.2.0 for that one command. 0.1.0 (1) keeps the last update it was sent.
 
 ## Signing the Apple Watch app (from 0.3.0)
 
