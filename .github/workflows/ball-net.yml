@@ -22,6 +22,10 @@ on:
         description: "coremltools version for the Python check (step 4)"
         required: false
         default: "9.0"
+      variants:
+        description: "Also convert the network a few other ways on the Mac and see which Core ML runs (yes/no)"
+        required: false
+        default: "no"
 
 jobs:
   coreml:
@@ -118,3 +122,55 @@ jobs:
           name: crash-reports
           path: ~/Library/Logs/DiagnosticReports/*.ips
           if-no-files-found: ignore
+
+  # Which way of converting the network Core ML runs on this Mac (tools/ball-net/variants.py): converted here from
+  # the published weights, each variant and size predicted once in a process of its own, on the CPU and with "all".
+  variants:
+    if: ${{ inputs.variants == 'yes' }}
+    runs-on: macos-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install PyTorch and coremltools
+        run: |
+          echo "== pip install torch==2.7.0 coremltools==${{ inputs.coremltools || '9.0' }} numpy omegaconf"
+          python -m pip install --quiet torch==2.7.0 "coremltools==${{ inputs.coremltools || '9.0' }}" numpy omegaconf
+
+      - name: Convert the variants
+        run: |
+          echo "== variants.py make out/variants (the weights from the authors' link, checked by their SHA-256)"
+          python -u tools/ball-net/variants.py make out/variants
+
+      - name: Which ones Core ML runs
+        run: |
+          set +e
+          summary=""
+          for pkg in out/variants/*.mlpackage; do
+            name=$(basename "$pkg" .mlpackage)
+            case $name in
+              fixed128) sizes="128x128";;
+              fixed288x512) sizes="288x512";;
+              *) sizes="128x128 96x96 288x512";;
+            esac
+            for size in $sizes; do
+              for units in cpu all; do
+                echo
+                echo "######## $name $size $units"
+                python -u tools/ball-net/variants.py try "$pkg" "${size%x*}" "${size#*x}" "$units"
+                code=$?
+                summary="$summary\n$name $size $units: $([ $code -eq 0 ] && echo runs || echo "fails (exit $code)")"
+              done
+            done
+          done
+          echo
+          echo "== summary"
+          printf "$summary\n"
+
+      - name: What crashed
+        if: ${{ !cancelled() }}
+        run: python3 tools/ball-net/crash_report.py 2 python
