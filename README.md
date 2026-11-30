@@ -449,6 +449,11 @@ team's App Store Connect key in the session's environment (`EXPO_ASC_KEY_ID`, `E
   currently no way to delete a session." Swiped left in Sessions (a long swipe deletes, as Mail does), or the trash
   inside a session, always asked first (Deleting a session, above); and the word Phone left out of a plan too small
   for it.
+- **The fifth update to 0.3.0 (2), and the eleventh to 0.2.0 (1), 30 November 2026** (`ad64267f-d3f7-4333-9d68-d2d419323987`
+  and `6c468e58-a386-440c-a262-f9822d88c6e6`, from `release` at `6f216df`): serve calls. Francisco: "You need to add
+  the serve check into the app." A serve's first bounce judged against its service box, "Fault" in the calm voice
+  when it misses, a double fault giving the point in a Match (`docs/calls.md`, "Serves"). Actions > iPhone simulator
+  passed on `6f216df` first (run 46399639499), the Watch app's "FAULT" for the next build compiling with it.
 - **To make the next one** (each build is one of the team account's fifteen a month on Expo's free plan, shared
   with The Tennis Broker):
   1. Actions > iPhone simulator on `next-build` passes, and Actions > Ball finder.
