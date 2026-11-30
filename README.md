@@ -426,6 +426,11 @@ team's App Store Connect key in the session's environment (`EXPO_ASC_KEY_ID`, `E
   does it seem like the voice is screaming out? … Umpires are usually very calm, cool, collected." The first "Out"
   takes had been made "sharp, loud, urgent" (about 330 Hz); made again calm, at the chair's pitch and loudness, with
   a serve's "Fault" ready for serve calls (`docs/calls.md`, "The calm recordings").
+- **The fourth update to 0.3.0 (2), and the tenth to 0.2.0 (1), 30 November 2026** (`48454c91-ea81-449f-968d-e488dd29426e`
+  and `5dd48f90-a7de-479c-8375-6496c50c15f5`, from `release` at `ad21ae1`): deleting a session. Francisco: "There's
+  currently no way to delete a session." Swiped left in Sessions (a long swipe deletes, as Mail does), or the trash
+  inside a session, always asked first (Deleting a session, above); and the word Phone left out of a plan too small
+  for it.
 - **To make the next one** (each build is one of the team account's fifteen a month on Expo's free plan, shared
   with The Tennis Broker):
   1. Actions > iPhone simulator on `next-build` passes, and Actions > Ball finder.
