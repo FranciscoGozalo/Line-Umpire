@@ -28,7 +28,8 @@ import { headingOf } from '../core/path';
 import { PLAN_SHAPE, callSpoken, callWords, distance, planFor, stepFrom } from '../core/review';
 import { HALO, LINE } from '../ui/camera';
 import { Chevron, CloseIcon } from '../ui/icons';
-import { C, SIZE, T, Tx } from '../ui/kit';
+import { Glass } from '../ui/glass';
+import { C, RoundButton, T, Tx } from '../ui/kit';
 import { Strip, useShape } from '../ui/layout';
 import { COLOUR, CourtPlan } from '../ui/plan';
 
@@ -211,7 +212,8 @@ function doubtWords(call) {
   return `This camera is typically within ${d} here: the faint ring.`;
 }
 
-// A glass capsule floating over the content: Previous on its left half, Next on its right.
+// A glass capsule floating over the content (ui/glass.js: Apple's Liquid Glass where the iPhone has it): Previous on
+// its left half, Next on its right.
 function StepCapsule({ back, on, onStep }) {
   const half = (dir, can, title) => (
     <Pressable
@@ -228,11 +230,11 @@ function StepCapsule({ back, on, onStep }) {
     </Pressable>
   );
   return (
-    <View style={s.capsule}>
+    <Glass style={s.capsule} fallback={s.capsuleLook}>
       {half(-1, back, 'Previous')}
       <View style={s.capsuleRule} />
       {half(1, on, 'Next')}
-    </View>
+    </Glass>
   );
 }
 
@@ -288,9 +290,9 @@ export default React.memo(function CallView({ calls, n, total, others, plan, lin
     <View style={[StyleSheet.absoluteFill, s.root]} accessibilityViewIsModal onAccessibilityEscape={onClose} {...swipe.panHandlers}>
       <CloseUp call={call} lines={lines} box={L.close} focus={L.focus} />
       <View style={[s.float, { left: L.close.x + (L.sideways && L.close.x > 0 ? 8 : (shape.inset.left || 0) + 8), top: Math.max(shape.inset.top || 0, 8) + 4 }]}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} hitSlop={4} style={({ pressed }) => [s.glassRound, { opacity: pressed ? 0.7 : 1 }]}>
+        <RoundButton glass label="Close" onPress={onClose}>
           <CloseIcon />
-        </Pressable>
+        </RoundButton>
       </View>
 
       <View style={[s.abs, { left: info.x, top: info.y, width: info.w, height: info.h }]}>
@@ -352,13 +354,13 @@ const s = StyleSheet.create({
   root: { backgroundColor: C.bg },
   abs: { position: 'absolute' },
   float: { position: 'absolute' },
-  glassRound: { width: SIZE.control, height: SIZE.control, borderRadius: SIZE.control / 2, alignItems: 'center', justifyContent: 'center', backgroundColor: C.glass, borderWidth: StyleSheet.hairlineWidth, borderColor: C.edge },
   words: { gap: 4 },
   verdict: { fontSize: 46, lineHeight: 52, fontWeight: '900', letterSpacing: 1.5 },
   doubt: { color: C.faint, marginTop: 2 },
   planRoom: { flex: 1, minHeight: 60, alignItems: 'center', justifyContent: 'center' },
   navRow: { height: NAV_H, marginTop: 14, alignItems: 'center' },
-  capsule: { height: NAV_H, flexDirection: 'row', alignItems: 'center', borderRadius: NAV_H / 2, backgroundColor: C.glass, borderWidth: StyleSheet.hairlineWidth, borderColor: C.edge },
+  capsule: { height: NAV_H, flexDirection: 'row', alignItems: 'center', borderRadius: NAV_H / 2 },
+  capsuleLook: { backgroundColor: C.glass, borderWidth: StyleSheet.hairlineWidth, borderColor: C.edge },
   half: { height: NAV_H, minWidth: 124, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
   halfLeft: { paddingLeft: 14, paddingRight: 18 },
   halfRight: { paddingLeft: 18, paddingRight: 14 },

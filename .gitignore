@@ -13,3 +13,5 @@ credentials.json
 /ios
 /android
 preview-out/
+# the Apple Watch app's icon and colours, made from app.json's icon at each prebuild (@bacons/apple-targets)
+/targets/*/Assets.xcassets/

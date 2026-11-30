@@ -3,7 +3,7 @@
     "name": "Line Umpire",
     "slug": "line-umpire",
     "scheme": "lineumpire",
-    "version": "0.2.0",
+    "version": "0.3.0",
     "runtimeVersion": {
       "policy": "appVersion"
     },
@@ -31,7 +31,14 @@
       }
     },
     "plugins": [
-      "expo-screen-orientation"
+      "expo-screen-orientation",
+      [
+        "expo-secure-store",
+        {
+          "faceIDPermission": false
+        }
+      ],
+      "@bacons/apple-targets"
     ],
     "updates": {
       "checkAutomatically": "ON_LOAD",

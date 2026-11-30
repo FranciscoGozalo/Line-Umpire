@@ -87,7 +87,10 @@ order. Worked out from the match with `scoreboard(stateOf(match))`.
     }
 
 A point from the Watch is `give(match, side, 'watch')`, and its undo `takeBack(match)`: the phone then announces
-the score as it does for a tap.
+the score as it does for a tap. The Watch is sent this scoreboard as `match` in its state (`src/core/watch.js`
+matchForWatch, from 0.3.0), with what WatchConnectivity can't carry put plainly (`winner` −1 for null, no
+`tiebreak`, `court` or `near`) and `canUndo` (a point has been played, as the phone's Undo); its Point and Undo are
+Calling's own (`useWatchMatch` in `src/watch.js`).
 
 ## How it learns who won a point
 

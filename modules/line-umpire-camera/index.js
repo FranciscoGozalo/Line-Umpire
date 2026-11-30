@@ -8,6 +8,14 @@ const Native = requireNativeModule('LineUmpireCamera');
 // {error}), onFrames ({frames: [[t, n, u, v, d, ...]], w, h}). Methods on its ref: takeStill(), findCrossings(points),
 // startClip(seconds), stopClip().
 //
+// A build with 'ballNet' (the ball network, BallNet.swift; docs/ball-net.md) also takes the prop ballNet ({ on: true,
+// ...src/tuning.js BALL_NET }; never sent while that is null), and while it is on: onFrames carries `net` beside the
+// frames, a list of the frames it judged since the last ({ t, looked: [[x0, y0, side], ...], spots: [[u, v,
+// confidence], ...], ball: [u, v, confidence] where it followed the ball, asked: true when the umpire asked}); the
+// status adds netState ('loading', 'ready', 'failed: why'), netMs (each check, its pixels and Core ML), netCoreMs,
+// netChecks and netSkipped (this last second); and ballNetLook(path) on its ref has the frames around a bounce judged
+// ([[t, u, v, across], ...], src/core/umpire.js netAsks). Off, nothing of it is sent or added.
+//
 // Give it a width and a height. Asked only to fill its parent (StyleSheet.absoluteFill: edges, no size), iOS leaves
 // an Expo view with no size at all: that is why the first version's live picture never showed (seen on the simulator
 // on 29 November 2026, with the view coloured in: in a box with a size it is there, filling its parent it is not).
@@ -18,7 +26,8 @@ export const CameraView = requireNativeView('LineUmpireCamera');
 export const RoutePicker = requireNativeView('LineUmpireRoutePicker');
 
 // What this build's native side can do beyond the first build's (none there): 'sayOptions', 'clips', 'finder',
-// 'clipMegabits', 'speakerAwake'. JavaScript arrives in updates, so it asks before using any of them.
+// 'clipMegabits', 'speakerAwake', and from 0.3.0 'ballNet'. JavaScript arrives in updates, so it asks before using
+// any of them.
 export const FEATURES = Native.features || [];
 export const can = (feature) => FEATURES.includes(feature);
 

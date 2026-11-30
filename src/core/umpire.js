@@ -8,7 +8,14 @@
      · the first bounce after the ball has been away for a while is the serve's: version 1 does not call serves;
      · any other bounce is called against the half it landed in (the baseline and the sidelines).
    Finding the bounce: a smooth curve is fitted to the flight just before a moment and another to the flight
-   just after; where two curves fit much better than one, and the ball turns upward there, it bounced. */
+   just after; where two curves fit much better than one, and the ball turns upward there, it bounced.
+
+   The ball network as a second opinion (opts.ballNet, from src/tuning.js BALL_NET, only where the build has it;
+   docs/ball-net.md): a bounce the umpire would call is held until the network has judged the frames either side of
+   it, and called only if the network saw the ball in both, where the umpire's own two curves put it. Otherwise it is
+   not called, and is kept in letGo with what the network saw, as any other bounce let go. Its answers come from the
+   camera (netSaid), and the umpire asks the camera to look at the frames around each bounce it holds (netAsks).
+   Without opts.ballNet none of this runs, and the umpire is exactly as it was. */
 
 import { BALL_R, COURT, lstsq, toCourt, calProject, judge, rallyRect } from './geometry.js';
 
@@ -24,6 +31,24 @@ export const UMPIRE_DEFAULTS = {
   refractory: 0.12, // seconds after an event in which no other is looked for
   sizeTolerance: 0.35, // how far the ball's size may differ from a ball on the ground there
 };
+
+export const BALL_NET_DEFAULTS = {
+  minConfidence: 0.5, // how sure of a spot the network must be for it to count (its heatmap's peak there, 0 to 1)
+  near: 6, // pixels its spot may be from where the curves put the ball; at least the ball's own size there
+  within: 0.04, // seconds either side of the bounce whose frames count, at least (more where the curves run longer)
+  hold: 0.25, // seconds a call waits for the network before it is let go
+  ask: true, // ask the camera to judge the frames around each bounce held, where the curves put the ball
+};
+
+// What the network did either side of a bounce, in words, for letGo.
+const NET_DID = { 'not seen': 'did not see the ball', 'not looked': 'did not look at the ball' };
+function netWhy(before, after) {
+  if (before !== 'seen' && before === after) return `the ball network ${NET_DID[before]} either side of the bounce`;
+  const parts = [];
+  if (before !== 'seen') parts.push(`${NET_DID[before]} before the bounce`);
+  if (after !== 'seen') parts.push(`${NET_DID[after]} after ${parts.length ? 'it' : 'the bounce'}`);
+  return `the ball network ${parts.join(' and ')}`;
+}
 
 function median(a) {
   if (!a.length) return null;
@@ -44,6 +69,14 @@ export class LiveUmpire {
     // turns in the ball's flight that were looked at and not taken for a bounce, with why: kept for the session's
     // notes, to tell a ball finder that needs tuning from an umpire that does
     this.letGo = [];
+    // the ball network: its settings (null: not asked), what it said lately, the calls waiting for it, the calls it
+    // has confirmed and not yet given out, and the frames to ask the camera about
+    const bn = opts.ballNet;
+    this.bnet = bn && typeof bn === 'object' && bn.on !== false ? { ...BALL_NET_DEFAULTS, ...bn } : null;
+    this.netSeen = [];
+    this.held = [];
+    this.ready = [];
+    this.wants = [];
     this.reset();
   }
 
@@ -55,6 +88,15 @@ export class LiveUmpire {
   }
 
   reset() {
+    // a call still waiting for the network, or confirmed and not yet given out, is not made after the track has
+    // started again (a shake, or calling paused): it would come far too late
+    if (this.bnet) {
+      for (const h of this.held) this.letHeld(h.ev, 'the track started again before the ball network answered', null);
+      for (const ev of this.ready) this.letHeld(ev, 'the track started again before the call went out', null);
+      this.held = [];
+      this.ready = [];
+      this.wants = [];
+    }
     this.pts = [];
     this.miss = 0;
     this.F = new Map();
@@ -74,8 +116,14 @@ export class LiveUmpire {
   }
 
   /* One frame: its time in seconds and the ball-like spots in it, each {u, v, d} (d: diameter in pixels).
-     Returns an event when a bounce is decided ({type: 'call' | 'bounce', ...}), otherwise null. */
+     Returns an event when a bounce is decided ({type: 'call' | 'bounce', ...}), otherwise null. With the ball network
+     on, a call comes out once the network has confirmed it (a frame or more later), with what it saw (`net`). */
   frame(t, cands) {
+    const ev = this.follow(t, cands);
+    return this.bnet ? this.netGate(t, ev) : ev;
+  }
+
+  follow(t, cands) {
     const P = this.pts;
     const n = P.length;
     let best = null;
@@ -254,6 +302,100 @@ export class LiveUmpire {
     if (!pt.serveDone) { pt.serveDone = true; return { type: 'bounce', why: 'serve', ...ev }; }
     const hitter = half === 'far' ? 'near' : 'far';
     const j = judge(rallyRect(hitter, this.lines), g[0], g[1]);
-    return { type: 'call', ...ev, margin: j.margin, out: j.out, line: j.line };
+    const call = { type: 'call', ...ev, margin: j.margin, out: j.out, line: j.line };
+    return this.bnet ? this.hold(call, best, dMeas || dExp) : call;
+  }
+
+  // ---------- the ball network (only with opts.ballNet) ----------
+
+  /* The network's answers, as the camera sends them with the frames (onFrames' `net`): for each frame it judged,
+     { t, looked: [[x0, y0, side], ...] (the squares it looked at, picture pixels), spots: [[u, v, confidence], ...],
+     ball, asked }. The latest few hundred are kept, for the calls held. */
+  netSaid(rows) {
+    if (!this.bnet || !Array.isArray(rows)) return;
+    for (const r of rows) {
+      if (!r || !Number.isFinite(r.t)) continue;
+      this.netSeen.push({ t: r.t, looked: Array.isArray(r.looked) ? r.looked : [], spots: Array.isArray(r.spots) ? r.spots : [] });
+    }
+    if (this.netSeen.length > 300) this.netSeen.splice(0, this.netSeen.length - 300);
+  }
+
+  // The frames to ask the camera to judge, one list for each bounce held since the last ask: [t, u, v, across] for
+  // each camera frame around the bounce, where the umpire's curves put the ball and how big it looks there.
+  netAsks() {
+    const w = this.wants;
+    this.wants = [];
+    return w;
+  }
+
+  // A call held for the network, with the two curves either side of the bounce (to say where the ball was at any
+  // moment near it) and the stretch of time whose frames count.
+  hold(call, best, d) {
+    const fps = this.fps;
+    const h = {
+      ev: call, t: call.t, tb: call.tb, cu: best.r.cu, cv: best.r.cv, d: d || 0,
+      pre: Math.max(this.bnet.within, (this.Kpre + 1) / fps),
+      post: Math.max(this.bnet.within, (this.Kpost + 1) / fps),
+    };
+    this.held.push(h);
+    if (this.bnet.ask) {
+      const path = [];
+      for (let k = -Math.ceil(h.pre * fps); k <= Math.ceil(h.post * fps); k++) {
+        const tt = h.tb + k / fps;
+        const p = this.curvesAt(h, tt);
+        path.push([tt, p.u, p.v, h.d]);
+      }
+      this.wants.push(path);
+      if (this.wants.length > 8) this.wants.shift();
+    }
+    return null;
+  }
+
+  // Where the umpire's curves put the ball at time t: the one before the bounce, or the one after.
+  curvesAt(h, t) {
+    const s = (t - h.tb) * this.fps;
+    const at = (c) => c[0] + (s < 0 ? c[1] * s + c[2] * s * s : c[3] * s + c[4] * s * s);
+    return { u: at(h.cu), v: at(h.cv) };
+  }
+
+  // What the network did either side of a held bounce: 'seen' (a spot of its own where the curves put the ball, in a
+  // frame judged), 'not seen' (it looked there and saw none) or 'not looked'.
+  netSides(h) {
+    const out = { before: 'not looked', after: 'not looked' };
+    const near = Math.max(this.bnet.near, h.d);
+    for (const a of this.netSeen) {
+      const dt = a.t - h.tb;
+      if (dt === 0 || dt < -h.pre || dt > h.post) continue;
+      const side = dt < 0 ? 'before' : 'after';
+      if (out[side] === 'seen') continue;
+      const p = this.curvesAt(h, a.t);
+      if (a.spots.some((q) => q[2] >= this.bnet.minConfidence && Math.hypot(q[0] - p.u, q[1] - p.v) <= near)) out[side] = 'seen';
+      else if (a.looked.some((w) => p.u >= w[0] && p.u <= w[0] + w[2] && p.v >= w[1] && p.v <= w[1] + w[2])) out[side] = 'not seen';
+    }
+    return out;
+  }
+
+  letHeld(c, why, sides) {
+    const r3 = (v) => Math.round(v * 1000) / 1000;
+    this.let(c.t, c.tb, why, {
+      x: Math.round(c.x * 100) / 100, y: Math.round(c.y * 100) / 100, call: c.out ? 'out' : 'in', margin: r3(c.margin), line: c.line,
+      ...(sides || {}),
+    });
+  }
+
+  // Each frame: the calls the network has confirmed go out (one a frame), those it hasn't within `hold` are let go.
+  netGate(t, ev) {
+    for (let i = 0; i < this.held.length;) {
+      const h = this.held[i];
+      const sides = this.netSides(h);
+      if (sides.before === 'seen' && sides.after === 'seen') {
+        this.held.splice(i, 1);
+        this.ready.push({ ...h.ev, net: { ...sides, at: Math.round(t * 1000) / 1000 } });
+      } else if (t - h.t >= this.bnet.hold) {
+        this.held.splice(i, 1);
+        this.letHeld(h.ev, netWhy(sides.before, sides.after), sides);
+      } else i++;
+    }
+    return ev || this.ready.shift() || null;
   }
 }

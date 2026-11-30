@@ -19,7 +19,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, Pressable, StyleSheet, View } from 'react-native';
 import Svg, { Circle, Line } from 'react-native-svg';
-import { battery, keepSpeakerAwake, motion, setCalling, thermalState } from '../../modules/line-umpire-camera';
+import { battery, can, keepSpeakerAwake, motion, setCalling, thermalState } from '../../modules/line-umpire-camera';
 import { again } from '../awake';
 import { ahead, open as openPhrases } from '../broker';
 import { doubtAt, lineCall } from '../core/calls';
@@ -30,7 +30,8 @@ import { wayIn } from '../core/path';
 import { planFor, readCall } from '../core/review';
 import { Steady } from '../core/steady';
 import { LiveUmpire } from '../core/umpire';
-import { SPEAKER_AWAKE } from '../tuning';
+import { BALL_NET, SPEAKER_AWAKE } from '../tuning';
+import { useWatchCalling, useWatchMatch } from '../watch';
 import { ClipButton, GlassButton, HALO, LINE, TopCorners } from '../ui/camera';
 import { Disclosure, EyeIcon, RecordDot, SpeakerIcon, UndoIcon } from '../ui/icons';
 import { Button, C, SIZE, T, Tx } from '../ui/kit';
@@ -68,7 +69,7 @@ const ITEM = 32;
 
 /* demo: Try It Here. A made-up rally is being played through the umpire: nothing of the real phone is watched (it is
    in your hand, not on a fence), the screen stays bright, and nothing is kept afterwards. */
-export default function Calling({ go, cal, setCal, status, settings, setDetecting, setRoi, framesListener, map, frame, record, recording, initial, setWantPicture, saveNotes, demo, match, setMatch }) {
+export default function Calling({ go, cam, cal, setCal, status, settings, setDetecting, setRoi, framesListener, map, frame, record, recording, initial, setWantPicture, saveNotes, demo, match, setMatch }) {
   // a court remembered from before the app was closed is checked against the picture before it is trusted
   const [paused, setPaused] = useState(!!(initial && initial.paused) || !!(cal && cal.remembered));
   const [muted, setMuted] = useState(false);
@@ -132,7 +133,7 @@ export default function Calling({ go, cal, setCal, status, settings, setDetectin
     wantNext(stateOf(m));
   }, [matchOn]);
 
-  // A point to side 0 or 1 ('tap', or 'out' from a call), announced in its turn (after an "Out" that gave it).
+  // A point to side 0 or 1 ('tap', 'out' from a call, or 'watch'), announced in its turn (after an "Out" that gave it).
   function givePoint(to, by) {
     const m = matchRef.current;
     if (!m) return null;
@@ -201,7 +202,10 @@ export default function Calling({ go, cal, setCal, status, settings, setDetectin
     }
     // a new umpire for a court found again: what the last one let go is kept for the notes
     if (ump.current) notes.current.letGo = (notes.current.letGo || []).concat(ump.current.letGo);
-    ump.current = new LiveUmpire(cal, status.fps || 120, { lines: settings.lines });
+    // the ball network as a second opinion, where it is switched on and the build has it (never for the made-up rally,
+    // which has no camera): a bounce it doesn't confirm is not called (src/core/umpire.js)
+    const ballNet = !demo && BALL_NET && BALL_NET.on !== false && can('ballNet') ? BALL_NET : null;
+    ump.current = new LiveUmpire(cal, status.fps || 120, { lines: settings.lines, ...(ballNet ? { ballNet } : null) });
     ref.current = demo ? null : motion();
     steady.current = ref.current && ref.current.gx != null ? new Steady(ref.current) : null;
     shaking.current = false;
@@ -223,6 +227,8 @@ export default function Calling({ go, cal, setCal, status, settings, setDetectin
     framesListener.current = (e) => {
       // while the phone shakes the picture is moving: nothing is judged until it is still again
       if (pausedRef.current || shaking.current || !ump.current) return;
+      // what the ball network said (only while it is on), before the frames it is about are judged
+      if (e.net) ump.current.netSaid(e.net);
       for (const row of e.frames) {
         const t = row[0];
         const n = row[1];
@@ -265,10 +271,12 @@ export default function Calling({ go, cal, setCal, status, settings, setDetectin
                           points with s > 0, so a reader draws what is there, in order.
                score, point  only with a match on: the score as the call was made (match.js scoreLine), and the side
                           (0 or 1) the "Out" gave the point to, where it gave one (docs/scoring.md)
+               net        only with the ball network on: what it saw either side of the bounce, which let the call out
+                          (src/core/umpire.js)
              doubt and path are new with this version: older files lack them (review.js works the doubt out again
              from the session's court where it can, and draws no way in). */
           const path = wayIn(cal, ump.current.pts, ev);
-          const event = { ...note, ...scored, out: ev.out, margin: r3(ev.margin), line: ev.line, called: close ? 'too close' : ev.out ? (said ? 'out' : 'out, muted') : 'in', doubt: r3(doubt), ...(path ? { path } : null) };
+          const event = { ...note, ...scored, out: ev.out, margin: r3(ev.margin), line: ev.line, called: close ? 'too close' : ev.out ? (said ? 'out' : 'out, muted') : 'in', doubt: r3(doubt), ...(path ? { path } : null), ...(ev.net ? { net: ev.net } : null) };
           notes.current.events.push(event);
           if (ev.out && !close) outsSeen.current++;
           viewCalls.current = viewCalls.current.concat(readCall(event, n)).slice(-VIEW_KEEPS);
@@ -278,6 +286,13 @@ export default function Calling({ go, cal, setCal, status, settings, setDetectin
         if (notes.current.events.length > 4000) notes.current.events.shift();
       }
       view.current.track = ump.current.pts.slice(-40);
+      // the frames around each bounce held for the ball network, for the camera to judge where the umpire's curves put
+      // the ball
+      if (ump.current.bnet) {
+        for (const path of ump.current.netAsks()) {
+          if (cam && cam.current && cam.current.ballNetLook) cam.current.ballNetLook(path).catch(() => {});
+        }
+      }
     };
     // knocks, heat and battery
     const watch = setInterval(async () => {
@@ -345,6 +360,15 @@ export default function Calling({ go, cal, setCal, status, settings, setDetectin
     return () => { keepSpeakerAwake(false).catch(() => {}); };
   }, []);
 
+  /* The Apple Watch (src/watch.js): this session's calls as they are looked at from above (with their doubt and way
+     in), and Mute and Stop from the wrist; and the match, whose Point and Undo there are this screen's own buttons'
+     (a point given there is 'watch' in the match's points). */
+  useWatchCalling({ calls: viewCalls.current, total: judged.current, outs: outsSeen.current, paused, muted, demo, cal, lines: settings.lines, stop: () => stop(), mute: setMuted });
+  useWatchMatch(matchOn ? match : null, {
+    point: (side) => (givePoint(side, 'watch') ? null : { ok: false, error: 'The point wasn’t added on your iPhone.' }),
+    undo: () => { undoPoint(); },
+  });
+
   function resume() {
     if (!demo) {
       ref.current = motion();
@@ -396,7 +420,9 @@ export default function Calling({ go, cal, setCal, status, settings, setDetectin
   const named = !bar || panel.h >= BAR_ROOMY;
   const big = Math.max(72, Math.min(stage.h * 0.46, stage.w * 0.3, 220));
   const counts = `${total} ${total === 1 ? 'call' : 'calls'} · ${outs} out`;
-  const info = demo ? 'A demonstration' : status ? `${Math.round(status.measuredFps || status.fps)} fps · ${(status.procMs || 0).toFixed(1)} ms a frame` : '';
+  // with the ball network on: whether it is ready, and what each of its checks costs (status.netMs)
+  const netInfo = status && status.netState ? ` · net ${status.netState === 'ready' ? `${(status.netMs || 0).toFixed(1)} ms` : status.netState.split(':')[0]}` : '';
+  const info = demo ? 'A demonstration' : status ? `${Math.round(status.measuredFps || status.fps)} fps · ${(status.procMs || 0).toFixed(1)} ms a frame${netInfo}` : '';
   // the match's score, for the bar or the panel (scoreboard: the same values the Watch is to show)
   const board = matchOn ? scoreboard(stateOf(match)) : null;
   // the earlier calls are listed where there is a panel to hold them: as many as its height takes, each a button (a

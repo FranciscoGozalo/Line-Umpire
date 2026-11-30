@@ -1,6 +1,10 @@
 # The app built for the iPhone simulator on one of GitHub's Macs (there is no Mac here): it shows that the native
-# side (the camera module in Swift) compiles, without spending one of Expo's builds, and photographs each screen
-# on real iOS, opened by its address (src/App.js, useShownByAddress), held each way up, and closed and opened again.
+# side (the camera module and the Watch link in Swift) compiles, without spending one of Expo's builds, and
+# photographs each screen on real iOS, opened by its address (src/App.js, useShownByAddress), held each way up, and
+# closed and opened again. The Apple Watch app (targets/watch, SwiftUI) is built too, for the watchOS simulator, on
+# its own and inside the iPhone app as it ships; the run fails if either fails. It is then opened on a watch
+# simulator paired with the iPhone one, and photographed: live, with the iPhone app playing Try It Here's made-up
+# rally, and with made-up states of its own (-lineUmpireWatchShow, targets/watch/WatchLink.swift Sample).
 # The simulator has no camera or motion sensor, so the camera steps show without a picture. Nothing is signed and
 # nothing reaches Apple. Start it by hand: Actions > iPhone simulator > Run workflow. With orientation 'landscape'
 # the app is built as 0.1.0 (1) was, which shows what an update does on that build.
@@ -17,7 +21,7 @@ on:
 jobs:
   simulator:
     runs-on: macos-latest
-    timeout-minutes: 60
+    timeout-minutes: 80
     steps:
       - uses: actions/checkout@v4
 
@@ -46,16 +50,50 @@ jobs:
       - name: The native project
         run: npx expo prebuild --platform ios --clean
 
+      # The Watch app needs the watchOS simulator platform; a Mac image whose newest Xcode lacks it gets it here.
+      - name: The watchOS simulator
+        run: |
+          SDK=$(xcodebuild -showsdks | sed -n 's/.*-sdk watchsimulator\([0-9.]*\).*/\1/p' | tail -1)
+          echo "watchOS simulator SDK: ${SDK:-none}"
+          if [ -z "$SDK" ] || ! xcrun simctl list runtimes | grep -q "^watchOS ${SDK}"; then
+            echo "Downloading the watchOS platform for this Xcode"
+            xcodebuild -downloadPlatform watchOS
+          fi
+          xcrun simctl list runtimes
+
+      # The Watch app on its own, for the watchOS simulator: a mistake in its Swift shows here, apart from the rest.
+      - name: Build the Watch app for the watchOS simulator
+        run: |
+          PROJECT=$(ls -d ios/*.xcodeproj | head -1)
+          xcodebuild -project "$PROJECT" -list
+          set -o pipefail
+          xcodebuild -project "$PROJECT" -target LineUmpireWatch -configuration Release -sdk watchsimulator \
+            SYMROOT="$PWD/build-watch" CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=YES ARCHS=arm64 COMPILER_INDEX_STORE_ENABLE=NO \
+            build | (xcbeautify --quiet 2>/dev/null || tail -n 300)
+          ls -d build-watch/Release-watchsimulator/LineUmpireWatch.app
+
+      # The iPhone app, with the Watch app inside it as it ships (each target for its own simulator: so no -sdk here).
       - name: Build for the simulator
         run: |
           WORKSPACE=$(ls -d ios/*.xcworkspace | head -1)
           SCHEME=$(basename "$WORKSPACE" .xcworkspace)
           set -o pipefail
-          xcodebuild -workspace "$WORKSPACE" -scheme "$SCHEME" -configuration Release -sdk iphonesimulator \
+          xcodebuild -workspace "$WORKSPACE" -scheme "$SCHEME" -configuration Release \
             -derivedDataPath build -destination 'generic/platform=iOS Simulator' \
             CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=YES ARCHS=arm64 COMPILER_INDEX_STORE_ENABLE=NO \
             | (xcbeautify --quiet 2>/dev/null || tail -n 300)
-          ls -d build/Build/Products/Release-iphonesimulator/*.app
+          APP=$(ls -d build/Build/Products/Release-iphonesimulator/*.app | head -1)
+          echo "$APP"
+          # the Watch app inside it, built for the watchOS simulator, with the iPhone app's version
+          WATCHAPP="$APP/Watch/LineUmpireWatch.app"
+          test -d "$WATCHAPP" || { echo "The Watch app is not inside the iPhone app"; ls -R "$APP/Watch" 2>/dev/null; exit 1; }
+          for KEY in CFBundleIdentifier CFBundleShortVersionString CFBundleVersion DTPlatformName WKCompanionAppBundleIdentifier MinimumOSVersion; do
+            echo "Watch app $KEY: $(/usr/libexec/PlistBuddy -c "Print :$KEY" "$WATCHAPP/Info.plist" 2>/dev/null)"
+          done
+          for KEY in CFBundleShortVersionString CFBundleVersion; do
+            echo "iPhone app $KEY: $(/usr/libexec/PlistBuddy -c "Print :$KEY" "$APP/Info.plist" 2>/dev/null)"
+          done
+          test "$(/usr/libexec/PlistBuddy -c 'Print :DTPlatformName' "$WATCHAPP/Info.plist")" = watchsimulator
 
       - name: Open it on a simulator and photograph each screen
         run: |
@@ -102,6 +140,63 @@ jobs:
           show "screen=aim&lock=right&camtint=box" 14-camera-view-in-its-box
           show "screen=aim&lock=right&camtint=fill" 15-camera-view-filling
           xcrun simctl spawn "$DEVICE" log show --last 3m --predicate 'process == "LineUmpire"' --style compact 2>/dev/null | grep -i -E "error|exception|fatal|unhandled" | tail -40 > sim-shots/log.txt || true
+          # for the Watch's photographs
+          echo "IPHONE_SIM=$DEVICE" >> "$GITHUB_ENV"
+          echo "IPHONE_APP=$APP" >> "$GITHUB_ENV"
+
+      # The Watch app on a watch simulator paired with the iPhone one: first live, the iPhone app playing Try It Here's
+      # made-up rally (its calls should reach the Watch), then each page with a made-up state of its own. A simulator
+      # that can't be made or paired doesn't fail the run (the builds above are what must pass); what happened is in
+      # sim-shots/watch-log.txt.
+      - name: Open the Watch app on a watch simulator and photograph it
+        continue-on-error: true
+        run: |
+          set -x
+          # the newest watchOS simulator, and the newest watch it runs on (an Ultra where there is one)
+          xcrun simctl list -j runtimes > runtimes.json
+          xcrun simctl list -j devicetypes > devicetypes.json
+          read RUNTIME KIND < <(node -e "
+            const fs=require('fs');
+            const r=JSON.parse(fs.readFileSync('runtimes.json')).runtimes.filter(x=>/^watchOS/.test(x.name)&&x.isAvailable!==false);
+            r.sort((a,b)=>String(a.version).localeCompare(String(b.version),undefined,{numeric:true}));
+            const rt=r[r.length-1];
+            if(!rt){console.log('- -');process.exit(0);}
+            const all=JSON.parse(fs.readFileSync('devicetypes.json')).devicetypes.filter(x=>/^Apple Watch/.test(x.name));
+            const ok=rt.supportedDeviceTypes&&rt.supportedDeviceTypes.length?rt.supportedDeviceTypes.filter(x=>/^Apple Watch/.test(x.name)):all;
+            const last=(re)=>ok.filter(x=>re.test(x.name)).pop();
+            const kind=last(/Ultra/)||last(/Series/)||ok[ok.length-1];
+            console.log(rt.identifier, kind?kind.identifier:'-');
+          ")
+          echo "watch runtime: $RUNTIME, kind: $KIND"
+          test "$RUNTIME" != "-" && test "$KIND" != "-"
+          WATCH=$(xcrun simctl create "Line Umpire Watch" "$KIND" "$RUNTIME")
+          PAIR=$(xcrun simctl pair "$WATCH" "$IPHONE_SIM") && xcrun simctl pair_activate "$PAIR" || echo "The watch could not be paired: its pages are photographed alone"
+          xcrun simctl list pairs || true
+          xcrun simctl boot "$WATCH" || true
+          xcrun simctl bootstatus "$WATCH" -b
+          WATCHAPP="$IPHONE_APP/Watch/LineUmpireWatch.app"
+          xcrun simctl install "$WATCH" "$WATCHAPP"
+          W=com.franciscogozalo.lineumpire.watchkitapp
+          wshot() { sleep "${2:-6}"; xcrun simctl io "$WATCH" screenshot "sim-shots/$1.png"; }
+          wshow() {
+            xcrun simctl terminate "$WATCH" "$W" 2>/dev/null || true
+            if [ -n "$1" ]; then xcrun simctl launch "$WATCH" "$W" -lineUmpireWatchShow "$1"; else xcrun simctl launch "$WATCH" "$W"; fi
+            wshot "$2" "${3:-6}"
+          }
+          # live: the iPhone app plays its made-up rally and sends its calls across
+          xcrun simctl terminate "$IPHONE_SIM" com.franciscogozalo.lineumpire 2>/dev/null || true
+          xcrun simctl launch "$IPHONE_SIM" com.franciscogozalo.lineumpire -lineUmpireShow "screen=demo&lock=right"
+          sleep 6
+          wshow "" watch-01-live-with-the-made-up-rally 25
+          wshot watch-02-live-later 15
+          xcrun simctl io "$IPHONE_SIM" screenshot sim-shots/watch-02-the-iphone-meanwhile.png || true
+          # each page with a made-up state
+          wshow idle watch-03-not-calling
+          wshow calling watch-04-calling-the-latest-call
+          wshow calls watch-05-the-calls
+          wshow replay watch-06-a-call-from-above
+          wshow score watch-07-the-score
+          xcrun simctl spawn "$WATCH" log show --last 5m --predicate 'process == "LineUmpireWatch"' --style compact 2>/dev/null | grep -i -E "error|exception|fatal|crash" | tail -40 > sim-shots/watch-log.txt || true
 
       - uses: actions/upload-artifact@v4
         if: always()

@@ -1,0 +1,11 @@
+# What convert.py and make_testdata.py were run with (Python 3.12, Linux, CPU only). The eval/ scripts also use
+# onnx and onnxruntime.
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch==2.7.0
+coremltools==9.0
+numpy==2.5.5
+omegaconf==2.3.1
+opencv-python-headless==5.1.0.95
+pillow==13.0.0
+onnx==1.23.2
+onnxruntime==1.32.0
