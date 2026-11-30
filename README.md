@@ -624,6 +624,12 @@ team's App Store Connect key in the session's environment (`EXPO_ASC_KEY_ID`, `E
   simulator passed on `8f0dabf` (run 46482351195, the switch on the first screen on real iOS, no JavaScript errors),
   and Actions > Ball net (run 46482356736): the models as shipped, and `BallNet.swift` as in 0.3.0, give the original
   network's answers on Apple's Core ML with every choice of processor. The site needs nothing new for it.
+- **The ninth update to 0.3.0 (2), and the fifteenth to 0.2.0 (1), 30 November 2026** (`20b80835-cc37-47b3-ac8b-aef53501412a`
+  and `5f9a945d-29d5-424c-9abf-66ba4e408c73`, from `release` at `8b9cca4`): the doubt grows with the ball's speed across
+  the line (`docs/calls.md`, "The doubt grows with the ball's speed"). Francisco, of a doubt that grows with speed: "yes";
+  of its measured cost, strength 0.25: "As it is". The site was deployed first (deploy `6b0de9a5127954ab16c3856b`, from a
+  clean copy of `release` at `8b9cca4`), so the second phone's close-up words match, and Actions > iPhone simulator
+  passed on `8b9cca4` (run 46509738717, no JavaScript errors).
 - **To make the next one** (each build is one of the team account's fifteen a month on Expo's free plan, shared
   with The Tennis Broker):
   1. Actions > iPhone simulator on `next-build` passes, and Actions > Ball finder.
