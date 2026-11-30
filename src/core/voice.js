@@ -50,15 +50,15 @@ export function wordsKey(text) {
 }
 
 // A line call's recording: line_out_tight_3 (takes are numbered from 1 in names, from 0 in Takes).
-export const lineClip = (level, take) => `line_out_${level}_${take + 1}`;
+export const lineClip = (level, take, call = 'out') => `line_${call}_${level}_${take + 1}`;
 
 // How many takes of "Out" each strength has among the recordings: { tight: 5, firm: 4, clear: 3 }.
-export function takesOf(names) {
+export function takesOf(names, call = 'out') {
   const have = new Set(names);
   const out = {};
   for (const level of LEVELS) {
     let n = 0;
-    while (have.has(lineClip(level, n))) n++;
+    while (have.has(lineClip(level, n, call))) n++;
     out[level] = n;
   }
   return out;
@@ -94,6 +94,7 @@ export class Voice {
     this.cancel = cancel;
     this.names = Object.keys(lengths);
     this.takes = takesOf(this.names);
+    this.faultTakes = takesOf(this.names, 'fault');
     this.byWords = recordedWords(this.names);
     this.bag = new Takes(seed >>> 0 || 1);
     this.ready = new Set();
@@ -123,11 +124,11 @@ export class Voice {
     return null;
   }
 
-  /* "Out", at once: the next take at that strength, or the iPhone voice at that strength. inTurn: after whatever is
-     being said (a test call), not cutting it off. */
-  line(level, { inTurn = false, words = 'Out' } = {}) {
-    const n = this.takes[level] || 0;
-    const clip = n ? lineClip(level, this.bag.next(`out:${level}`, n)) : null;
+  /* "Out" (or with call 'fault', a serve's "Fault"), at once: the next take of that call at that strength, or the
+     iPhone voice at that strength. inTurn: after whatever is being said (a test call), not cutting it off. */
+  line(level, { inTurn = false, call = 'out', words = call === 'fault' ? 'Fault' : 'Out' } = {}) {
+    const n = (call === 'fault' ? this.faultTakes : this.takes)[level] || 0;
+    const clip = n ? lineClip(level, this.bag.next(`${call}:${level}`, n), call) : null;
     const part = clip && this.ready.has(clip)
       ? { clip, len: this.lengths[clip], words, options: IPHONE_VOICE[level] }
       : { words, options: IPHONE_VOICE[level] };

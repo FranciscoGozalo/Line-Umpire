@@ -214,3 +214,17 @@ test('Calling, Aim and the Speaker step say everything through the voice, never 
   const aim = readFileSync(new URL('src/screens/Aim.js', root), 'utf8');
   assert.ok(/sayChair\(chair, \{ interrupt: true \}\)/.test(aim) && aim.includes("'found'") && aim.includes("'notFound'"));
 });
+
+test('a serve’s Fault has takes of its own, named as Out’s are', () => {
+  const names = ['line_fault_firm_1', 'line_fault_firm_2', 'line_fault_clear_1', 'line_out_firm_1'];
+  assert.deepEqual(takesOf(names, 'fault'), { clear: 1, firm: 2, tight: 0 });
+  assert.deepEqual(takesOf(names), { clear: 0, firm: 1, tight: 0 });
+  const played = [];
+  const v = new Voice({ say: () => {}, playClip: (n) => { played.push(n); return Promise.resolve(true); }, lengths: Object.fromEntries(names.map((n) => [n, 0.4])), seed: 3 });
+  v.loaded(names);
+  const part = v.line('firm', { call: 'fault' });
+  assert.equal(part.words, 'Fault');
+  assert.match(part.clip, /^line_fault_firm_[12]$/);
+  // no recording of a tight Fault: the iPhone voice says it
+  assert.equal(v.line('tight', { call: 'fault' }).clip, undefined);
+});
