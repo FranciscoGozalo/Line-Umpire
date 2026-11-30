@@ -550,6 +550,11 @@ team's App Store Connect key in the session's environment (`EXPO_ASC_KEY_ID`, `E
   the serve check into the app." A serve's first bounce judged against its service box, "Fault" in the calm voice
   when it misses, a double fault giving the point in a Match (`docs/calls.md`, "Serves"). Actions > iPhone simulator
   passed on `6f216df` first (run 46399639499), the Watch app's "FAULT" for the next build compiling with it.
+- **The sixth update to 0.3.0 (2), and the twelfth to 0.2.0 (1), 30 November 2026** (`cc94d3d9-5f43-42a3-923b-544befdecbb4`
+  and `96e243a6-3891-46fd-9d15-e93ef8caf62d`, from `release` at `80398ff`): the live link (Second phone, above).
+  Francisco: "How about we build a qr connection to another phone … their internet connection must still work"; of
+  the ways offered, a link over the internet, and view and score. The site was deployed and checked end to end
+  first, and Actions > iPhone simulator passed on `0d9cd8d` (run 46417469035).
 - **To make the next one** (each build is one of the team account's fifteen a month on Expo's free plan, shared
   with The Tennis Broker):
   1. Actions > iPhone simulator on `next-build` passes, and Actions > Ball finder.
