@@ -49,10 +49,11 @@ export const IPHONE_VOICE = {
 
 /* What the chair says that isn't the score (the score's words are score.js's). Each has a single wording: an
    umpire's phrases are fixed, and it is the voice that varies. A fault is the line umpire's call alone: as the ITF's
-   procedure has it, the chair says nothing after a first fault (no "Second service": that is said only after a let,
-   which the phone can't see), and after a double fault it announces the score, as after any point. The words are
-   those of the recordings in assets/voice (chair_ready says exactly "Line umpire ready. Play."), so the iPhone
-   voice, standing in where a recording can't play, says the same. */
+   procedure has it, the chair says nothing after a first fault, and after a double fault it announces the score, as
+   after any point. "Second service" is said only after a let on a second serve: the phone can't see a let, so the
+   chair says "Let. First service." or "Let. Second service." when one is given (the Let button: match.js giveLet).
+   The words are those of the recordings in assets/voice (chair_ready says exactly "Line umpire ready. Play."), so
+   the iPhone voice, standing in where a recording can't play, says the same. */
 export const CHAIR_LINES = {
   ready: 'Line umpire ready. Play.',
   off: 'Line umpire off.',
@@ -66,6 +67,8 @@ export const CHAIR_LINES = {
   test: 'You will hear the calls from here.',
   found: 'Court found. Calling starts in three seconds.',
   notFound: 'I can’t find the court. Hold the phone still, or mark it yourself.',
+  letFirst: 'Let. First service.',
+  letSecond: 'Let. Second service.',
 };
 export const CHAIR_TAKES = 2;
 

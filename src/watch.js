@@ -6,9 +6,10 @@
    Who gives what:
      App.js       useWatchPhone: whether a court is set, and Start Calling from the wrist
      Calling.js   useWatchCalling: the session's calls (with their doubt and way in), paused or muted, and Mute and
-                  Stop from the wrist; and useWatchMatch(match, { point, undo }): the match being played
-                  (src/core/match.js) for the Watch's score page, and its Point and Undo buttons, which do what the
-                  iPhone's own do: point(0 or 1) and undo() keep the score and announce it
+                  Stop from the wrist; and useWatchMatch(match, { point, undo, let }, serve): the match being played
+                  (src/core/match.js) for the Watch's score page, with what Calling knows of the serve to come, and
+                  its Point, Undo and Let buttons, which do what the iPhone's own do: point(0 or 1) and undo() keep
+                  the score and announce it, let() has the last serve played again
      sessions.js  forgetWatchSession: a session deleted, whose calls the Watch may still show
 
    The live link (src/live.js) is another Watch, over the internet: it reads the same parts (liveParts, onPartChange;
@@ -82,6 +83,7 @@ const NOT_NOW = {
   mute: 'Line Umpire isn’t calling.',
   point: 'No match is being scored on your iPhone.',
   undo: 'No match is being scored on your iPhone.',
+  let: 'No match is being scored on your iPhone.',
 };
 
 // What the iPhone answers to a command: { ok: true }, or { ok: false, error }. null for one too old to do now.
@@ -198,11 +200,15 @@ export function forgetWatchSession(started) {
 }
 
 /* The match being played (src/core/match.js), or null: for the Watch's score page, with the iPhone's own point(side,
-   by) and undo(), which keep the score and announce it, as its Point and Undo buttons do. Each answers nothing when
-   done, or { ok: false, error } to say on the Watch why not. A point from the live link's second phone comes the same
-   way, with `from: 'live'` (by 'live'; the Watch's are by 'watch'). */
-export function useWatchMatch(match, { point, undo } = {}) {
-  const board = useMemo(() => matchForWatch(match), [match]);
+   by), undo() and let(by), which keep the score and announce it, as its Point, Undo and Let buttons do. Each answers
+   nothing when done (let: { said }, what the chair says), or { ok: false, error } to say on the Watch why not. A
+   command from the live link's second phone comes the same way, with `from: 'live'` (by 'live'; the Watch's are by
+   'watch'). serve: { second, canLet }, what Calling knows of the serve to come (src/core/watch.js matchForWatch). The
+   iPhone takes a let from any Watch and any second phone, whatever its build: one that has no Let never sends it. */
+export function useWatchMatch(match, { point, undo, let: letServe } = {}, serve = null) {
+  const second = !!(serve && serve.second);
+  const canLet = !(serve && serve.canLet === false);
+  const board = useMemo(() => matchForWatch(match, { second, canLet }), [match, second, canLet]);
   useWatchPart('match', board);
   // the match itself, for the live link: a new one with each point, so it is handed on as it is
   useEffect(() => { setPart('game', match || null); }, [match]);
@@ -218,6 +224,12 @@ export function useWatchMatch(match, { point, undo } = {}) {
   }
   if (board && typeof undo === 'function') {
     map.undo = () => (board.canUndo ? undo() : { ok: false, error: 'There’s no point to take back.' });
+  }
+  if (board && typeof letServe === 'function') {
+    map.let = (command) => {
+      if (board.over) return { ok: false, error: 'The match is over.' };
+      return letServe(command.from === 'live' ? 'live' : 'watch');
+    };
   }
   useWatchCommands(map);
 }

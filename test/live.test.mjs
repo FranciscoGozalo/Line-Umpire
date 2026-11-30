@@ -91,7 +91,8 @@ test('the state is the Watch’s, without the court and the calls, with the matc
   assert.equal(state.v, LIVE_FORMAT);
   assert.equal(state.lines, 'doubles');
   assert.equal(state.faults, 1);
-  assert.deepEqual(Object.keys(state.match).sort(), [...Object.keys(matchForWatch(match)), 'setup', 'won'].sort());
+  assert.deepEqual(Object.keys(state.match).sort(), [...Object.keys(matchForWatch(match)), 'setup', 'won', 'lets', 'letLast'].sort());
+  assert.deepEqual([state.match.lets, state.match.letLast], [0, false]);
   assert.equal(state.match.won, '0010');
   assert.deepEqual(state.match.setup.players, [['Morag', ''], ['Sam', '']]);
   // nothing null anywhere, as the Watch's; and small
@@ -108,7 +109,7 @@ test('the state is the Watch’s, without the court and the calls, with the matc
   assert.ok(JSON.stringify(liveState({ ...parts, game: long })).length < LIMITS.state / 4);
   // the comment that sets the format out names every field
   const comment = read('src/core/live.js');
-  for (const key of Object.keys(state).concat(['sentAt', 'setup', 'won'], Object.keys(liveCall(CALLS[4])), ['path'])) assert.match(comment, new RegExp(`\\b${key}\\b`), key);
+  for (const key of Object.keys(state).concat(['sentAt', 'setup', 'won', 'lets', 'letLast', 'second', 'canLet'], Object.keys(liveCall(CALLS[4])), ['path'])) assert.match(comment, new RegExp(`\\b${key}\\b`), key);
 });
 
 test('a point from the second phone shows at once, as the phone will score it', () => {
@@ -373,14 +374,15 @@ test('a point asked for by the second phone reaches the fence phone with its nex
   s.tick(LIMITS.commandFresh + 1);
   assert.deepEqual((await s.push(id, key, { session: 'S' })).body.commands, []);
   assert.equal([...s.store.data.keys()].filter((k) => k.startsWith('cmd/')).length, 0);
-  // only points and Undo, from anyone with the link; nothing else
+  // only points, Undo and lets, from anyone with the link; nothing else
   for (const [body, status] of [
     [{ id: 'x', action: 'stop' }, 400], [{ id: 'x', action: 'mute', on: true }, 400], [{ id: 'x', action: 'point', player: 2 }, 400],
     [{ id: 'x y', action: 'undo' }, 400], [{ action: 'undo' }, 400], [{ id: 'x', action: 'point', player: '0' }, 400],
   ]) assert.equal((await s.command(id, body)).status, status, JSON.stringify(body));
   assert.equal((await s.command(id, null, '{"id":')).status, 400);
   assert.equal((await s.command(id, null, JSON.stringify({ id: 'x', action: 'undo', pad: 'x'.repeat(LIMITS.command) }))).status, 413);
-  assert.deepEqual(LIVE_COMMANDS, ['point', 'undo']);
+  assert.deepEqual(LIVE_COMMANDS, ['point', 'undo', 'let']);
+  assert.equal((await s.command(id, { id: 'l', action: 'let' })).status, 202);
 });
 
 test('a stray link can’t fill the store: commands wait ten at most, pushes need the key and are kept small', async () => {

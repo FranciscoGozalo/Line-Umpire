@@ -1,7 +1,9 @@
 // The match being scored on the iPhone: the score as a scoreboard shows it, a Point button for each side by its name
-// (a first name, or both in doubles), and Undo. They do what the iPhone's own buttons do: the iPhone keeps the score
-// and announces it through its speaker; this page only says who won the point. Shown only while the iPhone is calling
-// with a match on.
+// (a first name, or both in doubles), and Undo and Let. They do what the iPhone's own buttons do: the iPhone keeps the
+// score and announces it through its speaker; this page only says who won the point, or that the last serve was a let
+// (it touched the net and landed in, which the iPhone can't see), to be played again: the chair says "Let. First
+// service." or "Let. Second service.", and so does this page for a moment. Let waits while a rally is on (the iPhone
+// says when it can be given: canLet). Shown only while the iPhone is calling with a match on.
 
 import SwiftUI
 
@@ -23,15 +25,32 @@ struct ScoreView: View {
                             pointButton(m, player: 1)
                         }
                     }
-                    Button {
-                        link.undoPoint()
-                    } label: {
-                        Label("Undo", systemImage: "arrow.uturn.backward")
-                            .font(.system(size: 15, weight: .medium))
-                            .frame(maxWidth: .infinity, minHeight: 36)
+                    HStack(spacing: 6) {
+                        Button {
+                            link.undoPoint()
+                        } label: {
+                            Label("Undo", systemImage: "arrow.uturn.backward")
+                                .font(.system(size: 15, weight: .medium))
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.8)
+                                .frame(maxWidth: .infinity, minHeight: 36)
+                        }
+                        .disabled(!m.canUndo || link.busy != nil)
+                        .accessibilityLabel("Undo the Last Point")
+                        if !m.over {
+                            Button {
+                                link.giveLet()
+                            } label: {
+                                Label("Let", systemImage: "tennisball")
+                                    .font(.system(size: 15, weight: .medium))
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.8)
+                                    .frame(maxWidth: .infinity, minHeight: 36)
+                            }
+                            .disabled(!m.canLet || link.busy != nil)
+                            .accessibilityLabel(m.second ? "Let: Play the Second Serve Again" : "Let: Play the First Serve Again")
+                        }
                     }
-                    .disabled(!m.canUndo || link.busy != nil)
-                    .accessibilityLabel("Undo the Last Point")
                 }
                 .padding(.horizontal, 2)
             }

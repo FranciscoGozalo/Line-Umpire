@@ -5,16 +5,20 @@
    failure, and not at all while it is in the background. It keeps every call of the session it has been sent (the
    latest LIMITS.callsKept), so they can all be looked at from above, and keeps them after the link ends.
 
-   A point or Undo from here shows at once, worked out by the same scoring as the phone's (src/core/live.js
+   A point, Undo or a let from here shows at once, worked out by the same scoring as the phone's (src/core/live.js
    predicted), and the next state from the fence phone confirms it, or the fence phone's answer says why not, and the
-   score goes back to the phone's own. One at a time, as on the Watch.
+   score goes back to the phone's own. One at a time, as on the Watch. A let taken shows what the chair on the fence
+   says ("Let. Second service.": `said`), from the state that confirms it.
 
-     useFollow(id, made) → { status, fresh, state, match, calls, ended, reached, busy, note, point(side), undo() }
+     useFollow(id, made) → { status, fresh, state, match, calls, ended, reached, busy, sending, note, said,
+                             point(side), undo(), giveLet() }
+   sending: what is on its way ('point', 'undo' or 'let'), while busy
    fresh: a point sent now reaches the fence phone in time (it is calling, and was heard from in the last 15 seconds)
    made: the browser preview's made-up answer ({ reached, ended, offline, age, state, calls: LIVE CALLs, note }), in
    place of the server. */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, Platform } from 'react-native';
+import { CHAIR_LINES } from './core/calls';
 import { LIMITS, LIVE_ORIGIN, commandId, followStatus, mergeCalls, predicted } from './core/live';
 
 // The site serves the page and the server alike; the app asks the site.
@@ -54,10 +58,14 @@ function useInFront() {
 
 const EMPTY = { reached: false, ended: null, offline: false, state: null, calls: [], session: null, have: 0, heardAt: 0, answers: [] };
 
+// What a command waits to see change in the fence phone's match: who won each point, and how many lets it has had.
+const keyOf = (m) => (m ? `${typeof m.won === 'string' ? m.won : ''}/${Number.isInteger(m.lets) ? m.lets : ''}` : null);
+
 export function useFollow(id, made = null) {
   const [got, setGot] = useState(EMPTY);
   const [pending, setPending] = useState(null);
   const [note, setNote] = useState(null);
+  const [said, setSaid] = useState(null);
   const [, tick] = useState(0);
   const front = useInFront();
   const latest = useRef(got);
@@ -127,8 +135,12 @@ export function useFollow(id, made = null) {
   useEffect(() => {
     if (!pending) return undefined;
     const m = got.state && got.state.match;
-    const won = m && typeof m.won === 'string' ? m.won : null;
-    if (won !== pending.from) { setPending(null); return undefined; }
+    if (keyOf(m) !== pending.from) {
+      // a let the fence phone has taken: what its chair says, the serve to come as its state now has it
+      if (pending.action === 'let' && m && Number.isInteger(m.lets) && m.lets > (pending.lets || 0)) setSaid(CHAIR_LINES[m.second ? 'letSecond' : 'letFirst']);
+      setPending(null);
+      return undefined;
+    }
     const answer = got.answers.find((a) => a && a.id === pending.id);
     if (answer && !answer.ok) {
       setPending(null);
@@ -144,12 +156,17 @@ export function useFollow(id, made = null) {
     return () => clearTimeout(t);
   }, [pending, got]);
 
-  // words about a point or Undo go after a while
+  // words about a point, Undo or a let go after a while
   useEffect(() => {
     if (!note) return undefined;
     const t = setTimeout(() => setNote(null), 6000);
     return () => clearTimeout(t);
   }, [note]);
+  useEffect(() => {
+    if (!said) return undefined;
+    const t = setTimeout(() => setSaid(null), 6000);
+    return () => clearTimeout(t);
+  }, [said]);
 
   const send = useCallback(async (command) => {
     const now = latest.current;
@@ -159,7 +176,8 @@ export function useFollow(id, made = null) {
     if (!guess) return;
     const cid = commandId();
     setNote(null);
-    setPending({ id: cid, from: m.won, guess, sent: Date.now(), taken: 0 });
+    setSaid(null);
+    setPending({ id: cid, action: command.action, from: keyOf(m), lets: Number.isInteger(m.lets) ? m.lets : 0, guess, sent: Date.now(), taken: 0 });
     try {
       const res = await timed(`${API}/${id}/command`, {
         method: 'POST',
@@ -178,6 +196,7 @@ export function useFollow(id, made = null) {
 
   const point = useCallback((side) => send({ action: 'point', player: side }), [send]);
   const undo = useCallback(() => send({ action: 'undo' }), [send]);
+  const giveLet = useCallback(() => send({ action: 'let' }), [send]);
 
   // the preview's made-up calls come as the server sends them, and are read as these are
   const madeCalls = useMemo(() => (made ? mergeCalls([], made.calls) : null), [made]);
@@ -196,8 +215,11 @@ export function useFollow(id, made = null) {
     ended: now.ended,
     reached: now.reached,
     busy: !!pending || !!(made && made.busy),
+    sending: pending ? pending.action : made && made.busy ? (typeof made.busy === 'string' ? made.busy : 'point') : null,
     note: (made && made.note) || note,
+    said: (made && made.said) || said,
     point,
     undo,
+    giveLet,
   };
 }

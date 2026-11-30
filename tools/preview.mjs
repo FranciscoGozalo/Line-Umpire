@@ -147,6 +147,9 @@ export const STATES = [
   ['calling-sharing', 'screen=calling&calls=8&last=out&shared=on'],
   ['calling-match-sharing', 'screen=calling&calls=8&match=play&shared=offline'],
   ['viewer', 'screen=viewer&live=match'],
+  // Let there: just taken on the fence ("Let. Second service."), and waiting while a rally is on
+  ['viewer-let', 'screen=viewer&live=let'],
+  ['viewer-rally', 'screen=viewer&live=rally'],
   ['viewer-call', 'screen=viewer&live=match&view=28'],
   ['viewer-no-match', 'screen=viewer&live=calls&lines=doubles'],
   ['viewer-waiting', 'screen=viewer&live=waiting'],

@@ -69,11 +69,14 @@ Fixed lines (`CHAIR_LINES`), one recording each where recorded (the words are th
 | Heat, battery | The phone is getting hot. Shade it if you can. · Battery low. |
 | The Speaker step's test call | You will hear the calls from here. |
 | The court found by itself, or not (Aim, with Spoken Directions on) | Court found. Calling starts in three seconds. · I can't find the court. Hold the phone still, or mark it yourself. |
+| A let is given (the Let button, in a match) | Let. First service. · Let. Second service. |
 
 A fault is the line umpire's call alone. As the ITF's procedure for chair umpires has it, the chair says nothing after
-a first fault ("Second service" is said only after a let on a second serve, which the phone can't see) and after a
-double fault announces the score, as after any point; "Double fault" is not a chair umpire's phrase. So "Second
-service." and "Double fault.", which this table had, are gone from `CHAIR_LINES`.
+a first fault and after a double fault announces the score, as after any point; "Double fault" is not a chair
+umpire's phrase, and "Second service." alone, which this table once had, isn't either. "Second service" is said only
+after a let on a second serve, as "Let. Second service.": the phone can't see a let, so it is said when the Let button
+gives one (`docs/scoring.md`, "Lets"), "Let. First service." after a let on a first serve. The serve count stays as it
+was before the let: a fault on the second serve played again is a double fault.
 
 The score (`announce` in `src/core/score.js`), for when the score is kept (`docs/scoring.md`):
 
@@ -154,8 +157,8 @@ Until then: the iPhone voice says "Out", and from this version it stays silent o
 `src/voice.js` and `src/core/voice.js`, tested in `test/voice.test.mjs`.
 
 - **The recordings** (`assets/voice`, listed with their lengths in `src/voice-files.js`, written by
-  `node tools/voice-files.mjs`): "Out" and a serve's "Fault" at three strengths (below); nine chair lines; the sixteen
-  game scores that name nobody ("Fifteen–love." to "Deuce. Deciding point."). The update brings them to the phone;
+  `node tools/voice-files.mjs`): "Out" and a serve's "Fault" at three strengths (below); eleven chair lines (the two
+  let lines since 30 November 2026: below); the sixteen game scores that name nobody ("Fifteen–love." to "Deuce. Deciding point."). The update brings them to the phone;
   as the app opens each one's file is found with expo-asset and all are loaded into the build's player, "Out"
   first. A loaded recording starts at once.
 - **"Out"** is played the moment the umpire calls it, cutting off whatever is being said: the next take at that
@@ -261,7 +264,9 @@ faults said on the point (`match.js` `afterCall`): the first gives nothing; the 
 the receiver, kept as `by: 'fault'` among the match's points, and the chair announces the score. A point given or taken
 back in between starts the count afresh; a muted "Fault", or a serve too close to call, counts for nothing; with Points
 from Calls off, a double fault gives no point either. A call of the match points to the side it belongs to: an "Out"
-to the side at that end, a double fault to the receiver.
+to the side at that end, a double fault to the receiver. A let (the Let button: `docs/scoring.md`, "Lets") leaves the
+count as it was before the serve it is about, takes back a fault called on that very serve (a double fault's point
+too), and has the umpire look for that serve again: the second serve's let, played again, is still the second.
 
 **Kept and shown.** A serve's call is kept with `serve` (the box: `deuce`, `ad`, or `either` where it couldn't be
 told), `from` (`match` or `way in`), `second` in a match, and `called: 'fault'` or `'fault, muted'` (Calling.js sets
@@ -295,7 +300,8 @@ grows with the ball's speed**, below.
 
 - A serve into the net that doesn't cross it isn't seen as a serve at all, so the next is taken as a first serve: a
   double fault that started in the net isn't one (a tap gives the point).
-- Lets (the net cord, then in) can't be seen: the serve is good, as far as the phone knows.
+- Lets (the net cord, then in) can't be seen: the serve is good, as far as the phone knows, until the Let button
+  says otherwise (30 November 2026: `docs/scoring.md`, "Lets").
 - Foot faults: not looked for.
 - The server bouncing the ball is told by its coming straight down, which the phone measures well only by its own
   baseline. At the far baseline it looks along the court, and most bounces by hand there aren't told: without a match,
@@ -442,3 +448,25 @@ usually is there (and one or two by metres, where the track took something else 
 bounce is usually placed doesn't cover them. A ball whose way in can't be fitted gets the spot's doubt alone. The
 speed's part was measured at 120 and 240 frames a second; at 60 it would be twice 120's, about 25 cm at the far
 baseline.
+
+## The let lines (30 November 2026)
+
+Francisco asked for a Let button (`docs/scoring.md`, "Lets"), and with it the chair's two let lines, in the same voice
+as its others: "Let. First service." and "Let. Second service." (`CHAIR_LINES` `letFirst` and `letSecond`,
+`assets/voice/chair_letfirst.wav` and `chair_letsecond.wav`).
+
+- **Made** in The Tennis Broker voice (male), Eleven v4, three takes of each, with the direction "[calm]" before the
+  words (the other chair lines were made with no direction and came out calm; a short "Let." on its own was the risk).
+  159 characters were sent, so at most 159 credits (the account's count is shared with other recordings made the
+  same evening, so it can't be read off it alone).
+- **Checked:** each take heard by the speech model (faster-whisper, small.en), and measured. Five of the six said
+  exactly their words; one "Let. Second service." was heard as "L. E. T. Second service." and dropped. Of the five, the
+  one kept of each line is the one heard as exactly its words once trimmed (with a moment's silence before it, as the
+  speaker plays it: the model hears a word that starts at once less well), with the steadier pitch and the cleaner
+  pause after "Let.": take 1 of "First" (pitched about 130 Hz) and take 2 of "Second" (about 120 Hz), the chair's own
+  range (its lines 128 to 156).
+- **Trimmed and levelled** as the chair's others are: from just before the first sound to 80 ms after the last, a
+  2 ms fade in and 30 ms out, peak at -1.5 dB, 24 kHz mono WAV. Their voiced part then measures -15.5 and -16.5 dB,
+  inside the chair's -14.2 to -16.9. 2.19 and 2.25 seconds, about 0.85 s of pause after "Let.", as "Let. The phone has
+  moved." has.
+- The iPhone voice says the same words wherever a recording can't play, as for every line.

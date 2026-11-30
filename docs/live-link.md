@@ -40,6 +40,13 @@ the fence phone sends within about a second of the change (`Pacer`), and the sec
   phone 2 min ago" and stops offering points, which couldn't reach the fence in time.
 - **The second phone loses the internet.** It says No connection, keeps what it has, and asks again after 2, 4, 8 and
   then every 10 seconds; a point it tries to give says nothing was sent.
+- **A let given on the second phone** (`{ action: 'let' }`, beside Undo, shown only when the fence phone has Let: its
+  state then says whether a let can be given now, `canLet`) changes no score there. It waits, with the other buttons,
+  until the fence phone's state counts one more let (`lets`), then says what the chair said, "Let. Second service."
+  (`second`). The fence phone takes it through the Watch's own handler and keeps it as `live`; refused (a rally on,
+  the match over), the reason shows, as for a point. The server takes `let` only once the site is deployed with it
+  (`LIVE_COMMANDS`): the page in Safari is the site's own, so it has no Let before that, and the app's Follow Another
+  Phone, updated first, is told "Only points and Undo can be sent from here."
 - **A point given on the second phone isn't taken.** It shows at once (worked out by the same scoring), and the fence
   phone answers it with its next push: taken, it stays and the fence phone's state confirms it; refused ("The match is
   over."), the score goes back and the reason shows; no answer within 20 seconds, the score goes back and the second
@@ -59,6 +66,9 @@ the fence phone sends within about a second of the change (`Pacer`), and the sec
 Watch's; a point shown at once as the phone will score it; when the fence phone sends (`Pacer`, over a busy minute of
 play); and the server, run against a store in memory, as Netlify Blobs would hold it: a link opened, pushed to and
 read, a long session handed over a few hundred at a time and kept to its latest thousand, a point asked for, taken
-and answered, the limits, Stop Sharing, the 12 hours, and the clean-up leaving nothing behind.
-`tools/live-local.mjs --app` runs it end to end in a browser: the app's own Calling sharing, a second phone giving a
-point and taking it back, and the two scores agreeing; then calling stopping, and sharing.
+and answered, the limits, Stop Sharing, the 12 hours, and the clean-up leaving nothing behind. `test/let.test.mjs`:
+a let asked for by the second phone reaches the fence phone with its next push, and what the second phone shows of
+it. `tools/live-local.mjs --app` runs it end to end in a browser: the app's own Calling sharing, a second phone giving a
+point and taking it back, and the two scores agreeing, then a let given there, taken by the app's Calling ("Let.
+First service." on the second phone, the score unchanged) and taken back with Undo; then calling stopping, and
+sharing.
