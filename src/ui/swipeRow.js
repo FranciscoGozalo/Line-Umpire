@@ -16,7 +16,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, PanResponder, Platform, Pressable, StyleSheet } from 'react-native';
 import * as Haptics from 'expo-haptics';
-import { C, Tx } from './kit';
+import { Tx } from './kit';
+import { themed } from './theme';
 import { ACTION, dragged, fullAt, swipeEnd } from './swipe';
 
 // The row is moved on the native side on iPhone; the browser preview has no native side (and warns if asked).
@@ -31,6 +32,7 @@ function tick() {
 }
 
 export function SwipeRow({ children, open, full, gone, onSwipe, onDelete, onGone, reduce }) {
+  const s = useS();
   const x = useRef(new Animated.Value(0)).current;
   const fade = useRef(new Animated.Value(1)).current;
   // where the row is, or is going to (Animated's own value can't be read back as it moves on the native side)
@@ -143,12 +145,12 @@ export function SwipeRow({ children, open, full, gone, onSwipe, onDelete, onGone
   );
 }
 
-const s = StyleSheet.create({
+const useS = themed((C) => StyleSheet.create({
   row: { overflow: 'hidden' },
-  red: { backgroundColor: C.stop },
+  red: { backgroundColor: C.danger },
   action: { position: 'absolute', top: 0, bottom: 0, right: 0, width: ACTION },
   actionPress: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  actionText: { color: C.ink, fontSize: 17, fontWeight: '500' },
+  actionText: { color: '#FFFFFF', fontSize: 17, fontWeight: '500' },
   pressed: { opacity: 0.7 },
   content: { backgroundColor: C.card },
-});
+}));

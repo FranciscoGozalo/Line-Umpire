@@ -3,14 +3,17 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { audioRoute, battery, motion, say, thermalState } from '../../modules/line-umpire-camera';
 import { expectations, framing, turnedBy } from '../core/guide';
-import { Button, C, Group, Row, Rows, T, Tx } from '../ui/kit';
+import { Button, Group, Row, Rows, Tx } from '../ui/kit';
 import { Page } from '../ui/layout';
+import { useColours, useType } from '../ui/theme';
 import { SPEAKERS } from './Speaker';
 
 const MOUNT = { todo: 'Not tested', testing: 'Shake the fence…', solid: 'Solid', wobbly: 'Wobbles: tighten it', moved: 'It moved: aim again' };
 const HEAT = { nominal: 'Normal', fair: 'Warm', serious: 'Hot', critical: 'Too hot' };
 
 export default function Checks({ go, cal, settings, record, recording, status, initial }) {
+  const C = useColours();
+  const T = useType();
   const [shake, setShake] = useState((initial && initial.shake) || { state: 'todo' });
   const [phone, setPhone] = useState({ battery: null, heat: 'nominal', route: { name: '', type: '' } });
   const timer = useRef(null);
@@ -35,7 +38,7 @@ export default function Checks({ go, cal, settings, record, recording, status, i
         step={4}
         onBack={() => go('aim')}
         lede="Mark the court first: the checks are about the court the phone has found."
-        primary={<Button title="Mark the Court" kind="primary" onPress={() => go('mark')} />}
+        primary={<Button title="Mark the Court" kind="primary" size="foot" onPress={() => go('mark')} />}
       />
     );
   }
@@ -81,7 +84,7 @@ export default function Checks({ go, cal, settings, record, recording, status, i
       onBack={() => go('mark')}
       backLabel="Mark the Court Again"
       lede={fr.text}
-      primary={<Button title="Start Calling" kind="primary" onPress={() => go('calling')} />}
+      primary={<Button title="Start Calling" kind="primary" size="foot" onPress={() => go('calling')} />}
     >
       <Group
         title="Before you play"

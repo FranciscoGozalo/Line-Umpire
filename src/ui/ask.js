@@ -8,11 +8,9 @@
      ... and {sheet} last over the screen, so it lies over everything. */
 import React, { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { C, SIZE, Tx } from './kit';
+import { SIZE, Tx } from './kit';
 import { useShape } from './layout';
-
-// iOS's own blue for Cancel, as its action sheet has it with the system's tint
-const CANCEL = '#0A84FF';
+import { themed } from './theme';
 // as wide as iOS's sheet on an iPhone upright, and no wider where the screen is
 const WIDEST = 400;
 
@@ -29,6 +27,7 @@ export function useAsk() {
 }
 
 function Sheet({ q, onAnswer }) {
+  const s = useS();
   const { w, inset } = useShape();
   const width = Math.min(WIDEST, w - (inset.left || 0) - (inset.right || 0) - 16);
   return (
@@ -56,18 +55,19 @@ function Sheet({ q, onAnswer }) {
   );
 }
 
-const s = StyleSheet.create({
+// as iOS draws its own in light and dark: the system's red for what deletes, its blue for Cancel
+const useS = themed((C) => StyleSheet.create({
   over: { justifyContent: 'flex-end', alignItems: 'center' },
-  dim: { backgroundColor: 'rgba(0, 0, 0, 0.5)' },
+  dim: { backgroundColor: C.scrim },
   sheet: { gap: 8 },
-  group: { backgroundColor: C.raised, borderRadius: SIZE.radius, overflow: 'hidden' },
+  group: { backgroundColor: C.dark ? '#262B29' : 'rgba(255, 255, 255, 0.97)', borderRadius: 14, overflow: 'hidden' },
   head: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 14, gap: 4, alignItems: 'center' },
   title: { color: C.dim, fontSize: 13, lineHeight: 18, fontWeight: '600', textAlign: 'center' },
   message: { color: C.dim, fontSize: 13, lineHeight: 18, textAlign: 'center' },
-  rule: { height: StyleSheet.hairlineWidth, backgroundColor: C.edge },
+  rule: { height: StyleSheet.hairlineWidth, backgroundColor: C.dark ? C.edge : 'rgba(22, 35, 29, 0.16)' },
   option: { height: 56, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },
   optionText: { fontSize: 18, lineHeight: 23 },
-  destructive: { color: C.stop },
-  cancel: { color: CANCEL, fontWeight: '600' },
-  pressed: { backgroundColor: C.chosen },
-});
+  destructive: { color: C.dark ? '#FF453A' : '#FF3B30' },
+  cancel: { color: C.dark ? '#0A84FF' : '#007AFF', fontWeight: '600' },
+  pressed: { backgroundColor: C.dark ? '#323836' : '#E9ECE6' },
+}));

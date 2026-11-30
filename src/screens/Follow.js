@@ -7,10 +7,13 @@ import { StyleSheet, View } from 'react-native';
 import { idFromLink } from '../core/live';
 import { pasted } from '../paste';
 import { ArrowIcon } from '../ui/icons';
-import { Button, C, Field, Group, T, Tx } from '../ui/kit';
+import { Button, Field, Group, Tx } from '../ui/kit';
 import { Page } from '../ui/layout';
+import { themed, useType } from '../ui/theme';
 
 export default function Follow({ go, follow, initial }) {
+  const T = useType();
+  const s = useS();
   const [text, setText] = useState((initial && initial.followText) || '');
   const id = idFromLink(text);
   const typed = text.trim().length > 0;
@@ -52,8 +55,8 @@ export default function Follow({ go, follow, initial }) {
   );
 }
 
-const s = StyleSheet.create({
+const useS = themed((C) => StyleSheet.create({
   fieldRow: { minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: 12, paddingLeft: 16, paddingRight: 8, paddingVertical: 6 },
   paste: { minWidth: 88 },
   warn: { color: C.warn },
-});
+}));

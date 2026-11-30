@@ -29,7 +29,8 @@ import * as ScreenOrientation from 'expo-screen-orientation';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { File } from 'expo-file-system';
 import { CameraView, can, motion } from '../modules/line-umpire-camera';
-import { C, T, Tx } from './ui/kit';
+import { Tx } from './ui/kit';
+import { Scheme, themed, useScheme } from './ui/theme';
 import { boxStyle, Sized, stageFor, useShape } from './ui/layout';
 import { makeMapping } from './ui/mapping';
 import { previewState } from './preview';
@@ -245,10 +246,11 @@ function useDemoPlay(on, lines, framesListener) {
 
 /* In a browser: a link's address (/l/<id>) is a second phone following the phone on the fence; the site's root, when
    this is the site's own build (netlify.toml sets EXPO_PUBLIC_LIVE_SITE), is a short page about it. The browser
-   preview (tools/preview.mjs) is everything else. On the iPhone, always the app. */
+   preview (tools/preview.mjs) is everything else, and shows the site's root too, as ?screen=site. On the iPhone,
+   always the app. */
 const ON_WEB = Platform.OS === 'web' && typeof window !== 'undefined';
 const LINKED = ON_WEB ? idFromPath(window.location.pathname) : null;
-const SITE = ON_WEB && process.env.EXPO_PUBLIC_LIVE_SITE === '1';
+const SITE = ON_WEB && (process.env.EXPO_PUBLIC_LIVE_SITE === '1' || new URLSearchParams(window.location.search).get('screen') === 'site');
 
 export default function App() {
   return (
@@ -261,6 +263,7 @@ export default function App() {
 }
 
 function Shell() {
+  const s = useS();
   const preview = useMemo(previewState, []);
   const ready = useOpensAsHeld();
   const shape = useShape();
@@ -497,7 +500,7 @@ function Shell() {
     },
   });
 
-  if (!ready) return <View style={s.root} />;
+  if (!ready) return <Blank />;
 
   const props = {
     go, screen, settings, setSettings: changeSettings, cam: camRef, status, cal: calFits && !(cameraOn && open) ? cal : null, setCal: keepCal, map, frame,
@@ -527,74 +530,101 @@ function Shell() {
     : { top: shape.pad.top + 8, alignSelf: 'center' };
   const noteStyle = overStage
     ? { top: stage.y + over.top, left: stage.x + over.left + 52, width: stage.w - over.left - over.right - 104 }
-    : { bottom: shape.pad.bottom + 74, left: shape.pad.left, right: shape.pad.right };
+    : { bottom: shape.pad.bottom + 80, left: shape.pad.left, right: shape.pad.right };
 
+  // The camera's steps (and what is laid over them) are dark around the picture whatever the iPhone's appearance, as
+  // Apple's Camera is; every other page follows the iPhone, light or dark (ui/theme.js).
+  const dark = cameraOn || demo;
+  return (
+    <Scheme dark={dark}>
+      <Screens onCamera={onCamera} hidden={cameraOn || demo}>
+        {cameraOn ? <StillUnder cam={camRef} box={frame.stage} mirrored={mirrored} on={stillUnder && !recording} held={stillsHeld} /> : null}
+        {demo ? <DrawnCourt box={frame.stage} /> : null}
+        {cameraOn ? (
+          <CameraView
+            ref={camRef}
+            style={camTint ? [camTint === 'fill' ? StyleSheet.absoluteFill : boxStyle(frame.stage), s.cameraTint] : [boxStyle(frame.stage), s.camera]}
+            position={settings.camera}
+            detecting={detecting}
+            roi={roi || []}
+            {...tuned}
+            onStatus={(e) => {
+              const st = e.nativeEvent;
+              if (st.error) setNote(st.error === 'camera-denied' ? 'Camera access is off. Turn it on in Settings › Line Umpire › Camera.' : 'No camera could be opened.');
+              else if (st.w) setStatus(st);
+            }}
+            onFrames={(e) => {
+              const ev = e.nativeEvent;
+              // while a clip records, keep what the ball finder saw (to a tenth of a pixel)
+              if (collecting.current && ev.frames) {
+                for (const row of ev.frames) collecting.current.push(row.map((v, i) => (i === 0 ? Math.round(v * 10000) / 10000 : Math.round(v * 10) / 10)));
+              }
+              if (collectingNet.current && Array.isArray(ev.net)) for (const r of ev.net) collectingNet.current.push(netForNote(r));
+              if (framesListener.current) framesListener.current(ev);
+            }}
+          />
+        ) : null}
+        <View style={StyleSheet.absoluteFill} pointerEvents={turn ? 'none' : 'auto'} accessibilityElementsHidden={turn} importantForAccessibility={turn ? 'no-hide-descendants' : 'auto'}>
+          {screen === 'home' && open && !setUp && <Review {...props} onSetUp={() => setSetUp(true)} />}
+          {screen === 'home' && !(open && !setUp) && <Home {...props} onBack={open ? () => setSetUp(false) : undefined} />}
+          {screen === 'review' && <Review {...props} onBack={open ? undefined : () => go('home')} onSetUp={open ? () => { setSetUp(true); go('home'); } : undefined} />}
+          {screen === 'speaker' && <Speaker {...props} />}
+          {screen === 'aim' && <Aim {...props} />}
+          {screen === 'mark' && <Mark {...props} />}
+          {screen === 'checks' && <Checks {...props} />}
+          {screen === 'calling' && <Calling {...props} />}
+          {demo && <Calling {...props} demo />}
+          {screen === 'clips' && <Clips {...props} />}
+          {screen === 'match' && <Match {...props} />}
+          {screen === 'key' && <Key {...props} />}
+          {screen === 'follow' && <Follow {...props} />}
+          {screen === 'viewer' && followId ? (
+            <Viewer id={followId} made={preview && preview.liveMade} view={preview && preview.view} onBack={preview && !preview.viewerInApp ? undefined : () => go('follow')} />
+          ) : null}
+        </View>
+        {turn ? (
+          <Turn
+            screen={screen}
+            fold={open}
+            onBack={() => {
+              if (screen === 'calling') sayChair('off', { interrupt: true });
+              go(BACK_FROM[screen]);
+            }}
+          />
+        ) : null}
+        {shareOpen ? <ShareSheet onClose={() => setShareOpen(false)} made={preview && preview.shareMade} /> : null}
+        {recording ? <RecordingBadge until={recording.until} style={recStyle} /> : null}
+        {note ? <Note style={noteStyle}>{note}</Note> : null}
+      </Screens>
+    </Scheme>
+  );
+}
+
+// The app's ground under every screen, and the status bar's words in the colour that reads on it.
+function Screens({ onCamera, hidden, children }) {
+  const s = useS();
+  const scheme = useScheme();
   return (
     <View style={[s.root, onCamera && s.stage]}>
-      <StatusBar style="light" hidden={cameraOn || demo} />
-      {cameraOn ? <StillUnder cam={camRef} box={frame.stage} mirrored={mirrored} on={stillUnder && !recording} held={stillsHeld} /> : null}
-      {demo ? <DrawnCourt box={frame.stage} /> : null}
-      {cameraOn ? (
-        <CameraView
-          ref={camRef}
-          style={camTint ? [camTint === 'fill' ? StyleSheet.absoluteFill : boxStyle(frame.stage), s.cameraTint] : [boxStyle(frame.stage), s.camera]}
-          position={settings.camera}
-          detecting={detecting}
-          roi={roi || []}
-          {...tuned}
-          onStatus={(e) => {
-            const st = e.nativeEvent;
-            if (st.error) setNote(st.error === 'camera-denied' ? 'Camera access is off. Turn it on in Settings › Line Umpire › Camera.' : 'No camera could be opened.');
-            else if (st.w) setStatus(st);
-          }}
-          onFrames={(e) => {
-            const ev = e.nativeEvent;
-            // while a clip records, keep what the ball finder saw (to a tenth of a pixel)
-            if (collecting.current && ev.frames) {
-              for (const row of ev.frames) collecting.current.push(row.map((v, i) => (i === 0 ? Math.round(v * 10000) / 10000 : Math.round(v * 10) / 10)));
-            }
-            if (collectingNet.current && Array.isArray(ev.net)) for (const r of ev.net) collectingNet.current.push(netForNote(r));
-            if (framesListener.current) framesListener.current(ev);
-          }}
-        />
-      ) : null}
-      <View style={StyleSheet.absoluteFill} pointerEvents={turn ? 'none' : 'auto'} accessibilityElementsHidden={turn} importantForAccessibility={turn ? 'no-hide-descendants' : 'auto'}>
-        {screen === 'home' && open && !setUp && <Review {...props} onSetUp={() => setSetUp(true)} />}
-        {screen === 'home' && !(open && !setUp) && <Home {...props} onBack={open ? () => setSetUp(false) : undefined} />}
-        {screen === 'review' && <Review {...props} onBack={open ? undefined : () => go('home')} onSetUp={open ? () => { setSetUp(true); go('home'); } : undefined} />}
-        {screen === 'speaker' && <Speaker {...props} />}
-        {screen === 'aim' && <Aim {...props} />}
-        {screen === 'mark' && <Mark {...props} />}
-        {screen === 'checks' && <Checks {...props} />}
-        {screen === 'calling' && <Calling {...props} />}
-        {demo && <Calling {...props} demo />}
-        {screen === 'clips' && <Clips {...props} />}
-        {screen === 'match' && <Match {...props} />}
-        {screen === 'key' && <Key {...props} />}
-        {screen === 'follow' && <Follow {...props} />}
-        {screen === 'viewer' && followId ? (
-          <Viewer id={followId} made={preview && preview.liveMade} view={preview && preview.view} onBack={preview && !preview.viewerInApp ? undefined : () => go('follow')} />
-        ) : null}
+      <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} hidden={hidden} />
+      {children}
+    </View>
+  );
+}
+
+function Blank() {
+  const s = useS();
+  return <View style={s.root} />;
+}
+
+// A few words about what just happened, floating over the screen: glass, as what floats over content is.
+function Note({ style, children }) {
+  const s = useS();
+  return (
+    <View style={[s.noteWrap, style]} pointerEvents="none">
+      <View style={s.note}>
+        <Tx style={s.noteText}>{children}</Tx>
       </View>
-      {turn ? (
-        <Turn
-          screen={screen}
-          fold={open}
-          onBack={() => {
-            if (screen === 'calling') sayChair('off', { interrupt: true });
-            go(BACK_FROM[screen]);
-          }}
-        />
-      ) : null}
-      {shareOpen ? <ShareSheet onClose={() => setShareOpen(false)} made={preview && preview.shareMade} /> : null}
-      {recording ? <RecordingBadge until={recording.until} style={recStyle} /> : null}
-      {note ? (
-        <View style={[s.noteWrap, noteStyle]} pointerEvents="none">
-          <View style={s.note}>
-            <Tx style={[T.sub, s.noteText]}>{note}</Tx>
-          </View>
-        </View>
-      ) : null}
     </View>
   );
 }
@@ -615,6 +645,7 @@ function netForNote(r) {
 
 // While a test clip records: how long is left, top centre, wherever you are.
 function RecordingBadge({ until, style }) {
+  const s = useS();
   const [, tick] = useState(0);
   useEffect(() => {
     const id = setInterval(() => tick((n) => n + 1), 500);
@@ -629,16 +660,25 @@ function RecordingBadge({ until, style }) {
   );
 }
 
-const s = StyleSheet.create({
+const useS = themed((C) => StyleSheet.create({
   root: { flex: 1, backgroundColor: C.bg },
   stage: { backgroundColor: C.stage },
   // the camera view paints itself black unless told otherwise, which would hide the still kept under it
   camera: { backgroundColor: 'transparent' },
   cameraTint: { backgroundColor: '#8A4B00' },
   noteWrap: { position: 'absolute', alignItems: 'center' },
-  note: { backgroundColor: C.raised, borderRadius: 16, borderWidth: StyleSheet.hairlineWidth, borderColor: C.edge, paddingVertical: 10, paddingHorizontal: 16, maxWidth: 440 },
-  noteText: { color: C.ink, textAlign: 'center' },
+  note: {
+    backgroundColor: C.dark ? 'rgba(34, 45, 39, 0.94)' : 'rgba(255, 255, 255, 0.96)',
+    borderRadius: 22,
+    borderWidth: 1,
+    borderColor: C.glassLine,
+    boxShadow: `0 8px 22px ${C.shadow}`,
+    paddingVertical: 11,
+    paddingHorizontal: 18,
+    maxWidth: 440,
+  },
+  noteText: { color: C.ink, fontSize: 15, lineHeight: 20, fontWeight: '600', textAlign: 'center' },
   rec: { position: 'absolute', height: 28, flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: '#C8261F', paddingHorizontal: 14, borderRadius: 14 },
   recDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: '#fff' },
   recText: { color: '#fff', fontWeight: '700', fontSize: 14, fontVariant: ['tabular-nums'] },
-});
+}));

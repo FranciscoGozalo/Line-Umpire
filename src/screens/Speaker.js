@@ -5,12 +5,16 @@ import { StyleSheet, View } from 'react-native';
 import { audioRoute, RoutePicker } from '../../modules/line-umpire-camera';
 import { hush, sayChair, sayLine } from '../voice';
 import { ArrowIcon, SpeakerBox } from '../ui/icons';
-import { C, Divider, Group, Row, T, Tx } from '../ui/kit';
+import { Divider, Group, Row, Tx } from '../ui/kit';
 import { Page } from '../ui/layout';
+import { themed, useColours, useType } from '../ui/theme';
 
 export const SPEAKERS = ['BluetoothA2DPOutput', 'BluetoothLE', 'AirPlay', 'BluetoothHFP', 'CarAudio'];
 
 export default function Speaker({ go }) {
+  const C = useColours();
+  const T = useType();
+  const s = useS();
   const [route, setRoute] = useState({ name: '', type: '' });
   useEffect(() => {
     const read = () => { try { setRoute(audioRoute()); } catch (e) { /* not on this device */ } };
@@ -34,11 +38,11 @@ export default function Speaker({ go }) {
         footer={external ? null : 'The first time, pair the speaker in Settings › Bluetooth. After that it connects by itself.'}
       >
         <View style={s.now} accessible accessibilityLabel={`The calls will come from ${name}`} accessibilityLiveRegion="polite">
-          <View style={[s.badge, { backgroundColor: external ? 'rgba(48, 209, 88, 0.16)' : 'rgba(255, 214, 10, 0.14)' }]}>
-            <SpeakerBox color={external ? C.go : C.warn} />
+          <View style={[s.badge, external ? s.badgeOn : s.badgeOff]}>
+            <SpeakerBox color={external ? C.greenInk : C.warn} />
           </View>
           <View style={s.nowText}>
-            <Tx style={[T.title, { color: external ? C.go : C.warn }]} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.8}>{name}</Tx>
+            <Tx style={[T.title, { color: external ? C.ink : C.warn }]} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.8}>{name}</Tx>
             <Tx style={T.sub}>{external ? 'Connected.' : 'No Bluetooth speaker is connected.'}</Tx>
           </View>
         </View>
@@ -54,10 +58,13 @@ export default function Speaker({ go }) {
   );
 }
 
-const s = StyleSheet.create({
+const useS = themed((C) => StyleSheet.create({
   now: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 16 },
   badge: { width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center' },
+  badgeOn: { backgroundColor: C.tint },
+  badgeOff: { backgroundColor: C.dark ? 'rgba(255, 201, 77, 0.14)' : 'rgba(154, 106, 0, 0.10)' },
   nowText: { flex: 1, gap: 2 },
-  picker: { width: 44, height: 44, borderRadius: 22, backgroundColor: C.raised, alignItems: 'center', justifyContent: 'center', marginVertical: -4 },
+  // Apple's own button draws its picture in white, so it sits on the app's green
+  picker: { width: 44, height: 44, borderRadius: 22, backgroundColor: C.green, alignItems: 'center', justifyContent: 'center', marginVertical: -4 },
   pickerInner: { width: 44, height: 44 },
-});
+}));

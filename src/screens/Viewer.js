@@ -20,27 +20,36 @@ import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native'
 import { liveCounts } from '../core/live';
 import { PLAN_SHAPE, callSpoken, callWords, planFor, serveWords } from '../core/review';
 import { useFollow } from '../follow';
+import { F, FeatureCard } from '../ui/feature';
+import { Glass } from '../ui/glass';
+import { Echo, Edge, Ground } from '../ui/ground';
 import { Disclosure, UndoIcon } from '../ui/icons';
-import { Button, C, Card, SIZE, T, Tx } from '../ui/kit';
+import { Button, Card, SIZE, Tx } from '../ui/kit';
 import { BackButton, useShape } from '../ui/layout';
-import { COLOUR, CourtPlan } from '../ui/plan';
+import { CourtPlan, verdictColour } from '../ui/plan';
+import { FEATURE, RADIUS, themed, useColours, useType } from '../ui/theme';
 import CallView from './CallView';
 
 // the calls listed at first, and how many more each Show Earlier Calls adds
 const LISTED = 30;
-const TONE = { live: C.go, warn: C.warn, quiet: C.dim, gone: C.dim };
+// the palette's colour (ui/theme.js) for how the link is
+const TONE = { live: 'greenInk', warn: 'warn', quiet: 'dim', gone: 'dim' };
+// a verdict on the hero's green
+const ON_GREEN = { out: FEATURE.out, in: FEATURE.lime, close: FEATURE.close };
 const BIG = { out: 'OUT', in: 'IN', close: 'TOO CLOSE TO CALL' };
 const bigWord = (c) => (c.serve && c.verdict === 'out' ? 'FAULT' : BIG[c.verdict]);
 // "Call 38 · far half", or for a serve "Call 40 · Serve · deuce court"
 const where = (c) => [`Call ${c.n}`, serveWords(c) || (c.half ? `${c.half} half` : null), c.muted ? 'muted, so not said' : null].filter(Boolean).join(' · ');
 
 function StatusPill({ status }) {
-  const colour = TONE[status.tone] || C.dim;
+  const C = useColours();
+  const s = useS();
+  const colour = C[TONE[status.tone] || 'dim'];
   return (
-    <View style={s.pill} accessible accessibilityRole="text" accessibilityLabel={status.title} accessibilityLiveRegion="polite">
+    <Glass style={s.pill} interactive={false} accessible accessibilityRole="text" accessibilityLabel={status.title} accessibilityLiveRegion="polite">
       <View style={[s.pillDot, { backgroundColor: colour }]} />
-      <Tx style={[s.pillText, { color: status.tone === 'live' ? C.ink : colour }]} numberOfLines={2}>{status.title}</Tx>
-    </View>
+      <Tx style={[s.pillText, { color: status.tone === 'live' || status.tone === 'quiet' || status.tone === 'gone' ? C.ink : colour }]} numberOfLines={2}>{status.title}</Tx>
+    </Glass>
   );
 }
 
@@ -48,40 +57,47 @@ function StatusPill({ status }) {
 // (heavy capitals are about two thirds of their size wide), as CallView sizes its verdict.
 const bigSize = (word, width, most) => Math.max(26, Math.min(most, Math.floor(width / (word.length * 0.68))));
 
-// low: a screen on its side, where the score must still be in view under it
+// The page's hero (ui/feature.js): which call and where at its top, the verdict large in its colour on the green,
+// and the call in Calling's own words under it. low: a screen on its side, where the score must still be in view
+// under it.
 function Latest({ call, width, low, onOpen }) {
+  const s = useS();
   if (!call) {
     return (
-      <Card style={s.latest}>
-        <Tx style={[T.title, s.none]}>No calls yet</Tx>
-        <Tx style={T.sub}>The latest call shows here, large, as soon as it is made.</Tx>
-      </Card>
+      <FeatureCard style={s.latest}>
+        <Tx style={[F.title, s.none]}>No calls yet</Tx>
+        <Tx style={F.line}>The latest call shows here, large, as soon as it is made.</Tx>
+      </FeatureCard>
     );
   }
   const word = bigWord(call);
-  const size = bigSize(word, width - 36 - 28, low ? 44 : 64);
+  const size = bigSize(word, width - 40 - 28, low ? 44 : 64);
   return (
-    <Pressable
+    <FeatureCard
       accessibilityRole="button"
       accessibilityLabel={`The latest call: ${callSpoken(call)}, call ${call.n}`}
       accessibilityHint="Opens it from above."
       accessibilityLiveRegion="polite"
       onPress={() => onOpen(call.n)}
-      style={({ pressed }) => [s.card, s.latest, pressed && s.pressed]}
+      style={s.latest}
     >
       <View style={s.latestTop}>
-        <Tx style={[s.big, { color: COLOUR[call.verdict], fontSize: size, lineHeight: Math.round(size * 1.1) }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} maxFontSizeMultiplier={1}>{word}</Tx>
-        <Disclosure />
+        <Tx style={[F.caps, T_NUM, s.where]} numberOfLines={1}>{where(call)}</Tx>
+        <Disclosure color="rgba(255, 255, 255, 0.7)" />
       </View>
-      <Tx style={[T.head, T.num]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{callWords(call)}</Tx>
-      <Tx style={[T.foot, T.num]} numberOfLines={1}>{where(call)}</Tx>
-    </Pressable>
+      <Tx style={[s.big, { color: ON_GREEN[call.verdict], fontSize: size, lineHeight: Math.round(size * 1.08) }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} maxFontSizeMultiplier={1}>{word}</Tx>
+      <Tx style={[F.name, T_NUM]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{callWords(call)}</Tx>
+    </FeatureCard>
   );
 }
+
+const T_NUM = { fontVariant: ['tabular-nums'] };
 
 /* The score as a scoreboard shows it, as the Watch's does: a row a side, the server's ball, the finished sets faint,
    the set in play and the game in play. */
 function Scoreboard({ match }) {
+  const T = useType();
+  const s = useS();
   const label = match.over
     ? `Match over: ${match.names[match.winner === 1 ? 1 : 0]} won, ${match.line}`
     : `Score: ${match.names[0]} against ${match.names[1]}, ${match.line}, ${match.names[match.server]} to serve`;
@@ -104,6 +120,7 @@ function Scoreboard({ match }) {
 
 // A point to one side: "Point" over its name, a ball beside it while it serves.
 function PointButton({ name, serving, onPress, disabled }) {
+  const s = useS();
   return (
     <Pressable
       accessibilityRole="button"
@@ -126,6 +143,8 @@ function PointButton({ name, serving, onPress, disabled }) {
 /* can: the fence phone is calling and was heard from just now, so a point sent from here reaches it in time (it lets
    go of one it hasn't taken within 20 seconds). */
 function MatchCard({ match, can, busy, note, onPoint, onUndo }) {
+  const T = useType();
+  const s = useS();
   return (
     <Card style={s.matchCard}>
       <Scoreboard match={match} />
@@ -147,6 +166,9 @@ function MatchCard({ match, can, busy, note, onPoint, onUndo }) {
 }
 
 function CallRow({ call, onOpen }) {
+  const C = useColours();
+  const T = useType();
+  const s = useS();
   return (
     <Pressable
       accessibilityRole="button"
@@ -156,7 +178,7 @@ function CallRow({ call, onOpen }) {
       style={({ pressed }) => [s.row, pressed && s.rowPressed]}
     >
       <Tx style={[T.foot, T.num, s.rowN]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{`${call.n}`}</Tx>
-      <View style={[s.dot, { backgroundColor: COLOUR[call.verdict] }]} />
+      <View style={[s.dot, { backgroundColor: verdictColour(C, call.verdict) }]} />
       <View style={s.rowWords}>
         <Tx style={[T.body, T.num]} numberOfLines={2}>{callWords(call)}</Tx>
         {call.serve ? <Tx style={T.foot} numberOfLines={1}>{serveWords(call)}</Tx> : null}
@@ -167,13 +189,15 @@ function CallRow({ call, onOpen }) {
 }
 
 function CallList({ calls, onOpen }) {
+  const T = useType();
+  const s = useS();
   const [shown, setShown] = useState(LISTED);
   const newest = useMemo(() => calls.slice(-shown).reverse(), [calls, shown]);
   if (!calls.length) return null;
   return (
     <View style={s.listWrap}>
-      <Tx style={[T.caps, s.listTitle]} accessibilityRole="header">Calls</Tx>
-      <Card>
+      <Tx style={[T.group, s.listTitle]} accessibilityRole="header">Calls</Tx>
+      <Card list>
         {newest.map((c, i) => (
           <React.Fragment key={c.n}>
             {i > 0 ? <View style={s.rule} /> : null}
@@ -194,6 +218,8 @@ function CallList({ calls, onOpen }) {
 }
 
 export default function Viewer({ id, made = null, onBack, view = null }) {
+  const T = useType();
+  const s = useS();
   const shape = useShape();
   const f = useFollow(id, made);
   const { calls, state, status } = f;
@@ -231,6 +257,8 @@ export default function Viewer({ id, made = null, onBack, view = null }) {
   if (f.ended && !calls.length && !state) {
     return (
       <View style={[s.root, { paddingTop: pad.top, paddingLeft: pad.left, paddingRight: pad.right, paddingBottom: pad.bottom }]}>
+        <Ground width={w} />
+        <Echo width={w} />
         {onBack ? <View style={s.headRow}><BackButton onPress={onBack} label="Back" /></View> : null}
         <View style={s.endWrap}>
           <Tx style={T.caps}>Line Umpire</Tx>
@@ -248,9 +276,7 @@ export default function Viewer({ id, made = null, onBack, view = null }) {
         <Tx style={[T.head, T.num]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{state ? liveCounts(state) : ' '}</Tx>
         <Tx style={T.foot}>{lines === 'doubles' ? 'Doubles' : 'Singles'}</Tx>
       </View>
-      <Card style={s.planCard}>
-        <CourtPlan width={planW} height={planH} lines={lines} plan={plan} shown={calls} onPick={setLooking} />
-      </Card>
+      <CourtPlan width={planW} height={planH} lines={lines} plan={plan} shown={calls} onPick={setLooking} radius={RADIUS.card} />
       {calls.length ? <Tx style={T.foot}>The court from above, the phone’s end on the left. Touch a ball to see its call close up.</Tx> : null}
     </View>
   );
@@ -266,6 +292,8 @@ export default function Viewer({ id, made = null, onBack, view = null }) {
 
   return (
     <View style={s.root}>
+      <Ground width={w} />
+      <Echo width={w} />
       {wide ? (
         <View style={[s.wide, { paddingLeft: pad.left, paddingRight: pad.right }]}>
           <ScrollView style={{ width: columnW, flexGrow: 0, flexShrink: 0 }} contentContainerStyle={[s.column, { paddingTop: pad.top, paddingBottom: pad.bottom + 12 }]} showsVerticalScrollIndicator={false}>
@@ -283,6 +311,7 @@ export default function Viewer({ id, made = null, onBack, view = null }) {
           </View>
         </ScrollView>
       )}
+      <Edge width={w} depth={pad.top} />
       {looking != null ? (
         <CallView calls={calls} n={looking} total={total} plan={plan} lines={lines} onStep={setLooking} onClose={() => setLooking(null)} />
       ) : null}
@@ -290,51 +319,50 @@ export default function Viewer({ id, made = null, onBack, view = null }) {
   );
 }
 
-const s = StyleSheet.create({
+const useS = themed((C) => StyleSheet.create({
   root: { flex: 1, backgroundColor: C.bg },
   fill: { flex: 1 },
   wide: { flex: 1, flexDirection: 'row', gap: 24 },
-  column: { gap: 16 },
+  column: { gap: 18 },
   head: { gap: 6 },
   headRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: SIZE.control },
-  name: { flex: 1, textAlign: 'right', color: C.faint },
-  detail: { marginLeft: 2 },
-  pill: { flexShrink: 1, minHeight: 32, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 14, paddingVertical: 5, borderRadius: 16, backgroundColor: C.raised },
+  name: { flex: 1, textAlign: 'right' },
+  detail: { marginLeft: 4 },
+  pill: { flexShrink: 1, minHeight: 34, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 14, paddingVertical: 6, borderRadius: 17 },
   pillDot: { width: 9, height: 9, borderRadius: 4.5 },
   pillText: { fontSize: 15, fontWeight: '700', flexShrink: 1 },
-  card: { backgroundColor: C.card, borderRadius: SIZE.radius, overflow: 'hidden' },
-  latest: { padding: 18, gap: 4 },
+  latest: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 18, gap: 2 },
   latestTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
-  big: { flexShrink: 1, fontWeight: '900', letterSpacing: 2 },
-  none: { color: C.dim },
-  pressed: { opacity: 0.7 },
-  matchCard: { padding: 16, gap: 12 },
+  where: { flexShrink: 1, marginBottom: 0 },
+  big: { fontWeight: '900', letterSpacing: 1 },
+  none: { marginBottom: 2 },
+  matchCard: { padding: 16, gap: 14 },
   board: { gap: 6 },
   boardRow: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 30 },
   boardName: { flex: 1 },
   boardSet: { color: C.dim, minWidth: 14, textAlign: 'center' },
   boardGames: { minWidth: 18, textAlign: 'center' },
-  boardPoints: { color: C.ball, minWidth: 34, textAlign: 'right' },
-  ball: { width: 8, height: 8, borderRadius: 4, backgroundColor: C.ball },
-  ballInk: { backgroundColor: C.goInk },
+  // the game in play: lime on the dark, the app's green on the light (lime can't be read there)
+  boardPoints: { color: C.dark ? C.lime : C.greenInk, minWidth: 34, textAlign: 'right' },
+  ball: { width: 8, height: 8, borderRadius: 4, backgroundColor: C.ball, borderWidth: C.dark ? 0 : 1, borderColor: C.ballEdge },
+  ballInk: { backgroundColor: C.lime, borderWidth: 0 },
   points: { flexDirection: 'row', gap: 10 },
-  point: { flex: 1, minHeight: 64, borderRadius: 18, backgroundColor: C.go, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 10, paddingVertical: 8 },
-  pointCaps: { color: C.goInk, fontSize: 12, fontWeight: '600', opacity: 0.8 },
+  point: { flex: 1, minHeight: 64, borderRadius: 20, backgroundColor: C.green, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 10, paddingVertical: 8 },
+  pointCaps: { color: 'rgba(255, 255, 255, 0.78)', fontSize: 12, fontWeight: '600', letterSpacing: 0.3 },
   pointName: { flexDirection: 'row', alignItems: 'center', gap: 6, maxWidth: '100%' },
-  pointText: { color: C.goInk, fontSize: 18, fontWeight: '800', flexShrink: 1 },
-  won: { color: C.go },
+  pointText: { color: '#FFFFFF', fontSize: 18, fontWeight: '700', flexShrink: 1 },
+  won: { color: C.greenInk },
   noteWords: { color: C.warn },
   courtWrap: { gap: 8 },
   countsRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 12, marginHorizontal: 4 },
-  planCard: { alignItems: 'center' },
-  listWrap: { gap: 8 },
+  listWrap: { gap: 6 },
   listTitle: { marginLeft: 16 },
   row: { minHeight: SIZE.row, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingVertical: 8 },
   rowPressed: { backgroundColor: C.raised },
-  rowN: { width: 34, color: C.faint },
+  rowN: { width: 34, color: C.dim },
   dot: { width: 8, height: 8, borderRadius: 4 },
   rowWords: { flex: 1, gap: 1 },
-  rule: { height: StyleSheet.hairlineWidth, backgroundColor: C.edge, marginLeft: 16 },
-  more: { color: C.go },
+  rule: { height: StyleSheet.hairlineWidth, backgroundColor: C.dark ? C.edge : 'rgba(22, 35, 29, 0.14)', marginLeft: 16 },
+  more: { color: C.greenInk },
   endWrap: { flex: 1, justifyContent: 'center', gap: 10, maxWidth: 520, alignSelf: 'center', width: '100%' },
-});
+}));

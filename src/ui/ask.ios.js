@@ -7,21 +7,24 @@
      ... and {sheet} over the screen (null here: iOS draws its own over everything). */
 import { useCallback, useRef } from 'react';
 import { ActionSheetIOS } from 'react-native';
+import { useScheme } from './theme';
 
 export function useAsk() {
+  // in the light or dark of the screen it is asked from
+  const scheme = useScheme();
   // one question at a time: a second touch while the sheet is coming up asks nothing more
   const up = useRef(false);
   const ask = useCallback(({ title, message, confirm, onConfirm, onCancel }) => {
     if (up.current) return;
     up.current = true;
     ActionSheetIOS.showActionSheetWithOptions(
-      { title, message, options: [confirm, 'Cancel'], destructiveButtonIndex: 0, cancelButtonIndex: 1, userInterfaceStyle: 'dark' },
+      { title, message, options: [confirm, 'Cancel'], destructiveButtonIndex: 0, cancelButtonIndex: 1, userInterfaceStyle: scheme },
       (i) => {
         up.current = false;
         const then = i === 0 ? onConfirm : onCancel;
         if (then) then();
       },
     );
-  }, []);
+  }, [scheme]);
   return [ask, null];
 }

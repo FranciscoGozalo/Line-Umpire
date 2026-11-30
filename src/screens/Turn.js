@@ -3,8 +3,9 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, StyleSheet, View } from 'react-native';
 import { DuoClose, PhoneTurn } from '../ui/icons';
-import { C, T, Tx, useReduceMotion } from '../ui/kit';
+import { Tx, useReduceMotion } from '../ui/kit';
 import { BackButton, useShape } from '../ui/layout';
+import { themed, useType } from '../ui/theme';
 
 const WHY = {
   aim: 'Aiming needs the phone sideways on the fence, so the whole court fits in the picture.',
@@ -22,6 +23,8 @@ const WHY_FOLD = {
 };
 
 export default function Turn({ screen, onBack, fold }) {
+  const T = useType();
+  const s = useS();
   const { pad } = useShape();
   const reduce = useReduceMotion();
   const [turn, setTurn] = useState(1);
@@ -56,10 +59,10 @@ export default function Turn({ screen, onBack, fold }) {
   );
 }
 
-const s = StyleSheet.create({
+const useS = themed((C) => StyleSheet.create({
   wrap: { backgroundColor: C.bg },
   bar: { height: 44, flexDirection: 'row', alignItems: 'center' },
   middle: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12 },
   centre: { textAlign: 'center' },
   why: { maxWidth: 360 },
-});
+}));

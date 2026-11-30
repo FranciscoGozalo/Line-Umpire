@@ -9,14 +9,19 @@
    Checks are discs there, and the live link's two, Test Clips and Try It Here stay rows of the page (spare), whether
    or not a court is kept, so the strip is the same every time. Sessions (looking back over the calls, Review.js) is
    left out where this page was opened from there, on an iPhone Duo that is open. The
-   ElevenLabs Key is a row of the page at every shape. */
+   ElevenLabs Key is a row of the page at every shape.
+
+   Its hero, where there is something to show (ui/feature.js): the court kept, ready to call, and the match in play
+   with its score. */
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
 import { scoreLine, sideNames, stateOf } from '../core/match';
 import { useShare } from '../live';
 import { ArrowIcon, ChecksIcon, ClipIcon, Disclosure, LiveIcon, MatchIcon, PlayIcon, QrIcon, SessionsIcon } from '../ui/icons';
-import { Divider, Group, Row, Segmented, SwitchRow, T, Tx } from '../ui/kit';
+import { F, FeatureCard } from '../ui/feature';
+import { Divider, Group, Row, Segmented, SwitchRow, Tx } from '../ui/kit';
 import { ListedActions, Page } from '../ui/layout';
+import { themed, useType } from '../ui/theme';
 
 const CAMERAS = {
   front: 'On a MagSafe mount with the screen facing the court, so you can read it while you aim. 120 frames a second.',
@@ -31,7 +36,39 @@ const SHARING = {
   starting: 'Opening a link…',
 };
 
+const CAMERA_NAMES = { front: 'Front camera', back: 'Back camera', backWide: 'Back Wide camera' };
+
+/* The page's hero: the court kept from setting up, so calling is a check away, and the match in play with its score
+   (the score as the chair calls it, in lime). Nothing, until there is one or the other. */
+function Ready({ court, settings, state, names }) {
+  const s = useS();
+  const inPlay = !!state && !state.over;
+  if (!court && !inPlay) return null;
+  const lines = settings.lines === 'doubles' ? 'Doubles' : 'Singles';
+  return (
+    <FeatureCard style={s.hero}>
+      {court ? (
+        <View style={s.heroPart} accessible accessibilityLabel={`Ready to call. The court is set. ${CAMERA_NAMES[settings.camera] || 'Camera'}, ${lines}.`}>
+          <Tx style={F.caps}>Ready to Call</Tx>
+          <Tx style={F.title}>The court is set</Tx>
+          <Tx style={F.line}>{`${CAMERA_NAMES[settings.camera] || 'Camera'} · ${lines}`}</Tx>
+        </View>
+      ) : null}
+      {court && inPlay ? <View style={F.rule} /> : null}
+      {inPlay ? (
+        <View style={s.heroPart} accessible accessibilityLabel={`Match in play: ${names[0]} against ${names[1]}, ${scoreLine(state)}.`}>
+          <Tx style={F.caps}>Match in Play</Tx>
+          <Tx style={F.name} numberOfLines={1}>{`${names[0]} v ${names[1]}`}</Tx>
+          <Tx style={F.figure} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{scoreLine(state)}</Tx>
+        </View>
+      ) : null}
+    </FeatureCard>
+  );
+}
+
 export default function Home({ go, settings, setSettings, cal, version, onBack, match, openShare, initial }) {
+  const T = useType();
+  const s = useS();
   const live = useShare();
   const share = (initial && initial.shareMade) || live;
   const set = (k) => (v) => setSettings({ ...settings, [k]: v });
@@ -60,6 +97,7 @@ export default function Home({ go, settings, setSettings, cal, version, onBack, 
       }}
       note={<Tx style={[T.foot, s.version]}>{`Version ${version}`}</Tx>}
     >
+      <Ready court={!!(cal && cal.ok)} settings={settings} state={state} names={names} />
       <Group title="Camera" footer={CAMERAS[settings.camera]}>
         <View style={s.inset}>
           <Segmented label="Camera" value={settings.camera} onChange={set('camera')} options={[['front', 'Front'], ['back', 'Back'], ['backWide', 'Back Wide']]} />
@@ -80,7 +118,9 @@ export default function Home({ go, settings, setSettings, cal, version, onBack, 
   );
 }
 
-const s = StyleSheet.create({
+const useS = themed(() => StyleSheet.create({
   inset: { padding: 12 },
   version: { textAlign: 'center' },
-});
+  hero: { paddingHorizontal: 20, paddingVertical: 18, gap: 14 },
+  heroPart: { gap: 3 },
+}));

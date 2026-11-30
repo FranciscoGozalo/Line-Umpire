@@ -5,7 +5,8 @@ import React from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { RecordDot } from './icons';
 import { Glass, liquidGlass } from './glass';
-import { C, SIZE, Steps, T, Tx } from './kit';
+import { SIZE, Steps, Tx } from './kit';
+import { themed, useColours, useType } from './theme';
 
 /* Guides drawn over the picture (the level, the far baseline's marks, the court's lines): one fine line, white, with
    a faint dark edge so it reads on a bright court as on a dark one. Colour is kept for what has changed: green once
@@ -18,6 +19,7 @@ export const guideText = { color: GUIDE, fontWeight: '600', textShadowColor: 'rg
 // A glass capsule with a picture and, where there is room, its name (ui/glass.js: Apple's Liquid Glass where the
 // iPhone has it). Turned on, it is solid white.
 export function GlassButton({ onPress, title, label, icon, disabled, showTitle = true, on }) {
+  const s = useS();
   const shape = [s.capsule, !showTitle && s.round];
   const inside = (
     <>
@@ -35,7 +37,7 @@ export function GlassButton({ onPress, title, label, icon, disabled, showTitle =
       hitSlop={4}
       style={({ pressed }) => ({ opacity: disabled ? 0.5 : pressed && (on || !liquidGlass) ? 0.7 : 1 })}
     >
-      {on ? <View style={[shape, s.on]}>{inside}</View> : <Glass style={shape} fallback={s.glassLook}>{inside}</Glass>}
+      {on ? <View style={[shape, s.on]}>{inside}</View> : <Glass style={shape}>{inside}</Glass>}
     </Pressable>
   );
 }
@@ -58,6 +60,7 @@ export function ClipButton({ record, recording, disabled, showTitle }) {
 
 // A row across the picture's top, inside the safe areas: what is on the left, and what is on the right.
 export function TopCorners({ over, left, right, fade }) {
+  const s = useS();
   return (
     <View style={[s.corners, { top: over.top, left: over.left, right: over.right }, fade && s.faded]} pointerEvents={fade ? 'none' : 'box-none'}>
       <View style={s.side}>{left}</View>
@@ -69,32 +72,34 @@ export function TopCorners({ over, left, right, fade }) {
 /* The small line over a camera step's heading: the four steps, and what the camera is doing. In the bar under the
    picture it is one line, in small capitals throughout. */
 export function StepCaption({ step, name, info, bar }) {
+  const T = useType();
+  const s = useS();
   if (bar) {
     return (
       <View style={s.captionBar}>
-        <Steps step={step} name={name} />
-        {info ? <Tx style={[T.caps, T.num]} numberOfLines={1} maxFontSizeMultiplier={1.1}>{`· ${info}`}</Tx> : null}
+        <Steps step={step} name={name} small />
+        {info ? <Tx style={[T.caps, T.num, s.captionInfo]} numberOfLines={1} maxFontSizeMultiplier={1.1}>{info}</Tx> : null}
       </View>
     );
   }
   return (
     <View style={s.caption}>
-      <Steps step={step} name={name} />
+      <Steps step={step} name={name} small />
       {info ? <Tx style={[T.foot, T.num]} numberOfLines={1}>{info}</Tx> : null}
     </View>
   );
 }
 
-const s = StyleSheet.create({
+const useS = themed((C) => StyleSheet.create({
   capsule: { height: SIZE.control, borderRadius: SIZE.control / 2, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 14 },
-  glassLook: { backgroundColor: C.glass, borderWidth: StyleSheet.hairlineWidth, borderColor: C.edge },
   round: { width: SIZE.control, paddingHorizontal: 0, justifyContent: 'center' },
   glassText: { color: C.ink, fontSize: 15, fontWeight: '600' },
-  on: { backgroundColor: C.ink },
-  onText: { color: '#000' },
+  on: { backgroundColor: '#FFFFFF' },
+  onText: { color: '#000000' },
   corners: { position: 'absolute', flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
   side: { flexDirection: 'row', gap: 8, alignItems: 'center' },
   faded: { opacity: 0.25 },
   caption: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap', marginBottom: 2 },
-  captionBar: { flexDirection: 'row', alignItems: 'center', gap: 4, marginBottom: 2 },
-});
+  captionBar: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 3 },
+  captionInfo: { flexShrink: 1 },
+}));

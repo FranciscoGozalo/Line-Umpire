@@ -1,14 +1,17 @@
 /* Photographs every screen at every shape, in a browser, with the stand-in camera.
 
      node tools/preview.mjs [--out <folder>] [--no-export] [--only <screen or shape>] [--plain] [--scale 2]
-                            [--duo-bottom <points>]
+                            [--duo-bottom <points>] [--scheme light|dark] [--dist <folder>]
 
    It exports the app for the web (npx expo export --platform web), serves dist/, and with Playwright's Chromium opens
    each state (src/preview.web.js lists what the address can ask for) at each shape below, with the shape's real safe
    areas set through the browser. Each picture is tinted where the system draws (the Dynamic Island's band, the Duo's
    column, the Home indicator) unless --plain, so anything of ours under it shows. It writes one PNG a state, a
    contact sheet a shape (sheet-<shape>.html) and index.html, and fails if the page logged a warning or an error.
-   --duo-bottom gives the closed Duo on its side another bottom safe area than the one measured (see SHAPES). */
+   --duo-bottom gives the closed Duo on its side another bottom safe area than the one measured (see SHAPES).
+   --scheme is the iPhone's appearance, light (the default, as an iPhone comes) or dark: the pages that aren't the
+   camera's follow it (src/ui/theme.js), as prefers-color-scheme tells the browser. --dist photographs another export
+   (with --no-export: an earlier build kept to compare with). */
 import { createServer } from 'node:http';
 import { execSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -24,6 +27,8 @@ const only = arg('--only');
 const plain = args.includes('--plain');
 // pictures a person will look at are sharper at 2 (--scale 2); 1 is enough for checking
 const scale = Number(arg('--scale')) || 1;
+const scheme = arg('--scheme') === 'dark' ? 'dark' : 'light';
+const dist = resolve(arg('--dist') || join(root, 'dist'));
 
 /* Points, with the safe areas each really has. The closed Duo's on its side are measured from Francisco's screenshot
    of Aim on the device (29 November 2026, 2034 by 1398 pixels at 3 to a point): the panel ran from 121 to 641 points
@@ -154,6 +159,8 @@ export const STATES = [
   ['follow', 'screen=follow'],
   ['follow-link', 'screen=follow&link=https%3A%2F%2Fline-umpire.netlify.app%2Fl%2Fq3Vx9TfL2mWk8Rb0YcJ7sNhA'],
   ['follow-not-a-link', 'screen=follow&link=hello'],
+  // the site's own front page (line-umpire.netlify.app), as its build shows it at the root
+  ['site', 'screen=site'],
 ];
 
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.png': 'image/png', '.ico': 'image/x-icon', '.css': 'text/css' };
@@ -183,7 +190,7 @@ function tint({ top = 0, left = 0, bottom = 0, right = 0 }) {
 async function main() {
   if (!args.includes('--no-export')) execSync('npx expo export --platform web', { cwd: root, stdio: 'inherit' });
   mkdirSync(out, { recursive: true });
-  const server = await serve(join(root, 'dist'));
+  const server = await serve(dist);
   const base = `http://127.0.0.1:${server.address().port}/`;
   const { chromium } = require('playwright');
   const browser = await chromium.launch();
@@ -193,7 +200,7 @@ async function main() {
   for (const shape of SHAPES) {
     if (only && !shape.id.includes(only) && !STATES.some(([id]) => id.includes(only))) continue;
     const upright = shape.h > shape.w;
-    const context = await browser.newContext({ viewport: { width: shape.w, height: shape.h }, deviceScaleFactor: scale, reducedMotion: 'reduce' });
+    const context = await browser.newContext({ viewport: { width: shape.w, height: shape.h }, deviceScaleFactor: scale, reducedMotion: 'reduce', colorScheme: scheme });
     const shots = [];
     for (const [id, query, when] of STATES) {
       if (when === 'upright' && !upright) continue;
@@ -218,7 +225,7 @@ async function main() {
     const cells = shots.map((s) => `<figure><img src="${s.file}" width="${shape.w}" height="${shape.h}"><figcaption>${s.id}</figcaption></figure>`).join('\n');
     const html = `<!doctype html><meta charset="utf-8"><title>${shape.name}</title>
 <style>body{background:#2a2a2e;color:#eee;font:14px system-ui;margin:24px}h1{font-size:20px}main{display:flex;flex-wrap:wrap;gap:24px}figure{margin:0}img{display:block;border-radius:6px;box-shadow:0 0 0 1px #555}figcaption{margin-top:6px;color:#bbb}</style>
-<h1>${shape.name} · ${shape.w} × ${shape.h}</h1><p>Striped pink: where the system draws (nothing of ours belongs there).</p><main>
+<h1>${shape.name} · ${shape.w} × ${shape.h} · ${scheme}</h1><p>Striped pink: where the system draws (nothing of ours belongs there).</p><main>
 ${cells}
 </main>`;
     writeFileSync(join(out, `sheet-${shape.id}.html`), html);

@@ -12,8 +12,10 @@ import { aheadPhrases, choiceOf, cleanName, formatOf, formatWords, scoreboard, s
 import { ahead } from '../broker';
 import { unrecorded } from '../voice';
 import { ArrowIcon, MatchIcon } from '../ui/icons';
-import { C, Divider, Field, FieldRow, Group, Row, Segmented, SwitchRow, T, Tx } from '../ui/kit';
+import { F, FeatureCard } from '../ui/feature';
+import { Divider, Field, FieldRow, Group, Row, Segmented, SwitchRow, Tx } from '../ui/kit';
 import { Page } from '../ui/layout';
+import { themed, useType } from '../ui/theme';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const two = (n) => String(n).padStart(2, '0');
@@ -26,6 +28,8 @@ export function whenWords(iso) {
 }
 
 export default function Match({ go, cal, settings, setSettings, match, setMatch, finishMatch, results, initial }) {
+  const T = useType();
+  const s = useS();
   const [setup, setSetup] = useState(() => setupOf((initial && initial.matchSetup) || (settings && settings.match)));
   // the setup is remembered for the next match when the page is left, whatever was done on it
   const latest = useRef({ setup, settings, setSettings });
@@ -79,19 +83,25 @@ export default function Match({ go, cal, settings, setSettings, match, setMatch,
           ? { title: 'New Match', icon: MatchIcon, onPress: () => finishMatch() }
           : { title: 'Carry On', icon: ArrowIcon, onPress: () => go(onward) } }}
       >
-        <Group title={over ? 'Match Over' : 'In Play'} footer={formatWords(match.setup.format)}>
-          <View style={s.board} accessible accessibilityLabel={`${board.names[0]} against ${board.names[1]}. ${board.line}.${over ? ` ${board.names[board.winner]} won.` : ` ${board.names[board.server]} to serve.`}`}>
-            <Tx style={T.sub} numberOfLines={1}>{`${board.names[0]} v ${board.names[1]}`}</Tx>
-            <Tx style={[T.title, T.num]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{board.line}</Tx>
-            <Tx style={[T.foot, over && { color: C.go }]}>{over ? `${board.names[board.winner]} won.` : `${board.names[board.server]} to serve · ${match.points.length} ${match.points.length === 1 ? 'point' : 'points'} played`}</Tx>
+        <FeatureCard
+          style={s.hero}
+          accessible
+          accessibilityLabel={`${over ? 'Match over' : 'In play'}. ${board.names[0]} against ${board.names[1]}. ${board.line}.${over ? ` ${board.names[board.winner]} won.` : ` ${board.names[board.server]} to serve.`} ${formatWords(match.setup.format)}`}
+        >
+          <Tx style={F.caps}>{over ? 'Match Over' : 'In Play'}</Tx>
+          <Tx style={F.name} numberOfLines={1}>{`${board.names[0]} v ${board.names[1]}`}</Tx>
+          <Tx style={F.figure} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{board.line}</Tx>
+          <Tx style={[F.line, over && s.won]}>{over ? `${board.names[board.winner]} won.` : `${board.names[board.server]} to serve · ${match.points.length} ${match.points.length === 1 ? 'point' : 'points'} played`}</Tx>
+          <View style={s.heroFoot}>
+            <View style={F.rule} />
+            <Tx style={F.foot}>{formatWords(match.setup.format)}</Tx>
           </View>
-          {over ? null : (
-            <>
-              <Divider />
-              <Row title="End Match" danger onPress={askToEnd} />
-            </>
-          )}
-        </Group>
+        </FeatureCard>
+        {over ? null : (
+          <Group>
+            <Row title="End Match" danger onPress={askToEnd} />
+          </Group>
+        )}
       </Page>
     );
   }
@@ -193,8 +203,10 @@ export default function Match({ go, cal, settings, setSettings, match, setMatch,
   );
 }
 
-const s = StyleSheet.create({
+const useS = themed((C) => StyleSheet.create({
   inset: { padding: 12 },
   and: { color: C.dim },
-  board: { paddingHorizontal: 16, paddingVertical: 14, gap: 4 },
-});
+  hero: { paddingHorizontal: 20, paddingVertical: 18, gap: 3 },
+  heroFoot: { gap: 10, marginTop: 12 },
+  won: { color: '#FFFFFF', fontWeight: '600' },
+}));

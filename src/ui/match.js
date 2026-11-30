@@ -2,10 +2,14 @@
    to serve has a small ball beside its name. */
 import React from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { C, SIZE, T, Tx } from './kit';
+import { SIZE, Tx } from './kit';
 import { BAR_TEXT } from './layout';
+import { themed, useType } from './theme';
 
-const Ball = () => <View style={s.ball} />;
+function Ball() {
+  const s = useS();
+  return <View style={s.ball} />;
+}
 
 /* The two names, the server's with a ball, and the score in one line (score.js scoreLine: the sets, the games, the
    points with the server's first, as the chair calls them). In the bar under the picture it is smaller, and while
@@ -13,6 +17,8 @@ const Ball = () => <View style={s.ball} />;
    its ball), so under the score it has what it is given instead (under: Calling's last call, which opens it from
    above). */
 export function ScoreBlock({ board, bar, under }) {
+  const T = useType();
+  const s = useS();
   const { names, server, over, winner, line } = board;
   const label = over
     ? `Match over: ${names[winner]} won, ${line}`
@@ -69,6 +75,7 @@ export function ScoreBlock({ board, bar, under }) {
 
 // The point to one side: its name on a button, a ball beside it while it serves.
 export function PointButton({ name, serving, onPress, disabled, grow }) {
+  const s = useS();
   return (
     <Pressable
       accessibilityRole="button"
@@ -85,18 +92,19 @@ export function PointButton({ name, serving, onPress, disabled, grow }) {
   );
 }
 
-const s = StyleSheet.create({
+const useS = themed((C) => StyleSheet.create({
   block: { gap: 2 },
   // in the bar the score keeps room for itself before the point buttons have theirs
   blockBar: { flex: 1, minWidth: 176 },
   names: { flexDirection: 'row', alignItems: 'center', gap: 6, minWidth: 0 },
   name: { flexDirection: 'row', alignItems: 'center', gap: 5, flexShrink: 1, minWidth: 0 },
   nameText: { color: C.dim, flexShrink: 1 },
-  v: { color: C.faint },
-  won: { color: C.go, fontWeight: '600' },
-  ball: { width: 7, height: 7, borderRadius: 3.5, backgroundColor: C.ball },
-  point: { height: SIZE.control, borderRadius: SIZE.control / 2, backgroundColor: C.raised, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, paddingHorizontal: 14 },
+  v: { color: C.dim },
+  won: { color: C.greenInk, fontWeight: '600' },
+  ball: { width: 8, height: 8, borderRadius: 4, backgroundColor: C.ball, borderWidth: C.dark ? 0 : 1, borderColor: C.ballEdge },
+  // a point: the app's green, its name in white, as TTB's buttons with one purpose are
+  point: { height: SIZE.control, borderRadius: SIZE.control / 2, backgroundColor: C.green, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, paddingHorizontal: 14 },
   snug: { minWidth: 84, maxWidth: 132, flexShrink: 1 },
   grow: { flex: 1, minWidth: 0, paddingHorizontal: 10 },
-  pointText: { color: C.ink, fontSize: 16, fontWeight: '600', flexShrink: 1 },
-});
+  pointText: { color: C.onGreen, fontSize: 16, fontWeight: '600', flexShrink: 1 },
+}));

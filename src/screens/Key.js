@@ -6,8 +6,9 @@ import { StyleSheet } from 'react-native';
 import { checkKey, forgetKey, keepKey, keyNow } from '../broker';
 import { pasted } from '../paste';
 import { KeyIcon } from '../ui/icons';
-import { C, Divider, Group, Row, T, Tx } from '../ui/kit';
+import { Divider, Group, Row, Tx } from '../ui/kit';
 import { Page } from '../ui/layout';
+import { useColours, useType } from '../ui/theme';
 
 const WORDS = {
   none: 'Copy your key in ElevenLabs (Developers › API Keys), then tap Paste.',
@@ -20,9 +21,11 @@ const WORDS = {
   bad: 'What was copied isn’t a key. Copy the key itself, then tap Paste.',
   empty: 'Nothing has been copied. Copy the key in ElevenLabs first.',
 };
-const TONE = { ready: C.go, novoice: C.warn, refused: C.stop, bad: C.warn, empty: C.warn };
+const TONE = { ready: 'greenInk', novoice: 'warn', refused: 'dangerInk', bad: 'warn', empty: 'warn' };
 
 export default function Key({ go, initial }) {
+  const C = useColours();
+  const T = useType();
   const preview = initial && initial.keyState;
   const [now, setNow] = useState(preview || { key: null, state: 'none' });
   const [busy, setBusy] = useState(false);
@@ -84,7 +87,7 @@ export default function Key({ go, initial }) {
           </>
         ) : null}
       </Group>
-      <Tx style={[T.sub, s.state, TONE[now.state] && { color: TONE[now.state] }]} accessibilityLiveRegion="polite">{WORDS[now.state] || ''}</Tx>
+      <Tx style={[T.sub, s.state, TONE[now.state] && { color: C[TONE[now.state]] }]} accessibilityLiveRegion="polite">{WORDS[now.state] || ''}</Tx>
     </Page>
   );
 }

@@ -24,10 +24,13 @@ import {
 } from '../core/review';
 import { callsFiles, clipNames, deleteSession, readSession } from '../sessions';
 import { useAsk } from '../ui/ask';
+import { FeatureCard } from '../ui/feature';
+import { Echo, Ground } from '../ui/ground';
 import { Chevron, Disclosure, ShareIcon, TrashIcon } from '../ui/icons';
-import { C, Card, RoundButton, Row, Rows, Segmented, SIZE, T, Tx, useReduceMotion } from '../ui/kit';
+import { Card, RoundButton, Row, Rows, Segmented, SIZE, Tx, useReduceMotion } from '../ui/kit';
 import { BackButton, Page, Strip, useShape } from '../ui/layout';
-import { COLOUR, CourtPlan, MAP_PAD } from '../ui/plan';
+import { CourtPlan, MAP_PAD, verdictColour } from '../ui/plan';
+import { BRAND, themed, useColours, useType } from '../ui/theme';
 import { SwipeRow } from '../ui/swipeRow';
 import CallView from './CallView';
 
@@ -92,6 +95,7 @@ const STEPS = [{ name: 'increment' }, { name: 'decrement' }];
 /* Stepping through the calls: back, on, and between them where you are, over a line that is the session from its
    first call to its last. The line can be touched or dragged along; VoiceOver adjusts it a call at a time. */
 function Stepper({ shown, total, call, width, onChoose, onStep }) {
+  const s = useS();
   const track = Math.max(0, width - 2 * SIZE.control - 2 * 12);
   const run = Math.max(0, track - THUMB);
   const latest = useRef(null);
@@ -121,8 +125,8 @@ function Stepper({ shown, total, call, width, onChoose, onStep }) {
   const said = !call ? '' : track >= 180 ? callWords(call) : call.name;
   return (
     <View style={s.bar}>
-      <RoundButton label="Previous Call" style={s.step} disabled={!call || stepFrom(shown, call.n, -1) == null} onPress={() => onStep(-1, true)}>
-        <Chevron size={20} />
+      <RoundButton look="lime" label="Previous Call" disabled={!call || stepFrom(shown, call.n, -1) == null} onPress={() => onStep(-1, true)}>
+        <Chevron size={20} color={BRAND.lime} />
       </RoundButton>
       <View
         style={s.scrub}
@@ -136,11 +140,11 @@ function Stepper({ shown, total, call, width, onChoose, onStep }) {
       >
         <View style={s.scrubInside} pointerEvents="none">
           {call ? (
-            <Tx style={[T.sub, T.num]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
+            <Tx style={[s.scrubWords, s.num]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
               <Tx style={s.what}>{said}</Tx>
               {track >= 300 ? ` · ${where}` : ''}
             </Tx>
-          ) : <Tx style={T.sub} numberOfLines={1}>No calls shown</Tx>}
+          ) : <Tx style={s.scrubWords} numberOfLines={1}>No calls shown</Tx>}
           <View style={s.track}>
             <View style={s.rail} />
             {call ? <View style={[s.railOn, { width: x }]} /> : null}
@@ -148,15 +152,18 @@ function Stepper({ shown, total, call, width, onChoose, onStep }) {
           </View>
         </View>
       </View>
-      <RoundButton label="Next Call" style={s.step} disabled={!call || stepFrom(shown, call.n, 1) == null} onPress={() => onStep(1, true)}>
-        <Chevron size={20} dir="right" />
+      <RoundButton look="lime" label="Next Call" disabled={!call || stepFrom(shown, call.n, 1) == null} onPress={() => onStep(1, true)}>
+        <Chevron size={20} dir="right" color={BRAND.lime} />
       </RoundButton>
     </View>
   );
 }
 
 // One call in the list: its number in the session, its verdict, how far and which line. Touched, it opens.
-const CallRow = React.memo(function CallRow({ call, on, onOpen }) {
+const CallRow = React.memo(function CallRow({ call, on, first, onOpen }) {
+  const C = useColours();
+  const T = useType();
+  const s = useS();
   return (
     <Pressable
       accessibilityRole="button"
@@ -166,9 +173,9 @@ const CallRow = React.memo(function CallRow({ call, on, onOpen }) {
       onPress={() => onOpen(call.n)}
       style={({ pressed }) => [s.call, on && s.callOn, pressed && s.pressed]}
     >
-      {on ? null : <View style={s.rule} />}
+      {on || first ? null : <View style={s.rule} />}
       <Tx style={[T.foot, T.num, s.callN]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{`${call.n}`}</Tx>
-      <View style={[s.dot, { backgroundColor: COLOUR[call.verdict] }]} />
+      <View style={[s.dot, { backgroundColor: verdictColour(C, call.verdict) }]} />
       <Tx style={[T.sub, s.callName]} numberOfLines={1}>{call.name}</Tx>
       <Tx style={[T.foot, T.num, s.callBy]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{callDetail(call)}</Tx>
     </Pressable>
@@ -178,6 +185,8 @@ const CallRow = React.memo(function CallRow({ call, on, onOpen }) {
 /* The calls, in order, in one column or two (read across). The chosen one is kept in view as the calls are stepped
    through. */
 function CallList({ shown, call, columns, show, onOpen, reduce }) {
+  const T = useType();
+  const s = useS();
   const ref = useRef(null);
   const offset = useRef(0);
   const tall = useRef(0);
@@ -199,16 +208,16 @@ function CallList({ shown, call, columns, show, onOpen, reduce }) {
   return (
     <ScrollView
       ref={ref}
-      style={s.fill}
+      style={s.listCard}
       showsVerticalScrollIndicator={false}
       scrollEventThrottle={32}
       onScroll={(e) => { offset.current = e.nativeEvent.contentOffset.y; }}
       onLayout={(e) => { tall.current = e.nativeEvent.layout.height; bring(false); }}
     >
       {shown.length === 0 ? <Tx style={[T.sub, s.nothing]}>{NOTHING[show]}</Tx> : null}
-      {rows.map((row) => (
+      {rows.map((row, i) => (
         <View key={row[0].n} style={s.pair}>
-          {row.map((c) => <CallRow key={c.n} call={c} on={!!call && c.n === call.n} onOpen={onOpen} />)}
+          {row.map((c) => <CallRow key={c.n} call={c} first={i === 0} on={!!call && c.n === call.n} onOpen={onOpen} />)}
           {row.length < columns ? <View style={s.blank} /> : null}
         </View>
       ))}
@@ -217,6 +226,9 @@ function CallList({ shown, call, columns, show, onOpen, reduce }) {
 }
 
 export default function Review({ setNote, initial, onSetUp, onBack }) {
+  const C = useColours();
+  const T = useType();
+  const s = useS();
   const shape = useShape();
   const reduce = useReduceMotion();
   // With Larger Text on, words are drawn up to a third larger (ui/kit.js), and what sits side by side at the usual
@@ -314,12 +326,12 @@ export default function Review({ setNote, initial, onSetUp, onBack }) {
   const words = session ? sessionWords(session, now) : null;
   const frame = { paddingTop: pad.top, paddingBottom: pad.bottom, paddingLeft: pad.left, paddingRight: pad.right };
   const shareButton = session ? (
-    <RoundButton label={`Share the calls of ${words.title}`} onPress={share}>
-      <ShareIcon />
+    <RoundButton glass label={`Share the calls of ${words.title}`} onPress={share}>
+      <ShareIcon color={C.ink} />
     </RoundButton>
   ) : null;
   const deleteButton = session ? (
-    <RoundButton label="Delete Session" onPress={() => askDelete(session)}>
+    <RoundButton glass label="Delete Session" onPress={() => askDelete(session)}>
       <TrashIcon />
     </RoundButton>
   ) : null;
@@ -328,11 +340,12 @@ export default function Review({ setNote, initial, onSetUp, onBack }) {
   const over = viewing && call ? (
     <CallView calls={shown} n={call.n} total={calls.length} others={calls} plan={plan} lines={session.lines} onStep={choose} onClose={() => setViewing(false)} />
   ) : null;
+  // the page's hero (ui/feature.js): the session's court with its calls, and the way through them, on the green
   const map = (cardW, cardH, mapW) => (session ? (
-    <Card>
-      <CourtPlan width={cardW} height={cardH} lines={session.lines} plan={plan} shown={shown} call={call} onPick={look} />
+    <FeatureCard>
+      <CourtPlan bare width={cardW} height={cardH} lines={session.lines} plan={plan} shown={shown} call={call} onPick={look} />
       <Stepper shown={shown} total={calls.length} call={call} width={mapW} onChoose={choose} onStep={step} />
-    </Card>
+    </FeatureCard>
   ) : null);
   // each session's row, swiped left to delete; touched while a row is open, it closes that row rather than opening
   const sessionRows = (wide) => (sessions || []).map((it) => {
@@ -373,7 +386,7 @@ export default function Review({ setNote, initial, onSetUp, onBack }) {
         <View style={s.fill}>
           <Page title="Sessions" onBack={onBack} lede="Every call of each session, newest first.">
             {sessions && sessions.length ? (
-              <Card>
+              <Card list>
                 <Rows>{sessionRows(shape.innerW >= 340)}</Rows>
               </Card>
             ) : sessions ? (
@@ -443,7 +456,9 @@ export default function Review({ setNote, initial, onSetUp, onBack }) {
       </View>
     );
     return (
-      <View style={s.fill}>
+      <View style={s.screen}>
+        <Ground width={shape.w} />
+        <Echo width={shape.w} />
         {page}
         {inStrip ? (
           <Strip
@@ -478,8 +493,8 @@ export default function Review({ setNote, initial, onSetUp, onBack }) {
   // the sessions: a card as tall as its rows where there is room, and where there isn't, the rows scroll inside it
   const chooser = session ? (
     <View style={s.shrink}>
-      <Tx style={[T.caps, s.caps]} accessibilityRole="header">Sessions</Tx>
-      <Card style={s.shrink}>
+      <Tx style={[T.group, s.caps]} accessibilityRole="header">Sessions</Tx>
+      <Card list style={s.shrink}>
         <ScrollView showsVerticalScrollIndicator={false}>
           <Rows>{sessionRows(true)}</Rows>
         </ScrollView>
@@ -489,7 +504,7 @@ export default function Review({ setNote, initial, onSetUp, onBack }) {
 
   // the way to the first screen as it is with iPhone Duo closed, and how the lines get called
   const setUp = onSetUp ? (
-    <Card style={s.setUp}>
+    <Card list style={s.setUp}>
       <Row title="Set Up and Settings" onPress={onSetUp} chevron={<Disclosure />} />
     </Card>
   ) : null;
@@ -514,9 +529,7 @@ export default function Review({ setNote, initial, onSetUp, onBack }) {
   // nothing kept yet: the court, empty, and where sessions come from. Until the files have been looked at, nothing.
   const none = sessions && !session ? (
     <View style={s.none}>
-      <Card>
-        <CourtPlan width={cardW} height={cardH} lines="singles" plan={plan} shown={NONE} call={null} />
-      </Card>
+      <CourtPlan width={cardW} height={cardH} lines="singles" plan={plan} shown={NONE} call={null} radius={26} />
       <View style={s.noneWords}>
         <Tx style={T.title} accessibilityRole="header">No Sessions Yet</Tx>
         <Tx style={[T.sub, s.centre]}>Sessions appear here after calling. Calling is done with iPhone Duo closed, on its side on the fence.</Tx>
@@ -526,7 +539,9 @@ export default function Review({ setNote, initial, onSetUp, onBack }) {
 
   if (sideways) {
     return (
-      <View style={s.fill}>
+      <View style={s.screen}>
+        <Ground width={shape.w} />
+        <Echo width={shape.w} />
         <View style={[s.page, s.across, frame]}>
           <View style={s.side}>
             {heading}
@@ -543,7 +558,9 @@ export default function Review({ setNote, initial, onSetUp, onBack }) {
     );
   }
   return (
-    <View style={s.fill}>
+    <View style={s.screen}>
+      <Ground width={shape.w} />
+      <Echo width={shape.w} />
       <View style={[s.page, s.upright, frame]}>
         {heading}
         {session ? <View style={s.over}>{head}{map(cardW, cardH, mapW)}</View> : none}
@@ -564,20 +581,22 @@ export default function Review({ setNote, initial, onSetUp, onBack }) {
   );
 }
 
-const s = StyleSheet.create({
+const useS = themed((C) => StyleSheet.create({
   fill: { flex: 1 },
-  page: { flex: 1, backgroundColor: C.bg, gap: GAP },
+  // the screen's own ground (ui/ground.js) under its page
+  screen: { flex: 1, backgroundColor: C.bg },
+  page: { flex: 1, gap: GAP },
   across: { flexDirection: 'row' },
   upright: { gap: 12 },
   side: { width: SIDE, gap: 12 },
   shrink: { flexShrink: 1 },
   // as a group's own heading sits over its card (ui/kit.js)
-  caps: { marginLeft: 16, marginBottom: 8 },
-  heading: { gap: 8 },
+  caps: { marginLeft: 16, marginBottom: 6 },
+  heading: { gap: 6 },
   headingSide: { marginTop: 4, marginBottom: 8 },
   headingOver: { marginBottom: 4 },
   setUp: { width: SIDE },
-  foot: { color: C.faint, marginHorizontal: 4 },
+  foot: { color: C.dim, marginHorizontal: 4 },
   main: { flex: 1, minWidth: 0, gap: 12 },
   over: { gap: 12 },
   under: { flex: 1, flexDirection: 'row', gap: GAP },
@@ -591,24 +610,28 @@ const s = StyleSheet.create({
   titled: { gap: 4 },
   barTitle: { flex: 1 },
   empty: { alignItems: 'center', gap: 4, paddingVertical: 32, paddingHorizontal: 16 },
-  bar: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: MAP_PAD, paddingBottom: MAP_PAD },
-  step: { backgroundColor: C.raised },
+  // the way through the calls, on the hero's green: lime for what stands out, white for the words
+  bar: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: MAP_PAD, paddingBottom: MAP_PAD + 2 },
   scrub: { flex: 1, height: SIZE.control, justifyContent: 'center' },
-  scrubInside: { gap: 4 },
-  what: { color: C.ink, fontWeight: '600' },
+  scrubInside: { gap: 5 },
+  scrubWords: { color: 'rgba(255, 255, 255, 0.74)', fontSize: 15, lineHeight: 20 },
+  num: { fontVariant: ['tabular-nums'] },
+  what: { color: '#FFFFFF', fontWeight: '600' },
   track: { height: THUMB },
-  rail: { position: 'absolute', left: 0, right: 0, top: (THUMB - RAIL) / 2, height: RAIL, borderRadius: RAIL / 2, backgroundColor: C.raised },
-  railOn: { position: 'absolute', left: 0, top: (THUMB - RAIL) / 2, height: RAIL, borderRadius: RAIL / 2, backgroundColor: C.ink },
-  thumb: { position: 'absolute', top: 0, width: THUMB, height: THUMB, borderRadius: THUMB / 2, backgroundColor: C.ink },
+  rail: { position: 'absolute', left: 0, right: 0, top: (THUMB - RAIL) / 2, height: RAIL, borderRadius: RAIL / 2, backgroundColor: 'rgba(255, 255, 255, 0.2)' },
+  railOn: { position: 'absolute', left: 0, top: (THUMB - RAIL) / 2, height: RAIL, borderRadius: RAIL / 2, backgroundColor: BRAND.lime },
+  thumb: { position: 'absolute', top: 0, width: THUMB, height: THUMB, borderRadius: THUMB / 2, backgroundColor: BRAND.lime, boxShadow: '0 1px 4px rgba(0, 0, 0, 0.35)' },
+  // the calls, in a card of their own
+  listCard: { flex: 1, backgroundColor: C.card, borderRadius: 16 },
   pair: { flexDirection: 'row', gap: GAP },
-  call: { flex: 1, height: ROW, flexDirection: 'row', alignItems: 'center', gap: 9, paddingHorizontal: 8, borderRadius: 10 },
+  call: { flex: 1, height: ROW, flexDirection: 'row', alignItems: 'center', gap: 9, paddingHorizontal: 12, borderRadius: 10 },
   // the place of a call that isn't there, at the end of an odd number of them: as wide as a call
-  blank: { flex: 1, paddingHorizontal: 8 },
-  callOn: { backgroundColor: C.card },
+  blank: { flex: 1, paddingHorizontal: 12 },
+  callOn: { backgroundColor: C.tint },
   pressed: { opacity: 0.7 },
-  rule: { position: 'absolute', top: 0, left: 0, right: 0, height: StyleSheet.hairlineWidth, backgroundColor: C.line },
+  rule: { position: 'absolute', top: 0, left: 12, right: 12, height: StyleSheet.hairlineWidth, backgroundColor: C.dark ? C.edge : 'rgba(22, 35, 29, 0.12)' },
   // room for four figures: a session keeps at most 4,000 bounces
-  callN: { width: 34, color: C.faint },
+  callN: { width: 34, color: C.dim },
   dot: { width: 8, height: 8, borderRadius: 4 },
   callName: { color: C.ink },
   callBy: { flex: 1, textAlign: 'right' },
@@ -616,4 +639,4 @@ const s = StyleSheet.create({
   none: { flex: 1, justifyContent: 'center', gap: 20 },
   noneWords: { alignItems: 'center', gap: 6, paddingHorizontal: 24 },
   centre: { textAlign: 'center', maxWidth: 420 },
-});
+}));

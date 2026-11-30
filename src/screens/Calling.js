@@ -38,12 +38,18 @@ import { BALL_NET, SPEAKER_AWAKE } from '../tuning';
 import { useWatchCalling, useWatchMatch } from '../watch';
 import { ClipButton, GlassButton, HALO, LINE, TopCorners } from '../ui/camera';
 import { Disclosure, EyeIcon, RecordDot, SpeakerIcon, UndoIcon } from '../ui/icons';
-import { Button, C, SIZE, T, Tx } from '../ui/kit';
+import { Button, SIZE, Tx } from '../ui/kit';
 import { BAR_ROOMY, BAR_TEXT, boxStyle, StepPanel } from '../ui/layout';
 import { PointButton, ScoreBlock } from '../ui/match';
 import { hush, sayChair, sayLine, sayScore, sayWords, unrecorded } from '../voice';
 import CallView from './CallView';
 import { ShareButton } from './Share';
+import { PALETTES, TYPES } from '../ui/theme';
+
+// a camera step: always dark around the picture (App.js), so its colours and type are the dark ones. The call on the
+// picture: OUT and FAULT in red, IN in lime, too close in amber, in the system's heaviest weight, with no shadow.
+const C = PALETTES.dark;
+const T = TYPES.dark;
 
 const cm = (m) => { const v = Math.abs(m) * 100; return v >= 100 ? `${(v / 100).toFixed(1)} m` : `${v < 10 ? v.toFixed(1) : Math.round(v)} cm`; };
 
@@ -478,7 +484,7 @@ export default function Calling({ go, cam, cal, setCal, status, settings, setDet
   // ones were kept have none)
   const canLook = (c) => !!c && c.n != null && viewCalls.current.length > 0 && c.n >= viewCalls.current[0].n;
   const words = (c) => `${verdict(c)} · ${cm(c.margin)} · ${c.line}`;
-  const dot = (c) => ({ backgroundColor: c.close ? C.warn : c.out ? C.stop : C.go });
+  const dot = (c) => ({ backgroundColor: c.close ? C.close : c.out ? C.out : C.in });
 
   // with a match, the panel's four controls share its width; in the bar, beside the score, the last call and the
   // point buttons, there is room for Undo only, and Mute, View and Clip float over the picture's top right
@@ -591,7 +597,7 @@ export default function Calling({ go, cam, cal, setCal, status, settings, setDet
               return (
                 <React.Fragment key={i}>
                   <Line x1={p.x} y1={p.y} x2={q.x} y2={q.y} stroke={HALO} strokeWidth={LINE + 2} strokeLinecap="round" />
-                  <Line x1={p.x} y1={p.y} x2={q.x} y2={q.y} stroke={paused ? C.warn : 'rgba(48, 209, 88, 0.92)'} strokeWidth={LINE} strokeLinecap="round" />
+                  <Line x1={p.x} y1={p.y} x2={q.x} y2={q.y} stroke={paused ? C.warn : 'rgba(143, 211, 174, 0.95)'} strokeWidth={LINE} strokeLinecap="round" />
                 </React.Fragment>
               );
             })
@@ -601,9 +607,9 @@ export default function Calling({ go, cam, cal, setCal, status, settings, setDet
         </Svg>
         {showLast && !paused ? (
           <View style={[StyleSheet.absoluteFill, s.lastWrap]} pointerEvents="none" accessible accessibilityLiveRegion="assertive" accessibilityLabel={last.close ? `Too close to call: ${cm(last.margin)} out, ${last.line}, ${last.half} half` : `${verdict(last)} by ${cm(last.margin)}, ${last.line}, ${last.half} half`}>
-            {last.close ? null : <Tx style={[s.last, { fontSize: lastSize, lineHeight: lastSize * 1.05, color: last.out ? C.stop : C.go }]} numberOfLines={1} maxFontSizeMultiplier={1}>{lastWord}</Tx>}
+            {last.close ? null : <Tx style={[s.last, { fontSize: lastSize, lineHeight: lastSize * 1.05, color: last.out ? C.out : C.in }]} numberOfLines={1} maxFontSizeMultiplier={1}>{lastWord}</Tx>}
             <View style={s.lastSub}>
-              <Tx style={[T.head, T.num, last.close && { color: C.warn }]} numberOfLines={1}>
+              <Tx style={[T.head, T.num, last.close && { color: C.close }]} numberOfLines={1}>
                 {last.close ? `Too close to call · ${cm(last.margin)} out · ${last.line}` : `${verdict(last)} by ${cm(last.margin)} · ${last.line} · ${last.half} half`}
               </Tx>
             </View>
@@ -707,7 +713,7 @@ const s = StyleSheet.create({
   toolNarrow: { minWidth: SIZE.control },
   toolBare: { alignItems: 'center' },
   toolDisc: { width: SIZE.control, height: SIZE.control, borderRadius: SIZE.control / 2, backgroundColor: C.raised, alignItems: 'center', justifyContent: 'center' },
-  toolOn: { backgroundColor: C.ink },
+  toolOn: { backgroundColor: '#FFFFFF' },
   toolText: { color: C.dim, fontSize: 12, fontWeight: '500' },
   lastWrap: { alignItems: 'center', justifyContent: 'center', gap: 4 },
   last: { fontWeight: '900', letterSpacing: 2, textAlign: 'center' },

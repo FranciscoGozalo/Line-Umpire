@@ -5,9 +5,11 @@
     <meta httpEquiv="X-UA-Compatible" content="IE=edge" />
     <!-- the page runs to the screen's edges, as the app does, and keeps inside the safe areas itself -->
     <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no, viewport-fit=cover" />
-    <!-- dark, as the app is: Safari's bars and whatever shows past the page's ends take its ground -->
-    <meta name="theme-color" content="#0A0D0B" />
-    <meta name="color-scheme" content="dark" />
+    <!-- light or dark as the phone is, as the app's pages are: Safari's bars and whatever shows past the page's ends
+         take its ground (src/ui/theme.js: #F7F7F3 in light, #0F1512 in dark) -->
+    <meta name="theme-color" content="#F7F7F3" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0F1512" media="(prefers-color-scheme: dark)" />
+    <meta name="color-scheme" content="light dark" />
     <meta name="description" content="Line Umpire: the calls of an iPhone on the back fence of a tennis court, followed from another phone." />
     <title>Line Umpire</title>
     <!-- The `react-native-web` recommended style reset: https://necolas.github.io/react-native-web/docs/setup/#root-element -->
@@ -16,7 +18,13 @@
       html,
       body {
         height: 100%;
-        background-color: #0A0D0B;
+        background-color: #F7F7F3;
+      }
+      @media (prefers-color-scheme: dark) {
+        html,
+        body {
+          background-color: #0F1512;
+        }
       }
       /* These styles disable body scrolling if you are using <ScrollView> */
       body {

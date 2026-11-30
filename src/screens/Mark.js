@@ -7,8 +7,12 @@ import Svg, { Circle, Line, Polygon } from 'react-native-svg';
 import { applyH, calibrateFromCorners, intrinsics, lineSegments, predictKeypoints, refineCalibration, sortCorners } from '../core/geometry';
 import { framing } from '../core/guide';
 import { GUIDE, HALO, LINE, StepCaption, TopCorners } from '../ui/camera';
-import { Button, C } from '../ui/kit';
+import { Button } from '../ui/kit';
 import { BackButton, boxStyle, StepPanel } from '../ui/layout';
+import { PALETTES } from '../ui/theme';
+
+// a camera step: always dark around the picture (App.js), so its colours are the dark ones
+const C = PALETTES.dark;
 
 const ZOOM = 3;
 const LOUPE = 120;
@@ -179,7 +183,7 @@ export default function Mark({ go, cam, status, map, frame, cal, setCal, setNote
               return (
                 <React.Fragment key={i}>
                   <Line x1={P.x} y1={P.y} x2={Q.x} y2={Q.y} stroke={HALO} strokeWidth={LINE + 2} strokeLinecap="round" />
-                  <Line x1={P.x} y1={P.y} x2={Q.x} y2={Q.y} stroke={result.refined ? C.go : C.warn} strokeWidth={LINE} strokeLinecap="round" />
+                  <Line x1={P.x} y1={P.y} x2={Q.x} y2={Q.y} stroke={result.refined ? C.greenInk : C.warn} strokeWidth={LINE} strokeLinecap="round" />
                 </React.Fragment>
               );
             })

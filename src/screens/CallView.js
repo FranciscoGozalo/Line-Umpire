@@ -31,16 +31,18 @@ import { PLAN_SHAPE, callSpoken, callWords, distance, planFor, serveWords, stepF
 import { HALO, LINE } from '../ui/camera';
 import { Chevron, CloseIcon } from '../ui/icons';
 import { Glass } from '../ui/glass';
-import { C, RoundButton, T, Tx } from '../ui/kit';
+import { RoundButton, Tx } from '../ui/kit';
 import { Strip, useShape } from '../ui/layout';
-import { COLOUR, CourtPlan } from '../ui/plan';
+import { CourtPlan, DOT, verdictColour } from '../ui/plan';
+import { BRAND, COURT as LOOK, themed, useColours, useType } from '../ui/theme';
 
 const GUTTER = 16;
 const NAV_H = 50;
-// the close-up's ground: the court a shade lighter than what lies round it
-const OUTSIDE = '#141A17';
-const COURTSIDE = '#25302A';
-const PAINT = '#F2F4F1';
+// the close-up's ground: a picture of the court, as the court from above is (ui/theme.js COURT), the same in light and
+// dark: the court a shade lighter than the run-off round it, and its lines painted white
+const OUTSIDE = LOOK.run;
+const COURTSIDE = LOOK.surface;
+const PAINT = LOOK.paint;
 const VERDICT = { out: 'OUT', in: 'IN', close: 'TOO CLOSE TO CALL' };
 // the verdict as drawn: a serve out of its box is a fault
 const verdictOf = (call) => (call.serve && call.verdict === 'out' ? 'FAULT' : VERDICT[call.verdict]);
@@ -88,6 +90,8 @@ function layoutFor({ w, h, inset, strip }) {
 /* The close-up: the line, the mark, the gap and the ring, at one scale (points to a metre: k), fitted into the
    focus; the ground runs to the box's own edges. */
 const CloseUp = React.memo(function CloseUp({ call, lines, box, focus }) {
+  const T = useType();
+  const s = useS();
   const c = useMemo(() => (call ? closeUp(call, lines) : null), [call, lines]);
   const drawing = useMemo(() => {
     if (!c) return null;
@@ -156,7 +160,7 @@ const CloseUp = React.memo(function CloseUp({ call, lines, box, focus }) {
     return { k, strips, mark, ring, gap, way, bar, court };
   }, [c, lines, box.x, box.y, focus.x, focus.y, focus.w, focus.h, call]);
 
-  const colour = call ? COLOUR[call.verdict] : C.dim;
+  const colour = call ? DOT[call.verdict] : '#FFFFFF';
   const said = !c ? 'Where this ball landed wasn’t kept.' : call.verdict === 'in'
     ? `From above: the ball’s mark ${distance(call.margin)} inside the outer edge of the ${call.line || 'line'}.`
     : `From above: the ball’s mark ${distance(call.margin)} beyond the ${call.line || 'line'}${call.verdict === 'close' ? ', inside the ring of what this camera can tell' : ''}.`;
@@ -166,7 +170,7 @@ const CloseUp = React.memo(function CloseUp({ call, lines, box, focus }) {
         <Svg width={box.w} height={box.h} pointerEvents="none" {...hidden}>
           {drawing.court ? <Rect {...drawing.court} fill={COURTSIDE} /> : null}
           {drawing.strips}
-          {drawing.way ? <Path d={drawing.way} stroke={C.ball} strokeOpacity={0.45} strokeWidth={LINE} strokeDasharray="1 5" strokeLinecap="round" fill="none" /> : null}
+          {drawing.way ? <Path d={drawing.way} stroke={BRAND.lime} strokeOpacity={0.55} strokeWidth={LINE} strokeDasharray="1 5" strokeLinecap="round" fill="none" /> : null}
           {drawing.ring ? (
             <>
               <Path d={drawing.ring} fill={colour} fillOpacity={0.14} stroke="none" />
@@ -178,10 +182,10 @@ const CloseUp = React.memo(function CloseUp({ call, lines, box, focus }) {
           {drawing.gap ? (
             <>
               <Path d={drawing.gap.d} fill="none" stroke={HALO} strokeWidth={LINE + 2} strokeLinecap="round" />
-              <Path d={drawing.gap.d} fill="none" stroke={C.ink} strokeWidth={LINE} strokeLinecap="round" />
+              <Path d={drawing.gap.d} fill="none" stroke="#FFFFFF" strokeWidth={LINE} strokeLinecap="round" />
             </>
           ) : null}
-          <Line x1={focus.x - box.x + 8} y1={focus.y - box.y + focus.h - 6} x2={focus.x - box.x + 8 + drawing.bar * drawing.k} y2={focus.y - box.y + focus.h - 6} stroke={C.ink} strokeWidth={2} strokeLinecap="round" />
+          <Line x1={focus.x - box.x + 8} y1={focus.y - box.y + focus.h - 6} x2={focus.x - box.x + 8 + drawing.bar * drawing.k} y2={focus.y - box.y + focus.h - 6} stroke="#FFFFFF" strokeWidth={2} strokeLinecap="round" />
         </Svg>
       ) : null}
       {drawing && drawing.gap ? (
@@ -195,7 +199,7 @@ const CloseUp = React.memo(function CloseUp({ call, lines, box, focus }) {
         </View>
       ) : (
         <View style={[s.abs, s.nothing, { left: focus.x - box.x, top: focus.y - box.y, width: focus.w, height: focus.h }]} pointerEvents="none">
-          <Tx style={[T.sub, s.centre]}>Where this ball landed wasn’t kept.</Tx>
+          <Tx style={[T.sub, s.centre, s.onCourt]}>Where this ball landed wasn’t kept.</Tx>
         </View>
       )}
     </View>
@@ -224,6 +228,8 @@ function doubtWords(call) {
 // A glass capsule floating over the content (ui/glass.js: Apple's Liquid Glass where the iPhone has it): Previous on
 // its left half, Next on its right.
 function StepCapsule({ back, on, onStep }) {
+  const C = useColours();
+  const s = useS();
   const half = (dir, can, title) => (
     <Pressable
       accessibilityRole="button"
@@ -233,13 +239,13 @@ function StepCapsule({ back, on, onStep }) {
       onPress={() => onStep(dir)}
       style={({ pressed }) => [s.half, dir < 0 ? s.halfLeft : s.halfRight, { opacity: !can ? 0.35 : pressed ? 0.6 : 1 }]}
     >
-      {dir < 0 ? <Chevron size={18} /> : null}
+      {dir < 0 ? <Chevron size={18} color={C.ink} /> : null}
       <Tx style={s.halfText} numberOfLines={1} maxFontSizeMultiplier={1.15}>{title}</Tx>
-      {dir > 0 ? <Chevron size={18} dir="right" /> : null}
+      {dir > 0 ? <Chevron size={18} dir="right" color={C.ink} /> : null}
     </Pressable>
   );
   return (
-    <Glass style={s.capsule} fallback={s.capsuleLook}>
+    <Glass style={s.capsule}>
       {half(-1, back, 'Previous')}
       <View style={s.capsuleRule} />
       {half(1, on, 'Next')}
@@ -250,6 +256,9 @@ function StepCapsule({ back, on, onStep }) {
 /* Drawn again only when what it shows changes: under Calling, whose screen is redrawn ten times a second, it
    isn't redrawn with it. */
 export default React.memo(function CallView({ calls, n, total, others, plan, lines = 'singles', onStep, onClose }) {
+  const C = useColours();
+  const T = useType();
+  const s = useS();
   const shape = useShape();
   const call = useMemo(() => calls.find((c) => c.n === n) || null, [calls, n]);
   const everyone = others || calls;
@@ -291,7 +300,7 @@ export default React.memo(function CallView({ calls, n, total, others, plan, lin
   const planRoom = info.h - wordsH - (navInStrip ? 0 : NAV_H + 14) - 12;
   const planW = Math.max(120, Math.min(info.w, planRoom / PLAN_SHAPE));
   const planH = Math.max(60, Math.round(Math.min(planW * PLAN_SHAPE, planRoom)));
-  const colour = call ? COLOUR[call.verdict] : C.dim;
+  const colour = call ? verdictColour(C, call.verdict) : C.dim;
   const doubt = call ? doubtWords(call) : null;
   // a serve: which serve and which box ("Serve · deuce court"), in place of the half, which its box says
   const detail = call ? [serveWords(call) || (call.half ? `${call.half === 'far' ? 'Far' : 'Near'} half` : null), where, call.muted ? 'muted, so not said' : null].filter(Boolean).join(' · ') : '';
@@ -301,7 +310,7 @@ export default React.memo(function CallView({ calls, n, total, others, plan, lin
       <CloseUp call={call} lines={lines} box={L.close} focus={L.focus} />
       <View style={[s.float, { left: L.close.x + (L.sideways && L.close.x > 0 ? 8 : (shape.inset.left || 0) + 8), top: Math.max(shape.inset.top || 0, 8) + 4 }]}>
         <RoundButton glass label="Close" onPress={onClose}>
-          <CloseIcon />
+          <CloseIcon color={C.ink} />
         </RoundButton>
       </View>
 
@@ -360,26 +369,27 @@ function NextChevron(props) {
   return <Chevron {...props} dir="right" />;
 }
 
-const s = StyleSheet.create({
+const useS = themed((C) => StyleSheet.create({
   root: { backgroundColor: C.bg },
   abs: { position: 'absolute' },
   float: { position: 'absolute' },
   words: { gap: 4 },
-  verdict: { fontSize: 46, lineHeight: 52, fontWeight: '900', letterSpacing: 1.5 },
-  doubt: { color: C.faint, marginTop: 2 },
+  verdict: { fontSize: 46, lineHeight: 52, fontWeight: '900', letterSpacing: 1 },
+  doubt: { color: C.dim, marginTop: 2 },
   planRoom: { flex: 1, minHeight: 60, alignItems: 'center', justifyContent: 'center' },
   navRow: { height: NAV_H, marginTop: 14, alignItems: 'center' },
   capsule: { height: NAV_H, flexDirection: 'row', alignItems: 'center', borderRadius: NAV_H / 2 },
-  capsuleLook: { backgroundColor: C.glass, borderWidth: StyleSheet.hairlineWidth, borderColor: C.edge },
   half: { height: NAV_H, minWidth: 124, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
   halfLeft: { paddingLeft: 14, paddingRight: 18 },
   halfRight: { paddingLeft: 18, paddingRight: 14 },
   halfText: { color: C.ink, fontSize: 16, fontWeight: '600' },
-  capsuleRule: { width: StyleSheet.hairlineWidth, height: 24, backgroundColor: C.edge },
-  gapLabel: { position: 'absolute', width: 72, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: C.glass, borderWidth: StyleSheet.hairlineWidth, borderColor: C.edge },
-  gapText: { color: C.ink, fontSize: 14, fontWeight: '700' },
+  capsuleRule: { width: StyleSheet.hairlineWidth, height: 24, backgroundColor: C.dark ? C.edge : 'rgba(22, 35, 29, 0.18)' },
+  // on the court's own green, whatever the page is
+  gapLabel: { position: 'absolute', width: 72, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(12, 28, 20, 0.78)', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255, 255, 255, 0.22)' },
+  gapText: { color: '#FFFFFF', fontSize: 14, fontWeight: '700' },
   scale: { position: 'absolute', width: 80 },
-  scaleText: { color: C.ink },
+  scaleText: { color: '#FFFFFF' },
+  onCourt: { color: 'rgba(255, 255, 255, 0.78)' },
   nothing: { alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24 },
   centre: { textAlign: 'center' },
-});
+}));

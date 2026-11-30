@@ -14,8 +14,9 @@ import { clipsDuring, deleteQuestion, isCallsFile } from '../core/deleting';
 import { deleteSession, readSession } from '../sessions';
 import { useAsk } from '../ui/ask';
 import { ShareIcon, TrashIcon } from '../ui/icons';
-import { Button, C, Card, Group, RoundButton, Segmented, T, Tx } from '../ui/kit';
+import { Button, Card, Group, RoundButton, Segmented, Tx } from '../ui/kit';
 import { Page } from '../ui/layout';
+import { themed, useType } from '../ui/theme';
 
 // Clips (clip-….mov, each with its note clip-….json) and the calls of each session (calls-….json), newest first.
 function listClips() {
@@ -46,6 +47,8 @@ export function clipTitle(name) {
 const sizeWords = (bytes) => (bytes >= 1e6 ? `${(bytes / 1e6).toFixed(0)} MB` : `${Math.max(1, Math.round(bytes / 1e3))} KB`);
 
 export default function Clips({ go, setNote, initial, settings, setSettings }) {
+  const T = useType();
+  const s = useS();
   const [clips, setClips] = useState((initial && initial.clips) || []);
   const refresh = useCallback(() => {
     if (initial && initial.clips) return;
@@ -134,7 +137,7 @@ export default function Clips({ go, setNote, initial, settings, setSettings }) {
                         <Tx style={[T.head, T.num]}>{title}</Tx>
                         <Tx style={T.foot}>{`The calls of a session · ${sizeWords(item.size)}`}</Tx>
                       </View>
-                      <RoundButton label={`Delete the session of ${title}`} onPress={() => removeSession(item)} style={s.trash}>
+                      <RoundButton look="danger" label={`Delete the session of ${title}`} onPress={() => removeSession(item)}>
                         <TrashIcon />
                       </RoundButton>
                     </View>
@@ -151,7 +154,7 @@ export default function Clips({ go, setNote, initial, settings, setSettings }) {
                       <Tx style={[T.head, T.num]}>{title}</Tx>
                       <Tx style={T.foot}>{`${sizeWords(item.size)}${item.note.exists ? ' · with its note' : ''}`}</Tx>
                     </View>
-                    <RoundButton label={`Delete the clip of ${title}`} onPress={() => removeClip(item)} style={s.trash}>
+                    <RoundButton look="danger" label={`Delete the clip of ${title}`} onPress={() => removeClip(item)}>
                       <TrashIcon />
                     </RoundButton>
                   </View>
@@ -170,7 +173,7 @@ export default function Clips({ go, setNote, initial, settings, setSettings }) {
   );
 }
 
-const s = StyleSheet.create({
+const useS = themed(() => StyleSheet.create({
   fill: { flex: 1 },
   inset: { padding: 12 },
   empty: { alignItems: 'center', gap: 4, paddingVertical: 32, paddingHorizontal: 16 },
@@ -179,6 +182,5 @@ const s = StyleSheet.create({
   item: { padding: 16, gap: 14 },
   itemHead: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   itemText: { flex: 1, gap: 2 },
-  trash: { backgroundColor: C.raised },
   actions: { flexDirection: 'row', gap: 10 },
-});
+}));

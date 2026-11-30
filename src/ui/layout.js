@@ -3,19 +3,22 @@
    the Home indicator) decide.
 
    Two kinds of screen:
-   - a page (Home, Speaker, Checks, Test Clips): a large title, cards that scroll, and its main button pinned at the
-     foot; where the window is wide and low, the title and the button go in a column on the left and the cards on the
-     right; where an upright screen has a strip down one side that belongs to the system, the page's buttons live in
-     the strip (strip.js);
+   - a page (Home, Speaker, Checks, Test Clips): on The Tennis Broker's ground (ground.js), a large title, cards that
+     scroll, and its main button pinned at the foot, the page fading away under the way back at the top and under the
+     button at the foot, as TTB's does; where the window is wide and low, the title and the button go in a column on
+     the left and the cards on the right; where an upright screen has a strip down one side that belongs to the
+     system, the page's buttons live in the strip (strip.js);
    - a camera step (Aim, Mark, Calling): the camera's whole picture running to the screen's edges, and the words and
      the buttons in a slim bar under it or a panel beside it, whichever leaves the picture larger (stage.js). */
 import React, { createContext, useContext, useState } from 'react';
 import { ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Ground, Echo, Edge } from './ground';
 import { Chevron, Disclosure } from './icons';
-import { Button, C, DiscButton, Divider, RoundButton, Row, SIZE, Steps, T, Tx } from './kit';
+import { Button, DiscButton, Divider, RoundButton, Row, SIZE, Steps, Tx } from './kit';
 import { BAR_ROOMY, stageFor } from './stage';
 import { stripFor, stripHolds, stripSpacing } from './strip';
+import { themed, useColours, useType } from './theme';
 
 export { BAR_ROOMY, stageFor };
 
@@ -63,11 +66,12 @@ export function useShape() {
 
 export const boxStyle = (b) => ({ position: 'absolute', left: b.x, top: b.y, width: b.w, height: b.h });
 
-// The way back, top left of a page.
-export function BackButton({ onPress, label = 'Back', glass, style }) {
+// The way back, top left of a page: glass, as it floats over what scrolls under it.
+export function BackButton({ onPress, label = 'Back', style }) {
+  const C = useColours();
   return (
-    <RoundButton onPress={onPress} label={label} glass={glass} style={style}>
-      <Chevron />
+    <RoundButton onPress={onPress} label={label} glass style={style}>
+      <Chevron color={C.ink} />
     </RoundButton>
   );
 }
@@ -84,7 +88,7 @@ export function ListedActions() {
   return rows.map((a) => (
     <React.Fragment key={a.title}>
       <Divider />
-      <Row title={a.title} detail={a.detail} onPress={a.onPress} disabled={a.disabled} chevron={<Disclosure />} />
+      <Row title={a.title} detail={a.detail} icon={a.icon} onPress={a.onPress} disabled={a.disabled} chevron={<Disclosure />} />
     </React.Fragment>
   ));
 }
@@ -96,6 +100,8 @@ export function ListedActions() {
    picture and name in red). The discs are 48 and 18 points apart, closer where that many would reach the main one,
    and 44 only where even then they wouldn't fit (strip.js stripSpacing). */
 export function Strip({ at, main, others }) {
+  const C = useColours();
+  const s = useS();
   const MainPicture = main && main.icon;
   const { disc, gap } = stripSpacing(at.box.h, !!main, others.map((a) => a.title));
   const compact = disc < SIZE.disc;
@@ -106,14 +112,14 @@ export function Strip({ at, main, others }) {
           const Picture = a.icon;
           return (
             <DiscButton key={a.title} title={a.title} label={a.label} hint={a.detail} onPress={a.onPress} disabled={a.disabled} compact={compact} danger={a.danger}>
-              {Picture ? <Picture size={compact ? 22 : 24} color={a.danger ? C.stop : C.ink} /> : null}
+              {Picture ? <Picture size={compact ? 22 : 24} color={a.danger ? C.dangerInk : C.ink} /> : null}
             </DiscButton>
           );
         })}
       </View>
       {main ? (
         <DiscButton main title={main.title} onPress={main.onPress} disabled={main.disabled}>
-          {MainPicture ? <MainPicture size={28} color={C.goInk} /> : null}
+          {MainPicture ? <MainPicture size={28} color={C.onGreen} /> : null}
         </DiscButton>
       ) : null}
     </View>
@@ -140,14 +146,16 @@ export function Strip({ at, main, others }) {
    only used on its side). */
 export function Page({ title, lede, step, stepName, onBack, backLabel, actions, primary, secondary, children, note }) {
   const shape = useShape();
-  const { pad } = shape;
+  const T = useType();
+  const s = useS();
+  const { pad, w } = shape;
   const main = (actions && actions.main) || null;
   const others = ((actions && actions.others) || []).filter(Boolean);
   const inStrip = !!shape.strip && !!(main || others.length);
   // what goes in the strip, and what the strip spares for the page's list
   const stripped = !inStrip ? [] : others.length <= stripHolds(shape.strip.box.h, !!main) ? others : others.filter((a) => !(a.listed && a.spare));
-  const mainButton = main && !inStrip ? <Button title={main.title} kind="primary" onPress={main.onPress} disabled={main.disabled} /> : primary;
-  const quiet = inStrip ? [] : others.filter((a) => !a.listed).map((a) => <Button key={a.title} title={a.title} onPress={a.onPress} disabled={a.disabled} kind={a.kind} />);
+  const mainButton = main && !inStrip ? <Button title={main.title} kind="primary" size="foot" onPress={main.onPress} disabled={main.disabled} /> : primary;
+  const quiet = inStrip ? [] : others.filter((a) => !a.listed).map((a) => <Button key={a.title} title={a.title} onPress={a.onPress} disabled={a.disabled} kind="glass" size="foot" />);
   const rows = others.filter((a) => a.listed && !stripped.includes(a));
   const body = <Listed.Provider value={rows}>{children}</Listed.Provider>;
   const bar = onBack || step ? (
@@ -162,44 +170,58 @@ export function Page({ title, lede, step, stepName, onBack, backLabel, actions, 
       {lede ? <Tx style={T.sub}>{lede}</Tx> : null}
     </View>
   );
+  // the bar floats at the top, over what scrolls; the edge is drawn to its foot (or, with no bar, over the status bar)
+  const edge = bar ? pad.top + SIZE.control + 6 : pad.top;
+  const below = bar ? pad.top + SIZE.control + 14 : pad.top + 16;
+  const floating = bar ? <View style={[s.barAt, { top: pad.top, left: pad.left, right: pad.right }]} pointerEvents="box-none"><View style={s.column}>{bar}</View></View> : null;
 
   if (shape.wide) {
     const leftW = clamp(shape.innerW * 0.38, 264, 360);
+    const cardsFrom = pad.left + leftW + WIDE_GAP;
     return (
-      <View style={[s.page, s.wide, { paddingLeft: pad.left, paddingRight: pad.right }]}>
-        <View style={{ width: leftW, paddingTop: pad.top, paddingBottom: pad.bottom }}>
-          {bar}
-          <View style={s.wideHeading}>{heading}</View>
-          <View style={s.wideFoot}>
-            {mainButton}
-            {secondary}
-            {quiet}
+      <View style={s.page}>
+        <Ground width={w} />
+        <Echo width={w} />
+        <View style={[s.wide, { paddingLeft: pad.left, paddingRight: pad.right }]}>
+          <View style={{ width: leftW, paddingTop: pad.top, paddingBottom: pad.bottom }}>
+            {bar}
+            <View style={s.wideHeading}>{heading}</View>
+            <View style={s.wideFoot}>
+              {mainButton}
+              {secondary}
+              {quiet}
+            </View>
           </View>
+          <ScrollView
+            style={s.fill}
+            keyboardShouldPersistTaps="handled"
+            keyboardDismissMode="on-drag"
+            showsVerticalScrollIndicator={false}
+            contentContainerStyle={[s.cards, { paddingTop: pad.top + 4, paddingBottom: pad.bottom + 4 }]}
+          >
+            {body}
+            {note}
+          </ScrollView>
         </View>
-        <ScrollView
-          style={s.fill}
-          keyboardShouldPersistTaps="handled"
-          keyboardDismissMode="on-drag"
-          showsVerticalScrollIndicator={false}
-          contentContainerStyle={[s.cards, { paddingTop: pad.top + 4, paddingBottom: pad.bottom + 4 }]}
-        >
-          {body}
-          {note}
-        </ScrollView>
+        <Edge width={w} depth={pad.top} from={cardsFrom - 8} to={w - pad.right + 8} />
       </View>
     );
   }
 
+  // the page's foot: its buttons at the screen's foot, over the page, which fades away under them
+  const hasFoot = !!(mainButton || secondary || quiet.length);
+  const footTall = hasFoot ? SIZE.foot + 12 + pad.bottom : 0;
   // with its buttons in the strip the page has no foot to keep it clear of the bottom safe area, so its own end does
-  const end = 24 + (inStrip ? pad.bottom : 0);
+  const end = hasFoot ? footTall + 20 : 24 + (inStrip ? pad.bottom : 0);
   return (
     <View style={s.page}>
-      {bar ? <View style={{ paddingTop: pad.top, paddingLeft: pad.left, paddingRight: pad.right }}><View style={s.column}>{bar}</View></View> : null}
+      <Ground width={w} />
+      <Echo width={w} />
       <ScrollView
         style={s.fill}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
-        contentContainerStyle={{ paddingLeft: pad.left, paddingRight: pad.right, paddingTop: bar ? 12 : pad.top + 16, paddingBottom: end, alignItems: 'center' }}
+        contentContainerStyle={{ paddingLeft: pad.left, paddingRight: pad.right, paddingTop: below, paddingBottom: end, alignItems: 'center' }}
       >
         <View style={[s.column, s.cards]}>
           {heading}
@@ -207,14 +229,19 @@ export function Page({ title, lede, step, stepName, onBack, backLabel, actions, 
           {note}
         </View>
       </ScrollView>
-      {mainButton || secondary || quiet.length ? (
-        <View style={[s.foot, { paddingLeft: pad.left, paddingRight: pad.right, paddingBottom: pad.bottom }]}>
-          <View style={[s.column, s.footRow]}>
-            {secondary ? <View style={s.fill}>{secondary}</View> : null}
-            {quiet.map((b) => <View key={b.key} style={s.fill}>{b}</View>)}
-            {mainButton ? <View style={s.fill}>{mainButton}</View> : null}
+      <Edge width={w} depth={edge} />
+      {floating}
+      {hasFoot ? (
+        <>
+          <Edge width={w} depth={footTall - 4} foot />
+          <View style={[s.foot, { paddingLeft: pad.left, paddingRight: pad.right, paddingBottom: pad.bottom }]} pointerEvents="box-none">
+            <View style={[s.column, s.footRow]}>
+              {secondary ? <View style={s.fill}>{secondary}</View> : null}
+              {quiet.map((b) => <View key={b.key} style={s.fill}>{b}</View>)}
+              {mainButton ? <View style={s.fill}>{mainButton}</View> : null}
+            </View>
           </View>
-        </View>
+        </>
       ) : null}
       {inStrip ? <Strip at={shape.strip} main={main} others={stripped} /> : null}
     </View>
@@ -231,7 +258,10 @@ export const BAR_TEXT = 1.1;
    - Under a picture with room to spare (an upright screen), a column, or the words on the left and the buttons on the
      right where it is wide enough for both. */
 export function StepPanel({ frame, caption, title, tone, text, brief, children, fade }) {
-  const colour = tone === 'good' ? C.go : tone === 'warn' ? C.warn : C.ink;
+  const C = useColours();
+  const T = useType();
+  const s = useS();
+  const colour = tone === 'good' ? C.greenInk : tone === 'warn' ? C.warn : C.ink;
   const touch = fade ? 'none' : 'auto';
 
   if (frame.bar) {
@@ -271,17 +301,21 @@ export function StepPanel({ frame, caption, title, tone, text, brief, children, 
   );
 }
 
-const s = StyleSheet.create({
+// the gap between a wide page's column of words and its cards
+const WIDE_GAP = 28;
+
+const useS = themed((C) => StyleSheet.create({
   fill: { flex: 1 },
   page: { flex: 1, backgroundColor: C.bg },
-  wide: { flexDirection: 'row', gap: 28 },
+  wide: { flex: 1, flexDirection: 'row', gap: WIDE_GAP },
   column: { width: '100%', maxWidth: 560, alignSelf: 'center' },
-  bar: { height: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  heading: { gap: 8 },
-  cards: { gap: 24 },
+  bar: { height: SIZE.control, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  barAt: { position: 'absolute' },
+  heading: { gap: 6 },
+  cards: { gap: 26 },
   wideHeading: { flex: 1, justifyContent: 'center', paddingVertical: 12 },
   wideFoot: { gap: 10 },
-  foot: { paddingTop: 12, backgroundColor: C.bg },
+  foot: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingTop: 12 },
   footRow: { flexDirection: 'row', gap: 12 },
   strip: { justifyContent: 'space-between' },
   stepBar: { flexDirection: 'row', alignItems: 'center', gap: 16 },
@@ -296,4 +330,4 @@ const s = StyleSheet.create({
   panelButtons: { gap: 10 },
   panelButtonsRow: { width: 190, gap: 10 },
   faded: { opacity: 0.35 },
-});
+}));

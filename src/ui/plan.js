@@ -1,22 +1,29 @@
-/* The court from above, as looking back draws it (src/screens/Review.js, src/screens/CallView.js): the phone's end on
-   the left, every judged ball a dot where it landed (green in, red out, yellow too close to call), the chosen one
-   ringed, and where it was a serve, the service box it was judged against, lit (review.js readCall's box). Fine
-   lines, as over the camera.
+/* The court from above, as looking back draws it (src/screens/Review.js, src/screens/CallView.js, the second phone's
+   Viewer.js): a picture of a court in the app's own greens (ui/theme.js COURT), the same on a light page as on a dark
+   one, the phone's end on the left, every judged ball a dot where it landed (lime in, red out, amber too close to
+   call), the chosen one ringed, and where it was a serve, the service box it was judged against, lit (review.js
+   readCall's box). Fine white lines, as painted.
 
      faint   the other balls drawn faintly, and the chosen one with its way in and on (the call's own view)
-     onPick  a ball touched: called with its number (the nearest dot within reach of the touch) */
+     onPick  a ball touched: called with its number (the nearest dot within reach of the touch)
+     bare    no ground of its own: it lies on a feature card's green, which is its run-off (Sessions)
+     radius  the corners of its ground where it has one */
 import React, { useMemo, useRef } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Svg, { Circle, Line, Path, Rect } from 'react-native-svg';
 import { COURT } from '../core/geometry';
 import { headingOf, pathOf } from '../core/path';
 import { courtLines, fitPlan, LABEL, phoneLabelTop } from '../core/review';
-import { GUIDE, HALO, LINE } from './camera';
-import { C, T, Tx } from './kit';
+import { HALO, LINE } from './camera';
+import { Tx } from './kit';
+import { COURT as LOOK, BRAND, useType } from './theme';
 
-// the court's own ground, a shade above the card it lies on
-export const SURFACE = '#1E2622';
-export const COLOUR = { in: C.go, out: C.stop, close: C.warn };
+// the court's own colours, and each ball's on it
+export const SURFACE = LOOK.surface;
+export const DOT = LOOK.dot;
+const PAINT = LOOK.paint;
+// a verdict in words or as a dot on a card (not on the court): the palette's, readable on the page
+export const verdictColour = (C, verdict) => (verdict === 'out' ? C.out : verdict === 'close' ? C.close : C.in);
 // the room kept clear round the plan, for the ring round a ball at its very edge
 export const MAP_PAD = 12;
 // how far from a dot a touch still picks it
@@ -55,7 +62,8 @@ function arrowHead(a, b, size = 5) {
   return `M${l.x.toFixed(1)} ${l.y.toFixed(1)} L${b.x.toFixed(1)} ${b.y.toFixed(1)} L${r.x.toFixed(1)} ${r.y.toFixed(1)}`;
 }
 
-export const CourtPlan = React.memo(function CourtPlan({ width, height, lines, plan, shown, call, faint, onPick, label }) {
+export const CourtPlan = React.memo(function CourtPlan({ width, height, lines, plan, shown, call, faint, onPick, label, bare, radius = 16 }) {
+  const T = useType();
   const fit = useMemo(() => fitPlan(plan, width, height, MAP_PAD), [plan, width, height]);
   const ground = useMemo(() => {
     const { painted, play } = courtLines(lines);
@@ -65,24 +73,28 @@ export const CourtPlan = React.memo(function CourtPlan({ width, height, lines, p
     const line = (seg, key, opacity) => {
       const p = fit.at(seg[0][0], seg[0][1]);
       const q = fit.at(seg[1][0], seg[1][1]);
-      return <Line key={key} x1={p.x} y1={p.y} x2={q.x} y2={q.y} stroke={GUIDE} strokeOpacity={opacity} strokeWidth={LINE} strokeLinecap="round" />;
+      return <Line key={key} x1={p.x} y1={p.y} x2={q.x} y2={q.y} stroke={PAINT} strokeOpacity={opacity} strokeWidth={LINE} strokeLinecap="round" />;
     };
     return (
       <>
+        {bare ? null : <Rect x={0} y={0} width={width} height={height} rx={radius} fill={LOOK.run} />}
         <Rect x={a.x} y={a.y} width={b.x - a.x} height={b.y - a.y} fill={SURFACE} />
-        {painted.map((seg, i) => line(seg, `a${i}`, 0.35))}
+        {painted.map((seg, i) => line(seg, `a${i}`, 0.4))}
         {play.map((seg, i) => line(seg, `p${i}`, 1))}
-        <Line x1={net[0].x} y1={net[0].y} x2={net[1].x} y2={net[1].y} stroke={GUIDE} strokeOpacity={0.55} strokeWidth={LINE} strokeDasharray="3 3" />
+        <Line x1={net[0].x} y1={net[0].y} x2={net[1].x} y2={net[1].y} stroke={PAINT} strokeOpacity={0.6} strokeWidth={LINE} strokeDasharray="3 3" />
       </>
     );
-  }, [fit, lines]);
+  }, [fit, lines, bare, width, height, radius]);
   // balls that were in go down first, so an out or a close one is never hidden under them
   const dots = useMemo(() => ['in', 'close', 'out'].flatMap((verdict) => shown
     .filter((c) => c.verdict === verdict && c.x != null && !(faint && call && c.n === call.n))
     .map((c) => {
       const p = fit.at(c.x, c.y);
       const r = verdict === 'in' ? 2.6 : 3.2;
-      return <Circle key={c.n} cx={p.x} cy={p.y} r={faint ? r * 0.8 : r} fill={COLOUR[verdict]} fillOpacity={faint ? 0.28 : verdict === 'in' ? 0.75 : 1} />;
+      return (
+        <Circle key={c.n} cx={p.x} cy={p.y} r={faint ? r * 0.8 : r} fill={DOT[verdict]} fillOpacity={faint ? 0.32 : verdict === 'in' ? 0.85 : 1}
+          stroke={faint || verdict === 'in' ? 'none' : 'rgba(0, 0, 0, 0.35)'} strokeWidth={0.75} />
+      );
     })), [fit, shown, faint, call]);
   const phone = fit.at(plan.phone.x, plan.phone.y);
   const ring = call && call.x != null ? fit.at(call.x, call.y) : null;
@@ -146,22 +158,22 @@ export const CourtPlan = React.memo(function CourtPlan({ width, height, lines, p
       )}
       <Svg width={width} height={height} pointerEvents="none" {...hidden}>
         {ground}
-        {box ? <Rect {...box} fill={GUIDE} fillOpacity={0.12} stroke={GUIDE} strokeOpacity={0.9} strokeWidth={LINE + 0.5} /> : null}
-        <Rect x={phone.x - 4.5} y={phone.y - 9} width={9} height={18} rx={2.5} fill="none" stroke={C.dim} strokeWidth={LINE} />
+        {box ? <Rect {...box} fill={PAINT} fillOpacity={0.14} stroke={PAINT} strokeOpacity={0.95} strokeWidth={LINE + 0.5} /> : null}
+        <Rect x={phone.x - 4.5} y={phone.y - 9} width={9} height={18} rx={2.5} fill="none" stroke={PAINT} strokeOpacity={0.75} strokeWidth={LINE} />
         {dots}
         {way ? (
           <>
             <Path d={polyline(way.into)} fill="none" stroke={HALO} strokeWidth={LINE + 2} strokeLinecap="round" strokeLinejoin="round" />
-            <Path d={polyline(way.into)} fill="none" stroke={C.ball} strokeWidth={LINE + 0.25} strokeLinecap="round" strokeLinejoin="round" />
-            <Path d={polyline(way.on)} fill="none" stroke={C.ball} strokeOpacity={0.8} strokeWidth={LINE} strokeDasharray="2.5 3" />
-            <Path d={arrowHead(way.on[0], way.on[1])} fill="none" stroke={C.ball} strokeOpacity={0.8} strokeWidth={LINE} strokeLinecap="round" strokeLinejoin="round" />
+            <Path d={polyline(way.into)} fill="none" stroke={BRAND.lime} strokeWidth={LINE + 0.25} strokeLinecap="round" strokeLinejoin="round" />
+            <Path d={polyline(way.on)} fill="none" stroke={BRAND.lime} strokeOpacity={0.8} strokeWidth={LINE} strokeDasharray="2.5 3" />
+            <Path d={arrowHead(way.on[0], way.on[1])} fill="none" stroke={BRAND.lime} strokeOpacity={0.8} strokeWidth={LINE} strokeLinecap="round" strokeLinejoin="round" />
           </>
         ) : null}
         {ring ? (
           <>
             <Circle cx={ring.x} cy={ring.y} r={9} fill="none" stroke={HALO} strokeWidth={LINE + 2} />
-            <Circle cx={ring.x} cy={ring.y} r={9} fill="none" stroke={C.ink} strokeWidth={LINE} />
-            <Circle cx={ring.x} cy={ring.y} r={3.4} fill={COLOUR[call.verdict]} />
+            <Circle cx={ring.x} cy={ring.y} r={9} fill="none" stroke="#FFFFFF" strokeWidth={LINE + 0.25} />
+            <Circle cx={ring.x} cy={ring.y} r={3.4} fill={DOT[call.verdict]} />
           </>
         ) : null}
       </Svg>
@@ -171,5 +183,5 @@ export const CourtPlan = React.memo(function CourtPlan({ width, height, lines, p
 
 const s = StyleSheet.create({
   phoneAt: { position: 'absolute', width: LABEL.w },
-  phone: { textAlign: 'center', color: C.faint },
+  phone: { textAlign: 'center', color: 'rgba(255, 255, 255, 0.62)' },
 });

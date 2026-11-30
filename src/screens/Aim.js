@@ -25,8 +25,9 @@ import { findCourt } from '../core/findCourt';
 import { StillWatch } from '../core/steady';
 import { ClipButton, GUIDE, guideText, HALO, LINE, StepCaption, TopCorners } from '../ui/camera';
 import { TickIcon } from '../ui/icons';
-import { Button, C, Tx } from '../ui/kit';
+import { Button, Tx } from '../ui/kit';
 import { BackButton, boxStyle, StepPanel } from '../ui/layout';
+import { PALETTES } from '../ui/theme';
 import { hush, sayChair, sayWords } from '../voice';
 
 // how it goes: still this long before looking, this long between looks, this long trying before saying it can't find
@@ -43,6 +44,9 @@ const SAY = {
 };
 
 // a still once it has been looked at: the file goes (the picture on screen is the live one)
+// a camera step: always dark around the picture (App.js), so its colours are the dark ones
+const C = PALETTES.dark;
+
 function forget(uri) {
   if (!uri || Platform.OS === 'web') return;
   try { new File(uri).delete(); } catch (e) { /* already gone */ }
@@ -262,7 +266,7 @@ export default function Aim({ go, settings, map, frame, status, record, recordin
               return (
                 <React.Fragment key={i}>
                   <Line x1={P.x} y1={P.y} x2={Q.x} y2={Q.y} stroke={HALO} strokeWidth={LINE + 2} strokeLinecap="round" />
-                  <Line x1={P.x} y1={P.y} x2={Q.x} y2={Q.y} stroke={C.go} strokeWidth={LINE} strokeLinecap="round" />
+                  <Line x1={P.x} y1={P.y} x2={Q.x} y2={Q.y} stroke={C.greenInk} strokeWidth={LINE} strokeLinecap="round" />
                 </React.Fragment>
               );
             })
@@ -285,7 +289,7 @@ export default function Aim({ go, settings, map, frame, status, record, recordin
         ) : null}
         {tick ? (
           <View style={[s.tick, { left: tick.x - TICK / 2, top: tick.y - TICK / 2 }]} pointerEvents="none">
-            <TickIcon size={20} color={C.goInk} />
+            <TickIcon size={20} color={C.bg} />
           </View>
         ) : null}
         {showLevel ? (
@@ -295,7 +299,7 @@ export default function Aim({ go, settings, map, frame, status, record, recordin
         ) : null}
         <TopCorners
           over={over}
-          left={<BackButton glass onPress={() => go('speaker')} />}
+          left={<BackButton onPress={() => go('speaker')} />}
           right={<ClipButton record={record} recording={recording} disabled={!status} showTitle={roomy} />}
         />
       </View>
@@ -320,7 +324,7 @@ export default function Aim({ go, settings, map, frame, status, record, recordin
 const TICK = 34;
 
 const s = StyleSheet.create({
-  tick: { position: 'absolute', width: TICK, height: TICK, borderRadius: TICK / 2, backgroundColor: C.go, borderWidth: 1, borderColor: HALO, alignItems: 'center', justifyContent: 'center' },
+  tick: { position: 'absolute', width: TICK, height: TICK, borderRadius: TICK / 2, backgroundColor: C.greenInk, borderWidth: 1, borderColor: HALO, alignItems: 'center', justifyContent: 'center' },
   bandLabel: { position: 'absolute', height: 16, justifyContent: 'center' },
   bandText: { fontSize: 11, letterSpacing: 0.9, textTransform: 'uppercase' },
   degrees: { position: 'absolute', width: 64, height: 18, justifyContent: 'center' },
