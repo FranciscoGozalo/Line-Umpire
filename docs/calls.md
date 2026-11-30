@@ -9,12 +9,14 @@ voice (male) and are in the app: see **What plays, and when** below.
 
 - **A line umpire has very few words.** In a rally, a ball that lands out is "Out". A serve that misses its box is
   "Fault". A ball that is in gets no call: silence means play on.
-- **The delivery changes, not the words.** A ball a metre long gets an unhurried "Out". A ball a few centimetres out
-  gets a sharp, loud call at once, because that is the call a player must hear to stop. Tournaments that call the
-  lines electronically play recorded voices this way: the closer the ball, the firmer the call.
+- **The delivery changes, not the words, and the voice stays calm.** A ball a metre long gets an unhurried "Out"; a
+  ball a few centimetres out gets the same calm word said firmly, at once, because that is the call a player must
+  hear to stop. Never shouted (Francisco, 30 November 2026, of the first recordings, made "sharp, loud, urgent":
+  "Why does it seem like the voice is screaming out? … Umpires are usually very calm, cool, collected").
 - **If in doubt, it's in.** Anyone calling a line gives a ball they can't be sure of to the hitter.
-- **Two voices on a court.** The line umpires shout the short calls. The chair umpire speaks calmly: the score after
-  every point, "Let", "Correction, the ball was good", "Time".
+- **Two voices on a court.** The line umpires make the short calls. The chair umpire speaks calmly: the score after
+  every point, "Let", "Correction, the ball was good", "Time". Here both are The Tennis Broker voice, at the same
+  calm pitch and loudness.
 - **The chair's phrases are fixed too.** The server's score first ("Fifteen–love", "Thirty–all"), "Deuce",
   "Advantage Smith", "Game Smith. Smith leads three games to two.", and in a tie-break zero instead of love with the
   leader named after the score ("Four–three, Jones").
@@ -37,9 +39,9 @@ The three levels (`lineCall`):
 
 | Level | The ball was out by | Delivery | Takes |
 | --- | --- | --- | --- |
-| Tight | under 10 cm | Sharp and instant, the loudest, the vowel held a touch longer | 6 |
-| Firm | 10 to 35 cm | Loud, short and certain: the ordinary call | 6 |
-| Clear | over 35 cm | Unhurried and brief, at speaking volume | 4 |
+| Tight | under 10 cm | Calm and firm, the word clear and complete, never raised | Out 5, Fault 5 |
+| Firm | 10 to 35 cm | Calm and certain, at speaking volume: the ordinary call | Out 5, Fault 3 |
+| Clear | over 35 cm | Matter-of-fact and unhurried | Out 4, Fault 4 |
 
 **If in doubt, it's in** (`doubtAt`): a ball measured out by less than the camera can tell at that spot isn't called.
 That is about 1.5 cm near the phone and about 5 cm at the far baseline on a well-found court, and three times as much
@@ -147,7 +149,7 @@ Until then: the iPhone voice says "Out", and from this version it stays silent o
 `src/voice.js` and `src/core/voice.js`, tested in `test/voice.test.mjs`.
 
 - **The recordings** (`assets/voice`, listed with their lengths in `src/voice-files.js`, written by
-  `node tools/voice-files.mjs`): "Out" in five tight takes, four firm and three clear; nine chair lines; the sixteen
+  `node tools/voice-files.mjs`): "Out" and a serve's "Fault" at three strengths (below); nine chair lines; the sixteen
   game scores that name nobody ("Fifteen–love." to "Deuce. Deciding point."). The update brings them to the phone;
   as the app opens each one's file is found with expo-asset and all are loaded into the build's player, "Out"
   first. A loaded recording starts at once.
@@ -183,3 +185,22 @@ said by the iPhone voice, at once.
 4. If in doubt, it's in: keep it as built, or a switch to call every ball?
 5. A soft sound for a close ball that was in (the umpire's "safe" signal, which nobody can see here)?
 6. Yes to the credits, once the plan renews.
+
+## The calm recordings (30 November 2026)
+
+The first "Out" recordings were made with the direction "sharp, loud, urgent" and levelled so the close call was
+the loudest: measured, they were pitched at about 330 Hz, where a man's speaking voice is 100 to 160 Hz, and
+Francisco heard them as screaming. They were made again the same morning, with "Fault" for serves:
+
+- **Directions** (Eleven v4, The Tennis Broker voice, male): clear "[matter-of-fact] Out.", firm "Out.", tight
+  "[calm, firm] Out."; for "Fault" clear and firm "[calm] Fault.", tight "[calm, firm] Fault.". Six trial takes
+  first; a plain "Fault." came out higher (170 to 250 Hz) and was heard unreliably once trimmed, so the firm Faults
+  are "[calm] Fault." too.
+- **Checked before keeping:** each take heard by a speech model (it says "Out" or "Fault" and nothing else), and
+  measured: all 26 kept are pitched between about 105 and 160 Hz, the chair's own range (its lines 130 to 180).
+- **Trimmed and levelled** (24 kHz mono WAV): each starts on its first sound (the soft F of "Fault" kept), ends
+  just after its word, and is brought to the chair's loudness (voiced part about -14.5 dB, clear -15.5, tight -14,
+  peak at most -0.5 dB, with a gentle compressor so one sharp peak doesn't hold a call below the chair). Calm is
+  not quiet: across a court through a speaker, each call is as easy to hear as the score.
+- **Kept:** "Out" clear 4, firm 5, tight 5; "Fault" clear 4, firm 3, tight 5. 487 characters of ElevenLabs credit
+  in all, trials included.
