@@ -1,10 +1,10 @@
 /* What the umpire says about a ball, and how it is said.
 
    A line umpire has very few words. In a rally a ball that lands out is "Out"; a serve that misses its box is
-   "Fault"; a ball that is in gets no call at all, and silence means play on. What changes is the delivery.
-   Tournaments that call the lines electronically play recorded voices, and the closer the ball was to the line
-   the firmer and more urgent the call, because a close call is the one a player has to hear at once; a ball a
-   metre long needs only a word.
+   "Fault"; a ball that is in gets no call at all, and silence means play on. The voice stays calm, cool and
+   collected, as an umpire's does (Francisco, 30 November 2026, of the first recordings: "Why does it seem like the
+   voice is screaming out? … Umpires are usually very calm, cool, collected"): what changes with how far out the ball
+   was is how firmly the word is said, never how loudly.
 
    So this file decides three things for each bounce the umpire judges:
      · whether to call it at all. "If in doubt, it's in": a ball measured out by less than the camera can tell
@@ -21,28 +21,29 @@ export const LEVELS = ['clear', 'firm', 'tight'];
 const TIGHT = 0.1; // closer than this: sharp and at once
 const CLEAR = 0.35; // further than this: everyone saw it
 
-/* The line umpire's calls, and how many takes of each level a recorded voice has. `where` is the other way of
-   calling a rally ball: where it missed ("Long", "Wide") instead of "Out". */
+/* The line umpire's calls, and how many takes of each level are recorded (assets/voice). `where` is the other way
+   of calling a rally ball: where it missed ("Long", "Wide") instead of "Out"; not recorded. */
 export const LINE_CALLS = {
-  out: { words: 'Out', takes: { clear: 4, firm: 6, tight: 6 } },
-  fault: { words: 'Fault', takes: { clear: 4, firm: 6, tight: 6 } },
+  out: { words: 'Out', takes: { clear: 4, firm: 5, tight: 5 } },
+  fault: { words: 'Fault', takes: { clear: 4, firm: 3, tight: 5 } },
   long: { words: 'Long', takes: { clear: 3, firm: 4, tight: 4 } },
   wide: { words: 'Wide', takes: { clear: 3, firm: 4, tight: 4 } },
 };
 
-// How each level is delivered: the direction given when a voice records it.
+/* How each level is delivered: the direction given when a voice records it, at the chair's own loudness and pitch
+   (the first recordings, made "sharp, loud, urgent", were pitched at about 330 Hz, a shout; these at 105 to 160). */
 export const DELIVERY = {
-  clear: 'Unhurried and brief, at speaking volume: the ball was well out and everyone saw it.',
-  firm: 'Loud, short and certain: a line umpire’s ordinary call.',
-  tight: 'Sharp and instant, the loudest of the three, the vowel held a touch longer: a close call that has to stop play.',
+  clear: 'Matter-of-fact and unhurried: the ball was well out and everyone saw it.',
+  firm: 'Calm and certain, at speaking volume: a line umpire’s ordinary call.',
+  tight: 'Calm and firm, the word clear and complete: a close call, said with authority, never raised.',
 };
 
 /* How the iPhone voice says each level, on a build that lets its rate, pitch and volume be set: a stand-in for the
    recorded voices' deliveries until those exist. */
 export const IPHONE_VOICE = {
-  clear: { rate: 0.94, pitch: 0.98, volume: 0.8 },
-  firm: { rate: 1, pitch: 1, volume: 1 },
-  tight: { rate: 1.12, pitch: 1.06, volume: 1 },
+  clear: { rate: 0.94, pitch: 0.98, volume: 0.9 },
+  firm: { rate: 0.98, pitch: 0.98, volume: 1 },
+  tight: { rate: 1, pitch: 1, volume: 1 },
 };
 
 /* What the chair says that isn't the score (the score's words are score.js's). Each has a single wording: an

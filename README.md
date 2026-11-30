@@ -152,8 +152,9 @@ App Store: it goes to your iPhone through TestFlight.
   the still; where it doesn't, the still is what you aim by. The next build also gives the live picture a view of
   its own and reports whether it is showing (`status.previewing`); the still is then left out.
 
-- **Recorded calls in The Tennis Broker voice** (30 November 2026): "Out" at three strengths, several takes each, the
-  chair's lines and the game scores, played the moment they are due; the iPhone voice says anything not recorded,
+- **Recorded calls in The Tennis Broker voice** (30 November 2026): "Out" and a serve's "Fault" at three strengths,
+  several takes each, all calm (made again the same morning: the first takes were shouted), the chair's lines and the
+  game scores, played the moment they are due; the iPhone voice says anything not recorded,
   and anything a recording can't play (`src/voice.js`, `docs/calls.md`).
 - **Match** (first screen: a row; a disc in the strip of a closed, upright Duo): singles or doubles, first names,
   who serves, the format. While calling, the score beside the picture, a point button for each side, Undo, and the
