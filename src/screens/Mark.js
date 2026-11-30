@@ -25,7 +25,7 @@ function defaultMarks(w, h) {
   ];
 }
 
-export default function Mark({ go, cam, status, map, frame, cal, setCal, setNote, initial }) {
+export default function Mark({ go, cam, status, map, frame, cal, setCal, setNote, initial, markFrom }) {
   const [still, setStill] = useState(null);
   const [marks, setMarks] = useState(null);
   const [active, setActive] = useState(initial && initial.markActive != null ? initial.markActive : -1);
@@ -50,7 +50,9 @@ export default function Mark({ go, cam, status, map, frame, cal, setCal, setNote
         setStill(st);
         const old = cal && cal.marks ? [cal.marks.farLeft, cal.marks.farRight, cal.marks.nearRight, cal.marks.nearLeft] : null;
         const first = initial && initial.marks ? initial.marks(st.w, st.h) : null;
-        setMarks(first || (old && old.every(Boolean) ? old.map((p) => ({ u: p.u, v: p.v })) : defaultMarks(st.w, st.h)));
+        // a court the phone found, being adjusted by hand (Aim's Adjust), starts from its own corners
+        const found = markFrom && markFrom.length === 4 ? markFrom.map((p) => ({ u: p.u, v: p.v })) : null;
+        setMarks(first || found || (old && old.every(Boolean) ? old.map((p) => ({ u: p.u, v: p.v })) : defaultMarks(st.w, st.h)));
       } catch (e) {
         got = true;
         if (live) setNote('The camera did not give a picture. Go back and try again.');

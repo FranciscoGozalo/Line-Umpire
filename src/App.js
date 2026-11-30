@@ -1,6 +1,7 @@
 /* Line Umpire: the screens, and the one camera they share.
 
-   Home → Speaker → Aim → Mark the court → Checks → Calling. The camera stays on from Aim to Calling, so moving
+   Home → Speaker → Aim → Calling: Aim finds the court by itself and calling starts once the phone has stayed still.
+   Or by hand, as before: Aim → Mark the court → Checks → Calling. The camera stays on from Aim to Calling, so moving
    between those steps never restarts it.
 
    The app opens the way the phone is held and turns with it. Home, Speaker and Test Clips work either way up. The
@@ -261,6 +262,8 @@ function Shell() {
   const [recording, setRecording] = useState((preview && preview.recording) || null);
   const [note, setNote] = useState((preview && preview.note) || null);
   const [setUp, setSetUp] = useState(!!(preview && preview.setUp));
+  // the corners Mark starts from when a court the phone found is adjusted by hand (Aim's Adjust)
+  const [markFrom, setMarkFrom] = useState(null);
   const camRef = useRef(null);
   const framesListener = useRef(null);
   // the real camera and court, whatever Try It Here is showing: a clip's note is about these
@@ -410,6 +413,7 @@ function Shell() {
     if (recording && !CAMERA_SCREENS.includes(next) && camRef.current) {
       try { camRef.current.stopClip(); } catch (e) { /* it ends by itself */ }
     }
+    if (next !== 'mark') setMarkFrom(null);
     setScreen(next);
   };
 
@@ -470,6 +474,7 @@ function Shell() {
     go, screen, settings, setSettings: changeSettings, cam: camRef, status, cal: calFits && !(cameraOn && open) ? cal : null, setCal: keepCal, map, frame,
     setDetecting, setRoi, framesListener, record, recording, setNote, initial: preview, setWantPicture, saveNotes, version: VERSION,
     match, setMatch: keepMatch, finishMatch, results,
+    markFrom, setMarkFrom,
   };
   // what only a later build's camera takes: asked for only where the build says it can (src/tuning.js)
   const tuned = {

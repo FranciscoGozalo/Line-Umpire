@@ -19,6 +19,8 @@
    The made-up sessions' calls carry the way in and the doubt, as calling keeps them now, except session 3's, which
    is an older file without them.
    &picture=landscape|portrait (which way the camera's picture is, whatever the window's shape)
+   &find=aiming|searching|found|lost|live (Aim: aiming, looking for the court, found it and counting down, can't find
+   it; live: it looks for itself, through the stand-in line finder)
    &match=setup|setup-doubles (the Match page filled in) |new|play|doubles|over|long (a match being played, or won;
    Calling then shows its score) &results=1 (a result kept from an earlier match)
    &key=none|ready|novoice|refused|offline (the ElevenLabs Key page: no key, or one kept and what ElevenLabs said) */
@@ -282,6 +284,8 @@ export function previewState() {
     call: q.get('call') ? +q.get('call') : null,
     setUp: !!q.get('setup'),
     largerText: !!q.get('larger'),
+    find: q.get('find'),
+    foundCal: q.get('find') === 'found' ? { ...makeCal(w, h, true), auto: true } : null,
     note: q.get('note'),
     // a match being played, the Match page filled in, a result kept, the ElevenLabs Key page
     match: MATCHES[q.get('match')] ? MATCHES[q.get('match')]() : null,

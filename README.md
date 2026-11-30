@@ -5,7 +5,37 @@ App Store: it goes to your iPhone through TestFlight.
 
 ## Version 1
 
-- **Setup in four steps**, each showing where you are in the four. Speaker (it shows where the sound goes, Apple's
+- **Setting up by aiming** (Francisco's SwingVision example, and the mock he approved, 29 November 2026). On Aim the
+  picture fills the screen with the far baseline's corner marks and one sentence ("Put the far baseline inside the
+  marks. The phone finds the court by itself."); the level shows only when the phone is more than 2 degrees off. Once
+  the phone has been still for a second it looks for the court itself (`src/core/findCourt.js`), and again every
+  second and a half while it stays still. Found: the court in green with a tick, Adjust (Mark, from the court found)
+  and Start Now, and calling starts by itself after three more seconds of stillness; moving the phone stops the count.
+  Not found after ten seconds of trying, it says so and Mark It Myself becomes the main button; it keeps trying. With
+  Spoken Directions on it says the level, "Court found. Calling starts in three seconds." and "I can't find the court.
+  Hold the phone still, or mark it yourself." Marking by hand, then Checks, is as it was.
+  - *How it finds the court.* Only JavaScript could change (build 0.2.0's line finder is fixed), so it works with what
+    the phone has: the still, the lens's field of view, gravity (how far the camera looks down and is off level), and
+    the line finder, which refines a crossing it is told about to within ten pixels or so. It looks for the crossings
+    that are easiest to find over every place the phone may be (2 to 8 m back, 1.5 to 3.5 m up, turned up to 14
+    degrees), guesses the phone's place from pairs of them, asks about every crossing of the court where that place
+    puts it, fitting the place to the answers, and keeps the court only on strong evidence: at least six crossings
+    found exactly where it puts them, on both halves, spread over the court, fitting as Mark's refined court must
+    (Mark's own fit, to 2.5 px), held to gravity and the lens, the net's centre (its white band over the white strap,
+    the only crossing off the ground) where it says, and every crossing of the near half with something on its lines.
+  - *What the rendered courts showed* (`tools/court-picture.mjs`, `tools/find-court.mjs`). The line finder is weak
+    where a line ends on another at a shallow angle, which from a fence is most of the court's T's: the crossing comes
+    back several pixels along the other line. Asked several ways (the ending line turned a little, the spot moved a
+    few pixels), some come back exact, and the fit uses the rest only along the line they agree with. Far lines are a
+    fraction of a pixel wide behind the net, and from below about 2.8 m the far baseline sits on the net's band: there
+    the far half can't be measured, and no court is kept; nor where a pixel at the far baseline spans more than 40 cm
+    of court (a wide lens from low down). On these pictures Mark's own refinement, given perfect marks, never reached
+    "refined" either: the same weakness. Over 300 rendered pictures (241 with a court, 59 with none or with other
+    lines), with gravity off by 0.6 degrees or so: the court found in 23 (10%; 15% in the 100 nothing was tuned on),
+    no wrong court and no court where there was none; a court found was off by 1.3 cm on the near half (median) and
+    10 cm on the far half (median; 48 cm at worst). An attempt asks the line finder about some 10,000 spots in about
+    25 calls. On a real court expect less: real lines are worn, shadows move, players stand on them.
+- **Setup in four steps** (by hand), each showing where you are in the four. Speaker (it shows where the sound goes, Apple's
   own button picks the speaker, and a test call proves it), Aim (a level, and a band the far baseline should sit in),
   Mark the court (drag four circles onto the singles court's corners, with a magnifier; the phone then finds the line
   crossings near them to a fraction of a pixel and shows the court it found), Checks (the mount, with a shake test,
@@ -184,13 +214,13 @@ The same logic as the line-calling mock, tested here on simulated play (`npm tes
 
 | Folder | What is in it |
 | --- | --- |
-| `src/core` | The logic, plain JavaScript: the court and the camera (`geometry.js`), the umpire (`umpire.js`), the setup guidance (`guide.js`), what is said about a ball and how (`calls.js`), which recording says it and when (`voice.js`), a session's calls read back for looking over them (`review.js`), a ball's way into its bounce (`path.js`), a call close up from above (`closeup.js`), the score and the chair umpire's words (`score.js`), a match as it is kept (`match.js`), sentences made in The Tennis Broker voice (`phrases.js`), and what the iPhone and the Apple Watch say to each other (`watch.js`) |
+| `src/core` | The logic, plain JavaScript: the court and the camera (`geometry.js`), the umpire (`umpire.js`), the setup guidance (`guide.js`), finding the court without marks (`findCourt.js`), what is said about a ball and how (`calls.js`), which recording says it and when (`voice.js`), a session's calls read back for looking over them (`review.js`), a ball's way into its bounce (`path.js`), a call close up from above (`closeup.js`), the score and the chair umpire's words (`score.js`), a match as it is kept (`match.js`), sentences made in The Tennis Broker voice (`phrases.js`), and what the iPhone and the Apple Watch say to each other (`watch.js`) |
 | `src` | The app's shell (`App.js`: the screens, the one camera, which way up, the match being played), what it remembers (`store.js`), secrets kept in the Keychain (`secure.js`), keeping the screen on (`awake.js`), the voice (`voice.js`, with the recordings listed in `voice-files.js`), names made by ElevenLabs (`broker.js`), the clipboard (`paste.js`), the Apple Watch from the iPhone's side (`watch.js`) |
 | `src/demo` | Try It Here: the made-up rally (`play.js`), its drawn court (`DrawnCourt.js`), and the simulator behind it and behind the tests (`sim.js`: play, what a ball finder would report of it, and where each ball really landed) |
 | `docs` | Plans: calls like a real umpire, with recorded voices (`calls.md`), keeping the score (`scoring.md`), and the ball network (`ball-net.md`) |
 | `src/screens` | The screens: Home, Speaker, Aim, Mark, Checks, Calling, Clips, Match, Key (the ElevenLabs key), Review (looking back: the first screen of an iPhone Duo that is open, and Sessions everywhere else), CallView (a call from above, over the screen it was opened from), and Turn (shown over a camera step while the phone is upright, or the Duo open) |
 | `src/ui` | The look: the controls every screen is made of (`kit.js`), how a screen is laid out at any shape (`layout.js`: a page, or a camera step's words; `stage.js`: where a camera step's picture and its words go, and `strip.js`: where a page's buttons go in the strip down the side of a closed, upright iPhone Duo, both plain arithmetic with tests), what floats over the camera (`camera.js`), glass (`glass.js`), a match's score and point buttons while calling (`match.js`), the court from above with its balls (`plan.js`), the pictures (`icons.js`, Apple's symbols where the build has them: `symbol.ios.js`), picture pixels to screen points (`mapping.js`) |
-| `tools` | `preview.mjs`: every screen at every shape, photographed in a browser. `voice-files.mjs`: writes `src/voice-files.js` from `assets/voice`. `find-ball.mjs`: the phone's ball finder run over a test clip here, to try its settings before they are sent to the phone (`ball-finder.mjs` is the Swift's twin). `replay.mjs`: a session's calls, or a clip's note played through the umpire again, read out plainly. `call-texts.mjs`: every clip recorded voices would need (it makes nothing). `ball-net/`: the ball network, converted to Core ML and checked |
+| `tools` | `preview.mjs`: every screen at every shape, photographed in a browser. `voice-files.mjs`: writes `src/voice-files.js` from `assets/voice`. `find-ball.mjs`: the phone's ball finder run over a test clip here, to try its settings before they are sent to the phone (`ball-finder.mjs` is the Swift's twin). `replay.mjs`: a session's calls, or a clip's note played through the umpire again, read out plainly. `call-texts.mjs`: every clip recorded voices would need (it makes nothing). `find-court.mjs`: the search that finds the court by itself tried on rendered courts (`court-picture.mjs`) through the line finder's twin (`line-finder.mjs`): how often it finds the court, how often a wrong one, and what an attempt costs. `ball-net/`: the ball network, converted to Core ML and checked |
 | `modules/line-umpire-camera` | The native side, in Swift: the camera at full frame rate, the ball finder, the line finder, test clips, the voice, the motion sensor, and from 0.3.0 the ball network (`BallNet.swift` and its models in `BallNet/`, run only while `BALL_NET` is on). `index.web.js` stands in for it in the browser preview |
 | `modules/watch-link` | The iPhone's side of the Apple Watch app, in Swift: WatchConnectivity (from 0.3.0) |
 | `targets/watch` | The Apple Watch app, in SwiftUI, added to the Xcode project at each prebuild by `@bacons/apple-targets` (from 0.3.0) |
