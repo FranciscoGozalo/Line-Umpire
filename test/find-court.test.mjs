@@ -90,7 +90,7 @@ test('through a line finder that is always right, it finds the court, wherever t
   const setups = [
     { hfov: 72, back: 6, height: 2.6, x: 0.3, yaw: 0, aim: 0.2, roll: 0.4 },
     { hfov: 72, back: 3, height: 3.3, x: -1.2, yaw: 9, aim: 0.3, roll: -1.5 },
-    { hfov: 104, back: 7, height: 1.8, x: 1, yaw: -10, aim: 0.15, roll: 0.8 },
+    { hfov: 104, back: 4, height: 3.2, x: 1, yaw: -10, aim: 0.15, roll: 0.8 },
   ];
   for (const s of setups) {
     const cam = makeCamera(s);
@@ -106,6 +106,12 @@ test('through a line finder that is always right, it finds the court, wherever t
     assert.ok(Math.abs(res.cal.height - s.height) < 0.02, `height ${res.cal.height}`);
     assert.ok(res.stats.points <= SEARCH.budget * 1.3, `${res.stats.points} points`);
   }
+});
+
+test('from where a pixel spans too much of the far baseline (a wide lens, low down), no court is kept', async () => {
+  const cam = makeCamera({ hfov: 104, back: 7, height: 1.8, x: 1, yaw: -10, aim: 0.15, roll: 0.8 });
+  const res = await findCourt({ w: W, h: H, fov: 104, gravity: gravityFor(cam, 'front'), camera: 'front', ask: exactFinder(cam) });
+  assert.equal(res.ok, false);
 });
 
 test('through a line finder that finds nothing, or only noise, it finds no court', async () => {

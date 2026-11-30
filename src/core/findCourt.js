@@ -53,6 +53,9 @@ export const SEARCH = {
   quality: 5, // the line finder's own measure below which an answer is no answer (as Mark)
   pick: 3, // pixels: how close to where the guess puts it a crossing is looked for
   agree: 1, // pixels: how close to where the court puts it every crossing kept must be
+  farCm: 15, // and on the far half, how close along the court (centimetres)
+  farPx: 40, // centimetres of court along the far baseline's middle that one pixel may span (a wide lens from low down
+  // spans 45 to 60: too coarse to call the far baseline)
   minFound: 6, // crossings on the ground that must be kept (Mark's refined court needs 6)
   near: 3, // of them on the near half (the centre T one of them)
   far: 1, // and on the far half (with the net's centre, which ties the far half to the near)
@@ -737,8 +740,15 @@ export function decide(pose0, answers, K, level, opts = {}) {
     pts.forEach((q, i) => {
       const [X, Y, Z] = POINTS[q.type].at;
       const p = project(cam, X, Y, Z);
+      // how far off it may be: `agree` pixels, and on the far half no more than farCm along the court, where a pixel
+      // spans up to half a metre (a wide lens, from low down)
+      let tol = o.agree;
+      if (Y > 0 && Z === 0 && p) {
+        const q2 = project(cam, X, Y + 0.1, 0);
+        if (q2) tol = Math.min(tol, (o.farCm / 10) * Math.hypot(q2.u - p.u, q2.v - p.v));
+      }
       const d = p ? Math.hypot(p.u - q.u, p.v - q.v) : 1e9;
-      if (d > wd) { wd = d; worst = i; }
+      if (d > tol && d - tol > wd - o.agree) { wd = d - tol + o.agree; worst = i; }
     });
     if (worst < 0) break;
     pts.splice(worst, 1);
@@ -781,6 +791,10 @@ export function decide(pose0, answers, K, level, opts = {}) {
   const off = (a) => Math.max(Math.abs(a.pitch - level.pitch), Math.abs(a.roll - level.roll));
   if (off(tiltOf(mark)) > o.tiltLimit || off(pose) > o.tiltLimit) return no('the court found does not match how the phone is tilted');
   if (Math.abs((pose.fs || 1) - 1) > o.lensLimit) return no('the court found needs another lens');
+  // where a pixel spans too much of the far half, the far baseline can't be pinned down well enough to call it
+  const f0 = applyH(H, 0, COURT.halfL);
+  const f1 = applyH(H, 0, COURT.halfL - 0.1);
+  if (10 / Math.hypot(f1.u - f0.u, f1.v - f0.v) > o.farPx) return no('from here a pixel spans too much of the far baseline');
   let se = 0;
   for (const q of corr) { const r = applyH(H, q.X, q.Y); se += (r.u - q.u) ** 2 + (r.v - q.v) ** 2; }
   const cal = calibrationFrom(H, K, { which: 'singles', refined: true, points: corr.length, rms: Math.sqrt(se / corr.length) });
