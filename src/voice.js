@@ -31,7 +31,14 @@ let started = null;
 async function fileOf(name) {
   const asset = Asset.fromModule(FILES[name]);
   if (!asset.downloaded) await asset.downloadAsync();
-  return asset.localUri || null;
+  return asset.localUri ? plainPath(asset.localUri) : null;
+}
+
+// The player takes a plain path as well as a file URL. A URL's escapes ("Application%20Support") are taken out and
+// the path given as it is on disk, so the player never has to read the URL itself.
+export function plainPath(uri) {
+  if (!uri.startsWith('file://')) return uri;
+  try { return decodeURIComponent(uri.slice('file://'.length)); } catch (e) { return uri; }
 }
 
 async function loadGroup(names) {
