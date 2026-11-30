@@ -1,14 +1,17 @@
-"""Which way of converting the network does Core ML run on this Mac? For finding out why a prediction traps (the
-second Ball net run: a trap inside Core ML's CPU engine, BNNS, on macOS 26.7, at the first prediction).
+"""Which way of converting the network does Core ML run on this Mac? Made to find out why a prediction trapped (the
+second Ball net run: a trap inside Core ML's CPU engine, BNNS, on macOS 26.7, at the first prediction). The answer
+(third run, 30 November 2026): every model offering several sizes (EnumeratedShapes) traps, at every size, in float16
+or float32, for iOS 16 or iOS 18, with float32 or float16 in and out; a model of one fixed size runs. So the app ships
+one model a size (convert.py).
 
   python variants.py make out/variants [--weights wasb_tennis_best.pth.tar]   converts each variant below
   python variants.py try out/variants/<name>.mlpackage H W [units]            loads it, predicts once on H x W
                                                                              (random frames), prints OK and the time
 The workflow runs each "try" in a process of its own, so a trap in one doesn't stop the others.
 
-Variants: the shipped one (float16, sizes 128, 96 and 288 x 512 to choose from, iOS 16, float32 in and out), and
-one change each from it: a single fixed size (128, or 288 x 512), float32 throughout, iOS 18 as the target, float16
-in and out."""
+Variants: "enumerated" (float16, sizes 128, 96 and 288 x 512 to choose from, iOS 16, float32 in and out: the first
+shipped model), and one change each from it: a single fixed size (128, or 288 x 512: what ships now), float32
+throughout, iOS 18 as the target, float16 in and out."""
 import os
 import sys
 import time
@@ -31,7 +34,7 @@ def make(out, weights):
     traced = torch.jit.trace(net, torch.rand(1, 9, 128, 128))
     enum = [(128, 128), (96, 96), (288, 512)]
     variants = {
-        "shipped": dict(shapes=enum),
+        "enumerated": dict(shapes=enum),
         "fixed128": dict(shapes=[(128, 128)]),
         "fixed288x512": dict(shapes=[(288, 512)]),
         "float32": dict(shapes=enum, precision=ct.precision.FLOAT32),

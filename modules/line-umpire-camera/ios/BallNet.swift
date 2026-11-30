@@ -10,7 +10,12 @@ import Foundation
    The network is WASB (Tarashima et al., "Widely Applicable Strong Baseline for Sports Ball Detection and
    Tracking", BMVC 2023; MIT licence: BallNet/LICENSE-WASB.txt), with the tennis weights its authors trained on
    broadcast matches (the TrackNet dataset), converted to Core ML in float16 by tools/ball-net/convert.py:
-   1.48 million weights, 2.7 MB. docs/ball-net.md says why this one, and what it did on real courts.
+   1.48 million weights. docs/ball-net.md says why this one, and what it did on real courts.
+
+   It ships as one model a size, each fixed (BallNet/BallNet128, BallNet96 and BallNet288x512 .mlpackage, 2.6 MB
+   each): a single model offering the three sizes to choose from (Core ML's "enumerated shapes") traps inside
+   Core ML's CPU engine at its first prediction on macOS 26.7, whatever its precision, and the iPhone shares that
+   engine (found on GitHub's Macs, 30 November 2026; docs/ball-net.md).
 
    What it takes: three frames, each red, green and blue from 0 to 1, stacked as 9 channels, oldest first, cut to
    one of the sizes it was built for: 128 x 128 or 96 x 96 (a crop) or 288 x 512 (the whole picture shrunk, as it
@@ -25,8 +30,8 @@ import Foundation
    bounce anyway.
 
    How to call it, all from one serial queue of its own (never the camera's video queue, which must not wait):
-     let net = BallNet()     // finds BallNet.mlmodelc, else BallNet.mlpackage, in the app's bundles
-     net.load()              // compiles the package at first use (seconds, once) and keeps the result
+     let net = BallNet()     // finds the models (.mlmodelc, else .mlpackage) in the app's bundles
+     net.load()              // compiles each package at first use (seconds, once) and keeps the result
      // every camera frame while calling (a copy of the frame, about 3 MB):
      net.remember(pixelBuffer, time: t)
      // places to look in the frame `spacing` frames ago: the hand-made finder's spots near the ball's path, or
@@ -63,9 +68,11 @@ final class BallNet {
 
   enum State: Equatable { case idle, loading, ready, failed(String) }
 
-  static let modelName = "BallNet"
+  // one model a size: its name, and the height and width it takes
+  static let models: [(name: String, h: Int, w: Int)] = [("BallNet128", 128, 128), ("BallNet96", 96, 96),
+                                                          ("BallNet288x512", 288, 512)]
   // a new model gets a new version here, so a phone never keeps using an old compiled copy
-  static let modelVersion = "wasb-tennis-1"
+  static let modelVersion = "wasb-tennis-2"
 
   // MARK: settings (JavaScript sends them through configure)
 
@@ -92,12 +99,13 @@ final class BallNet {
   private let busy = NSLock()
   private var _state: State = .idle
   var state: State { lock.lock(); defer { lock.unlock() }; return _state }
-  private var model: MLModel?
-  private let modelURL: URL?
+  private var loaded: [String: MLModel] = [:]  // by name
+  private let modelFolder: URL?
 
-  /// modelURL: a .mlpackage or .mlmodelc to use; nil looks for BallNet in the app's bundles.
-  init(modelURL: URL? = nil) {
-    self.modelURL = modelURL
+  /// modelFolder: where the models are (BallNet128.mlpackage or .mlmodelc, and so on); nil looks for them in the
+  /// app's bundles.
+  init(modelFolder: URL? = nil) {
+    self.modelFolder = modelFolder
   }
 
   /// Settings from JavaScript: spacing and history (frames), crop (96 or 128), ballPixels (2 to 12), threshold
@@ -123,8 +131,9 @@ final class BallNet {
 
   // MARK: loading
 
-  /// Starts loading in the background; does nothing if loading or loaded. `done` is called on a background thread
-  /// with the state reached.
+  /// Starts loading in the background; does nothing if loading or loaded. Every model found is loaded; a size whose
+  /// model isn't there is simply not offered (check or lookAtWholePicture then answer nil). `done` is called on a
+  /// background thread with the state reached: ready if any model loaded.
   func load(_ done: ((State) -> Void)? = nil) {
     lock.lock()
     if _state == .loading || _state == .ready { let s = _state; lock.unlock(); done?(s); return }
@@ -132,55 +141,61 @@ final class BallNet {
     let units = computeUnits
     lock.unlock()
     Task.detached(priority: .utility) { [self] in
-      let result: State
-      do {
-        let url = try await self.compiledModelURL()
-        let config = MLModelConfiguration()
-        config.computeUnits = units
-        let m = try await MLModel.load(contentsOf: url, configuration: config)
-        self.lock.lock(); self.model = m; self.lock.unlock()
-        result = .ready
-      } catch {
-        result = .failed(error.localizedDescription)
+      var got: [String: MLModel] = [:]
+      var problems: [String] = []
+      for m in BallNet.models {
+        do {
+          guard let url = try await self.compiledModelURL(m.name) else { continue }
+          let config = MLModelConfiguration()
+          config.computeUnits = units
+          got[m.name] = try await MLModel.load(contentsOf: url, configuration: config)
+        } catch {
+          problems.append("\(m.name): \(error.localizedDescription)")
+        }
       }
-      self.lock.lock(); self._state = result; self.lock.unlock()
+      let result: State = got.isEmpty
+        ? .failed(problems.isEmpty ? "The ball network isn't in this build." : problems.joined(separator: "; "))
+        : .ready
+      self.lock.lock(); self.loaded = got; self._state = result; self.lock.unlock()
       done?(result)
     }
   }
 
-  private static func find(in bundle: Bundle) -> URL? {
-    if let u = bundle.url(forResource: modelName, withExtension: "mlmodelc") { return u }
-    if let u = bundle.url(forResource: modelName, withExtension: "mlpackage") { return u }
+  private static func find(_ name: String, in bundle: Bundle) -> URL? {
+    if let u = bundle.url(forResource: name, withExtension: "mlmodelc") { return u }
+    if let u = bundle.url(forResource: name, withExtension: "mlpackage") { return u }
     // shipped in a resource bundle of its own (the podspec's resource_bundles)
     if let b = bundle.url(forResource: "LineUmpireBallNet", withExtension: "bundle"), let inner = Bundle(url: b) {
-      return find(in: inner)
+      return find(name, in: inner)
     }
     return nil
   }
 
-  // The model ready to load: as it is if Xcode compiled it; else compiled here once and kept in Application
-  // Support under its version, so later launches load it at once.
-  private func compiledModelURL() async throws -> URL {
-    var source = modelURL
-    if source == nil {
+  // A model ready to load (nil if it isn't there): as it is if Xcode compiled it; else compiled here once and kept
+  // in Application Support under its version, so later launches load it at once.
+  private func compiledModelURL(_ name: String) async throws -> URL? {
+    let fm = FileManager.default
+    var source: URL?
+    if let folder = modelFolder {
+      source = [folder.appendingPathComponent("\(name).mlmodelc"), folder.appendingPathComponent("\(name).mlpackage")]
+        .first { fm.fileExists(atPath: $0.path) }
+    } else {
       for b in [Bundle.main, Bundle(for: BallNet.self)] + Bundle.allBundles + Bundle.allFrameworks {
-        if let u = BallNet.find(in: b) { source = u; break }
+        if let u = BallNet.find(name, in: b) { source = u; break }
       }
     }
-    guard let src = source else {
-      throw NSError(domain: "BallNet", code: 1, userInfo: [NSLocalizedDescriptionKey: "The ball network isn't in this build."])
-    }
+    guard let src = source else { return nil }
     if src.pathExtension == "mlmodelc" { return src }
-    let fm = FileManager.default
     let support = try fm.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
       .appendingPathComponent("BallNet", isDirectory: true)
     try fm.createDirectory(at: support, withIntermediateDirectories: true)
-    let kept = support.appendingPathComponent("\(BallNet.modelName)-\(BallNet.modelVersion)-\(BallNet.stamp(src)).mlmodelc")
+    let kept = support.appendingPathComponent("\(name)-\(BallNet.modelVersion)-\(BallNet.stamp(src)).mlmodelc")
     if fm.fileExists(atPath: kept.appendingPathComponent("coremldata.bin").path) { return kept }
     let compiled = try await MLModel.compileModel(at: src)
-    for old in (try? fm.contentsOfDirectory(at: support, includingPropertiesForKeys: nil)) ?? [] {
-      try? fm.removeItem(at: old)
-    }
+    // this model's older copies go (the other sizes' stay)
+    let olds = ((try? fm.contentsOfDirectory(at: support, includingPropertiesForKeys: nil)) ?? [])
+      .filter { $0.lastPathComponent.hasPrefix("\(name)-") }
+    for old in olds { try? fm.removeItem(at: old) }
     try fm.moveItem(at: compiled, to: kept)
     return kept
   }
@@ -272,7 +287,7 @@ final class BallNet {
   func check(around points: [(u: Double, v: Double, across: Double)], framesAgo: Int? = nil) -> (time: Double, windows: [Window])? {
     lock.lock()
     let ago = framesAgo ?? spacing
-    guard let m = model, !points.isEmpty, let frames = window(ago: ago) else { lock.unlock(); return nil }
+    guard let m = loaded["BallNet\(crop)"], !points.isEmpty, let frames = window(ago: ago) else { lock.unlock(); return nil }
     let s = crop, t = threshold, target = ballPixels
     let fw = Double(frames[0].w), fh = Double(frames[0].h)
     var inputs: [MLFeatureProvider] = []
@@ -308,7 +323,7 @@ final class BallNet {
   /// frame's time (`spacing` before the newest) and its spots, in full-frame pixels.
   func lookAtWholePicture() -> (time: Double, spots: [Spot])? {
     lock.lock()
-    guard let m = model, let frames = window(ago: spacing) else { lock.unlock(); return nil }
+    guard let m = loaded["BallNet288x512"], let frames = window(ago: spacing) else { lock.unlock(); return nil }
     let scale = 512.0 / Double(frames[0].w)
     let t = threshold
     guard Int((Double(frames[0].h) * scale).rounded()) == 288,

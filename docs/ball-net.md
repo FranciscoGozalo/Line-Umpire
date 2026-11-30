@@ -9,8 +9,8 @@ carries the network changes nothing until a JavaScript switch turns it on.
 
 - **The network: WASB** (Tarashima et al., BMVC 2023), with the tennis weights its authors published under the MIT
   licence. Of the networks with tennis weights anyone can download and a tennis score published, it is the most
-  accurate, and it is small: 1.48 million weights, **2.7 MB** as Core ML in float16
-  (`modules/line-umpire-camera/ios/BallNet/BallNet.mlpackage`).
+  accurate, and it is small: 1.48 million weights, **2.7 MB** as Core ML in float16, shipped as one model a size
+  (`modules/line-umpire-camera/ios/BallNet/`: BallNet128, BallNet96 and BallNet288x512 `.mlpackage`, 8 MB together).
 - **It does what it was made for:** on broadcast tennis it scores F1 94.1% here, the paper's 94.0%.
 - **From the back fence of amateur courts** (public clips, about 430 frames with the ball in flight), the network on
   the whole picture, as it was trained, found 67% of them, but only 46% on the far half. Aimed where the ball should
@@ -71,8 +71,13 @@ model, and converts it with coremltools 9.0 to an ML Program in float16, for iOS
 
 - **In** `frames`: 1 × 9 × H × W, three frames oldest first, each red, green and blue from 0 to 1.
 - **Out** `heatmaps`: 1 × 3 × H × W, for each frame the chance that the ball's centre is at each pixel.
-- **Sizes** (each compiled for the Neural Engine on its own): 128 × 128 and 96 × 96 (crops), 288 × 512 (the whole
-  picture shrunk, as WASB was trained).
+- **Sizes**: one model each, its size fixed: `BallNet128` and `BallNet96` (crops), `BallNet288x512` (the whole
+  picture shrunk, as WASB was trained). The first version was one model offering the three sizes (Core ML's
+  "enumerated shapes"); on GitHub's Macs (macOS 26.7.2) its first prediction trapped inside Core ML's CPU engine
+  (BNNS), with every choice of processor. Converting it five other ways showed why (`tools/ball-net/variants.py`, the
+  workflow's variants job): every model offering several sizes trapped, at every size, in float16 or float32, for
+  iOS 16 or iOS 18, with float16 or float32 in and out, while a model of one fixed size ran. The iPhone runs the same
+  engine for whatever the Neural Engine doesn't take, so the app ships one model a size.
 
 It learnt from frames 1/30 of a second apart, so at 120 frames a second it is shown every fourth frame.
 
@@ -183,9 +188,10 @@ At 120 frames a second a frame lasts 8.3 ms. So:
 
 `modules/line-umpire-camera/ios/BallNet.swift`, a class on its own that nothing calls yet:
 
-- `BallNet()` finds `BallNet.mlmodelc` (if Xcode compiled it) or `BallNet.mlpackage` in the app's bundles; `load()`
-  compiles the package at first use (`MLModel.compileModel(at:)`, seconds, once), keeps the compiled copy in
-  Application Support under the model's version, and loads it, all in the background.
+- `BallNet()` finds each model (`BallNet128.mlmodelc` if Xcode compiled it, else `BallNet128.mlpackage`, and so on) in
+  the app's bundles (`BallNet(modelFolder:)` points it at a folder instead); `load()` compiles each package at first
+  use (`MLModel.compileModel(at:)`, seconds, once), keeps the compiled copies in Application Support under the
+  models' version, and loads them, all in the background. A size whose model isn't there is not offered.
 - `remember(pixelBuffer, time:)` for every camera frame while calling: a copy of the frame (no camera buffer is held),
   the last `history` kept (at least 2 × spacing + 1).
 - `check(around: [(u, v, across)])` for the frame `spacing` frames back: a 128 × 128 crop around each point, shrunk so
@@ -206,7 +212,7 @@ court how many of the finder's spots it confirms and whether they are the ball.
 1. The podspec ships the model in a bundle of its own and links Core ML:
    ```ruby
    s.frameworks     = 'AVFoundation', 'AVKit', 'CoreImage', 'CoreMedia', 'CoreML', 'CoreMotion', 'CoreVideo'
-   s.resource_bundles = { 'LineUmpireBallNet' => ['BallNet/BallNet.mlpackage', 'BallNet/LICENSE-WASB.txt'] }
+   s.resource_bundles = { 'LineUmpireBallNet' => ['BallNet/*.mlpackage', 'BallNet/LICENSE-WASB.txt'] }
    ```
    (`BallNet.swift` itself is already inside the podspec's `source_files`, so the next build compiles it; without the
    model in the build, `load()` ends in `failed` and nothing else happens.)
@@ -262,8 +268,8 @@ public clips is not a court. To trust it with calls it needs training on that vi
 | File | What it is |
 | --- | --- |
 | `modules/line-umpire-camera/ios/BallNet.swift` | The class the next build compiles, not yet called |
-| `modules/line-umpire-camera/ios/BallNet/` | The model (`BallNet.mlpackage`) and its licence |
+| `modules/line-umpire-camera/ios/BallNet/` | The models (`BallNet128`, `BallNet96`, `BallNet288x512` `.mlpackage`) and their licence |
 | `tools/ball-net/convert.py`, `ballnet_model.py`, `hrnet_wasb.py`, `wasb.yaml` | Making the model from the published weights (`requirements.txt`) |
 | `tools/ball-net/make_testdata.py`, `testdata/` | The test frames and the original's answers on them |
-| `tools/ball-net/check_coreml.py`, `swift-check/main.swift` | What the Mac runs (`.github/workflows/ball-net.yml`) |
+| `tools/ball-net/check_coreml.py`, `swift-check/main.swift`, `crash_report.py`, `variants.py` | What the Mac runs (`.github/workflows/ball-net.yml`) |
 | `tools/ball-net/eval/` | The measurements above: `eval_tracknet.py` (broadcast); `fetch_track26.py`, `prep_track26.py`, `eval_track26.py`, `scale_sweep.py`, `follow.py`, `second_opinion.py`, `analyse.py`, `combine.py` (amateur courts); `cost.py`; `hand_finder.mjs` (the app's own finder, `tools/ball-finder.mjs`, on the same frames); and `on_clip.py`, for his own Test Clips |

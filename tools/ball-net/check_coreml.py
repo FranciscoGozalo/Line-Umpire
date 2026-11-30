@@ -1,10 +1,11 @@
-"""On a Mac: runs BallNet.mlpackage in Apple's own Core ML, through coremltools, on the test inputs and checks it
+"""On a Mac: runs the ball network's models (BallNet128, BallNet96, BallNet288x512 .mlpackage) in Apple's own
+Core ML, through coremltools, on the test inputs and checks it
 gives what the original network (PyTorch, float32) gave on them here (testdata/reference.npz, made by
 make_testdata.py). The workflow's main check is the Swift one (swift-check/main.swift), which needs no Python; this
 one adds the largest difference anywhere in the heatmaps and, with --plan, which processor Core ML gives each
 operation.
 
-  python3 -u tools/ball-net/check_coreml.py BallNet.mlpackage tools/ball-net/testdata [--units all|cpu|cpuAndGPU|cpuAndNeuralEngine] [--plan]
+  python3 -u tools/ball-net/check_coreml.py models-folder tools/ball-net/testdata [--units all|cpu|cpuAndGPU|cpuAndNeuralEngine] [--plan]
 
 For each processor choice asked for (all four one after another if none) and each test input it prints the largest
 difference anywhere in the heatmaps, the spots found and where, and the time a prediction takes. It fails if a clear
@@ -77,12 +78,13 @@ def load_input(testdata, name):
     return np.concatenate([f.transpose(2, 0, 1) for f in frames], axis=0)[None]
 
 
+MODEL_FOR = {"whole": "BallNet288x512", "crop128": "BallNet128", "crop96": "BallNet96"}
 UNITS = {"cpu": ("CPU only", "CPU_ONLY"), "cpuAndGPU": ("CPU and GPU", "CPU_AND_GPU"),
          "cpuAndNeuralEngine": ("CPU and Neural Engine", "CPU_AND_NE"), "all": ("all", "ALL")}
 
 
 def main():
-    pkg, testdata = sys.argv[1], sys.argv[2]
+    folder, testdata = sys.argv[1], sys.argv[2]
     args = sys.argv[3:]
     names_asked = [args[args.index("--units") + 1]] if "--units" in args else ["cpu", "all", "cpuAndGPU", "cpuAndNeuralEngine"]
     say("reading the reference answers")
@@ -92,14 +94,17 @@ def main():
     for key in names_asked:
         label, attr = UNITS[key]
         say(f"\n== {label}")
-        say(f"loading the model with compute units {attr} (Core ML compiles the package)")
-        t0 = time.time()
-        model = ct.models.MLModel(pkg, compute_units=getattr(ct.ComputeUnit, attr))
-        say(f"  loaded and compiled in {time.time() - t0:.1f} s")
-        if "--plan" in args:
-            say("asking Core ML which processor each operation would get")
-            plan(model)
+        models = {}
+        for name in sorted(set(MODEL_FOR.values())):
+            say(f"loading {name} with compute units {attr} (Core ML compiles the package)")
+            t0 = time.time()
+            models[name] = ct.models.MLModel(os.path.join(folder, name + ".mlpackage"), compute_units=getattr(ct.ComputeUnit, attr))
+            say(f"  loaded and compiled in {time.time() - t0:.1f} s")
+            if "--plan" in args:
+                say(f"asking Core ML which processor each operation of {name} would get")
+                plan(models[name])
         for n in names:
+            model = models[MODEL_FOR[n]]
             say(f"reading the {n} input")
             x = load_input(testdata, n)
             want = ref[n].astype(np.float32)

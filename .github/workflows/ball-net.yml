@@ -1,6 +1,6 @@
-# The ball network (modules/line-umpire-camera/ios/BallNet/BallNet.mlpackage, made on Linux by
-# tools/ball-net/convert.py) checked on one of GitHub's Macs, on Apple's own Core ML:
-#   1. Apple's model compiler compiles it (as the phone does at first use);
+# The ball network (modules/line-umpire-camera/ios/BallNet: BallNet128, BallNet96 and BallNet288x512 .mlpackage, one
+# fixed size each, made on Linux by tools/ball-net/convert.py) checked on one of GitHub's Macs, on Apple's own Core ML:
+#   1. Apple's model compiler compiles each (as the phone does at first use);
 #   2. BallNet.swift is type-checked against the iPhone's SDK;
 #   3. in Swift, with no Python (tools/ball-net/swift-check): Core ML's answers on the test inputs must be the
 #      original network's (PyTorch, float32), and the app's own class, BallNet.swift, run as the phone would run it
@@ -32,7 +32,7 @@ jobs:
     runs-on: macos-latest
     timeout-minutes: 40
     env:
-      MODEL: modules/line-umpire-camera/ios/BallNet/BallNet.mlpackage
+      MODELS: modules/line-umpire-camera/ios/BallNet
       TESTDATA: tools/ball-net/testdata
     steps:
       - uses: actions/checkout@v4
@@ -50,12 +50,14 @@ jobs:
           xcodebuild -version
           swiftc --version
 
-      - name: Apple's compiler compiles the model
+      - name: Apple's compiler compiles the models
         run: |
           mkdir -p out
-          echo "== xcrun coremlcompiler compile $MODEL out"
-          xcrun coremlcompiler compile "$MODEL" out
-          du -sh "$MODEL" out/BallNet.mlmodelc
+          for pkg in "$MODELS"/*.mlpackage; do
+            echo "== xcrun coremlcompiler compile $pkg out"
+            xcrun coremlcompiler compile "$pkg" out
+          done
+          du -sh "$MODELS"/*.mlpackage out/*.mlmodelc
 
       - name: BallNet.swift builds for iPhone
         if: ${{ !cancelled() }}
@@ -79,8 +81,8 @@ jobs:
           must=0
           for units in cpu all cpuAndGPU cpuAndNeuralEngine; do
             echo
-            echo "######## $units: ./out/ballnet-check $MODEL $TESTDATA $units"
-            ./out/ballnet-check "$MODEL" "$TESTDATA" "$units"
+            echo "######## $units: ./out/ballnet-check $MODELS $TESTDATA $units"
+            ./out/ballnet-check "$MODELS" "$TESTDATA" "$units"
             code=$?
             echo "######## $units: exit $code"
             if [ $code -ne 0 ]; then must=1; echo "::error::Swift check with $units failed (exit $code)"; fi
@@ -105,7 +107,7 @@ jobs:
             echo "######## $units: python check_coreml.py --units $units"
             extra=""
             [ "$units" = all ] && extra="--plan"
-            python -u -X faulthandler tools/ball-net/check_coreml.py "$MODEL" "$TESTDATA" --units "$units" $extra
+            python -u -X faulthandler tools/ball-net/check_coreml.py "$MODELS" "$TESTDATA" --units "$units" $extra
             code=$?
             echo "######## $units: exit $code"
             if [ $code -ne 0 ]; then must=1; echo "::error::coremltools check with $units failed (exit $code)"; fi

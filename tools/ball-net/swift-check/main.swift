@@ -11,7 +11,8 @@
 // It says what it is about to do before it does it, unbuffered, so a crash shows where it happened.
 //
 //   swiftc -O modules/line-umpire-camera/ios/BallNet.swift tools/ball-net/swift-check/main.swift -o ballnet-check
-//   ./ballnet-check modules/line-umpire-camera/ios/BallNet/BallNet.mlpackage tools/ball-net/testdata [units]
+//   ./ballnet-check modules/line-umpire-camera/ios/BallNet tools/ball-net/testdata [units]
+// (the folder of the models: BallNet128, BallNet96 and BallNet288x512 .mlpackage)
 // units: all, cpu, cpuAndGPU or cpuAndNeuralEngine (all of them one after another if left out). Exit 0: as the
 // original; 1: different, or something failed.
 import CoreGraphics
@@ -30,8 +31,10 @@ func fail(_ s: String) -> Never {
 func say(_ s: String) { print(s) }
 
 let args = CommandLine.arguments
-guard args.count >= 3 else { fail("usage: ballnet-check BallNet.mlpackage testdata-folder [units]") }
-let modelURL = URL(fileURLWithPath: args[1])
+guard args.count >= 3 else { fail("usage: ballnet-check models-folder testdata-folder [units]") }
+let modelFolder = URL(fileURLWithPath: args[1])
+// which model takes which test input
+let modelFor = ["whole": "BallNet288x512", "crop128": "BallNet128", "crop96": "BallNet96"]
 let testdata = URL(fileURLWithPath: args[2])
 let allUnits = ["all", "cpu", "cpuAndGPU", "cpuAndNeuralEngine"]
 let unitsToRun = args.count >= 4 ? [args[3]] : allUnits
@@ -144,37 +147,40 @@ func heatSpots(_ map: [Float], _ w: Int, _ h: Int) -> [(x: Double, y: Double, pe
   return found.sorted { $0.mass > $1.mass }.map { (x: $0.x, y: $0.y, peak: $0.peak) }
 }
 
-// The model compiled once, as the phone does at first use.
+// Each model compiled once, as the phone does at first use.
 final class Compiled { var result: Result<URL, Error>? }
-func compileOnce() -> URL {
-  say("compiling the model with Core ML (MLModel.compileModel)")
+func compileOnce(_ name: String) -> URL {
+  let package = modelFolder.appendingPathComponent("\(name).mlpackage")
+  say("compiling \(name) with Core ML (MLModel.compileModel)")
   let done = DispatchSemaphore(value: 0)
   let box = Compiled()
   Task.detached {
-    do { box.result = .success(try await MLModel.compileModel(at: modelURL)) } catch { box.result = .failure(error) }
+    do { box.result = .success(try await MLModel.compileModel(at: package)) } catch { box.result = .failure(error) }
     done.signal()
   }
   done.wait()
   switch box.result {
   case .success(let url)?: say("  compiled to \(url.path)"); return url
-  case .failure(let e)?: fail("compiling: \(e)")
-  case nil: fail("compiling: no result")
+  case .failure(let e)?: fail("compiling \(name): \(e)")
+  case nil: fail("compiling \(name): no result")
   }
 }
-let compiledURL = compileOnce()
+var compiled: [String: URL] = [:]
+for name in Set(modelFor.values).sorted() { compiled[name] = compileOnce(name) }
 
 for units in unitsToRun {
   say("\n== \(units)")
 
   // 1. Core ML on the network's own inputs
-  say("loading the compiled model for \(units)")
   let config = MLModelConfiguration()
   config.computeUnits = computeUnits(units)
-  let model: MLModel
-  do { model = try MLModel(contentsOf: compiledURL, configuration: config) } catch { fail("\(units): loading: \(error)") }
   let inputNames: [String] = (try? JSONSerialization.jsonObject(with: Data(contentsOf: testdata.appendingPathComponent("inputs.json")))
     as? [String]) ?? []
   for name in inputNames {
+    guard let modelName = modelFor[name], let modelURL = compiled[modelName] else { fail("no model for \(name)") }
+    say("loading \(modelName) for \(units)")
+    let model: MLModel
+    do { model = try MLModel(contentsOf: modelURL, configuration: config) } catch { fail("\(units): loading \(modelName): \(error)") }
     say("reading the \(name) input (\(name)-0.png to \(name)-2.png)")
     let frames = (0..<3).map { pixels(testdata.appendingPathComponent("\(name)-\($0).png")) }
     let w = frames[0].w, h = frames[0].h
@@ -231,7 +237,7 @@ for units in unitsToRun {
 
   // 2. The app's own class, as the phone would run it
   say("loading BallNet (the app's class) for \(units)")
-  let net = BallNet(modelURL: modelURL)  // the package: BallNet compiles it and keeps it, as on the phone
+  let net = BallNet(modelFolder: modelFolder)  // the packages: BallNet compiles them and keeps them, as on the phone
   net.configure(["spacing": 1, "units": units])  // the three test frames are already 1/30 of a second apart
   let done = DispatchSemaphore(value: 0)
   var state = BallNet.State.idle
