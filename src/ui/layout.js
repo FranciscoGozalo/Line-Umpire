@@ -92,9 +92,9 @@ export function ListedActions() {
 /* A page's buttons in the strip: its other ways on as glass discs from the strip's top down, its main button a green
    disc at the strip's foot, each with its name under it, all on the system's own line. Between them the strip is
    empty and lets touches through to the page. A view laid over a page puts its own buttons there the same way
-   (src/screens/CallView.js); one that can't be used yet says so with disabled. The discs are 48 and 18 points apart,
-   closer where that many would reach the main one, and 44 only where even then they wouldn't fit (strip.js
-   stripSpacing). */
+   (src/screens/CallView.js); one that can't be used yet says so with disabled, and one that deletes says danger (its
+   picture and name in red). The discs are 48 and 18 points apart, closer where that many would reach the main one,
+   and 44 only where even then they wouldn't fit (strip.js stripSpacing). */
 export function Strip({ at, main, others }) {
   const MainPicture = main && main.icon;
   const { disc, gap } = stripSpacing(at.box.h, !!main, others.map((a) => a.title));
@@ -105,8 +105,8 @@ export function Strip({ at, main, others }) {
         {others.map((a) => {
           const Picture = a.icon;
           return (
-            <DiscButton key={a.title} title={a.title} label={a.label} hint={a.detail} onPress={a.onPress} disabled={a.disabled} compact={compact}>
-              {Picture ? <Picture size={compact ? 22 : 24} color={C.ink} /> : null}
+            <DiscButton key={a.title} title={a.title} label={a.label} hint={a.detail} onPress={a.onPress} disabled={a.disabled} compact={compact} danger={a.danger}>
+              {Picture ? <Picture size={compact ? 22 : 24} color={a.danger ? C.stop : C.ink} /> : null}
             </DiscButton>
           );
         })}
