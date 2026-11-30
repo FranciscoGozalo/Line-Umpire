@@ -400,6 +400,10 @@ team's App Store Connect key in the session's environment (`EXPO_ASC_KEY_ID`, `E
   `app.json` and `VERSION` in `src/App.js` were set to 0.2.0 for that one command and put back): Aim finding the
   court by itself, and the word Phone drawn under the balls on the court from above. 0.2.0 has no glass, symbols,
   Watch link or Keychain, so there it looks and works as the sixth update did, with Aim's search added.
+- **The second update to 0.3.0 (2), and the eighth to 0.2.0 (1), 30 November 2026** (`e0bd6228-0a7e-4b38-9d45-dfb6e6c52112`
+  and `694aab7e-3f18-4ee2-8ae5-f281df7ecae5`, from `release` at `99a1b0a`): on the court from above, the word Phone
+  goes to whichever side of the phone's mark has less in its way, so a ball just behind the near baseline, its ring
+  and its arrow are never run into it.
 - **To make the next one** (each build is one of the team account's fifteen a month on Expo's free plan, shared
   with The Tennis Broker):
   1. Actions > iPhone simulator on `next-build` passes, and Actions > Ball finder.
