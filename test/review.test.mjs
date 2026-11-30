@@ -316,4 +316,10 @@ test('the word Phone goes under the phone’s mark, or over it where less is in 
   const at = fit.at(plan.phone.x, plan.phone.y);
   const ball = fit.at(1.3, -COURT.halfL - 0.3);
   assert.equal(phoneLabelTop(at, [{ ...ball, r: 9, weight: 3 }]), at.y - LABEL.gap - LABEL.h);
+  // a plan too small for the word between its edge and the near baseline: no word
+  const small = fitPlan(plan, 200, 100, 12);
+  const p2 = small.at(plan.phone.x, plan.phone.y);
+  assert.equal(phoneLabelTop({ ...p2, baseline: small.at(0, -COURT.halfL).x }, []), null);
+  // with room for it: the word as before
+  assert.equal(phoneLabelTop({ ...at, baseline: fit.at(0, -COURT.halfL).x }, []), at.y + LABEL.gap);
 });
