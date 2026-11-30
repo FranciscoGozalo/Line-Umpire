@@ -14,8 +14,8 @@ export function Chevron({ size = 22, color = '#fff', dir = 'left' }) {
   return <Icon size={size}><Path d={dir === 'left' ? 'M14.5 5 7.5 12l7 7' : 'M9.5 5l7 7-7 7'} {...line(color, 2.4)} /></Icon>;
 }
 
-export function Disclosure({ color = '#737B76' }) {
-  return <Icon size={16}><Path d="M9 5l7 7-7 7" {...line(color, 2.6)} /></Icon>;
+export function Disclosure({ color = '#737B76', size = 16 }) {
+  return <Icon size={size}><Path d="M9 5l7 7-7 7" {...line(color, 2.6)} /></Icon>;
 }
 
 export function RecordDot({ size = 22, color = '#FF453A', ring = '#fff' }) {
@@ -90,6 +90,22 @@ export function ChecksIcon({ size = 24, color = '#fff' }) {
     <Icon size={size}>
       <Path d="M2.8 5.8l1.9 1.9L8 4M2.8 12l1.9 1.9L8 10.2M2.8 18.2l1.9 1.9L8 16.4" {...line(color, 1.9)} />
       <Path d="M12 6h9.2M12 12.2h9.2M12 18.4h9.2" {...line(color, 1.9)} />
+    </Icon>
+  );
+}
+
+// A cross: the way out of a view laid over another (the call's own view).
+export function CloseIcon({ size = 18, color = '#fff' }) {
+  return <Icon size={size}><Path d="M6 6l12 12M18 6L6 18" {...line(color, 2.4)} /></Icon>;
+}
+
+// The sessions called so far: a court from above with a ball on it, as looking back draws them.
+export function SessionsIcon({ size = 24, color = '#fff' }) {
+  return (
+    <Icon size={size}>
+      <Rect x={2.5} y={5.5} width={19} height={13} rx={2} {...line(color, 1.8)} />
+      <Path d="M12 5.5v13M6.5 9v6M17.5 9v6" {...line(color, 1.5)} />
+      <Circle cx={15} cy={11.2} r={1.9} fill={color} />
     </Icon>
   );
 }

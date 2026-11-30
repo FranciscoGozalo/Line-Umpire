@@ -9,7 +9,8 @@
    round.
 
    An iPhone Duo that is open is for looking back: its first screen is Review (the sessions called so far), with Home
-   a tap away from it, and the camera steps ask for it to be closed. */
+   a tap away from it, and the camera steps ask for it to be closed. Everywhere else Review is a screen of its own,
+   opened from Home (Sessions). */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AccessibilityInfo, Image, Linking, Platform, Settings, StyleSheet, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
@@ -159,7 +160,7 @@ function StillUnder({ cam, box, mirrored, on }) {
 }
 
 /* For checking the app on a simulator, where nothing can be tapped from a script: an address opens a screen.
-     lineumpire://show?screen=clips            any of home, speaker, aim, mark, checks, calling, clips
+     lineumpire://show?screen=clips            any of home, speaker, aim, mark, checks, calling, clips, review
      &lock=up|left|right|free                  hold the screen that way round (the simulator can't be turned)
      &camera=front|back|backWide               choose a camera, as the first screen does (and remember it)
      &notes=1                                  keep a session's calls, as calling does when it stops
@@ -289,7 +290,6 @@ function Shell() {
   // Open, its first screen is for looking back over the sessions (Review). The first screen as it is everywhere else
   // (Set Up and its settings) is a tap away from there, and is put away again when the Duo is closed.
   useEffect(() => { if (!open) setSetUp(false); }, [open]);
-  const [look, setLook] = useState(false);
   const turn = cameraOn && (upright || open);
   const aspect = sw && sw > sh ? sw / sh : 16 / 9;
   const { w, h, inset } = shape;
@@ -381,23 +381,22 @@ function Shell() {
     if (['front', 'back', 'backWide'].includes(q.camera)) changeSettings({ ...settings, camera: q.camera });
     if (q.camtint === 'box' || q.camtint === 'fill') setCamTint(q.camtint);
     // a few made-up calls and one entry that isn't a call, as a session's file holds them, so Test Clips and Review
-    // have something to show
+    // have something to show (the first two with their way in and doubt, as calling keeps them now; the rest as an
+    // older file kept them)
     if (q.notes) {
       saveNotes({
         started: new Date(Date.now() - 600000).toISOString(), ended: new Date().toISOString(), lines: 'singles',
         events: [
-          { t: 12.1, bounce: 12.05, x: 1.2, y: 9.4, half: 'far', out: false, margin: 2.485, line: 'baseline', called: 'in' },
-          { t: 15.8, bounce: 15.74, x: -3.9, y: 11.93, half: 'far', out: true, margin: 0.042, line: 'baseline', called: 'out' },
-          { t: 19.3, bounce: 19.22, x: 4.14, y: -6.2, half: 'near', out: true, margin: 0.021, line: 'sideline', called: 'too close' },
-          { t: 23.9, bounce: 23.81, x: 4.6, y: 7.7, half: 'far', out: true, margin: 0.485, line: 'sideline', called: 'out' },
+          { t: 12.1, bounce: 12.05, x: 1.2, y: 9.4, half: 'far', out: false, margin: 2.485, line: 'baseline', called: 'in', doubt: 0.038, path: [[-0.15, 0.6, 6.4], [-0.1, 0.8, 7.4], [-0.05, 1, 8.4]] },
+          { t: 15.8, bounce: 15.74, x: -3.9, y: 11.942, half: 'far', out: true, margin: -0.042, line: 'baseline', called: 'out', doubt: 0.031, path: [[-0.15, -3.21, 8.94], [-0.1, -3.44, 9.94], [-0.05, -3.67, 10.94]] },
+          { t: 19.3, bounce: 19.22, x: 4.151, y: -6.2, half: 'near', out: true, margin: -0.021, line: 'sideline', called: 'too close' },
+          { t: 23.9, bounce: 23.81, x: 4.615, y: 7.7, half: 'far', out: true, margin: -0.485, line: 'sideline', called: 'out' },
           { t: 27.4, bounce: 27.33, x: -2.2, y: -8.8, half: 'near', out: false, margin: 1.915, line: 'sideline', called: 'in' },
           { note: 'kept from an address, to check that it can be' },
         ],
       });
     }
-    if (['home', 'speaker', 'clips', 'demo', ...CAMERA_SCREENS].includes(q.screen)) setScreen(q.screen);
-    // Review belongs to an open iPhone Duo, which no simulator is: asked for by name, it shows whatever the shape
-    if (q.screen === 'review') { setScreen('home'); setLook(true); }
+    if (['home', 'speaker', 'clips', 'demo', 'review', ...CAMERA_SCREENS].includes(q.screen)) setScreen(q.screen);
   });
 
   if (!ready) return <View style={s.root} />;
@@ -455,8 +454,9 @@ function Shell() {
         />
       ) : null}
       <View style={StyleSheet.absoluteFill} pointerEvents={turn ? 'none' : 'auto'} accessibilityElementsHidden={turn} importantForAccessibility={turn ? 'no-hide-descendants' : 'auto'}>
-        {screen === 'home' && (open || look) && !setUp && <Review {...props} onSetUp={() => setSetUp(true)} />}
-        {screen === 'home' && !((open || look) && !setUp) && <Home {...props} onBack={open || look ? () => setSetUp(false) : undefined} />}
+        {screen === 'home' && open && !setUp && <Review {...props} onSetUp={() => setSetUp(true)} />}
+        {screen === 'home' && !(open && !setUp) && <Home {...props} onBack={open ? () => setSetUp(false) : undefined} />}
+        {screen === 'review' && <Review {...props} onBack={open ? undefined : () => go('home')} onSetUp={open ? () => { setSetUp(true); go('home'); } : undefined} />}
         {screen === 'speaker' && <Speaker {...props} />}
         {screen === 'aim' && <Aim {...props} />}
         {screen === 'mark' && <Mark {...props} />}

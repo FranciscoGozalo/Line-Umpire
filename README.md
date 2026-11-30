@@ -45,6 +45,30 @@ App Store: it goes to your iPhone through TestFlight.
   comes first and the sessions and the calls sit side by side under it. Set Up and Settings opens the first screen
   as it is everywhere else. The calls are in their order and carry no time of day: the file times each bounce on
   the camera's own clock, which nothing in it ties to the time of day.
+- **Looking back everywhere else.** On an iPhone, and on iPhone Duo closed, the first screen has Sessions (a row; a
+  disc in the strip of a closed, upright Duo), which opens the same looking back as two pages: the sessions, then
+  the one chosen with its court, its calls and Share Calls (on its side, the court on the left and the calls on the
+  right).
+- **A call from above** (Francisco: "On the calls, I want to be able to click and/or select them to review, birds eye
+  view like professional"). Touching a call opens it, wherever it is: in Calling's list beside the picture, its last
+  call in the bar under it, a session's list of calls, or a ball on its court. Laid over the screen it was opened
+  from, which carries on underneath (calling doesn't stop, and the screen is brighter while a call is open):
+  - the close-up from above, edge to edge: the line the call was about at its true width (5 cm), the ball's mark (an
+    oval about 4.4 cm wide, longer along its way in), the gap measured between them, and a faint ring of how far
+    this camera can be off there. The ring reaches the line exactly when the ball was too close to call
+    (`src/core/closeup.js`);
+  - the verdict large ("OUT", "IN", "TOO CLOSE TO CALL") with the call in Calling's own words ("Out by 4.2 cm ·
+    baseline");
+  - the court from above: this ball ringed with its way in (solid) and on (dashed), the session's other balls faint;
+  - Previous and Next (a glass capsule; discs in the strip of a closed, upright Duo), a swipe across, and for
+    VoiceOver the call itself is adjustable.
+  To draw it, calling now keeps two more things with each judged call: the doubt at that spot, and the ball's way in
+  over the court (`src/core/path.js`). The way in is fitted, not read off the frames: a ball even 5 cm up is put on
+  the court half a metre beyond where it was at the far baseline, so the frames before a far bounce land beyond it.
+  Fitted as one flight under gravity into the bounce, its direction comes out within about 1.5 degrees on the
+  simulator. Nothing of the flight after the bounce can be placed by one camera, so the way on is drawn along the way
+  in. Older files lack both: the doubt is worked out again from the session's court, and the mark is drawn round.
+  The format is written out in `src/screens/Calling.js`, where it is kept, for the Apple Watch.
 - **The whole screen for the picture.** On the camera steps the camera's whole frame is shown, every corner of the
   court in view, never cropped and never covered, and it runs to the screen's own edges, under the Dynamic Island or
   the Duo's pill, as Apple's Camera does (Francisco, 29 November 2026, of the picture kept inside the safe areas on
@@ -108,12 +132,12 @@ The same logic as the line-calling mock, tested here on simulated play (`npm tes
 
 | Folder | What is in it |
 | --- | --- |
-| `src/core` | The logic, plain JavaScript: the court and the camera (`geometry.js`), the umpire (`umpire.js`), the setup guidance (`guide.js`), what is said about a ball and how (`calls.js`), a session's calls read back for looking over them (`review.js`), and for later the score and the chair umpire's words (`score.js`) |
+| `src/core` | The logic, plain JavaScript: the court and the camera (`geometry.js`), the umpire (`umpire.js`), the setup guidance (`guide.js`), what is said about a ball and how (`calls.js`), a session's calls read back for looking over them (`review.js`), a ball's way into its bounce (`path.js`), a call close up from above (`closeup.js`), and for later the score and the chair umpire's words (`score.js`) |
 | `src` | The app's shell (`App.js`: the screens, the one camera, which way up), what it remembers (`store.js`), keeping the screen on (`awake.js`) |
 | `src/demo` | Try It Here: the made-up rally (`play.js`), its drawn court (`DrawnCourt.js`), and the simulator behind it and behind the tests (`sim.js`: play, what a ball finder would report of it, and where each ball really landed) |
 | `docs` | Plans: calls like a real umpire, with recorded voices (`calls.md`), and keeping the score (`scoring.md`) |
-| `src/screens` | The screens: Home, Speaker, Aim, Mark, Checks, Calling, Clips, Review (looking back: the first screen of an iPhone Duo that is open), and Turn (shown over a camera step while the phone is upright, or the Duo open) |
-| `src/ui` | The look: the controls every screen is made of (`kit.js`), how a screen is laid out at any shape (`layout.js`: a page, or a camera step's words; `stage.js`: where a camera step's picture and its words go, and `strip.js`: where a page's buttons go in the strip down the side of a closed, upright iPhone Duo, both plain arithmetic with tests), what floats over the camera (`camera.js`), the pictures (`icons.js`), picture pixels to screen points (`mapping.js`) |
+| `src/screens` | The screens: Home, Speaker, Aim, Mark, Checks, Calling, Clips, Review (looking back: the first screen of an iPhone Duo that is open, and Sessions everywhere else), CallView (a call from above, over the screen it was opened from), and Turn (shown over a camera step while the phone is upright, or the Duo open) |
+| `src/ui` | The look: the controls every screen is made of (`kit.js`), how a screen is laid out at any shape (`layout.js`: a page, or a camera step's words; `stage.js`: where a camera step's picture and its words go, and `strip.js`: where a page's buttons go in the strip down the side of a closed, upright iPhone Duo, both plain arithmetic with tests), what floats over the camera (`camera.js`), the court from above with its balls (`plan.js`), the pictures (`icons.js`), picture pixels to screen points (`mapping.js`) |
 | `tools` | `preview.mjs`: every screen at every shape, photographed in a browser. `find-ball.mjs`: the phone's ball finder run over a test clip here, to try its settings before they are sent to the phone (`ball-finder.mjs` is the Swift's twin). `replay.mjs`: a session's calls, or a clip's note played through the umpire again, read out plainly. `call-texts.mjs`: every clip recorded voices would need (it makes nothing) |
 | `modules/line-umpire-camera` | The native side, in Swift: the camera at full frame rate, the ball finder, the line finder, test clips, the voice, the motion sensor. `index.web.js` stands in for it in the browser preview |
 | `test` | The tests (the simulator they play is `src/demo/sim.js`) |

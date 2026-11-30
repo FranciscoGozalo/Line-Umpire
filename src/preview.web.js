@@ -1,7 +1,7 @@
 /* The browser preview: open any screen in any state from the page's address, with the stand-in camera
    (modules/line-umpire-camera/index.web.js). Never in the iPhone's bundle: there Metro takes src/preview.js.
 
-   ?screen=home|speaker|aim|mark|checks|calling|clips
+   ?screen=home|speaker|aim|mark|checks|calling|clips|review
    &camera=front|back|backWide &lines=singles|doubles &voice=0
    &speaker=JBL+Flip+6 (a Bluetooth speaker is connected) &roll=3 (degrees off level) &battery=22 &heat=serious
    &cal=1 (a court has been marked; checks and calling have one anyway) &cal=marks (marks only, no crossings found)
@@ -10,10 +10,14 @@
    &calls=8 &last=out|in|close (Calling: the latest call held on screen) &paused=1 &seeing=1
    &remembered=1 (the court is one remembered from an earlier opening)
    &mount=solid|wobbly|moved|testing (Checks) &clips=3 &recording=1 &note=Some+words
-   &sessions=4 (looking back, the first screen of an iPhone Duo that is open: that many made-up sessions, none without
-   it) &session=2 (which is chosen, from 0) &quiet=1 (nothing was judged in it) &show=out|close &call=12
+   &sessions=4 (looking back: that many made-up sessions, none without it; the first screen of an iPhone Duo that is
+   open, and ?screen=review everywhere) &session=2 (which is chosen, from 0; away from the open Duo, its own page is
+   showing) &quiet=1 (nothing was judged in it) &show=out|close &call=12
+   &view=1 (the call chosen is open from above; in Calling, the newest call, and &view=3 call 3)
    &setup=1 (the first screen's own page, as opened from looking back) &larger=1 (the arrangement it takes with
    Larger Text on; the words themselves are not drawn larger in a browser)
+   The made-up sessions' calls carry the way in and the doubt, as calling keeps them now, except session 3's, which
+   is an older file without them.
    &picture=landscape|portrait (which way the camera's picture is, whatever the window's shape) */
 import { COURT, FOOT, calibrateFromCorners, cornerPoints, intrinsics, judge, predictKeypoints, rallyRect, refineCalibration } from './core/geometry';
 import { pictureSize, project, sim } from '../modules/line-umpire-camera';
@@ -40,9 +44,23 @@ function makeCal(w, h, refine) {
 
 const LINES = ['baseline', 'sideline'];
 
+// how little the made-up camera can tell at a spot: about 1.5 cm near the phone, about 5 cm at the far baseline
+const doubtHere = (y) => 0.015 + 0.035 * ((y + COURT.halfL) / (2 * COURT.halfL));
+
+/* A ball's way in, as calling keeps it (src/core/path.js): hit from behind the other baseline, at about 20 m/s across
+   the court, the point under it 0.15, 0.1 and 0.05 seconds before the bounce. */
+function madeWay(x, y, r) {
+  const hx = Math.max(-3.5, Math.min(3.5, 0.4 * x + (r() * 2 - 1) * 2.2));
+  const hy = y > 0 ? -12.2 - r() : 12.2 + r();
+  const len = Math.hypot(x - hx, y - hy);
+  const speed = 17 + r() * 8;
+  const r2 = (v) => Math.round(v * 100) / 100;
+  return [-0.15, -0.1, -0.05].map((s) => [s, r2(x + ((x - hx) / len) * speed * s), r2(y + ((y - hy) / len) * speed * s)]);
+}
+
 /* Looking back: made-up sessions, each a calls file as calling keeps one (App.js saveNotes). The balls are placed by
    hand and judged by the court's own rule, so each dot sits where its words say. The first is today's; the others
-   are earlier days'. */
+   are earlier days'. Session 3 is an older file, from before calls kept their way in and doubt. */
 const SESSIONS = [
   // days ago, hour, minute, lines, calls, outs, too close, minutes long
   [0, 14, 5, 'singles', 38, 9, 3, 67],
@@ -77,6 +95,9 @@ function madeSession(index, quiet) {
   if (index === 0) kinds[11] = 'out';
   if (total) spread('out', index === 0 ? outs - 1 : outs, 1.5);
   if (total) spread('close', closes, 5.2);
+  // and call 5 just in, its mark on the far sideline; call 7 too close to call at the far baseline
+  if (index === 0 && total) { kinds[4] = 'in'; kinds[6] = 'close'; }
+  const old = index === 3;
   const r3 = (v) => Math.round(v * 1000) / 1000;
   const events = [];
   let t = 5120 + index * 977;
@@ -94,6 +115,8 @@ function madeSession(index, quiet) {
     }
     // call 12 of today's session: out by 4.2 cm at the phone's baseline
     if (index === 0 && i === 11) { x = 1.9; y = -(L + FOOT + 0.042); }
+    if (index === 0 && i === 4) { x = hw + FOOT - 0.012; y = 8.3; }
+    if (index === 0 && i === 6) { x = -2.3; y = L + FOOT + 0.026; }
     // one ball far wide, in the doubles session: the plan widens to hold it
     if (index === 2 && i === 30) { x = COURT.halfD + 2.1; y = 6.5; }
     const half = y > 0 ? 'far' : 'near';
@@ -104,6 +127,7 @@ function madeSession(index, quiet) {
     events.push({
       t: r3(t), bounce: r3(t - 0.04), x: r3(x), y: r3(y), half, out: j.out, margin: r3(j.margin), line: j.line,
       called: j.out ? (-j.margin <= doubt(y) ? 'too close' : 'out') : 'in',
+      ...(old ? null : { doubt: r3(doubt(y)), path: madeWay(x, y, r) }),
     });
   }
   if (!total) events.push({ t: r3(t), bounce: r3(t - 0.04), x: 0.4, y: 5.1, half: 'far', notCalled: 'serve' });
@@ -120,6 +144,41 @@ function madeSession(index, quiet) {
       events, letGo: [{ t: r3(t + 2), bounce: r3(t + 1.9), why: 'well off the court', x: 9.2, y: 3.1 }],
     },
   };
+}
+
+/* Calling's made-up calls, i from the newest: every third out, the fourth too close to call, the rest in, at the
+   distances below; `hold` makes the newest one out, in or too close, and holds it on screen. */
+function madeCalls(count, hold, lines) {
+  const L = COURT.halfL;
+  const hw = lines === 'doubles' ? COURT.halfD : COURT.halfS;
+  let seed = 11;
+  const r = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  const r3 = (v) => Math.round(v * 1000) / 1000;
+  const calls = [];
+  const callEvents = [];
+  for (let i = count - 1; i >= 0; i--) {
+    const kind = i === 0 && hold ? hold : i === 3 ? 'close' : i % 3 === 0 ? 'out' : 'in';
+    const by = [0.042, 0.31, 0.008, 0.021, 0.66, 0.027][i % 6];
+    const line = LINES[i % 2];
+    // the newest out lands by the phone, where 4.2 cm is plenty to call
+    const far = i === 0 && kind === 'out' ? false : i % 2 === 0;
+    const sy = far ? 1 : -1;
+    const s = kind === 'in' ? FOOT - by : FOOT + by;
+    let x;
+    let y;
+    if (line === 'baseline') { x = (r() * 2 - 1) * (hw - 0.6); y = sy * (L + s); } else { x = (i % 4 < 2 ? 1 : -1) * (hw + s); y = sy * (4 + r() * 6); }
+    const half = far ? 'far' : 'near';
+    const j = judge(rallyRect(far ? 'near' : 'far', lines), x, y);
+    const doubt = kind === 'close' ? Math.max(doubtHere(y), by + 0.004) : Math.min(doubtHere(y), j.out ? -j.margin - 0.004 : 1);
+    const called = !j.out ? 'in' : -j.margin <= doubt ? 'too close' : 'out';
+    const n = count - i;
+    callEvents.push({ t: 100 + n * 7, bounce: 100 + n * 7 - 0.04, x: r3(x), y: r3(y), half, out: j.out, margin: r3(j.margin), line: j.line, called, doubt: r3(doubt), path: madeWay(x, y, r) });
+    calls.unshift({
+      type: 'call', n, x, y, out: j.out, close: called === 'too close', margin: j.margin, line: j.line, half,
+      at: i === 0 && hold ? Date.now() + 1e9 : Date.now() - 60000 - i * 9000,
+    });
+  }
+  return { calls, callEvents };
 }
 
 export function previewState() {
@@ -144,16 +203,8 @@ export function previewState() {
   const wantsCal = q.get('cal') || screen === 'checks' || screen === 'calling';
   const cal = wantsCal && q.get('cal') !== '0' ? makeCal(w, h, q.get('cal') !== 'marks') : null;
 
-  const n = +(q.get('calls') || 0);
-  const hold = q.get('last');
-  const calls = [];
-  for (let i = 0; i < n; i++) {
-    const out = i === 0 && hold ? hold !== 'in' : i % 3 === 0;
-    calls.push({
-      type: 'call', out, close: (i === 0 && hold === 'close') || i === 3, margin: [0.042, 0.31, 0.008, 0.021, 0.66, 0.027][i % 6], line: LINES[i % 2], half: i % 2 ? 'near' : 'far',
-      at: i === 0 && hold ? Date.now() + 1e9 : Date.now() - 60000 - i * 9000,
-    });
-  }
+  // Calling's made-up calls: newest first on screen, and as calling keeps them (oldest first), so each can be opened
+  const { calls, callEvents } = madeCalls(+(q.get('calls') || 0), q.get('last'), q.get('lines') || 'singles');
   // a ball on its way down the court, as the ball finder would report it
   const track = [];
   for (let i = 0; i < 30; i++) {
@@ -175,6 +226,8 @@ export function previewState() {
     settings: { camera: q.get('camera') || 'front', lines: q.get('lines') || 'singles', voice: q.get('voice') !== '0' },
     cal: cal && q.get('remembered') ? { ...cal, remembered: true } : cal,
     calls,
+    callEvents,
+    view: q.get('view') ? +q.get('view') || 1 : null,
     paused: !!q.get('paused'),
     seeing: !!q.get('seeing'),
     track: q.get('seeing') ? track : [],
@@ -190,6 +243,7 @@ export function previewState() {
     // looking back: never the browser's own files
     sessions: Array.from({ length: +(q.get('sessions') || 0) }, (_, i) => madeSession(i, !!q.get('quiet') && i === +(q.get('session') || 0))),
     session: +(q.get('session') || 0),
+    opened: q.get('session') != null,
     show: q.get('show'),
     call: q.get('call') ? +q.get('call') : null,
     setUp: !!q.get('setup'),

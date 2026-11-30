@@ -13,7 +13,7 @@ import React, { createContext, useContext, useState } from 'react';
 import { ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Chevron, Disclosure } from './icons';
-import { Button, C, DiscButton, Divider, RoundButton, Row, Steps, T, Tx } from './kit';
+import { Button, C, DiscButton, Divider, RoundButton, Row, SIZE, Steps, T, Tx } from './kit';
 import { BAR_ROOMY, stageFor } from './stage';
 import { stripFor } from './strip';
 
@@ -91,16 +91,22 @@ export function ListedActions() {
 
 /* A page's buttons in the strip: its other ways on as glass discs from the strip's top down, its main button a green
    disc at the strip's foot, each with its name under it, all on the system's own line. Between them the strip is
-   empty and lets touches through to the page. */
-function Strip({ at, main, others }) {
+   empty and lets touches through to the page. A view laid over a page puts its own buttons there the same way
+   (src/screens/CallView.js); one that can't be used yet says so with disabled. */
+export function Strip({ at, main, others }) {
   const MainPicture = main && main.icon;
+  // the discs are 18 points apart, closer where that many would reach the main one: each is its disc and a line of
+  // name (two where the name is long for the strip's width), and the main one keeps 12 points clear above it
+  const named = (a) => SIZE.disc + 6 + (a.title.length > 11 ? 28 : 14);
+  const room = at.box.h - (main ? SIZE.discMain + 6 + 16 + 12 : 0) - others.reduce((sum, a) => sum + named(a), 0);
+  const gap = others.length > 1 ? clamp(room / (others.length - 1), 8, 18) : 18;
   return (
     <View style={[boxStyle(at.box), s.strip]} pointerEvents="box-none">
-      <View style={s.stripOthers} pointerEvents="box-none">
+      <View style={{ gap }} pointerEvents="box-none">
         {others.map((a) => {
           const Picture = a.icon;
           return (
-            <DiscButton key={a.title} title={a.title} hint={a.detail} onPress={a.onPress}>
+            <DiscButton key={a.title} title={a.title} label={a.label} hint={a.detail} onPress={a.onPress} disabled={a.disabled}>
               {Picture ? <Picture size={24} color={C.ink} /> : null}
             </DiscButton>
           );
@@ -269,7 +275,6 @@ const s = StyleSheet.create({
   foot: { paddingTop: 12, backgroundColor: C.bg },
   footRow: { flexDirection: 'row', gap: 12 },
   strip: { justifyContent: 'space-between' },
-  stripOthers: { gap: 18 },
   stepBar: { flexDirection: 'row', alignItems: 'center', gap: 16 },
   barHead: { maxWidth: '42%', flexShrink: 0 },
   barButtons: { flexDirection: 'row', alignItems: 'center', gap: 10, flexShrink: 0 },

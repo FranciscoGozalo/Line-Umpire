@@ -79,6 +79,18 @@ export const STATES = [
   ['review-larger-text', 'screen=home&sessions=4&call=12&larger=1', 'open'],
   ['review-none', 'screen=home&sessions=0', 'open'],
   ['review-set-up', 'screen=home&sessions=4&setup=1&cal=1', 'open'],
+  // looking back everywhere else: the sessions, then one session's page (Sessions on the first screen opens it)
+  ['sessions', 'screen=review&sessions=4', 'closed'],
+  ['sessions-none', 'screen=review&sessions=0', 'closed'],
+  ['session', 'screen=review&sessions=4&session=0&call=12', 'closed'],
+  ['session-close', 'screen=review&sessions=4&session=1&show=close&call=30', 'closed'],
+  // one call from above, at every shape: out, in, too close to call, and a call from an older file (no way in, no
+  // doubt kept), then one opened from Calling while it calls
+  ['call-out', 'screen=review&sessions=4&session=0&call=12&view=1'],
+  ['call-in', 'screen=review&sessions=4&session=0&call=5&view=1'],
+  ['call-close', 'screen=review&sessions=4&session=0&call=7&view=1'],
+  ['call-old-file', 'screen=review&sessions=4&session=3&call=2&view=1'],
+  ['calling-call', 'screen=calling&calls=8&last=out&view=1'],
 ];
 
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.png': 'image/png', '.ico': 'image/x-icon', '.css': 'text/css' };
@@ -123,6 +135,7 @@ async function main() {
     for (const [id, query, when] of STATES) {
       if (when === 'upright' && !upright) continue;
       if (when === 'open' && Math.min(shape.w, shape.h) < 600) continue;
+      if (when === 'closed' && Math.min(shape.w, shape.h) >= 600) continue;
       if (only && !shape.id.includes(only) && !id.includes(only)) continue;
       const page = await context.newPage();
       page.on('console', (m) => { if (['warning', 'error'].includes(m.type())) problems.push(`${shape.id} ${id}: ${m.text()}`); });

@@ -1,40 +1,42 @@
-/* Looking back: the first screen of an iPhone Duo that is open. Line calling is set up and run with it closed, on the
-   fence; opened, it is for looking back over a session. The sessions are on the left, newest first (each is a calls
-   file kept beside the test clips when calling stops), and for the one chosen: its totals, the court from above with
-   every judged ball where it landed, a way to step through the calls, the list of them, and Share Calls.
+/* Looking back over the sessions called so far: each is a calls file kept beside the test clips when calling stops.
+   For the one chosen: its totals, the court from above with every judged ball where it landed, a way to step through
+   the calls, the list of them, and Share Calls. Touching a call in the list, or a ball on the court, opens it from
+   above (CallView.js), over this screen, which is as it was when that is closed.
 
-   On its side, the sessions are a column on the left and the session fills the rest. Upright, the session's court
-   comes first, across the whole width, with the sessions and the calls side by side under it.
+   On an iPhone Duo that is open it is the first screen, both at once: on its side, the sessions are a column on the
+   left and the session fills the rest; upright, the session's court comes first, across the whole width, with the
+   sessions and the calls side by side under it.
+
+   Everywhere else it is opened from the first screen (Sessions) and is two pages: the sessions, newest first, then
+   the one chosen, its court and its calls (on its side, the court on the left and the calls on the right).
 
    What a session's file says is read by src/core/review.js; nothing here is worked out twice. */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AccessibilityInfo, PanResponder, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
-import Svg, { Circle, Line, Rect } from 'react-native-svg';
 import * as Sharing from 'expo-sharing';
 import { File } from 'expo-file-system';
 import { clipsDirectory } from '../clips';
-import { COURT } from '../core/geometry';
 import {
-  PLAN_SHAPE, callDetail, callSpoken, callWords, courtLines, fitPlan, lookBack, nearestShown, placeOf, planFor, sessionWords, shownAt, shownCalls,
-  stepFrom,
+  PLAN_SHAPE, callDetail, callSpoken, callWords, lookBack, nearestShown, placeOf, planFor, sessionWords, shownAt, shownCalls, stepFrom,
 } from '../core/review';
-import { GUIDE, HALO, LINE } from '../ui/camera';
 import { Chevron, Disclosure, ShareIcon } from '../ui/icons';
 import { C, Card, RoundButton, Row, Rows, Segmented, SIZE, T, Tx, useReduceMotion } from '../ui/kit';
-import { useShape } from '../ui/layout';
+import { BackButton, Page, Strip, useShape } from '../ui/layout';
+import { COLOUR, CourtPlan, MAP_PAD } from '../ui/plan';
+import CallView from './CallView';
 
 // the sessions' column: as wide as a page's left column at its narrowest (ui/layout.js)
 const SIDE = 264;
 const GAP = 16;
-const MAP_PAD = 12;
 // a call's row is a button: 44 points
 const ROW = SIZE.control;
 // the line the calls are stepped along: its thumb, and the rail the thumb runs on
 const THUMB = 14;
 const RAIL = 3;
-// the court's own ground, a shade above the card it lies on
-const SURFACE = '#1E2622';
-const COLOUR = { in: C.go, out: C.stop, close: C.warn };
+// the stepper under the court: a 44-point row and the card's margin under it
+const STEPPER = SIZE.control + MAP_PAD;
+// the narrowest a column of calls can be with each row's words whole
+const LIST_LEAST = 276;
 const SHOWS = [['all', 'All'], ['out', 'Out'], ['close', 'Too Close']];
 // what the list says when it has nothing to list
 const NOTHING = { all: 'No calls were judged in this session.', out: 'No balls were called out.', close: 'No balls were too close to call.' };
@@ -89,60 +91,6 @@ function useSessions(made) {
   return sessions;
 }
 
-/* The court from above, in a box width by height with MAP_PAD kept clear all round (the card's own margin, which a
-   ring round a ball at the plan's very edge may reach into): the phone's end on the left, every ball shown as a dot
-   where it landed (green in, red out, yellow too close to call) and the chosen one ringed. Fine lines, as over the
-   camera. */
-const Court = React.memo(function Court({ width, height, lines, plan, shown, call }) {
-  const fit = useMemo(() => fitPlan(plan, width, height, MAP_PAD), [plan, width, height]);
-  const ground = useMemo(() => {
-    const { painted, play } = courtLines(lines);
-    const a = fit.at(-COURT.halfD, -COURT.halfL);
-    const b = fit.at(COURT.halfD, COURT.halfL);
-    const net = [fit.at(-COURT.halfD - 0.5, 0), fit.at(COURT.halfD + 0.5, 0)];
-    const line = (seg, key, opacity) => {
-      const p = fit.at(seg[0][0], seg[0][1]);
-      const q = fit.at(seg[1][0], seg[1][1]);
-      return <Line key={key} x1={p.x} y1={p.y} x2={q.x} y2={q.y} stroke={GUIDE} strokeOpacity={opacity} strokeWidth={LINE} strokeLinecap="round" />;
-    };
-    return (
-      <>
-        <Rect x={a.x} y={a.y} width={b.x - a.x} height={b.y - a.y} fill={SURFACE} />
-        {painted.map((seg, i) => line(seg, `a${i}`, 0.35))}
-        {play.map((seg, i) => line(seg, `p${i}`, 1))}
-        <Line x1={net[0].x} y1={net[0].y} x2={net[1].x} y2={net[1].y} stroke={GUIDE} strokeOpacity={0.55} strokeWidth={LINE} strokeDasharray="3 3" />
-      </>
-    );
-  }, [fit, lines]);
-  // balls that were in go down first, so an out or a close one is never hidden under them
-  const dots = useMemo(() => ['in', 'close', 'out'].flatMap((verdict) => shown
-    .filter((c) => c.verdict === verdict && c.x != null)
-    .map((c) => {
-      const p = fit.at(c.x, c.y);
-      return <Circle key={c.n} cx={p.x} cy={p.y} r={verdict === 'in' ? 2.6 : 3.2} fill={COLOUR[verdict]} fillOpacity={verdict === 'in' ? 0.75 : 1} />;
-    })), [fit, shown]);
-  const phone = fit.at(plan.phone.x, plan.phone.y);
-  const ring = call && call.x != null ? fit.at(call.x, call.y) : null;
-  const tally = ['in', 'out', 'close'].map((v) => [shown.filter((c) => c.verdict === v).length, v === 'close' ? 'too close to call' : v]).filter(([k]) => k > 0).map(([k, v]) => `${k} ${v}`);
-  return (
-    <View style={{ width, height }} accessible accessibilityRole="image" accessibilityLabel={`The court from above, the phone’s end on the left. ${tally.length ? tally.join(', ') : 'No balls shown'}.`}>
-      <Svg width={width} height={height} pointerEvents="none" {...hidden}>
-        {ground}
-        <Rect x={phone.x - 4.5} y={phone.y - 9} width={9} height={18} rx={2.5} fill="none" stroke={C.dim} strokeWidth={LINE} />
-        {dots}
-        {ring ? (
-          <>
-            <Circle cx={ring.x} cy={ring.y} r={9} fill="none" stroke={HALO} strokeWidth={LINE + 2} />
-            <Circle cx={ring.x} cy={ring.y} r={9} fill="none" stroke={C.ink} strokeWidth={LINE} />
-            <Circle cx={ring.x} cy={ring.y} r={3.4} fill={COLOUR[call.verdict]} />
-          </>
-        ) : null}
-      </Svg>
-      <Tx style={[T.caps, s.phone, { left: phone.x - 30, top: phone.y + 13 }]} maxFontSizeMultiplier={1}>Phone</Tx>
-    </View>
-  );
-});
-
 const STEPS = [{ name: 'increment' }, { name: 'decrement' }];
 
 /* Stepping through the calls: back, on, and between them where you are, over a line that is the session from its
@@ -172,6 +120,9 @@ function Stepper({ shown, total, call, width, onChoose, onStep }) {
   }, []);
   const x = THUMB / 2 + (call ? placeOf(call.n, total) : 0) * run;
   const where = call ? `call ${call.n} of ${total}` : '';
+  // where the line is short (a narrow screen), the call's own words alone (the list says which it is), and where it
+  // is shorter still, only what it was
+  const said = !call ? '' : track >= 180 ? callWords(call) : call.name;
   return (
     <View style={s.bar}>
       <RoundButton label="Previous Call" style={s.step} disabled={!call || stepFrom(shown, call.n, -1) == null} onPress={() => onStep(-1, true)}>
@@ -190,8 +141,8 @@ function Stepper({ shown, total, call, width, onChoose, onStep }) {
         <View style={s.scrubInside} pointerEvents="none">
           {call ? (
             <Tx style={[T.sub, T.num]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
-              <Tx style={s.what}>{callWords(call)}</Tx>
-              {` · ${where}`}
+              <Tx style={s.what}>{said}</Tx>
+              {track >= 300 ? ` · ${where}` : ''}
             </Tx>
           ) : <Tx style={T.sub} numberOfLines={1}>No calls shown</Tx>}
           <View style={s.track}>
@@ -208,14 +159,15 @@ function Stepper({ shown, total, call, width, onChoose, onStep }) {
   );
 }
 
-// One call in the list: its number in the session, its verdict, how far and which line.
-const CallRow = React.memo(function CallRow({ call, on, onChoose }) {
+// One call in the list: its number in the session, its verdict, how far and which line. Touched, it opens.
+const CallRow = React.memo(function CallRow({ call, on, onOpen }) {
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`Call ${call.n}, ${callSpoken(call)}`}
+      accessibilityHint="Opens the call from above."
       accessibilityState={{ selected: on }}
-      onPress={() => onChoose(call.n)}
+      onPress={() => onOpen(call.n)}
       style={({ pressed }) => [s.call, on && s.callOn, pressed && s.pressed]}
     >
       {on ? null : <View style={s.rule} />}
@@ -229,7 +181,7 @@ const CallRow = React.memo(function CallRow({ call, on, onChoose }) {
 
 /* The calls, in order, in one column or two (read across). The chosen one is kept in view as the calls are stepped
    through. */
-function CallList({ shown, call, columns, show, onChoose, reduce }) {
+function CallList({ shown, call, columns, show, onOpen, reduce }) {
   const ref = useRef(null);
   const offset = useRef(0);
   const tall = useRef(0);
@@ -260,7 +212,7 @@ function CallList({ shown, call, columns, show, onChoose, reduce }) {
       {shown.length === 0 ? <Tx style={[T.sub, s.nothing]}>{NOTHING[show]}</Tx> : null}
       {rows.map((row) => (
         <View key={row[0].n} style={s.pair}>
-          {row.map((c) => <CallRow key={c.n} call={c} on={!!call && c.n === call.n} onChoose={onChoose} />)}
+          {row.map((c) => <CallRow key={c.n} call={c} on={!!call && c.n === call.n} onOpen={onOpen} />)}
           {row.length < columns ? <View style={s.blank} /> : null}
         </View>
       ))}
@@ -268,7 +220,7 @@ function CallList({ shown, call, columns, show, onChoose, reduce }) {
   );
 }
 
-export default function Review({ setNote, initial, onSetUp }) {
+export default function Review({ setNote, initial, onSetUp, onBack }) {
   const shape = useShape();
   const reduce = useReduceMotion();
   // With Larger Text on, words are drawn up to a third larger (ui/kit.js), and what sits side by side at the usual
@@ -280,6 +232,12 @@ export default function Review({ setNote, initial, onSetUp }) {
   const [show, setShow] = useState(initial && NOTHING[initial.show] ? initial.show : 'all');
   // the call asked for, by its number in the session; the one stood on is the nearest of those shown
   const [at, setAt] = useState((initial && initial.call) || null);
+  // the call open from above (CallView), over this screen
+  const [viewing, setViewing] = useState(!!(initial && initial.view));
+  // away from the open iPhone Duo, the sessions and a session are two pages: whether the session's is showing
+  const [opened, setOpened] = useState(!!(initial && initial.opened));
+  // an iPhone Duo that is open shows both at once
+  const both = Math.min(shape.w, shape.h) >= 600;
 
   const session = sessions && sessions.length ? sessions.find((it) => it.name === name) || sessions[0] : null;
   const calls = session ? session.calls : NONE;
@@ -289,6 +247,8 @@ export default function Review({ setNote, initial, onSetUp }) {
   const call = n == null ? null : shown.find((c) => c.n === n);
 
   const choose = useCallback((k) => setAt(k), []);
+  // a call touched in the list or on the court: stood on, and open from above
+  const look = useCallback((k) => { setAt(k); setViewing(true); }, []);
   const step = (by, say) => {
     const next = call ? shown.find((c) => c.n === stepFrom(shown, call.n, by)) : null;
     if (!next) return;
@@ -299,17 +259,126 @@ export default function Review({ setNote, initial, onSetUp }) {
   async function share() {
     try { await Sharing.shareAsync(session.file.uri); } catch (e) { setNote('It could not be shared.'); }
   }
+  const pick = (it) => { setName(it.name); setAt(null); setOpened(true); };
 
   const { pad, sideways } = shape;
+  const now = Date.now();
+  const words = session ? sessionWords(session, now) : null;
+  const frame = { paddingTop: pad.top, paddingBottom: pad.bottom, paddingLeft: pad.left, paddingRight: pad.right };
+  const shareButton = session ? (
+    <RoundButton label={`Share the calls of ${words.title}`} onPress={share}>
+      <ShareIcon />
+    </RoundButton>
+  ) : null;
+  const filter = <Segmented snug={both} label="Calls Shown" value={show} onChange={setShow} options={SHOWS} />;
+  // the call open from above, over everything here
+  const over = viewing && call ? (
+    <CallView calls={shown} n={call.n} total={calls.length} others={calls} plan={plan} lines={session.lines} onStep={choose} onClose={() => setViewing(false)} />
+  ) : null;
+  const map = (cardW, cardH, mapW) => (session ? (
+    <Card>
+      <CourtPlan width={cardW} height={cardH} lines={session.lines} plan={plan} shown={shown} call={call} onPick={look} />
+      <Stepper shown={shown} total={calls.length} call={call} width={mapW} onChoose={choose} onStep={step} />
+    </Card>
+  ) : null);
+  const sessionRows = (wide) => (sessions || []).map((it) => {
+    const w = sessionWords(it, now);
+    const side = wide && !larger;
+    return (
+      <Row
+        key={it.name}
+        title={w.day}
+        detail={side ? w.detail : `${w.detail} · ${w.counts}`}
+        right={side ? <Tx style={[T.foot, T.num]} numberOfLines={1}>{w.counts}</Tx> : null}
+        label={`${w.title}, ${w.lines}, ${w.counts.replace(' · ', ', ')}`}
+        selected={both ? it === session : undefined}
+        chevron={both ? null : <Disclosure />}
+        onPress={() => pick(it)}
+      />
+    );
+  });
+
+  if (!both) {
+    // the sessions, newest first; one touched opens its own page
+    if (!opened || !session) {
+      return (
+        <Page title="Sessions" onBack={onBack} lede="Every call of each session, newest first.">
+          {sessions && sessions.length ? (
+            <Card>
+              <Rows>{sessionRows(shape.innerW >= 340)}</Rows>
+            </Card>
+          ) : sessions ? (
+            <Card style={s.empty}>
+              <Tx style={T.head}>No Sessions Yet</Tx>
+              <Tx style={[T.sub, s.centre]}>When calling stops, its calls are kept and appear here.</Tx>
+            </Card>
+          ) : null}
+        </Page>
+      );
+    }
+
+    // a session's own page: its court with the stepper, and its calls; on its side, the calls beside the court
+    const inStrip = !sideways && !!shape.strip;
+    // on its side the calls keep the width their rows need, and the court has the rest
+    const columnW = sideways ? Math.round(Math.min(shape.innerW * 0.55, shape.innerW - GAP - LIST_LEAST)) : shape.innerW;
+    const cardW = Math.max(160, columnW);
+    const mapW = cardW - 2 * MAP_PAD;
+    const above = sideways ? 44 + 8 + 20 + 12 : 44 + 8 + 34 + 22 + 12 + 36 + 12;
+    const mapH = Math.round(Math.min(mapW * PLAN_SHAPE, Math.max(100, shape.innerH - above - STEPPER - (sideways ? 0 : 4 * ROW))));
+    const cardH = mapH + 2 * MAP_PAD;
+    // upright, the way back and Share share a bar over the large title; on its side the title is in the bar, and
+    // Share sits over the calls, beside the choice of which are shown
+    const bar = (
+      <View style={s.pageBar}>
+        <BackButton onPress={() => setOpened(false)} label="Sessions" />
+        {sideways ? <Tx style={[columnW >= 330 ? T.title : T.head, s.barTitle]} accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{words.title}</Tx> : <View style={s.fill} />}
+        {inStrip || sideways ? null : shareButton}
+      </View>
+    );
+    const list = <CallList key={`${session.name} ${show}`} shown={shown} call={call} columns={1} show={show} onOpen={look} reduce={reduce} />;
+    const page = sideways ? (
+      <View style={[s.page, s.across, frame]}>
+        <View style={[s.over, { width: columnW }]}>
+          {bar}
+          <Tx style={[T.foot, T.num]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{words.summary}</Tx>
+          {map(cardW, cardH, mapW)}
+        </View>
+        <View style={s.main}>
+          <View style={s.head}>
+            <View style={s.headText}>{filter}</View>
+            {shareButton}
+          </View>
+          {list}
+        </View>
+      </View>
+    ) : (
+      <View style={[s.page, s.upright, frame]}>
+        {bar}
+        <View style={s.heading}>
+          <Tx style={T.large} accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{words.title}</Tx>
+          <Tx style={[T.foot, T.num]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{words.summary}</Tx>
+        </View>
+        {filter}
+        {map(cardW, cardH, mapW)}
+        {list}
+      </View>
+    );
+    return (
+      <View style={s.fill}>
+        {page}
+        {inStrip ? <Strip at={shape.strip} others={[{ title: 'Share', label: `Share the calls of ${words.title}`, icon: ShareIcon, onPress: share }]} /> : null}
+        {over}
+      </View>
+    );
+  }
+
+  // an iPhone Duo that is open: everything at once
   // the card the court is drawn in, and the court's own box inside the card's margin
   const cardW = Math.max(160, sideways ? shape.innerW - SIDE - GAP : shape.innerW);
   const mapW = cardW - 2 * MAP_PAD;
   // the court keeps its shape, and gives way only where the screen is too low for it and the list under it
   const mapH = Math.round(Math.min(mapW * PLAN_SHAPE, Math.max(120, shape.innerH - (sideways ? 300 : 480))));
   const cardH = mapH + 2 * MAP_PAD;
-  const now = Date.now();
-  const words = session ? sessionWords(session, now) : null;
-  const frame = { paddingTop: pad.top, paddingBottom: pad.bottom, paddingLeft: pad.left, paddingRight: pad.right };
 
   const heading = (
     <View style={[s.heading, sideways ? s.headingSide : s.headingOver]}>
@@ -324,33 +393,18 @@ export default function Review({ setNote, initial, onSetUp }) {
       <Tx style={[T.caps, s.caps]} accessibilityRole="header">Sessions</Tx>
       <Card style={s.shrink}>
         <ScrollView showsVerticalScrollIndicator={false}>
-          <Rows>
-            {sessions.map((it) => {
-              const w = sessionWords(it, now);
-              return (
-                <Row
-                  key={it.name}
-                  title={w.day}
-                  detail={larger ? `${w.detail} · ${w.counts}` : w.detail}
-                  right={larger ? null : <Tx style={[T.foot, T.num]} numberOfLines={1}>{w.counts}</Tx>}
-                  label={`${w.title}, ${w.lines}, ${w.counts.replace(' · ', ', ')}`}
-                  selected={it === session}
-                  onPress={() => { setName(it.name); setAt(null); }}
-                />
-              );
-            })}
-          </Rows>
+          <Rows>{sessionRows(true)}</Rows>
         </ScrollView>
       </Card>
     </View>
   ) : null;
 
   // the way to the first screen as it is with iPhone Duo closed, and how the lines get called
-  const setUp = (
+  const setUp = onSetUp ? (
     <Card style={s.setUp}>
       <Row title="Set Up and Settings" onPress={onSetUp} chevron={<Disclosure />} />
     </Card>
-  );
+  ) : null;
   const foot = <Tx style={[T.foot, s.foot, !sideways && s.fill]}>To call the lines, close iPhone Duo and put it on the fence, on its side.</Tx>;
 
   const head = session ? (
@@ -359,29 +413,20 @@ export default function Review({ setNote, initial, onSetUp }) {
         <Tx style={T.title} accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{words.title}</Tx>
         <Tx style={[T.foot, T.num]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{words.summary}</Tx>
       </View>
-      <Segmented snug label="Calls Shown" value={show} onChange={setShow} options={SHOWS} />
-      <RoundButton label={`Share the calls of ${words.title}`} onPress={share}>
-        <ShareIcon />
-      </RoundButton>
+      {filter}
+      {shareButton}
     </View>
   ) : null;
 
-  const map = session ? (
-    <Card>
-      <Court width={cardW} height={cardH} lines={session.lines} plan={plan} shown={shown} call={call} />
-      <Stepper shown={shown} total={calls.length} call={call} width={mapW} onChoose={choose} onStep={step} />
-    </Card>
-  ) : null;
-
   const list = session ? (
-    <CallList key={`${session.name} ${show}`} shown={shown} call={call} columns={sideways && !larger ? 2 : 1} show={show} onChoose={choose} reduce={reduce} />
+    <CallList key={`${session.name} ${show}`} shown={shown} call={call} columns={sideways && !larger ? 2 : 1} show={show} onOpen={look} reduce={reduce} />
   ) : null;
 
   // nothing kept yet: the court, empty, and where sessions come from. Until the files have been looked at, nothing.
   const none = sessions && !session ? (
     <View style={s.none}>
       <Card>
-        <Court width={cardW} height={cardH} lines="singles" plan={plan} shown={NONE} call={null} />
+        <CourtPlan width={cardW} height={cardH} lines="singles" plan={plan} shown={NONE} call={null} />
       </Card>
       <View style={s.noneWords}>
         <Tx style={T.title} accessibilityRole="header">No Sessions Yet</Tx>
@@ -392,32 +437,38 @@ export default function Review({ setNote, initial, onSetUp }) {
 
   if (sideways) {
     return (
-      <View style={[s.page, s.across, frame]}>
-        <View style={s.side}>
-          {heading}
-          {chooser}
-          <View style={s.fill} />
-          {setUp}
-          {foot}
+      <View style={s.fill}>
+        <View style={[s.page, s.across, frame]}>
+          <View style={s.side}>
+            {heading}
+            {chooser}
+            <View style={s.fill} />
+            {setUp}
+            {foot}
+          </View>
+          {session ? <View style={s.main}>{head}{map(cardW, cardH, mapW)}{list}</View> : <View style={s.main}>{none}</View>}
         </View>
-        {session ? <View style={s.main}>{head}{map}{list}</View> : <View style={s.main}>{none}</View>}
+        {over}
       </View>
     );
   }
   return (
-    <View style={[s.page, s.upright, frame]}>
-      {heading}
-      {session ? <View style={s.over}>{head}{map}</View> : none}
-      {session ? (
-        <View style={s.under}>
-          <View style={s.side}>{chooser}</View>
-          {list}
+    <View style={s.fill}>
+      <View style={[s.page, s.upright, frame]}>
+        {heading}
+        {session ? <View style={s.over}>{head}{map(cardW, cardH, mapW)}</View> : none}
+        {session ? (
+          <View style={s.under}>
+            <View style={s.side}>{chooser}</View>
+            {list}
+          </View>
+        ) : null}
+        <View style={s.strip}>
+          {setUp}
+          {foot}
         </View>
-      ) : null}
-      <View style={s.strip}>
-        {setUp}
-        {foot}
       </View>
+      {over}
     </View>
   );
 }
@@ -443,7 +494,10 @@ const s = StyleSheet.create({
   strip: { flexDirection: 'row', alignItems: 'center', gap: GAP },
   head: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   headText: { flex: 1, minWidth: 0 },
-  phone: { position: 'absolute', width: 60, textAlign: 'center', color: C.faint },
+  // a session's own page, away from the open iPhone Duo
+  pageBar: { height: SIZE.control, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  barTitle: { flex: 1 },
+  empty: { alignItems: 'center', gap: 4, paddingVertical: 32, paddingHorizontal: 16 },
   bar: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: MAP_PAD, paddingBottom: MAP_PAD },
   step: { backgroundColor: C.raised },
   scrub: { flex: 1, height: SIZE.control, justifyContent: 'center' },

@@ -13,6 +13,8 @@
    went, which only fences the calls in. So the calls are given in their order, numbered, and no time is made up. */
 
 import { COURT, lineSegments } from './geometry.js';
+import { doubtAt } from './calls.js';
+import { pathOf } from './path.js';
 
 /* How far, in words, exactly as the Calling screen writes it (its `cm`): "4.2 cm", "31 cm", "1.2 m".
    test/review.test.mjs reads Calling's own and holds this one to it. */
@@ -33,31 +35,48 @@ function verdictOf(e) {
   return e.out ? 'out' : 'in';
 }
 
+/* One judged bounce, as a file keeps it (see Calling.js, where it is written), made ready for the screen: its number
+   in the session (n, from 1), its verdict and that verdict's name, how far from the line (margin in metres as kept,
+   negative when out; `by` in words), which line, which half, where it landed (x and y in metres; null if the file
+   doesn't say), and for looking at it from above:
+     path   the ball's way in over the court ([[s, x, y], ...], src/core/path.js), or null: older files don't have
+            it, and nor does a call whose flight couldn't be fitted
+     doubt  how far out a ball there had to be measured before it was called (metres), or null. Older files kept
+            none, so it is worked out again from the session's court where the file has one (calls.js doubtAt, the
+            same rule calling used). */
+export function readCall(e, n, calibration = null) {
+  const verdict = verdictOf(e);
+  const margin = Number.isFinite(e.margin) ? e.margin : null;
+  const placed = Number.isFinite(e.x) && Number.isFinite(e.y);
+  let doubt = Number.isFinite(e.doubt) && e.doubt > 0 ? e.doubt : null;
+  if (doubt == null && placed && calibration && Array.isArray(calibration.H)) {
+    try { const d = doubtAt(calibration, e.x, e.y); doubt = Number.isFinite(d) && d > 0 ? d : null; } catch (err) { doubt = null; }
+  }
+  return {
+    n,
+    verdict,
+    name: NAMES[verdict],
+    muted: e.called === 'out, muted',
+    margin,
+    by: margin == null ? null : distance(margin),
+    line: typeof e.line === 'string' && e.line ? e.line : null,
+    half: e.half === 'near' || e.half === 'far' ? e.half : placed ? (e.y > 0 ? 'far' : 'near') : null,
+    x: placed ? e.x : null,
+    y: placed ? e.y : null,
+    path: placed ? pathOf(e.path) : null,
+    doubt,
+  };
+}
+
 /* The calls of a session, in the order they were made: only the bounces the umpire judged (those kept with
-   `called`; a serve, or a second bounce, is kept with `notCalled` and is no call). Each has its number in the
-   session (n, from 1), its verdict and that verdict's name, how far from the line (margin in metres as kept,
-   negative when out; `by` in words), which line, which half, and where it landed (x and y in metres; null if the
-   file doesn't say). */
+   `called`; a serve, or a second bounce, is kept with `notCalled` and is no call), each as readCall gives it. */
 export function judgedCalls(file) {
   const events = file && Array.isArray(file.events) ? file.events : [];
+  const calibration = file && file.calibration && typeof file.calibration === 'object' ? file.calibration : null;
   const calls = [];
   for (const e of events) {
     if (!e || typeof e.called !== 'string') continue;
-    const verdict = verdictOf(e);
-    const margin = Number.isFinite(e.margin) ? e.margin : null;
-    const placed = Number.isFinite(e.x) && Number.isFinite(e.y);
-    calls.push({
-      n: calls.length + 1,
-      verdict,
-      name: NAMES[verdict],
-      muted: e.called === 'out, muted',
-      margin,
-      by: margin == null ? null : distance(margin),
-      line: typeof e.line === 'string' && e.line ? e.line : null,
-      half: e.half === 'near' || e.half === 'far' ? e.half : placed ? (e.y > 0 ? 'far' : 'near') : null,
-      x: placed ? e.x : null,
-      y: placed ? e.y : null,
-    });
+    calls.push(readCall(e, calls.length + 1, calibration));
   }
   return calls;
 }

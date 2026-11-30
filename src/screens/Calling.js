@@ -3,8 +3,12 @@
    court. If the phone is knocked, or turned, calls pause until you say the court still lines up.
 
    If in doubt, it's in: a ball measured out by less than the camera can tell at that spot is not called (it is
-   listed as too close to call). When calling stops, what it decided is kept beside the test clips. */
-import React, { useEffect, useRef, useState } from 'react';
+   listed as too close to call). When calling stops, what it decided is kept beside the test clips.
+
+   Any call listed (in the panel beside the picture) or shown (the last one, in the bar under it) can be touched to
+   look at it from above (CallView.js). That view is laid over this screen: calling carries on under it, and a new
+   call never takes the view away from the one being looked at. */
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, Pressable, StyleSheet, View } from 'react-native';
 import Svg, { Circle, Line } from 'react-native-svg';
 import { battery, keepSpeakerAwake, motion, say, setCalling, thermalState } from '../../modules/line-umpire-camera';
@@ -12,13 +16,16 @@ import { again } from '../awake';
 import { doubtAt, IPHONE_VOICE, lineCall } from '../core/calls';
 import { applyH, lineSegments } from '../core/geometry';
 import { searchArea } from '../core/guide';
+import { wayIn } from '../core/path';
+import { planFor, readCall } from '../core/review';
 import { Steady } from '../core/steady';
 import { LiveUmpire } from '../core/umpire';
 import { SPEAKER_AWAKE } from '../tuning';
 import { HALO, LINE, TopCorners } from '../ui/camera';
-import { EyeIcon, RecordDot, SpeakerIcon } from '../ui/icons';
+import { Disclosure, EyeIcon, RecordDot, SpeakerIcon } from '../ui/icons';
 import { Button, C, SIZE, T, Tx } from '../ui/kit';
 import { BAR_ROOMY, BAR_TEXT, boxStyle, StepPanel } from '../ui/layout';
+import CallView from './CallView';
 
 const cm = (m) => { const v = Math.abs(m) * 100; return v >= 100 ? `${(v / 100).toFixed(1)} m` : `${v < 10 ? v.toFixed(1) : Math.round(v)} cm`; };
 
@@ -42,6 +49,10 @@ function Tool({ title, label, on, disabled, onPress, bare, children }) {
 
 // What a call reads as: "Out", "In", or "Close" for a ball measured out by too little to call.
 const verdict = (c) => (c.close ? 'Close' : c.out ? 'Out' : 'In');
+// how many of this session's calls can be stepped through from above (each a few hundred bytes)
+const VIEW_KEEPS = 1000;
+// a call in the panel's list: a row this tall, touched anywhere within 44 points
+const ITEM = 32;
 
 /* demo: Try It Here. A made-up rally is being played through the umpire: nothing of the real phone is watched (it is
    in your hand, not on a fence), the screen stays bright, and nothing is kept afterwards. */
@@ -68,6 +79,25 @@ export default function Calling({ go, cal, setCal, status, settings, setDetectin
   const started = useRef(Date.now());
   const begun = useRef(false);
   const notes = useRef({ events: [], started: new Date().toISOString() });
+  /* Every call of the session as it can be looked at from above (review.js readCall), oldest first, each with its
+     number in the session (n, from 1) for good: a newer call never renumbers it. A new array with each call, so the
+     view sees it come. In the preview, the made-up calls the address asked for. */
+  const viewCalls = useRef(null);
+  if (!viewCalls.current) viewCalls.current = initial && initial.callEvents ? initial.callEvents.map((e, i) => readCall(e, i + 1)) : [];
+  const judged = useRef(viewCalls.current.length);
+  // how many of them were called out (said or muted): the count beside the number of calls
+  const outsSeen = useRef(viewCalls.current.filter((c) => c.verdict === 'out').length);
+  // the call being looked at from above, by its number; null when none is
+  const [looking, setLooking] = useState(() => {
+    const kept = viewCalls.current;
+    if (!(initial && initial.view) || !kept.length) return null;
+    // the preview's view=1 is the newest call; another number, that call
+    return ((initial.view > 1 && kept.find((c) => c.n === initial.view)) || kept[kept.length - 1]).n;
+  });
+  const lookingRef = useRef(false);
+  lookingRef.current = looking != null;
+  const viewPlan = useMemo(() => planFor(viewCalls.current), [viewCalls.current]);
+  const closeView = useCallback(() => setLooking(null), []);
   // the court and camera it last called with: stopped from the screen that asks you to turn the phone back, both
   // have already gone
   const about = useRef({});
@@ -119,7 +149,7 @@ export default function Calling({ go, cal, setCal, status, settings, setDetectin
     setRoi(Array.isArray(area) && area.length === 4 && area.every(Number.isFinite) ? area : null);
     setDetecting(!pausedRef.current && !demo);
     // dim only while it is really calling: paused, the picture has to be seen
-    if (!demo) setCalling(!pausedRef.current).catch(() => {}).then(again);
+    if (!demo) setCalling(!pausedRef.current && !lookingRef.current).catch(() => {}).then(again);
     if (!begun.current) {
       begun.current = true;
       say(demo ? 'A made-up rally. This is how the calls will sound.' : pausedRef.current ? 'Check the court still lines up.' : 'Line umpire on.').catch(() => {});
@@ -138,12 +168,36 @@ export default function Calling({ go, cal, setCal, status, settings, setDetectin
         const r3 = (v) => Math.round(v * 1000) / 1000;
         const note = { t: r3(ev.t), bounce: r3(ev.tb), x: r3(ev.x), y: r3(ev.y), half: ev.half };
         if (ev.type === 'call') {
-          const call = lineCall(ev, { doubt: doubtAt(cal, ev.x, ev.y) });
+          const doubt = doubtAt(cal, ev.x, ev.y);
+          const call = lineCall(ev, { doubt });
           const close = !!(call && !call.said);
           const said = !!(call && call.said) && !mutedRef.current;
           if (said) say(call.words, IPHONE_VOICE[call.level]).catch(() => {});
-          setCalls((list) => [{ ...ev, close, at: Date.now() }, ...list].slice(0, 30));
-          notes.current.events.push({ ...note, out: ev.out, margin: r3(ev.margin), line: ev.line, called: close ? 'too close' : ev.out ? (said ? 'out' : 'out, muted') : 'in' });
+          const n = ++judged.current;
+          setCalls((list) => [{ ...ev, close, at: Date.now(), n }, ...list].slice(0, 30));
+          /* A judged call, as the session's file keeps it (and the Apple Watch reads it):
+               t, bounce  when the call was made and when the ball bounced: seconds on the camera's own clock
+               x, y       where it bounced: metres from the middle of the net, x across (right as seen from the
+                          phone), y along (away from the phone), the ball's centre over the court
+               half       'near' (the phone's) or 'far'; line 'baseline' or 'sideline'
+               out, margin  whether out, and by how much in metres: the gap from the outside of the line to the
+                          ball's mark (negative when out)
+               called     'in', 'out', 'out, muted' or 'too close'
+               doubt      metres: how far out a ball at that spot had to be measured to be called (calls.js doubtAt);
+                          out by no more than this is 'too close'
+               path       the ball's way in over the court, or absent where it couldn't be told: [[s, x, y], ...],
+                          oldest first, s seconds before the bounce (negative; −0.15, −0.1 and −0.05 where seen that
+                          far back), x and y metres as above, the point on the court under the ball then. Fitted to the
+                          frames before the bounce as one flight under gravity (src/core/path.js says why frames can't
+                          simply be put on the court). Nothing after the bounce is kept; a later version may add
+                          points with s > 0, so a reader draws what is there, in order.
+             doubt and path are new with this version: older files lack them (review.js works the doubt out again
+             from the session's court where it can, and draws no way in). */
+          const path = wayIn(cal, ump.current.pts, ev);
+          const event = { ...note, out: ev.out, margin: r3(ev.margin), line: ev.line, called: close ? 'too close' : ev.out ? (said ? 'out' : 'out, muted') : 'in', doubt: r3(doubt), ...(path ? { path } : null) };
+          notes.current.events.push(event);
+          if (ev.out && !close) outsSeen.current++;
+          viewCalls.current = viewCalls.current.concat(readCall(event, n)).slice(-VIEW_KEEPS);
         } else {
           notes.current.events.push({ ...note, notCalled: ev.why });
         }
@@ -193,10 +247,11 @@ export default function Calling({ go, cal, setCal, status, settings, setDetectin
     };
   }, [cal, status && status.fps]);
 
-  // the screen's brightness follows: dim while calling, as it was while paused
+  // the screen's brightness follows: dim while calling, bright while paused, and bright while a call is looked at
+  // from above (it is still calling: only the screen is brighter, for as long as the call is open)
   useEffect(() => {
-    if (begun.current && !demo) setCalling(!paused).catch(() => {}).then(again);
-  }, [paused]);
+    if (begun.current && !demo) setCalling(!paused && looking == null).catch(() => {}).then(again);
+  }, [paused, looking == null]);
 
   // iPhone keeps an app's brightness after you leave it: put it back on the way out, and dim again on return
   useEffect(() => {
@@ -204,7 +259,7 @@ export default function Calling({ go, cal, setCal, status, settings, setDetectin
       // the sound that keeps the speaker awake stops when the app is left: start it again
       if (state === 'active' && SPEAKER_AWAKE) keepSpeakerAwake(true, SPEAKER_AWAKE).catch(() => {});
       if (!begun.current || demo) return;
-      setCalling(state === 'active' && !pausedRef.current).catch(() => {}).then(again);
+      setCalling(state === 'active' && !pausedRef.current && !lookingRef.current).catch(() => {}).then(again);
     });
     return () => sub.remove();
   }, []);
@@ -249,7 +304,9 @@ export default function Calling({ go, cal, setCal, status, settings, setDetectin
     );
   }
 
-  const outs = calls.filter((c) => c.out && !c.close).length;
+  // the session's own count (the list on screen keeps only the latest few)
+  const total = judged.current;
+  const outs = outsSeen.current;
   const remembered = !!(cal && cal.remembered);
   const last = calls[0];
   const showLast = last && Date.now() - last.at < 2500;
@@ -260,10 +317,13 @@ export default function Calling({ go, cal, setCal, status, settings, setDetectin
   // in the bar each control has its name under it only where the bar has the height
   const named = !bar || panel.h >= BAR_ROOMY;
   const big = Math.max(72, Math.min(stage.h * 0.46, stage.w * 0.3, 220));
-  const counts = `${calls.length} ${calls.length === 1 ? 'call' : 'calls'} · ${outs} out`;
+  const counts = `${total} ${total === 1 ? 'call' : 'calls'} · ${outs} out`;
   const info = demo ? 'A demonstration' : status ? `${Math.round(status.measuredFps || status.fps)} fps · ${(status.procMs || 0).toFixed(1)} ms a frame` : '';
-  // the earlier calls are listed where there is a panel to hold them: as many as its height takes
-  const shown = calls.slice(0, column ? Math.max(1, Math.min(6, Math.floor((panel.h - 204) / 24))) : 2);
+  // the earlier calls are listed where there is a panel to hold them: as many as its height takes, each a button
+  const shown = calls.slice(0, column ? Math.max(1, Math.min(6, Math.floor((panel.h - 196) / ITEM))) : 2);
+  // a call that can be looked at from above: one this session still keeps (calls listed before a preview's made-up
+  // ones were kept have none)
+  const canLook = (c) => !!c && c.n != null && viewCalls.current.length > 0 && c.n >= viewCalls.current[0].n;
   const words = (c) => `${verdict(c)} · ${cm(c.margin)} · ${c.line}`;
   const dot = (c) => ({ backgroundColor: c.close ? C.warn : c.out ? C.stop : C.go });
 
@@ -287,10 +347,19 @@ export default function Calling({ go, cal, setCal, status, settings, setDetectin
         <Tx style={[T.head, T.num]} numberOfLines={1} maxFontSizeMultiplier={BAR_TEXT} accessibilityLiveRegion="polite">{counts}</Tx>
         {info ? <Tx style={[T.foot, T.num, s.itemText]} numberOfLines={1} maxFontSizeMultiplier={BAR_TEXT}>{info}</Tx> : null}
       </View>
-      <View style={s.itemBar} accessible accessibilityLabel={last ? `The last call: ${words(last)}` : 'No calls yet'}>
+      <Pressable
+        style={({ pressed }) => [s.itemBar, pressed && s.pressed]}
+        accessibilityRole={canLook(last) ? 'button' : undefined}
+        accessibilityLabel={last ? `The last call: ${words(last)}` : 'No calls yet'}
+        accessibilityHint={canLook(last) ? 'Opens it from above.' : undefined}
+        disabled={!canLook(last)}
+        hitSlop={{ top: 12, bottom: 12 }}
+        onPress={() => setLooking(last.n)}
+      >
         {last ? <View style={[s.itemDot, dot(last)]} /> : null}
         <Tx style={[T.sub, T.num, s.itemText, last && last.out && !last.close && { color: C.ink }]} numberOfLines={1} maxFontSizeMultiplier={BAR_TEXT}>{last ? words(last) : 'No calls yet.'}</Tx>
-      </View>
+        {canLook(last) ? <Disclosure size={12} /> : null}
+      </Pressable>
     </View>
   ) : (
     <View style={s.tally}>
@@ -299,10 +368,19 @@ export default function Calling({ go, cal, setCal, status, settings, setDetectin
       <View style={s.list} accessibilityLabel="The latest calls">
         {shown.length === 0 ? <Tx style={T.foot}>No calls yet.</Tx> : null}
         {shown.map((c, i) => (
-          <View key={`${c.at}-${i}`} style={s.item}>
+          <Pressable
+            key={`${c.at}-${i}`}
+            style={({ pressed }) => [s.item, pressed && s.pressed]}
+            accessibilityRole={canLook(c) ? 'button' : undefined}
+            accessibilityLabel={words(c)}
+            accessibilityHint={canLook(c) ? 'Opens it from above.' : undefined}
+            disabled={!canLook(c)}
+            hitSlop={{ top: (44 - ITEM) / 2, bottom: (44 - ITEM) / 2 }}
+            onPress={() => setLooking(c.n)}
+          >
             <View style={[s.itemDot, dot(c)]} />
             <Tx style={[T.sub, T.num, s.itemText, c.out && !c.close && { color: C.ink }]} numberOfLines={1}>{words(c)}</Tx>
-          </View>
+          </Pressable>
         ))}
       </View>
     </View>
@@ -383,6 +461,9 @@ export default function Calling({ go, cal, setCal, status, settings, setDetectin
           </View>
         </View>
       )}
+      {looking != null ? (
+        <CallView calls={viewCalls.current} n={looking} total={total} plan={viewPlan} lines={settings.lines} onStep={setLooking} onClose={closeView} />
+      ) : null}
     </View>
   );
 }
@@ -395,9 +476,10 @@ const s = StyleSheet.create({
   tally: { flex: 1, gap: 4, overflow: 'hidden' },
   tallyBar: { flex: 1 },
   countsBar: { flexDirection: 'row', alignItems: 'flex-end', gap: 10 },
-  list: { gap: 4, marginTop: 6 },
-  item: { flexDirection: 'row', alignItems: 'center', gap: 8, height: 20 },
+  list: { marginTop: 2 },
+  item: { flexDirection: 'row', alignItems: 'center', gap: 8, height: ITEM },
   itemBar: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  pressed: { opacity: 0.6 },
   itemDot: { width: 8, height: 8, borderRadius: 4 },
   itemText: { flexShrink: 1 },
   controls: { gap: 14 },

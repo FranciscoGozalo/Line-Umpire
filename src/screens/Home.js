@@ -3,11 +3,12 @@
    way back to it.
 
    Its ways on are described once (Page's actions) and the page puts them where the screen's shape has room: Set Up
-   pinned at the foot, Back to Checks beside it, Test Clips and Try It Here as rows under Spoken Directions; or all
-   four in the strip down the side of an iPhone Duo that is closed and upright. */
+   pinned at the foot, Back to Checks beside it, Sessions, Test Clips and Try It Here as rows under Spoken Directions;
+   or all of them in the strip down the side of an iPhone Duo that is closed and upright. Sessions (looking back over
+   the calls, Review.js) is left out where this page was opened from there, on an iPhone Duo that is open. */
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
-import { ArrowIcon, ChecksIcon, ClipIcon, PlayIcon } from '../ui/icons';
+import { ArrowIcon, ChecksIcon, ClipIcon, PlayIcon, SessionsIcon } from '../ui/icons';
 import { Group, Segmented, SwitchRow, T, Tx } from '../ui/kit';
 import { ListedActions, Page } from '../ui/layout';
 
@@ -27,6 +28,7 @@ export default function Home({ go, settings, setSettings, cal, version, onBack }
       actions={{
         main: { title: 'Set Up', icon: ArrowIcon, onPress: () => go('speaker') },
         others: [
+          onBack ? null : { title: 'Sessions', icon: SessionsIcon, detail: 'Every call of each session, from above.', onPress: () => go('review'), listed: true },
           { title: 'Test Clips', icon: ClipIcon, onPress: () => go('clips'), listed: true },
           { title: 'Try It Here', icon: PlayIcon, detail: 'A made-up rally, to hear the calls and see the screen without a court.', onPress: () => go('demo'), listed: true },
           cal && cal.ok ? { title: 'Back to Checks', icon: ChecksIcon, onPress: () => go('checks') } : null,
