@@ -605,7 +605,14 @@ team's App Store Connect key in the session's environment (`EXPO_ASC_KEY_ID`, `E
   `6b0d87643facad3e7dd8f460`, from a clean copy of `release` at `bb35eff`; its root checked in light and dark, the Apple
   file and a link opened with `curl`), and Actions > iPhone simulator passed on `bb35eff` (run 46438705662, no
   JavaScript errors). He added: "The Tennis Broker was given as an inspiration/suggestion, I did not expect you to
-  copy verbatim"; a look of Line Umpire's own is being mocked on `own-look`.
+  copy verbatim"; three looks of Line Umpire's own were mocked on `own-look` (Hard Court, Instrument, Centre Court),
+  and he chose to keep this one: "Leave as is, focus on the functionalities". `own-look` stays unmerged.
+- **The eighth update to 0.3.0 (2), and the fourteenth to 0.2.0 (1), 30 November 2026** (`dda46cf3-fb6b-42ac-a320-52e8e313f8e7`
+  and `dc3a1f70-0bd2-466f-9343-cee095954eae`, from `release` at `8f0dabf`): the Neural Ball Finder switch
+  (`docs/ball-net.md`, "The switch"), off until turned on, shown only on 0.3.0. Francisco: "Publish". Actions > iPhone
+  simulator passed on `8f0dabf` (run 46482351195, the switch on the first screen on real iOS, no JavaScript errors),
+  and Actions > Ball net (run 46482356736): the models as shipped, and `BallNet.swift` as in 0.3.0, give the original
+  network's answers on Apple's Core ML with every choice of processor. The site needs nothing new for it.
 - **To make the next one** (each build is one of the team account's fifteen a month on Expo's free plan, shared
   with The Tennis Broker):
   1. Actions > iPhone simulator on `next-build` passes, and Actions > Ball finder.
