@@ -46,9 +46,10 @@ function StatusPill({ status }) {
 
 // The latest call, large: touched, it opens from above. Its word as large as the card's width takes on one line
 // (heavy capitals are about two thirds of their size wide), as CallView sizes its verdict.
-const bigSize = (word, width) => Math.max(26, Math.min(64, Math.floor(width / (word.length * 0.68))));
+const bigSize = (word, width, most) => Math.max(26, Math.min(most, Math.floor(width / (word.length * 0.68))));
 
-function Latest({ call, width, onOpen }) {
+// low: a screen on its side, where the score must still be in view under it
+function Latest({ call, width, low, onOpen }) {
   if (!call) {
     return (
       <Card style={s.latest}>
@@ -58,7 +59,7 @@ function Latest({ call, width, onOpen }) {
     );
   }
   const word = bigWord(call);
-  const size = bigSize(word, width - 36 - 28);
+  const size = bigSize(word, width - 36 - 28, low ? 44 : 64);
   return (
     <Pressable
       accessibilityRole="button"
@@ -208,7 +209,8 @@ export default function Viewer({ id, made = null, onBack, view = null }) {
   }, [status.title]);
 
   const { pad, w } = shape;
-  const wide = shape.sideways && w - pad.left - pad.right >= 700;
+  // on its side (an iPhone, an iPhone Duo open) the calls are a column of their own beside the rest
+  const wide = shape.sideways && w - pad.left - pad.right >= 600;
   const columnW = Math.min(wide ? Math.round((w - pad.left - pad.right - 24) * 0.56) : w - pad.left - pad.right, 560);
   const planW = columnW;
   const planH = Math.round(planW * PLAN_SHAPE);
@@ -255,7 +257,7 @@ export default function Viewer({ id, made = null, onBack, view = null }) {
   const first = (
     <>
       {head}
-      <Latest call={last} width={columnW} onOpen={setLooking} />
+      <Latest call={last} width={columnW} low={shape.h < 500} onOpen={setLooking} />
       {match ? <MatchCard match={match} can={f.fresh} busy={f.busy} note={f.note} onPoint={f.point} onUndo={f.undo} /> : null}
       {court}
     </>
