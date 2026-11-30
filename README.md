@@ -309,6 +309,15 @@ answers `{ id, key, link }` (a link opened that way is gone within 12 hours); `/
 answers JSON. The app's side reaches 0.2.0 and 0.3.0 by an update, as any change in `src` (its one new package,
 `qrcode-generator`, is plain JavaScript); until the site is deployed, Share says the link couldn't be opened.
 
+**Deployed on 30 November 2026** (deploy `6b0d68e95e19ffda8b153220`, from `release` at `0d9cd8d`): the project was
+made that morning in the FAOG team, its production public and its deploy previews behind the team's sign-in. It is
+deployed by uploading a clean copy of the repository (`git archive release`, so no `node_modules` or `dist` go up),
+which Netlify builds as above, with the command Netlify's own tools give for the project (`deploy-site`; its upload
+address carries a short-lived credential and is never kept). Checked after deploying: the root, the Apple file, a link
+opened with `curl`, and the app's own Calling (its browser build) sharing to the real site while a browser at an
+iPhone's size followed the link: a point given there reached the fence phone in 0.6 seconds, the two scores agreed,
+and Stop Sharing showed on the second phone.
+
 ### What the next native build would add
 
 Opening the link with the iPhone's Camera goes to Safari for now. A build with the Associated Domains entitlement
