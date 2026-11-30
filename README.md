@@ -660,6 +660,15 @@ team's App Store Connect key in the session's environment (`EXPO_ASC_KEY_ID`, `E
   of its measured cost, strength 0.25: "As it is". The site was deployed first (deploy `6b0de9a5127954ab16c3856b`, from a
   clean copy of `release` at `8b9cca4`), so the second phone's close-up words match, and Actions > iPhone simulator
   passed on `8b9cca4` (run 46509738717, no JavaScript errors).
+- **The tenth update to 0.3.0 (2), and the sixteenth to 0.2.0 (1), 30 November 2026** (`019b6d79-2275-4442-99de-10c31a4dbdaa`
+  and `dc9d2f2e-c75f-4839-b282-fe400e025798`, from `release` at `cd75f85`): Let (`docs/scoring.md`, "Lets"), and the
+  Spoken Directions in The Tennis Broker voice (`docs/calls.md`, "The directions"). Francisco, asked whether it can tell
+  faults on the first and second serve and lets: of a Let button, "Build now too"; of the directions: "have the
+  instructions set up in the tennis broker voice too. Credits have just reset"; of both, before publishing: "Yes". The
+  site was deployed first (deploy `6b0def34b88760a6e6913418`, from a clean copy of `release` at `cd75f85`; a `let` from
+  a second phone checked answered there, an unknown command refused), and Actions > iPhone simulator passed on
+  `cd75f85` (run 46516969707, the Watch app's Let row compiling with it, no JavaScript errors). The Watch's Let reaches
+  the wrist with the next build.
 - **To make the next one** (each build is one of the team account's fifteen a month on Expo's free plan, shared
   with The Tennis Broker):
   1. Actions > iPhone simulator on `next-build` passes, and Actions > Ball finder.
