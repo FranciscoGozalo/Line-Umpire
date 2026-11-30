@@ -189,3 +189,36 @@ test('a crossing found firmly in the middle of a service box, off every line, co
   const odd = contradictions(cal, pose, [at(-2, -3), at(1, -9)], K);
   assert.equal(odd.length, 2);
 });
+
+test('a court found by Aim is set exactly as a marked one is: for calling, for keeping and for the Apple Watch', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { calibrateFromCorners, cornerPoints, predictKeypoints, refineCalibration } = await import('../src/core/geometry.js');
+  const { callForWatch, watchState } = await import('../src/core/watch.js');
+  const cam = makeCamera({ hfov: 72, back: 5, height: 2.8, x: 0.4, yaw: 3, aim: 0.2, roll: 0.5 });
+  const res = await findCourt({ w: W, h: H, fov: 72, gravity: gravityFor(cam, 'front'), camera: 'front', ask: exactFinder(cam) });
+  assert.ok(res.ok, res.why);
+  const found = res.cal;
+  // the same court marked by hand, at its true corners, and refined on its true crossings
+  const K = lensOf(W, H, 72);
+  const c = cornerPoints('singles');
+  const corners = ['farLeft', 'farRight', 'nearRight', 'nearLeft'].map((n) => renderProject(cam, [c[n][0], c[n][1], 0]));
+  let marked = calibrateFromCorners(corners, { ...K }, 'singles');
+  marked = refineCalibration(marked, predictKeypoints(marked).map((p) => { const t = renderProject(cam, [p.X, p.Y, 0]); return { X: p.X, Y: p.Y, u: t.u, v: t.v, ok: true }; }));
+  assert.ok(marked.ok && marked.refined);
+  // everything a marked court carries, a found one carries too, and as it is kept (store.js saveCourt) it is still set
+  for (const key of Object.keys(marked)) assert.ok(key in found, `a found court has no ${key}`);
+  const { foundPoints, ...kept } = found;
+  assert.ok(Array.isArray(foundPoints));
+  assert.equal(JSON.parse(JSON.stringify(kept)).ok, true);
+  // the Watch: the app says a court is set from cal.ok alone (App.js), and a call's doubt comes from the court
+  const app = readFileSync(new URL('../src/App.js', import.meta.url), 'utf8');
+  assert.ok(app.includes('ready: !!(realCal && realCal.ok)'));
+  assert.equal(watchState({ app: { ready: !!(found && found.ok), hint: '' } }).ready, true);
+  const call = { x: 1, y: 11.95, out: true, margin: -0.03, line: 'baseline', said: true, n: 1 };
+  const a = callForWatch(call, found);
+  const b = callForWatch(call, marked);
+  assert.ok(a && b && a.doubt > 0 && Math.abs(a.doubt - b.doubt) < 0.005, `${a && a.doubt} and ${b && b.doubt}`);
+  // Aim keeps it through the same setCal as Mark (App.js keepCal: remembered, and sent to the Watch), then calls
+  const aim = readFileSync(new URL('../src/screens/Aim.js', import.meta.url), 'utf8');
+  assert.ok(aim.includes('keep(r.found);') && aim.includes('setCal(found);'));
+});

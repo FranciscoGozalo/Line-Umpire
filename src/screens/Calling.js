@@ -588,12 +588,12 @@ export default function Calling({ go, cam, cal, setCal, status, settings, setDet
           title={remembered ? 'Check the court' : 'The phone moved'}
           tone="warn"
           text={!ready
-            ? 'Calls are paused. Turn the phone back on its side, as it was when you marked the court.'
+            ? 'Calls are paused. Turn the phone back on its side, as it was when the court was set up.'
             : remembered
-              ? 'This is the court marked earlier. If the yellow lines sit on the court’s lines, carry on. If not, mark it again.'
+              ? 'This is the court set up earlier. If the yellow lines sit on the court’s lines, carry on. If not, mark it again.'
               : 'Calls are paused. If the yellow lines still sit on the court’s lines, carry on. If not, mark the court again.'}
           brief={!ready
-            ? 'Turn the phone back as it was when marked.'
+            ? 'Turn the phone back as it was when set up.'
             : remembered
               ? 'Do the yellow lines sit on the court’s lines?'
               : 'Do the yellow lines still sit on the court’s lines?'}

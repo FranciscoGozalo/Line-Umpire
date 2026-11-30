@@ -10,7 +10,7 @@ const WHY = {
   aim: 'Aiming needs the phone sideways on the fence, so the whole court fits in the picture.',
   mark: 'The court is marked with the phone sideways, as it sits on the fence.',
   checks: 'The court was marked with the phone sideways. Turn it back to carry on.',
-  calling: 'Calls are paused. Turn the phone back on its side, as it was when you marked the court.',
+  calling: 'Calls are paused. Turn the phone back on its side, as it was when the court was set up.',
 };
 
 // The same for an iPhone Duo that is open: calling is set up and run with it closed.

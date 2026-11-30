@@ -201,8 +201,8 @@ test('the chair announces a game in one voice: recorded when every sentence is',
   assert.equal(voice.plan(said).parts[0].words, 'Game, Sam. First game. Change ends.');
 });
 
-test('Calling and the Speaker step say everything through the voice, never the iPhone voice directly', () => {
-  for (const file of ['src/screens/Calling.js', 'src/screens/Speaker.js']) {
+test('Calling, Aim and the Speaker step say everything through the voice, never the iPhone voice directly', () => {
+  for (const file of ['src/screens/Calling.js', 'src/screens/Aim.js', 'src/screens/Speaker.js']) {
     const text = readFileSync(new URL(file, root), 'utf8');
     assert.ok(!/\bsay\(/.test(text), `${file} calls say() itself`);
     assert.ok(/from '\.\.\/voice'/.test(text), `${file} uses src/voice.js`);
@@ -210,4 +210,7 @@ test('Calling and the Speaker step say everything through the voice, never the i
   const calling = readFileSync(new URL('src/screens/Calling.js', root), 'utf8');
   for (const id of ['moved', 'resumed', 'hot', 'battery', 'off', 'ready']) assert.ok(calling.includes(`sayChair('${id}'`), id);
   assert.ok(calling.includes('sayLine(call.level)'));
+  // Aim: the court found and not found are the chair's recorded lines, said at once
+  const aim = readFileSync(new URL('src/screens/Aim.js', root), 'utf8');
+  assert.ok(/sayChair\(chair, \{ interrupt: true \}\)/.test(aim) && aim.includes("'found'") && aim.includes("'notFound'"));
 });

@@ -3,19 +3,31 @@
    looks for the court (src/core/findCourt.js), and again every couple of seconds while it stays still. Found: the court
    in green with a tick, and calling starts by itself after three more seconds of stillness (Adjust and Start Now
    beside it). Moved: the count stops and aiming goes on. Not found after about ten seconds of trying: it says so, and
-   points to Mark It Myself, which is always there and goes to Mark the court as before. */
+   points to Mark It Myself, which is always there and goes to Mark the court as before.
+
+   The looking keeps out of the camera's way: one still at a time, and no new still for anything else while it is
+   being looked at (the line finder reads the latest still, so another taken meanwhile would change the picture under
+   it: holdStills, App.js); only while the phone is still, on its side and on Aim; never while a test clip records (the
+   line finder works on the camera's own queue, and the clip would lose frames); and it stops when Aim is left.
+
+   Spoken Directions: the court found and not found in The Tennis Broker voice (the chair's lines found and notFound,
+   recorded), the level and the sentence in the iPhone voice, all through src/voice.js, which says a line in the iPhone
+   voice wherever its recording can't play. */
 import React, { useEffect, useRef, useState } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
-import Svg, { Circle, Line, Path } from 'react-native-svg';
+import Svg, { Line, Path } from 'react-native-svg';
 import { File } from 'expo-file-system';
-import { motion, say } from '../../modules/line-umpire-camera';
+import { motion } from '../../modules/line-umpire-camera';
+import { CHAIR_LINES } from '../core/calls';
 import { COURT, applyH, lineSegments } from '../core/geometry';
 import { levelFrom, levelAdvice } from '../core/guide';
 import { findCourt } from '../core/findCourt';
 import { StillWatch } from '../core/steady';
 import { ClipButton, GUIDE, guideText, HALO, LINE, StepCaption, TopCorners } from '../ui/camera';
+import { TickIcon } from '../ui/icons';
 import { Button, C, Tx } from '../ui/kit';
 import { BackButton, boxStyle, StepPanel } from '../ui/layout';
+import { hush, sayChair, sayWords } from '../voice';
 
 // how it goes: still this long before looking, this long between looks, this long trying before saying it can't find
 // the court, and this long still with the court found before calling starts (seconds)
@@ -23,10 +35,11 @@ export const AUTO = { settle: 1, between: 1.5, notFound: 10, count: 3 };
 // the level is shown, and spoken, only past this many degrees off (the search allows for the rest)
 const OFF_LEVEL = 2;
 
+// what is said: the court found and not found are the chair's recorded lines (calls.js CHAIR_LINES)
 const SAY = {
   aim: 'Put the far baseline inside the marks. The phone finds the court by itself.',
-  found: 'Court found. Calling starts in three seconds.',
-  lost: 'I can’t find the court. Hold the phone still, or mark it yourself.',
+  found: CHAIR_LINES.found,
+  lost: CHAIR_LINES.notFound,
 };
 
 // a still once it has been looked at: the file goes (the picture on screen is the live one)
@@ -43,9 +56,10 @@ export function cornersToMark(cal, w, h) {
   return [m.farLeft, m.farRight, m.nearRight, m.nearLeft].map(inside);
 }
 
-export default function Aim({ go, settings, map, frame, status, record, recording, cam, setCal, setMarkFrom, initial }) {
+export default function Aim({ go, settings, map, frame, status, record, recording, cam, setCal, setMarkFrom, holdStills, turn, initial }) {
   const camera = settings.camera === 'front' ? 'front' : 'back';
-  // in the browser preview a state can be asked for (?find=searching|found|lost), and nothing is looked for by itself
+  // in the browser preview a state can be asked for (?find=aiming|searching|found|lost), and nothing is looked for by
+  // itself
   const shown = initial && initial.find;
   const auto = !initial || shown === 'live';
   const [level, setLevel] = useState(null);
@@ -55,7 +69,7 @@ export default function Aim({ go, settings, map, frame, status, record, recordin
   const spoken = useRef({ text: '', at: 0 });
   // what the looking needs between ticks, without starting it again
   const latest = useRef({});
-  latest.current = { status, cam, camera, setCal, go };
+  latest.current = { status, cam, camera, setCal, go, holdStills, turn: !!turn, recording: !!recording };
   const run = useRef({ busy: false, cancel: false, next: 0, lastEnd: 0, tried: 0, lastT: null, foundAt: 0, found: null, phase: 'aiming' });
   run.current.phase = phase;
 
@@ -63,12 +77,16 @@ export default function Aim({ go, settings, map, frame, status, record, recordin
     let live = true;
     const watch = new StillWatch();
     const r = run.current;
+    const hold = (on) => { const h = latest.current.holdStills; if (h) h(on); };
     const attempt = async () => {
       const { status: st, cam: c, camera: which } = latest.current;
       if (!st || !st.fov || !c.current) return;
       r.busy = true;
       r.cancel = false;
+      let kept = false;
       if (r.phase === 'aiming') setPhase('searching');
+      // no other still until this one has been looked at
+      hold(true);
       try {
         const still = await c.current.takeStill();
         forget(still && still.uri);
@@ -82,6 +100,7 @@ export default function Aim({ go, settings, map, frame, status, record, recordin
         });
         if (!live || r.cancel) return;
         if (res.ok) {
+          kept = true;
           r.foundAt = Date.now() / 1000;
           r.found = res.cal;
           setFound(res.cal);
@@ -89,14 +108,15 @@ export default function Aim({ go, settings, map, frame, status, record, recordin
           setPhase('found');
         } else {
           r.next = res.next || 0;
-          if (r.phase === 'searching') setPhase('aiming');
         }
       } catch (e) {
         // the camera wasn't ready, or a newer still was asked for: the next look will do
-        if (live && r.phase === 'searching') setPhase('aiming');
       } finally {
         r.busy = false;
         r.lastEnd = Date.now() / 1000;
+        hold(false);
+        // a look that found nothing, or was stopped, goes back to aiming (not found stays not found)
+        if (live && !kept) setPhase((p) => (p === 'searching' ? 'aiming' : p));
       }
     };
     const tick = () => {
@@ -104,12 +124,13 @@ export default function Aim({ go, settings, map, frame, status, record, recordin
       try { g = motion(); } catch (e) { g = null; }
       setLevel(g ? levelFrom(g, camera) : null);
       if (!auto) return;
+      const { turn: turned, recording: rec } = latest.current;
       const t = Date.now() / 1000;
       const held = watch.read(t, g);
       const dt = r.lastT == null ? 0 : Math.min(0.5, t - r.lastT);
       r.lastT = t;
-      if (held === 0) {
-        // moved: whatever was under way stops, and aiming goes on
+      if (held === 0 || turned) {
+        // moved, or turned upright (or the Duo opened): whatever was under way stops, and aiming goes on
         if (r.busy) r.cancel = true;
         r.tried = 0;
         if (r.phase !== 'aiming') { r.found = null; setPhase('aiming'); setFound(null); }
@@ -126,6 +147,11 @@ export default function Aim({ go, settings, map, frame, status, record, recordin
         return;
       }
       if (r.phase === 'done') return;
+      // while a test clip records, the camera's queue is the clip's: nothing is looked for, and nothing counts
+      if (rec) {
+        if (r.busy) r.cancel = true;
+        return;
+      }
       if (held >= AUTO.settle) r.tried += dt;
       if (r.tried >= AUTO.notFound && r.phase !== 'lost') setPhase('lost');
       if (!r.busy && held >= AUTO.settle && t - r.lastEnd >= AUTO.between) attempt();
@@ -136,6 +162,7 @@ export default function Aim({ go, settings, map, frame, status, record, recordin
       live = false;
       r.cancel = true;
       clearInterval(id);
+      hold(false);
     };
   }, [camera, auto]);
 
@@ -143,15 +170,23 @@ export default function Aim({ go, settings, map, frame, status, record, recordin
   const offLevel = !!(level && (!level.sideways || Math.abs(level.roll) > OFF_LEVEL));
   // what is said: the level while it's off, else where the search is
   const words = phase === 'found' ? SAY.found : phase === 'lost' ? SAY.lost : offLevel ? advice.text : level ? SAY.aim : '';
+  // the court found, and not found, are the chair's recorded lines; they are said at once
+  const chair = phase === 'found' ? 'found' : phase === 'lost' ? 'notFound' : null;
   useEffect(() => {
     if (!settings.voice || !words) return;
     const now = Date.now();
-    const urgent = words === SAY.found || words === SAY.lost;
-    if (words !== spoken.current.text && (urgent || now - spoken.current.at > 2500)) {
+    if (words !== spoken.current.text && (chair || now - spoken.current.at > 2500)) {
       spoken.current = { text: words, at: now };
-      say(words).catch(() => {});
+      if (chair) sayChair(chair, { interrupt: true });
+      else {
+        // only the newest direction waits its turn behind what is being said
+        hush();
+        sayWords(words);
+      }
     }
-  }, [words, settings.voice]);
+  }, [words, chair, settings.voice]);
+  // nothing of Aim's is left waiting to be said once it is left
+  useEffect(() => () => hush(), []);
 
   const { stage, over } = frame;
   // Test Clip has its name where the picture has the width for it between the safe areas
@@ -232,12 +267,6 @@ export default function Aim({ go, settings, map, frame, status, record, recordin
               );
             })
             : null}
-          {tick ? (
-            <>
-              <Circle cx={tick.x} cy={tick.y} r={17} fill={C.go} stroke={HALO} strokeWidth={1} />
-              <Path d={`M${tick.x - 7} ${tick.y + 0.5}l4.6 4.6l9.4 -9.6`} stroke={C.goInk} strokeWidth={2.6} fill="none" strokeLinecap="round" strokeLinejoin="round" />
-            </>
-          ) : null}
           {showLevel ? (
             <>
               <Line x1={cx - half - 30} y1={cy} x2={cx - half - 8} y2={cy} stroke={HALO} strokeWidth={LINE + 2} strokeLinecap="round" />
@@ -252,6 +281,11 @@ export default function Aim({ go, settings, map, frame, status, record, recordin
         {band && !court ? (
           <View style={[s.bandLabel, { left: band.x + 10, top: Math.max(band.y + 8, over.top) }]} pointerEvents="none">
             <Tx style={[guideText, s.bandText]} numberOfLines={1}>Far baseline</Tx>
+          </View>
+        ) : null}
+        {tick ? (
+          <View style={[s.tick, { left: tick.x - TICK / 2, top: tick.y - TICK / 2 }]} pointerEvents="none">
+            <TickIcon size={20} color={C.goInk} />
           </View>
         ) : null}
         {showLevel ? (
@@ -282,7 +316,11 @@ export default function Aim({ go, settings, map, frame, status, record, recordin
   );
 }
 
+// the tick on the court found: a green disc, Apple's checkmark in it where the build has the symbols (icons.js)
+const TICK = 34;
+
 const s = StyleSheet.create({
+  tick: { position: 'absolute', width: TICK, height: TICK, borderRadius: TICK / 2, backgroundColor: C.go, borderWidth: 1, borderColor: HALO, alignItems: 'center', justifyContent: 'center' },
   bandLabel: { position: 'absolute', height: 16, justifyContent: 'center' },
   bandText: { fontSize: 11, letterSpacing: 0.9, textTransform: 'uppercase' },
   degrees: { position: 'absolute', width: 64, height: 18, justifyContent: 'center' },

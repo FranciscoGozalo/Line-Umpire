@@ -66,7 +66,7 @@ Fixed lines (`CHAIR_LINES`), one recording each where recorded (the words are th
 | After a second | Double fault. |
 | Heat, battery | The phone is getting hot. Shade it if you can. · Battery low. |
 | The Speaker step's test call | You will hear the calls from here. |
-| The court found by itself (for the Aim step to come) | Court found. Calling starts in three seconds. · I can't find the court. Hold the phone still, or mark it yourself. |
+| The court found by itself, or not (Aim, with Spoken Directions on) | Court found. Calling starts in three seconds. · I can't find the court. Hold the phone still, or mark it yourself. |
 
 The score (`announce` in `src/core/score.js`), for when the score is kept (`docs/scoring.md`):
 

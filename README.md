@@ -12,8 +12,13 @@ App Store: it goes to your iPhone through TestFlight.
   second and a half while it stays still. Found: the court in green with a tick, Adjust (Mark, from the court found)
   and Start Now, and calling starts by itself after three more seconds of stillness; moving the phone stops the count.
   Not found after ten seconds of trying, it says so and Mark It Myself becomes the main button; it keeps trying. With
-  Spoken Directions on it says the level, "Court found. Calling starts in three seconds." and "I can't find the court.
-  Hold the phone still, or mark it yourself." Marking by hand, then Checks, is as it was.
+  Spoken Directions on it says the level in the iPhone voice, and "Court found. Calling starts in three seconds." and
+  "I can't find the court. Hold the phone still, or mark it yourself." in The Tennis Broker voice (the chair's
+  recordings `chair_found` and `chair_notfound`, through `src/voice.js`; the iPhone voice wherever they can't play).
+  Marking by hand, then Checks, is as it was. A court found counts as set exactly as a marked one: it is kept for the
+  next opening, and the Apple Watch's Start Calling goes. The looking keeps out of the camera's way: one still at a
+  time and no other still taken while it is looked at (the line finder reads the latest), only while the phone is
+  still, on its side and on Aim, never while a test clip records, and it stops when Aim is left.
   - *How it finds the court.* Only JavaScript could change (build 0.2.0's line finder is fixed), so it works with what
     the phone has: the still, the lens's field of view, gravity (how far the camera looks down and is off level), and
     the line finder, which refines a crossing it is told about to within ten pixels or so. It looks for the crossings

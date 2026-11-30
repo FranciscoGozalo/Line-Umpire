@@ -137,7 +137,7 @@ function useFollowsPhone(ready, cameraOn) {
    screenshot showed none), so while a step needs the picture, a still is taken every second and a half and shown
    exactly where the live picture goes. Where the live picture works it covers this; where it doesn't, this is what
    you aim by. A build that reports its live picture is on screen (status.previewing) doesn't need it. */
-function StillUnder({ cam, box, mirrored, on }) {
+function StillUnder({ cam, box, mirrored, on, held }) {
   const [uri, setUri] = useState(null);
   const last = useRef(null);
   useEffect(() => {
@@ -145,6 +145,8 @@ function StillUnder({ cam, box, mirrored, on }) {
     let live = true;
     const forget = (u) => { if (u && Platform.OS !== 'web') { try { new File(u).delete(); } catch (e) { /* already gone */ } } };
     const take = async () => {
+      // while Aim looks for the court in its own still, no other is taken (the line finder reads the latest one)
+      if (held && held.current) return;
       try {
         const st = await cam.current.takeStill();
         if (!live) { forget(st.uri); return; }
@@ -264,6 +266,9 @@ function Shell() {
   const [setUp, setSetUp] = useState(!!(preview && preview.setUp));
   // the corners Mark starts from when a court the phone found is adjusted by hand (Aim's Adjust)
   const [markFrom, setMarkFrom] = useState(null);
+  // while Aim looks for the court in a still, no other still is taken (StillUnder), so the picture it looks at stays
+  const stillsHeld = useRef(false);
+  const holdStills = useCallback((on) => { stillsHeld.current = !!on; }, []);
   const camRef = useRef(null);
   const framesListener = useRef(null);
   // the real camera and court, whatever Try It Here is showing: a clip's note is about these
@@ -474,7 +479,7 @@ function Shell() {
     go, screen, settings, setSettings: changeSettings, cam: camRef, status, cal: calFits && !(cameraOn && open) ? cal : null, setCal: keepCal, map, frame,
     setDetecting, setRoi, framesListener, record, recording, setNote, initial: preview, setWantPicture, saveNotes, version: VERSION,
     match, setMatch: keepMatch, finishMatch, results,
-    markFrom, setMarkFrom,
+    markFrom, setMarkFrom, holdStills, turn,
   };
   // what only a later build's camera takes: asked for only where the build says it can (src/tuning.js)
   const tuned = {
@@ -501,7 +506,7 @@ function Shell() {
   return (
     <View style={[s.root, onCamera && s.stage]}>
       <StatusBar style="light" hidden={cameraOn || demo} />
-      {cameraOn ? <StillUnder cam={camRef} box={frame.stage} mirrored={mirrored} on={stillUnder && !recording} /> : null}
+      {cameraOn ? <StillUnder cam={camRef} box={frame.stage} mirrored={mirrored} on={stillUnder && !recording} held={stillsHeld} /> : null}
       {demo ? <DrawnCourt box={frame.stage} /> : null}
       {cameraOn ? (
         <CameraView

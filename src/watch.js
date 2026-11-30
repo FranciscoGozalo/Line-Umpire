@@ -145,7 +145,7 @@ export function useWatchCalling({ calls, total, outs, paused, muted, demo, cal, 
   // the Watch is sent the latest CALLS_KEPT, oldest first, numbered from the end: call n is the one before the next
   const list = useMemo(() => all.slice(-CALLS_KEPT).map((c) => callForWatch(c, cal)).filter(Boolean), [calls]); // eslint-disable-line react-hooks/exhaustive-deps
   const hint = !ready
-    ? 'Turn your iPhone on its side, as it was when the court was marked.'
+    ? 'Turn your iPhone on its side, as it was when the court was set up.'
     : paused
       ? remembered ? 'Check the court’s lines on your iPhone.' : 'The iPhone moved. Check the court’s lines on it.'
       : '';

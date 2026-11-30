@@ -121,6 +121,12 @@ export function ChecksIcon({ size = 24, color = '#fff' }) {
   return <SF name="checklist" size={size} color={color} fill={0.78} drawn={drawn} />;
 }
 
+// A tick: the court the phone found by itself (Aim), in its green disc.
+export function TickIcon({ size = 20, color = '#fff' }) {
+  const drawn = <Icon size={size}><Path d="M5 12.5l4.6 4.6L19 7.5" {...line(color, 2.8)} /></Icon>;
+  return <SF name="checkmark" size={size} color={color} fill={0.72} weight="bold" drawn={drawn} />;
+}
+
 // A cross: the way out of a view laid over another (the call's own view).
 export function CloseIcon({ size = 18, color = '#fff' }) {
   const drawn = <Icon size={size}><Path d="M6 6l12 12M18 6L6 18" {...line(color, 2.4)} /></Icon>;
