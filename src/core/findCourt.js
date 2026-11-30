@@ -48,6 +48,7 @@ export const SEARCH = {
   tiltLimit: 2.5, // degrees: the court kept may not have the phone tilted or off level further from gravity than this
   lensLimit: 0.015, // nor the lens wider or narrower than this share
   tape: 12, // pixels: a far crossing this close to the net's white band in the picture is not used
+  throughMesh: true, // a far crossing seen through the net's mesh is asked about (beside its band, it never is)
   spacing: [16, 18], // the spots looked at in step 1, pixels apart across and down
   quality: 5, // the line finder's own measure below which an answer is no answer (as Mark)
   pick: 3, // pixels: how close to where the guess puts it a crossing is looked for
@@ -169,7 +170,7 @@ export function byTheNet(cam, k, px) {
   const x = C[0] + t * (X - C[0]);
   const z = C[2] * (1 - t);
   const top = COURT.netC + sag(x);
-  if (z < top + 0.02) return true;
+  if (z < top + 0.02 && !SEARCH.throughMesh) return true;
   const g = project(cam, X, Y, 0);
   const n = project(cam, x, 0, top);
   return !g || !n || Math.hypot(n.u - g.u, n.v - g.v) < px;
