@@ -25,7 +25,7 @@ import { saveCourt, savedCourt, savedSettings, saveSettings } from './store';
 import { clipsDirectory } from './clips';
 import { stayAwake } from './awake';
 import { useWatchPhone } from './watch';
-import { CLIP_MEGABITS, FINDER } from './tuning';
+import { BALL_NET, CLIP_MEGABITS, FINDER } from './tuning';
 import { DEMO_FPS, DEMO_STATUS, DemoPlay, demoCourt } from './demo/play';
 import DrawnCourt from './demo/DrawnCourt';
 import Home from './screens/Home';
@@ -42,6 +42,9 @@ const CAMERA_SCREENS = ['aim', 'mark', 'checks', 'calling'];
 // where the way back leads from each camera step, for the screen that asks you to turn the phone
 const BACK_FROM = { aim: 'speaker', mark: 'aim', checks: 'mark', calling: 'home' };
 export const VERSION = '0.3.0';
+// the ball network's switch as the camera takes it (src/tuning.js): made once, so the camera isn't told it again at
+// every redraw
+const BALL_NET_PROP = BALL_NET && BALL_NET.on !== false ? { ...BALL_NET, on: true } : null;
 
 // The way the app itself last turned the screen: 'side' or 'up' (null until it has).
 let turnedByApp = null;
@@ -241,6 +244,8 @@ function Shell() {
   const [wantPicture, setWantPicture] = useState(false);
   const [camTint, setCamTint] = useState(null);
   const collecting = useRef(null);
+  // while a clip records with the ball network on: what the network said, beside what the finder saw
+  const collectingNet = useRef(null);
   const [detecting, setDetecting] = useState(false);
   const [roi, setRoi] = useState(null);
   const [recording, setRecording] = useState((preview && preview.recording) || null);
@@ -311,6 +316,7 @@ function Shell() {
     const seconds = clipSeconds;
     setRecording({ until: Date.now() + seconds * 1000 });
     collecting.current = [];
+    collectingNet.current = [];
     let giveUp = null;
     // what the app knew as the clip began: by its end the camera may already be off (the step was left mid-clip)
     const began = realRef.current;
@@ -323,6 +329,7 @@ function Shell() {
       const st = realRef.current.status || began.status || {};
       const c = realRef.current.cal || began.cal;
       const frames = collecting.current || [];
+      const nets = collectingNet.current || [];
       const info = {
         app: `Line Umpire ${VERSION}`,
         recordedAt: new Date().toISOString(),
@@ -332,6 +339,9 @@ function Shell() {
         calibration: c ? { H: c.H, K: c.K, height: c.height, offMiddle: c.x, fenceBehindBaseline: c.back, refined: c.refined, crossingsFound: c.found, marks: c.marks, which: c.which } : null,
         // each frame the ball finder looked at: [time, how many spots, then x, y and size of each], in picture pixels
         ballFinder: frames.length ? frames : null,
+        // with the ball network on, each frame it judged: { t, looked: [[x0, y0, side]], spots: [[x, y, confidence]],
+        // ball (where it followed the ball to), asked (judged because the umpire asked) }, in picture pixels
+        ...(nets.length ? { ballNet: nets } : null),
       };
       try {
         const video = new File(res.uri);
@@ -349,6 +359,7 @@ function Shell() {
     } finally {
       if (giveUp) clearTimeout(giveUp);
       collecting.current = null;
+      collectingNet.current = null;
       setRecording(null);
     }
   }, [recording, clipSeconds]);
@@ -423,6 +434,8 @@ function Shell() {
   const tuned = {
     ...(FINDER && can('finder') ? { finder: FINDER } : null),
     ...(can('clipMegabits') ? { clipMegabits: CLIP_MEGABITS[clipSeconds] } : null),
+    // the ball network: only when switched on, and only to a build that has it (0.2.0 never hears of it)
+    ...(BALL_NET_PROP && can('ballNet') ? { ballNet: BALL_NET_PROP } : null),
   };
   // a still under the live picture where a step needs the picture and it can't be told that the live one is showing
   const stillUnder = cameraOn && !turn && !!status && !(status.previewing === true) && (screen === 'aim' || wantPicture);
@@ -463,6 +476,7 @@ function Shell() {
             if (collecting.current && ev.frames) {
               for (const row of ev.frames) collecting.current.push(row.map((v, i) => (i === 0 ? Math.round(v * 10000) / 10000 : Math.round(v * 10) / 10)));
             }
+            if (collectingNet.current && Array.isArray(ev.net)) for (const r of ev.net) collectingNet.current.push(netForNote(r));
             if (framesListener.current) framesListener.current(ev);
           }}
         />
@@ -498,6 +512,20 @@ function Shell() {
       ) : null}
     </View>
   );
+}
+
+// One of the ball network's answers as a clip's note keeps it: times to a tenth of a millisecond, places to a tenth
+// of a pixel, confidences to a thousandth.
+function netForNote(r) {
+  const p1 = (v) => Math.round(v * 10) / 10;
+  const out = {
+    t: Math.round(r.t * 10000) / 10000,
+    looked: (r.looked || []).map((w) => w.map(p1)),
+    spots: (r.spots || []).map((q) => [p1(q[0]), p1(q[1]), Math.round(q[2] * 1000) / 1000]),
+  };
+  if (r.ball) out.ball = [p1(r.ball[0]), p1(r.ball[1]), Math.round(r.ball[2] * 1000) / 1000];
+  if (r.asked) out.asked = true;
+  return out;
 }
 
 // While a test clip records: how long is left, top centre, wherever you are.

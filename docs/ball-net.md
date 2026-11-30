@@ -2,8 +2,9 @@
 
 Written on 30 November 2026, after Francisco asked to "use the best neural network available to reliably make the
 calls". This is the survey, the choice, what the chosen network did on real tennis, and what is ready for the next
-native build. **Nothing is wired in:** the app still finds the ball with the hand-made finder, and a build that
-carries the network changes nothing until a JavaScript switch turns it on.
+native build. **It is wired into 0.3.0 (the branch `native`) and switched off:** the app still finds the ball with
+the hand-made finder, and the build that carries the network changes nothing until a JavaScript switch
+(`src/tuning.js` `BALL_NET`, `null`) turns it on (below, "In the next build").
 
 ## In short
 
@@ -181,7 +182,8 @@ At 120 frames a second a frame lasts 8.3 ms. So:
 
 ## How it would be used
 
-`modules/line-umpire-camera/ios/BallNet.swift`, a class on its own that nothing calls yet:
+`modules/line-umpire-camera/ios/BallNet.swift`, a class on its own, called by the camera view only while the switch
+is on (below):
 
 - `BallNet()` finds `BallNet.mlmodelc` (if Xcode compiled it) or `BallNet.mlpackage` in the app's bundles; `load()`
   compiles the package at first use (`MLModel.compileModel(at:)`, seconds, once), keeps the compiled copy in
@@ -193,6 +195,8 @@ At 120 frames a second a frame lasts 8.3 ms. So:
   already uses to judge a ball's size), all crops in one batch; for each, the spots found and where.
 - `lookAtWholePicture()`: the frame shrunk to 512 × 288.
 - `configure([...])` takes the settings from JavaScript (spacing, history, crop, ballPixels, threshold, processors).
+- `check(around:at:)` judges the frame remembered at a given camera time, wherever it now is among those kept, and
+  `forget()` lets go of every frame kept (calling paused, or the camera changed).
 
 All of it runs on a queue of its own: the camera's queue only copies frames.
 
@@ -201,26 +205,42 @@ court are run through `tools/ball-net/eval/on_clip.py` here (the hand-made finde
 `node tools/find-ball.mjs clip.mov --out seen.json`, each judged by the network as the phone would), to see on his own
 court how many of the finder's spots it confirms and whether they are the ball.
 
-**For the next native build** (none of this is done; the podspec and the existing Swift are unchanged):
+### In the next build (0.3.0, wired on `native`, switched off)
 
-1. The podspec ships the model in a bundle of its own and links Core ML:
-   ```ruby
-   s.frameworks     = 'AVFoundation', 'AVKit', 'CoreImage', 'CoreMedia', 'CoreML', 'CoreMotion', 'CoreVideo'
-   s.resource_bundles = { 'LineUmpireBallNet' => ['BallNet/BallNet.mlpackage', 'BallNet/LICENSE-WASB.txt'] }
-   ```
-   (`BallNet.swift` itself is already inside the podspec's `source_files`, so the next build compiles it; without the
-   model in the build, `load()` ends in `failed` and nothing else happens.)
-2. `src/tuning.js` gets `BALL_NET = null` (off). Set to settings (for example `{ use: 'second-opinion', spacing: 4,
-   every: 4, ballPixels: 4, perFrame: 2 }`), an update turns it on for a build that has it (`FEATURES` gains
-   `ballNet`).
-3. `LineUmpireCameraView` keeps a `BallNet` while the switch is on: `remember` every frame; on a queue of its own,
-   dropping work if the last check hasn't finished, every fourth frame `check` the hand-made finder's spots of the
-   frame `spacing` back that lie near the ball's path, and once a ball is confirmed, one crop where it should be next
-   (straight on from the network's last two finds), so it follows the ball into the far half. The frame rows sent to
-   JavaScript carry what the network said (each spot confirmed or not, and where it put the ball).
-4. The umpire (`src/core/umpire.js`) then calls a bounce only if the network confirmed the ball in the frames either
-   side of it (`history` keeps them), and Test Clips' notes keep the network's answers beside the finder's, so the two
-   can be compared on his court before anything depends on them.
+1. **The model ships with the camera's pod.** `LineUmpireCamera.podspec` links Core ML and has
+   `s.resource_bundles = { 'LineUmpireBallNet' => ['BallNet/BallNet.mlpackage', 'BallNet/LICENSE-WASB.txt'] }`.
+   CocoaPods makes a bundle target of it (`LineUmpireCamera-LineUmpireBallNet`, the package in its Copy Bundle
+   Resources as a folder), the camera's pod depends on it, and the app's "[CP] Copy Pods Resources" step copies
+   `LineUmpireBallNet.bundle` into the app (seen with CocoaPods 1.17 installing the pod on its own, 30 November 2026).
+   `BallNet.swift` looks in that bundle for `BallNet.mlmodelc` (if Xcode compiled the package on the way), else
+   `BallNet.mlpackage`, which the phone compiles once at first use. Without the model, `load()` ends in `failed`.
+2. **The switch:** `src/tuning.js` `BALL_NET = null` (off). An object turns it on, by update, for a build whose
+   `FEATURES` include `ballNet` (0.3.0 on; 0.2.0 never hears of it): for example `{ every: 1, perFrame: 2,
+   minConfidence: 0.5 }`. Its settings, and their defaults, are set out there.
+3. **The camera** (`LineUmpireCameraView.swift`, the `ballNet` prop) keeps a `BallNet` while it is on. While calling,
+   one frame in `spacing` (4 at 120 a second, 8 at 240: 1/30 of a second apart) is remembered, 8 kept (about 24 MB),
+   and the one before the newest is judged, on a queue of its own (a check still running when the next is due is
+   skipped, never waited for): around the hand-made finder's spots in that frame, nearest the ball's path first, and,
+   once the network has the ball, where it should be by then (straight on from its last two finds), so it follows
+   the ball where the finder loses it; `perFrame` places in all. The umpire's asks (`ballNetLook`) have the frames
+   around a bounce judged too. The answers go to JavaScript with the next frames, as `net` beside `frames` (unchanged):
+   for each frame judged, `{ t, looked: [[x0, y0, side]], spots: [[u, v, confidence]], ball, asked }`. The status
+   adds `netState`, `netMs` (each check, its pixels and Core ML, averaged over the last second), `netCoreMs`,
+   `netChecks` and `netSkipped`; Calling's line shows "net 2.1 ms".
+4. **The umpire** (`src/core/umpire.js`, `opts.ballNet`) holds each call until the network has judged the frames
+   either side of the bounce (within the stretch its two curves were fitted on, at least 0.04 s), and asks the camera
+   to judge them where its curves put the ball. The call goes out once a spot of the network's (confidence 0.5 or more)
+   lies within 6 pixels, or the ball's own size, of where the curves put it, before the bounce and after it; one not
+   confirmed within 0.25 s is not called and is kept in the session's `letGo` with what the network did ("the ball
+   network did not see the ball after the bounce", with `before` and `after`: seen, not seen or not looked). Bounces
+   that are not calls (serves, second bounces) go on as before. Switched off, it is exactly as it was
+   (`test/ball-net.test.mjs` plays simulated points through it both ways, with made-up answers from the network).
+5. **Test Clips' notes** keep the network's answers beside the finder's (`ballNet`), so the two can be compared on
+   his court before anything depends on them.
+
+Not checked here (no Mac, no iPhone): that the Swift compiles (its syntax was parsed and the new code type-checked
+against stand-ins for Apple's types; the simulator workflow builds it), what Xcode does with the package in the
+bundle (compiled or copied: either is found), and anything at 120 frames a second on a phone.
 
 ## What it would take to make it reliable
 
@@ -261,7 +281,7 @@ public clips is not a court. To trust it with calls it needs training on that vi
 
 | File | What it is |
 | --- | --- |
-| `modules/line-umpire-camera/ios/BallNet.swift` | The class the next build compiles, not yet called |
+| `modules/line-umpire-camera/ios/BallNet.swift` | The class the next build compiles, called by `LineUmpireCameraView.swift` while `BALL_NET` is on |
 | `modules/line-umpire-camera/ios/BallNet/` | The model (`BallNet.mlpackage`) and its licence |
 | `tools/ball-net/convert.py`, `ballnet_model.py`, `hrnet_wasb.py`, `wasb.yaml` | Making the model from the published weights (`requirements.txt`) |
 | `tools/ball-net/make_testdata.py`, `testdata/` | The test frames and the original's answers on them |

@@ -7,14 +7,14 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { AppState, Pressable, StyleSheet, View } from 'react-native';
 import Svg, { Circle, Line } from 'react-native-svg';
-import { battery, keepSpeakerAwake, motion, say, setCalling, thermalState } from '../../modules/line-umpire-camera';
+import { battery, can, keepSpeakerAwake, motion, say, setCalling, thermalState } from '../../modules/line-umpire-camera';
 import { again } from '../awake';
 import { doubtAt, IPHONE_VOICE, lineCall } from '../core/calls';
 import { applyH, lineSegments } from '../core/geometry';
 import { searchArea } from '../core/guide';
 import { Steady } from '../core/steady';
 import { LiveUmpire } from '../core/umpire';
-import { SPEAKER_AWAKE } from '../tuning';
+import { BALL_NET, SPEAKER_AWAKE } from '../tuning';
 import { useWatchCalling } from '../watch';
 import { HALO, LINE, TopCorners } from '../ui/camera';
 import { EyeIcon, RecordDot, SpeakerIcon } from '../ui/icons';
@@ -46,7 +46,7 @@ const verdict = (c) => (c.close ? 'Close' : c.out ? 'Out' : 'In');
 
 /* demo: Try It Here. A made-up rally is being played through the umpire: nothing of the real phone is watched (it is
    in your hand, not on a fence), the screen stays bright, and nothing is kept afterwards. */
-export default function Calling({ go, cal, setCal, status, settings, setDetecting, setRoi, framesListener, map, frame, record, recording, initial, setWantPicture, saveNotes, demo }) {
+export default function Calling({ go, cam, cal, setCal, status, settings, setDetecting, setRoi, framesListener, map, frame, record, recording, initial, setWantPicture, saveNotes, demo }) {
   // a court remembered from before the app was closed is checked against the picture before it is trusted
   const [paused, setPaused] = useState(!!(initial && initial.paused) || !!(cal && cal.remembered));
   const [muted, setMuted] = useState(false);
@@ -111,7 +111,10 @@ export default function Calling({ go, cal, setCal, status, settings, setDetectin
     }
     // a new umpire for a court found again: what the last one let go is kept for the notes
     if (ump.current) notes.current.letGo = (notes.current.letGo || []).concat(ump.current.letGo);
-    ump.current = new LiveUmpire(cal, status.fps || 120, { lines: settings.lines });
+    // the ball network as a second opinion, where it is switched on and the build has it (never for the made-up rally,
+    // which has no camera): a bounce it doesn't confirm is not called (src/core/umpire.js)
+    const ballNet = !demo && BALL_NET && BALL_NET.on !== false && can('ballNet') ? BALL_NET : null;
+    ump.current = new LiveUmpire(cal, status.fps || 120, { lines: settings.lines, ...(ballNet ? { ballNet } : null) });
     ref.current = demo ? null : motion();
     steady.current = ref.current && ref.current.gx != null ? new Steady(ref.current) : null;
     shaking.current = false;
@@ -128,6 +131,8 @@ export default function Calling({ go, cal, setCal, status, settings, setDetectin
     framesListener.current = (e) => {
       // while the phone shakes the picture is moving: nothing is judged until it is still again
       if (pausedRef.current || shaking.current || !ump.current) return;
+      // what the ball network said (only while it is on), before the frames it is about are judged
+      if (e.net) ump.current.netSaid(e.net);
       for (const row of e.frames) {
         const t = row[0];
         const n = row[1];
@@ -144,13 +149,20 @@ export default function Calling({ go, cal, setCal, status, settings, setDetectin
           const said = !!(call && call.said) && !mutedRef.current;
           if (said) say(call.words, IPHONE_VOICE[call.level]).catch(() => {});
           setCalls((list) => [{ ...ev, close, at: Date.now() }, ...list].slice(0, 30));
-          notes.current.events.push({ ...note, out: ev.out, margin: r3(ev.margin), line: ev.line, called: close ? 'too close' : ev.out ? (said ? 'out' : 'out, muted') : 'in' });
+          notes.current.events.push({ ...note, out: ev.out, margin: r3(ev.margin), line: ev.line, called: close ? 'too close' : ev.out ? (said ? 'out' : 'out, muted') : 'in', ...(ev.net ? { net: ev.net } : null) });
         } else {
           notes.current.events.push({ ...note, notCalled: ev.why });
         }
         if (notes.current.events.length > 4000) notes.current.events.shift();
       }
       view.current.track = ump.current.pts.slice(-40);
+      // the frames around each bounce held for the ball network, for the camera to judge where the umpire's curves put
+      // the ball
+      if (ump.current.bnet) {
+        for (const path of ump.current.netAsks()) {
+          if (cam && cam.current && cam.current.ballNetLook) cam.current.ballNetLook(path).catch(() => {});
+        }
+      }
     };
     // knocks, heat and battery
     const watch = setInterval(async () => {
@@ -265,7 +277,9 @@ export default function Calling({ go, cal, setCal, status, settings, setDetectin
   const named = !bar || panel.h >= BAR_ROOMY;
   const big = Math.max(72, Math.min(stage.h * 0.46, stage.w * 0.3, 220));
   const counts = `${calls.length} ${calls.length === 1 ? 'call' : 'calls'} · ${outs} out`;
-  const info = demo ? 'A demonstration' : status ? `${Math.round(status.measuredFps || status.fps)} fps · ${(status.procMs || 0).toFixed(1)} ms a frame` : '';
+  // with the ball network on: whether it is ready, and what each of its checks costs (status.netMs)
+  const netInfo = status && status.netState ? ` · net ${status.netState === 'ready' ? `${(status.netMs || 0).toFixed(1)} ms` : status.netState.split(':')[0]}` : '';
+  const info = demo ? 'A demonstration' : status ? `${Math.round(status.measuredFps || status.fps)} fps · ${(status.procMs || 0).toFixed(1)} ms a frame${netInfo}` : '';
   // the earlier calls are listed where there is a panel to hold them: as many as its height takes
   const shown = calls.slice(0, column ? Math.max(1, Math.min(6, Math.floor((panel.h - 204) / 24))) : 2);
   const words = (c) => `${verdict(c)} · ${cm(c.margin)} · ${c.line}`;

@@ -54,6 +54,37 @@ final class LineUmpireCameraView: ExpoView, AVCaptureVideoDataOutputSampleBuffer
   private var windowStart: Double = 0
   private var procTotal: Double = 0
 
+  /* The ball network (BallNet.swift, docs/ball-net.md), only while JavaScript has switched it on (the `ballNet` prop,
+     from src/tuning.js BALL_NET; null there and none of this runs). While calling, one frame in `spacing` is
+     remembered (1/30 of a second apart, as the network learnt: every 4th at 120 a second, every 8th at 240), and the
+     one before the newest is judged with its neighbours either side, on a queue of its own: the network looks at the
+     hand-made finder's spots in that frame (a second opinion), and once it has the ball, where the ball should be by
+     then (following it where the finder loses it). The frames the umpire asks about around a bounce it is holding
+     (ballNetLook) are judged too. A check still running when the next frame is due is not waited for: that frame's
+     is skipped. What the network said goes to JavaScript with the next frames (`net`), and what it costs with the
+     status (`netMs`). All of it is the video queue's own, but the network's queue's work. */
+  private let netQueue = DispatchQueue(label: "lineumpire.ballnet", qos: .userInitiated)
+  private var net: BallNet?
+  private var netOn = false
+  private var netSpacing = 0        // camera frames between the three it sees; 0: the camera's rate / 30
+  private var netEvery = 1          // judge one remembered frame in this many
+  private var netPerFrame = 2       // places looked at in each frame judged (crops), the follower's among them
+  private var netFollow = true
+  private var netHistory = 8        // frames remembered (each about 3 MB): enough for the umpire's asks to find them
+  private var netKept: [(t: Double, blobs: [Blob])] = []  // the frames remembered, oldest first, with the finder's spots
+  private var netLastKept = -Double.greatestFiniteMagnitude
+  private var netCount = 0
+  private var netBusy = false
+  private var netWanted: [(t: Double, u: Double, v: Double, d: Double)] = []  // the umpire's asks, not yet judged
+  private var netWaiting: [(t: Double, u: Double, v: Double, d: Double)] = [] // asks ready while a check was running
+  private var netFinds: [(t: Double, u: Double, v: Double)] = []              // the network's last two finds
+  private var netAcross: Double = 0                                           // the ball's size there, in pixels
+  private var netOut: [[String: Any]] = []
+  private var netChecks = 0
+  private var netSkipped = 0
+  private var netMsTotal: Double = 0
+  private var netCoreMsTotal: Double = 0
+
   required init(appContext: AppContext? = nil) {
     super.init(appContext: appContext)
     clipsToBounds = true
@@ -106,7 +137,10 @@ final class LineUmpireCameraView: ExpoView, AVCaptureVideoDataOutputSampleBuffer
   func setDetecting(_ on: Bool) {
     videoQueue.async {
       self.detecting = on
-      if !on { self.batch.removeAll() }
+      if !on {
+        self.batch.removeAll()
+        self.netForget()
+      }
     }
   }
 
@@ -134,6 +168,56 @@ final class LineUmpireCameraView: ExpoView, AVCaptureVideoDataOutputSampleBuffer
       if let v = set["keep"] { f.keep = max(1, min(20, v)) }
       if let v = set["lag"] { f.lag = max(1, min(12, v)) }
       if let v = set["grow"] { f.grow = v != 0 }
+    }
+  }
+
+  // The ball network's switch and settings (src/tuning.js BALL_NET): on (only true switches it on), spacing (camera
+  // frames between the three it sees), every (judge one remembered frame in this many), perFrame (places looked at
+  // in each), follow, history (frames remembered, 3 to 16), and for BallNet itself crop (96 or 128), ballPixels,
+  // threshold and units. A setting missing or out of range keeps its value. Off, the network and its frames go.
+  func setBallNet(_ value: [String: Any]) {
+    let on = (value["on"] as? Bool) == true
+    var given: [String: Double] = [:]
+    for key in ["spacing", "every", "perFrame", "history", "crop", "ballPixels", "threshold"] {
+      if let v = number(value[key]) { given[key] = v }
+    }
+    let units = value["units"] as? String
+    let follow = value["follow"] as? Bool
+    let set = given
+    videoQueue.async {
+      guard on else {
+        self.netOn = false
+        self.netForget()
+        self.net = nil
+        return
+      }
+      if let v = set["spacing"] { self.netSpacing = max(0, min(16, whole(v))) }
+      if let v = set["every"] { self.netEvery = max(1, min(30, whole(v))) }
+      if let v = set["perFrame"] { self.netPerFrame = max(1, min(6, whole(v))) }
+      if let v = set["history"] { self.netHistory = max(3, min(16, whole(v))) }
+      if let f = follow { self.netFollow = f }
+      // BallNet's own frames are the ones remembered here, so to it they are 1 apart
+      var settings: [String: Any] = ["spacing": NSNumber(value: 1), "history": NSNumber(value: self.netHistory)]
+      for key in ["crop", "ballPixels", "threshold"] { if let v = set[key] { settings[key] = NSNumber(value: v) } }
+      if let u = units { settings["units"] = u }
+      let n = self.net ?? BallNet()
+      n.configure(settings)
+      self.net = n
+      self.netOn = true
+      n.load()
+    }
+  }
+
+  // The umpire asks about the frames around a bounce it holds for the network: [t, u, v, across] for each camera
+  // frame there, where its curves put the ball and how big it looks (src/core/umpire.js asks()). Each remembered
+  // frame among them is judged at the point nearest its time, as soon as the frames either side of it are kept.
+  func ballNetLook(_ path: [[Double]]) {
+    let points = path.filter { $0.count >= 4 && $0.allSatisfy { $0.isFinite } }.map { (t: $0[0], u: $0[1], v: $0[2], d: $0[3]) }
+    guard !points.isEmpty else { return }
+    videoQueue.async {
+      guard self.netOn else { return }
+      self.netWanted.append(contentsOf: points)
+      if self.netWanted.count > 400 { self.netWanted.removeFirst(self.netWanted.count - 400) }
     }
   }
 
@@ -326,10 +410,17 @@ final class LineUmpireCameraView: ExpoView, AVCaptureVideoDataOutputSampleBuffer
       var row: [Double] = [t, Double(blobs.count)]
       for b in blobs { row.append(b.u); row.append(b.v); row.append(b.d) }
       batch.append(row)
+      if netOn, let n = net { netFrame(pb, time: t, blobs: blobs, net: n) }
       if batch.count >= 3 {
-        let rows = batch
+        var payload: [String: Any] = ["frames": batch, "w": w, "h": h]
         batch.removeAll(keepingCapacity: true)
-        DispatchQueue.main.async { self.onFrames(["frames": rows, "w": w, "h": h]) }
+        // what the network said since the last frames went (only while it is on: otherwise exactly as before)
+        if !netOut.isEmpty {
+          payload["net"] = netOut
+          netOut.removeAll()
+        }
+        let sent = payload
+        DispatchQueue.main.async { self.onFrames(sent) }
       }
     }
     let now = CACurrentMediaTime()
@@ -338,17 +429,198 @@ final class LineUmpireCameraView: ExpoView, AVCaptureVideoDataOutputSampleBuffer
     if windowStart == 0 { windowStart = now }
     if now - windowStart >= 1.0 {
       lock.lock()
-      let info: [String: Any] = [
+      var info: [String: Any] = [
         "fps": fps, "measuredFps": Double(frames) / (now - windowStart), "procMs": procTotal / Double(frames) * 1000,
         "w": w, "h": h, "fov": fovDeg, "position": using ?? configured ?? wanted, "mirrored": (using ?? configured ?? wanted) == "front",
         "recording": clip != nil,
       ]
       lock.unlock()
+      // the network, only while it is on: whether it is ready, and what its checks cost this last second (netMs:
+      // each check, its pixels and the prediction; netCoreMs: Core ML's prediction alone), how many, and how many
+      // frames went unjudged because the one before was still running
+      if netOn, let n = net {
+        switch n.state {
+        case .idle: info["netState"] = "idle"
+        case .loading: info["netState"] = "loading"
+        case .ready: info["netState"] = "ready"
+        case .failed(let why): info["netState"] = "failed: \(why)"
+        }
+        info["netMs"] = netChecks > 0 ? netMsTotal / Double(netChecks) : 0
+        info["netCoreMs"] = netChecks > 0 ? netCoreMsTotal / Double(netChecks) : 0
+        info["netChecks"] = netChecks
+        info["netSkipped"] = netSkipped
+        netChecks = 0
+        netSkipped = 0
+        netMsTotal = 0
+        netCoreMsTotal = 0
+      }
       frames = 0
       procTotal = 0
       windowStart = now
       sendStatus(info)
     }
+  }
+
+  // MARK: - the ball network
+
+  // Everything remembered for the network goes: a pause, or the camera changing, never joins frames from either side.
+  private func netForget() {
+    net?.forget()
+    netKept.removeAll()
+    netLastKept = -Double.greatestFiniteMagnitude
+    netWanted.removeAll()
+    netWaiting.removeAll()
+    netFinds.removeAll()
+    netOut.removeAll()
+  }
+
+  // Each frame while calling with the network on (the video queue): remember one in `spacing`, and judge.
+  private func netFrame(_ pb: CVPixelBuffer, time t: Double, blobs: [Blob], net n: BallNet) {
+    lock.lock()
+    let rate = Double(max(1, fps))
+    lock.unlock()
+    let spacing = netSpacing > 0 ? netSpacing : max(1, whole(rate / 30))
+    let gap = Double(spacing) / rate
+    guard t - netLastKept >= gap - 0.5 / rate else { return }
+    netLastKept = t
+    n.remember(pb, time: t)
+    netKept.append((t: t, blobs: blobs))
+    if netKept.count > netHistory { netKept.removeFirst(netKept.count - netHistory) }
+    netCount += 1
+    let k = netKept.count
+    guard k >= 3 else { return }
+
+    // a frame can be judged once the frames either side of it are kept, about `gap` apart (none dropped between)
+    func even(_ i: Int) -> Bool {
+      guard i >= 1, i + 1 < k else { return false }
+      let before = netKept[i].t - netKept[i - 1].t
+      let after = netKept[i + 1].t - netKept[i].t
+      return before < 1.5 * gap && after < 1.5 * gap
+    }
+    // the umpire's asks: each kept frame that can be judged, at the asked point nearest its time
+    let half = 0.6 / rate
+    var asked: [(t: Double, u: Double, v: Double, d: Double)] = []
+    if !netWanted.isEmpty {
+      for i in 1..<(k - 1) where even(i) {
+        let ft = netKept[i].t
+        if let p = netWanted.filter({ abs($0.t - ft) <= half }).min(by: { abs($0.t - ft) < abs($1.t - ft) }) {
+          asked.append((t: ft, u: p.u, v: p.v, d: p.d))
+        }
+      }
+      // what is being looked at, or is too old to be, is no longer wanted
+      let oldest = netKept[1].t - half
+      netWanted.removeAll { w in w.t < oldest || asked.contains { abs($0.t - w.t) <= half } }
+    }
+
+    // every `netEvery` frames remembered: the one before the newest, at the finder's spots and where the ball should be
+    let judged = netKept[k - 2]
+    var places: [(u: Double, v: Double, across: Double)] = []
+    let guess = netGuess(at: judged.t)
+    if netCount % netEvery == 0 && even(k - 2) {
+      if let g = guess { places.append((u: g.u, v: g.v, across: netAcross)) }
+      var spots = judged.blobs
+      if let g = guess { spots.sort { hypot($0.u - g.u, $0.v - g.v) < hypot($1.u - g.u, $1.v - g.v) } }
+      for b in spots where places.count < netPerFrame {
+        if places.contains(where: { hypot($0.u - b.u, $0.v - b.v) < 24 }) { continue }
+        places.append((u: b.u, v: b.v, across: b.d))
+      }
+    }
+
+    if netBusy {
+      if !places.isEmpty { netSkipped += 1 }
+      netWaiting.append(contentsOf: asked)
+      return
+    }
+    let looks = netWaiting + asked
+    netWaiting.removeAll()
+    if places.isEmpty && looks.isEmpty { return }
+    netBusy = true
+    let at = judged.t
+    let crops = places
+    netQueue.async {
+      var answers: [(asked: Bool, time: Double, windows: [BallNet.Window], ms: Double, coreMs: Double)] = []
+      for l in looks {
+        let s = CACurrentMediaTime()
+        if let r = n.check(around: [(u: l.u, v: l.v, across: l.d)], at: l.t) {
+          answers.append((asked: true, time: r.time, windows: r.windows, ms: (CACurrentMediaTime() - s) * 1000, coreMs: n.lastMs))
+        }
+      }
+      if !crops.isEmpty {
+        let s = CACurrentMediaTime()
+        if let r = n.check(around: crops, at: at) {
+          answers.append((asked: false, time: r.time, windows: r.windows, ms: (CACurrentMediaTime() - s) * 1000, coreMs: n.lastMs))
+        }
+      }
+      let got = answers
+      self.videoQueue.async {
+        self.netBusy = false
+        self.netTook(got, guess: guess)
+      }
+    }
+  }
+
+  // Where the ball should be at time t: straight on from the network's last two finds (or at its one find), if the
+  // last was no more than 0.15 s before.
+  private func netGuess(at t: Double) -> (u: Double, v: Double)? {
+    guard netFollow, let last = netFinds.last, t > last.t, t - last.t <= 0.15 else { return nil }
+    guard netFinds.count >= 2, last.t > netFinds[0].t else { return (u: last.u, v: last.v) }
+    let first = netFinds[0]
+    let k = (t - last.t) / (last.t - first.t)
+    return (u: last.u + (last.u - first.u) * k, v: last.v + (last.v - first.v) * k)
+  }
+
+  // The network's answers (the video queue): a row for JavaScript for each frame judged, and the ball followed on.
+  private func netTook(_ answers: [(asked: Bool, time: Double, windows: [BallNet.Window], ms: Double, coreMs: Double)], guess: (u: Double, v: Double)?) {
+    guard netOn else { return }
+    for a in answers {
+      netChecks += 1
+      netMsTotal += a.ms
+      netCoreMsTotal += a.coreMs
+      var looked: [[Double]] = []
+      var spots: [(u: Double, v: Double, c: Double)] = []
+      for w in a.windows {
+        looked.append([w.x0, w.y0, w.side])
+        for p in w.spots {
+          // windows can overlap: the same ball found twice is one spot, at its surest
+          if let i = spots.firstIndex(where: { hypot($0.u - p.u, $0.v - p.v) < 2 }) {
+            if p.confidence > spots[i].c { spots[i] = (u: p.u, v: p.v, c: p.confidence) }
+          } else {
+            spots.append((u: p.u, v: p.v, c: p.confidence))
+          }
+        }
+      }
+      spots.sort { $0.c > $1.c }
+      let found: [[Double]] = spots.map { [$0.u, $0.v, $0.c] }
+      var row: [String: Any] = ["t": a.time, "looked": looked, "spots": found]
+      if a.asked {
+        row["asked"] = true
+      } else if let ball = netFollowOn(a.time, spots, guess: guess) {
+        row["ball"] = [ball.u, ball.v, ball.c]
+      }
+      netOut.append(row)
+    }
+    if netOut.count > 60 { netOut.removeFirst(netOut.count - 60) }
+  }
+
+  // The spot taken for the ball in a frame judged: nearest where it should be, or until the network has the ball,
+  // the spot it is surest of. Kept as its latest find, with the ball's size from the finder's spot under it.
+  private func netFollowOn(_ t: Double, _ spots: [(u: Double, v: Double, c: Double)], guess: (u: Double, v: Double)?) -> (u: Double, v: Double, c: Double)? {
+    guard netFollow else { return nil }
+    let pick: (u: Double, v: Double, c: Double)?
+    if let g = guess {
+      pick = spots.filter { hypot($0.u - g.u, $0.v - g.v) < 64 }.min { hypot($0.u - g.u, $0.v - g.v) < hypot($1.u - g.u, $1.v - g.v) }
+    } else {
+      pick = spots.first
+    }
+    guard let p = pick else { return nil }
+    netFinds.append((t: t, u: p.u, v: p.v))
+    if netFinds.count > 2 { netFinds.removeFirst(netFinds.count - 2) }
+    if let kept = netKept.first(where: { abs($0.t - t) < 0.0005 }),
+       let b = kept.blobs.min(by: { hypot($0.u - p.u, $0.v - p.v) < hypot($1.u - p.u, $1.v - p.v) }),
+       hypot(b.u - p.u, b.v - p.v) < max(4, b.d) {
+      netAcross = b.d
+    }
+    return p
   }
 
   // MARK: - still, line crossings, clips

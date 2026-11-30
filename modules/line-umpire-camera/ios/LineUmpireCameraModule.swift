@@ -15,7 +15,7 @@ public class LineUmpireCameraModule: Module {
     // What this build can do that the first one couldn't, so JavaScript arriving in an update can ask before it
     // uses any of it.
     Constant("features") { () -> [String] in
-      return ["sayOptions", "clips", "finder", "clipMegabits", "speakerAwake"]
+      return ["sayOptions", "clips", "finder", "clipMegabits", "speakerAwake", "ballNet"]
     }
 
     // Where sound goes now: the Bluetooth speaker's name, or the phone's own speaker.
@@ -115,6 +115,12 @@ public class LineUmpireCameraModule: Module {
         view.setFinder(value)
       }
 
+      // The ball network (BallNet.swift): off unless this says { on: true, ... } (src/tuning.js BALL_NET). Its answers
+      // come with the frames (onFrames' `net`), what it costs with the status (`netMs`).
+      Prop("ballNet") { (view: LineUmpireCameraView, value: [String: Any]) in
+        view.setBallNet(value)
+      }
+
       // How heavy a test clip is, in megabits a second (45 unless set): lighter clips are easier to send.
       Prop("clipMegabits") { (view: LineUmpireCameraView, value: Double) in
         view.setClipMegabits(value)
@@ -134,6 +140,11 @@ public class LineUmpireCameraModule: Module {
 
       AsyncFunction("stopClip") { (view: LineUmpireCameraView) in
         view.stopClip()
+      }
+
+      // The frames around a bounce the umpire holds for the network: [[t, u, v, across]], judged as they can be.
+      AsyncFunction("ballNetLook") { (view: LineUmpireCameraView, path: [[Double]]) in
+        view.ballNetLook(path)
       }
     }
   }

@@ -108,6 +108,10 @@ balls and to be fooled by yellow things until it is tuned on your clips.
 - **Apple's own symbols** (SF Symbols, expo-symbols) for the app's pictures that have one, at the same size.
 - **The Keychain** for secrets such as an ElevenLabs key (`src/secure.js`, expo-secure-store): `getSecret`,
   `setSecret`.
+- **A neural network for the ball, switched off** (`docs/ball-net.md`): WASB in Core ML, shipped with the camera's
+  module. With `BALL_NET` in `src/tuning.js` set (an update), it gives a second opinion on the ball finder's spots
+  and follows the ball where the finder loses it, and a bounce it didn't see either side of is not called (kept with
+  why among what calling let go). `null`, as it is, and nothing of it runs.
 - **The same JavaScript runs on 0.2.0**, which has none of this: each native piece is asked for with
   `requireOptionalNativeModule` and loaded only where the build has it; otherwise the app looks and works exactly
   as it does today (checked picture for picture in the browser preview, which has none of them either).
@@ -138,7 +142,7 @@ The same logic as the line-calling mock, tested here on simulated play (`npm tes
 | `src/screens` | The screens: Home, Speaker, Aim, Mark, Checks, Calling, Clips, Review (looking back: the first screen of an iPhone Duo that is open), and Turn (shown over a camera step while the phone is upright, or the Duo open) |
 | `src/ui` | The look: the controls every screen is made of (`kit.js`), how a screen is laid out at any shape (`layout.js`: a page, or a camera step's words; `stage.js`: where a camera step's picture and its words go, and `strip.js`: where a page's buttons go in the strip down the side of a closed, upright iPhone Duo, both plain arithmetic with tests), what floats over the camera (`camera.js`), glass (`glass.js`), the pictures (`icons.js`, Apple's symbols where the build has them: `symbol.ios.js`), picture pixels to screen points (`mapping.js`) |
 | `tools` | `preview.mjs`: every screen at every shape, photographed in a browser. `find-ball.mjs`: the phone's ball finder run over a test clip here, to try its settings before they are sent to the phone (`ball-finder.mjs` is the Swift's twin). `replay.mjs`: a session's calls, or a clip's note played through the umpire again, read out plainly. `call-texts.mjs`: every clip recorded voices would need (it makes nothing) |
-| `modules/line-umpire-camera` | The native side, in Swift: the camera at full frame rate, the ball finder, the line finder, test clips, the voice, the motion sensor. `index.web.js` stands in for it in the browser preview |
+| `modules/line-umpire-camera` | The native side, in Swift: the camera at full frame rate, the ball finder, the line finder, test clips, the voice, the motion sensor, and from 0.3.0 the ball network (`BallNet.swift` and its model in `BallNet/`, run only while `BALL_NET` is on). `index.web.js` stands in for it in the browser preview |
 | `modules/watch-link` | The iPhone's side of the Apple Watch app, in Swift: WatchConnectivity (from 0.3.0) |
 | `targets/watch` | The Apple Watch app, in SwiftUI, added to the Xcode project at each prebuild by `@bacons/apple-targets` (from 0.3.0) |
 | `test` | The tests (the simulator they play is `src/demo/sim.js`) |

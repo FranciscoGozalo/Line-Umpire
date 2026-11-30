@@ -2,10 +2,10 @@ import CoreML
 import CoreVideo
 import Foundation
 
-/* BallNet: a neural network's opinion on where the ball is, prepared for the next native build. Nothing calls it
-   yet. The hand-made finder (BallFinderCore.swift) still does all the finding, and a JavaScript tuning switch is
-   to decide later whether this is asked at all, so the first build with it changes nothing until it has proved
-   itself on Francisco's court.
+/* BallNet: a neural network's opinion on where the ball is. The camera view (LineUmpireCameraView.swift) asks it
+   only while JavaScript's switch is on (src/tuning.js BALL_NET, null: off), so a build with it changes nothing
+   until it has proved itself on Francisco's court. The hand-made finder (BallFinderCore.swift) still does all the
+   finding; this is a second opinion on its spots, and a follower of the ball where the finder loses it.
 
    The network is WASB (Tarashima et al., "Widely Applicable Strong Baseline for Sports Ball Detection and
    Tracking", BMVC 2023; MIT licence: BallNet/LICENSE-WASB.txt), with the tennis weights its authors trained on
@@ -249,6 +249,24 @@ final class BallNet {
     count += 1
   }
 
+  /// Lets go of every frame remembered (calling paused, or the camera changed), so that a frame from before is
+  /// never judged beside one from after. The next frame remembered starts afresh.
+  func forget() {
+    lock.lock(); defer { lock.unlock() }
+    ring = []
+    newest = -1
+    count = 0
+  }
+
+  // How many frames before the newest the one remembered at `time` is (camera times are exact, so to within half a
+  // millisecond), or nil if it is no longer kept. Called with `lock` held.
+  private func framesBack(at time: Double) -> Int? {
+    let n = ring.count
+    guard newest >= 0, n > 0 else { return nil }
+    for back in 0..<min(n, count) where abs(ring[((newest - back) % n + n) % n].time - time) < 0.0005 { return back }
+    return nil
+  }
+
   // The three frames the net sees when judging the frame `ago` frames before the newest, oldest first.
   // Called with `lock` held.
   private func window(ago: Int) -> [Frame]? {
@@ -268,10 +286,15 @@ final class BallNet {
   /// crop is shrunk so that ball is about `ballPixels` across, the size the network learnt (never enlarged): a far
   /// ball is seen at the camera's own pixels, a near one from a wider patch shrunk to the crop. Returns the judged
   /// frame's time and, for each point in order, the window looked at and the spots in it. nil while loading, before
-  /// enough frames have been remembered, or if Core ML refused.
-  func check(around points: [(u: Double, v: Double, across: Double)], framesAgo: Int? = nil) -> (time: Double, windows: [Window])? {
+  /// enough frames have been remembered, or if Core ML refused. `at`, in place of `framesAgo`: the frame remembered
+  /// at that time (the camera's), wherever it now is among those kept; nil if it is no longer kept.
+  func check(around points: [(u: Double, v: Double, across: Double)], framesAgo: Int? = nil, at time: Double? = nil) -> (time: Double, windows: [Window])? {
     lock.lock()
-    let ago = framesAgo ?? spacing
+    var ago = framesAgo ?? spacing
+    if let t = time {
+      guard let back = framesBack(at: t) else { lock.unlock(); return nil }
+      ago = back
+    }
     guard let m = model, !points.isEmpty, let frames = window(ago: ago) else { lock.unlock(); return nil }
     let s = crop, t = threshold, target = ballPixels
     let fw = Double(frames[0].w), fh = Double(frames[0].h)
