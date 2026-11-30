@@ -1,0 +1,27 @@
+"$schema" = "https://open-api.netlify.com/netlify.schema.json"
+
+# The live link's site (README, "Second phone"): the app's own web build, which shows the second phone's view at
+# /l/<id> and a short page at the root, and the link's server, netlify/functions with netlify/lib. The server's own
+# packages (netlify/package.json) are installed after the web export, so the export never sees them.
+
+[build]
+  command = "EXPO_PUBLIC_LIVE_SITE=1 npx expo export --platform web && npm ci --prefix netlify"
+  publish = "dist"
+  environment = { NODE_VERSION = "22" }
+
+[functions]
+  directory = "netlify/functions"
+  node_bundler = "esbuild"
+
+# a link opens the app's own page, which reads the id from the address
+[[redirects]]
+  from = "/l/*"
+  to = "/index.html"
+  status = 200
+
+# for the build that opens links in the app (Associated Domains): Apple reads this file as JSON
+[[headers]]
+  for = "/.well-known/apple-app-site-association"
+  [headers.values]
+    Content-Type = "application/json"
+    Cache-Control = "max-age=3600"

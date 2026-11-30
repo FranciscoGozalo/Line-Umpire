@@ -28,11 +28,21 @@
    it; live: it looks for itself, through the stand-in line finder)
    &match=setup|setup-doubles (the Match page filled in) |new|play|doubles|over|long (a match being played, or won;
    Calling then shows its score) &results=1 (a result kept from an earlier match)
-   &key=none|ready|novoice|refused|offline (the ElevenLabs Key page: no key, or one kept and what ElevenLabs said) */
+   &key=none|ready|novoice|refused|offline (the ElevenLabs Key page: no key, or one kept and what ElevenLabs said)
+   The live link (README, "Second phone"):
+   ?screen=viewer&live=match|calls|waiting|stale|quiet|paused|stopped|gone|refused (a second phone following: live with a
+   match, live without one, waiting for calling to start, last heard 2 minutes ago, calling stopped, paused, sharing
+   stopped with the calls kept, a link that has ended, a point the fence phone didn't take) &view=1 (the latest call
+   open from above) &app=1 (in the app, with its way back; without it, as Safari shows the link) &lines=doubles
+   &share=on|starting|offline|failed (the share's sheet open) &shared=on|offline (sharing, the sheet closed: Calling's
+   glass button and Home's row say so)
+   ?screen=follow&link=… (Follow Another Phone, with that pasted) */
 import { COURT, FOOT, calibrateFromCorners, cornerPoints, intrinsics, judge, predictKeypoints, rallyRect, refineCalibration, serveRect } from './core/geometry';
 import { pictureSize, project, sim } from '../modules/line-umpire-camera';
 import { DEFAULT_FORMAT } from './core/score';
 import { give, resultOf, startMatch } from './core/match';
+import { judgedCalls } from './core/review';
+import { linkFor, liveCall, liveState } from './core/live';
 
 /* Matches for the preview: a setup, and points played through the real scoring. Each game is won to love by the side
    listed; then the points of the game in play. */
@@ -264,6 +274,43 @@ function madeCalls(count, hold, lines) {
   return { calls, callEvents };
 }
 
+/* The live link as a second phone is sent it (src/follow.js's made-up answer): today's made-up session (session 0
+   above, its serves among the calls) as the server hands its calls over, and a match being played on the fence. */
+const LIVE_ID = 'q3Vx9TfL2mWk8Rb0YcJ7sNhA';
+function madeLive(kind, lines) {
+  if (kind === 'gone') return { reached: true, ended: 'gone', state: null, calls: [] };
+  const waiting = kind === 'waiting';
+  const kept = waiting ? [] : judgedCalls(madeSession(0, false).data);
+  // the latest: call 12 again, out by 4.2 cm at the phone's baseline, as Calling's own pictures have it
+  if (kept.length) kept.push({ ...kept[11], n: kept.length + 1 });
+  const calls = kept.map(liveCall).filter(Boolean);
+  const outs = calls.filter((c) => /^(out|fault)/.test(c.called)).length;
+  const faults = calls.filter((c) => /^fault/.test(c.called)).length;
+  const calling = !waiting && kind !== 'quiet';
+  const withMatch = ['match', 'stale', 'paused', 'refused', 'stopped'].includes(kind);
+  const state = liveState({
+    app: { ready: true, hint: '', lines },
+    calling: calling ? { paused: kind === 'paused', muted: false, demo: false, hint: '', lines } : null,
+    session: waiting ? null : { session: '2026-11-30T14:05:09.000Z', demo: false, calls: [], total: calls.length, outs, faults },
+    game: withMatch && calling ? MATCHES.play() : null,
+  });
+  return {
+    reached: true,
+    ended: kind === 'stopped' ? 'stopped' : null,
+    age: kind === 'stale' ? 2 * 60000 + 4000 : 1200,
+    state: { ...state, sentAt: Date.now() - 1200 },
+    calls,
+    note: kind === 'refused' ? 'The match is over on the phone on the fence.' : null,
+  };
+}
+
+const SHARES = {
+  on: { phase: 'on', link: linkFor(LIVE_ID) },
+  offline: { phase: 'offline', link: linkFor(LIVE_ID) },
+  starting: { phase: 'starting', link: null },
+  failed: { phase: 'failed', link: null, error: 'This phone can’t reach the internet. Calling carries on: try again once it’s connected.' },
+};
+
 export function previewState() {
   if (typeof window === 'undefined') return null;
   const q = new URLSearchParams(window.location.search);
@@ -352,5 +399,12 @@ export function previewState() {
     matchSetup: q.get('match') === 'setup' ? SINGLES : q.get('match') === 'setup-doubles' ? DOUBLES : null,
     results: q.get('results') ? [resultOf({ ...MATCHES.over(), ended: new Date(Date.now() - 86400000).toISOString() })] : [],
     keyState: KEYS[q.get('key')] || null,
+    // the live link: a second phone following, the share's sheet, Follow Another Phone
+    liveMade: q.get('live') ? madeLive(q.get('live'), q.get('lines') || 'singles') : null,
+    followId: screen === 'viewer' ? LIVE_ID : null,
+    viewerInApp: !!q.get('app'),
+    shareMade: SHARES[q.get('share')] || SHARES[q.get('shared')] || null,
+    shareOpen: !!SHARES[q.get('share')],
+    followText: q.get('link') || '',
   };
 }

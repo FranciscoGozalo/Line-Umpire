@@ -15,7 +15,8 @@
      { started, setup, points: [{ to, by, t }], ended }
    started and ended are times (ISO strings; ended null while it is being played), each point the side it went to
    (0 or 1), how it was given ('tap' on the phone, 'out' from a call, 'fault' from a double fault, 'watch' from the
-   Apple Watch), and when, in seconds from the start. */
+   Apple Watch, 'live' from a second phone following over the live link: src/core/live.js), and when, in seconds from
+   the start. */
 import { DEFAULT_FORMAT, announce, callPlay, endOf, gameScoreWords, newMatch, numberWord, point, scoreboard, scoreLine, serverNow, sideNow } from './score.js';
 
 export { scoreboard, scoreLine };

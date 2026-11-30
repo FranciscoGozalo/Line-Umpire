@@ -230,3 +230,41 @@ export function DuoClose({ size = 148, color = '#fff', accent = '#30D158', close
     </Svg>
   );
 }
+
+/* Sharing the calls with a second phone (the live link): a QR code's three corners and a few of its squares, Apple's
+   own picture for one where the build has it. */
+export function QrIcon({ size = 22, color = '#fff' }) {
+  const drawn = (
+    <Icon size={size}>
+      <Rect x={3.5} y={3.5} width={6.5} height={6.5} rx={1.4} {...line(color, 1.8)} />
+      <Rect x={14} y={3.5} width={6.5} height={6.5} rx={1.4} {...line(color, 1.8)} />
+      <Rect x={3.5} y={14} width={6.5} height={6.5} rx={1.4} {...line(color, 1.8)} />
+      <Rect x={14} y={14} width={2.6} height={2.6} rx={0.5} fill={color} />
+      <Rect x={17.9} y={17.9} width={2.6} height={2.6} rx={0.5} fill={color} />
+      <Rect x={14} y={17.9} width={2.6} height={2.6} rx={0.5} fill={color} />
+    </Icon>
+  );
+  return <SF name="qrcode" size={size} color={color} fill={0.74} drawn={drawn} />;
+}
+
+// Following another phone over the live link: a point sending out waves either way, as Apple draws one that is live.
+export function LiveIcon({ size = 24, color = '#fff' }) {
+  const drawn = (
+    <Icon size={size}>
+      <Circle cx={12} cy={12} r={2.2} fill={color} />
+      <Path d="M8.2 8.2a5.4 5.4 0 0 0 0 7.6M15.8 8.2a5.4 5.4 0 0 1 0 7.6M5.3 5.3a9.5 9.5 0 0 0 0 13.4M18.7 5.3a9.5 9.5 0 0 1 0 13.4" {...line(color, 1.9)} />
+    </Icon>
+  );
+  return <SF name="dot.radiowaves.left.and.right" size={size} color={color} fill={0.84} drawn={drawn} />;
+}
+
+// Words passed on to another app: a link, as two links of a chain.
+export function LinkIcon({ size = 20, color = '#fff' }) {
+  const drawn = (
+    <Icon size={size}>
+      <Path d="M10.5 13.5a3.6 3.6 0 0 0 5.1 0l3.3-3.3a3.6 3.6 0 0 0-5.1-5.1l-1 1" {...line(color, 2)} />
+      <Path d="M13.5 10.5a3.6 3.6 0 0 0-5.1 0l-3.3 3.3a3.6 3.6 0 0 0 5.1 5.1l1-1" {...line(color, 2)} />
+    </Icon>
+  );
+  return <SF name="link" size={size} color={color} fill={0.74} drawn={drawn} />;
+}

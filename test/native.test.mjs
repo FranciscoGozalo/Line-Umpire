@@ -107,6 +107,23 @@ const IN_EVERY_BUILD = [
   'react-native-safe-area-context', 'react-native-svg', '@expo/metro-runtime',
 ];
 
+/* Packages of plain JavaScript, which an update carries to every build inside the app's own bundle, as it carries
+   the app's own code: the live link's QR code (src/ui/qr.js). Each is checked to have nothing native in it. */
+const PLAIN_JS = ['qrcode-generator'];
+
+test('the plain JavaScript packages the app takes have nothing native in them', () => {
+  const pkg = JSON.parse(read('package.json')).dependencies;
+  for (const name of PLAIN_JS) {
+    assert.ok(pkg[name], `${name} is the app's own dependency`);
+    const dir = join(root, 'node_modules', name);
+    for (const native of ['ios', 'android', 'expo-module.config.json', 'react-native.config.js', 'binding.gyp']) {
+      assert.ok(!existsSync(join(dir, native)), `${name} has ${native}`);
+    }
+    assert.deepEqual(files(dir, (p) => /\.(podspec|swift|m|mm|h|java|kt|node)$/.test(p)), [], name);
+    assert.ok(!JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')).dependencies, `${name} takes no packages of its own`);
+  }
+});
+
 test('as it loads, the app takes only packages every build has', () => {
   const taken = [];
   for (const f of JS) {
@@ -116,7 +133,7 @@ test('as it loads, the app takes only packages every build has', () => {
     }
   }
   assert.ok(taken.length > 20);
-  assert.deepEqual(taken.filter(([, pkg]) => !IN_EVERY_BUILD.includes(pkg)).map((x) => x.join(': ')), []);
+  assert.deepEqual(taken.filter(([, pkg]) => !IN_EVERY_BUILD.includes(pkg) && !PLAIN_JS.includes(pkg)).map((x) => x.join(': ')), []);
   // and each of them is installed as the app's own dependency, or inside expo
   const pkg = JSON.parse(read('package.json')).dependencies;
   for (const name of IN_EVERY_BUILD) {

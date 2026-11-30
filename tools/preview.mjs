@@ -132,6 +132,28 @@ export const STATES = [
   ['calling-call', 'screen=calling&calls=8&last=out&view=1'],
   // both at once: a match being called, and one of its calls opened from above over it
   ['calling-match-call', 'screen=calling&calls=8&last=out&match=play&view=1'],
+  // the live link: sharing from the first screen and from Calling, the second phone following (as Safari shows the
+  // link, and in the app), and Follow Another Phone
+  ['share', 'screen=home&share=on'],
+  ['share-starting', 'screen=home&share=starting'],
+  ['share-failed', 'screen=home&share=failed'],
+  ['home-sharing', 'screen=home&shared=on'],
+  ['calling-share', 'screen=calling&calls=8&share=on'],
+  ['calling-sharing', 'screen=calling&calls=8&last=out&shared=on'],
+  ['calling-match-sharing', 'screen=calling&calls=8&match=play&shared=offline'],
+  ['viewer', 'screen=viewer&live=match'],
+  ['viewer-call', 'screen=viewer&live=match&view=28'],
+  ['viewer-no-match', 'screen=viewer&live=calls&lines=doubles'],
+  ['viewer-waiting', 'screen=viewer&live=waiting'],
+  ['viewer-stale', 'screen=viewer&live=stale'],
+  ['viewer-refused', 'screen=viewer&live=refused'],
+  ['viewer-calling-stopped', 'screen=viewer&live=quiet'],
+  ['viewer-stopped', 'screen=viewer&live=stopped'],
+  ['viewer-ended', 'screen=viewer&live=gone'],
+  ['viewer-in-app', 'screen=viewer&live=match&app=1'],
+  ['follow', 'screen=follow'],
+  ['follow-link', 'screen=follow&link=https%3A%2F%2Fline-umpire.netlify.app%2Fl%2Fq3Vx9TfL2mWk8Rb0YcJ7sNhA'],
+  ['follow-not-a-link', 'screen=follow&link=hello'],
 ];
 
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.png': 'image/png', '.ico': 'image/x-icon', '.css': 'text/css' };

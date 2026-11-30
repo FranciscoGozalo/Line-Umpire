@@ -1,0 +1,9 @@
+{
+  "name": "line-umpire-live",
+  "private": true,
+  "description": "The live link's server on Netlify (functions/, lib/). Its own packages, installed by the site's build after the app's web export, so the iPhone app's own packages stay as they are.",
+  "type": "module",
+  "dependencies": {
+    "@netlify/blobs": "11.1.9"
+  }
+}

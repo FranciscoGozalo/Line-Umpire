@@ -64,8 +64,9 @@ last point and a match reads back exactly from a file:
         format: { bestOf, games, tiebreakAt, tiebreakTo, finalSet, matchTiebreakTo, noAd },   // score.js
         fromOuts: true,       // points from calls: an Out, a double fault
       },
-      points: [{ to: 0 | 1, by: 'tap' | 'out' | 'fault' | 'watch', t: 12.3 }],   // each point: the side, how
-                                                                             // ('fault': a double fault), seconds in
+      points: [{ to: 0 | 1, by: 'tap' | 'out' | 'fault' | 'watch' | 'live', t: 12.3 }],   // each point: the side,
+                                                         // how ('fault': a double fault; 'live': from a second phone
+                                                         // following over the live link), seconds in
       ended: null | '2026-11-30T15:12:40.000Z',
     }
 
@@ -94,6 +95,11 @@ the score as it does for a tap. The Watch is sent this scoreboard as `match` in 
 matchForWatch, from 0.3.0), with what WatchConnectivity can't carry put plainly (`winner` −1 for null, no
 `tiebreak`, `court` or `near`) and `canUndo` (a point has been played, as the phone's Undo); its Point and Undo are
 Calling's own (`useWatchMatch` in `src/watch.js`).
+
+A point from a second phone following over the live link (README, "Second phone") is `give(match, side, 'live')`,
+through the same handler as the Watch's. The second phone is sent the Watch's scoreboard with the match's `setup`
+and `won` (who won each point, "0110…"), so it shows the point it gave at once, worked out by the same scoring,
+until the phone on the fence confirms it (`src/core/live.js` predicted).
 
 ## How it learns who won a point
 

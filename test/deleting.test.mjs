@@ -89,7 +89,7 @@ test('after a session is deleted, the one shown stays, or the next older takes i
   assert.equal(shownAfter([], null, 'a'), null);
 });
 
-test('the Apple Watch lets go of a deleted session only if it is the one it still shows', () => {
+test('the Apple Watch (and a second phone following) lets go of a deleted session only if it is the one it still shows', () => {
   const started = Date.parse(FILE.started);
   // the Watch's session is stamped as the same Calling screen comes up, a moment from the file's own start
   assert.ok(sameSession('2026-11-28T14:05:09.012Z', started));
@@ -100,7 +100,9 @@ test('the Apple Watch lets go of a deleted session only if it is the one it stil
   assert.equal(sameSession(null, started), false);
   assert.equal(sameSession('2026-11-28T14:05:09.012Z', null), false);
   const watch = read('src/watch.js');
-  assert.match(watch, /export function forgetWatchSession\(started\)[\s\S]*?sameSession\(s\.session, started\)\) setPart\('session', null\)/);
+  assert.match(watch, /export function forgetWatchSession\(started\)[\s\S]*?sameSession\(s\.session, started\)\) \{\s*setPart\('session', null\);/);
+  // and the live link's second phone with it: its calls go from the server with the next push
+  assert.match(watch, /export function forgetWatchSession\(started\)[\s\S]*?setPart\('all', null\);/);
 });
 
 test('Sessions and Test Clips delete a session the same way, asked first in an action sheet', () => {

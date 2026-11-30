@@ -43,6 +43,7 @@ import { BAR_ROOMY, BAR_TEXT, boxStyle, StepPanel } from '../ui/layout';
 import { PointButton, ScoreBlock } from '../ui/match';
 import { hush, sayChair, sayLine, sayScore, sayWords, unrecorded } from '../voice';
 import CallView from './CallView';
+import { ShareButton } from './Share';
 
 const cm = (m) => { const v = Math.abs(m) * 100; return v >= 100 ? `${(v / 100).toFixed(1)} m` : `${v < 10 ? v.toFixed(1) : Math.round(v)} cm`; };
 
@@ -73,7 +74,7 @@ const ITEM = 32;
 
 /* demo: Try It Here. A made-up rally is being played through the umpire: nothing of the real phone is watched (it is
    in your hand, not on a fence), the screen stays bright, and nothing is kept afterwards. */
-export default function Calling({ go, cam, cal, setCal, status, settings, setDetecting, setRoi, framesListener, map, frame, record, recording, initial, setWantPicture, saveNotes, demo, match, setMatch }) {
+export default function Calling({ go, cam, cal, setCal, status, settings, setDetecting, setRoi, framesListener, map, frame, record, recording, initial, setWantPicture, saveNotes, demo, match, setMatch, openShare, shareOpen }) {
   // a court remembered from before the app was closed is checked against the picture before it is trusted
   const [paused, setPaused] = useState(!!(initial && initial.paused) || !!(cal && cal.remembered));
   const [muted, setMuted] = useState(false);
@@ -113,8 +114,9 @@ export default function Calling({ go, cam, cal, setCal, status, settings, setDet
     // the preview's view=1 is the newest call; another number, that call
     return ((initial.view > 1 && kept.find((c) => c.n === initial.view)) || kept[kept.length - 1]).n;
   });
+  // a call open from above, or the share's sheet (Share.js) over the screen: brighter, as calling carries on
   const lookingRef = useRef(false);
-  lookingRef.current = looking != null;
+  lookingRef.current = looking != null || !!shareOpen;
   const viewPlan = useMemo(() => planFor(viewCalls.current), [viewCalls.current]);
   const closeView = useCallback(() => setLooking(null), []);
   // the court and camera it last called with: stopped from the screen that asks you to turn the phone back, both
@@ -374,8 +376,8 @@ export default function Calling({ go, cam, cal, setCal, status, settings, setDet
   // the screen's brightness follows: dim while calling, bright while paused, and bright while a call is looked at
   // from above (it is still calling: only the screen is brighter, for as long as the call is open)
   useEffect(() => {
-    if (begun.current && !demo) setCalling(!paused && looking == null).catch(() => {}).then(again);
-  }, [paused, looking == null]);
+    if (begun.current && !demo) setCalling(!paused && looking == null && !shareOpen).catch(() => {}).then(again);
+  }, [paused, looking == null, !!shareOpen]);
 
   // iPhone keeps an app's brightness after you leave it: put it back on the way out, and dim again on return
   useEffect(() => {
@@ -397,10 +399,11 @@ export default function Calling({ go, cam, cal, setCal, status, settings, setDet
 
   /* The Apple Watch (src/watch.js): this session's calls as they are looked at from above (with their doubt and way
      in), and Mute and Stop from the wrist; and the match, whose Point and Undo there are this screen's own buttons'
-     (a point given there is 'watch' in the match's points). */
-  useWatchCalling({ calls: viewCalls.current, total: judged.current, outs: outsSeen.current, paused, muted, demo, cal, lines: settings.lines, stop: () => stop(), mute: setMuted });
+     (a point given there is 'watch' in the match's points). The live link's second phone (src/live.js) reads the
+     same, and its Point and Undo come through the same handlers (its points are 'live'). */
+  useWatchCalling({ calls: viewCalls.current, total: judged.current, outs: outsSeen.current, faults: faultsSeen.current, paused, muted, demo, cal, lines: settings.lines, stop: () => stop(), mute: setMuted });
   useWatchMatch(matchOn ? match : null, {
-    point: (side) => (givePoint(side, 'watch') ? null : { ok: false, error: 'The point wasn’t added on your iPhone.' }),
+    point: (side, by) => (givePoint(side, by === 'live' ? 'live' : 'watch') ? null : { ok: false, error: 'The point wasn’t added on your iPhone.' }),
     undo: () => { undoPoint(); },
   });
 
@@ -610,11 +613,18 @@ export default function Calling({ go, cam, cal, setCal, status, settings, setDet
           over={frame.over}
           right={floating && !paused ? (
             <>
+              <ShareButton onPress={openShare} showTitle={false} made={initial && initial.shareMade} />
               <GlassButton label={muted ? 'Unmute the Calls' : 'Mute the Calls'} icon={<SpeakerIcon muted={muted} color={muted ? '#000' : '#fff'} />} showTitle={false} on={muted} onPress={() => setMuted(!muted)} />
               <GlassButton label={seeing ? 'Hide What It Sees' : 'Show What It Sees'} icon={<EyeIcon color={seeing ? '#000' : '#fff'} />} showTitle={false} on={seeing} onPress={() => setSeeing(!seeing)} />
               {recording ? <View style={s.recordingRoom} /> : <ClipButton record={record} recording={recording} showTitle={false} />}
             </>
-          ) : null}
+          ) : (
+            <>
+              {/* sharing with a second phone (the live link); the time left on a test clip sits beside it */}
+              <ShareButton onPress={openShare} made={initial && initial.shareMade} />
+              {recording ? <View style={s.recordingRoom} /> : null}
+            </>
+          )}
           left={(
             <View style={[s.pill, { backgroundColor: paused ? '#8A6A00' : '#C8261F' }]} accessible accessibilityLabel={paused ? 'Calls paused' : shake ? 'Steadying after a shake' : demo ? 'A made-up rally' : 'Calling'}>
               {paused ? null : <View style={s.pillDot} />}

@@ -1,0 +1,17 @@
+{
+  "applinks": {
+    "details": [
+      {
+        "appIDs": [
+          "3QWSUZ9K5S.com.franciscogozalo.lineumpire"
+        ],
+        "components": [
+          {
+            "/": "/l/*",
+            "comment": "A live link: the calls of the phone on the fence, opened in the app"
+          }
+        ]
+      }
+    ]
+  }
+}

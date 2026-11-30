@@ -15,7 +15,13 @@
 
    The match being played (Match, src/core/match.js) lives here, so it carries on through the camera steps, calling
    stopping and starting, and the app being closed (it is remembered in src/store.js). A match ended, or won, is
-   kept among the results. The app's voice (src/voice.js) loads its recordings as the app opens. */
+   kept among the results. The app's voice (src/voice.js) loads its recordings as the app opens.
+
+   The live link (README, "Second phone"): Share, on the first screen and over Calling, opens a sheet with a link and
+   its QR code for a second phone (Share.js; src/live.js keeps the share for as long as the app is open), and Follow
+   Another Phone is that second phone's way in, in the app (Follow.js, then Viewer.js). In a browser the same app is
+   the link's site: /l/<id> is the second phone's view, and the site's root a short page saying what this is
+   (Site.js), never the camera's screens. */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AccessibilityInfo, Image, Linking, Platform, Settings, StyleSheet, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
@@ -33,6 +39,8 @@ import { sayChair, startVoice } from './voice';
 import { clipsDirectory } from './clips';
 import { stayAwake } from './awake';
 import { useWatchPhone } from './watch';
+import { resumeSharing } from './live';
+import { idFromPath } from './core/live';
 import { BALL_NET, CLIP_MEGABITS, FINDER } from './tuning';
 import { DEMO_FPS, DEMO_STATUS, DemoPlay, demoCourt } from './demo/play';
 import DrawnCourt from './demo/DrawnCourt';
@@ -47,6 +55,10 @@ import Review from './screens/Review';
 import Turn from './screens/Turn';
 import Match from './screens/Match';
 import Key from './screens/Key';
+import Follow from './screens/Follow';
+import Viewer from './screens/Viewer';
+import Site from './screens/Site';
+import ShareSheet from './screens/Share';
 
 const CAMERA_SCREENS = ['aim', 'mark', 'checks', 'calling'];
 // where the way back leads from each camera step, for the screen that asks you to turn the phone
@@ -231,11 +243,18 @@ function useDemoPlay(on, lines, framesListener) {
   }, [on, lines, framesListener]);
 }
 
+/* In a browser: a link's address (/l/<id>) is a second phone following the phone on the fence; the site's root, when
+   this is the site's own build (netlify.toml sets EXPO_PUBLIC_LIVE_SITE), is a short page about it. The browser
+   preview (tools/preview.mjs) is everything else. On the iPhone, always the app. */
+const ON_WEB = Platform.OS === 'web' && typeof window !== 'undefined';
+const LINKED = ON_WEB ? idFromPath(window.location.pathname) : null;
+const SITE = ON_WEB && process.env.EXPO_PUBLIC_LIVE_SITE === '1';
+
 export default function App() {
   return (
     <SafeAreaProvider>
       <Sized>
-        <Shell />
+        {LINKED ? <Viewer id={LINKED} /> : SITE ? <Site /> : <Shell />}
       </Sized>
     </SafeAreaProvider>
   );
@@ -266,6 +285,9 @@ function Shell() {
   const [setUp, setSetUp] = useState(!!(preview && preview.setUp));
   // the corners Mark starts from when a court the phone found is adjusted by hand (Aim's Adjust)
   const [markFrom, setMarkFrom] = useState(null);
+  // the live link: the share's sheet open over the screen, and the link being followed (Follow Another Phone)
+  const [shareOpen, setShareOpen] = useState(!!(preview && preview.shareOpen));
+  const [followId, setFollowId] = useState((preview && preview.followId) || null);
   // while Aim looks for the court in a still, no other still is taken (StillUnder), so the picture it looks at stays
   const stillsHeld = useRef(false);
   const holdStills = useCallback((on) => { stillsHeld.current = !!on; }, []);
@@ -277,6 +299,8 @@ function Shell() {
 
   // the recordings, loaded once as the app opens (nothing in the browser preview: it has no player for them)
   useEffect(() => { startVoice(); }, []);
+  // a link shared before the app was last closed carries on (src/live.js)
+  useEffect(() => { if (!preview) resumeSharing(); }, [preview]);
 
   /* The match being played, and the results of the last ones. A match that is won is kept among the results at
      once (and taken out again should its last point be undone); one ended before it is won, when it is ended. */
@@ -458,7 +482,7 @@ function Shell() {
         ],
       });
     }
-    if (['home', 'speaker', 'clips', 'demo', 'review', 'match', 'key', ...CAMERA_SCREENS].includes(q.screen)) setScreen(q.screen);
+    if (['home', 'speaker', 'clips', 'demo', 'review', 'match', 'key', 'follow', ...CAMERA_SCREENS].includes(q.screen)) setScreen(q.screen);
   });
 
   // the Apple Watch (targets/watch, src/watch.js): whether a court is set, and Start Calling from the wrist
@@ -480,6 +504,8 @@ function Shell() {
     setDetecting, setRoi, framesListener, record, recording, setNote, initial: preview, setWantPicture, saveNotes, version: VERSION,
     match, setMatch: keepMatch, finishMatch, results,
     markFrom, setMarkFrom, holdStills, turn,
+    shareOpen, openShare: () => setShareOpen(true),
+    follow: (id) => { setFollowId(id); go('viewer'); },
   };
   // what only a later build's camera takes: asked for only where the build says it can (src/tuning.js)
   const tuned = {
@@ -545,6 +571,10 @@ function Shell() {
         {screen === 'clips' && <Clips {...props} />}
         {screen === 'match' && <Match {...props} />}
         {screen === 'key' && <Key {...props} />}
+        {screen === 'follow' && <Follow {...props} />}
+        {screen === 'viewer' && followId ? (
+          <Viewer id={followId} made={preview && preview.liveMade} view={preview && preview.view} onBack={preview && !preview.viewerInApp ? undefined : () => go('follow')} />
+        ) : null}
       </View>
       {turn ? (
         <Turn
@@ -556,6 +586,7 @@ function Shell() {
           }}
         />
       ) : null}
+      {shareOpen ? <ShareSheet onClose={() => setShareOpen(false)} made={preview && preview.shareMade} /> : null}
       {recording ? <RecordingBadge until={recording.until} style={recStyle} /> : null}
       {note ? (
         <View style={[s.noteWrap, noteStyle]} pointerEvents="none">

@@ -233,6 +233,91 @@ Everything above (the call from above, Sessions on every shape, the recorded cal
   as it does today (checked picture for picture in the browser preview, which has none of them either). As it loads,
   the app takes only packages every build has (`test/native.test.mjs`).
 
+## Second phone (the live link)
+
+Francisco: "This is all taking place on a phone in the fence. How about we build a qr connection to another phone,
+web browser is fine, where they can review the recent calls etc. It can also work on the app if the other phone has
+the app too … their internet connection must still work." Of the choices put to him: **a link over the internet**
+(Safari can't use Bluetooth, and the second phone needn't be near the fence), and **view and score**.
+
+- **On the phone on the fence.** Share With Another Phone (a row of the first screen) and Share (a glass button over
+  Calling's picture, beside the others) open a sheet laid over the screen: the link's QR code, the link, Share Link
+  (iOS's own share sheet) and Stop Sharing, with "Scan with another phone to see the calls and keep the score."
+  Opening it shares: the link is opened on the server at once and the code shows as soon as it is there. Closing it
+  keeps sharing, and the button over the picture then says Live (a green dot), or Offline (yellow) while the phone
+  can't reach the internet; Stop Sharing ends the link. While the sheet is open over Calling the screen is brighter,
+  as for a call opened from above, and calling carries on underneath. The share lasts while the app is open,
+  whichever screen is up (leaving Calling and coming back keeps it), and is remembered in the Keychain (0.3.0; 0.2.0's
+  hidden file) for half a day, so the app closed and opened again carries on with the same link.
+- **Calling never waits for it.** The screens give the Apple Watch's parts as they always have (`src/watch.js`), which
+  only tells the share that something changed; the state is made and sent off the camera's path, a second after the
+  last at most, every call once. Without internet nothing on the fence changes: the sheet and the button say so, and
+  the second phone catches up when the connection is back (the latest state, and every call it hasn't had).
+- **On the second phone.** The Camera opens the link in Safari: `https://line-umpire.netlify.app/l/<id>`. Made for a
+  phone held in the hand, upright first (`src/screens/Viewer.js`): whether the phone is live ("Live", "Last heard
+  from the phone 2 min ago", "Calling has stopped", "Sharing has stopped"), the latest call large ("OUT", "FAULT",
+  "IN") in Calling's own words, the score as a scoreboard shows it with a Point button for each side by its name and
+  Undo, the court from above with the session's calls, and the calls newest first. Any call opens from above, as on
+  the phone (CallView, with Previous and Next). Where it is wide (on its side, an iPhone Duo open) the calls are a
+  column of their own. In the app, Follow Another Phone (a row of the first screen) takes the link pasted or typed and
+  opens the same view. The site's root says what this is and never shows the camera's screens.
+- **What the second phone can do:** give a point and take the last one back, with the Watch's rules (a match being
+  called; no point once it is won; Undo while there is a point), and nothing else: it can't pause, mute, stop or
+  overrule a call. A point given there shows at once, worked out by the same scoring, and is confirmed by the fence
+  phone's next state; the fence phone does it through the very handler that does the Watch's, and its chair calls the
+  score. Such a point is kept as `live` among the match's points (`docs/scoring.md`). Points can be given only while
+  the fence phone is calling and was heard from in the last 15 seconds (a point it hasn't taken within 20 seconds is
+  let go, and the second phone says the score on the fence is the one that counts).
+- **How they talk** (set out in one place, `src/core/live.js`, beside the Watch's `src/core/watch.js`): the fence phone
+  pushes the Watch's STATE, without the court's lines and with the match's setup and who won each point, and the
+  session's calls by number, each as calling keeps it, so the second phone reads it with `review.js` readCall exactly
+  as the phone's own screens do. A heartbeat every second with a match on (a point may be waiting), every five
+  without. The second phone asks about once a second while it is in front (none in the background), and the state
+  comes only when it has changed, so most asks are a few hundred bytes. The server between them is
+  `netlify/lib/live.mjs` (Netlify Functions in `netlify/functions`, Netlify Blobs): `POST /api/live` opens a link,
+  `POST /api/live/<id>` (with the write key) pushes and takes the second phone's commands, `DELETE` stops it,
+  `GET /api/live/<id>` is the second phone's ask and `POST /api/live/<id>/command` its point or Undo.
+- **What is kept, and for how long.** The link's id is 144 random bits; the write key, which only the fence phone
+  holds, is kept on the server only as its SHA-256. The latest state, the session's latest thousand calls and the
+  commands waiting: no names but the first names a match already has, no addresses. Stop Sharing deletes all of it at
+  once but the fact that it stopped (so the second phone can say so); anything not heard from for 12 hours is gone
+  (checked on every read, and by an hourly clean-up). The second phone keeps the calls it was sent, in its own memory,
+  until it is closed.
+- **Limits**, so a stray link can't fill the store: ten links a minute from one address (Netlify's own rate limit),
+  200 links open at once, a push of 64 KB at most (a state 16 KB, a call 1 KB, a hundred calls), a thousand calls a
+  session, ten commands waiting a link and a command a second from one address; everything else is refused with a
+  plain sentence in JSON, never a stack.
+- **Trying it here.** `node tools/preview.mjs --only viewer` (and `share`, `follow`) photographs the second phone's
+  view, the share's sheet and Follow Another Phone at every shape with made-up answers. `node tools/live-local.mjs
+  --export --dist <folder> --shots <folder>` runs the site and its server on this computer with a store in memory and
+  a made-up phone on the fence, opens the link in a browser at an iPhone's size, gives a point there, and photographs
+  it all; with `--app` (and the preview's own build in `dist/`) the app itself is then the phone on the fence: its
+  Calling shares through its own `src/live.js`, the second phone gives a point and takes it back, and the two scores
+  are checked to agree.
+
+### Deploying the site
+
+The Netlify project `line-umpire` (team FAOG, `https://line-umpire.netlify.app`) is built from this repository by
+`netlify.toml`: the app's web export (`EXPO_PUBLIC_LIVE_SITE=1 npx expo export --platform web`, published from `dist`),
+then the server's own packages (`npm ci --prefix netlify`: only `@netlify/blobs`, kept out of the app's own
+`package.json`), then the functions in `netlify/functions` bundled with esbuild. `/l/*` is rewritten to the app's
+page. Nothing has to be set on Netlify: no environment variables (Blobs are the project's own), Node 22 is named in
+`netlify.toml`, the two rate limits are in the functions' code (the free plan allows two), and the hourly clean-up is
+scheduled in its own (it runs on the published site only). A deploy preview keeps its links in a store of its own,
+never production's. After a deploy: the root shows the short page; `curl -X POST https://line-umpire.netlify.app/api/live`
+answers `{ id, key, link }` (a link opened that way is gone within 12 hours); `/.well-known/apple-app-site-association`
+answers JSON. The app's side reaches 0.2.0 and 0.3.0 by an update, as any change in `src` (its one new package,
+`qrcode-generator`, is plain JavaScript); until the site is deployed, Share says the link couldn't be opened.
+
+### What the next native build would add
+
+Opening the link with the iPhone's Camera goes to Safari for now. A build with the Associated Domains entitlement
+(`"associatedDomains": ["applinks:line-umpire.netlify.app"]` under `ios` in `app.json`, and the capability on the App
+ID) would open it in the app instead: the site already serves `apple-app-site-association` (`public/.well-known`,
+the team's App ID for `/l/*`), and the app would take the address as it opens (`Linking`, as `useShownByAddress`
+takes `lineumpire://show`) and open the link's view (`idFromLink`). The same build could scan a code from Follow
+Another Phone with the camera it already has.
+
 ## How it decides
 
 The same logic as the line-calling mock, tested here on simulated play (`npm test`).
@@ -254,16 +339,18 @@ The same logic as the line-calling mock, tested here on simulated play (`npm tes
 
 | Folder | What is in it |
 | --- | --- |
-| `src/core` | The logic, plain JavaScript: the court and the camera (`geometry.js`), the umpire (`umpire.js`), the setup guidance (`guide.js`), finding the court without marks (`findCourt.js`), what is said about a ball and how (`calls.js`), which recording says it and when (`voice.js`), a session's calls read back for looking over them (`review.js`), a ball's way into its bounce (`path.js`), a call close up from above (`closeup.js`), deleting a session: what goes, what stays and which is shown after (`deleting.js`), the score and the chair umpire's words (`score.js`), a match as it is kept (`match.js`), sentences made in The Tennis Broker voice (`phrases.js`), and what the iPhone and the Apple Watch say to each other (`watch.js`) |
-| `src` | The app's shell (`App.js`: the screens, the one camera, which way up, the match being played), what it remembers (`store.js`), secrets kept in the Keychain (`secure.js`), keeping the screen on (`awake.js`), the voice (`voice.js`, with the recordings listed in `voice-files.js`), names made by ElevenLabs (`broker.js`), the clipboard (`paste.js`), the Apple Watch from the iPhone's side (`watch.js`), the sessions kept and deleting one (`sessions.js`) |
+| `src/core` | The logic, plain JavaScript: the court and the camera (`geometry.js`), the umpire (`umpire.js`), the setup guidance (`guide.js`), finding the court without marks (`findCourt.js`), what is said about a ball and how (`calls.js`), which recording says it and when (`voice.js`), a session's calls read back for looking over them (`review.js`), a ball's way into its bounce (`path.js`), a call close up from above (`closeup.js`), deleting a session: what goes, what stays and which is shown after (`deleting.js`), the score and the chair umpire's words (`score.js`), a match as it is kept (`match.js`), sentences made in The Tennis Broker voice (`phrases.js`), what the iPhone and the Apple Watch say to each other (`watch.js`), and what the phone on the fence, the server and a second phone say to each other (`live.js`) |
+| `src` | The app's shell (`App.js`: the screens, the one camera, which way up, the match being played), what it remembers (`store.js`), secrets kept in the Keychain (`secure.js`), keeping the screen on (`awake.js`), the voice (`voice.js`, with the recordings listed in `voice-files.js`), names made by ElevenLabs (`broker.js`), the clipboard (`paste.js`), the Apple Watch from the iPhone's side (`watch.js`), the sessions kept and deleting one (`sessions.js`), sharing the calls with a second phone (`live.js`) and following another phone (`follow.js`) |
 | `src/demo` | Try It Here: the made-up rally (`play.js`), its drawn court (`DrawnCourt.js`), and the simulator behind it and behind the tests (`sim.js`: play, what a ball finder would report of it, and where each ball really landed) |
-| `docs` | Plans: calls like a real umpire, with recorded voices (`calls.md`), keeping the score (`scoring.md`), and the ball network (`ball-net.md`) |
-| `src/screens` | The screens: Home, Speaker, Aim, Mark, Checks, Calling, Clips, Match, Key (the ElevenLabs key), Review (looking back: the first screen of an iPhone Duo that is open, and Sessions everywhere else), CallView (a call from above, over the screen it was opened from), and Turn (shown over a camera step while the phone is upright, or the Duo open) |
-| `src/ui` | The look: the controls every screen is made of (`kit.js`), how a screen is laid out at any shape (`layout.js`: a page, or a camera step's words; `stage.js`: where a camera step's picture and its words go, and `strip.js`: where a page's buttons go in the strip down the side of a closed, upright iPhone Duo, both plain arithmetic with tests), what floats over the camera (`camera.js`), glass (`glass.js`), a match's score and point buttons while calling (`match.js`), the court from above with its balls (`plan.js`), the pictures (`icons.js`, Apple's symbols where the build has them: `symbol.ios.js`), picture pixels to screen points (`mapping.js`), asking first in an action sheet (`ask.js`; iOS's own on iPhone: `ask.ios.js`), a row swiped left to delete (`swipeRow.js`, and where a swipe ends, `swipe.js`, plain arithmetic with tests) |
-| `tools` | `preview.mjs`: every screen at every shape, photographed in a browser. `voice-files.mjs`: writes `src/voice-files.js` from `assets/voice`. `find-ball.mjs`: the phone's ball finder run over a test clip here, to try its settings before they are sent to the phone (`ball-finder.mjs` is the Swift's twin). `replay.mjs`: a session's calls, or a clip's note played through the umpire again, read out plainly. `call-texts.mjs`: every clip recorded voices would need (it makes nothing). `find-court.mjs`: the search that finds the court by itself tried on rendered courts (`court-picture.mjs`) through the line finder's twin (`line-finder.mjs`): how often it finds the court, how often a wrong one, and what an attempt costs. `ball-net/`: the ball network, converted to Core ML and checked |
+| `docs` | Plans: calls like a real umpire, with recorded voices (`calls.md`), keeping the score (`scoring.md`), the ball network (`ball-net.md`), and the live link (`live-link.md`) |
+| `src/screens` | The screens: Home, Speaker, Aim, Mark, Checks, Calling, Clips, Match, Key (the ElevenLabs key), Review (looking back: the first screen of an iPhone Duo that is open, and Sessions everywhere else), CallView (a call from above, over the screen it was opened from), Turn (shown over a camera step while the phone is upright, or the Duo open), Share (the live link's sheet, and its button over the camera), Follow (Follow Another Phone), Viewer (the second phone's view, in Safari and in the app) and Site (the site's root) |
+| `src/ui` | The look: the controls every screen is made of (`kit.js`), how a screen is laid out at any shape (`layout.js`: a page, or a camera step's words; `stage.js`: where a camera step's picture and its words go, and `strip.js`: where a page's buttons go in the strip down the side of a closed, upright iPhone Duo, both plain arithmetic with tests), what floats over the camera (`camera.js`), glass (`glass.js`), a match's score and point buttons while calling (`match.js`), the court from above with its balls (`plan.js`), the pictures (`icons.js`, Apple's symbols where the build has them: `symbol.ios.js`), picture pixels to screen points (`mapping.js`), asking first in an action sheet (`ask.js`; iOS's own on iPhone: `ask.ios.js`), a row swiped left to delete (`swipeRow.js`, and where a swipe ends, `swipe.js`, plain arithmetic with tests), a QR code (`qr.js`) |
+| `tools` | `preview.mjs`: every screen at every shape, photographed in a browser. `voice-files.mjs`: writes `src/voice-files.js` from `assets/voice`. `find-ball.mjs`: the phone's ball finder run over a test clip here, to try its settings before they are sent to the phone (`ball-finder.mjs` is the Swift's twin). `replay.mjs`: a session's calls, or a clip's note played through the umpire again, read out plainly. `call-texts.mjs`: every clip recorded voices would need (it makes nothing). `find-court.mjs`: the search that finds the court by itself tried on rendered courts (`court-picture.mjs`) through the line finder's twin (`line-finder.mjs`): how often it finds the court, how often a wrong one, and what an attempt costs. `ball-net/`: the ball network, converted to Core ML and checked. `live-local.mjs`: the live link's site and server on this computer, with a made-up phone on the fence (or the app itself), photographed |
 | `modules/line-umpire-camera` | The native side, in Swift: the camera at full frame rate, the ball finder, the line finder, test clips, the voice, the motion sensor, and from 0.3.0 the ball network (`BallNet.swift` and its models in `BallNet/`, run only while `BALL_NET` is on). `index.web.js` stands in for it in the browser preview |
 | `modules/watch-link` | The iPhone's side of the Apple Watch app, in Swift: WatchConnectivity (from 0.3.0) |
 | `targets/watch` | The Apple Watch app, in SwiftUI, added to the Xcode project at each prebuild by `@bacons/apple-targets` (from 0.3.0) |
+| `netlify` | The live link's server: its functions (`functions/`), what they do (`lib/live.mjs`, and `lib/memory-store.mjs`, a store in memory for the tests and `tools/live-local.mjs`), and its own `package.json` |
+| `public` | Files the site serves as they are: `.well-known/apple-app-site-association`, for a build that opens the link in the app |
 | `test` | The tests (the simulator they play is `src/demo/sim.js`) |
 
 ## Seeing every screen without a phone
