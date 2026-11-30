@@ -24,6 +24,7 @@ import { previewState } from './preview';
 import { saveCourt, savedCourt, savedSettings, saveSettings } from './store';
 import { clipsDirectory } from './clips';
 import { stayAwake } from './awake';
+import { useWatchPhone } from './watch';
 import { CLIP_MEGABITS, FINDER } from './tuning';
 import { DEMO_FPS, DEMO_STATUS, DemoPlay, demoCourt } from './demo/play';
 import DrawnCourt from './demo/DrawnCourt';
@@ -40,7 +41,7 @@ import Turn from './screens/Turn';
 const CAMERA_SCREENS = ['aim', 'mark', 'checks', 'calling'];
 // where the way back leads from each camera step, for the screen that asks you to turn the phone
 const BACK_FROM = { aim: 'speaker', mark: 'aim', checks: 'mark', calling: 'home' };
-export const VERSION = '0.2.0';
+export const VERSION = '0.3.0';
 
 // The way the app itself last turned the screen: 'side' or 'up' (null until it has).
 let turnedByApp = null;
@@ -398,6 +399,18 @@ function Shell() {
     if (['home', 'speaker', 'clips', 'demo', ...CAMERA_SCREENS].includes(q.screen)) setScreen(q.screen);
     // Review belongs to an open iPhone Duo, which no simulator is: asked for by name, it shows whatever the shape
     if (q.screen === 'review') { setScreen('home'); setLook(true); }
+  });
+
+  // the Apple Watch (targets/watch, src/watch.js): whether a court is set, and Start Calling from the wrist
+  useWatchPhone({
+    ready: !!(realCal && realCal.ok),
+    lines: settings.lines,
+    startCalling: () => {
+      if (screen === 'calling' || screen === 'demo') return null;
+      if (!(realCal && realCal.ok)) return { ok: false, error: 'Set up the court on your iPhone first.' };
+      go('calling');
+      return null;
+    },
   });
 
   if (!ready) return <View style={s.root} />;

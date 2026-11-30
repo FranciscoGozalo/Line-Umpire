@@ -15,6 +15,7 @@ import { searchArea } from '../core/guide';
 import { Steady } from '../core/steady';
 import { LiveUmpire } from '../core/umpire';
 import { SPEAKER_AWAKE } from '../tuning';
+import { useWatchCalling } from '../watch';
 import { HALO, LINE, TopCorners } from '../ui/camera';
 import { EyeIcon, RecordDot, SpeakerIcon } from '../ui/icons';
 import { Button, C, SIZE, T, Tx } from '../ui/kit';
@@ -215,6 +216,9 @@ export default function Calling({ go, cal, setCal, status, settings, setDetectin
     keepSpeakerAwake(true, SPEAKER_AWAKE).catch(() => {});
     return () => { keepSpeakerAwake(false).catch(() => {}); };
   }, []);
+
+  // the Apple Watch (src/watch.js): this session's calls, and Mute and Stop from the wrist
+  useWatchCalling({ calls, paused, muted, demo, cal, lines: settings.lines, stop: () => stop(), mute: setMuted });
 
   function resume() {
     if (!demo) {
