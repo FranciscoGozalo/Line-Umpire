@@ -183,7 +183,7 @@ export default function Mark({ go, cam, status, map, frame, cal, setCal, setNote
               return (
                 <React.Fragment key={i}>
                   <Line x1={P.x} y1={P.y} x2={Q.x} y2={Q.y} stroke={HALO} strokeWidth={LINE + 2} strokeLinecap="round" />
-                  <Line x1={P.x} y1={P.y} x2={Q.x} y2={Q.y} stroke={result.refined ? C.greenInk : C.warn} strokeWidth={LINE} strokeLinecap="round" />
+                  <Line x1={P.x} y1={P.y} x2={Q.x} y2={Q.y} stroke={result.refined ? C.good : C.warn} strokeWidth={LINE} strokeLinecap="round" />
                 </React.Fragment>
               );
             })

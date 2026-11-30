@@ -266,7 +266,7 @@ export default function Aim({ go, settings, map, frame, status, record, recordin
               return (
                 <React.Fragment key={i}>
                   <Line x1={P.x} y1={P.y} x2={Q.x} y2={Q.y} stroke={HALO} strokeWidth={LINE + 2} strokeLinecap="round" />
-                  <Line x1={P.x} y1={P.y} x2={Q.x} y2={Q.y} stroke={C.greenInk} strokeWidth={LINE} strokeLinecap="round" />
+                  <Line x1={P.x} y1={P.y} x2={Q.x} y2={Q.y} stroke={C.good} strokeWidth={LINE} strokeLinecap="round" />
                 </React.Fragment>
               );
             })
@@ -324,7 +324,7 @@ export default function Aim({ go, settings, map, frame, status, record, recordin
 const TICK = 34;
 
 const s = StyleSheet.create({
-  tick: { position: 'absolute', width: TICK, height: TICK, borderRadius: TICK / 2, backgroundColor: C.greenInk, borderWidth: 1, borderColor: HALO, alignItems: 'center', justifyContent: 'center' },
+  tick: { position: 'absolute', width: TICK, height: TICK, borderRadius: TICK / 2, backgroundColor: C.good, borderWidth: 1, borderColor: HALO, alignItems: 'center', justifyContent: 'center' },
   bandLabel: { position: 'absolute', height: 16, justifyContent: 'center' },
   bandText: { fontSize: 11, letterSpacing: 0.9, textTransform: 'uppercase' },
   degrees: { position: 'absolute', width: 64, height: 18, justifyContent: 'center' },
