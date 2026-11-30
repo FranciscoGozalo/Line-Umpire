@@ -28,9 +28,13 @@ App Store: it goes to your iPhone through TestFlight.
     back several pixels along the other line. Asked several ways (the ending line turned a little, the spot moved a
     few pixels), some come back exact, and the fit uses the rest only along the line they agree with. Far lines are a
     fraction of a pixel wide behind the net, and from below about 2.8 m the far baseline sits on the net's band: there
-    the far half can't be measured, and no court is kept. So the court is found by itself mostly from high on the
-    fence, and otherwise marked by hand. On these pictures Mark's own refinement, given perfect marks, never reached
-    "refined" either: the same weakness. Wrong courts: none in the trials.
+    the far half can't be measured, and no court is kept; nor where a pixel at the far baseline spans more than 40 cm
+    of court (a wide lens from low down). On these pictures Mark's own refinement, given perfect marks, never reached
+    "refined" either: the same weakness. Over 300 rendered pictures (241 with a court, 59 with none or with other
+    lines), with gravity off by 0.6 degrees or so: the court found in 23 (10%; 15% in the 100 nothing was tuned on),
+    no wrong court and no court where there was none; a court found was off by 1.3 cm on the near half (median) and
+    10 cm on the far half (median; 48 cm at worst). An attempt asks the line finder about some 10,000 spots in about
+    25 calls. On a real court expect less: real lines are worn, shadows move, players stand on them.
 - **Setup in four steps** (by hand), each showing where you are in the four. Speaker (it shows where the sound goes, Apple's
   own button picks the speaker, and a test call proves it), Aim (a level, and a band the far baseline should sit in),
   Mark the court (drag four circles onto the singles court's corners, with a magnifier; the phone then finds the line
