@@ -168,8 +168,9 @@ App Store: it goes to your iPhone through TestFlight.
   the still; where it doesn't, the still is what you aim by. The next build also gives the live picture a view of
   its own and reports whether it is showing (`status.previewing`); the still is then left out.
 
-- **Recorded calls in The Tennis Broker voice** (30 November 2026): "Out" at three strengths, several takes each, the
-  chair's lines and the game scores, played the moment they are due; the iPhone voice says anything not recorded,
+- **Recorded calls in The Tennis Broker voice** (30 November 2026): "Out" and a serve's "Fault" at three strengths,
+  several takes each, all calm (made again the same morning: the first takes were shouted), the chair's lines and the
+  game scores, played the moment they are due; the iPhone voice says anything not recorded,
   and anything a recording can't play (`src/voice.js`, `docs/calls.md`).
 - **Match** (first screen: a row; a disc in the strip of a closed, upright Duo): singles or doubles, first names,
   who serves, the format. While calling, the score beside the picture, a point button for each side, Undo, and the
@@ -420,6 +421,11 @@ team's App Store Connect key in the session's environment (`EXPO_ASC_KEY_ID`, `E
   and `694aab7e-3f18-4ee2-8ae5-f281df7ecae5`, from `release` at `99a1b0a`): on the court from above, the word Phone
   goes to whichever side of the phone's mark has less in its way, so a ball just behind the near baseline, its ring
   and its arrow are never run into it.
+- **The third update to 0.3.0 (2), and the ninth to 0.2.0 (1), 30 November 2026** (`a34db816-2883-4d59-99b9-d8adca9efba4`
+  and `07822fe1-de04-4f39-bd20-eb70f07c0a83`, from `release` at `b93882e`): the calls in a calm voice. Francisco: "Why
+  does it seem like the voice is screaming out? … Umpires are usually very calm, cool, collected." The first "Out"
+  takes had been made "sharp, loud, urgent" (about 330 Hz); made again calm, at the chair's pitch and loudness, with
+  a serve's "Fault" ready for serve calls (`docs/calls.md`, "The calm recordings").
 - **To make the next one** (each build is one of the team account's fifteen a month on Expo's free plan, shared
   with The Tennis Broker):
   1. Actions > iPhone simulator on `next-build` passes, and Actions > Ball finder.

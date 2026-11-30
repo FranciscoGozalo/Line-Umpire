@@ -52,8 +52,9 @@ test('src/voice-files.js lists every recording, with its length, and is up to da
   for (const n of wavs) assert.ok(text.includes(`require('../assets/voice/${n}.wav')`), n);
 });
 
-test('the recordings: takes of "Out" at each strength, and the sentences they say', () => {
-  assert.deepEqual(takesOf(NAMES), { tight: 5, firm: 4, clear: 3 });
+test('the recordings: takes of "Out" and "Fault" at each strength, and the sentences they say', () => {
+  assert.deepEqual(takesOf(NAMES), { tight: 5, firm: 5, clear: 4 });
+  assert.deepEqual(takesOf(NAMES, 'fault'), { tight: 5, firm: 3, clear: 4 });
   const words = recordedWords(NAMES);
   assert.equal(words.get(wordsKey('Fifteen–love.')), 'score_fifteen_love');
   assert.equal(words.get(wordsKey('Deuce. Deciding point.')), 'score_deuce_deciding');
