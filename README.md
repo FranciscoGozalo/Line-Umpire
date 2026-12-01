@@ -293,7 +293,8 @@ the app too … their internet connection must still work." Of the choices put t
   only tells the share that something changed; the state is made and sent off the camera's path, a second after the
   last at most, every call once. Without internet nothing on the fence changes: the sheet and the button say so, and
   the second phone catches up when the connection is back (the latest state, and every call it hasn't had).
-- **On the second phone.** The Camera opens the link in Safari: `https://line-umpire.netlify.app/l/<id>`. Made for a
+- **On the second phone.** The Camera opens the link, `https://line-umpire.netlify.app/l/<id>`, in Safari, or in the
+  app on an iPhone with 0.4.0 or later (Version 0.4.0, below). Made for a
   phone held in the hand, upright first (`src/screens/Viewer.js`): whether the phone is live ("Live", "Last heard
   from the phone 2 min ago", "Calling has stopped", "Sharing has stopped"), the latest call large ("OUT", "FAULT",
   "IN") in Calling's own words, the score as a scoreboard shows it with a Point button for each side by its name and
@@ -361,19 +362,25 @@ opened with `curl`, and the app's own Calling (its browser build) sharing to the
 iPhone's size followed the link: a point given there reached the fence phone in 0.6 seconds, the two scores agreed,
 and Stop Sharing showed on the second phone.
 
-### What the next native build would add
+### Version 0.4.0 (1 December 2026)
 
-Opening the link with the iPhone's Camera goes to Safari for now. A build with the Associated Domains entitlement
-(`"associatedDomains": ["applinks:line-umpire.netlify.app"]` under `ios` in `app.json`, and the capability on the App
-ID) would open it in the app instead: the site already serves `apple-app-site-association` (`public/.well-known`,
-the team's App ID for `/l/*`), and the app would take the address as it opens (`Linking`, as `useShownByAddress`
-takes `lineumpire://show`) and open the link's view (`idFromLink`). The same build could scan a code from Follow
-Another Phone with the camera it already has.
+Francisco: "Build now". What the build adds to 0.3.0, beside everything that reached 0.3.0 by update:
 
-The Apple Watch's **Let** is in the code for the next build (`targets/watch`: the score page has Let beside Undo,
-sending `{ action: 'let' }`, disabled while the iPhone says a let can't be given, and showing the chair's words, "Let.
-Second service.", for a moment once the iPhone has given it). The 0.3.0 Watch has no Let; the iPhone already takes the
-command from any Watch, and the second phone gives a let meanwhile.
+- **A second phone's link opens in the app.** The app is tied to the site's address (`"associatedDomains":
+  ["applinks:line-umpire.netlify.app"]` under `ios` in `app.json`, the Associated Domains capability turned on for
+  the App ID `com.franciscogozalo.lineumpire` with the team's App Store Connect key, and a new App Store profile made
+  with it, "Line Umpire App Store 0.4.0"). The site already serves `apple-app-site-association` for `/l/*` with the
+  team's App ID, so on an iPhone with 0.4.0, scanning the fence phone's code with the Camera, or tapping its link in
+  a message, opens the calls in the app (`src/App.js` `useLinkFollowed`), in the view Follow Another Phone opens;
+  never while that iPhone's own camera step is on. Follow Another Phone says so (`tiedToSite` in `src/core/live.js`).
+  Earlier builds open the link in Safari, as before. Turning the capability on made the team project's own App Store
+  profile (EAS's, `[expo] … AppStore 2026-11-28`) invalid: a build with EAS's managed credentials would make a new
+  one; builds here are signed with local credentials.
+- **The Apple Watch's Let and "FAULT".** The score page has Let beside Undo (`{ action: 'let' }`, disabled while the
+  iPhone says a let can't be given, then the chair's words, "Let. Second service.", for a moment), and a serve's fault
+  shows as "FAULT", drawn against its box's line (`targets/watch`: `CallInfo.name`, `ReplayView` `boxEdge`).
+- **Light and dark.** The app follows the iPhone's own setting (`"userInterfaceStyle": "automatic"`); 0.2.0 and 0.3.0
+  were made dark only, so they show the dark version of the look.
 
 ## The look
 
@@ -394,7 +401,7 @@ green `#2F6B4F` and lime `#D7F24A` on TTB's calm ground, light or dark as the iP
   to turn the phone, and what is laid over them) are always dark around the picture, as Apple's Camera is
   (`<Scheme dark>` in `App.js`). Builds 0.2.0 and 0.3.0 were made with `"userInterfaceStyle": "dark"`, which iOS
   applies to the whole app, so there the app shows its dark look whatever the iPhone is set to; `app.json` now asks
-  for `"automatic"`, so the next build follows the iPhone. In Safari (the second phone, the site) it follows the phone
+  for `"automatic"`, so 0.4.0 on follows the iPhone. In Safari (the second phone, the site) it follows the phone
   already.
 - **One hero a page**, a feature card: Home's Ready to Call (the court kept, and a match in play with its score in
   lime), Match's score, a session's court with its calls (Sessions), the second phone's latest call, and the site's
