@@ -3,7 +3,7 @@
     "name": "Line Umpire",
     "slug": "line-umpire",
     "scheme": "lineumpire",
-    "version": "0.3.0",
+    "version": "0.4.0",
     "runtimeVersion": {
       "policy": "appVersion"
     },
@@ -11,6 +11,7 @@
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
     "ios": {
+      "associatedDomains": ["applinks:line-umpire.netlify.app"],
       "icon": {
         "light": "./assets/icon.png",
         "dark": "./assets/icon-dark.png",

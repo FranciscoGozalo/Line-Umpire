@@ -41,7 +41,7 @@ import { clipsDirectory } from './clips';
 import { stayAwake } from './awake';
 import { useWatchPhone } from './watch';
 import { resumeSharing } from './live';
-import { idFromPath } from './core/live';
+import { LINK_SITE, idFromLink, idFromPath } from './core/live';
 import { ballNetFor, CLIP_MEGABITS, FINDER } from './tuning';
 import { DEMO_FPS, DEMO_STATUS, DemoPlay, demoCourt } from './demo/play';
 import DrawnCourt from './demo/DrawnCourt';
@@ -64,7 +64,7 @@ import ShareSheet from './screens/Share';
 const CAMERA_SCREENS = ['aim', 'mark', 'checks', 'calling'];
 // where the way back leads from each camera step, for the screen that asks you to turn the phone
 const BACK_FROM = { aim: 'speaker', mark: 'aim', checks: 'mark', calling: 'home' };
-export const VERSION = '0.3.0';
+export const VERSION = '0.4.0';
 
 // The way the app itself last turned the screen: 'side' or 'up' (null until it has).
 let turnedByApp = null;
@@ -197,6 +197,26 @@ function StillUnder({ cam, box, mirrored, on, held }) {
    also come with the app as it is launched (xcrun simctl launch … -lineUmpireShow "screen=clips&lock=right"),
    which the app reads from its settings. The simulator run (.github/workflows/ios-simulator.yml) uses that to
    photograph each screen on real iOS. */
+/* A second phone's link, https://line-umpire.netlify.app/l/<id>, handed to the app by iOS. From 0.4.0 the app is tied
+   to the site's address (app.json `associatedDomains`, the site's apple-app-site-association for /l/*), so scanning the
+   fence phone's code with the iPhone's Camera, or tapping the link in a message, opens it here, in the same view Follow
+   Another Phone opens. Earlier builds never receive such an address: iOS opens it in Safari. */
+function useLinkFollowed(follow) {
+  const latest = useRef(follow);
+  latest.current = follow;
+  useEffect(() => {
+    if (Platform.OS === 'web') return undefined;
+    const open = (url) => {
+      if (!url || !LINK_SITE.test(url)) return;
+      const id = idFromLink(url);
+      if (id) latest.current(id);
+    };
+    Linking.getInitialURL().then(open).catch(() => {});
+    const sub = Linking.addEventListener('url', (e) => open(e.url));
+    return () => sub.remove();
+  }, []);
+}
+
 function useShownByAddress(act) {
   const latest = useRef(act);
   latest.current = act;
@@ -464,6 +484,14 @@ function Shell() {
       // nothing kept of this session
     }
   }, []);
+
+  // a second phone's link opened in the app (0.4.0 on: the iPhone's Camera, Messages, Safari's banner); never while
+  // this phone is on the fence with its camera on, where leaving the step would stop it
+  useLinkFollowed((id) => {
+    if (CAMERA_SCREENS.includes(screen)) return;
+    setFollowId(id);
+    go('viewer');
+  });
 
   useShownByAddress((q) => {
     const Lock = ScreenOrientation.OrientationLock;

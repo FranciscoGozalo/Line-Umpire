@@ -119,6 +119,14 @@ export function idFromLink(text) {
   return ID.test(t) ? t : null;
 }
 
+// A link iOS hands the app from 0.4.0 on (the site's address, /l/…; App.js useLinkFollowed), and whether a build of
+// this version is tied to the site's address, so the iPhone's Camera opens a link in the app (Follow.js says so).
+export const LINK_SITE = /^https:\/\/line-umpire\.netlify\.app\/l\//i;
+export function tiedToSite(version) {
+  const [a, b] = String(version || '0').split('.').map(Number);
+  return a > 0 || (a === 0 && b >= 4);
+}
+
 // The id in a page's path, /l/<id>, or null.
 export function idFromPath(path) {
   const m = /^\/l\/([A-Za-z0-9_-]{24})\/?$/.exec(String(path || ''));

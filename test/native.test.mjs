@@ -38,7 +38,7 @@ const JS = files(join(root, 'src'), (p) => p.endsWith('.js') && !p.endsWith('.we
 
 test('the version is the same in app.json, the app and the Watch app', () => {
   const app = JSON.parse(read('app.json')).expo;
-  assert.equal(app.version, '0.3.0');
+  assert.equal(app.version, '0.4.0');
   assert.match(read('src/App.js'), new RegExp(`export const VERSION = '${app.version.replace(/\./g, '\\.')}';`));
   const plist = read('targets/watch/Info.plist');
   assert.match(plist, new RegExp(`<key>CFBundleShortVersionString</key>\\s*<string>${app.version}</string>`));
