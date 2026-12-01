@@ -616,6 +616,17 @@ team's App Store Connect key in the session's environment (`EXPO_ASC_KEY_ID`, `E
   `com.franciscogozalo.lineumpire.watchkitapp` 0.3.0 (2) for watchOS 10 with its own App Store profile; the ball
   network's three models in `LineUmpireBallNet.bundle`; the 37 recordings. Actions > iPhone simulator had passed on
   `native` at `238a7a7`, whose native code differs from `089fda3` only in two comments.
+- **Made on 1 December 2026: 0.4.0 (3)** (Francisco: "Build now"), from `build-040` at `b84988f` (`release` at
+  `ef78e24` and the 0.4.0 changes): Version 0.4.0, above. Made on the team account, its allowance new for December
+  (build `4172d731-0ba6-443e-8f52-df8713cd5a7f`, build number 3, as the refused attempt of 29 November had left it),
+  signed with local credentials as 0.3.0 was: `credentials.json` in a private copy of the checkout naming both
+  targets, the iPhone app's new profile "Line Umpire App Store 0.4.0" (with Associated Domains) and the Watch app's
+  profile as before, the same distribution certificate. Checked in the .ipa before it was sent: 0.4.0 (3),
+  `UIUserInterfaceStyle` Automatic, `Expo.plist`'s updates address the team project's with runtime `0.4.0` and
+  channel `production`, the embedded profile carrying `com.apple.developer.associated-domains` and the app signed with
+  `applinks:line-umpire.netlify.app`, `Watch/LineUmpireWatch.app` 0.4.0 (3), and `LineUmpireBallNet.bundle`. Actions
+  > iPhone simulator (run 46657684891) and Actions > Ball finder (run 46657690324) passed on `65d9369` first, whose
+  code is `b84988f`'s. Sent to TestFlight by EAS Submit (it waited 46 minutes in Expo's queue).
 - **The first update to 0.3.0 (2), and the seventh to 0.2.0 (1), 30 November 2026** (`a4b98d10-c942-4bd9-a677-b0697cbe2d24`
   and `0a677bd3-04a0-4e2f-88ac-70f684d0bb5b`, the same JavaScript from `release` at `4f7b886`; for 0.2.0, `version` in
   `app.json` and `VERSION` in `src/App.js` were set to 0.2.0 for that one command and put back): Aim finding the
@@ -685,9 +696,10 @@ team's App Store Connect key in the session's environment (`EXPO_ASC_KEY_ID`, `E
      be published to it.
   3. The key file, then `npx eas-cli build --platform ios --profile production --non-interactive --no-wait`, and
      when it has finished `npx eas-cli submit --platform ios --profile production --id <build id> --non-interactive`.
-  4. An update reaches only the build with its version. Until Francisco's iPhone has 0.3.0 from TestFlight, each
-     update is published twice, as the first to 0.3.0 was: once as it is, and once with `version` in `app.json` and
-     `VERSION` in `src/App.js` at 0.2.0 for that one command. 0.1.0 (1) keeps the last update it was sent.
+  4. An update reaches only the build with its version. Until Francisco's iPhone has 0.4.0 from TestFlight, each
+     update is published three times: once as it is (0.4.0), and once each with `version` in `app.json` and
+     `VERSION` in `src/App.js` at 0.3.0 and at 0.2.0 for that one command, put back after. 0.1.0 (1) keeps the last
+     update it was sent.
 
 ## Signing the Apple Watch app (from 0.3.0)
 
