@@ -27,11 +27,19 @@
        bounced again) is not the serve, and is not called;
      · with no server known, one landing more than `sent` past a service line was sent to the server: the server is at
        that end, and the serve is still to come;
-     · one landing more than `far` from the service boxes otherwise, or with no server known and nothing to show it
-       was the serve (no way in fast enough from across the net), is taken as the serve and not judged, as every serve
-       was before serves were called; the rally after it is called as ever.
+     · one landing more than `far` from the service boxes otherwise, or with nothing to show it was the serve (no way
+       in fast enough from across the net: in a match too, since 2 December 2026, as what the camera took for the
+       serve's bounce may be something else, and judged against a box, smaller than the court, would more often be a
+       "Fault"), is taken as the serve and not judged, as every serve was before serves were called; the rally after
+       it is called as ever.
    If in doubt, it's in: a serve measured out by less than the camera can tell is good. After a fault the next bounce
    across the net is a serve again, the second, from the same end, even after a pause of up to `again` seconds.
+   The point's start. Without a match, the ball away for `gap` seconds, or the server seen bouncing the ball. In a
+   match, also a point given or taken back on the scoreboard (serveFrom's `point`), from the next frame on, whether or
+   not the ball was away: between points it is often in sight (sent back to the server, bounced, picked up), and a
+   serve was then judged as a rally ball. Without a match nothing else says a point is over. The court a serve is
+   from: the match's; else its way in followed back to the server's baseline; else, where that passes too near the
+   centre mark, where the server was seen bouncing the ball (more than serve.side from the centre mark).
 
    A let. The phone can't see one (the ball clipping the net and landing in its box): it takes that serve as good. In
    a match, the Let button says so (match.js giveLet), and the umpire is told (letServe): the serve is to come again,
@@ -72,18 +80,21 @@
    spot of the network's. Calls still go out only once the network has seen the ball either side of the bounce.
 
    A racket hit is never a bounce. Near the phone a hit looks like one: the ball comes towards the phone, turns, and
-   goes up and away. Two things tell them apart, with or without the network:
+   goes up and away. Three things tell them apart, with or without the network:
+     · the turn itself (2 December 2026; decide says what a bounce can and can't do to the ball's way in the
+       picture): a hit sends the ball up and back faster than it came, which no bounce does;
      · its size: the ball at the racket, a metre up, is nearer the phone than the ground its picture lands on, so it
-       looks bigger than a ball on the ground there would. Checked for one too big wherever it is (it was only where a
-       ball on the ground would be 5 pixels or more, and a hit 6 m behind the baseline, where a ground ball would be
-       3.5 pixels and the ball measured 8, went unchecked): bigger by more than sizeTolerance and by more than the
-       finder's own step (`sizeStep`, 2 pixels: it measures on a picture of half the camera's size, so a ball measures
-       2, 4, 6...), and more than two steps across. Too small is still checked only where a ground ball would be
+       looks bigger than a ball on the ground there would. Checked for one too big wherever it is, allowing for the
+       smear of a fast ball and the soft edge of a squeezed video (blur, soft: on Francisco's 60 fps clips real
+       bounces measured 1.4 to 3.7 times a ground ball's size), and more than two of the finder's steps across (it
+       measures in steps of 2 pixels, `sizeStep`). Too small is still checked only where a ground ball would be
        `smallFrom` pixels (5) or more, as before;
      · the net crossings in order: only a crossing before the bounce counts for it. The umpire decides a bounce a few
        frames after it; by then the ball, hit up and away, may have crossed the net's top in the picture, and that
        crossing, after the hit, made the hit look like a ball that had come across the net. Not called, the hit leaves
-       the crossings as they were, so the ball it sent over is judged where it lands. */
+       the crossings as they were, so the ball it sent over is judged where it lands.
+   Not called either: a second bounce (secondBounce: the ball's flight into it, fitted as one throw, comes back down
+   to the last bounce taken on that half) and a ball at the net's foot (netFoot), which came off the net. */
 
 import { BALL_R, COURT, lstsq, toCourt, calProject, judge, rallyRect, serveRect } from './geometry.js';
 import { doubtFor, SPEED_DOUBT } from './calls.js';

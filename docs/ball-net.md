@@ -410,6 +410,18 @@ half's calls, placed from the network's spots 1/30 of a second apart, come close
 making. Sessions with it on keep which finder called (`finder`), and his Test Clips' notes keep the network's answers
 beside the finder's, so the two can be put side by side.
 
+### Blurred spots, the turn and the serve (2 December 2026)
+
+On Francisco's three SwingVision clips (112 real bounces, 60 frames a second), with the network finding the ball, 31
+real bounces were let go as "too big to be on the ground there": the standard finder's spot under the network's, which
+gives the ball its size, measured 1.4 to 3.7 times a ground ball's, softened by the video and smeared by the ball's
+speed (the network's own spots have no size). The size check now allows for both, and a racket hit is told by how the
+ball leaves the turn (`docs/calls.md`, "A racket hit is told by the turn"). With the switch on, 41 of the 112 were found
+before and 71 now, with no wrong "Out" either way (the network answering the umpire's own asks, as the camera would);
+30 of the 31 are found. A second bounce and a ball off the net are no longer called, and in a match a point given on the
+scoreboard starts the next point, so its serve is judged as one even with no pause before it (`docs/calls.md`, "A serve
+with no pause before it").
+
 ## What it would take to make it reliable
 
 The honest position: **no published network has learnt from a phone on the back fence at 120 frames a second.** WASB

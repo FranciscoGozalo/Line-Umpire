@@ -296,9 +296,12 @@ net from the bounce. Then, before the serve:
   so the old crossing count alone took the next bounce for a serve);
 - with no server known, a ball landing more than 2.5 m past a service line was sent to the server (no serve misses its
   box by that much): the server is at that end, and the serve is still to come;
-- a ball landing more than 1.2 m from the service boxes, or with no server known and nothing to show it was the serve
-  (no way in at 12 m/s or more from across the net), is taken as the serve and not judged, as every serve was before:
-  the rally after it is called as ever.
+- a ball landing more than 1.2 m from the service boxes, or with nothing to show it was the serve (no way in at 12 m/s
+  or more from across the net; since 2 December 2026 in a match too, below), is taken as the serve and not judged, as
+  every serve was before: the rally after it is called as ever.
+
+In a match a point given on the scoreboard also starts the next point, whether or not the ball was away (**A serve
+with no pause before it**, below).
 
 **The second serve, and a double fault.** After a fault the next bounce across the net is a serve again, from the same
 end, even if the ball never left the picture between them, or did for up to 25 seconds. In a match, Calling counts the
@@ -515,6 +518,9 @@ as its others: "Let. First service." and "Let. Second service." (`CHAIR_LINES` `
 
 ## A racket hit is never a bounce (1 December 2026)
 
+(Since 2 December 2026 the size check allows for a spot smeared by the ball's speed or softened by a video, and a racket
+hit is told by the turn itself: **A racket hit is told by the turn**, below.)
+
 Francisco's first clip from behind the baseline, run through the app's own code (16.5 s of a rally, filmed by another
 app at 60 frames a second, 0.5× lens, 1.8 m up and 6.2 m behind the baseline; 8 bounces, all in, checked by hand),
 showed the umpire taking a racket hit for a bounce. With the ball network as the finder (`docs/ball-net.md`), the
@@ -560,3 +566,193 @@ on the front camera's far half a few more bounces were judged (a hit no longer u
 close to call; in doubles one more out by 10 cm or more (called), one more by 3 to 10 cm (missed) and one more too
 close. `test/ball-net.test.mjs` plays the clip's setup on the simulator at 120 and 60 frames a second, with the network
 and without.
+
+## A racket hit is told by the turn (2 December 2026)
+
+Francisco's three SwingVision clips (about 6 minutes, 112 real bounces checked by eye where it mattered, 60 frames a
+second, the phone 2.2 to 2.4 m up and 6.3 m behind the baseline) showed the size check above letting real bounces go:
+with the network finding the ball, 31 were "too big to be on the ground there", the ball's spot measuring 1.36 to 3.68
+times a ground ball's size (half of them 1.68 or more). Looked at frame by frame, the spots were that big when the ball
+was slow too: the video's yellow bleeds a few pixels past the ball (it is squeezed, as videos are), and a fast ball
+smears along its way while the shutter is open. Allowing for that alone would have let the racket hits back in (the
+first clip's forehand measured 2.3 times a ground ball). So the size check now allows for both, and a racket hit is told
+by the turn itself (Francisco: "Publish and follow up").
+
+**What a bounce can do to the ball** (`src/core/umpire.js` `decide`, in the picture, the speeds measured as a ball on the
+ground there would move: `rise`, how far up the picture it moves for each metre a second it rises). A bounce turns a ball
+coming down into one going up at most about three quarters as fast, and keeps it going the way it was going across the
+court, slower. A racket sends it back up and away, faster. Not a bounce, so never called:
+
+- **up faster than a bounce sends a ball** (`turn.rise`, 16 m/s; on the far half also `turn.away`, 30 m/s along the court,
+  as going away from the phone also takes the ball up the picture there; more where the network alone carries the
+  track, its spots further apart): a hit a metre up near the phone is placed on the ground far beyond it, where the
+  picture's metre is smaller, and looks like a ball shot up at 20 to 50 m/s;
+- **on the phone's half, back up the picture faster than it came down** (`turn.back`): a bounce there keeps the ball
+  coming towards the phone, down the picture, while it rises; a hit sends it away and up;
+- **faster across the picture after the turn than before, or turned back across it faster than it came** (by more than
+  `turn.across`, 6 m/s, and 3 pixels a frame);
+- **on the phone's half, not coming down the picture into the turn** (at least as fast as a ball falling at
+  `turn.fall`, 1 m/s), or, where its way in is known, **a fall that only slowed** (a turn of less than `turn.turned`,
+  0.6, of the fall it came in with: a bounce turns it by one and three quarters);
+- **on the far half, still coming down the picture after the turn** (`turn.fall`), or **hardly moving after it**
+  (`turn.still`, 1.2 m/s: a ball come to rest by the net, the track jumping onto it).
+
+**The size** (with the smear and the soft edge): too big when bigger than twice (`sizeTolerance`, 1.0) a ground ball's
+size with the ball's smear added (`blur`: up to a frame's travel the shorter way across the picture, as the finder
+measures the smaller side of what it draws round a spot) and 4 pixels more (`soft`: two of the finder's steps). Too small
+as before.
+
+**Also never called:**
+
+- **A second bounce** (`second`): on the same half as the last bounce taken, within 1.5 s of it, where the ball's flight
+  into it, fitted as one throw under gravity over all the time since (`path.js` `flightInto`), followed back to that
+  moment, comes down where that bounce was (within 0.5 m of the ground, and 10 pixels or four of the ball's sizes of it
+  in the picture). A far ball rising from its bounce goes up past the net's top in the picture and comes back down past
+  it, which counted as crossings, so the umpire took the second bounce of a ball the far player missed for one hit over
+  the net (clip 3: "Out" by 24 cm). Between a bounce and the next shot's there is a racket hit, and the frames don't fit
+  one throw.
+- **A ball at the net's foot** (`netFoot`, within 0.4 m of the net): no shot over the net comes down so close to it; a
+  ball that hit the net and dropped (clip 1: "Out" by 69 cm).
+
+**On the clips** (the umpire as the app runs it, on the standard finder's spots and the network's answers as the
+camera sends them, the network answering the umpire's own asks until they settled; a bounce found when the umpire had
+one within 0.13 s and 1.5 m of it near the phone, 3 m far; release `ed27a83` → now):
+
+| Clip | Mode | Found | Wrong "Out"/"Fault" | Outs missed | Serves judged |
+| --- | --- | --- | --- | --- | --- |
+| Clip 1 (48 bounces) | Switch off | 0 → 14 | 1 → 0 | 1 → 1 | 0 → 2 |
+| | Switch on (the network finds the ball too) | 16 → 33 | 0 → 0 | 1 → 1 | 2 → 4 |
+| Clip 2 (33 bounces, doubles) | Switch off | 17 → 18 | 0 → 0 | 0 → 0 | 2 → 2 |
+| | Switch on | 19 → 20 | 0 → 0 | 0 → 0 | 4 → 4 |
+| Clip 3 (31 bounces) | Switch off | 1 → 7 | 1 → 0 | 0 → 0 | 0 → 0 |
+| | Switch on | 6 → 18 | 0 → 0 | 0 → 0 | 0 → 1 |
+| **All three (112)** | **Switch off** | **18 → 39** | **2 → 0** | 1 → 1 | 2 → 4 |
+| | **Switch on** | **41 → 71** | **0 → 0** | 1 → 1 | 6 → 9 |
+
+Switched on but only confirming (`finds: false`) it is as switched off, without the wrong "Out"s (18 → 39 found, none
+wrong). Of the 31 real bounces let go as too big, 30 are found now; the one still let go is a ball half-volleyed just
+after its bounce (its turn is the racket's). Every judged ball is called right but one, the serve below. With the size
+check off altogether (the try before this), 73 were found with 4 wrong "Out"s (a racket hit in front of the phone, a far
+ball still in the air, the ball off the net, the second bounce): all four are let go now, for those reasons. The outs
+missed is the serve a metre long (below). Francisco's first clip (8 bounces): as before, 7 of 8 with the network as the
+app runs it, 8 of 8 on the network's spots alone and on the hand-checked track; with the standard finder alone, its
+wrong "Out" on the yellow top is gone.
+
+**On the simulator** (`test/helpers/net-play.mjs`, 300 points a run; rally bounces in the picture; spots "as simulated"
+are the ball's true size with noise, "smeared" as the app's camera would measure them, the shutter at most 1/500 s,
+"a 60 fps video" open all frame with a soft edge of 3 pixels, as on the clips; before → now):
+
+| Setup | Spots | Network | Found, near half | Far half | Good balls called "Out" | Outs by 10 cm+ missed | Calls at racket hits ("Out") |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Front camera, 2.5 m up, 5.5 m back, 120 a second | as simulated | off | 524 → 525 of 528 | 514 → 515 of 516 | 0 → 0 | 0 → 0 of 80 | 2 (1) → 0 |
+| | | on | 516 → 513 | 512 → 512 | 4 → 3 | 3 → 3 | 1 (0) → 0 |
+| | smeared | off | 502 → 525 | 499 → 515 | 0 → 0 | 5 → 0 | 2 (0) → 0 |
+| | | on | 503 → 522 | 495 → 511 | 2 → 3 | 7 → 2 | 1 (0) → 0 |
+| Back camera, 2 m up, 6 m back, 240 | as simulated | off | 543 → 543 of 548 | 546 → 545 of 548 | 1 → 1 | 2 → 2 of 80 | 0 → 0 |
+| | | on | 538 → 538 | 548 → 548 | 2 → 2 | 3 → 3 | 0 → 0 |
+| | smeared | off | 517 → 543 | 529 → 545 | 1 → 1 | 7 → 2 | 1 (1) → 0 |
+| | | on | 507 → 534 | 525 → 545 | 0 → 1 | 8 → 3 | 1 (1) → 0 |
+| 0.5× lens, 1.8 m up, 6.2 m back, 120 | as simulated | off | 453 → 451 of 467 | 349 → 348 of 485 | 9 → 9 | 27 → 27 of 89 | 1 (1) → 0 |
+| | | on | 448 → 448 | 329 → 329 | 4 → 4 | 26 → 26 | 1 (1) → 0 |
+| | smeared | off | 436 → 451 | 341 → 348 | 9 → 9 | 27 → 27 | 2 (2) → 0 |
+| | | on | 441 → 446 | 339 → 355 | 2 → 5 | 27 → 25 | 0 → 0 |
+| The same at 60 | as simulated | off | 458 → 458 | 449 → 449 | 14 → 14 | 18 → 18 | 0 → 0 |
+| | | on | 462 → 462 | 473 → 472 | 12 → 12 | 12 → 13 | 0 → 0 |
+| | a 60 fps video | off | 0 → 458 | 2 → 449 | 0 → 14 | 88 → 18 | 1 (1) → 0 |
+| | | on | 0 → 460 | 1 → 467 | 0 → 6 | 89 → 18 | 0 → 0 |
+| As the clips: 2.3 m up, 6.3 m back, 60 | as simulated | off | 551 → 551 of 555 | 548 → 548 of 548 | 4 → 4 | 12 → 12 of 85 | 2 (0) → 0 |
+| | | on | 552 → 551 | 546 → 546 | 7 → 7 | 10 → 10 | 0 → 0 |
+| | a 60 fps video | off | 0 → 551 | 0 → 548 | 0 → 4 | 85 → 12 | 1 (0) → 0 |
+| | | on | 0 → 552 | 0 → 547 | 0 → 4 | 85 → 13 | 0 → 0 |
+
+With spots as a 60 fps video measures them the size check as it was let every bounce go; now as many are found as with
+true sizes. Smeared as the app's own camera measures a fast ball (front camera: 26 to 30 bounces of a thousand let go
+before), the same. No racket hit is called anywhere now (before: up to 2 a run, some "Out"). Second bounces, the ball
+left to bounce on after each point's last bounce (`sim.js` Match `after`, 300 points a run):
+
+| Setup | Network | Second bounces in the picture | Called, before → now ("Out") | Told as second bounces now | Rally bounces called, before → now |
+| --- | --- | --- | --- | --- | --- |
+| Front camera, 120 | off | 249 | 10 (10) → 1 (1) | 11 | 1,086 → 1,084 of 1,087 |
+| | on | 249 | 9 (9) → 1 (1) | 10 | 1,071 → 1,072 |
+| Back camera, 240 | off | 288 | 6 (6) → 0 | 7 | 1,014 → 1,014 of 1,015 |
+| | on | 288 | 6 (6) → 0 | 7 | 1,004 → 1,004 |
+| 0.5× lens, 120 | off | 320 | 2 (2) → 0 | 9 | 908 → 908 of 1,070 |
+| | on | 320 | 6 (6) → 1 (1) | 10 | 903 → 894 |
+| As the clips, 60 (video spots) | off | 302 | 0 → 0 | 17 | 0 → 1,091 of 1,095 |
+| | on | 302 | 0 → 0 | 18 | 0 → 1,088 |
+
+(Most second bounces have no net crossing since the first, and were never called; those called were far balls rising
+past the net's top in the picture.)
+
+**What is worse, plainly.** A few more good balls called "Out" where more far bounces are found: with the 0.5× lens and
+the network, smeared, 2 → 5 (16 more far bounces found, where the far ball is two or three pixels across); with spots as
+a 60 fps video, 4 to 14 a run where before nothing at all was found. With the network, the 0.5× lens's rally bounces
+called with second bounces in play 903 → 894 (the network's made-up answers follow the umpire's asks, so runs with it
+on differ a little each way; 42 bounces gained and 56 lost there, most "not seen"). On the clips, one real bounce (a
+half-volley) is let go as a racket hit.
+
+**Only a court can say:** how big the phone's own spots are (the app's frames aren't squeezed as a video's are, and its
+shutter is at most 1/500 s, so its spots should be smaller than the clips'), and how many racket hits near the phone
+the turn misses there. `test/turn.test.mjs` plays these on the simulator: blurred bounces kept at 60, 120 and 240
+frames a second, racket hits told by the turn, real bounces passing every check, second bounces and a ball off the net.
+
+## A serve with no pause before it (2 December 2026)
+
+On clip 1 the one fault checked (a serve about a metre long, frame 5085) was judged as a rally ball, in, in every
+mode that found it. The umpire knew a serve was next only after the ball had been out of sight for 1.5 s (`gap`), the
+server was seen bouncing it, or a fault. Between that point and the last, the ball was in sight all the time (sent high
+from the far end to the server, caught, tossed): no pause, so the umpire took the serve for the next ball of the rally.
+On a court the pause may be short too.
+
+**Now** (`src/core/umpire.js`):
+
+- **In a match, the scoreboard says when a point is over.** Calling tells the umpire how many points the scoreboard has
+  with each serve (`serveFrom`'s `point`; `src/screens/Calling.js` `tellServe`): a point given (by a call, a tap or the
+  Watch) or taken back starts the next point, from the next frame on (the frames already seen, some still to be
+  followed a little behind the camera, are the point that was played): the next bounce across the net is the serve,
+  from the server's end, into the box the score says, as after a let.
+- **A serve is judged only where its way in shows it** (from across the net at 12 m/s or more), in a match too, where
+  before the server's end being known was enough. What the camera took for the serve's bounce may be something else,
+  and judged against a box, smaller than the court, it would more often be a "Fault". The way in is fitted over 0.4 s,
+  else 0.32 s (where the longer takes in the hit), else, on the phone's half, over the last quarter second (on the far
+  half that can't tell the ball's speed along the court). A serve taken as good without being judged now carries no
+  fault on to the next point.
+- **The box from where the server stood**: without a match, where the way in passes too near the centre mark to tell
+  the box (`sure`, 1 m: most singles serves), and the server was seen bouncing the ball more than 0.15 m (`serve.side`)
+  to one side of the centre mark, that is the court served from (`from: 'server'`).
+- **Without a match, nothing else says a point is over.** A serve with no pause and no bounce by hand before it is
+  still judged as a rally ball. Telling a serve by its flight alone was looked at: followed back to the server's
+  baseline, a serve was 2.0 to 3.4 m up there and coming down on the simulator, but on the clips the far half's way in
+  can't be followed back that far well enough (rally balls came out 2.2 to 2.5 m up and coming down too), and a rally
+  ball judged against a service box would be a "Fault" when good. So it isn't done.
+
+**On the simulator** (`test/helpers/live.mjs` runLive, front camera at 120 frames a second, 400 points a run; "no pause":
+the next point's ball in sight 0.6 s after the last one went, `rest`; before → now):
+
+| Run | Serves | Judged | Box told | Box wrong | Faults by 10 cm+ not called | Good serves called "Fault" | Rally balls judged as serves ("Fault") | Serves judged as rally balls ("Out") |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| In a match | 471 | 471 → 467 | 471 → 467 | 0 | 0 → 0 of 39 | 0 | 0 | 0 |
+| No match, singles | 471 | 450 → 467 | 200 → 212 | 0 | 5 → 5 of 39 | 0 | 0 | 0 |
+| No match, doubles | 478 | 450 → 471 | 410 → 437 | 0 | 2 → 2 of 31 | 0 | 2 (1) → 1 (1) | 0 |
+| No match, balls sent to the server | 490 | 475 → 474 | 192 → 443 | 0 | 6 → 1 of 41 | 0 | 0 | 15 (1) |
+| No match, the server bouncing the ball | 482 | 479 → 482 | 210 → 440 | 0 | 3 → 1 of 43 | 0 | 0 | 0 |
+| No pause, in a match, the ball bounced and sent | 481 | 390 → 477 | 390 → 477 | 0 | 10 → 4 of 49 | 0 | 0 | 91 (6) → 0 |
+| No pause, in a match | 483 | 89 → 480 | 89 → 480 | 0 | 30 → 0 of 33 | 0 | 0 | 394 (37) → 0 |
+| No pause, no match, the ball bounced and sent | 481 | 388 → 382 | 148 → 366 | 0 | 13 → 11 of 49 | 0 | 0 | 93 (7) → 95 (7) |
+| No pause, no match | 483 | 76 → 83 | 50 → 52 | 0 | 30 → 30 of 32 | 0 | 2 (2) → 0 | 393 (37) → 395 (37) |
+
+(With no pause and no match, a ball sent to the server is judged as a rally ball, as before: 392 → 393 times, in.)
+
+**On the clips** there is no match. Played as if one were kept (the umpire told a new point 3 seconds before each
+serve the truth marks, with its end and box), the serve at frame 5085 is now taken as the serve, but placed 1.55 m past
+the service line where it really landed 1.12 m past it (a pixel there is 30 cm along the court), so more than 1.2 m from
+the boxes (`far`), and not judged: still not called. That play also showed the far half's limits: before, two good rally
+balls were called "Fault" (each the first ball after a highlight's cut, judged against the box of the serve before it);
+now none with the switch on, and with the switch off one bounce of something that wasn't the ball (before: one other).
+Without the way in asked of a serve in a match (the first try), that play called 4 good balls "Fault" with the switch on
+and 3 with it off, among them a far serve placed 1.3 m long and spots on players taken for the serve.
+
+**What is worse:** in a match, 4 of 471 serves on the simulator aren't judged where they were (their way in couldn't be
+fitted), none of them a fault; without a match and no pause, 6 more serves taken as rally balls (388 → 382 judged).
+`test/serve.test.mjs` plays a serve with no pause in a match, a point given taking effect from the next frame, and the box
+from where the server bounced the ball.

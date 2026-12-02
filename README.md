@@ -432,15 +432,21 @@ The same logic as the line-calling mock, tested here on simulated play (`npm tes
    track, and the finder's spots where the network looked and saw no ball (a yellow top) are dropped
    (`docs/ball-net.md`, "The network finds the ball too").
 3. **The bounce.** One smooth curve is fitted to the flight just before a moment and one just after; where two fit much
-   better than one, and the ball turns upward, it bounced. It also checks the ball's size against how big a ball on
-   the ground there would look, wherever it is, so a racket hit a metre up is not taken for a bounce
-   (`docs/calls.md`, "A racket hit is never a bounce").
+   better than one, and the ball turns upward, it bounced. Then it checks the turn is one a bounce can make: a bounce
+   sends the ball up no faster than it came down, keeps it going the way it was going across the court, and on the
+   far half takes it up the picture; a racket hit sends the ball back up and away, faster. That tells a racket hit
+   from a bounce without the ball's size, which a fast ball's smear or a video's soft edge makes bigger than it is;
+   the size is still checked, with the smear and the soft edge allowed for (`docs/calls.md`, "A racket hit is told by
+   the turn"). A ball that comes down again from its last bounce (a second bounce) and one that drops at the net's
+   foot are never called.
 4. **The call.** The bounce is placed on the court. The ball is in if its mark touches the line, and called out only
    if it is out by more than the doubt there: the spot's, grown by the ball's speed across the line
    (`src/core/calls.js` `doubtFor`). A bounce is only called if the ball crossed the net between the last one and it
-   (so a second bounce, a player bouncing the ball before serving, or a racket hit, is never called). The first bounce across the net
-   after a pause (or after the server bounced the ball, or after a fault) is the serve's, judged against its service
-   box; the rest are judged against the half they landed in (`src/core/umpire.js`, `docs/calls.md`).
+   (so a second bounce, a player bouncing the ball before serving, or a racket hit, is never called). The first bounce
+   across the net after a pause, after the server bounced the ball, after a fault, or in a match after a point is
+   given on the scoreboard, is the serve's, judged against its service box when its way in shows it came across the
+   net at a serve's speed; the rest are judged against the half they landed in (`src/core/umpire.js`,
+   `docs/calls.md`, "Serves" and "A serve with no pause before it").
 
 ## Folders
 
