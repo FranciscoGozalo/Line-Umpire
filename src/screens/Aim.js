@@ -2,7 +2,9 @@
    one sentence; the level only when the phone is more than 2 degrees off. Once the phone has been still for a second it
    looks for the court (src/core/findCourt.js), and again every couple of seconds while it stays still. Found: the court
    in green with a tick, and calling starts by itself after three more seconds of stillness (Adjust and Start Now
-   beside it). Moved: the count stops and aiming goes on. Not found after about ten seconds of trying: it says so, and
+   beside it); unless its far baseline can't be called from where the phone is (guide.js farBaseline: the net hides it,
+   or it is too far): then the far baseline is drawn in the warning colour, the words say what would let it be called
+   ("Raise the phone about 30 cm"), and calling waits for Start Now. Moved: the count stops and aiming goes on. Not found after about ten seconds of trying: it says so, and
    points to Mark It Myself, which is always there and goes to Mark the court as before.
 
    The looking keeps out of the camera's way: one still at a time, and no new still for anything else while it is
@@ -21,7 +23,7 @@ import { File } from 'expo-file-system';
 import { motion } from '../../modules/line-umpire-camera';
 import { CHAIR_LINES } from '../core/calls';
 import { COURT, applyH, lineSegments } from '../core/geometry';
-import { levelFrom, levelAdvice } from '../core/guide';
+import { farBaseline, farWords, levelFrom, levelAdvice } from '../core/guide';
 import { findCourt } from '../core/findCourt';
 import { StillWatch } from '../core/steady';
 import { ClipButton, GUIDE, guideText, HALO, LINE, StepCaption, TopCorners } from '../ui/camera';
@@ -42,6 +44,9 @@ const SAY = {
   aim: 'Put the far baseline inside the marks. The phone finds the court by itself.',
   found: CHAIR_LINES.found,
   lost: CHAIR_LINES.notFound,
+  // a court found whose far baseline can't be called from where the phone is (guide.js farBaseline): calling doesn't
+  // start by itself; a recorded direction (core/directions.js)
+  foundFar: 'Court found, but the far baseline won’t be called from here: raise the phone, or tap Start Now.',
 };
 
 // a still once it has been looked at: the file goes (the picture on screen is the live one)
@@ -75,7 +80,7 @@ export default function Aim({ go, settings, map, frame, status, record, recordin
   // what the looking needs between ticks, without starting it again
   const latest = useRef({});
   latest.current = { status, cam, camera, setCal, go, holdStills, turn: !!turn, recording: !!recording };
-  const run = useRef({ busy: false, cancel: false, next: 0, lastEnd: 0, tried: 0, lastT: null, foundAt: 0, found: null, phase: 'aiming' });
+  const run = useRef({ busy: false, cancel: false, next: 0, lastEnd: 0, tried: 0, lastT: null, foundAt: 0, found: null, held: false, phase: 'aiming' });
   run.current.phase = phase;
 
   useEffect(() => {
@@ -108,6 +113,8 @@ export default function Aim({ go, settings, map, frame, status, record, recordin
           kept = true;
           r.foundAt = Date.now() / 1000;
           r.found = res.cal;
+          // where the far baseline can't be called from here, calling waits for Start Now (or the phone raised)
+          r.held = !farBaseline(res.cal).callable;
           setFound(res.cal);
           setCount(AUTO.count);
           setPhase('found');
@@ -142,6 +149,7 @@ export default function Aim({ go, settings, map, frame, status, record, recordin
         return;
       }
       if (r.phase === 'found') {
+        if (r.held) return;
         const left = AUTO.count - (t - r.foundAt);
         if (left <= 0 && r.found) {
           const { setCal: keep, go: next } = latest.current;
@@ -173,23 +181,28 @@ export default function Aim({ go, settings, map, frame, status, record, recordin
 
   const advice = levelAdvice(level);
   const offLevel = !!(level && (!level.sideways || Math.abs(level.roll) > OFF_LEVEL));
+  // the court found, where its far baseline can't be called from here: what to do instead
+  const far = phase === 'found' && found && found.ok ? farWords(farBaseline(found)) : null;
   // what is said: the level while it's off, else where the search is
-  const words = phase === 'found' ? SAY.found : phase === 'lost' ? SAY.lost : offLevel ? advice.text : level ? SAY.aim : '';
-  // the court found, and not found, are the chair's recorded lines; they are said at once
-  const chair = phase === 'found' ? 'found' : phase === 'lost' ? 'notFound' : null;
+  const words = phase === 'found' ? (far ? SAY.foundFar : SAY.found) : phase === 'lost' ? SAY.lost : offLevel ? advice.text : level ? SAY.aim : '';
+  // the court found, and not found, are the chair's recorded lines; they are said at once, as is the court found with
+  // its far baseline not called
+  const chair = phase === 'found' && !far ? 'found' : phase === 'lost' ? 'notFound' : null;
+  const atOnce = !!(chair || far);
   useEffect(() => {
     if (!settings.voice || !words) return;
     const now = Date.now();
-    if (words !== spoken.current.text && (chair || now - spoken.current.at > 2500)) {
+    if (words !== spoken.current.text && (atOnce || now - spoken.current.at > 2500)) {
       spoken.current = { text: words, at: now };
       if (chair) sayChair(chair, { interrupt: true });
       else {
-        // only the newest direction waits its turn behind what is being said
+        // only the newest direction waits its turn behind what is being said; the court found with its far baseline
+        // not called is said at once
         hush();
-        sayWords(words);
+        sayWords(words, far ? { interrupt: true } : undefined);
       }
     }
-  }, [words, chair, settings.voice]);
+  }, [words, chair, atOnce, settings.voice]);
   // nothing of Aim's is left waiting to be said once it is left
   useEffect(() => () => hush(), []);
 
@@ -237,7 +250,9 @@ export default function Aim({ go, settings, map, frame, status, record, recordin
   };
 
   let panel;
-  if (phase === 'found') {
+  if (phase === 'found' && far) {
+    panel = { title: 'Court found', tone: 'warn', text: `${far.text} Or start now: the rest of the court is called.`, brief: far.brief };
+  } else if (phase === 'found') {
     const seconds = `${count} second${count === 1 ? '' : 's'}`;
     panel = { title: 'Court found', tone: 'good', text: `Calling starts in ${seconds}. Keep the phone still.` };
   } else if (phase === 'lost') {
@@ -267,7 +282,7 @@ export default function Aim({ go, settings, map, frame, status, record, recordin
               return (
                 <React.Fragment key={i}>
                   <Line x1={P.x} y1={P.y} x2={Q.x} y2={Q.y} stroke={HALO} strokeWidth={LINE + 2} strokeLinecap="round" />
-                  <Line x1={P.x} y1={P.y} x2={Q.x} y2={Q.y} stroke={C.greenInk} strokeWidth={LINE} strokeLinecap="round" />
+                  <Line x1={P.x} y1={P.y} x2={Q.x} y2={Q.y} stroke={far && p0[1] > COURT.halfL - 0.1 && p1[1] > COURT.halfL - 0.1 ? C.warn : C.greenInk} strokeWidth={LINE} strokeLinecap="round" />
                 </React.Fragment>
               );
             })

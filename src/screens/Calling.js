@@ -41,7 +41,7 @@ import Svg, { Circle, Line } from 'react-native-svg';
 import { battery, can, keepSpeakerAwake, motion, setCalling, thermalState } from '../../modules/line-umpire-camera';
 import { again } from '../awake';
 import { ahead, open as openPhrases } from '../broker';
-import { doubtAt, lineCall } from '../core/calls';
+import { doubtAt, lineCall, uncalled } from '../core/calls';
 import { FELL_BACK, finderInfo, finderNow, sessionFinder } from '../core/finder';
 import { afterCall, aheadPhrases, canTakeBack, give, giveLet, lastLet, nextSentences, opening, scoreboard, scoreLine, serveOf, stateOf, takeBack } from '../core/match';
 import { applyH, lineSegments } from '../core/geometry';
@@ -269,7 +269,7 @@ export default function Calling({ go, cam, cal, setCal, status, settings, setDet
       ended: new Date().toISOString(),
       camera: st ? { position: st.position, fps: st.fps, width: st.w, height: st.h, fovDegrees: st.fov } : null,
       lines: se && se.lines,
-      calibration: c ? { H: c.H, K: c.K, height: c.height, offMiddle: c.x, fenceBehindBaseline: c.back, refined: c.refined, crossingsFound: c.found } : null,
+      calibration: c ? { H: c.H, K: c.K, height: c.height, offMiddle: c.x, fenceBehindBaseline: c.back, refined: c.refined, crossingsFound: c.found, ...(c.farRough ? { farRough: true } : null) } : null,
       // every bounce the umpire judged or let go: where (metres from the court's middle), by how much, and what was said
       events: n.events,
       // turns in the ball's flight it looked at and did not take for a bounce, with why
@@ -338,7 +338,9 @@ export default function Calling({ go, cam, cal, setCal, status, settings, setDet
         if (!ev) continue;
         const r3 = (v) => Math.round(v * 1000) / 1000;
         const note = { t: r3(ev.t), bounce: r3(ev.tb), x: r3(ev.x), y: r3(ev.y), half: ev.half };
-        if (ev.type === 'call') {
+        // at a far baseline that can't be called from here (guide.js farBaseline), a bounce is let go, whatever it measured
+        const notHere = ev.type === 'call' ? uncalled(ev) : null;
+        if (ev.type === 'call' && !notHere) {
           // judged by the umpire, a serve against its service box, with the doubt it used (grown by the ball's speed)
           const serve = !!ev.serve;
           const doubt = Number.isFinite(ev.doubt) ? ev.doubt : doubtAt(cal, ev.x, ev.y);
@@ -395,7 +397,9 @@ export default function Calling({ go, cam, cal, setCal, status, settings, setDet
                           (src/core/umpire.js)
              doubt and path are new with 0.3.0, serve with serve calls: older files lack them (review.js works the
              doubt out again from the session's court where it can, and draws no way in; their serves were never
-             judged, and are kept with notCalled). */
+             judged, and are kept with notCalled). A bounce at the far baseline where that can't be called from
+             where the phone is (guide.js farBaseline, from 2 December 2026) is no call either: kept with notCalled,
+             'far baseline: not called from where the phone is' (calls.js uncalled). */
           const path = wayIn(cal, ump.current.pts, ev);
           const fast = Number.isFinite(ev.doubtSpeed) && r3(ev.doubtSpeed) > 0 ? { doubtSpeed: r3(ev.doubtSpeed) } : null;
           const event = { ...note, ...scored, out: ev.out, margin: r3(ev.margin), line: ev.line, called: close ? 'too close' : ev.out ? (said ? (serve ? 'fault' : 'out') : (serve ? 'fault, muted' : 'out, muted')) : 'in', doubt: r3(doubt), ...fast, ...(path ? { path } : null), ...(serve ? { serve: ev.serve, ...(ev.from ? { from: ev.from } : null), ...(second ? { second } : null) } : null), ...(ev.net ? { net: ev.net } : null) };
@@ -404,10 +408,10 @@ export default function Calling({ go, cam, cal, setCal, status, settings, setDet
           if (serve && ev.out && !close) faultsSeen.current++;
           viewCalls.current = viewCalls.current.concat(readCall(event, n)).slice(-VIEW_KEEPS);
         } else {
-          notes.current.events.push({ ...note, notCalled: ev.why });
+          notes.current.events.push({ ...note, notCalled: notHere || ev.why });
           // a serve taken as good without being judged (too far from the boxes to judge): the last serve, for a let
           const m = matchRef.current;
-          if (m && typeof ev.why === 'string' && ev.why.startsWith('serve:')) {
+          if (m && !notHere && typeof ev.why === 'string' && ev.why.startsWith('serve:')) {
             const at = serveOf(m, faults.current);
             if (at) lastServe.current = { points: m.points.length, second: at.second, fault: false, gave: false };
           }

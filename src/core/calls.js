@@ -103,6 +103,22 @@ export function doubtAt(cal, x, y) {
 export const SPEED_DOUBT = 0.25;
 export const MOST_DOUBT = 0.3;
 
+/* ---------- the far baseline, where it can't be called (2 December 2026) ----------
+   The doubt a ball is given where it can't be called at all: at the far baseline, where that can't be called from
+   where the phone is (the net hides it, or a pixel there covers too much of it: guide.js farBaseline, callableAt).
+   doubtFor gives it there (its first line), whatever was measured. More than any ball is ever measured out by, so the
+   umpire judges it in (a serve there is good: umpire.js) and calling lets it go, kept among what it didn't call
+   (Calling.js); never kept as a call's doubt. */
+import { callableAt } from './guide.js';
+
+export const NOT_CALLED = 1000;
+
+// Why a bounce the umpire judged isn't a call at all (its doubt is NOT_CALLED), as it is kept, or null.
+export const FAR_NOT_CALLED = 'far baseline: not called from where the phone is';
+export const uncalled = (ev) => (ev && ev.doubt >= NOT_CALLED ? FAR_NOT_CALLED : null);
+const notCalledHere = (cal, x, y) => (callableAt(cal, x, y) ? null : { doubt: NOT_CALLED, spot: NOT_CALLED, speed: null, notCalled: true });
+// ---------- (the far baseline: end) ----------
+
 /* The doubt for a judged bounce at x, y: { doubt, spot, speed } in metres, doubt = spot + speed (speed null where the
    ball's speed isn't known: then doubt is the spot's alone).
      v         the ball's velocity coming into the bounce ([vx, vy, …], metres a second, court axes), or null
@@ -110,6 +126,7 @@ export const MOST_DOUBT = 0.3;
      fps       the camera's frames a second
      strength  SPEED_DOUBT unless another is being tried (the umpire's params.speedDoubt; 0: the spot's alone) */
 export function doubtFor(cal, x, y, { v = null, n = null, fps = null, strength = SPEED_DOUBT } = {}) {
+  if (notCalledHere(cal, x, y)) return notCalledHere(cal, x, y);
   const spot = doubtAt(cal, x, y);
   const known = Array.isArray(v) && Array.isArray(n) && [v[0], v[1], n[0], n[1]].every(Number.isFinite) && fps > 0;
   const pixel = known ? pixelAt(cal, x, y) : null;

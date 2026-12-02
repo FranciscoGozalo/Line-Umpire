@@ -1,10 +1,12 @@
 /* Step 4: what the phone has worked out about where it is, how close its calls should be, and a few things to check
-   before you play: the mount (a shake test), the speaker, the battery, the heat. Then Start Calling. With Spoken
-   Directions on, the shake test is talked through in The Tennis Broker voice (src/voice.js; core/directions.js), at
-   once, as the iPhone voice said it before. */
+   before you play: the mount (a shake test), the speaker, the battery, the heat. Where the phone is says whether the
+   far baseline can be called from there (guide.js farBaseline: the net hides it from a phone too low, or a pixel
+   covers too much of it), and if not, what would let it be ("Raise the phone about 30 cm to call it."). Then Start
+   Calling. With Spoken Directions on, the shake test is talked through in The Tennis Broker voice (src/voice.js;
+   core/directions.js), at once, as the iPhone voice said it before. */
 import React, { useEffect, useRef, useState } from 'react';
 import { audioRoute, battery, motion, thermalState } from '../../modules/line-umpire-camera';
-import { expectations, framing, turnedBy } from '../core/guide';
+import { expectations, farBaseline, farWords, framing, turnedBy } from '../core/guide';
 import { Button, Group, Row, Rows, Tx } from '../ui/kit';
 import { Page } from '../ui/layout';
 import { useColours, useType } from '../ui/theme';
@@ -48,6 +50,8 @@ export default function Checks({ go, cal, settings, record, recording, status, i
 
   const ex = expectations(cal);
   const fr = framing(cal);
+  // the far baseline: called, or not from here (hidden by the net, or too far), with what would let it be
+  const far = farWords(farBaseline(cal));
 
   function testMount() {
     if (settings.voice) sayWords('Give the fence a gentle shake, then let go.', { interrupt: true });
@@ -113,6 +117,7 @@ export default function Checks({ go, cal, settings, record, recording, status, i
           <Row title="Height" value={`${cal.height.toFixed(2)} m`} tone={cal.height >= 2.5 ? 'good' : cal.height < 1.8 ? 'warn' : null} />
           <Row title="Off the Middle" value={`${Math.abs(cal.x).toFixed(1)} m`} tone={Math.abs(cal.x) <= 1.5 ? 'good' : null} />
           <Row title="Fence Behind the Baseline" value={`${cal.back.toFixed(1)} m`} />
+          <Row title="Far Baseline" value={far ? far.short : 'Called'} tone={far ? 'warn' : 'good'} />
           <Row title="Line Crossings Found" value={cal.refined ? `${cal.found} of ${cal.expected || cal.found}` : 'None used'} tone={cal.refined ? 'good' : 'warn'} />
         </Rows>
       </Group>

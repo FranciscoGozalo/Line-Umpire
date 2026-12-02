@@ -45,10 +45,15 @@ The three levels (`lineCall`):
 
 **If in doubt, it's in** (`doubtFor`): a ball measured out by less than the camera can tell isn't called. What it can
 tell is the spot's doubt (`doubtAt`: about 1.5 cm near the phone and about 5 cm at the far baseline on a well-found
-court, and three times as much when only your marks were used), grown since 30 November 2026 by how fast the ball
-comes across the line (**The doubt grows with the ball's speed**, below). The spot's doubt alone halved the wrong
-"Out" calls in the simulator (28 to 13 in 867 bounces) and let about two close outs go for each one it saved. The
-screen still lists every close ball with what was measured.
+court, and three times as much when only your marks were used, or on the far half of a court Mark refined on its
+near half only, `farRough`), grown since 30 November 2026 by how fast the ball comes across the line (**The doubt
+grows with the ball's speed**, below). The spot's doubt alone halved the wrong "Out" calls in the simulator (28 to 13
+in 867 bounces) and let about two close outs go for each one it saved. The screen still lists every close ball with
+what was measured. Where the far baseline can't be called from where the phone is (the net hides it, or a pixel there
+covers more than 40 cm: `guide.js` `farBaseline`; README, "The far baseline and the net"), a ball measured within a
+metre of it or beyond is never called (2 December 2026): `doubtFor` gives it `NOT_CALLED`, more than any ball is
+measured out by, so a serve there is judged good, and Calling keeps it among what it didn't call ("far baseline: not
+called from where the phone is"), never as a call.
 
 **Takes** (`Takes`): each call and level has its own shuffled round of takes. Every take is heard once before any
 comes back, and a new round never starts with the take just heard.
@@ -196,6 +201,7 @@ found and not found were (the chair's `found` and `notFound`); every other direc
 | Aim, the level (`guide.js` `levelAdvice`) | Turn the phone on its side. · Level. · Turn it on the mount: raise the left end a touch. (and a little, a fair bit, a lot; the right end the same: eight sentences, each recorded whole) |
 | Checks, the mount | Give the fence a gentle shake, then let go. · It moved. Aim it and mark the court again. · It wobbles. Tighten the mount, then test again. · Mount is solid. |
 | Calling | A made-up rally. This is how the calls will sound. · Check the court still lines up. · That's the demonstration. |
+| Aim, a court found whose far baseline can't be called (2 December 2026) | Court found, but the far baseline won’t be called from here: raise the phone, or tap Start Now. |
 
 - **Which are said.** "Waiting for the motion sensor…" is shown but never said (Aim says the level only while the
   phone is off level, which needs a reading), so it isn't recorded. "Level." and the four "a touch" sentences
@@ -225,6 +231,14 @@ found and not found were (the chair's `found` and `notFound`); every other direc
   seconds never plays over itself, and the court found still cuts in at once.
 - **A sentence changed on a screen** is said by the iPhone voice until it is recorded: the test fails for any words
   a screen says with `sayWords` that `DIRECTIONS` hasn't, and for any direction missing a take.
+- **The court found with its far baseline not called** (2 December 2026, `dir_found_far`; README, "The far baseline
+  and the net"): made the same way, "[calm]" and its words, Eleven v4. Two wordings were tried first and let go: "Court
+  found, but the far baseline can't be called from here. Raise the phone, or tap Start Now." (one take heard as "file
+  baseline") and "Court found. The far baseline won't be called from here: raise the phone, or tap Start Now." (a
+  pause over half a second after "found"); the third, one sentence, kept two of its three takes: each heard saying
+  exactly its words, longest pause 0.49 and 0.35 s, pitched 132 and 130 Hz, levelled as the others (voiced part
+  -16.7 dB). 6.7 seconds each, the longest direction (the test allows up to 7). 807 characters sent in all, the
+  takes let go included.
 
 ## For Francisco to decide
 

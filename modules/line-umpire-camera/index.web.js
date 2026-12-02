@@ -1,6 +1,6 @@
 /* A stand-in for the native side, for the browser preview only (Metro picks this file for the web; the iPhone gets
    index.js and the Swift). The camera shows a drawn tennis court as a phone on the back fence would see it: a pinhole
-   camera 2.6 m up, 6 m behind the baseline, a 72° lens. The line finder answers with where the crossings really are,
+   camera 2.6 m up (sim.height), 6 m behind the baseline, a 72° lens. The line finder answers with where the crossings really are,
    so Mark the court works as it does on the phone. `sim` holds what the phone would report (which way up it is, the
    speaker, the battery, the heat, what the build can do); src/preview.web.js sets it from the page's address. Like
    0.2.0 it can do nothing beyond the first build, unless the address asks for the ball network (&net=): then it says
@@ -15,6 +15,7 @@ export const sim = {
   tilt: 12,
   picture: null, // 'landscape' | 'portrait' to say which way the camera's picture is, whatever the window's shape
   crossings: true, // false: the line finder finds none, so the court is from the marks alone
+  height: 2.6, // metres: how far up the back fence the phone is (6 m behind the baseline)
   route: { name: 'Speaker', type: 'Speaker' },
   battery: { level: 0.82, state: 'unplugged' },
   heat: 'nominal',
@@ -29,16 +30,26 @@ const HFOV = 72;
 const LONG = 1920;
 const SHORT = 1080;
 const FOCAL = (LONG / 2) / Math.tan((HFOV * Math.PI) / 360);
-const EYE = [0.3, -COURT.halfL - 6, 2.6];
-const PITCH = (Math.atan2(EYE[2], 6) + Math.atan2(EYE[2], 6 + 2 * COURT.halfL)) / 2;
-const YAW = Math.atan2(-EYE[0], 6 + COURT.halfL);
-const FWD = [Math.sin(YAW) * Math.cos(PITCH), Math.cos(YAW) * Math.cos(PITCH), -Math.sin(PITCH)];
-const RIGHT = (() => { const n = Math.hypot(FWD[0], FWD[1]); return [FWD[1] / n, -FWD[0] / n, 0]; })();
-const DOWN = [FWD[1] * RIGHT[2] - FWD[2] * RIGHT[1], FWD[2] * RIGHT[0] - FWD[0] * RIGHT[2], FWD[0] * RIGHT[1] - FWD[1] * RIGHT[0]];
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+
+// The camera, 6 m behind the baseline and sim.height up (2.6 m; the preview's &height= puts it elsewhere)
+let made = null;
+function eye() {
+  const height = sim.height || 2.6;
+  if (made && made.height === height) return made;
+  const EYE = [0.3, -COURT.halfL - 6, height];
+  const PITCH = (Math.atan2(EYE[2], 6) + Math.atan2(EYE[2], 6 + 2 * COURT.halfL)) / 2;
+  const YAW = Math.atan2(-EYE[0], 6 + COURT.halfL);
+  const FWD = [Math.sin(YAW) * Math.cos(PITCH), Math.cos(YAW) * Math.cos(PITCH), -Math.sin(PITCH)];
+  const RIGHT = (() => { const n = Math.hypot(FWD[0], FWD[1]); return [FWD[1] / n, -FWD[0] / n, 0]; })();
+  const DOWN = [FWD[1] * RIGHT[2] - FWD[2] * RIGHT[1], FWD[2] * RIGHT[0] - FWD[0] * RIGHT[2], FWD[0] * RIGHT[1] - FWD[1] * RIGHT[0]];
+  made = { height, EYE, PITCH, FWD, RIGHT, DOWN };
+  return made;
+}
 
 // Where a point of the world lands in a picture w by h (pixels, not mirrored).
 export function project(X, w = LONG, h = SHORT) {
+  const { EYE, FWD, RIGHT, DOWN } = eye();
   const d = [X[0] - EYE[0], X[1] - EYE[1], X[2] - EYE[2]];
   const z = Math.max(0.05, dot(FWD, d));
   return { u: (FOCAL * dot(RIGHT, d)) / z + w / 2, v: (FOCAL * dot(DOWN, d)) / z + h / 2 };
@@ -52,7 +63,7 @@ export function pictureSize(windowW, windowH) {
 function sceneSvg(w, h) {
   const P = (x, y, z = 0) => { const p = project([x, y, z], w, h); return `${p.u.toFixed(1)},${p.v.toFixed(1)}`; };
   const poly = (pts, fill, extra = '') => `<polygon points="${pts.map((p) => P(...p)).join(' ')}" fill="${fill}" ${extra}/>`;
-  const horizon = h / 2 - FOCAL * Math.tan(PITCH);
+  const horizon = h / 2 - FOCAL * Math.tan(eye().PITCH);
   const L = COURT.halfL;
   const D = COURT.halfD;
   const fenceY = L + 6.5;
@@ -88,7 +99,7 @@ const FPS = { front: 120, back: 240, backWide: 60 };
 export const CameraView = forwardRef(function CameraView({ style, position = 'front', onStatus, ballNet }, ref) {
   const win = useWindowDimensions();
   const { w, h } = pictureSize(win.width, win.height);
-  const uri = useMemo(() => uriOf(sceneSvg(w, h)), [w, h]);
+  const uri = useMemo(() => uriOf(sceneSvg(w, h)), [w, h, sim.height]);
   const mirrored = position === 'front';
 
   useImperativeHandle(ref, () => ({
