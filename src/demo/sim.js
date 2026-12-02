@@ -329,8 +329,24 @@
         if (b.bounced || !b.stopped) return { bounce, next: null };
         return { bounce, next: { t: tb + b.tEnd, p: b.p } };
       }
-      const b = flight(a.pb, vout, S * 0.3, { rec: true, maxT: 0.45 });
-      addSamples(b.T, b.P, tb, true);
+      if (!o.after) {
+        const b = flight(a.pb, vout, S * 0.3, { rec: true, maxT: 0.45 });
+        addSamples(b.T, b.P, tb, true);
+        return { bounce, next: null };
+      }
+      // the ball left to bounce on for o.after seconds: its second bounce (and any after it) kept, as 'second'
+      let left = o.after, at = a.pb, vel = vout, t0 = tb;
+      while (left > 0.01) {
+        const b = flight(at, vel, S * 0.3, { rec: true, maxT: left });
+        addSamples(b.T, b.P, t0, true);
+        if (!b.bounced) break;
+        bounces.push({ t: t0 + b.tb, x: b.pb[0], y: b.pb[1], vin: b.vin, kind: 'second', by });
+        left -= b.tb;
+        t0 += b.tb;
+        at = b.pb;
+        vel = [MU_BOUNCE * b.vin[0], MU_BOUNCE * b.vin[1], -E_BOUNCE * b.vin[2]];
+        if (vel[2] < 1) break;
+      }
       return { bounce, next: null };
     }
 
@@ -457,6 +473,8 @@
        feed      a ball sent to the server from the other end before the first serve
        faultGap  seconds without the ball between a fault and the second serve (2.2 unless given)
        serveOut  how likely each serve is aimed out of its box (0.12 for a first serve, 0.03 for a second, unless given)
+       after     seconds the ball is left to bounce on after a point's last bounce (its second bounce kept, kind
+                 'second'); 0.45 s of flight and no second bounce unless given
      next(t0, at): at { server: 'near' | 'far', side: 'deuce' | 'ad' } serves the point from there (a match's
      scoreboard); otherwise the near end serves four points, then the far end four, deuce and ad in turn. */
   function Match(seed, opts) {
@@ -472,7 +490,7 @@
     const pt = simulatePoint(this.rand, {
       server, side, closeProb: o.closeProb, lines: o.lines,
       serverX: o.serverX, preServe: o.preServe, retoss: o.retoss, feed: o.feed,
-      faultGap: o.faultGap, serveOut: o.serveOut,
+      faultGap: o.faultGap, serveOut: o.serveOut, after: o.after,
     });
     pt.server = server;
     pt.side = side;

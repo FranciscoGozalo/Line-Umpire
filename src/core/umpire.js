@@ -110,10 +110,12 @@ export const UMPIRE_DEFAULTS = {
   smallFrom: 5, // pixels: where a ball on the ground would be this big or more, one too small isn't a bounce
   // the turn itself: what a bounce can and can't do to the ball's way in the picture (decide says why)
   turn: {
-    rise: 13, // m/s: the fastest a bounce sends a ball up, measured as a ball on the ground there would move up the picture
+    rise: 16, // m/s: the fastest a bounce sends a ball up, measured as a ball on the ground there would move up the picture
+    away: 30, // m/s: the fastest a ball goes on away from the phone after a bounce on the far half (which also moves it up)
     back: 1.0, // on the phone's half: how much faster than it came down the picture a bounced ball may go back up it
     across: 6, // m/s (as rise measures it), and 3 pixels a frame: how much faster across the picture a bounce may leave
-    fall: 1, // m/s: on the far half, a ball still coming down the picture this fast after the turn didn't bounce
+    fall: 1, // m/s: on the far half, a ball still coming down the picture this fast after the turn didn't bounce (on the
+    // phone's half, one not coming down it this fast into the turn)
     still: 1.2, // m/s: on the far half, a ball moving slower than this after the turn has come to rest, not bounced
     turned: 0.6, // on the phone's half, where its way in is known: the turn is at least this share of the ball's fall
   },
@@ -599,6 +601,14 @@ export class LiveUmpire {
     return (a.v - b.v) / 0.01 / this.fps;
   }
 
+  // how far up the picture a ball on the ground moves per frame when it goes away from the phone at 1 m/s there
+  alongPx(g) {
+    const a = calProject(this.cal, [g[0], g[1], BALL_R]);
+    const b = calProject(this.cal, [g[0], g[1] + 0.01, BALL_R]);
+    if (!a || !b) return 0;
+    return Math.max(0, (a.v - b.v) / 0.01 / this.fps);
+  }
+
   // the camera's distance to a court point, along the way it looks
   depth(X) {
     const c = this.cal;
@@ -675,12 +685,15 @@ export class LiveUmpire {
        court. Measured as the picture's way up at the bounce (rise: how fast a ball on the ground there moves up the
        picture for every metre a second it rises; the curves' speeds are in pixels a frame):
          · no bounce sends a ball up faster than turn.rise (a ball dropped from 10 m comes down at 14 m/s and goes back
-           up at 10). A ball hit by a racket goes up and away from the player far faster, and a racket hit near the
-           phone, a metre up, is placed on the ground far beyond where it was, where the picture's metre is smaller
-           still: it looks like a ball shot up at 20 to 50 m/s;
+           up at 10), and on the far half, where going on away from the phone also takes it up the picture, than
+           that and turn.away along the court (a serve keeps about 30 m/s past its bounce). A ball hit by a racket goes
+           up and away from the player far faster, and a racket hit near the phone, a metre up, is placed on the ground
+           far beyond where it was, where the picture's metre is smaller still: it looks like a ball shot up at 20 to
+           50 m/s;
          · on the phone's half the ball comes towards the phone, down the picture, and after a bounce goes on coming
            towards it while it rises: back up the picture slower than it came down. A racket sends it away from the
-           phone and up, both up the picture: faster than it came;
+           phone and up, both up the picture: faster than it came. A ball not coming down the picture into the turn
+           (as fast as one falling at turn.fall) wasn't coming down to the ground there at all;
          · a bounce keeps the ball's way across the court, and slows it: across the picture it never turns back faster
            than it came, nor goes on faster than it came, by more than turn.across (a ball rising from a bounce near
            the picture's edge drifts across it a little; a far ball's few pixels a frame don't count). A racket sends a
@@ -699,7 +712,9 @@ export class LiveUmpire {
     const tn = this.p.turn;
     // where the network alone carries the track (its spots 1/30 of a second apart: thin, in the camera's frames), the
     // curves are fitted to fewer spots and the moment of the bounce, and so the speeds at it, are less sure
-    if (up > tn.rise * Math.max(1, this.thin)) return this.let(t, best.tb, 'it went up from the turn faster than a bounce sends a ball: a racket hit', { ...at, up: Math.round(up * 10) / 10 });
+    const along = g[1] > 0 && rise > 0 ? tn.away * this.alongPx(g) / rise : 0;
+    if (up > tn.rise * Math.max(1, this.thin) + along) return this.let(t, best.tb, 'it went up from the turn faster than a bounce sends a ball: a racket hit', { ...at, up: Math.round(up * 10) / 10 });
+    if (g[1] < 0 && cv[1] < tn.fall * rise) return this.let(t, best.tb, 'it was not coming down the picture into the turn: not a bounce', at);
     if (g[1] < 0 && cv[1] > 0 && -cv[3] > tn.back * cv[1]) return this.let(t, best.tb, 'it went back up the picture faster than it came down: a racket hit', at);
     const sideways = Math.max(tn.across * rise, 3);
     if (cu[1] * cu[3] < 0 ? Math.abs(cu[3]) > Math.max(Math.abs(cu[1]), sideways) : Math.abs(cu[3]) - Math.abs(cu[1]) > sideways) {
