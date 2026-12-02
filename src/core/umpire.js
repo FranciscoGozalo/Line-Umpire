@@ -874,7 +874,7 @@ export class LiveUmpire {
     // its way in over the serve's flight, or on the phone's half over the shorter stretch where the longer takes in
     // the hit and can't be fitted (path.js SPAN; on the far half that stretch can't tell the ball's speed along the
     // court): from across the net, at a serve's speed
-    const g = flightInto(this.cal, this.pts, ev, sv.span) || (ev.half === 'near' ? flightInto(this.cal, this.pts, ev) : null);
+    const g = flightInto(this.cal, this.pts, ev, sv.span) || flightInto(this.cal, this.pts, ev, 0.8 * sv.span) || (ev.half === 'near' ? flightInto(this.cal, this.pts, ev) : null);
     const fast = !!g && (end === 'near' ? g.v[1] > 0 : g.v[1] < 0) && Math.hypot(g.v[0], g.v[1]) >= sv.speed;
     if (Math.max(Math.abs(ev.x) - COURT.halfS, Math.abs(ev.y) - COURT.svc) > sv.far) {
       // deep, with no server known: a ball sent to the server between points (a serve never misses its box by that
