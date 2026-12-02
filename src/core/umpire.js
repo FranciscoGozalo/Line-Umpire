@@ -112,7 +112,10 @@ export const UMPIRE_DEFAULTS = {
   turn: {
     rise: 13, // m/s: the fastest a bounce sends a ball up, measured as a ball on the ground there would move up the picture
     back: 1.0, // on the phone's half: how much faster than it came down the picture a bounced ball may go back up it
+    across: 6, // m/s (as rise measures it), and 3 pixels a frame: how much faster across the picture a bounce may leave
     fall: 1, // m/s: on the far half, a ball still coming down the picture this fast after the turn didn't bounce
+    still: 1.2, // m/s: on the far half, a ball moving slower than this after the turn has come to rest, not bounced
+    turned: 0.6, // on the phone's half, where its way in is known: the turn is at least this share of the ball's fall
   },
   netFoot: 0.4, // metres from the net within which a bounce is a ball that came off the net (no shot lands so close)
   second: {
@@ -677,9 +680,17 @@ export class LiveUmpire {
          · on the phone's half the ball comes towards the phone, down the picture, and after a bounce goes on coming
            towards it while it rises: back up the picture slower than it came down. A racket sends it away from the
            phone and up, both up the picture: faster than it came;
+         · a bounce keeps the ball's way across the court, and slows it: across the picture it never turns back faster
+           than it came, nor goes on faster than it came, by more than turn.across (a ball rising from a bounce near
+           the picture's edge drifts across it a little; a far ball's few pixels a frame don't count). A racket sends a
+           ball coming in from one side back the way it came, or out across the court;
+         · on the phone's half, where the ball's way in is known (path.js flightInto), the turn is most of its fall:
+           a bounce turns a ball coming down at so many metres a second into one going up at three quarters of that,
+           a change in the picture of one and three quarters of its fall; a ball whose fall in the picture only
+           slows (a ball in the air the track lost for a moment) didn't bounce;
          · on the far half the ball goes away from the phone after a bounce while it rises, both up the picture: a ball
            still coming down the picture after the turn (a far ball in the air whose fall the curves saw slow) didn't
-           bounce.
+           bounce, nor did one hardly moving after it (a ball come to rest by the net, the track jumping onto it).
        None of this needs the ball's size, so a spot smeared by its speed or softened by a squeezed video changes
        nothing here. */
     const { cu, cv } = best.r;
@@ -689,7 +700,16 @@ export class LiveUmpire {
     // curves are fitted to fewer spots and the moment of the bounce, and so the speeds at it, are less sure
     if (up > tn.rise * Math.max(1, this.thin)) return this.let(t, best.tb, 'it went up from the turn faster than a bounce sends a ball: a racket hit', { ...at, up: Math.round(up * 10) / 10 });
     if (g[1] < 0 && cv[1] > 0 && -cv[3] > tn.back * cv[1]) return this.let(t, best.tb, 'it went back up the picture faster than it came down: a racket hit', at);
+    const sideways = Math.max(tn.across * rise, 3);
+    if (cu[1] * cu[3] < 0 ? Math.abs(cu[3]) > Math.max(Math.abs(cu[1]), sideways) : Math.abs(cu[3]) - Math.abs(cu[1]) > sideways) {
+      return this.let(t, best.tb, 'it went across the picture faster after the turn than before: a racket hit', at);
+    }
     if (g[1] >= 0 && up < -tn.fall) return this.let(t, best.tb, 'it kept coming down after the turn: not a bounce', at);
+    if (g[1] >= 0 && Math.hypot(cu[3], cv[3]) < tn.still * rise) return this.let(t, best.tb, 'it hardly moved after the turn: a ball come to rest, not a bounce', at);
+    if (g[1] < 0) {
+      const f = flightInto(this.cal, this.pts, { tb: best.tb, x: g[0], y: g[1] });
+      if (f && f.v[2] < 0 && cv[1] - cv[3] < tn.turned * -f.v[2] * rise) return this.let(t, best.tb, 'its fall only slowed at the turn: not a bounce', at);
+    }
     /* Its size, against a ball on the ground there: a racket hit a metre up is nearer the phone than the ground its
        picture lands on, so it looks bigger. A spot is measured bigger than the ball for two reasons that have nothing
        to do with where it is: a moving ball smears along its way while the shutter is open (the finder measures the
