@@ -55,7 +55,7 @@ export function runLive(cfg, nPoints, seed, params) {
       else if (ev) silent.push(ev);
     }
     for (const b of pt.bounces) truth.push({ ...b, point: i, server: pt.server, side: pt.side, seen: SIM.inFrame(cam, SIM.project(cam, [b.x, b.y, SIM.BALL_R]), 0) });
-    t0 = pt.end + 2.4;
+    t0 = pt.end + (cfg.rest == null ? 2.4 : cfg.rest);
   }
   // match each call, and each bounce not called, to the bounce it was about
   const used = new Set();

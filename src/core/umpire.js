@@ -134,6 +134,7 @@ export const UMPIRE_DEFAULTS = {
     speed: 12, // metres a second across the court a serve comes in at, at least, where nothing else says it was one
     again: 25, // seconds after a fault in which the second serve is looked for from the same end
     letWithin: 8, // seconds after the serve's bounce in which a let can still be given while the rally goes on
+    side: 0.15, // metres from the centre mark the server's bounce by hand must be to tell the court from it
   },
 };
 
@@ -749,6 +750,8 @@ export class LiveUmpire {
       pt.cross = [];
       pt.serveDone = false;
       pt.server = half;
+      // where the server stands: right or left of the centre mark, so which court the serve is from
+      pt.serverX = ev.x;
       this.taken(ev);
       return { type: 'bounce', why: 'bounced before serving', ...ev };
     }
@@ -868,6 +871,12 @@ export class LiveUmpire {
     if (!court && across) {
       court = this.courtFrom(f.v, ev, end);
       if (court) from = 'way in';
+    }
+    // the way in not sure enough: where the server was seen bouncing the ball, more than serve.side from the centre
+    // mark (a server stands to one side of it, and bounces the ball in front of their feet)
+    if (!court && pt.server === end && Number.isFinite(pt.serverX) && Math.abs(pt.serverX) >= sv.side) {
+      court = (pt.serverX > 0) === (end === 'near') ? 'deuce' : 'ad';
+      from = 'server';
     }
     const rect = serveRect(end, court, this.lines);
     const j = judge(rect, ev.x, ev.y);

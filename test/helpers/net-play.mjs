@@ -179,7 +179,7 @@ export function playNet(cfg, nPoints, seed, opts = {}) {
         }
       }
     }
-    t0 = pt.end + 2.4;
+    t0 = pt.end + (cfg.rest == null ? 2.4 : cfg.rest);
   }
   return { events, calls: events.filter((e) => e.type === 'call'), letGo: ump.letGo, ump, bounces, hits, looks };
 }

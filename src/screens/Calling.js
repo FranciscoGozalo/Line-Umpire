@@ -373,8 +373,9 @@ export default function Calling({ go, cam, cal, setCal, status, settings, setDet
                           'fault, muted'
                serve      only for a serve: the box it was judged against, 'deuce' or 'ad' (the court served from), or
                           'either' where it couldn't be told (then only the lines both boxes share were judged: never
-                          the centre line); from, how the box was known: 'match' or 'way in' (src/core/umpire.js);
-                          second, true for a second serve in a match
+                          the centre line); from, how the box was known: 'match', 'way in' or 'server' (where
+                          the server bounced the ball; src/core/umpire.js); second, true for a second serve in a
+                          match
                doubt      metres: how far out the ball had to be measured to be called (calls.js doubtFor): the
                           spot's doubt, grown by the ball's speed across the line; out by no more than this is
                           'too close'
