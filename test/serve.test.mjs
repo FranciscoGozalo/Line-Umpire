@@ -305,3 +305,72 @@ test('serves and rally balls alike are judged with the doubt grown by their spee
     assert.ok(c.doubtSpeed == null || c.doubtSpeed === 0);
   }
 });
+
+/* A serve with no pause before it (2 December 2026). On Francisco's clips the ball was in sight between points (sent
+   back to the server, bounced, picked up), the umpire never saw the ball away for long enough to start a new point, and
+   a serve a metre long was judged as a rally ball, in. In a match the scoreboard says when a point is over: the next
+   bounce across the net is the serve, as after a let. */
+test('in a match, the serve after a point given is judged even when the ball was never away', () => {
+  // the next point's ball in sight 0.6 s after the last one went: never away the 1.5 s that starts a point by itself
+  for (const play of [{ serverX: [0.2, 1.5] }, { serverX: [0.2, 1.5], preServe: 2, feed: true }]) {
+    const r = runLive({ ...FRONT, match: true, rest: 0.6, play }, 50, 29);
+    const what = JSON.stringify(play);
+    assert.ok(r.serveCalls >= 0.95 * r.serveBounces, `${what}: ${r.serveCalls} of ${r.serveBounces} serves judged`);
+    assert.equal(r.wrongBox, 0);
+    assert.deepEqual(r.notServes, []);
+    assert.equal(r.rows.filter((x) => x.c.serve && x.b.kind === 'shot').length, 0, `${what}: a rally ball judged as a serve`);
+    assert.equal(r.callsOn('feed'), 0, `${what}: a ball sent to the server judged`);
+    assert.ok(r.faultsMissed <= 2, `${what}: ${r.faultsMissed} faults missed`);
+    assert.ok(r.called >= 0.95 * r.rallyBounces, `${what}: called ${r.called} of ${r.rallyBounces}`);
+  }
+  // without a match nothing says the point is over: a serve with no pause and no bounce by hand before it is still
+  // judged as a rally ball, and no rally ball as a serve
+  const r = runLive({ ...FRONT, rest: 0.6, play: { serverX: [0.2, 1.5] } }, 50, 29);
+  assert.ok(r.serveCalls <= 0.3 * r.serveBounces, `${r.serveCalls} of ${r.serveBounces}`);
+  assert.equal(r.rows.filter((x) => x.c.serve && x.b.kind === 'shot').length, 0);
+});
+
+test('a point given is the point that was played up to the frames already seen, and the next serve after them', () => {
+  const rand = SIM.makeRand(3);
+  const cam = SIM.makeCamera(FRONT);
+  const K = intrinsics(cam.W, cam.H, cam.hfov);
+  const corners = Object.values(cornerPoints('singles')).map(([X, Y]) => { const p = SIM.project(cam, [X, Y, 0]); return { u: p.u + rand.gauss(), v: p.v + rand.gauss() }; });
+  const ump = new LiveUmpire(calibrateFromCorners(corners, K, 'singles'), 120, { lines: 'singles' });
+  ump.serveFrom({ end: 'far', court: 'deuce', point: 3 });
+  ump.frame(1, []);
+  ump.point.serveDone = true;
+  // the same point again (a fault, the match changed some other way): nothing
+  ump.serveFrom({ end: 'far', court: 'ad', point: 3 });
+  ump.frame(1.01, []);
+  assert.equal(ump.point.serveDone, true);
+  // a point given: not for the frames already seen, still to be followed; from the next one on, the serve is due
+  ump.serveFrom({ end: 'near', court: 'deuce', point: 4 });
+  assert.equal(ump.point.serveDone, true);
+  ump.frame(1.02, []);
+  assert.deepEqual([ump.point.serveDone, ump.point.server, ump.point.faults], [false, 'near', 0]);
+  // taken back too
+  ump.point.serveDone = true;
+  ump.serveFrom({ end: 'far', court: 'ad', point: 3 });
+  ump.frame(1.03, []);
+  assert.deepEqual([ump.point.serveDone, ump.point.server], [false, 'far']);
+  // no match: nothing
+  ump.point.serveDone = true;
+  ump.serveFrom(null);
+  ump.frame(1.04, []);
+  assert.equal(ump.point.serveDone, true);
+});
+
+test('without a match, the box from where the server bounced the ball, where the way in can\'t tell it', () => {
+  // singles servers stand near the centre mark, where the way in followed back can't tell the box (sure, 1 m)
+  const r = runLive({ ...FRONT, play: { serverX: [0.2, 1.5], preServe: 2 } }, 60, 23);
+  assert.ok(r.serveCalls >= 0.95 * r.serveBounces, `${r.serveCalls} of ${r.serveBounces}`);
+  assert.equal(r.wrongBox, 0);
+  const told = r.boxes.deuce + r.boxes.ad;
+  assert.ok(told >= 0.85 * r.serveCalls, `the box told for ${told} of ${r.serveCalls}`);
+  assert.ok(r.serveRows.filter((x) => x.c.from === 'server').length >= 0.3 * r.serveCalls);
+  // mostly at the phone's end, where a bounce by hand is told well (and never the wrong box: above)
+  const fromServer = r.serveRows.filter((x) => x.c.from === 'server');
+  assert.ok(fromServer.filter((x) => x.b.server === 'near').length >= 0.8 * fromServer.length);
+  assert.deepEqual(r.notServes, []);
+  assert.equal(r.faultsMissed, 0);
+});
