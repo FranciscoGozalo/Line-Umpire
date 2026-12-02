@@ -216,7 +216,7 @@ export class LiveUmpire {
     // started again (a shake, or calling paused): it would come far too late
     if (this.bnet) {
       for (const h of this.held) this.letHeld(h.ev, 'the track started again before the ball network answered', null);
-      for (const ev of this.ready) this.letHeld(ev, 'the track started again before the call went out', null);
+      for (const ev of this.ready) if (ev.type === 'call') this.letHeld(ev, 'the track started again before the call went out', null);
       this.held = [];
       this.ready = [];
       this.wants = [];

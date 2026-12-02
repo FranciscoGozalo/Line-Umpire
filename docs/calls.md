@@ -512,3 +512,51 @@ as its others: "Let. First service." and "Let. Second service." (`CHAIR_LINES` `
   inside the chair's -14.2 to -16.9. 2.19 and 2.25 seconds, about 0.85 s of pause after "Let.", as "Let. The phone has
   moved." has.
 - The iPhone voice says the same words wherever a recording can't play, as for every line.
+
+## A racket hit is never a bounce (1 December 2026)
+
+Francisco's first clip from behind the baseline, run through the app's own code (16.5 s of a rally, filmed by another
+app at 60 frames a second, 0.5× lens, 1.8 m up and 6.2 m behind the baseline; 8 bounces, all in, checked by hand),
+showed the umpire taking a racket hit for a bounce. With the ball network as the finder (`docs/ball-net.md`), the
+player at the phone's end hit a forehand from behind his baseline and the umpire called it "Out" by 89 cm; a
+perfect, hand-checked track did the same. Near the phone a hit looks like a bounce: the ball comes towards the phone,
+turns, and goes up and away. Two things should have stopped it, and neither did:
+
+- **Its size.** The ball at the racket, a metre up, is much nearer the phone than the ground its picture lands on, so
+  it looks bigger than a ball on the ground there would. The check ran only where a ground ball would be 5 pixels or
+  more; with a wide lens set far back a ground ball there is 3.5 pixels, and the ball at the hit measured 8.
+- **The net crossing.** A bounce is called only if the ball crossed the net since the last one. The umpire decides a
+  bounce a few frames after it (here 11), and by then the ball, hit up and away, had risen past the net's top in the
+  picture: that crossing, after the hit, was counted for it.
+
+Now (`src/core/umpire.js`, with the switch on or off):
+
+- **Too big, wherever the ball is**: bigger than a ball on the ground there by more than the tolerance (35%), by
+  more than the finder's own step and more than two steps across (it measures on a picture half the camera's size,
+  so a ball measures 2, 4, 6 pixels...: `sizeStep`, 2). Where a ground ball would be 5.7 pixels or more this is the
+  check as it was. Too small is checked only where it was (5 pixels or more): a small ball can measure a step small.
+- **Only a crossing before the bounce counts for it.** One after it, seen before the bounce was decided, doesn't. A
+  hit not called leaves the crossings as they were, so the ball it sent over is judged where it lands; a bounce taken
+  as one (called, a serve, or bounced by hand) uses them all up, as before (just after a far bounce the ball rises
+  back past the net's top in the picture: the far court is seen through the net).
+
+On the clip the forehand is let go ("the ball looked too big to be on the ground there"), and a second hit that had
+been taken for a bounce (called in) isn't either; the 8 bounces are still called in. On the simulator, 600 points a
+setup, calls at racket hits (all at the phone's end) and calls on real bounces:
+
+| Setup | Hits taken for bounces, before → now | Of them "Out" | Calls on real bounces, before → now |
+| --- | --- | --- | --- |
+| Front camera, 2.6 m up, 5 m back, 120 frames a second | 5 → 0 | 3 → 0 | 2,613 → 2,617 |
+| Back camera, 2 m up, 6 m back, 240 | 18 → 0 | 9 → 0 | 2,516 → 2,516 |
+| 0.5× lens, 1.8 m up, 6.2 m back, 120 (the clip's setup at the phone's rate) | 75 → 3 | 36 → 1 | 2,338 → 2,335 |
+| The same at 60 (the clip's) | 185 → 1 | 87 → 0 | 2,635 → 2,635 |
+
+The few left are low hits (half a metre up, about 1.5 times a ground ball's size, within the finder's step) after a
+bounce that wasn't called, whose crossing was still there. The tables above (serves and rallies, 1,200 points a run,
+`tools/doubt-sim.mjs` at the doubt's strength now) were made again with it. Serves: as they were, but one more good
+serve judged (balls sent to the server), not called. Rallies: as they were on the near half and with the back camera;
+on the front camera's far half a few more bounces were judged (a hit no longer used up their crossing): in singles
+1,493 good balls where there were 1,488 (none more called "Out"), one more out by 3 to 10 cm (called) and two more too
+close to call; in doubles one more out by 10 cm or more (called), one more by 3 to 10 cm (missed) and one more too
+close. `test/ball-net.test.mjs` plays the clip's setup on the simulator at 120 and 60 frames a second, with the network
+and without.

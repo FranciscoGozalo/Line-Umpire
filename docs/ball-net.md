@@ -4,7 +4,9 @@ Written on 30 November 2026, after Francisco asked to "use the best neural netwo
 calls". This is the survey, the choice, what the chosen network did on real tennis, and what is ready for the next
 native build. **It is wired into 0.3.0 (the branch `native`), and off until Francisco turns it on:** the app finds
 the ball with the hand-made finder, and the build that carries the network changes nothing until Neural Ball Finder,
-a switch on the first screen, is turned on (below, "In the next build" and "The switch").
+a switch on the first screen, is turned on (below, "In the next build" and "The switch"). Since 1 December 2026, with
+it on, the network finds the ball itself as well as confirming each call (below, "The network finds the ball too"):
+on a real clip from behind the baseline it found 7 of 8 bounces, all called in, where the standard finder found none.
 
 ## In short
 
@@ -26,7 +28,8 @@ a switch on the first screen, is turned on (below, "In the next build" and "The 
   second, and the public clips are few; what it gives is the ball's place in a frame, not a call. So its first use is
   a **second opinion and a follower**: the hand-made finder proposes, the network confirms the ball (and drops the
   shirts, rackets and specks), follows it into the far half where the finder loses it, and the umpire holds back any
-  call whose bounce the network did not confirm. Small crops cost an estimated 1 to 3 ms each on the Neural Engine, so
+  call whose bounce the network did not confirm. Since 1 December 2026 the umpire follows the ball from the network's
+  spots as well as the finder's ("The network finds the ball too"). Small crops cost an estimated 1 to 3 ms each on the Neural Engine, so
   a crop or two for every fourth frame is cheap; the whole picture every frame is not possible.
 - **To make it reliable on his court it needs training on his court:** about 20 minutes of rallies from the fence in
   his own Test Clips, labelled mostly by machine, and a few hours on a rented GPU (below).
@@ -245,7 +248,8 @@ court how many of the finder's spots it confirms and whether they are the ball.
    has stopped answering (not a word from it about any frame from 0.5 s before a held bounce's to the end of its
    hold: `quiet`); otherwise the standard finder calls at once, and calls held as it stops are made then, not lost
    (each change kept in `netChanges`). Switched off, it is exactly as it was (`test/ball-net.test.mjs` plays
-   simulated points through it every way, with made-up answers from the network).
+   simulated points through it every way, with made-up answers from the network). Since 1 December 2026 it also
+   follows the ball from the network's spots (below, "The network finds the ball too").
 5. **Test Clips' notes** keep the network's answers beside the finder's (`ballNet`), so the two can be compared on
    his court before anything depends on them.
 
@@ -312,6 +316,89 @@ the person makes, as the camera and the lines are, and nothing more is shipped t
   settings given only when on; which finder is calling; the session's record, older files as standard) and
   `test/ball-net.test.mjs` (the umpire never ready, ready part way, failing with calls held, going quiet and coming
   back); `node tools/preview.mjs --only neural` photographs each state.
+
+### The network finds the ball too (1 December 2026)
+
+Francisco's first clip from behind the baseline was run through the app's own code: 16.5 s of a rally filmed by
+another app on an iPhone at 60 frames a second, with the 0.5× lens, 1.8 m up and 6.2 m behind the baseline; 8
+bounces, all in, checked by hand. The standard finder found none of the 8, and called one "Out" on the yellow top of
+the player at the phone's end (nearly all its false spots, 4.3 a frame, were on it). With the switch on as it was
+built, the network only confirmed the standard finder's bounces: no wrong "Out", but still none of the 8, as the
+umpire followed only the finder's spots. Run as the app runs it (crops 1/30 of a second apart, where the finder's
+spots were and where it followed the ball to), the network found the ball in 78% of the frames with it in flight near
+the phone and 79% far, with 0.05 false spots a frame; the finder 72% near (49% as its biggest spot) and 23% far.
+Francisco: "Yes", to letting the network find the ball itself while the switch is on.
+
+**How** (`src/core/umpire.js`, `ballNet.finds`, on with the switch; JavaScript only):
+
+- **The track is timed observations, from either finder.** A spot of the network's (confidence 0.5 or more) is the
+  ball, seen, at its frame's time, with the size of the standard finder's spot under it where there is one. Its
+  answers arrive a few frames after the frames they are about, so the umpire follows the track that much behind the
+  camera: as far as the longest an answer has lately taken (`wait`, 0.15 s, at most; about 0.05 s on the phone),
+  every frame in order. Where the standard finder sees nothing (the far half, mostly) the network's spots, 30 a
+  second, carry the track alone.
+- **The standard finder's spots** are kept where the network confirms them or hasn't looked, and dropped where it
+  looked, in that frame, and saw no ball there (`drop`: a few frames either side as well dropped the ball too, as the
+  network misses some balls and the ball moves into a square it looked at a moment before). They carry a track on
+  only while the network has seen the ball on it within the last `trust` (0.12 s); a track is begun only from a spot
+  of the network's, and one it hasn't lately seen the ball on is begun again from a ball it sees out of the track's
+  reach. So a yellow top, which the network looks at (the camera looks where the finder's spots are) and never takes
+  for a ball, can't make a track of its own.
+- **Both rates together.** The finder's spots come every frame (120 a second on the phone), the network's 30. The
+  stretch of flight fitted around a moment is made long enough to hold as many of the track's spots as it would at
+  the camera's own rate (on the far half, 10 before and 6 after a bounce: a third and a fifth of a second where the
+  network alone carries it), every moment is looked at once and in order, the bounce is looked for within its
+  track's own spacing, and nothing else is looked for until the stretch after it has passed. Where the finder carries
+  the track at the camera's rate, all of this is as it was.
+- **As before:** a call goes out only once the network has seen the ball either side of its bounce, and the umpire
+  asks the camera to look at the frames around each bounce it holds, to fill in those frames. Until the network is
+  ready, once it has failed, and while it says nothing (now also: the finder has had spots for half a second and the
+  network not a word about any frame), the standard finder calls alone, exactly as with the switch off; a network
+  that hasn't answered yet only confirms. `finds: false` gives the second opinion alone, as it was.
+
+**On the clip** (`docs/calls.md` has the racket hit; "as the app runs it": the network's crops 1/30 of a second apart
+where the finder's spots were and where it followed the ball to, and the umpire's asks answered, asked again until it
+asked nothing new):
+
+| | Before | Now |
+| --- | --- | --- |
+| Switch off: the standard finder alone | 0 of 8 found; 1 wrong "Out" (on the yellow top) | the same |
+| Switch on, the network as the app runs it | 0 of 8 found; no wrong "Out" | **7 of 8 found, all called in; no wrong "Out"** |
+| Switch on, the network on every frame (the whole picture and the court's band at the camera's pixels: not how the app runs it) | 0 of 8 found; no wrong "Out" | 7 of 8, all called in; no wrong "Out" |
+| The network's spots as the only finder, switch off (a test) | 8 of 8 called in; 1 wrong "Out" (a forehand at the phone's end, 89 cm) | 8 of 8 called in; no wrong "Out" |
+
+As the app runs it, the near half's four were placed 1, 6, 11 and 20 cm from where they were checked by hand, the far
+half's three 4, 53 and 94 cm (a pixel up the picture there is 30 to 50 cm). The one not found, on the far half, was in
+no crop the camera looked at: its follower, which follows straight on, had lost the ball a third of a second before as
+it curved away, and the finder had nothing there for it to look at. On every frame, the one lost was to a ball on the
+next court that the network followed for a while.
+
+**On the simulator** (`test/helpers/net-play.mjs`: a made-up network looking as the camera does, where the finder's
+spots are and where it followed the ball to, 30 times a second, seeing the ball in 85% of the squares it is in, 0.8
+pixels out, now and then a false spot of low confidence; 300 points a run, rally bounces in the picture, found means
+called; switch on, before (confirming only) and now):
+
+| | Near half, found | Far half, found | Good balls called "Out" | Calls on no bounce |
+| --- | --- | --- | --- | --- |
+| Front camera (2.5 m up, 5.5 m back, 120 a second), the finder as simulated | 510 → 518 of 528 | 512 → 513 of 516 | 0 → 2 | 2 → 1 |
+| The same, the finder seeing the far ball in one frame in five | 228 → 462 | 22 → 449 | 1 → 3 | 0 → 1 |
+| The same, a yellow top at the phone's end | 105 → 515 | 14 → 511 | 0 → 0 | 0 → 0 |
+| Back camera (2 m up, 6 m back, 240 a second), as simulated | 538 → 552 of 569 | 560 → 560 of 562 | 0 → 0 | 8 → 0 |
+| The same, far ball in one frame in five | 452 → 525 | 262 → 489 | 9 → 5 | 11 → 0 |
+| The same, a yellow top | 181 → 561 | 96 → 560 | 0 → 0 | 2 → 0 |
+| 0.5× lens (1.8 m up, 6.2 m back, 120 a second), as simulated | 490 → 490 of 517 | 346 → 348 of 510 | 2 → 5 | 34 → 2 |
+| The same, far ball in one frame in five | 213 → 417 | 5 → 397 | 1 → 4 | 26 → 1 |
+| The same, a yellow top | 44 → 492 | 16 → 343 | 0 → 1 | 3 → 4 |
+
+Switched off, the finder as simulated finds near the phone 524 of 528, 569 of 569 and 510 of 517: the network on,
+before as now, misses a few of those, as a call it didn't see either side of is let go. What is worse now, on the
+simulator: with a finder that sees the whole far half, the far half's clear calls (out or in by 10 cm or more) are a
+little less often right (0.5× lens: 286 of 293 where it was 292 of 295, and good balls called "Out" 2 to 5 over both
+halves; back camera: 468 of 472 where it was 470 of 472), as the network's spots, 0.8 pixels out here, are mixed with
+the finder's, which the simulator puts closer there. How close the network's spots are on the phone, against the
+finder's, only his own clips can say. The tests (`test/ball-net.test.mjs`, "finding: …") play the far half the finder
+hardly sees, the yellow top, a frame the network judged, the track carried by the network alone a few frames behind
+the camera, and racket hits; the tests of the network confirming alone ask for it (`finds: false`).
 
 ## What it would take to make it reliable
 

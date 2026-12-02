@@ -260,7 +260,12 @@ Everything above (the call from above, Sessions on every shape, the recorded cal
   camera's module. **Neural Ball Finder**, a switch on the first screen under Lines (only where the build has the
   network: 0.3.0, not 0.2.0; remembered with the camera and the lines; off by default), has it give a second opinion
   on the ball finder's spots and follow the ball where the finder loses it, and a bounce it didn't see either side of
-  is not called (kept with why among what calling let go). Under it: "A new neural network checks each ball before
+  is not called (kept with why among what calling let go). Since 1 December 2026 (an update, JavaScript only) the
+  umpire also follows the ball from the network's own spots, the finder's spots where the network looked and saw no
+  ball dropped: on a real clip from behind the baseline (8 bounces, all in) the standard finder found none and called
+  one "Out" on a yellow top; with the switch on, as the app runs the network, 7 of 8 were found and called in, and
+  nothing called "Out" (`docs/ball-net.md`, "The network finds the ball too"). And with the switch on or off, a racket
+  hit is no longer taken for a bounce (`docs/calls.md`, "A racket hit is never a bounce"). Under it: "A new neural network checks each ball before
   it's called: compare its sessions with the standard finder's." It calls with `BALL_NET` in `src/tuning.js`
   (`{ every: 1, perFrame: 2, minConfidence: 0.5 }`). While it confirms the calls, Calling's badge reads "Calling ·
   Neural" and its status line "net 2.1 ms"; until the network is ready, or if it fails to start or stops answering,
@@ -422,14 +427,18 @@ The same logic as the line-calling mock, tested here on simulated play (`npm tes
 1. **The court.** Your four marks give a first guess. The phone then looks for up to 16 crossings of the painted lines
    near where that guess puts them, and fits the court to those. With the crossings it was about 1.4 cm off on the
    near half and about 5 cm on the far half in the simulator; with marks alone, 10 cm and 90 cm.
-2. **The ball.** Each frame, the spots that look like a ball are followed from frame to frame.
+2. **The ball.** Each frame, the spots that look like a ball are followed from frame to frame. With Neural Ball Finder
+   on, the ball network's spots too: where the finder sees nothing (the far half, mostly) the network's carry the
+   track, and the finder's spots where the network looked and saw no ball (a yellow top) are dropped
+   (`docs/ball-net.md`, "The network finds the ball too").
 3. **The bounce.** One smooth curve is fitted to the flight just before a moment and one just after; where two fit much
-   better than one, and the ball turns upward, it bounced. Near the phone it also checks the ball's size against how
-   big a ball on the ground there would look, so a racket hit a metre up is not taken for a bounce.
+   better than one, and the ball turns upward, it bounced. It also checks the ball's size against how big a ball on
+   the ground there would look, wherever it is, so a racket hit a metre up is not taken for a bounce
+   (`docs/calls.md`, "A racket hit is never a bounce").
 4. **The call.** The bounce is placed on the court. The ball is in if its mark touches the line, and called out only
    if it is out by more than the doubt there: the spot's, grown by the ball's speed across the line
-   (`src/core/calls.js` `doubtFor`). A bounce is only called if the ball crossed the net since the last one (so a
-   second bounce, or a player bouncing the ball before serving, is never called). The first bounce across the net
+   (`src/core/calls.js` `doubtFor`). A bounce is only called if the ball crossed the net between the last one and it
+   (so a second bounce, a player bouncing the ball before serving, or a racket hit, is never called). The first bounce across the net
    after a pause (or after the server bounced the ball, or after a fault) is the serve's, judged against its service
    box; the rest are judged against the half they landed in (`src/core/umpire.js`, `docs/calls.md`).
 
