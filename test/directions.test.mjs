@@ -233,7 +233,9 @@ test('Checks, Aim and Calling say their directions through the voice, at the mom
   assert.ok(checks.includes("if (settings.voice) sayWords('Give the fence a gentle shake, then let go.', { interrupt: true });"));
   assert.ok(checks.includes('if (settings.voice) sayWords(words[verdict], { interrupt: true });'));
   const aim = read('src/screens/Aim.js');
-  assert.ok(/hush\(\);\s+sayWords\(words\);/.test(aim), 'Aim drops what was waiting before a new direction');
+  assert.ok(/hush\(\);\s+sayWords\(words(, far \? \{ interrupt: true \} : undefined)?\);/.test(aim), 'Aim drops what was waiting before a new direction');
+  // the court found with its far baseline not called is said at once, as the chair's found is
+  assert.ok(aim.includes('sayWords(words, far ? { interrupt: true } : undefined);'));
   const calling = read('src/screens/Calling.js');
   for (const s of ['A made-up rally. This is how the calls will sound.', 'Check the court still lines up.', 'That’s the demonstration.']) {
     assert.ok(calling.includes(`sayWords('${s}'`), s);
