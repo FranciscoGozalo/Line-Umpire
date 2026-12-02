@@ -2,7 +2,7 @@
    Used by tools/replay.mjs, and tested on notes made from simulated play. */
 import { calibrationFrom } from '../src/core/geometry.js';
 import { LiveUmpire } from '../src/core/umpire.js';
-import { doubtAt, lineCall } from '../src/core/calls.js';
+import { doubtAt, lineCall, uncalled } from '../src/core/calls.js';
 
 // The frames the ball finder reported ([time, how many, then x, y, size of each]): how many, how fast, how full.
 export function framesSummary(frames) {
@@ -27,7 +27,7 @@ export function replayNote(note, { params, frames, lines } = {}) {
   if (!c || !c.H || !c.K) return { error: 'This note has no court in it: the clip was recorded before the court was marked.' };
   const rows = frames || note.ballFinder;
   if (!Array.isArray(rows) || !rows.length) return { error: 'This note has nothing from the ball finder: the clip was not recorded while calling.' };
-  const cal = calibrationFrom(c.H, c.K, { refined: !!c.refined });
+  const cal = calibrationFrom(c.H, c.K, { refined: !!c.refined, farRough: !!c.farRough });
   const fps = note.fps || Math.round(framesSummary(rows).fps) || 120;
   const ump = new LiveUmpire(cal, fps, { lines: lines || note.lines || 'singles', params });
   const events = [];
@@ -36,14 +36,14 @@ export function replayNote(note, { params, frames, lines } = {}) {
     for (let i = 0; i < row[1]; i++) cands.push({ u: row[2 + i * 3], v: row[3 + i * 3], d: row[4 + i * 3] });
     const ev = ump.frame(row[0], cands);
     if (!ev) continue;
-    if (ev.type === 'call') {
+    if (ev.type === 'call' && !uncalled(ev)) {
       // a serve judged against its box, a rally ball against its half, each with the doubt the umpire used (grown by
       // the ball's speed: calls.js doubtFor)
       const serve = !!ev.serve;
       const call = lineCall(ev, { serve, doubt: Number.isFinite(ev.doubt) ? ev.doubt : doubtAt(cal, ev.x, ev.y) });
       events.push({ t: ev.t, bounce: ev.tb, x: ev.x, y: ev.y, half: ev.half, out: ev.out, margin: ev.margin, line: ev.line, called: call ? (call.said ? (serve ? 'fault' : 'out') : 'too close') : 'in', ...(serve ? { serve: ev.serve } : null) });
     } else {
-      events.push({ t: ev.t, bounce: ev.tb, x: ev.x, y: ev.y, half: ev.half, notCalled: ev.why });
+      events.push({ t: ev.t, bounce: ev.tb, x: ev.x, y: ev.y, half: ev.half, notCalled: uncalled(ev) || ev.why });
     }
   }
   return { cal, fps, events, summary: framesSummary(rows) };

@@ -1,11 +1,16 @@
 /* Step 3, mark the court: a still from the camera, four circles you drag onto the corners of the singles court, then
-   the phone finds the line crossings near your marks to a fraction of a pixel and shows the court it has worked out.
-   The still is shown whole, with the words under it or beside it, so all four corners can be reached. */
+   the phone finds the line crossings near your marks to a fraction of a pixel and shows the court it has worked out
+   (src/core/markFit.js: asked several ways, leaning on the lines it can trust, never on those by the net's band; kept
+   only where it explains the lines better than your marks do). The still is shown whole, with the words under it or
+   beside it, so all four corners can be reached. Where the far baseline can't be called from where the phone is
+   (guide.js farBaseline), it is drawn in the warning colour and the words say so. */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Image, PanResponder, StyleSheet, View } from 'react-native';
 import Svg, { Circle, Line, Polygon } from 'react-native-svg';
-import { applyH, calibrateFromCorners, intrinsics, lineSegments, predictKeypoints, refineCalibration, sortCorners } from '../core/geometry';
-import { framing } from '../core/guide';
+import { motion } from '../../modules/line-umpire-camera';
+import { COURT, applyH, calibrateFromCorners, intrinsics, lineSegments, sortCorners } from '../core/geometry';
+import { farBaseline, farWords, framing } from '../core/guide';
+import { refineMarks } from '../core/markFit';
 import { GUIDE, HALO, LINE, StepCaption, TopCorners } from '../ui/camera';
 import { Button } from '../ui/kit';
 import { BackButton, boxStyle, StepPanel } from '../ui/layout';
@@ -39,6 +44,8 @@ export default function Mark({ go, cam, status, map, frame, cal, setCal, setNote
   marksRef.current = marks;
   const mapRef = useRef(null);
   mapRef.current = map;
+  // which way down was as the still was taken: the court refined is held to it
+  const gravity = useRef(null);
 
   useEffect(() => {
     let live = true;
@@ -50,6 +57,7 @@ export default function Mark({ go, cam, status, map, frame, cal, setCal, setNote
         for (let i = 0; i < 20 && live && !cam.current; i++) await new Promise((r) => setTimeout(r, 100));
         const st = await cam.current.takeStill();
         got = true;
+        try { gravity.current = motion(); } catch (e) { gravity.current = null; }
         if (!live) return;
         setStill(st);
         const old = cal && cal.marks ? [cal.marks.farLeft, cal.marks.farRight, cal.marks.nearRight, cal.marks.nearLeft] : null;
@@ -94,17 +102,16 @@ export default function Mark({ go, cam, status, map, frame, cal, setCal, setNote
   async function done() {
     if (!status || !marksRef.current) return;
     setPhase('working');
-    const K = intrinsics(status.w, status.h, status.fov || 70);
-    const cal0 = calibrateFromCorners(marksRef.current, K, 'singles');
+    const fov = status.fov || 70;
+    const cal0 = calibrateFromCorners(marksRef.current, intrinsics(status.w, status.h, fov), 'singles');
     if (!cal0.ok) { setResult(cal0); setPhase('result'); return; }
     let next = cal0;
     try {
-      const pred = predictKeypoints(cal0);
-      const res = await cam.current.findCrossings(pred.map((p) => [p.u, p.v, p.e1[0], p.e1[1], p.e2[0], p.e2[1]]));
-      const found = pred.map((p, i) => ({ X: p.X, Y: p.Y, u: res[i][0], v: res[i][1], ok: res[i][2] >= 5 }));
-      next = refineCalibration(cal0, found);
-      next.expected = pred.length;
-      next.foundPoints = found.filter((p) => p.ok);
+      next = await refineMarks({
+        marks: marksRef.current, w: status.w, h: status.h, fov, gravity: gravity.current,
+        camera: status.position === 'back' ? 'back' : 'front', ask: (points) => cam.current.findCrossings(points),
+      });
+      if (!next || !next.ok) next = { ...cal0, refined: false, found: 0 };
     } catch (e) {
       next = { ...cal0, refined: false, found: 0 };
     }
@@ -140,6 +147,9 @@ export default function Mark({ go, cam, status, map, frame, cal, setCal, setNote
   const at = dragging ? map.toView(marks[active].u, marks[active].v) : null;
   const fr = result && result.ok ? framing(result) : null;
   const good = result && result.ok && result.refined;
+  // the far baseline, where it can't be called from here: drawn in the warning colour, and said
+  const far = result && result.ok ? farWords(farBaseline(result)) : null;
+  const farLine = ([a, b]) => a[1] > COURT.halfL - 0.1 && b[1] > COURT.halfL - 0.1;
 
   // the magnifier: above the finger where there is room, else beside it, and always inside the picture and inside
   // the safe areas (a mark can be dragged under the system's pill; what magnifies it can't sit there)
@@ -155,12 +165,13 @@ export default function Mark({ go, cam, status, map, frame, cal, setCal, setNote
   }
   // what the phone found, in a sentence; the bar under the picture has room for the one thing to check
   const off = !!(fr && !fr.ok);
+  const then = off ? ` ${fr.text}` : far ? ` ${far.text}` : '';
   const found = !result || !result.ok ? '' : good
-    ? `The phone found ${result.found} of ${result.expected} line crossings. The green lines should sit on the court’s lines.${off ? ` ${fr.text}` : ''}`
+    ? `The phone found ${result.found} of ${result.expected} line crossings${result.farRough ? ', on the near half: the far half is close to your marks' : ''}. The green lines should sit on the court’s lines.${then}`
     : off
       ? `The phone found only ${result.found || 0} line crossings: far-side calls will be rough. ${fr.text}`
-      : `The phone found only ${result.found || 0} line crossings, too few to sharpen your marks. Check the marks sit right on the corners, or carry on: far-side calls will be rough.`;
-  const foundBrief = off ? fr.brief : good ? 'The green lines should sit on the court’s lines.' : 'Too few crossings found: the far side will be rough.';
+      : `The phone found only ${result.found || 0} line crossings, too few to sharpen your marks. Check the marks sit right on the corners, or carry on: far-side calls will be rough.${then}`;
+  const foundBrief = off ? fr.brief : far ? far.brief : good ? 'The green lines should sit on the court’s lines.' : 'Too few crossings found: the far side will be rough.';
 
   return (
     <View style={StyleSheet.absoluteFill}>
@@ -183,7 +194,7 @@ export default function Mark({ go, cam, status, map, frame, cal, setCal, setNote
               return (
                 <React.Fragment key={i}>
                   <Line x1={P.x} y1={P.y} x2={Q.x} y2={Q.y} stroke={HALO} strokeWidth={LINE + 2} strokeLinecap="round" />
-                  <Line x1={P.x} y1={P.y} x2={Q.x} y2={Q.y} stroke={result.refined ? C.greenInk : C.warn} strokeWidth={LINE} strokeLinecap="round" />
+                  <Line x1={P.x} y1={P.y} x2={Q.x} y2={Q.y} stroke={result.refined && !(far && farLine([a, b])) ? C.greenInk : C.warn} strokeWidth={LINE} strokeLinecap="round" />
                 </React.Fragment>
               );
             })

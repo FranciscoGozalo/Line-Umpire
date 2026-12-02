@@ -92,7 +92,7 @@ test('every direction has its two takes recorded, each with its length, and ever
     assert.deepEqual(directionTakes(id, NAMES), takes, `${id} has ${DIRECTION_TAKES} takes`);
     for (const n of takes) {
       assert.ok(WAVS.includes(n), `${n}.wav is in assets/voice`);
-      assert.ok(LENGTHS[n] > 0.5 && LENGTHS[n] < 6, `${n} has its length`);
+      assert.ok(LENGTHS[n] > 0.5 && LENGTHS[n] < 7, `${n} has its length`);
     }
   }
   const dirs = WAVS.filter((n) => n.startsWith('dir_'));
@@ -134,13 +134,17 @@ test('every sentence the screens say as a direction is recorded, and none goes t
       else worked.push(`${file}: ${a.expr}`);
     }
   }
-  // the words a screen works out: Aim's (its sentence, or the level) and Checks' (the shake test's verdict). Another
+  // the words a screen works out: Aim's (its sentence, the level, or the court found with its far baseline not
+  // called) and Checks' (the shake test's verdict). Another
   // fails here until this test knows where its words come from.
   assert.deepEqual(worked.sort(), ['src/screens/Aim.js: words', 'src/screens/Checks.js: words[verdict]']);
   const aim = read('src/screens/Aim.js');
   const sentence = /\baim: '([^']+)'/.exec(aim);
   assert.ok(sentence, 'Aim has its sentence');
-  spoken.push(sentence[1], ...levelSentences());
+  // and the court found where its far baseline can't be called from where the phone is
+  const foundFar = /\bfoundFar: '([^']+)'/.exec(aim);
+  assert.ok(foundFar, 'Aim says when the far baseline can’t be called');
+  spoken.push(sentence[1], foundFar[1], ...levelSentences());
   const verdicts = /const words = \{([^}]*)\}/.exec(read('src/screens/Checks.js'));
   assert.ok(verdicts, 'Checks has its verdicts');
   const said = [...verdicts[1].matchAll(/: '([^']+)'/g)].map((m) => m[1]);

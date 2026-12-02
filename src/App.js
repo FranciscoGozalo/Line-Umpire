@@ -434,7 +434,7 @@ function Shell() {
         seconds,
         camera: st.position, fps: st.fps, width: st.w, height: st.h, fovDegrees: st.fov,
         lines: began.lines,
-        calibration: c ? { H: c.H, K: c.K, height: c.height, offMiddle: c.x, fenceBehindBaseline: c.back, refined: c.refined, crossingsFound: c.found, marks: c.marks, which: c.which } : null,
+        calibration: c ? { H: c.H, K: c.K, height: c.height, offMiddle: c.x, fenceBehindBaseline: c.back, refined: c.refined, crossingsFound: c.found, ...(c.farRough ? { farRough: true } : null), marks: c.marks, which: c.which } : null,
         // each frame the ball finder looked at: [time, how many spots, then x, y and size of each], in picture pixels
         ballFinder: frames.length ? frames : null,
         // with the ball network on, each frame it judged: { t, looked: [[x0, y0, side]], spots: [[x, y, confidence]],

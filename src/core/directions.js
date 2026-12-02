@@ -1,6 +1,7 @@
 /* Spoken Directions in The Tennis Broker voice: the sentences the phone says as it talks you through setting up
    (Spoken Directions, on the first screen), each recorded twice (assets/voice/dir_*.wav, docs/calls.md, "The
-   directions"). The court found and not found are the chair's own lines (calls.js CHAIR_LINES) and are not here.
+   directions"). The court found and not found are the chair's own lines (calls.js CHAIR_LINES) and are not here; the
+   court found with its far baseline not called (Aim, from 2 December 2026) is a direction.
 
    A direction is played by its words: the screens say them with sayWords (src/voice.js) exactly as they show them,
    and core/voice.js plays one of its takes where a recording says exactly those words, never the same take twice
@@ -24,6 +25,8 @@ export const DIRECTIONS = {
   'Turn it on the mount: raise the right end a little.': 'dir_raise_right_little',
   'Turn it on the mount: raise the right end a fair bit.': 'dir_raise_right_fair',
   'Turn it on the mount: raise the right end a lot.': 'dir_raise_right_lot',
+  // and a court found whose far baseline can't be called from where the phone is (guide.js farBaseline)
+  'Court found, but the far baseline won’t be called from here: raise the phone, or tap Start Now.': 'dir_found_far',
   // Checks (src/screens/Checks.js): the mount's shake test
   'Give the fence a gentle shake, then let go.': 'dir_shake',
   'It moved. Aim it and mark the court again.': 'dir_mount_moved',

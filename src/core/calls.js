@@ -15,7 +15,7 @@
    The iPhone voice says the words for now; with recorded voices (docs/calls.md) each call, level and take is a
    clip of its own, named by clipName. */
 
-import { missAt, pixelAt } from './guide.js';
+import { callableAt, missAt, pixelAt } from './guide.js';
 
 // How firmly a call is made, by how far out the ball was (metres).
 export const LEVELS = ['clear', 'firm', 'tight'];
@@ -103,13 +103,26 @@ export function doubtAt(cal, x, y) {
 export const SPEED_DOUBT = 0.25;
 export const MOST_DOUBT = 0.3;
 
+/* The doubt a ball is given where it can't be called at all: at the far baseline, where that can't be called from
+   where the phone is (the net hides it, or a pixel there covers too much of it: guide.js farBaseline). More than any
+   ball is ever measured out by, so the umpire judges it in (a serve there is good: umpire.js) and calling lets it go,
+   kept among what it didn't call (Calling.js); never kept as a call's doubt. */
+export const NOT_CALLED = 1000;
+
+// Why a bounce the umpire judged isn't a call at all (its doubt is NOT_CALLED), as it is kept, or null.
+export const FAR_NOT_CALLED = 'far baseline: not called from where the phone is';
+export const uncalled = (ev) => (ev && ev.doubt >= NOT_CALLED ? FAR_NOT_CALLED : null);
+
 /* The doubt for a judged bounce at x, y: { doubt, spot, speed } in metres, doubt = spot + speed (speed null where the
-   ball's speed isn't known: then doubt is the spot's alone).
+   ball's speed isn't known: then doubt is the spot's alone); { doubt: NOT_CALLED, notCalled: true } where the ball
+   can't be called there (guide.js callableAt).
      v         the ball's velocity coming into the bounce ([vx, vy, …], metres a second, court axes), or null
      n         the way out across the line it was judged against (a unit vector, closeup.js edgeNearest), or null
      fps       the camera's frames a second
      strength  SPEED_DOUBT unless another is being tried (the umpire's params.speedDoubt; 0: the spot's alone) */
 export function doubtFor(cal, x, y, { v = null, n = null, fps = null, strength = SPEED_DOUBT } = {}) {
+  // where the far baseline can't be called (guide.js farBaseline), a ball there is never called, whatever was measured
+  if (!callableAt(cal, x, y)) return { doubt: NOT_CALLED, spot: NOT_CALLED, speed: null, notCalled: true };
   const spot = doubtAt(cal, x, y);
   const known = Array.isArray(v) && Array.isArray(n) && [v[0], v[1], n[0], n[1]].every(Number.isFinite) && fps > 0;
   const pixel = known ? pixelAt(cal, x, y) : null;

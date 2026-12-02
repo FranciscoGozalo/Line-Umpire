@@ -7,6 +7,7 @@
    &cal=1 (a court has been marked; checks and calling have one anyway) &cal=marks (marks only, no crossings found)
    &phase=result (Mark: what the phone found) &drag=0..3 (Mark: a circle being dragged) &marks=off (Mark: bad marks)
    &crossings=0 (Mark: the line finder finds no crossings, so the court is from the marks alone)
+   &height=2.2 (the phone that far up the back fence, metres; 2.6 without it: at 2.2 the net hides the far baseline)
    &calls=8 &last=out|in|close|fault (Calling: the latest call held on screen; fault: a serve long of its box) &paused=1 &seeing=1
    &remembered=1 (the court is one remembered from an earlier opening)
    &mount=solid|wobbly|moved|testing (Checks) &clips=3 &recording=1 &note=Some+words
@@ -367,6 +368,7 @@ export function previewState() {
   if (q.get('heat')) sim.heat = q.get('heat');
   if (q.get('picture')) sim.picture = q.get('picture');
   if (q.get('crossings') === '0') sim.crossings = false;
+  if (q.get('height')) sim.height = +q.get('height');
 
   const { w, h } = pictureSize(window.innerWidth, window.innerHeight);
   const wantsCal = q.get('cal') || screen === 'checks' || screen === 'calling';
