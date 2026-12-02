@@ -32,7 +32,7 @@
      (the only crossing off the ground, so it pins how far the phone looks down) must agree too. */
 
 import { COURT, KEYPOINTS, applyH, calibrateFromPoints, calibrationFrom, cornerPoints, lineSegments } from './geometry.js';
-import { levelFrom } from './guide.js';
+import { FAR, levelFrom } from './guide.js';
 
 const RAD = Math.PI / 180;
 const DEG = 180 / Math.PI;
@@ -54,8 +54,8 @@ export const SEARCH = {
   pick: 3, // pixels: how close to where the guess puts it a crossing is looked for
   agree: 1, // pixels: how close to where the court puts it every crossing kept must be
   farCm: 15, // and on the far half, how close along the court (centimetres)
-  farPx: 40, // centimetres of court along the far baseline's middle that one pixel may span (a wide lens from low down
-  // spans 45 to 60: too coarse to call the far baseline)
+  farPx: FAR.pixel * 100, // centimetres of court along the far baseline's middle that one pixel may span (a wide lens
+  // from low down spans 45 to 60: too coarse to call the far baseline; guide.js FAR, which Checks and calling use too)
   minFound: 6, // crossings on the ground that must be kept (Mark's refined court needs 6)
   near: 3, // of them on the near half (the centre T one of them)
   far: 1, // and on the far half (with the net's centre, which ties the far half to the near)

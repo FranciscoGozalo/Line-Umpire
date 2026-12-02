@@ -36,11 +36,73 @@ App Store: it goes to your iPhone through TestFlight.
     fraction of a pixel wide behind the net, and from below about 2.8 m the far baseline sits on the net's band: there
     the far half can't be measured, and no court is kept; nor where a pixel at the far baseline spans more than 40 cm
     of court (a wide lens from low down). On these pictures Mark's own refinement, given perfect marks, never reached
-    "refined" either: the same weakness. Over 300 rendered pictures (241 with a court, 59 with none or with other
+    "refined" either: the same weakness (until 2 December 2026: "Mark on real courts", below). Over 300 rendered pictures (241 with a court, 59 with none or with other
     lines), with gravity off by 0.6 degrees or so: the court found in 23 (10%; 15% in the 100 nothing was tuned on),
     no wrong court and no court where there was none; a court found was off by 1.3 cm on the near half (median) and
     10 cm on the far half (median; 48 cm at worst). An attempt asks the line finder about some 10,000 spots in about
     25 calls. On a real court expect less: real lines are worn, shadows move, players stand on them.
+- **The far baseline and the net** (2 December 2026; Francisco's own clips, filmed by another app 2.2 to 2.4 m up and
+  6.2 to 6.5 m behind the baseline, showed it: "Publish and follow up"). From the back fence the phone looks over the
+  net at the far half, and the far baseline shows above the net's white tape only if the sight line to it passes over
+  the tape. With the phone h metres up and d behind the near baseline, the sight line to the far baseline's middle
+  crosses the net (11.885 m from either baseline) at h × 11.885 / (23.77 + d) metres up, and the tape is 0.914 m up
+  there; so the phone must be more than 0.914 × (23.77 + d) / 11.885 metres up: 2.31 m at 6.2 m back, 2.21 m at 5 m.
+  The far corners are seen over a higher part of the net (it rises to 1.07 m at the posts), so they need about 20 cm
+  more. On the five real courts the far baseline's corners were 2 to 8 pixels behind the tape (14 on the fifth, from
+  1.75 m up), its middle at most 2 pixels above it; on the simulator's usual mount (2.5 m up, 5.5 m back) the corners
+  are 3 pixels clear and the middle 8. Behind the tape the far baseline can't be seen or measured, nor a ball landing
+  on it; and where one pixel covers more than 40 cm of it (a wide lens from low down), it can't be placed well enough
+  to call either (`src/core/guide.js` `farBaseline`: clear of the tape by at least a pixel at its middle and at the
+  singles corners, and at most 40 cm a pixel). Then:
+  - *Checks* has a row, Far Baseline: "Called", or "Hidden by the net" (or "Too far to call") in the warning colour,
+    and under the rows: "The net hides the far baseline from here, so it won’t be called. Raise the phone about 30 cm
+    to call it." The height is worked out from the court found, to the next 10 cm; where a lens wide enough would keep
+    the whole court in the picture nearer the baseline, "or move it about 1.6 m nearer the baseline" too (with the
+    front camera it never would: its near corners leave the picture first). Its advice replaces "It’s 1.7 m up. Higher
+    would help the far side."
+  - *Aim*, a court found: the far baseline drawn in the warning colour, the same words, "Or start now: the rest of the
+    court is called.", and calling doesn't start by itself (Start Now, or raise the phone: moving it looks again).
+    With Spoken Directions on: "Court found, but the far baseline won’t be called from here: raise the phone, or tap
+    Start Now." (a recorded direction, `dir_found_far`, two takes; `docs/calls.md`, "The directions").
+  - *Mark*'s result: the far baseline drawn in the warning colour, and the words.
+  - *Calling*: a ball measured within a metre of the far baseline or beyond it is never called, whatever was measured
+    (`src/core/calls.js` `doubtFor` gives it a doubt of `NOT_CALLED`, so the umpire judges a serve there good, and
+    Calling keeps the bounce among what it didn't call: "far baseline: not called from where the phone is"). The rest
+    of the court is called as before; on the simulator from 2.0 m up, every ball at the far baseline was let go and
+    the outs elsewhere called (`test/far-baseline.test.mjs`).
+- **Mark on real courts** (2 December 2026). On the five real courts Mark, as it was, never once came out "refined",
+  so every court was the marks alone (three times the doubt): the line finder put the near service line's T's with
+  the sidelines 10 to 20 pixels off (a T at a shallow angle: the line that ends is pulled towards the one it meets)
+  and the far baseline's crossings, behind the net's tape, 2 to 25 pixels off, and one answer that far off bends a
+  court fitted freely to the answers. Mark now refines as the court finder does (`src/core/markFit.js`): the phone's
+  place worked out from the marks and held to gravity; every crossing asked about several ways, never those by the
+  net's band; each answer counted only along the line it can be trusted on (the one that runs on through the
+  crossing; one that ends there only where the two meet nearly square, as at the centre T); the near half's lines
+  weighted above the far half's (seen through the net, a fraction of a pixel wide) and the marks counted too, gently,
+  a mark far from what the lines say letting go. It keeps the court only where it explains the lines better than the
+  marks' court does (or the lines confirm the marks' court, which is then kept), with at least three crossings of the
+  near half agreeing and no corner more than 30 pixels from its mark; otherwise the marks alone, as before. The far
+  half counts as refined only where a far baseline crossing agrees (it is measured to its end); otherwise it rests on
+  the near half and the marks (`farRough`: calls there get the marks' doubt, and Checks says "The phone could not
+  measure the far baseline’s lines, so far-side calls will be rough."). Three calls to the line finder, 450 to 750
+  spots in all. Error against each court's own painted lines, in cm (near corner / near T / far service T / far
+  baseline corner), marks by eye before → after:
+
+  | Court | Before (marks only) | After |
+  | --- | --- | --- |
+  | 1 (2.26 m up) | 2 / 3 / 25 / 40 | refined, 8 of 9 crossings: 2 / 3 / 13 / 21 |
+  | 2 (2.39 m up) | 1 / 3 / 11 / 17 | refined, 8 of 9: 4 / 5 / 13 / 19 |
+  | 3 (2.39 m up) | 4 / 5 / 23 / 34 | refined, 7 of 9: 4 / 6 / 21 / 32 |
+  | 4 (2.20 m up) | 3 / 4 / 14 / 19 | refined, 8 of 9: 3 / 6 / 15 / 16 |
+  | 5 (0.5× lens, 1.75 m up) | 10 / 18 / 47 / 58 | refined, 7 of 15: 8 / 12 / 54 / 82 |
+
+  The near half stays within a pixel of the marks by eye (they were good: the far ones within 2.4 pixels, with the
+  magnifier), the far half is better on the first and as good on the next three; on the fifth (56 cm a pixel at the
+  far baseline) it is no better, and the far baseline isn't called there anyway. Where it pays is marks placed
+  carelessly ("Close is enough"): on rendered courts from the same places, marks 4 to 7 pixels off were 31 cm out on
+  the near half (median) and 2.8 cm once refined; from marks by eye, 6.2 cm and 1.5 cm; over 54 rendered courts of every
+  kind, 10.7 cm and 1.5 cm, never worse than the marks (`test/mark-fit.test.mjs`). Not tried on a real phone yet: the
+  line finder there is the Swift one this copies.
 - **Setup in four steps** (by hand), each showing where you are in the four. Speaker (it shows where the sound goes, Apple's
   own button picks the speaker, and a test call proves it), Aim (a level, and a band the far baseline should sit in),
   Mark the court (drag four circles onto the singles court's corners, with a magnifier; the phone then finds the line
@@ -424,9 +486,12 @@ green `#2F6B4F` and lime `#D7F24A` on TTB's calm ground, light or dark as the iP
 
 The same logic as the line-calling mock, tested here on simulated play (`npm test`).
 
-1. **The court.** Your four marks give a first guess. The phone then looks for up to 16 crossings of the painted lines
-   near where that guess puts them, and fits the court to those. With the crossings it was about 1.4 cm off on the
-   near half and about 5 cm on the far half in the simulator; with marks alone, 10 cm and 90 cm.
+1. **The court.** Your four marks give a first guess. The phone then looks for the crossings of the painted lines
+   near where that guess puts them, several ways each, and fits the court to the lines it can trust there and to your
+   marks (`src/core/markFit.js`; "Mark on real courts", above). With the crossings it was about 1.4 cm off on the
+   near half and about 5 cm on the far half in the simulator; with marks alone, 10 cm and 90 cm. Where the far
+   baseline can't be called from where the phone is (the net hides it, or it is too far), nothing is called at it
+   ("The far baseline and the net", above).
 2. **The ball.** Each frame, the spots that look like a ball are followed from frame to frame. With Neural Ball Finder
    on, the ball network's spots too: where the finder sees nothing (the far half, mostly) the network's carry the
    track, and the finder's spots where the network looked and saw no ball (a yellow top) are dropped
@@ -446,7 +511,7 @@ The same logic as the line-calling mock, tested here on simulated play (`npm tes
 
 | Folder | What is in it |
 | --- | --- |
-| `src/core` | The logic, plain JavaScript: the court and the camera (`geometry.js`), the umpire (`umpire.js`), the setup guidance (`guide.js`), finding the court without marks (`findCourt.js`), what is said about a ball and how (`calls.js`), which recording says it and when (`voice.js`), the setup's spoken directions and their recordings (`directions.js`), a session's calls read back for looking over them (`review.js`), which ball finder is calling and which called a session (`finder.js`), a ball's way into its bounce (`path.js`), a call close up from above (`closeup.js`), deleting a session: what goes, what stays and which is shown after (`deleting.js`), the score and the chair umpire's words (`score.js`), a match as it is kept (`match.js`), sentences made in The Tennis Broker voice (`phrases.js`), what the iPhone and the Apple Watch say to each other (`watch.js`), and what the phone on the fence, the server and a second phone say to each other (`live.js`) |
+| `src/core` | The logic, plain JavaScript: the court and the camera (`geometry.js`), the umpire (`umpire.js`), the setup guidance (`guide.js`, and whether the far baseline can be called from where the phone is), finding the court without marks (`findCourt.js`), the court from your marks, sharpened by the line finder (`markFit.js`), what is said about a ball and how (`calls.js`), which recording says it and when (`voice.js`), the setup's spoken directions and their recordings (`directions.js`), a session's calls read back for looking over them (`review.js`), which ball finder is calling and which called a session (`finder.js`), a ball's way into its bounce (`path.js`), a call close up from above (`closeup.js`), deleting a session: what goes, what stays and which is shown after (`deleting.js`), the score and the chair umpire's words (`score.js`), a match as it is kept (`match.js`), sentences made in The Tennis Broker voice (`phrases.js`), what the iPhone and the Apple Watch say to each other (`watch.js`), and what the phone on the fence, the server and a second phone say to each other (`live.js`) |
 | `src` | The app's shell (`App.js`: the screens, the one camera, which way up, the match being played), what it remembers (`store.js`), secrets kept in the Keychain (`secure.js`), keeping the screen on (`awake.js`), the voice (`voice.js`, with the recordings listed in `voice-files.js`), names made by ElevenLabs (`broker.js`), the clipboard (`paste.js`), the Apple Watch from the iPhone's side (`watch.js`), the sessions kept and deleting one (`sessions.js`), sharing the calls with a second phone (`live.js`) and following another phone (`follow.js`) |
 | `src/demo` | Try It Here: the made-up rally (`play.js`), its drawn court (`DrawnCourt.js`), and the simulator behind it and behind the tests (`sim.js`: play, what a ball finder would report of it, and where each ball really landed) |
 | `docs` | Plans: calls like a real umpire, with recorded voices (`calls.md`), keeping the score (`scoring.md`), the ball network (`ball-net.md`), and the live link (`live-link.md`) |
