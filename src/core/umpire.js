@@ -849,6 +849,17 @@ export class LiveUmpire {
     return (xb > 0) === (end === 'near') ? 'deuce' : 'ad';
   }
 
+  // A serve taken as made and good without being judged: play is on, from that end, and no fault is carried to the
+  // next point (a first fault before it was a fault on this point, not a second serve still to come).
+  servedUnjudged(end, ev) {
+    const pt = this.point;
+    pt.serveDone = true;
+    pt.servedAt = ev.tb;
+    pt.server = end;
+    pt.faults = 0;
+    this.lastFault = null;
+  }
+
   /* The first bounce across the net before the serve has been made: the serve's, judged against its box, or why it
      isn't. Returns the event; for a serve judged, a call with `serve` (the box's court, or 'either' where it couldn't
      be told), `from` ('match' or 'way in': how the box was known, absent for 'either'), `doubt` and `doubtSpeed`. */
@@ -862,7 +873,9 @@ export class LiveUmpire {
     const end = known || other(ev.half);
     const f = flightInto(this.cal, this.pts, ev, sv.span);
     const across = !!f && (end === 'near' ? f.v[1] > 0 : f.v[1] < 0);
-    const fast = across && Math.hypot(f.v[0], f.v[1]) >= sv.speed;
+    // its speed from the shorter stretch where the longer takes in the hit and can't be fitted (path.js SPAN)
+    const g = f || flightInto(this.cal, this.pts, ev);
+    const fast = !!g && (end === 'near' ? g.v[1] > 0 : g.v[1] < 0) && Math.hypot(g.v[0], g.v[1]) >= sv.speed;
     if (Math.max(Math.abs(ev.x) - COURT.halfS, Math.abs(ev.y) - COURT.svc) > sv.far) {
       // deep, with no server known: a ball sent to the server between points (a serve never misses its box by that
       // much), so the server is at this end and the serve is still to come
@@ -872,13 +885,14 @@ export class LiveUmpire {
       }
       // otherwise taken as the serve, as ever, but too far from the boxes for anyone to need it called, or to be
       // sure it was one
-      pt.serveDone = true;
-      pt.servedAt = ev.tb;
+      this.servedUnjudged(end, ev);
       return not('serve: too far from the service boxes to judge');
     }
-    if (!known && !fast) {
-      pt.serveDone = true;
-      pt.servedAt = ev.tb;
+    // with no way in from across the net at a serve's speed, nothing shows it was the serve: taken as it, not judged.
+    // In a match too, where the server's end is known: what the camera took for the serve's bounce may be something
+    // else (a spot on a player), and judged against a box, smaller than the court, it would more often be a "Fault"
+    if (!fast) {
+      this.servedUnjudged(end, ev);
       return not('serve: not judged, as nothing showed it was the serve');
     }
     let court = this.serving ? this.serving.court : null;
