@@ -43,7 +43,8 @@ export const MARK = {
   loose: 6, // and without the motion sensor: how far the court's tilt may be from what the marks say
   lens: 0.015, // how far the lens's field of view may be off, as a share (one standard deviation)
   priorWeight: 1, // one standard deviation of gravity or the lens weighs as much as this many pixels off
-  markPx: [6, 10], // pixels: how far a mark by the phone, and a far one, is taken to be off (one standard deviation)
+  markPx: [4, 2], // pixels: how far a mark by the phone, and a far one, is taken to be off (one standard deviation; by
+  // eye, with the magnifier, on the five real courts: the far ones within 2.4 pixels, the near ones 2 to 9)
   edge: 15, // pixels: a mark this near the picture's edge may be a corner out of the picture, held there
   edgeWeak: 5, // and is taken to be this many times further off
   agree: 1.5, // pixels: a crossing agrees with the court where its answers sit within this of its lines
