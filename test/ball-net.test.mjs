@@ -14,6 +14,7 @@ import { intrinsics, calibrateFromCorners, predictKeypoints, refineCalibration }
 import { BALL_NET_DEFAULTS, LiveUmpire } from '../src/core/umpire.js';
 import { BALL_NET, ballNetFor } from '../src/tuning.js';
 import { markCorners } from './helpers/live.mjs';
+import * as NP from './helpers/net-play.mjs';
 
 const root = resolve(new URL('..', import.meta.url).pathname);
 const read = (p) => readFileSync(join(root, p), 'utf8');
@@ -425,4 +426,124 @@ test("the model ships in a bundle of the camera's pod, where BallNet.swift looks
   assert.match(podspec, /s\.source_files = "\*\*\/\*\.\{h,m,mm,swift\}"/);
   // and BallNet.swift is the pod's: in its folder, compiled with it
   assert.ok(existsSync(join(dir, 'BallNet.swift')));
+});
+
+// ---------- the network finding the ball too (the default: ballNet.finds) ----------
+
+/* A camera-like network (test/helpers/net-play.mjs): it looks where the standard finder's spots are and where it
+   followed the ball to, one frame in 1/30 of a second, sees the ball in 85% of the squares it is in, and now and then
+   puts a spot of low confidence where there is none. */
+const NET_FRONT = { ...FRONT, match: true };
+const halves = (r, cfg) => {
+  const cam = NP.SIM.makeCamera(cfg);
+  return { near: NP.score(r, cam, { half: 'near' }), far: NP.score(r, cam, { half: 'far' }), all: NP.score(r, cam) };
+};
+
+test('finding: a far half the standard finder hardly sees is followed by the network, and called', () => {
+  // the finder sees the ball over the far half in one frame in five (on a real clip, about one in four)
+  const off = halves(NP.playNet(NET_FRONT, 80, 31, { finder: { far: 0.2 } }), NET_FRONT);
+  const confirms = halves(NP.playNet(NET_FRONT, 80, 31, { net: CONFIRMS, finder: { far: 0.2 } }), NET_FRONT);
+  const r = NP.playNet(NET_FRONT, 80, 31, { net: {}, finder: { far: 0.2 } });
+  const on = halves(r, NET_FRONT);
+  // without the network the far half's bounces go almost all uncalled, and those after them too (no net crossing seen)
+  assert.ok(off.far.found <= 0.1 * off.far.bounces, `off: ${off.far.found} of ${off.far.bounces}`);
+  assert.ok(confirms.far.found <= off.far.found);
+  // with it, most are found, and called right
+  assert.ok(on.far.found >= 0.8 * on.far.bounces, `far: ${on.far.found} of ${on.far.bounces}`);
+  assert.ok(on.near.found >= 0.8 * on.near.bounces, `near: ${on.near.found} of ${on.near.bounces}`);
+  for (const h of [on.near, on.far]) {
+    assert.ok(h.right >= h.clear - 1, `${h.right} of ${h.clear} clear calls right`);
+    assert.ok(h.goodCalledOut <= 0.02 * h.found, `${h.goodCalledOut} good balls called out`);
+  }
+  assert.equal(on.all.stray, 0);
+  // and every call was seen by the network either side of its bounce
+  assert.ok(r.calls.length > 150);
+  for (const c of r.calls) assert.deepEqual([c.net && c.net.before, c.net && c.net.after], ['seen', 'seen']);
+});
+
+test("finding: a yellow top's spots are dropped where the network looked and saw no ball", () => {
+  // the player at the phone's end in a yellow top: two big spots a frame that the finder takes for balls
+  const off = halves(NP.playNet(NET_FRONT, 60, 32, { finder: { shirt: true } }), NET_FRONT);
+  const plain = halves(NP.playNet(NET_FRONT, 60, 32, { net: {} }), NET_FRONT);
+  const on = halves(NP.playNet(NET_FRONT, 60, 32, { net: {}, finder: { shirt: true } }), NET_FRONT);
+  // the standard finder follows the top and loses most of the ball
+  assert.ok(off.near.found <= 0.4 * off.near.bounces, `off: ${off.near.found} of ${off.near.bounces}`);
+  // with the network, as many found as without the top, and nothing called that wasn't a bounce
+  for (const h of ['near', 'far']) assert.ok(on[h].found >= plain[h].found - 3, `${h}: ${on[h].found}, without the top ${plain[h].found}`);
+  assert.ok(on.near.found >= 0.9 * on.near.bounces);
+  assert.equal(on.all.stray, 0);
+  assert.equal(on.near.goodCalledOut + on.far.goodCalledOut, 0);
+});
+
+test("finding: in a frame it judged, the network's spots are the ball, and the finder's where it saw none are dropped", () => {
+  const cal = NP.courtFor(FRONT, SIM.makeRand(5)).cal;
+  const ump = new LiveUmpire(cal, 120, { ballNet: {} });
+  ump.lastT = 1;
+  ump.netSaid([{ t: 1, looked: [[100, 100, 128]], spots: [[150, 150, 0.9], [300, 300, 0.4]] }]);
+  const cands = [
+    { u: 151, v: 150.5, d: 6 }, // the network's ball: its place, this spot's size
+    { u: 120, v: 210, d: 12 }, // where it looked and saw nothing: dropped
+    { u: 400, v: 400, d: 4 }, // where it didn't look: kept
+    { u: 105, v: 105, d: 4 }, // at the very edge of what it looked at (a tenth in): kept
+  ];
+  assert.deepEqual(ump.merged(1, cands), [{ u: 150, v: 150, d: 6, net: 0.9 }, { u: 400, v: 400, d: 4 }, { u: 105, v: 105, d: 4 }]);
+  // a frame it didn't judge: the finder's spots as they were (the ball may have moved into the square since)
+  assert.deepEqual(ump.merged(1 + 2 / 120, cands), cands);
+  // unless asked to drop them a few frames either side (ballNet.drop), and the square had no ball in it at all
+  const wide = new LiveUmpire(cal, 120, { ballNet: { drop: 0.04 } });
+  wide.lastT = 1;
+  wide.netSaid([{ t: 1, looked: [[100, 100, 128]], spots: [] }]);
+  assert.deepEqual(wide.merged(1 + 2 / 120, cands), [{ u: 400, v: 400, d: 4 }, { u: 105, v: 105, d: 4 }]);
+});
+
+test('finding: the track is timed observations, the network alone carrying it at 30 a second, a few frames behind', () => {
+  const cal = NP.courtFor(FRONT, SIM.makeRand(5)).cal;
+  const ump = new LiveUmpire(cal, 120, { ballNet: {} });
+  let inbox = [];
+  const at = (k) => ({ u: 900 + 3 * k, v: 300 + 0.5 * k });
+  for (let k = 0; k < 120; k++) {
+    // the network's answer about every 4th frame arrives 6 frames later; the finder sees nothing
+    if (k % 4 === 0) inbox.push({ due: k + 6, row: { t: k / 120, looked: [[at(k).u - 64, at(k).v - 64, 128]], spots: [[at(k).u, at(k).v, 0.8]] } });
+    ump.netSaid(inbox.filter((m) => m.due === k).map((m) => m.row));
+    inbox = inbox.filter((m) => m.due !== k);
+    ump.frame(k / 120, []);
+  }
+  const P = ump.pts;
+  assert.ok(P.length >= 20, `${P.length} frames in the track`);
+  for (let i = 1; i < P.length; i++) {
+    assert.ok(Math.abs(P[i].t - P[i - 1].t - 4 / 120) < 1e-9, 'one every 1/30 of a second, in order');
+    assert.ok(P[i].net === 0.8);
+  }
+  // followed as far as the answers that have arrived allow: the most an answer took (6 frames), plus one
+  assert.ok(ump.lag() <= 7 / 120 + 1e-9 && ump.lag() >= 6 / 120 - 1e-9, `lag ${ump.lag()}`);
+  assert.ok(119 / 120 - P[P.length - 1].t <= ump.lag() + 4 / 120);
+});
+
+test('a racket hit is never a bounce: near the phone and far from it, with the network or without', () => {
+  /* A phone low and far back with a wide lens (as on a real clip: the 0.5× lens, 1.8 m up, 6.2 m behind the
+     baseline), where a ball on the ground near the phone is only 3 or 4 pixels across. A hit there, a metre up, comes
+     towards the phone, turns and goes up and away as a bounce does; its picture lands well into the court. Before 1
+     December 2026 the umpire called about one hit in 15 at 60 frames a second (one in 36 at 120), half of them "Out":
+     the size check ran only where a ground ball would be 5 pixels or more, and a crossing of the net's top after the
+     hit counted for it. */
+  const LOW = { ...NET_FRONT, lens: '0.5', height: 1.8, back: 6.2, offsetX: -0.4 };
+  for (const fps of [120, 60]) {
+    const cfg = { ...LOW, fps };
+    for (const net of [undefined, {}]) {
+      const r = NP.playNet(cfg, 150, 35, { net });
+      const near = (list, t, w) => list.some((b) => Math.abs(b.t - t) < w);
+      const atHit = (side) => r.calls.filter((c) => !near(r.bounces, c.tb, 0.06) && r.hits.some((h) => Math.abs(h.t - c.tb) < 0.08 && (side === 'near' ? h.p[1] < 0 : h.p[1] > 0)));
+      const hits = (side) => r.hits.filter((h) => (side === 'near' ? h.p[1] < 0 : h.p[1] > 0)).length;
+      const said = (c) => c.out && -c.margin > c.doubt;
+      const what = `${fps} a second, ${net ? 'with' : 'without'} the network`;
+      assert.ok(hits('near') > 250 && hits('far') > 250, what);
+      // near the phone: at most one hit in 200 taken for a bounce, and never more than one "Out"
+      assert.ok(atHit('near').length <= hits('near') / 200, `${what}: ${atHit('near').length} of ${hits('near')} hits near the phone called`);
+      assert.ok(atHit('near').filter(said).length <= 1, what);
+      // far from it, none
+      assert.equal(atHit('far').length, 0, what);
+      // and the bounces are still called
+      assert.ok(r.calls.filter((c) => near(r.bounces, c.tb, 0.06)).length >= 0.8 * r.bounces.filter((b) => b.kind === 'shot').length, what);
+    }
+  }
 });
