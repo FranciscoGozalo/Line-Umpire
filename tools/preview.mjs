@@ -11,7 +11,8 @@
    --duo-bottom gives the closed Duo on its side another bottom safe area than the one measured (see SHAPES).
    --scheme is the iPhone's appearance, light (the default, as an iPhone comes) or dark: the pages that aren't the
    camera's follow it (src/ui/theme.js), as prefers-color-scheme tells the browser. --dist photographs another export
-   (with --no-export: an earlier build kept to compare with). */
+   (with --no-export: an earlier build kept to compare with). A state may be photographed scrolled to its end
+   (STATES' fourth field, 'end'). */
 import { createServer } from 'node:http';
 import { execSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -56,14 +57,21 @@ export const STATES = [
   ['aim-aiming', 'screen=aim&roll=0.6&find=aiming'],
   ['aim-searching', 'screen=aim&roll=0.6&find=searching'],
   ['aim-found', 'screen=aim&roll=0.6&find=found'],
+  // the phone 2.2 m up the fence: the net hides the far baseline (guide.js farBaseline)
+  ['aim-found-far', 'screen=aim&roll=0.6&find=found&height=2.2'],
   ['aim-not-found', 'screen=aim&roll=0.6&find=lost'],
   ['mark', 'screen=mark'],
   ['mark-dragging', 'screen=mark&drag=0'],
   ['mark-found', 'screen=mark&phase=result'],
+  ['mark-found-far', 'screen=mark&phase=result&height=2.2'],
   ['mark-marks-only', 'screen=mark&phase=result&crossings=0'],
   ['mark-failed', 'screen=mark&phase=result&marks=off'],
   ['checks', `screen=checks&${JBL}&mount=solid`],
   ['checks-warnings', 'screen=checks&cal=marks&mount=moved&battery=22&heat=serious'],
+  ['checks-far', `screen=checks&${JBL}&mount=solid&height=2.2`],
+  // the same two scrolled to their end, where the phone is and how close its calls should be
+  ['checks-end', `screen=checks&${JBL}&mount=solid`, null, 'end'],
+  ['checks-far-end', `screen=checks&${JBL}&mount=solid&height=2.2`, null, 'end'],
   ['calling', `screen=calling&calls=8&${JBL}`],
   ['calling-out', 'screen=calling&calls=8&last=out'],
   ['calling-in', 'screen=calling&calls=3&last=in'],
@@ -217,7 +225,7 @@ async function main() {
     const upright = shape.h > shape.w;
     const context = await browser.newContext({ viewport: { width: shape.w, height: shape.h }, deviceScaleFactor: scale, reducedMotion: 'reduce', colorScheme: scheme });
     const shots = [];
-    for (const [id, query, when] of STATES) {
+    for (const [id, query, when, how] of STATES) {
       if (when === 'upright' && !upright) continue;
       if (when === 'open' && Math.min(shape.w, shape.h) < 600) continue;
       if (when === 'closed' && Math.min(shape.w, shape.h) >= 600) continue;
@@ -229,6 +237,13 @@ async function main() {
       await (await context.newCDPSession(page)).send('Emulation.setSafeAreaInsetsOverride', { insets });
       await page.goto(`${base}?${query}`);
       await page.waitForTimeout(id.startsWith('demo') ? 4600 : id.startsWith('mark') ? 900 : 600);
+      // a state photographed scrolled to its end: every list that scrolls, as far down as it goes
+      if (how === 'end') {
+        await page.evaluate(() => {
+          for (const e of document.querySelectorAll('*')) if (e.scrollHeight > e.clientHeight + 4 && /auto|scroll/.test(getComputedStyle(e).overflowY)) e.scrollTop = e.scrollHeight;
+        });
+        await page.waitForTimeout(300);
+      }
       if (!plain) await page.evaluate(tint, insets);
       const file = `${shape.id}--${id}.png`;
       await page.screenshot({ path: join(out, file) });

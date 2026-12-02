@@ -165,9 +165,10 @@ export default function Mark({ go, cam, status, map, frame, cal, setCal, setNote
   }
   // what the phone found, in a sentence; the bar under the picture has room for the one thing to check
   const off = !!(fr && !fr.ok);
-  const then = off ? ` ${fr.text}` : far ? ` ${far.text}` : '';
+  // (Checks says the rest: the far baseline in full, and where the far half rests on the marks)
+  const then = off ? ` ${fr.text}` : far ? ` ${far.brief}` : '';
   const found = !result || !result.ok ? '' : good
-    ? `The phone found ${result.found} of ${result.expected} line crossings${result.farRough ? ', on the near half: the far half is close to your marks' : ''}. The green lines should sit on the court’s lines.${then}`
+    ? `The phone found ${result.found} of ${result.expected} line crossings. The green lines should sit on the court’s lines.${then}`
     : off
       ? `The phone found only ${result.found || 0} line crossings: far-side calls will be rough. ${fr.text}`
       : `The phone found only ${result.found || 0} line crossings, too few to sharpen your marks. Check the marks sit right on the corners, or carry on: far-side calls will be rough.${then}`;
