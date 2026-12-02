@@ -871,10 +871,10 @@ export class LiveUmpire {
     // not the serve, which is still to come: on the server's own half
     if (known && ev.half === known) return not('before the serve: on the server’s own half');
     const end = known || other(ev.half);
-    const f = flightInto(this.cal, this.pts, ev, sv.span);
-    const across = !!f && (end === 'near' ? f.v[1] > 0 : f.v[1] < 0);
-    // its speed from the shorter stretch where the longer takes in the hit and can't be fitted (path.js SPAN)
-    const g = f || flightInto(this.cal, this.pts, ev);
+    // its way in over the serve's flight, or on the phone's half over the shorter stretch where the longer takes in
+    // the hit and can't be fitted (path.js SPAN; on the far half that stretch can't tell the ball's speed along the
+    // court): from across the net, at a serve's speed
+    const g = flightInto(this.cal, this.pts, ev, sv.span) || (ev.half === 'near' ? flightInto(this.cal, this.pts, ev) : null);
     const fast = !!g && (end === 'near' ? g.v[1] > 0 : g.v[1] < 0) && Math.hypot(g.v[0], g.v[1]) >= sv.speed;
     if (Math.max(Math.abs(ev.x) - COURT.halfS, Math.abs(ev.y) - COURT.svc) > sv.far) {
       // deep, with no server known: a ball sent to the server between points (a serve never misses its box by that
@@ -897,8 +897,8 @@ export class LiveUmpire {
     }
     let court = this.serving ? this.serving.court : null;
     let from = court ? 'match' : null;
-    if (!court && across) {
-      court = this.courtFrom(f.v, ev, end);
+    if (!court && fast) {
+      court = this.courtFrom(g.v, ev, end);
       if (court) from = 'way in';
     }
     // the way in not sure enough: where the server was seen bouncing the ball, more than serve.side from the centre
