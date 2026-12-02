@@ -116,7 +116,8 @@ export function playNet(cfg, nPoints, seed, opts = {}) {
         const q = pl ? SIM.project(cam, [pl[0], pl[1], 1.2]) : null;
         if (q) for (const [du, dv] of [[-7, 2], [6, -3]]) if (rand() < 0.8) cands.push({ u: q.u + du + rand.gauss(), v: q.v + dv + rand.gauss(), d: 10 + 4 * rand(), shirt: true });
       }
-      const seenHere = cands.map(({ u, v, d }) => ({ u, v, d }));
+      // biggest first, as the finder gives them (BallFinderCore.swift): the camera, with no ball to follow, looks at the first
+      const seenHere = cands.map(({ u, v, d }) => ({ u, v, d })).sort((a, b) => b.d - a.d);
       kept.set(k, seenHere);
       kept.delete(k - 16 * spacing);
       // the frame before the newest kept one, judged once this one is kept

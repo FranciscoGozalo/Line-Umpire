@@ -375,30 +375,40 @@ next court that the network followed for a while.
 
 **On the simulator** (`test/helpers/net-play.mjs`: a made-up network looking as the camera does, where the finder's
 spots are and where it followed the ball to, 30 times a second, seeing the ball in 85% of the squares it is in, 0.8
-pixels out, now and then a false spot of low confidence; 300 points a run, rally bounces in the picture, found means
-called; switch on, before (confirming only) and now):
+pixels out, now and then a false spot of low confidence, and with no ball to follow looking at the finder's biggest
+spots first; 300 points a run, rally bounces in the picture, found means called; switch on, before (confirming only)
+and now):
 
 | | Near half, found | Far half, found | Good balls called "Out" | Calls on no bounce |
 | --- | --- | --- | --- | --- |
-| Front camera (2.5 m up, 5.5 m back, 120 a second), the finder as simulated | 510 → 518 of 528 | 512 → 513 of 516 | 0 → 2 | 2 → 1 |
-| The same, the finder seeing the far ball in one frame in five | 228 → 462 | 22 → 449 | 1 → 3 | 0 → 1 |
-| The same, a yellow top at the phone's end | 105 → 515 | 14 → 511 | 0 → 0 | 0 → 0 |
-| Back camera (2 m up, 6 m back, 240 a second), as simulated | 538 → 552 of 569 | 560 → 560 of 562 | 0 → 0 | 8 → 0 |
-| The same, far ball in one frame in five | 452 → 525 | 262 → 489 | 9 → 5 | 11 → 0 |
-| The same, a yellow top | 181 → 561 | 96 → 560 | 0 → 0 | 2 → 0 |
+| Front camera (2.5 m up, 5.5 m back, 120 a second), the finder as simulated | 510 → 516 of 528 | 512 → 512 of 516 | 0 → 4 | 2 → 1 |
+| The same, the finder seeing the far ball in one frame in five | 228 → 461 | 22 → 446 | 1 → 3 | 0 → 0 |
+| The same, a yellow top at the phone's end | 105 → 516 | 14 → 512 | 0 → 3 | 0 → 0 |
+| Back camera (2 m up, 6 m back, 240 a second), as simulated | 537 → 552 of 569 | 559 → 560 of 562 | 0 → 0 | 8 → 0 |
+| The same, far ball in one frame in five | 451 → 525 | 262 → 489 | 9 → 5 | 11 → 0 |
+| The same, a yellow top | 183 → 555 | 96 → 559 | 0 → 1 | 2 → 0 |
 | 0.5× lens (1.8 m up, 6.2 m back, 120 a second), as simulated | 490 → 490 of 517 | 346 → 348 of 510 | 2 → 5 | 34 → 2 |
 | The same, far ball in one frame in five | 213 → 417 | 5 → 397 | 1 → 4 | 26 → 1 |
-| The same, a yellow top | 44 → 492 | 16 → 343 | 0 → 1 | 3 → 4 |
+| The same, a yellow top | 46 → 500 | 16 → 339 | 0 → 2 | 3 → 2 |
 
 Switched off, the finder as simulated finds near the phone 524 of 528, 569 of 569 and 510 of 517: the network on,
 before as now, misses a few of those, as a call it didn't see either side of is let go. What is worse now, on the
-simulator: with a finder that sees the whole far half, the far half's clear calls (out or in by 10 cm or more) are a
-little less often right (0.5× lens: 286 of 293 where it was 292 of 295, and good balls called "Out" 2 to 5 over both
-halves; back camera: 468 of 472 where it was 470 of 472), as the network's spots, 0.8 pixels out here, are mixed with
-the finder's, which the simulator puts closer there. How close the network's spots are on the phone, against the
+simulator: a few more good balls called "Out" (0 to 4 of 1,028 found with the front camera, 0 to 3 with the yellow top,
+2 to 5 with the 0.5× lens), and with a finder that sees the whole far half, the far half's clear calls (out or in by 10
+cm or more) a little less often right (0.5× lens: 286 of 293 where it was 292 of 295; back camera: 468 of 472 where it
+was 469 of 471), as the network's spots, 0.8 pixels out here, are mixed with the finder's, which the simulator puts
+closer there. Calls on no bounce are fewer (most were racket hits, `docs/calls.md`). How close the network's spots are on the phone, against the
 finder's, only his own clips can say. The tests (`test/ball-net.test.mjs`, "finding: …") play the far half the finder
 hardly sees, the yellow top, a frame the network judged, the track carried by the network alone a few frames behind
 the camera, and racket hits; the tests of the network confirming alone ask for it (`finds: false`).
+
+**Only a court can say:** how long the network's answers take on the phone (the track waits for them; 0.05 s
+expected, 0.15 s at most, added to when a call is made); how close its spots are against the finder's at 120 frames a
+second; whether, with no ball to follow, the camera is shown the ball often enough (it looks at the finder's two
+biggest spots, and a yellow top can make bigger ones: on the clip it found the ball all the same); and whether the far
+half's calls, placed from the network's spots 1/30 of a second apart, come close enough to the line to be worth
+making. Sessions with it on keep which finder called (`finder`), and his Test Clips' notes keep the network's answers
+beside the finder's, so the two can be put side by side.
 
 ## What it would take to make it reliable
 
