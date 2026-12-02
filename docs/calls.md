@@ -645,7 +645,7 @@ are the ball's true size with noise, "smeared" as the app's camera would measure
 | Setup | Spots | Network | Found, near half | Far half | Good balls called "Out" | Outs by 10 cm+ missed | Calls at racket hits ("Out") |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Front camera, 2.5 m up, 5.5 m back, 120 a second | as simulated | off | 524 → 525 of 528 | 514 → 515 of 516 | 0 → 0 | 0 → 0 of 80 | 2 (1) → 0 |
-| | | on | 516 → 513 | 512 → 512 | 4 → 3 | 3 → 3 | 1 (0) → 0 |
+| | | on | 516 → 514 | 512 → 512 | 4 → 3 | 3 → 3 | 1 (0) → 0 |
 | | smeared | off | 502 → 525 | 499 → 515 | 0 → 0 | 5 → 0 | 2 (0) → 0 |
 | | | on | 503 → 522 | 495 → 511 | 2 → 3 | 7 → 2 | 1 (0) → 0 |
 | Back camera, 2 m up, 6 m back, 240 | as simulated | off | 543 → 543 of 548 | 546 → 545 of 548 | 1 → 1 | 2 → 2 of 80 | 0 → 0 |
@@ -659,11 +659,11 @@ are the ball's true size with noise, "smeared" as the app's camera would measure
 | The same at 60 | as simulated | off | 458 → 458 | 449 → 449 | 14 → 14 | 18 → 18 | 0 → 0 |
 | | | on | 462 → 462 | 473 → 472 | 12 → 12 | 12 → 13 | 0 → 0 |
 | | a 60 fps video | off | 0 → 458 | 2 → 449 | 0 → 14 | 88 → 18 | 1 (1) → 0 |
-| | | on | 0 → 460 | 1 → 467 | 0 → 6 | 89 → 18 | 0 → 0 |
+| | | on | 0 → 461 | 1 → 470 | 0 → 7 | 89 → 20 | 0 → 0 |
 | As the clips: 2.3 m up, 6.3 m back, 60 | as simulated | off | 551 → 551 of 555 | 548 → 548 of 548 | 4 → 4 | 12 → 12 of 85 | 2 (0) → 0 |
 | | | on | 552 → 551 | 546 → 546 | 7 → 7 | 10 → 10 | 0 → 0 |
 | | a 60 fps video | off | 0 → 551 | 0 → 548 | 0 → 4 | 85 → 12 | 1 (0) → 0 |
-| | | on | 0 → 552 | 0 → 547 | 0 → 4 | 85 → 13 | 0 → 0 |
+| | | on | 0 → 550 | 0 → 546 | 0 → 4 | 85 → 13 | 0 → 0 |
 
 With spots as a 60 fps video measures them the size check as it was let every bounce go; now as many are found as with
 true sizes. Smeared as the app's own camera measures a fast ball (front camera: 26 to 30 bounces of a thousand let go
@@ -673,20 +673,21 @@ left to bounce on after each point's last bounce (`sim.js` Match `after`, 300 po
 | Setup | Network | Second bounces in the picture | Called, before → now ("Out") | Told as second bounces now | Rally bounces called, before → now |
 | --- | --- | --- | --- | --- | --- |
 | Front camera, 120 | off | 249 | 10 (10) → 1 (1) | 11 | 1,086 → 1,084 of 1,087 |
-| | on | 249 | 9 (9) → 1 (1) | 10 | 1,071 → 1,072 |
+| | on | 249 | 9 (9) → 1 (1) | 10 | 1,071 → 1,067 |
 | Back camera, 240 | off | 288 | 6 (6) → 0 | 7 | 1,014 → 1,014 of 1,015 |
 | | on | 288 | 6 (6) → 0 | 7 | 1,004 → 1,004 |
 | 0.5× lens, 120 | off | 320 | 2 (2) → 0 | 9 | 908 → 908 of 1,070 |
 | | on | 320 | 6 (6) → 1 (1) | 10 | 903 → 894 |
 | As the clips, 60 (video spots) | off | 302 | 0 → 0 | 17 | 0 → 1,091 of 1,095 |
-| | on | 302 | 0 → 0 | 18 | 0 → 1,088 |
+| | on | 302 | 0 → 0 | 18 | 0 → 1,090 |
 
 (Most second bounces have no net crossing since the first, and were never called; those called were far balls rising
 past the net's top in the picture.)
 
 **What is worse, plainly.** A few more good balls called "Out" where more far bounces are found: with the 0.5× lens and
 the network, smeared, 2 → 5 (16 more far bounces found, where the far ball is two or three pixels across); with spots as
-a 60 fps video, 4 to 14 a run where before nothing at all was found. With the network, the 0.5× lens's rally bounces
+a 60 fps video, 4 to 14 a run where before nothing at all was found. With the network on, the front camera's rally
+bounces called with second bounces in play 1,071 → 1,067. With the network, the 0.5× lens's rally bounces
 called with second bounces in play 903 → 894 (the network's made-up answers follow the umpire's asks, so runs with it
 on differ a little each way; 42 bounces gained and 56 lost there, most "not seen"). On the clips, one real bounce (a
 half-volley) is let go as a racket hit.
