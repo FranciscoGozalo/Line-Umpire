@@ -90,7 +90,7 @@ test('what the umpire looks at and lets go is kept, with why', () => {
   const r = runLive({ ...FRONT, refine: true, refinePx: 0.3 }, 20, 77);
   assert.ok(Array.isArray(r.letGo));
   for (const l of r.letGo) {
-    assert.match(l.why, /off the court|too gentle|too big|too small/);
+    assert.match(l.why, /off the court|too gentle|racket hit|not a bounce|too big|too small|off the net/);
     assert.ok(Number.isFinite(l.bounce) && Number.isFinite(l.x) && Number.isFinite(l.y));
   }
 });

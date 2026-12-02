@@ -100,10 +100,26 @@ export const UMPIRE_DEFAULTS = {
   lost: 0.3, // seconds without the ball before the track starts again
   keep: 1.2, // seconds of track kept
   refractory: 0.12, // seconds after an event in which no other is looked for
-  sizeTolerance: 0.35, // how far the ball's size may differ from a ball on the ground there
-  sizeStep: 2, // pixels: the finder's sizes step by this much (a ball bigger by no more, or no more than two steps
-  // across, isn't too big to be on the ground there, however small a ball there would be)
+  // the ball's size against a ball on the ground there (a racket hit a metre up is nearer, so bigger): too big when
+  // bigger than (1 + sizeTolerance) times a ground ball's size with its smear added, and `soft` pixels more
+  sizeTolerance: 1.0,
+  blur: 1, // the share of a frame's travel a moving ball's spot may be smeared along its way (1: the whole frame)
+  soft: 4, // pixels a spot's soft edge may add (two of the finder's steps: a squeezed video's yellow bleeds)
+  sizeStep: 2, // pixels: the finder's sizes step by this much (a spot of two steps or less is never too big)
+  smallTolerance: 0.35, // how much smaller than a ground ball a ball may look, where one would be smallFrom pixels
   smallFrom: 5, // pixels: where a ball on the ground would be this big or more, one too small isn't a bounce
+  // the turn itself: what a bounce can and can't do to the ball's way in the picture (decide says why)
+  turn: {
+    rise: 13, // m/s: the fastest a bounce sends a ball up, measured as a ball on the ground there would move up the picture
+    back: 1.0, // on the phone's half: how much faster than it came down the picture a bounced ball may go back up it
+    fall: 1, // m/s: on the far half, a ball still coming down the picture this fast after the turn didn't bounce
+  },
+  netFoot: 0.4, // metres from the net within which a bounce is a ball that came off the net (no shot lands so close)
+  second: {
+    within: 1.5, // seconds after a bounce on the same half within which the next may be the ball coming down again
+    near: 0.5, // metres up, at most, the flight into it, followed back to the last bounce, may be there
+    by: 10, // pixels, at least, from the last bounce the flight into it may come back to (and four of the ball's sizes)
+  },
   speedDoubt: SPEED_DOUBT, // how much the doubt grows with the ball's speed across the line (calls.js doubtFor)
   serve: {
     hand: 2.5, // metres inside a baseline, or anywhere behind it, where a ball bounced by hand is the server's
@@ -162,9 +178,11 @@ export class LiveUmpire {
     this.fps = fps;
     this.lines = opts.lines || 'singles';
     this.p = { ...UMPIRE_DEFAULTS, ...(opts.params || {}) };
-    this.p.serve = { ...UMPIRE_DEFAULTS.serve, ...(this.p.serve || {}) };
-    // in a match: where the next serve comes from (serveFrom)
+    for (const k of ['serve', 'turn', 'second']) this.p[k] = { ...UMPIRE_DEFAULTS[k], ...(this.p[k] || {}) };
+    // in a match: where the next serve comes from, and how many points the scoreboard had (serveFrom)
     this.serving = null;
+    this.points = null;
+    this.nextPoint = null;
     this.lastFault = null;
     const a = calProject(cal, [-6.4, 0, 0.99]);
     const b = calProject(cal, [6.4, 0, 0.99]);
@@ -233,13 +251,22 @@ export class LiveUmpire {
     this.lastPush = -1e9;
     this.lastBall = -1e9;
     this.point = newPoint();
+    this.lastTaken = null;
   }
 
   /* In a match, where the next serve comes from: { end: 'near' | 'far' (the server's: 'near' is the phone's), court:
-     'deuce' | 'ad' } from the scoreboard; null without a match (or once it is over). */
+     'deuce' | 'ad', point: how many points the scoreboard has } from the scoreboard; null without a match (or once it
+     is over). A point given (by a call, a tap or the Watch) or taken back changes the scoreboard: the point being
+     played is over, so the next bounce across the net is the serve, from the server's end, as after a let, whether or
+     not the ball has been away (between points it is often in sight: sent back to the server, bounced, picked up). */
   serveFrom(serving) {
     const s = serving || {};
     this.serving = (s.end === 'near' || s.end === 'far') && (s.court === 'deuce' || s.court === 'ad') ? { end: s.end, court: s.court } : null;
+    const n = this.serving && Number.isInteger(s.point) ? s.point : null;
+    // from the next frame on: the frames already seen (some still to be followed, a little behind the camera) are the
+    // point that was played
+    if (n != null && this.points != null && n !== this.points) this.nextPoint = { end: this.serving.end, at: this.lastT == null ? -Infinity : this.lastT };
+    this.points = n;
   }
 
   /* A let given (the Let button, in a match: match.js giveLet): the last serve is to be played again, from the same
@@ -440,6 +467,13 @@ export class LiveUmpire {
   }
 
   follow(t, cands) {
+    // a point given or taken back on the scoreboard: the next bounce across the net is the serve (serveFrom)
+    const np = this.nextPoint;
+    if (np && t > np.at) {
+      this.point = { ...newPoint(np.end), faults: 0 };
+      this.lastFault = null;
+      this.nextPoint = null;
+    }
     if (this.both) cands = this.forTrack(t, cands);
     const P = this.pts;
     const n = P.length;
@@ -632,23 +666,54 @@ export class LiveUmpire {
     if (Math.abs(g[0]) > COURT.halfD + 2.5 || Math.abs(g[1]) > COURT.halfL + 2.5) return this.let(t, best.tb, 'well off the court', at);
     const rise = this.risePx(g);
     if (!(kinkV < -this.p.kinkFrac * rise * 6)) return this.let(t, best.tb, 'too gentle a turn for a bounce', at);
-    // Near the phone the ball's size gives its distance: on the ground it should look as big as the ground there
-    // says. A ball hit by a racket a metre up looks much bigger than a ball on the court behind it: too big, by more
-    // than the tolerance and by more than the finder's step (and more than two steps across: the finder measures in
-    // steps of two pixels, so the smallest ball can measure four), wherever it is; too small only where a ground ball
-    // would be smallFrom pixels or more (a small ball can measure a step smaller)
+    /* The turn itself. Before it the ball comes down into the ground; after it the ball goes up from it no faster than
+       it came down (a ball keeps at most three quarters of its fall), and keeps going the way it was going across the
+       court. Measured as the picture's way up at the bounce (rise: how fast a ball on the ground there moves up the
+       picture for every metre a second it rises; the curves' speeds are in pixels a frame):
+         · no bounce sends a ball up faster than turn.rise (a ball dropped from 10 m comes down at 14 m/s and goes back
+           up at 10). A ball hit by a racket goes up and away from the player far faster, and a racket hit near the
+           phone, a metre up, is placed on the ground far beyond where it was, where the picture's metre is smaller
+           still: it looks like a ball shot up at 20 to 50 m/s;
+         · on the phone's half the ball comes towards the phone, down the picture, and after a bounce goes on coming
+           towards it while it rises: back up the picture slower than it came down. A racket sends it away from the
+           phone and up, both up the picture: faster than it came;
+         · on the far half the ball goes away from the phone after a bounce while it rises, both up the picture: a ball
+           still coming down the picture after the turn (a far ball in the air whose fall the curves saw slow) didn't
+           bounce.
+       None of this needs the ball's size, so a spot smeared by its speed or softened by a squeezed video changes
+       nothing here. */
+    const { cu, cv } = best.r;
+    const up = rise > 0 ? -cv[3] / rise : 0;
+    const tn = this.p.turn;
+    // where the network alone carries the track (its spots 1/30 of a second apart: thin, in the camera's frames), the
+    // curves are fitted to fewer spots and the moment of the bounce, and so the speeds at it, are less sure
+    if (up > tn.rise * Math.max(1, this.thin)) return this.let(t, best.tb, 'it went up from the turn faster than a bounce sends a ball: a racket hit', { ...at, up: Math.round(up * 10) / 10 });
+    if (g[1] < 0 && cv[1] > 0 && -cv[3] > tn.back * cv[1]) return this.let(t, best.tb, 'it went back up the picture faster than it came down: a racket hit', at);
+    if (g[1] >= 0 && up < -tn.fall) return this.let(t, best.tb, 'it kept coming down after the turn: not a bounce', at);
+    /* Its size, against a ball on the ground there: a racket hit a metre up is nearer the phone than the ground its
+       picture lands on, so it looks bigger. A spot is measured bigger than the ball for two reasons that have nothing
+       to do with where it is: a moving ball smears along its way while the shutter is open (the finder measures the
+       smaller side of what it draws round the spot, so only the part of the smear across both sides counts: up to a
+       frame's travel the shorter way, `blur`), and a squeezed video's yellow bleeds past the ball's edge (`soft`).
+       Too big: bigger than (1 + sizeTolerance) times a ground ball with its smear, and `soft` more, and more than two
+       of the finder's steps (it measures in steps of two pixels). Too small only where a ground ball would be
+       smallFrom pixels or more (a small ball can measure a step smaller). */
     const dExp = (2 * this.cal.K.f * BALL_R) / Math.max(this.depth([g[0], g[1], BALL_R]), 0.1);
     const near = this.pts.filter((q) => Math.abs(q.t - best.tb) < (3.5 * this.thin) / fps && q.d > 0).map((q) => q.d);
     const dMeas = median(near);
     if (dMeas) {
       const ratio = dMeas / dExp;
-      const tol = this.p.sizeTolerance;
-      const big = ratio > 1 + tol && dMeas > Math.max(dExp + this.p.sizeStep, 2 * this.p.sizeStep);
-      const small = dExp >= this.p.smallFrom && ratio < 1 - tol;
+      const across = (u, v) => Math.min(Math.abs(u), Math.abs(v));
+      const smear = this.p.blur * Math.max(across(cu[1], cv[1]), across(cu[3], cv[3]));
+      const big = dMeas > Math.max((1 + this.p.sizeTolerance) * (dExp + smear) + this.p.soft, 2 * this.p.sizeStep);
+      const small = dExp >= this.p.smallFrom && ratio < 1 - this.p.smallTolerance;
       if (big || small) {
         return this.let(t, best.tb, big ? 'the ball looked too big to be on the ground there' : 'the ball looked too small to be on the ground there', { ...at, size: Math.round(ratio * 100) / 100 });
       }
     }
+    // at the foot of the net: no shot over it comes down so close to it (it would have to fall a metre in a few
+    // centimetres); a ball that hit the net and dropped
+    if (Math.abs(g[1]) < this.p.netFoot) return this.let(t, best.tb, 'at the foot of the net: a ball off the net', at);
     const half = g[1] > 0 ? 'far' : 'near';
     const ev = { t, tb: best.tb, x: g[0], y: g[1], half, U, V };
     const pt = this.point;
@@ -664,17 +729,54 @@ export class LiveUmpire {
       pt.cross = [];
       pt.serveDone = false;
       pt.server = half;
+      this.taken(ev);
       return { type: 'bounce', why: 'bounced before serving', ...ev };
+    }
+    // the ball coming down again after the last bounce, on the same half: the point is over, and it is never called
+    // (a far ball rising from its bounce goes up past the net's top in the picture, and comes back down past it)
+    if (this.secondBounce(ev)) {
+      pt.cross = [];
+      this.taken(ev);
+      return { type: 'bounce', why: 'a second bounce: the ball came down again from the last one', ...ev };
     }
     // a second bounce, or a player bouncing the ball between points, or a racket hit: never called
     if (before === 0) return { type: 'bounce', why: 'no net crossing since the last bounce', ...ev };
     pt.cross = [];
+    this.taken(ev);
     if (!pt.serveDone) return this.serve(ev, best, dMeas || dExp);
     const hitter = half === 'far' ? 'near' : 'far';
     const rect = rallyRect(hitter, this.lines);
     const j = judge(rect, g[0], g[1]);
     const call = { type: 'call', ...ev, margin: j.margin, out: j.out, line: j.line, ...this.doubtOf(ev, rect, flightInto(this.cal, this.pts, ev)) };
     return this.netCalling() ? this.hold(call, best, dMeas || dExp) : call;
+  }
+
+  // A bounce taken as one (called, judged as a serve, or bounced by hand): kept, for the next to be told from the ball
+  // coming down again after it.
+  taken(ev) {
+    this.lastTaken = { tb: ev.tb, x: ev.x, y: ev.y, U: ev.U, V: ev.V, half: ev.half };
+  }
+
+  /* A second bounce: on the same half as the last bounce taken, within second.within seconds of it, and the ball's
+     flight into it, fitted as one throw under gravity over all the time since (path.js flightInto), followed back to
+     that moment, comes down to the ground where that bounce was (within second.near metres up, and second.by pixels
+     or four of the ball's sizes of it in the picture). Between a ball's bounce and the next shot's there is a racket
+     hit, and the frames since don't fit one throw; nor, followed back, would a new shot come out of the last bounce. */
+  secondBounce(ev) {
+    const last = this.lastTaken;
+    const sc = this.p.second;
+    if (!last || last.half !== ev.half) return false;
+    const dt = ev.tb - last.tb;
+    if (!(dt > 0.15) || dt > sc.within) return false;
+    const f = flightInto(this.cal, this.pts, ev, dt - 1.5 / this.fps);
+    if (!f || f.earliest > -0.6 * dt) return false;
+    const s = -dt;
+    const p = [ev.x + f.v[0] * s, ev.y + f.v[1] * s, BALL_R + f.v[2] * s - 4.905 * s * s];
+    if (!(p[2] <= sc.near)) return false;
+    const q = calProject(this.cal, p);
+    if (!q) return false;
+    const size = (2 * this.cal.K.f * BALL_R) / Math.max(this.depth([last.x, last.y, BALL_R]), 0.1);
+    return Math.hypot(q.u - last.U, q.v - last.V) <= Math.max(sc.by, 4 * size);
   }
 
   /* The doubt a call is judged with (calls.js doubtFor): the spot's, grown by the ball's speed across the line of

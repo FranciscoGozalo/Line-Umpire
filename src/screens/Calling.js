@@ -160,11 +160,12 @@ export default function Calling({ go, cam, cal, setCal, status, settings, setDet
   const faults = useRef(null);
   // the last serve the umpire saw, for a let to be about (match.js giveLet): { points, second, fault, gave }
   const lastServe = useRef(null);
-  // where the next serve comes from, for the umpire to judge it against its box: from the scoreboard in a match
+  // where the next serve comes from, for the umpire to judge it against its box: from the scoreboard in a match, with
+  // how many points it has, so a point given or taken back tells the umpire the next ball across the net is the serve
   const tellServe = () => {
     const m = matchRef.current;
     const at = m ? serveOf(m, faults.current) : null;
-    if (ump.current) ump.current.serveFrom(at);
+    if (ump.current) ump.current.serveFrom(at ? { ...at, point: m.points.length } : null);
   };
   // the sentences with names the next point could bring, asked for while it is played (src/broker.js)
   const phrases = useRef(null);

@@ -42,7 +42,7 @@ export function runLive(cfg, nPoints, seed, params) {
   const silent = [];
   for (let i = 0; i < nPoints; i++) {
     const pt = match.next(t0);
-    if (cfg.match) ump.serveFrom({ end: pt.server, court: pt.side });
+    if (cfg.match) ump.serveFrom({ end: pt.server, court: pt.side, point: i });
     const f0 = Math.ceil(pt.t0 * cfg.fps);
     const f1 = Math.floor((pt.end + 0.1) * cfg.fps);
     for (let k = f0; k <= f1; k++) {

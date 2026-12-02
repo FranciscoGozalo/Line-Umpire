@@ -27,6 +27,18 @@ import { markCorners } from './live.mjs';
 
 const SIM = createRequire(import.meta.url)('./sim.cjs');
 
+/* A ball's spot as a real finder measures it: the finder takes the smaller side of the yellow it finds, on a picture
+   half the camera's size (so in steps of 2 pixels, 2 at least), and a ball in flight leaves its yellow along its way
+   for as long as the shutter is open. blur: { exposure: the share of a frame the shutter is open (1: all of it),
+   soft: pixels of soft yellow edge added (a picture squeezed, as a video is; 0 by default), step: 2 }. A ball moving
+   across the picture along a slant is longer across both sides of what the finder draws round it. */
+export function blurSize(cam, pos, prev, d, fps, { exposure = 1, soft = 0, step = 2 } = {}) {
+  const p = pos ? SIM.project(cam, pos) : null;
+  const q = prev ? SIM.project(cam, prev) : null;
+  const smear = p && q ? exposure * Math.min(Math.abs(p.u - q.u), Math.abs(p.v - q.v)) : 0;
+  return Math.max(step, step * Math.round((d + soft + smear) / step));
+}
+
 export function courtFor(cfg, rand) {
   const cam = SIM.makeCamera(cfg);
   const K = intrinsics(cam.W, cam.H, cam.hfov);
@@ -47,13 +59,15 @@ export function courtFor(cfg, rand) {
      falseRate  chance of a false spot of low confidence in a square it looks at (0.02)
      answers    false: the network says nothing at all (it has stopped answering)
      finder     { far: 0.2, shirt: true } (above)
-     perFrame   places the camera looks at in each frame judged (2, as src/tuning.js BALL_NET) */
+     perFrame   places the camera looks at in each frame judged (2, as src/tuning.js BALL_NET)
+     blur       the finder's spots measured as a real finder measures a moving ball, softened and smeared (blurSize)
+     params     the umpire's params (UMPIRE_DEFAULTS where left out) */
 export function playNet(cfg, nPoints, seed, opts = {}) {
-  const { net, ready, see = 0.85, falseRate = 0.02, answers = true, finder = {}, perFrame = 2 } = opts;
+  const { net, ready, see = 0.85, falseRate = 0.02, answers = true, finder = {}, perFrame = 2, blur = null, params } = opts;
   const rand = SIM.makeRand(seed);
   const nr = SIM.makeRand(seed + 5000);
   const { cam, cal } = courtFor(cfg, rand);
-  const ump = new LiveUmpire(cal, cfg.fps, { lines: cfg.lines, ...(net !== undefined ? { ballNet: net } : null), ...(ready !== undefined ? { netReady: ready } : null) });
+  const ump = new LiveUmpire(cal, cfg.fps, { lines: cfg.lines, ...(params ? { params } : null), ...(net !== undefined ? { ballNet: net } : null), ...(ready !== undefined ? { netReady: ready } : null) });
   const match = new SIM.Match(seed + 7, { closeProb: cfg.closeProb, lines: cfg.lines, ...(cfg.play || {}) });
   const fps = cfg.fps;
   const spacing = Math.round(fps / 30);
@@ -99,7 +113,7 @@ export function playNet(cfg, nPoints, seed, opts = {}) {
   let t0 = 1;
   for (let i = 0; i < nPoints; i++) {
     pt = match.next(t0);
-    if (cfg.match) ump.serveFrom({ end: pt.server, court: pt.side });
+    if (cfg.match) ump.serveFrom({ end: pt.server, court: pt.side, point: i });
     for (const b of pt.bounces) bounces.push(b);
     for (const h of pt.hits) hits.push(h);
     const f0 = Math.ceil(pt.t0 * fps);
@@ -110,6 +124,7 @@ export function playNet(cfg, nPoints, seed, opts = {}) {
       const pos = SIM.ballAt(pt, t);
       const prev = SIM.ballAt(pt, t - 1 / fps);
       let cands = SIM.detectFrame(cam, pos, prev, rand, 0.01).map((c) => ({ u: c.u, v: c.v, d: c.D * (1 + 0.15 * rand.gauss()), fp: !!c.fp }));
+      if (blur) cands = cands.map((c) => (c.fp ? c : { ...c, d: blurSize(cam, pos, prev, c.d, fps, blur) }));
       if (finder.far != null && finder.far !== true && pos && pos[1] > 0 && !(rand() < Number(finder.far))) cands = cands.filter((c) => c.fp);
       if (finder.shirt) {
         const pl = SIM.playerAt(pt, 'near', t);
