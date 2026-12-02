@@ -56,7 +56,34 @@
    quiet (no answer at all from a little before a held bounce's frames to the end of its hold: Core ML refusing, say),
    calls are made by the standard finder alone, at once, as without it; calls held when it stops are made then, not
    lost, and each time the standard finder takes over, or the network back, it is noted in netChanges.
-   Without opts.ballNet none of this runs, and the umpire is exactly as it was. */
+   Without opts.ballNet none of this runs, and the umpire is exactly as it was.
+
+   The ball network as a finder too (ballNet.finds, on unless set false; 1 December 2026, after a real clip on which
+   the standard finder found none of 8 bounces and called "Out" on a yellow top): while the network is working, the
+   track is made from both finders together, as timed observations. A spot of the network's (confidence minConfidence
+   or more) is the ball, seen, at its frame's time, with the size of the standard finder's spot under it where there
+   is one; a spot of the standard finder's is kept where the network confirms it or hasn't looked, and dropped where
+   the network looked at it, in that frame or within `drop` seconds of it, and saw no ball there (a shirt, a racket,
+   a ball lying still). Where the standard finder sees nothing (the far half, mostly), the network's spots, one every
+   1/30 of a second, carry the track alone. Its answers come a few frames after the frames they are about, so the
+   track is followed that much behind the camera (the most an answer has lately taken, `wait` at most), every frame
+   in order; the stretch of flight fitted around a moment is made long enough to hold as many of the track's spots as
+   it would at the camera's own rate (minPre, minPost), however far apart they are; and a track is begun only from a
+   spot of the network's. Calls still go out only once the network has seen the ball either side of the bounce.
+
+   A racket hit is never a bounce. Near the phone a hit looks like one: the ball comes towards the phone, turns, and
+   goes up and away. Two things tell them apart, with or without the network:
+     · its size: the ball at the racket, a metre up, is nearer the phone than the ground its picture lands on, so it
+       looks bigger than a ball on the ground there would. Checked for one too big wherever it is (it was only where a
+       ball on the ground would be 5 pixels or more, and a hit 6 m behind the baseline, where a ground ball would be
+       3.5 pixels and the ball measured 8, went unchecked): bigger by more than sizeTolerance and by more than the
+       finder's own step (`sizeStep`, 2 pixels: it measures on a picture of half the camera's size, so a ball measures
+       2, 4, 6...), and more than two steps across. Too small is still checked only where a ground ball would be
+       `smallFrom` pixels (5) or more, as before;
+     · the net crossings in order: only a crossing before the bounce counts for it. The umpire decides a bounce a few
+       frames after it; by then the ball, hit up and away, may have crossed the net's top in the picture, and that
+       crossing, after the hit, made the hit look like a ball that had come across the net. Not called, the hit leaves
+       the crossings as they were, so the ball it sent over is judged where it lands. */
 
 import { BALL_R, COURT, lstsq, toCourt, calProject, judge, rallyRect, serveRect } from './geometry.js';
 import { doubtFor, SPEED_DOUBT } from './calls.js';
@@ -74,6 +101,9 @@ export const UMPIRE_DEFAULTS = {
   keep: 1.2, // seconds of track kept
   refractory: 0.12, // seconds after an event in which no other is looked for
   sizeTolerance: 0.35, // how far the ball's size may differ from a ball on the ground there
+  sizeStep: 2, // pixels: the finder's sizes step by this much (a ball bigger by no more, or no more than two steps
+  // across, isn't too big to be on the ground there, however small a ball there would be)
+  smallFrom: 5, // pixels: where a ball on the ground would be this big or more, one too small isn't a bounce
   speedDoubt: SPEED_DOUBT, // how much the doubt grows with the ball's speed across the line (calls.js doubtFor)
   serve: {
     hand: 2.5, // metres inside a baseline, or anywhere behind it, where a ball bounced by hand is the server's
@@ -97,6 +127,10 @@ export const BALL_NET_DEFAULTS = {
   hold: 0.25, // seconds a call waits for the network before it is let go
   ask: true, // ask the camera to judge the frames around each bounce held, where the curves put the ball
   quiet: 0.5, // seconds before a held bounce's frames from which no answer at all means the network has gone quiet
+  finds: true, // its spots are the ball, seen: the track is made from both finders together (false: it only confirms)
+  wait: 0.15, // seconds, at most, the track is followed behind the camera, for the network's answers to arrive
+  drop: 0, // seconds from a frame it judged within which a finder's spot where it looked and saw no ball is dropped
+  trust: 0.12, // seconds since it last saw the ball on a track within which the finder's spots may carry the track on
 };
 
 // What the network did either side of a bounce, in words, for letGo.
@@ -110,10 +144,11 @@ function netWhy(before, after) {
 }
 
 // A point's state: whether its serve has been made (a fault leaves it to be made again) and when it bounced, the net
-// crossings since the last bounce and which side of the net the ball was last seen on, the server's end where it is
-// known (seen bouncing the ball there, or serving from there), and the faults served (a point carried over a pause
+// crossings since the last bounce (cross: when each was, the time of the first frame on the other side) and which side
+// of the net the ball was last seen on (run: frames running on the other side since runT), the server's end where it
+// is known (seen bouncing the ball there, or serving from there), and the faults served (a point carried over a pause
 // after a fault has one).
-const newPoint = (server = null) => ({ serveDone: false, servedAt: null, crossings: 0, netSide: 0, run: 0, server, faults: server ? 1 : 0 });
+const newPoint = (server = null) => ({ serveDone: false, servedAt: null, cross: [], netSide: 0, run: 0, runT: null, server, faults: server ? 1 : 0 });
 
 function median(a) {
   if (!a.length) return null;
@@ -153,6 +188,19 @@ export class LiveUmpire {
     this.netLast = -Infinity;
     this.netChanges = [];
     this.lastT = null;
+    // following the ball from both finders (only while the network finds it too: ballNet.finds): the standard finder's
+    // frames waiting for the network's answers about them (q), those answers by time (netRows), how long lately they
+    // took to arrive (lags), and whether the track is being made from both now
+    this.q = [];
+    this.netRows = [];
+    this.lags = [];
+    this.both = false;
+    this.thin = 1;
+    // the first frame with a spot of the finder's since the network last answered, and in how many of the camera's
+    // thirtieths of a second there have been some since (only while it finds the ball too)
+    this.spotsAt = null;
+    this.slots = 0;
+    this.lastSlot = null;
     this.reset();
   }
 
@@ -172,12 +220,15 @@ export class LiveUmpire {
       this.held = [];
       this.ready = [];
       this.wants = [];
+      // the frames still waiting to be followed are from before: not followed
+      this.q = [];
     }
     this.pts = [];
     this.miss = 0;
     this.F = new Map();
     this.noise = [];
     this.pending = -1;
+    this.lastKey = null;
     this.until = -1e9;
     this.lastPush = -1e9;
     this.lastBall = -1e9;
@@ -223,30 +274,193 @@ export class LiveUmpire {
      on, a call comes out once the network has confirmed it (a frame or more later), with what it saw (`net`). */
   frame(t, cands) {
     this.lastT = t;
-    const ev = this.follow(t, cands);
+    // the network working, finding the ball too and answering lately: the track is made from both, a few frames
+    // behind the camera (not answering at all, it only confirms the calls, as it did before it found the ball itself)
+    if (this.bnet && this.bnet.finds !== false && this.netCalling() && (this.both || this.netLast >= t - this.bnet.quiet)) {
+      // the camera has had something to look at (a spot of the finder's, in frames it would judge, 30 a second) all
+      // through the last `quiet` seconds and not a word from the network about any frame: it has stopped answering,
+      // and the standard finder carries on alone
+      if (cands.length) {
+        const slot = Math.floor(t * 30);
+        if (this.spotsAt == null) { this.spotsAt = t; this.slots = 0; }
+        if (slot !== this.lastSlot) { this.lastSlot = slot; this.slots++; }
+      }
+      if (this.spotsAt == null || t - this.spotsAt <= this.bnet.quiet || this.slots < this.bnet.quiet * 15) return this.netGate(t, this.followBoth(t, cands));
+      this.netQuiet = true;
+      this.netChange('standard', 'the ball network stopped answering');
+      this.releaseHeld();
+    }
+    this.both = false;
+    const ev = this.q.length ? this.flush(t, cands) : this.follow(t, cands);
     return this.bnet ? this.netGate(t, ev) : ev;
   }
 
+  // ---------- following the ball from both finders (only with the network: ballNet.finds) ----------
+
+  /* One frame of the standard finder's, while the network finds the ball too: it waits until the network's answers
+     about it can have arrived, and each frame then due is followed in order, its spots and the network's together.
+     The first event comes out now; any more, the next frames. */
+  followBoth(t, cands) {
+    this.both = true;
+    this.q.push({ t, cands });
+    const h = t - this.lag();
+    let first = null;
+    while (this.q.length && this.q[0].t <= h + 1e-9) {
+      const f = this.q.shift();
+      const ev = this.follow(f.t, this.merged(f.t, f.cands));
+      if (ev && !first) first = ev;
+      else if (ev) this.ready.push(ev);
+    }
+    return first;
+  }
+
+  /* The network has stopped finding the ball (not ready, failed or quiet): the frames still waiting are followed at
+     once, as the standard finder saw them, and from now on each as it comes. */
+  flush(t, cands) {
+    this.both = false;
+    const frames = this.q.concat([{ t, cands }]);
+    this.q = [];
+    let first = null;
+    for (const f of frames) {
+      const ev = this.follow(f.t, f.cands);
+      if (ev && !first) first = ev;
+      else if (ev) this.ready.push(ev);
+    }
+    return first;
+  }
+
+  // How far behind the camera the track is followed: the longest the network's answers have lately taken to arrive
+  // (wait at most; that until it has answered).
+  lag() {
+    if (!this.lags.length) return this.bnet.wait;
+    return Math.min(this.bnet.wait, Math.max(...this.lags));
+  }
+
+  /* A frame's spots, the network's and the standard finder's together: the network's in this very frame (the ball,
+     seen: net, its confidence; the size of the finder's spot under it), then the finder's that aren't one of those and
+     that the network, where it looked about now, didn't find to be no ball. */
+  merged(t, cands) {
+    const bn = this.bnet;
+    const half = 0.5 / this.fps;
+    const rows = this.netRows.filter((r) => Math.abs(r.t - t) <= bn.drop + half);
+    const out = [];
+    for (const r of rows) {
+      if (Math.abs(r.t - t) >= half) continue;
+      for (const s of r.spots) {
+        if (!(s[2] >= bn.minConfidence) || out.some((o) => Math.hypot(o.u - s[0], o.v - s[1]) < 2)) continue;
+        let under = null;
+        for (const c of cands) {
+          const d = Math.hypot(c.u - s[0], c.v - s[1]);
+          if (d <= Math.max(bn.near, c.d || 0) && (!under || d < under.dist)) under = { dist: d, c };
+        }
+        out.push({ u: s[0], v: s[1], d: under ? under.c.d || 0 : 0, net: s[2] });
+      }
+    }
+    for (const c of cands) {
+      if (out.some((o) => o.net && Math.hypot(o.u - c.u, o.v - c.v) <= Math.max(bn.near, c.d || 0))) continue;
+      if (this.notBall(c, rows, t)) continue;
+      out.push(c);
+    }
+    return out;
+  }
+
+  /* Whether the network found a finder's spot to be no ball: of its answers within `drop` of the frame, the nearest in
+     time that looked there (inside a square it looked at, a tenth of the square in from its edges) saw no ball in that
+     square; in the frame itself, none where the spot is. */
+  notBall(c, rows, t) {
+    const half = 0.5 / this.fps;
+    let by = null;
+    for (const r of rows) {
+      const dt = Math.abs(r.t - t);
+      if (by && dt >= by.dt) continue;
+      const w = r.looked.find((q) => {
+        const m = 0.1 * q[2];
+        return c.u >= q[0] + m && c.u <= q[0] + q[2] - m && c.v >= q[1] + m && c.v <= q[1] + q[2] - m;
+      });
+      if (w) by = { dt, r, w };
+    }
+    if (!by) return false;
+    // in the frame itself, a spot of the network's at it has already been taken for the ball
+    if (by.dt < half) return true;
+    const { r, w } = by;
+    return !r.spots.some((s) => s[2] >= this.bnet.minConfidence && s[0] >= w[0] && s[0] <= w[0] + w[2] && s[1] >= w[1] && s[1] <= w[1] + w[2]);
+  }
+
+  // How far apart, on average, the track's frames have lately been, in camera frames (1 at the camera's own rate; 4
+  // at 120 a second where the network alone carries it). Only while following from both finders; else 1.
+  thinness() {
+    const P = this.pts;
+    const n = P.length;
+    if (!this.both || n < 4) return 1;
+    let i = n - 1;
+    while (i > 0 && P[n - 1].t - P[i - 1].t <= 0.5) i--;
+    if (n - 1 - i < 3) return this.thin;
+    const now = Math.min(Math.max(((P[n - 1].t - P[i].t) / (n - 1 - i)) * this.fps, 1), this.fps / 20);
+    // kept steady: changed only when it has changed by more than a quarter
+    return Math.abs(now - this.thin) > 0.25 * this.thin ? now : this.thin;
+  }
+
+  // Where the track says the ball should be at time t (straight on from its last two frames), and how far from there
+  // a spot may be to be taken for it; null with fewer than two frames.
+  reach(t) {
+    const P = this.pts;
+    const n = P.length;
+    if (n < 2) return null;
+    const p1 = P[n - 1];
+    const p0 = P[n - 2];
+    const k = (t - p1.t) / (p1.t - p0.t);
+    return {
+      u: p1.u + (p1.u - p0.u) * k,
+      v: p1.v + (p1.v - p0.v) * k,
+      gate: (8 + 0.6 * Math.hypot(p1.u - p0.u, p1.v - p0.v) * k) * (1 + this.miss),
+    };
+  }
+
+  /* Following from both finders, the spots a track may take: the standard finder's carry a track on only while the
+     network has seen the ball on it within the last `trust` seconds (else a shirt's spots, where the network didn't
+     look, could make a track of their own); and a track it hasn't, with a ball of the network's out of its reach, is
+     begun again from that ball. Not while the network has said nothing about any frame for `trust` seconds: the
+     standard finder's spots then follow the ball as without it (and should it say nothing for longer, it has stopped
+     answering: frame). */
+  forTrack(t, cands) {
+    if (this.netLast < t - this.bnet.trust) return cands;
+    const P = this.pts;
+    for (let i = P.length - 1; i >= 0 && t - P[i].t <= this.bnet.trust; i--) if (P[i].net) return cands;
+    const net = cands.filter((c) => c.net);
+    const r = this.reach(t);
+    if (net.length && r && !net.some((c) => Math.hypot(c.u - r.u, c.v - r.v) < r.gate)) {
+      this.pts = [];
+      this.F.clear();
+      this.noise = [];
+      this.pending = -1;
+      this.lastKey = null;
+      this.miss = 0;
+    }
+    return net;
+  }
+
   follow(t, cands) {
+    if (this.both) cands = this.forTrack(t, cands);
     const P = this.pts;
     const n = P.length;
     let best = null;
     let bd = Infinity;
+    // following from both finders, a spot of the network's counts as nearer than the finder's (it is surely a ball),
+    // and only one of its spots begins a track
+    const both = this.both;
+    const far = (c, d) => (both && c.net ? d / 2 : d);
     if (n >= 2) {
-      const p1 = P[n - 1];
-      const p0 = P[n - 2];
-      const k = (t - p1.t) / (p1.t - p0.t);
-      const pu = p1.u + (p1.u - p0.u) * k;
-      const pv = p1.v + (p1.v - p0.v) * k;
-      const gate = (8 + 0.6 * Math.hypot(p1.u - p0.u, p1.v - p0.v) * k) * (1 + this.miss);
-      for (const c of cands) { const d = Math.hypot(c.u - pu, c.v - pv); if (d < gate && d < bd) { bd = d; best = c; } }
+      const { u: pu, v: pv, gate } = this.reach(t);
+      for (const c of cands) { const d = Math.hypot(c.u - pu, c.v - pv); if (d < gate && far(c, d) < bd) { bd = far(c, d); best = c; } }
     } else if (n === 1) {
-      for (const c of cands) { const d = Math.hypot(c.u - P[0].u, c.v - P[0].v); if (d < bd && d < 400) { bd = d; best = c; } }
+      for (const c of cands) { const d = Math.hypot(c.u - P[0].u, c.v - P[0].v); if (far(c, d) < bd && d < 400) { bd = far(c, d); best = c; } }
+    } else if (both) {
+      for (const c of cands) if (c.net && (!best || c.net > best.net)) best = c;
     } else if (cands.length) {
       best = cands.reduce((a, b) => ((b.d || 0) > (a.d || 0) ? b : a));
     }
     if (best) {
-      P.push({ t, u: best.u, v: best.v, d: best.d || 0 });
+      P.push(best.net ? { t, u: best.u, v: best.v, d: best.d || 0, net: best.net } : { t, u: best.u, v: best.v, d: best.d || 0 });
       this.lastPush = t;
       this.miss = 0;
       // a ball rather than a stray spot, once it has been followed for a few frames
@@ -257,26 +471,32 @@ export class LiveUmpire {
           this.point = newPoint(f && t - f.t < this.p.serve.again ? f.end : null);
         }
         this.lastBall = t;
-        this.countCrossing(best.u, best.v);
+        this.countCrossing(best.u, best.v, t);
       }
     } else if (cands.length) {
       this.miss++;
       if (this.miss >= 3 && n < 4) { P.length = 0; this.miss = 0; }
     }
-    if (P.length && t - this.lastPush > this.p.lost) { this.pts = []; this.F.clear(); this.noise = []; this.pending = -1; return null; }
+    if (P.length && t - this.lastPush > this.p.lost) { this.pts = []; this.F.clear(); this.noise = []; this.pending = -1; this.lastKey = null; return null; }
     while (P.length && P[0].t < t - this.p.keep) P.shift();
     return this.test(t);
   }
 
-  countCrossing(u, v) {
+  countCrossing(u, v, t) {
     const s = this.netSide(u, v);
     const pt = this.point;
     if (!s) return;
     if (pt.netSide === 0) { pt.netSide = s; pt.run = 0; return; }
     if (s === pt.netSide) { pt.run = 0; return; }
+    if (pt.run === 0) pt.runT = t;
     pt.run++;
-    // three frames running on the other side: it crossed
-    if (pt.run >= 3) { pt.netSide = s; pt.run = 0; pt.crossings++; }
+    // three frames running on the other side: it crossed, when the first of them was seen
+    if (pt.run >= 3) {
+      pt.netSide = s;
+      pt.run = 0;
+      pt.cross.push(pt.runT);
+      if (pt.cross.length > 20) pt.cross.shift();
+    }
   }
 
   // the stretch of flight looked at around a moment depends on which half the ball is over
@@ -285,8 +505,11 @@ export class LiveUmpire {
     const g = last ? toCourt(this.cal, last.u, last.v, BALL_R) : null;
     if (g) this.side = g[1] > 0 ? 'far' : 'near';
     const w = this.p[this.side];
-    this.Kpre = Math.max(w.minPre, Math.round(w.pre * this.fps));
-    this.Kpost = Math.max(w.minPost, Math.round(w.post * this.fps));
+    // as many of the track's frames as at the camera's own rate, however far apart they are (only from both finders)
+    const thin = this.thinness();
+    this.thin = thin;
+    this.Kpre = Math.max(Math.round(w.minPre * thin), Math.round(w.pre * this.fps));
+    this.Kpost = Math.max(Math.round(w.minPost * thin), Math.round(w.post * this.fps));
     this.fth = w.fth;
     this.D = Math.max(2, Math.round(this.Kpost / 2));
   }
@@ -347,27 +570,39 @@ export class LiveUmpire {
   test(t) {
     if (this.pts.length < 8) return null;
     this.windows();
-    const fps = this.fps;
-    const key = Math.round(t * fps) - this.Kpost;
-    const tb = (key - 0.5) / fps;
-    if (tb > this.until) {
-      const r = this.fit(tb, this.window(tb), true);
-      let F = 0;
-      if (r) {
-        this.noise.push(r.rss1V / Math.max(r.n - 4, 1));
-        if (this.noise.length > 60) this.noise.shift();
-        const s2 = Math.max(median(this.noise.slice(-40)), 0.04);
-        F = (r.rss1V - r.rssV) / s2;
-        if (F > this.fth && r.kinkV < 0) { if (this.pending < 0) this.pending = key; } else F = Math.min(F, this.fth);
-      }
-      this.F.set(key, F);
-      if (this.F.size > 200) this.F.delete(this.F.keys().next().value);
+    let key = Math.round(t * this.fps) - this.Kpost;
+    if (!this.both) this.testAt(key);
+    else {
+      // from both finders: every moment in turn, each once, none skipped as the stretch looked at grows or shrinks
+      const from = this.lastKey == null || key - this.lastKey > 60 ? key : this.lastKey + 1;
+      for (let k = from; k <= key; k++) this.testAt(k);
+      if (this.lastKey != null && this.lastKey > key) key = this.lastKey;
+      this.lastKey = key;
     }
     if (this.pending >= 0 && key >= this.pending + this.D) return this.decide(t);
     return null;
   }
 
+  // How much better two curves meeting at the moment `key` (frames) fit the flight around it than one: F, kept.
+  testAt(key) {
+    const tb = (key - 0.5) / this.fps;
+    if (!(tb > this.until)) return;
+    const r = this.fit(tb, this.window(tb), true);
+    let F = 0;
+    if (r) {
+      this.noise.push(r.rss1V / Math.max(r.n - 4, 1));
+      if (this.noise.length > 60) this.noise.shift();
+      const s2 = Math.max(median(this.noise.slice(-40)), 0.04);
+      F = (r.rss1V - r.rssV) / s2;
+      if (F > this.fth && r.kinkV < 0) { if (this.pending < 0) this.pending = key; } else F = Math.min(F, this.fth);
+    }
+    this.F.set(key, F);
+    if (this.F.size > 200) this.F.delete(this.F.keys().next().value);
+  }
+
   decide(t) {
+    // the call is made now: following from both finders, the frames are followed a little behind the camera
+    if (this.lastT != null && this.lastT > t) t = this.lastT;
     const fps = this.fps;
     const D = this.D;
     let bestKey = this.pending;
@@ -376,14 +611,20 @@ export class LiveUmpire {
     this.pending = -1;
     const centre = (bestKey - 0.5) / fps;
     const pts = this.window(centre, 1);
+    // looked for within a frame and a half either side, in eighths of a frame; from both finders, within as many of
+    // the track's own spacing and half the frames the strongest turn was looked for in, as the track's frames can be
+    // far apart there (the network alone: 1/30 of a second)
+    const span = this.both ? 1.5 * this.thin + 0.5 * D : 1.5;
     let best = null;
     for (let i = -12; i <= 12; i++) {
-      const tb = centre + (i * 0.125) / fps;
+      const tb = centre + (i * span) / 12 / fps;
       const r = this.fit(tb, pts, false);
       if (r && (!best || r.rss < best.r.rss)) best = { tb, r };
     }
     if (!best) return null;
-    this.until = best.tb + this.p.refractory;
+    // nothing else looked for just after it: from both finders, for as long as the stretch after a bounce is (where the
+    // track's frames are far apart, the stretch before the next moment looked at would still take this one in)
+    this.until = best.tb + (this.both ? Math.max(this.p.refractory, this.Kpost / fps) : this.p.refractory);
     const { U, V, kinkV } = best.r;
     const g = toCourt(this.cal, U, V, BALL_R);
     if (!g) return null;
@@ -392,31 +633,42 @@ export class LiveUmpire {
     const rise = this.risePx(g);
     if (!(kinkV < -this.p.kinkFrac * rise * 6)) return this.let(t, best.tb, 'too gentle a turn for a bounce', at);
     // Near the phone the ball's size gives its distance: on the ground it should look as big as the ground there
-    // says. A ball hit by a racket a metre up looks much bigger than a ball on the court behind it.
+    // says. A ball hit by a racket a metre up looks much bigger than a ball on the court behind it: too big, by more
+    // than the tolerance and by more than the finder's step (and more than two steps across: the finder measures in
+    // steps of two pixels, so the smallest ball can measure four), wherever it is; too small only where a ground ball
+    // would be smallFrom pixels or more (a small ball can measure a step smaller)
     const dExp = (2 * this.cal.K.f * BALL_R) / Math.max(this.depth([g[0], g[1], BALL_R]), 0.1);
-    const near = this.pts.filter((q) => Math.abs(q.t - best.tb) < 3.5 / fps && q.d > 0).map((q) => q.d);
+    const near = this.pts.filter((q) => Math.abs(q.t - best.tb) < (3.5 * this.thin) / fps && q.d > 0).map((q) => q.d);
     const dMeas = median(near);
-    if (dExp >= 5 && dMeas) {
+    if (dMeas) {
       const ratio = dMeas / dExp;
-      if (ratio > 1 + this.p.sizeTolerance || ratio < 1 - this.p.sizeTolerance) {
-        return this.let(t, best.tb, ratio > 1 ? 'the ball looked too big to be on the ground there' : 'the ball looked too small to be on the ground there', { ...at, size: Math.round(ratio * 100) / 100 });
+      const tol = this.p.sizeTolerance;
+      const big = ratio > 1 + tol && dMeas > Math.max(dExp + this.p.sizeStep, 2 * this.p.sizeStep);
+      const small = dExp >= this.p.smallFrom && ratio < 1 - tol;
+      if (big || small) {
+        return this.let(t, best.tb, big ? 'the ball looked too big to be on the ground there' : 'the ball looked too small to be on the ground there', { ...at, size: Math.round(ratio * 100) / 100 });
       }
     }
     const half = g[1] > 0 ? 'far' : 'near';
     const ev = { t, tb: best.tb, x: g[0], y: g[1], half, U, V };
     const pt = this.point;
+    // only the crossings before the bounce are its own: one after it, before it was decided (a ball hit up and away
+    // past the net's top in the picture), never makes a racket hit look like a ball that came across the net. A bounce
+    // taken as one (called, judged as a serve, or bounced by hand) uses up every crossing so far, as ever: one just
+    // after it is the ball rising from it (a far bounce is seen through the net, below its top)
+    const before = pt.cross.filter((c) => c < best.tb).length;
     // the server bouncing the ball before serving: the serve is next, from this end. Whatever the crossings say (a
     // toss goes up past the net's top in the picture, and the track can jump from one ball to another): a ball that
     // came straight down by a baseline never came across the net
     if (this.byHand(ev)) {
-      pt.crossings = 0;
+      pt.cross = [];
       pt.serveDone = false;
       pt.server = half;
       return { type: 'bounce', why: 'bounced before serving', ...ev };
     }
-    // a second bounce, or a player bouncing the ball between points: never called
-    if (pt.crossings === 0) return { type: 'bounce', why: 'no net crossing since the last bounce', ...ev };
-    pt.crossings = 0;
+    // a second bounce, or a player bouncing the ball between points, or a racket hit: never called
+    if (before === 0) return { type: 'bounce', why: 'no net crossing since the last bounce', ...ev };
+    pt.cross = [];
     if (!pt.serveDone) return this.serve(ev, best, dMeas || dExp);
     const hitter = half === 'far' ? 'near' : 'far';
     const rect = rallyRect(hitter, this.lines);
@@ -522,8 +774,21 @@ export class LiveUmpire {
     if (!this.bnet || !Array.isArray(rows)) return;
     for (const r of rows) {
       if (!r || !Number.isFinite(r.t)) continue;
-      this.netSeen.push({ t: r.t, looked: Array.isArray(r.looked) ? r.looked : [], spots: Array.isArray(r.spots) ? r.spots : [] });
+      const row = { t: r.t, looked: Array.isArray(r.looked) ? r.looked.filter((w) => Array.isArray(w) && w.length >= 3 && w.every(Number.isFinite)) : [], spots: Array.isArray(r.spots) ? r.spots.filter((s) => Array.isArray(s) && s.length >= 3 && s.every(Number.isFinite)) : [] };
+      this.netSeen.push(row);
       if (r.t > this.netLast) this.netLast = r.t;
+      this.spotsAt = null;
+      // for following the ball from both finders: kept in order of time, and how long an answer took to arrive (it
+      // comes before the next frame: Calling gives the answers before the frames that came with them)
+      if (this.bnet.finds !== false) {
+        let i = this.netRows.length;
+        while (i > 0 && this.netRows[i - 1].t > row.t) i--;
+        this.netRows.splice(i, 0, row);
+        if (!r.asked && this.lastT != null) {
+          this.lags.push(Math.max(0, this.lastT + 1 / this.fps - r.t));
+          if (this.lags.length > 20) this.lags.shift();
+        }
+      }
       // answering again after it had gone quiet: calls wait for it once more
       if (this.netQuiet) {
         this.netQuiet = false;
@@ -531,6 +796,11 @@ export class LiveUmpire {
       }
     }
     if (this.netSeen.length > 300) this.netSeen.splice(0, this.netSeen.length - 300);
+    // the answers about frames long followed are no longer needed for it
+    const old = (this.lastT == null ? -Infinity : this.lastT) - 1;
+    let k = 0;
+    while (k < this.netRows.length && this.netRows[k].t < old) k++;
+    if (k) this.netRows.splice(0, k);
   }
 
   // Whether calls are held for the network now: it is on, ready, and answering.

@@ -32,11 +32,19 @@ export const SPEAKER_AWAKE = { level: 0.002, hz: 20 };
      them across), threshold 0.5 (its heatmap's cut-off), units 'all' ('cpu', 'cpuAndGPU', 'cpuAndNeuralEngine');
    - for the umpire (src/core/umpire.js BALL_NET_DEFAULTS): minConfidence 0.5, near 6 (pixels), within 0.04 and
      hold 0.25 (seconds), ask true, quiet 0.5 (seconds before a held bounce's frames from which no answer at all
-     means the network has stopped answering).
-   With it on, a bounce is called only if the network saw the ball in the frames either side of it; any other is
-   kept in the session's letGo with what the network did, and the status line on Calling says what each check costs
-   (netMs). Until the network is ready, and should it fail or stop answering, the standard finder calls on its own
-   (Calling.js says so once), and each session's calls file says which finder called (finder, ballNet).
+     means the network has stopped answering; and, while it finds the ball, seconds of the finder's spots with no
+     answer about any frame), finds true (the network's own spots are the ball, seen: the umpire follows the ball
+     from both finders together; false: it only confirms the standard finder's bounces, as before 1 December 2026),
+     wait 0.15 (seconds, at most, the track is followed behind the camera for the network's answers to arrive), drop
+     0 (seconds either side of a frame the network judged within which a finder's spot where it looked and saw no
+     ball is dropped: 0, that frame alone) and trust 0.12 (seconds since the network last saw the ball on a track
+     within which the finder's spots may carry it on).
+   With it on, the ball is followed from the network's spots and the standard finder's together (where the finder sees
+   nothing, the far half mostly, the network's alone), the finder's spots the network looked at and found no ball in
+   dropped (a yellow top), and a bounce is called only if the network saw the ball in the frames either side of it;
+   any other is kept in the session's letGo with what the network did, and the status line on Calling says what each
+   check costs (netMs). Until the network is ready, and should it fail or stop answering, the standard finder calls
+   on its own (Calling.js says so once), and each session's calls file says which finder called (finder, ballNet).
 
    These are the ones docs/ball-net.md recommends for the first calls with it: every remembered frame judged (30 a
    second, the rate it learnt at, so every 4th frame at 120 a second), at two places (the finder's spot nearest the

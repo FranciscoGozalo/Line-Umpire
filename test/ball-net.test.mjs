@@ -110,6 +110,10 @@ function play(cfg, nPoints, seed, { net, sees = () => 'ball', answerAsks = true,
 }
 
 const key = (e) => Math.round(e.tb * 1000);
+// the network only confirming the standard finder's bounces (ballNet.finds false), as it did until 1 December 2026: the
+// calls are then exactly the standard finder's, those it confirms. The network finding the ball too (the default) is
+// played with a camera-like network further down (test/helpers/net-play.mjs)
+const CONFIRMS = { finds: false };
 const NET_WHY = /^the ball network /;
 
 test('switched off, the umpire is exactly as it was', () => {
@@ -130,9 +134,9 @@ test('switched off, the umpire is exactly as it was', () => {
   assert.equal(ballNetFor({ ballNet: true }, true), BALL_NET);
 });
 
-test('when the network sees the ball, the calls are the ones made without it, a moment later', () => {
+test('confirming only: when the network sees the ball, the calls are the ones made without it, a moment later', () => {
   const without = play(FRONT, 25, 31);
-  const r = play(FRONT, 25, 31, { net: {} });
+  const r = play(FRONT, 25, 31, { net: CONFIRMS });
   const got = new Map(r.calls.map((c) => [key(c), c]));
   const kept = without.calls.filter((c) => got.has(key(c)));
   assert.ok(kept.length >= 0.95 * without.calls.length, `${kept.length} of ${without.calls.length} confirmed`);
@@ -157,11 +161,11 @@ test('when the network sees the ball, the calls are the ones made without it, a 
   }
 });
 
-test('at 240 frames a second on the back camera too (the network shown every 8th frame)', () => {
+test('confirming only, at 240 frames a second on the back camera too (the network shown every 8th frame)', () => {
   const BACK = { ...FRONT, lens: '1', fps: 240 };
   const without = play(BACK, 20, 12);
   assert.ok(without.calls.length >= 15, `${without.calls.length} calls`);
-  const r = play(BACK, 20, 12, { net: {} });
+  const r = play(BACK, 20, 12, { net: CONFIRMS });
   const got = new Set(r.calls.map(key));
   const kept = without.calls.filter((c) => got.has(key(c)));
   assert.ok(kept.length >= 0.95 * without.calls.length, `${kept.length} of ${without.calls.length} confirmed`);
@@ -170,9 +174,9 @@ test('at 240 frames a second on the back camera too (the network shown every 8th
   assert.ok(kept.some((c) => c.half === 'far') && kept.some((c) => c.half === 'near'));
 });
 
-test('a bounce the network did not see is not called, and is kept with why', () => {
+test('confirming only: a bounce the network did not see is not called, and is kept with why', () => {
   const without = play(FRONT, 25, 31);
-  const r = play(FRONT, 25, 31, { net: {}, sees: () => 'nothing' });
+  const r = play(FRONT, 25, 31, { net: CONFIRMS, sees: () => 'nothing' });
   assert.equal(r.calls.length, 0);
   const held = r.letGo.filter((l) => NET_WHY.test(l.why));
   assert.equal(held.length, without.calls.length);
@@ -186,8 +190,8 @@ test('a bounce the network did not see is not called, and is kept with why', () 
   assert.deepEqual(held.map((l) => l.call), without.calls.map((c) => (c.out ? 'out' : 'in')));
 });
 
-test('a spot away from where the umpire put the ball is not the ball', () => {
-  const r = play(FRONT, 15, 31, { net: {}, sees: () => 'elsewhere' });
+test('confirming only: a spot away from where the umpire put the ball is not the ball', () => {
+  const r = play(FRONT, 15, 31, { net: CONFIRMS, sees: () => 'elsewhere' });
   assert.equal(r.calls.length, 0);
   assert.ok(r.letGo.some((l) => l.why === 'the ball network did not see the ball either side of the bounce'));
 });
@@ -207,10 +211,10 @@ test('no answers from the network at all: it has stopped answering, and the stan
   assert.ok(r.ump.netChanges[0].t - without.calls[0].t <= BALL_NET_DEFAULTS.hold + 0.01);
 });
 
-test('answers missing only for a moment around a bounce: that call is let go, as before (the network is still there)', () => {
+test('confirming only: answers missing for a moment around a bounce: that call is let go (the network is still there)', () => {
   // the network answers all along, but says nothing of the frames around the latest bounce, and isn't asked about them
   const r = play(FRONT, 15, 31, {
-    net: {},
+    net: CONFIRMS,
     answerAsks: false,
     sees: (t, { bounces }) => (bounces.some((b) => Math.abs(t - b.t) < 0.2) ? 'none' : 'nothing'),
   });
@@ -245,7 +249,7 @@ test('until the camera says the network is ready, and once it has failed, the st
   assert.deepEqual(loading.ump.netChanges, []);
   // ready a third of the way in (it had been loading): from then on the calls wait for it, and are confirmed
   const from = without.calls[Math.floor(without.calls.length / 3)].t;
-  const later = play(FRONT, 25, 31, { net: {}, ready: false, each: (t, ump) => { if (t >= from && !ump.netIsReady) ump.netReady(true, 'the ball network is ready'); } });
+  const later = play(FRONT, 25, 31, { net: CONFIRMS, ready: false, each: (t, ump) => { if (t >= from && !ump.netIsReady) ump.netReady(true, 'the ball network is ready'); } });
   assert.deepEqual(later.calls.map(key), without.calls.map(key));
   assert.ok(later.calls.filter((c) => c.t < from - 0.3).every((c) => c.net === undefined));
   assert.ok(later.calls.filter((c) => c.t > from + 0.3).every((c) => c.net && c.net.before === 'seen'));
@@ -253,7 +257,7 @@ test('until the camera says the network is ready, and once it has failed, the st
   // failed two thirds of the way in: the calls held then are made, not lost, and the rest go out at once
   const fails = without.calls[Math.floor((2 * without.calls.length) / 3)].t;
   const failed = play(FRONT, 25, 31, {
-    net: {},
+    net: CONFIRMS,
     // nothing confirmed, so every call is held until it fails
     sees: () => 'nothing',
     each: (t, ump) => { if (t >= fails && ump.netIsReady) ump.netReady(false, 'the ball network is failed: Core ML refused'); },
@@ -287,9 +291,9 @@ test('calls held when the network stops being ready are made then, in order, not
   assert.equal(off.netCalling(), false);
 });
 
-test('seen before the bounce only: held back, saying which side', () => {
+test('confirming only: seen before the bounce only, held back, saying which side', () => {
   const r = play(FRONT, 15, 31, {
-    net: {},
+    net: CONFIRMS,
     // nothing in the frames after the latest bounce, until the next one
     sees: (t, { bounces }) => {
       const last = bounces.filter((b) => b.t <= t).pop();
@@ -305,17 +309,17 @@ test('seen before the bounce only: held back, saying which side', () => {
   }
 });
 
-test('the frames asked about around a bounce are enough on their own, and so are the frames judged anyway', () => {
+test('confirming only: the frames asked about around a bounce are enough on their own, and so are the frames judged anyway', () => {
   const without = play(FRONT, 15, 31);
   // every 4th frame unanswered: only the frames the umpire asks about are judged
-  const asksOnly = play(FRONT, 15, 31, { net: {}, sees: (t, { asked }) => (asked ? 'ball' : 'none') });
+  const asksOnly = play(FRONT, 15, 31, { net: CONFIRMS, sees: (t, { asked }) => (asked ? 'ball' : 'none') });
   assert.ok(asksOnly.calls.length >= 0.95 * without.calls.length, `${asksOnly.calls.length} of ${without.calls.length}`);
   // nothing asked (ask: false): the frames judged every 4th are enough
-  const noAsks = play(FRONT, 15, 31, { net: { ask: false } });
+  const noAsks = play(FRONT, 15, 31, { net: { ...CONFIRMS, ask: false } });
   assert.equal(noAsks.asks.length, 0);
   assert.ok(noAsks.calls.length >= 0.95 * without.calls.length, `${noAsks.calls.length} of ${without.calls.length}`);
   // asks left unanswered, the rest seeing nothing: nothing confirmed
-  const neither = play(FRONT, 15, 31, { net: {}, sees: (t, { asked }) => (asked ? 'ball' : 'nothing'), answerAsks: false });
+  const neither = play(FRONT, 15, 31, { net: CONFIRMS, sees: (t, { asked }) => (asked ? 'ball' : 'nothing'), answerAsks: false });
   assert.equal(neither.calls.length, 0);
 });
 
