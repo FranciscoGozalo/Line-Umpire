@@ -45,8 +45,13 @@ export const MARK = {
   priorWeight: 1, // one standard deviation of gravity or the lens weighs as much as this many pixels off
   markPx: [4, 2], // pixels: how far a mark by the phone, and a far one, is taken to be off (one standard deviation; by
   // eye, with the magnifier, on the five real courts: the far ones within 2.4 pixels, the near ones 2 to 9)
+  markLetGo: 3, // a mark further than this many of its own standard deviations from the court counts for less and
+  // less (by 1 / (1 + (d / 3)²)): marks placed carelessly don't hold the court away from its lines
   edge: 15, // pixels: a mark this near the picture's edge may be a corner out of the picture, held there
   edgeWeak: 5, // and is taken to be this many times further off
+  linePx: 0.5, // pixels: how far off a crossing's line on the near half is taken to be, once asked all the ways
+  farLinePx: 1, // and beyond the net: seen through it, the lines a fraction of a pixel wide (the marks there are
+  // as good: the far half rests on them as much as on the lines)
   agree: 1.5, // pixels: a crossing agrees with the court where its answers sit within this of its lines
   near: 3, // crossings on the near half that must agree, to keep the court at all
   far: 2, // and beyond the net (the net's centre among them), for the far half to count as refined, one of them on
@@ -168,12 +173,17 @@ export function fitToMarks(start, answers, marks, K, level, o) {
     return r;
   };
   const nA = answers.length * 2;
+  // the near half's crossings are seen clearly, the far half's through the net and a fraction of a pixel wide
+  const beyond = (k) => !POINTS[k].ground || POINTS[k].at[1] > 0;
+  const lineW = (k) => { const px = (beyond(k) ? o.farLinePx : o.linePx) || 1; return 1 / (px * px); };
+  const markWeight = (ru, rv, oo) => { const d = Math.hypot(ru, rv) / oo.markLetGo; return oo.markLetGo ? 1 / (1 + d * d) : 1; };
   const tukey = (r, c) => { const t = r / c; return Math.abs(t) >= 1 ? 0 : (1 - t * t) * (1 - t * t); };
   for (const c of o.scales) {
     let lambda = 1e-3;
     for (let it = 0; it < 8; it++) {
       const r0 = resid(q);
-      const w = r0.map((r, i) => (i < nA ? tukey(r, c) / share.get(answers[i >> 1].type) : 1));
+      // a mark the court can't be brought near is let go too, gently: the rest decide where the court is
+      const w = r0.map((r, i) => (i < nA ? (tukey(r, c) * lineW(answers[i >> 1].type)) / share.get(answers[i >> 1].type) : i < nA + 8 ? markWeight(r0[i - (i - nA) % 2], r0[i - (i - nA) % 2 + 1], o) : 1));
       const cost = (r) => { let s = 0; for (let i = 0; i < r.length; i++) s += w[i] * r[i] * r[i]; return s; };
       const c0 = cost(r0);
       const J = [];
@@ -315,33 +325,44 @@ export async function refineMarks({ marks, w, h, fov, gravity = null, camera = '
   } catch (e) {
     return keep('the line finder did not answer');
   }
-  const lines = poseLines(pose, K, o.steep);
-  const ev = evidence(lines, answers);
+  // what the answers say of a court: the crossings that agree with it, on each half, and whether that is enough
   const agrees = (e) => e.n >= 2 && e.off.some((d) => d != null) && e.off.every((d) => d == null || Math.abs(d) <= o.agree);
-  const good = ev.filter(agrees);
   const isNear = (e) => POINTS[e.type].ground && POINTS[e.type].at[1] < 0;
-  const nearGood = good.filter(isNear);
-  const farGood = good.filter((e) => !isNear(e));
-  const extra = { found: good.length, expected: asked };
-  if (o.debug) o.debug({ pose, answers, ev, good, K });
-  // the near half: enough crossings, with lines that run both ways among those they agree on
-  const across = nearGood.some((e) => e.off[0] != null);
-  const along = nearGood.some((e) => e.off[1] != null);
-  if (nearGood.length < o.near || !across || !along) return keep('too few crossings agree on the near half', extra);
-  // it must explain what the line finder saw better than the marks' court does
-  const mine = misfit(evidence(calLines(cal0, o.steep), answers), o.cut);
+  const onFarBaseline = (e) => POINTS[e.type].ground && Math.abs(POINTS[e.type].at[1] - (COURT.halfL - COURT.lw / 2)) < 0.01 && e.off[0] != null;
+  const verdict = (ev) => {
+    const good = ev.filter(agrees);
+    const nearGood = good.filter(isNear);
+    const farGood = good.filter((e) => !isNear(e));
+    // the near half: enough crossings, with lines that run both ways among those they agree on
+    const ok = nearGood.length >= o.near && nearGood.some((e) => e.off[0] != null) && nearGood.some((e) => e.off[1] != null);
+    // the far half counts only where it is measured to its end: a far baseline crossing among those that agree
+    const farRough = farGood.length < o.far || !farGood.some(onFarBaseline);
+    const points = good.map((e) => ({ X: POINTS[e.type].at[0], Y: POINTS[e.type].at[1], u: e.at.u, v: e.at.v }));
+    return { good, ok, farRough, extra: { found: good.length, expected: asked, foundPoints: points } };
+  };
+  const ev = evidence(poseLines(pose, K, o.steep), answers);
+  const ours = verdict(ev);
+  if (o.debug) o.debug({ pose, answers, ev, good: ours.good, K });
+  const evMarks = evidence(calLines(cal0, o.steep), answers);
   const theirs = misfit(ev, o.cut);
-  if (!(theirs < mine)) return keep('the marks fit the lines as well', extra);
+  const mine = misfit(evMarks, o.cut);
+  // where the marks' own court explains what the line finder saw as well, it is kept: the lines confirm it
+  if (!(theirs < mine)) {
+    const m = verdict(evMarks);
+    if (!m.ok) return keep('too few crossings agree on the near half', m.extra);
+    return { ...cal0, refined: true, ...m.extra, ...(m.farRough ? { farRough: true } : null), misfit: { court: mine, marks: mine } };
+  }
+  if (!ours.ok) return keep('too few crossings agree on the near half', ours.extra);
+  const { good, extra } = ours;
   // and stay with the marks: no corner far from its mark
   const c = cornersOf(pose, K);
   const order = ['farLeft', 'farRight', 'nearRight', 'nearLeft'];
   if (order.some((n, i) => !c[i] || Math.hypot(c[i].u - named[n].u, c[i].v - named[n].v) > o.stray)) return keep('the court found strays from the marks', extra);
   const K2 = { ...K, f: K.f * (pose.fs || 1) };
   const H = homographyOf(poseCam(pose, K));
-  const cal = calibrationFrom(H, K2, { which: 'singles', marks: named, refined: true, ...extra, foundPoints: good.map((e) => ({ X: POINTS[e.type].at[0], Y: POINTS[e.type].at[1], u: e.at.u, v: e.at.v })) });
+  const cal = calibrationFrom(H, K2, { which: 'singles', marks: named, refined: true, ...extra });
   if (!(cal.height > 0.3 && cal.height < 12)) return keep('the court found would put the phone somewhere it cannot be', extra);
-  const onFarBaseline = farGood.some((e) => POINTS[e.type].ground && Math.abs(POINTS[e.type].at[1] - (COURT.halfL - COURT.lw / 2)) < 0.01 && e.off[0] != null);
-  if (farGood.length < o.far || !onFarBaseline) cal.farRough = true;
+  if (ours.farRough) cal.farRough = true;
   cal.rms = Math.sqrt(misfit(good, o.cut) / Math.max(1, good.length));
   cal.misfit = { court: theirs, marks: mine };
   return cal;
