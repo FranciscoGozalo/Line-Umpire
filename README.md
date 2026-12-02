@@ -696,6 +696,16 @@ team's App Store Connect key in the session's environment (`EXPO_ASC_KEY_ID`, `E
   a second phone checked answered there, an unknown command refused), and Actions > iPhone simulator passed on
   `cd75f85` (run 46516969707, the Watch app's Let row compiling with it, no JavaScript errors). The Watch's Let reaches
   the wrist with the next build.
+- **The first update to 0.4.0 (3), the eleventh to 0.3.0 (2) and the seventeenth to 0.2.0 (1), 2 December 2026**
+  (`28184a2a-21cc-4934-8a9b-43ef58d8d7ec`, `8e740aa8-0728-4ffd-8273-6743e7ccd801` and
+  `dd48becd-35b5-405b-b41b-eabc68a2ecd9`, from `release` at `6539f08`): with Neural Ball Finder on, the network finds
+  the ball too, and a racket hit is never a bounce (`docs/ball-net.md`, "The network finds the ball too";
+  `docs/calls.md`). Francisco sent his own clips filmed by another app ("can the app use this to test itself"): on the
+  first (8 bounces, all in) it took Neural Ball Finder on from 0 bounces found to 7, all called in; on three more (112
+  real bounces, each that mattered checked by eye) from 26 found to 41, with no wrong "Out", where the standard finder
+  alone said "Out" 4 times wrongly. Of the clips' setup: the phone 2.2–2.4 m up and 6.2–6.4 m behind the baseline puts
+  the far baseline at the net's top tape, where nothing can call it. Francisco: "Publish and follow up". Actions >
+  iPhone simulator passed on `6539f08` (run 46872677851, no JavaScript errors).
 - **To make the next one** (each build is one of the team account's fifteen a month on Expo's free plan, shared
   with The Tennis Broker):
   1. Actions > iPhone simulator on `next-build` passes, and Actions > Ball finder.
