@@ -777,6 +777,17 @@ team's App Store Connect key in the session's environment (`EXPO_ASC_KEY_ID`, `E
   alone said "Out" 4 times wrongly. Of the clips' setup: the phone 2.2–2.4 m up and 6.2–6.4 m behind the baseline puts
   the far baseline at the net's top tape, where nothing can call it. Francisco: "Publish and follow up". Actions >
   iPhone simulator passed on `6539f08` (run 46872677851, no JavaScript errors).
+- **The second update to 0.4.0 (3), the twelfth to 0.3.0 (2) and the eighteenth to 0.2.0 (1), 3 December 2026**
+  (`d3a4047a-e4c0-4c96-bb48-b38c2e29819a`, `3373fc41-ba6a-4915-960c-48a271735f6e` and
+  `a77dedd6-9736-4bac-8a3b-8caa8545a7b4`, from `release` at `6b61e8a`): the follow-ups his clips showed. A racket hit
+  told by the turn, not the spot's size, which allows for a smeared or soft-edged spot; a second bounce and a ball off
+  the net never called; in a match a point given starts the next point at once, so the next ball across is the serve
+  (`docs/calls.md`, "A racket hit is told by the turn", "A serve with no pause before it"); the far baseline warned of
+  where the net hides it or it's too far to call, on Aim, Mark and Checks and spoken, and never called there
+  (`guide.js` `farBaseline`); and Mark refining on real courts (`src/core/markFit.js`). On his three clips (112 real
+  bounces): with Neural Ball Finder on, 41 found to 71, no wrong "Out"; off, 18 to 39, wrong "Out"s 2 to 0. Francisco:
+  "Publish and follow up … Publish that once done too", and, told what got slightly worse on the simulator, "Publish".
+  Actions > iPhone simulator passed on `6b61e8a` (run 46999456641, no JavaScript errors).
 - **To make the next one** (each build is one of the team account's fifteen a month on Expo's free plan, shared
   with The Tennis Broker):
   1. Actions > iPhone simulator on `next-build` passes, and Actions > Ball finder.
