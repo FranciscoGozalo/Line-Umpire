@@ -1,13 +1,15 @@
 {
   "name": "line-umpire",
   "private": true,
-  "version": "0.1.0",
-  "description": "Line Umpire: an iPhone on the back fence calls the lines out loud through a Bluetooth speaker.",
+  "version": "1.0.0",
+  "description": "Umpire: keeps the score of a tennis match, on Apple Watch or iPhone, and calls it out loud in The Tennis Broker voice.",
   "main": "index.js",
   "scripts": {
     "start": "expo start",
     "export:ios": "expo export --platform ios",
-    "test": "node --test --test-timeout=120000 test/*.test.mjs"
+    "test": "node --test --test-timeout=120000 test/*.test.mjs",
+    "voice": "node tools/voice-files.mjs",
+    "golden": "node tools/golden.mjs"
   },
   "dependencies": {
     "@bacons/apple-targets": "5.0.0",
@@ -18,13 +20,10 @@
     "expo-glass-effect": "~58.0.6",
     "expo-haptics": "~58.0.8",
     "expo-keep-awake": "~58.0.4",
-    "expo-screen-orientation": "~58.0.4",
     "expo-secure-store": "~58.0.3",
-    "expo-sharing": "~58.0.24",
     "expo-status-bar": "~58.0.5",
     "expo-symbols": "~58.0.5",
     "expo-updates": "~58.0.22",
-    "qrcode-generator": "2.0.4",
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "react-native": "0.88.1",

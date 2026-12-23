@@ -1,9 +1,9 @@
 {
   "expo": {
-    "name": "Line Umpire",
+    "name": "Umpire",
     "slug": "line-umpire",
-    "scheme": "lineumpire",
-    "version": "0.4.0",
+    "scheme": "umpire",
+    "version": "1.0.0",
     "runtimeVersion": {
       "policy": "appVersion"
     },
@@ -11,7 +11,6 @@
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
     "ios": {
-      "associatedDomains": ["applinks:line-umpire.netlify.app"],
       "icon": {
         "light": "./assets/icon.png",
         "dark": "./assets/icon-dark.png",
@@ -24,15 +23,12 @@
         "usesNonExemptEncryption": false
       },
       "infoPlist": {
-        "NSCameraUsageDescription": "Line Umpire watches the court through the camera to see where the ball lands. Nothing is kept unless you record a test clip.",
-        "NSMotionUsageDescription": "Line Umpire uses the motion sensor to help you level the phone and to notice if it gets knocked.",
-        "NSPhotoLibraryAddUsageDescription": "Saves a test clip to your photos when you choose Save Video.",
-        "UIFileSharingEnabled": true,
-        "LSSupportsOpeningDocumentsInPlace": true
+        "UIBackgroundModes": [
+          "audio"
+        ]
       }
     },
     "plugins": [
-      "expo-screen-orientation",
       [
         "expo-secure-store",
         {

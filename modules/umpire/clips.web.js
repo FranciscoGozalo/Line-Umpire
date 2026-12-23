@@ -1,0 +1,20 @@
+/* Written by tools/voice-files.mjs: the recordings, for a browser. */
+export const CLIPS = {
+  play: require('../../assets/voice/play.wav'),
+  score_deuce: require('../../assets/voice/score_deuce.wav'),
+  score_deuce_deciding: require('../../assets/voice/score_deuce_deciding.wav'),
+  score_fifteen_all: require('../../assets/voice/score_fifteen_all.wav'),
+  score_fifteen_forty: require('../../assets/voice/score_fifteen_forty.wav'),
+  score_fifteen_love: require('../../assets/voice/score_fifteen_love.wav'),
+  score_fifteen_thirty: require('../../assets/voice/score_fifteen_thirty.wav'),
+  score_forty_fifteen: require('../../assets/voice/score_forty_fifteen.wav'),
+  score_forty_love: require('../../assets/voice/score_forty_love.wav'),
+  score_forty_thirty: require('../../assets/voice/score_forty_thirty.wav'),
+  score_love_fifteen: require('../../assets/voice/score_love_fifteen.wav'),
+  score_love_forty: require('../../assets/voice/score_love_forty.wav'),
+  score_love_thirty: require('../../assets/voice/score_love_thirty.wav'),
+  score_thirty_all: require('../../assets/voice/score_thirty_all.wav'),
+  score_thirty_fifteen: require('../../assets/voice/score_thirty_fifteen.wav'),
+  score_thirty_forty: require('../../assets/voice/score_thirty_forty.wav'),
+  score_thirty_love: require('../../assets/voice/score_thirty_love.wav'),
+};

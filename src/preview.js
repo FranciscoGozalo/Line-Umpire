@@ -1,4 +1,11 @@
-/* The browser preview's way of opening any screen in any state (src/preview.web.js). On iPhone there is none. */
-export function previewState() {
-  return null;
-}
+/* What a simulator was asked to show as it opened the app (.github/workflows/ios-simulator.yml), as an address's query:
+   xcrun simctl launch <device> <app> -umpireShow "screen=board&match=deuce". On anyone's iPhone there is nothing asked. */
+import { Settings } from 'react-native';
+import { sampleFor } from './core/sample';
+
+let asked = null;
+try { asked = Settings.get('umpireShow'); } catch (e) { asked = null; }
+const sample = typeof asked === 'string' ? sampleFor(asked) : null;
+export const previewScreen = sample && sample.screen;
+export const previewed = sample && sample.state;
+export const previewInset = null;

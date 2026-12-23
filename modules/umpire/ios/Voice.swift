@@ -1,0 +1,188 @@
+// The umpire's voice on iPhone: recordings played one after another, through whatever iPhone's sound goes to. The twin
+// of the Watch's (targets/watch/Voice.swift). The score's words are built in (voice/); a name's recordings are kept in
+// Documents/names once made.
+//
+// It has to be able to speak with iPhone locked, or in a bag with another app in front, because the Watch asks it to: an
+// app may start a sound from there only with a session that mixes with others, so this one always does. While a call is
+// said, other sound is lowered; between calls the session starts again beside it, with a tone too low and too quiet to
+// hear that keeps a Bluetooth speaker from going to sleep and swallowing the start of the next call.
+
+import AVFoundation
+
+final class Voice {
+  static let shared = Voice()
+
+  // between two sentences
+  private static let pause = 0.28
+  // no call for this long: the speaker may sleep, and so may the app
+  private static let quiet = 15.0 * 60
+  private var players: [AVAudioPlayer] = []
+  private var hum: AVAudioPlayer? = nil
+  private var awake = false
+  private var after: DispatchWorkItem? = nil
+  private var rest: DispatchWorkItem? = nil
+
+  private let built: Bundle? = {
+    for bundle in [Bundle(for: UmpireModule.self), Bundle.main] {
+      if let url = bundle.url(forResource: "UmpireVoice", withExtension: "bundle") { return Bundle(url: url) }
+    }
+    return nil
+  }()
+
+  private let names: URL = {
+    let folder = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("names", isDirectory: true)
+    try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    return folder
+  }()
+
+  func name(_ id: String) -> URL? {
+    guard id.range(of: "^name_[0-9a-f]{8}(_on)?$", options: .regularExpression) != nil else { return nil }
+    let file = names.appendingPathComponent(id + ".m4a")
+    return FileManager.default.fileExists(atPath: file.path) ? file : nil
+  }
+
+  private func url(_ id: String) -> URL? {
+    return id.hasPrefix("name_") ? name(id) : built?.url(forResource: id, withExtension: "m4a")
+  }
+
+  func has(_ id: String) -> Bool { url(id) != nil }
+
+  func route() -> [String: String] {
+    let out = AVAudioSession.sharedInstance().currentRoute.outputs.first
+    return ["name": out?.portName ?? "", "type": out?.portType.rawValue ?? ""]
+  }
+
+  @discardableResult
+  func play(_ call: [[String]]) -> Bool {
+    stopPlayers()
+    var made: [(AVAudioPlayer, Double)] = []
+    var at = 0.0
+    for (n, sentence) in call.enumerated() {
+      if n > 0 { at += Voice.pause }
+      for id in sentence {
+        guard let url = url(id), let player = try? AVAudioPlayer(contentsOf: url) else { continue }
+        made.append((player, at))
+        at += player.duration
+      }
+    }
+    guard !made.isEmpty, begin([.duckOthers]) else { return false }
+    for (player, _) in made { player.prepareToPlay() }
+    let clock = made[0].0.deviceCurrentTime + 0.03
+    var started = false
+    for (player, offset) in made { started = player.play(atTime: clock + offset) || started }
+    players = made.map { $0.0 }
+    let done = DispatchWorkItem { [weak self] in self?.settle() }
+    after = done
+    DispatchQueue.main.asyncAfter(deadline: .now() + at + 0.25, execute: done)
+    return started
+  }
+
+  func stop() {
+    stopPlayers()
+    settle()
+  }
+
+  func keepAwake(_ on: Bool) {
+    awake = on
+    if players.isEmpty { settle() }
+  }
+
+  private func stopPlayers() {
+    after?.cancel()
+    after = nil
+    for player in players { player.stop() }
+    players = []
+  }
+
+  private func begin(_ options: AVAudioSession.CategoryOptions) -> Bool {
+    let session = AVAudioSession.sharedInstance()
+    do {
+      try session.setCategory(.playback, mode: .default, options: options)
+      try session.setActive(true)
+      return true
+    } catch {
+      NSLog("[Umpire] iPhone’s sound could not start: %@", error.localizedDescription)
+      return false
+    }
+  }
+
+  /// Nothing more to say for now: other sound comes back up, and in a match the speaker is kept awake beside it.
+  private func settle() {
+    players = []
+    rest?.cancel()
+    rest = nil
+    hum?.stop()
+    try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+    guard awake, begin([.mixWithOthers]) else { return }
+    if hum == nil {
+      hum = try? AVAudioPlayer(data: Voice.tone(), fileTypeHint: AVFileType.wav.rawValue)
+      hum?.numberOfLoops = -1
+    }
+    hum?.play()
+    let sleep = DispatchWorkItem { [weak self] in self?.keepAwake(false) }
+    rest = sleep
+    DispatchQueue.main.asyncAfter(deadline: .now() + Voice.quiet, execute: sleep)
+  }
+
+  /// One second of a 20 Hz tone at a five-hundredth of full level, in memory: 8,000 samples a second, 16-bit.
+  private static func tone() -> Data {
+    let rate = 8000
+    var data = Data(capacity: 44 + rate * 2)
+    func le32(_ v: UInt32) { withUnsafeBytes(of: v.littleEndian) { data.append(contentsOf: $0) } }
+    func le16(_ v: UInt16) { withUnsafeBytes(of: v.littleEndian) { data.append(contentsOf: $0) } }
+    data.append(contentsOf: Array("RIFF".utf8)); le32(UInt32(36 + rate * 2))
+    data.append(contentsOf: Array("WAVEfmt ".utf8)); le32(16); le16(1); le16(1)
+    le32(UInt32(rate)); le32(UInt32(rate * 2)); le16(2); le16(16)
+    data.append(contentsOf: Array("data".utf8)); le32(UInt32(rate * 2))
+    for n in 0..<rate { le16(UInt16(bitPattern: Int16(sin(2 * Double.pi * 20 * Double(n) / Double(rate)) * 0.002 * 32767))) }
+    return data
+  }
+
+  // MARK: Names
+
+  /// A name as it was recorded has silence round it and a level of its own: what is kept starts on the name, ends just
+  /// after it, and is as loud as the score's words, so that it sits in a sentence with them.
+  func keepName(_ id: String, from file: URL) -> URL? {
+    guard id.range(of: "^name_[0-9a-f]{8}(_on)?$", options: .regularExpression) != nil,
+          let source = try? AVAudioFile(forReading: file),
+          let buffer = AVAudioPCMBuffer(pcmFormat: source.processingFormat, frameCapacity: AVAudioFrameCount(source.length)),
+          (try? source.read(into: buffer)) != nil, let samples = buffer.floatChannelData?[0] else { return nil }
+    let count = Int(buffer.frameLength)
+    let rate = source.processingFormat.sampleRate
+    let step = max(1, Int(rate / 100))
+    var level: [Float] = []
+    var i = 0
+    while i + step <= count {
+      var sum: Float = 0
+      for n in i..<(i + step) { sum += samples[n] * samples[n] }
+      level.append((sum / Float(step)).squareRoot())
+      i += step
+    }
+    guard let loudest = level.max(), loudest > 0.01 else { return nil }
+    let heard = loudest * 0.05
+    guard let first = level.firstIndex(where: { $0 > heard }), let last = level.lastIndex(where: { $0 > heard }) else { return nil }
+    let from = max(0, first * step - Int(rate * 0.02))
+    let to = min(count, (last + 1) * step + Int(rate * (id.hasSuffix("_on") ? 0.05 : 0.09)))
+    // the voiced part at -16.7 dB, as the score's words are, never clipping
+    let voiced = level[first...last].filter { $0 > loudest * 0.3 }
+    let rms = (voiced.reduce(0) { $0 + $1 * $1 } / Float(max(1, voiced.count))).squareRoot()
+    var peak: Float = 0
+    for n in from..<to { peak = max(peak, abs(samples[n])) }
+    let gain = min(0.146 / max(rms, 0.0001), 0.84 / max(peak, 0.0001))
+
+    let length = to - from
+    guard length > 0, let format = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: rate, channels: 1, interleaved: false),
+          let out = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(length)), let into = out.floatChannelData?[0] else { return nil }
+    let edge = Int(rate * 0.008)
+    for n in 0..<length {
+      let fade = min(1, Float(min(n, length - 1 - n)) / Float(max(1, edge)))
+      into[n] = samples[from + n] * gain * fade
+    }
+    out.frameLength = AVAudioFrameCount(length)
+    let kept = names.appendingPathComponent(id + ".m4a")
+    try? FileManager.default.removeItem(at: kept)
+    let settings: [String: Any] = [AVFormatIDKey: kAudioFormatMPEG4AAC, AVSampleRateKey: rate, AVNumberOfChannelsKey: 1, AVEncoderBitRateKey: 64000]
+    guard let writer = try? AVAudioFile(forWriting: kept, settings: settings), (try? writer.write(from: out)) != nil else { return nil }
+    return kept
+  }
+}

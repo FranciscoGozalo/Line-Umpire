@@ -1,46 +1,41 @@
-/* Writes src/voice-files.js: every recording in assets/voice, each by a require of its own (Metro only takes a
-   recording into the app's update when its file is named in a require written out in full), with its length from
-   assets/voice/lengths.json.
+/* The recordings, from their masters to where each app takes them. A master (assets/voice/<id>.wav, 24 kHz mono 16-bit)
+   is kept once, by the id src/core/calls.js gives its words; this makes a smaller copy (AAC, 64 kilobits) of each in the
+   Watch's folder and the iPhone module's, and the browser's list. The copies are committed: the build has no ffmpeg.
 
-     node tools/voice-files.mjs           write it
-     node tools/voice-files.mjs --check   say whether it is up to date (test/voice.test.mjs does the same)
+     node tools/voice-files.mjs            makes the copies that are missing or older than their masters
+     node tools/voice-files.mjs --missing  lists what is still to be recorded, and how many characters that is */
+import { execFileSync } from 'node:child_process';
+import { copyFileSync, existsSync, mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { recordings } from '../src/core/calls.js';
 
-   Run it whenever a recording is added, taken away or made again. */
-import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
-
-const root = resolve(new URL('..', import.meta.url).pathname);
-const folder = join(root, 'assets', 'voice');
-const target = join(root, 'src', 'voice-files.js');
-
-export function voiceFilesSource() {
-  const lengths = JSON.parse(readFileSync(join(folder, 'lengths.json'), 'utf8'));
-  const names = readdirSync(folder).filter((f) => f.endsWith('.wav')).map((f) => f.slice(0, -4)).sort();
-  const missing = names.filter((n) => !(lengths[n] > 0));
-  if (missing.length) throw new Error(`no length in lengths.json for ${missing.join(', ')}`);
-  const out = [];
-  out.push('/* Every recording in assets/voice, made by tools/voice-files.mjs: run it again rather than editing this.');
-  out.push('   FILES: each recording, as Metro takes it into the app (a module to hand to expo-asset). LENGTHS: seconds. */');
-  out.push('export const LENGTHS = {');
-  for (const n of names) out.push(`  ${n}: ${lengths[n]},`);
-  out.push('};');
-  out.push('');
-  out.push('export const FILES = {');
-  for (const n of names) out.push(`  ${n}: require('../assets/voice/${n}.wav'),`);
-  out.push('};');
-  out.push('');
-  return out.join('\n');
-}
+const root = new URL('..', import.meta.url).pathname;
+export const MASTERS = join(root, 'assets/voice');
+export const COPIES = [join(root, 'targets/watch/assets/voice'), join(root, 'modules/umpire/ios/voice')];
+export const mastersHere = () => readdirSync(MASTERS).filter((f) => f.endsWith('.wav')).map((f) => f.slice(0, -4)).sort();
+export const webList = (ids) => `/* Written by tools/voice-files.mjs: the recordings, for a browser. */\nexport const CLIPS = {\n${ids.map((id) => `  ${id}: require('../../assets/voice/${id}.wav'),`).join('\n')}\n};\n`;
 
 if (import.meta.url === `file://${process.argv[1]}`) {
-  const text = voiceFilesSource();
-  if (process.argv.includes('--check')) {
-    let now = '';
-    try { now = readFileSync(target, 'utf8'); } catch (e) { now = ''; }
-    if (now !== text) { console.error('src/voice-files.js is out of date: node tools/voice-files.mjs'); process.exit(1); }
-    console.log('src/voice-files.js is up to date');
+  const all = recordings();
+  const here = mastersHere();
+  if (process.argv.includes('--missing')) {
+    const missing = [...all].filter(([id]) => !here.includes(id));
+    for (const [id, words] of missing) console.log(`${id.padEnd(22)} ${words}`);
+    console.log(`\n${missing.length} of ${all.size} to record, ${missing.reduce((n, [, w]) => n + w.length, 0)} characters`);
   } else {
-    writeFileSync(target, text);
-    console.log(`Wrote ${target}`);
+    const [watch, phone] = COPIES;
+    for (const dir of COPIES) mkdirSync(dir, { recursive: true });
+    for (const dir of COPIES) for (const f of readdirSync(dir)) if (!here.includes(f.replace(/\.m4a$/, ''))) rmSync(join(dir, f));
+    let made = 0;
+    for (const id of here) {
+      const from = join(MASTERS, `${id}.wav`);
+      const to = join(watch, `${id}.m4a`);
+      if (existsSync(to) && statSync(to).mtimeMs >= statSync(from).mtimeMs && !process.argv.includes('--all')) continue;
+      execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', from, '-map_metadata', '-1', '-fflags', '+bitexact', '-flags:a', '+bitexact', '-c:a', 'aac', '-b:a', '64k', '-movflags', '+faststart', to]);
+      made++;
+    }
+    for (const id of here) copyFileSync(join(watch, `${id}.m4a`), join(phone, `${id}.m4a`));
+    writeFileSync(join(root, 'modules/umpire/clips.web.js'), webList(here));
+    console.log(`${here.length} recordings, ${made} copies made`);
   }
 }

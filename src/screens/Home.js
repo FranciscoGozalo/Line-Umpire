@@ -1,139 +1,109 @@
-/* The first screen: what the app does, the few choices it needs before setting up, and the way in. On an iPhone Duo
-   that is open, the first screen is for looking back (Review.js) and this page is opened from there: onBack is the
-   way back to it.
-
-   Its ways on are described once (Page's actions) and the page puts them where the screen's shape has room: Set Up
-   pinned at the foot, Back to Checks beside it, Sessions, Match, Share With Another Phone and Follow Another Phone
-   (the live link), Test Clips and Try It Here as rows under Spoken Directions. In the strip down the side of an
-   iPhone Duo that is closed and upright there is room for three discs above Set Up: Sessions, Match and Back to
-   Checks are discs there, and the live link's two, Test Clips and Try It Here stay rows of the page (spare), whether
-   or not a court is kept, so the strip is the same every time. Sessions (looking back over the calls, Review.js) is
-   left out where this page was opened from there, on an iPhone Duo that is open. The
-   ElevenLabs Key is a row of the page at every shape.
-
-   Its hero, where there is something to show (ui/feature.js): the court kept, ready to call, and the match in play
-   with its score.
-
-   Neural Ball Finder, under Lines, only where the build has the ball network (can('ballNet'): 0.3.0 on; never on
-   0.2.0, where the page is exactly as it was): each ball is checked by the network before it is called
-   (docs/ball-net.md). Off until turned on, and remembered with the camera and the lines (settings.ballNet). */
-import React from 'react';
-import { StyleSheet, View } from 'react-native';
-import { can } from '../../modules/line-umpire-camera';
-import { scoreLine, sideNames, stateOf } from '../core/match';
-import { useShare } from '../live';
-import { ArrowIcon, ChecksIcon, ClipIcon, Disclosure, KeyIcon, LiveIcon, MatchIcon, PlayIcon, QrIcon, SessionsIcon } from '../ui/icons';
+/* The first page: the next match, set up as the last one was so that starting it is one tap, or the match being played.
+   Whatever is set here is on Apple Watch too. */
+import React, { useEffect, useState } from 'react';
+import { StyleSheet } from 'react-native';
+import { boardOf, cleanName, formatWords, isOver, ownSide, sideLabels } from '../core/match';
+import { watch } from '../../modules/umpire';
+import { changeSetup, end, start, useUmpire } from '../umpire';
+import { useAsk } from '../ui/ask';
 import { F, FeatureCard } from '../ui/feature';
-import { Divider, Group, Row, Segmented, SwitchRow, Tx } from '../ui/kit';
+import { ArrowIcon, CallIcon, MatchIcon } from '../ui/icons';
+import { Divider, Field, FieldRow, Group, Row, Segmented, SwitchRow, Tx } from '../ui/kit';
 import { ListedActions, Page } from '../ui/layout';
-import { themed, useType } from '../ui/theme';
+import { ScoreRows } from '../ui/score';
+import { useType } from '../ui/theme';
 
-const CAMERAS = {
-  front: 'On a MagSafe mount with the screen facing the court, so you can read it while you aim. 120 frames a second.',
-  back: 'The sharpest picture, up to 240 frames a second. The screen faces away from you.',
-  backWide: 'Sees the whole court from close to the baseline, with less detail.',
-};
-
-// What Share With Another Phone says under it, as the link is.
-const SHARING = {
-  on: 'Sharing now: another phone can follow the calls.',
-  offline: 'Sharing, but not getting through just now.',
-  starting: 'Opening a link…',
-};
-
-const CAMERA_NAMES = { front: 'Front camera', back: 'Back camera', backWide: 'Back Wide camera' };
-
-// What Neural Ball Finder does, under its switch.
-export const NEURAL = 'A new neural network checks each ball before it’s called: compare its sessions with the standard finder’s.';
-
-/* The page's hero: the court kept from setting up, so calling is a check away, and the match in play with its score
-   (the score as the chair calls it, in lime). Nothing, until there is one or the other. */
-function Ready({ court, settings, state, names }) {
-  const s = useS();
-  const inPlay = !!state && !state.over;
-  if (!court && !inPlay) return null;
-  const lines = settings.lines === 'doubles' ? 'Doubles' : 'Singles';
+// A first name, as it is typed: kept without its loose spaces, shown as typed.
+function NameField({ value, onChange, placeholder, label, last }) {
+  const [text, setText] = useState(value);
+  useEffect(() => { if (cleanName(text) !== value) setText(value); }, [value]);
   return (
-    <FeatureCard style={s.hero}>
-      {court ? (
-        <View style={s.heroPart} accessible accessibilityLabel={`Ready to call. The court is set. ${CAMERA_NAMES[settings.camera] || 'Camera'}, ${lines}.`}>
-          <Tx style={F.caps}>Ready to Call</Tx>
-          <Tx style={F.title}>The court is set</Tx>
-          <Tx style={F.line}>{`${CAMERA_NAMES[settings.camera] || 'Camera'} · ${lines}`}</Tx>
-        </View>
-      ) : null}
-      {court && inPlay ? <View style={F.rule} /> : null}
-      {inPlay ? (
-        <View style={s.heroPart} accessible accessibilityLabel={`Match in play: ${names[0]} against ${names[1]}, ${scoreLine(state)}.`}>
-          <Tx style={F.caps}>Match in Play</Tx>
-          <Tx style={F.name} numberOfLines={1}>{`${names[0]} v ${names[1]}`}</Tx>
-          <Tx style={F.figure} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{scoreLine(state)}</Tx>
-        </View>
-      ) : null}
-    </FeatureCard>
+    <Field
+      value={text}
+      placeholder={placeholder}
+      accessibilityLabel={label}
+      autoCapitalize="words"
+      autoComplete="off"
+      textContentType="none"
+      returnKeyType={last ? 'done' : 'next'}
+      maxLength={20}
+      onChangeText={(t) => { setText(t); onChange(cleanName(t)); }}
+      onBlur={() => setText(cleanName(text))}
+    />
   );
 }
 
-export default function Home({ go, settings, setSettings, cal, version, onBack, match, openShare, initial }) {
+function watchWords() {
+  const w = watch();
+  if (!w.paired) return null;
+  return w.installed ? 'Umpire is on your Apple Watch. Start on either: both keep the same match.' : 'Umpire can keep the score from your Apple Watch. Install it in the Watch app on iPhone.';
+}
+
+export default function Home({ go }) {
   const T = useType();
-  const s = useS();
-  const live = useShare();
-  const share = (initial && initial.shareMade) || live;
-  const set = (k) => (v) => setSettings({ ...settings, [k]: v });
-  const state = match ? stateOf(match) : null;
-  const names = match ? sideNames(match.setup) : null;
-  const matchDetail = !state
-    ? 'Keep the score: the chair calls it after every point.'
-    : state.over ? `Over: ${names[state.winner]} won.` : `In play: ${names[0]} v ${names[1]} · ${scoreLine(state)}`;
+  const { match, setup } = useUmpire();
+  const [ask, sheet] = useAsk();
+  const others = [
+    { title: 'Matches', icon: MatchIcon, onPress: () => go('matches'), listed: true },
+    { title: 'Calls', icon: CallIcon, onPress: () => go('calls'), listed: true },
+  ];
+
+  if (match && !isOver(match)) {
+    const b = boardOf(match);
+    const askEnd = () => ask({ title: 'End This Match?', message: 'The score as it stands is kept in Matches.', confirm: 'End Match', onConfirm: () => { end(); go('board'); } });
+    return (
+      <>
+        <Page title="Umpire" actions={{ main: { title: 'Carry On', icon: ArrowIcon, onPress: () => go('board') }, others }}>
+          <FeatureCard style={s.card} onPress={() => go('board')} accessibilityRole="button" accessibilityLabel="Carry On">
+            <Tx style={F.caps}>{b.tiebreak === 'match' ? 'Match tie-break' : b.tiebreak ? 'Tie-break' : 'In play'}</Tx>
+            <ScoreRows match={match} />
+            <Tx style={F.foot}>{formatWords(match.setup.format)}</Tx>
+          </FeatureCard>
+          <Group>
+            <Row title="End Match" danger onPress={askEnd} />
+          </Group>
+          <Group><ListedActions first /></Group>
+        </Page>
+        {sheet}
+      </>
+    );
+  }
+
+  const doubles = setup.kind === 'doubles';
+  const labels = sideLabels(setup);
+  const name = (side, i) => ({
+    value: setup.players[side][i],
+    onChange: (text) => changeSetup({ players: setup.players.map((p, x) => p.map((n, y) => (x === side && y === i ? text : n))) }),
+  });
+  const format = (patch) => changeSetup({ format: { ...setup.format, ...patch } });
+  const side = (title, at) => (
+    <FieldRow title={title}>
+      <NameField key={`${at}0`} {...name(at, 0)} placeholder="First name" label={`${title}, first name`} />
+      {doubles ? <Tx style={T.sub}>&amp;</Tx> : null}
+      {doubles ? <NameField key={`${at}1`} {...name(at, 1)} placeholder="First name" label={`${title}, second player’s first name`} last /> : null}
+    </FieldRow>
+  );
   return (
-    <Page
-      title="Line Umpire"
-      onBack={onBack}
-      lede="Put the phone on the back fence, behind the middle of the baseline, and it calls the lines out loud through your speaker: “Out” in a rally, “Fault” for a serve that misses its box."
-      actions={{
-        main: { title: 'Set Up', icon: ArrowIcon, onPress: () => go('speaker') },
-        others: [
-          onBack ? null : { title: 'Sessions', icon: SessionsIcon, detail: 'Every call of each session, from above.', onPress: () => go('review'), listed: true },
-          { title: 'Match', icon: MatchIcon, detail: matchDetail, onPress: () => go('match'), listed: true },
-          // the live link: a second phone sees the calls, and keeps the score (README, "Second phone")
-          { title: 'Share With Another Phone', icon: QrIcon, detail: SHARING[share.phase] || 'A link and a QR code: another phone sees the calls and keeps the score.', onPress: openShare, listed: true, spare: true },
-          { title: 'Follow Another Phone', icon: LiveIcon, detail: 'See the calls of a phone on the fence, from its link.', onPress: () => go('follow'), listed: true, spare: true },
-          { title: 'Test Clips', icon: ClipIcon, onPress: () => go('clips'), listed: true, spare: true },
-          { title: 'Try It Here', icon: PlayIcon, detail: 'A made-up rally, to hear the calls and see the screen without a court.', onPress: () => go('demo'), listed: true, spare: true },
-          cal && cal.ok ? { title: 'Back to Checks', icon: ChecksIcon, onPress: () => go('checks') } : null,
-        ],
-      }}
-      note={<Tx style={[T.foot, s.version]}>{`Version ${version}`}</Tx>}
-    >
-      <Ready court={!!(cal && cal.ok)} settings={settings} state={state} names={names} />
-      <Group title="Camera" footer={CAMERAS[settings.camera]}>
-        <View style={s.inset}>
-          <Segmented label="Camera" value={settings.camera} onChange={set('camera')} options={[['front', 'Front'], ['back', 'Back'], ['backWide', 'Back Wide']]} />
-        </View>
-      </Group>
-      <Group title="Lines">
-        <View style={s.inset}>
-          <Segmented label="Lines" value={settings.lines} onChange={set('lines')} options={[['singles', 'Singles'], ['doubles', 'Doubles']]} />
-        </View>
-      </Group>
-      {can('ballNet') ? (
-        <Group footer={NEURAL}>
-          <SwitchRow title="Neural Ball Finder" value={settings.ballNet === true} onChange={set('ballNet')} />
-        </Group>
-      ) : null}
-      <Group>
-        <SwitchRow title="Spoken Directions" detail="The phone talks you through setting up." value={!!settings.voice} onChange={set('voice')} />
-        <ListedActions />
+    <Page title="Umpire" lede="Give each point with a tap. The Tennis Broker voice calls the score." actions={{ main: { title: 'Start Match', icon: ArrowIcon, onPress: () => { start(); go('board'); } }, others }}>
+      <Group title="Players" footer="Names are optional. Without them the umpire calls the score alone.">
+        <Row title="Match" right={<Segmented snug label="Match" value={setup.kind} onChange={(kind) => changeSetup({ kind })} options={[['singles', 'Singles'], ['doubles', 'Doubles']]} />} />
         <Divider />
-        <Row title="ElevenLabs Key" icon={KeyIcon} detail="For the players’ names in The Tennis Broker voice." onPress={() => go('key')} chevron={<Disclosure />} />
+        {side(ownSide(setup), 0)}
+        <Divider />
+        {side('Them', 1)}
+        <Divider />
+        <Row title="Serves First" right={<Segmented snug label="Serves First" value={setup.server} onChange={(server) => changeSetup({ server })} options={[[0, labels[0]], [1, labels[1]]]} />} />
       </Group>
+      <Group title="Format">
+        <Row title="Sets" right={<Segmented snug label="Sets" value={setup.format.sets} onChange={(sets) => format({ sets })} options={[[3, 'Best of 3'], [1, 'One Set']]} />} />
+        {setup.format.sets === 3 ? <Divider /> : null}
+        {setup.format.sets === 3 ? <SwitchRow title="Match Tie-Break" detail="First to ten, in place of a third set." value={setup.format.final === 'tiebreak'} onChange={(on) => format({ final: on ? 'tiebreak' : 'set' })} /> : null}
+        <Divider />
+        <SwitchRow title="Deciding Point" detail="At deuce, the next point wins the game." value={setup.format.deciding} onChange={(deciding) => format({ deciding })} />
+      </Group>
+      <Group footer={watchWords()}><ListedActions first /></Group>
     </Page>
   );
 }
 
-const useS = themed(() => StyleSheet.create({
-  inset: { padding: 12 },
-  version: { textAlign: 'center' },
-  hero: { paddingHorizontal: 20, paddingVertical: 18, gap: 14 },
-  heroPart: { gap: 3 },
-}));
+const s = StyleSheet.create({ card: { padding: 20, gap: 12 } });

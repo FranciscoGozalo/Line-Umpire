@@ -226,39 +226,6 @@ export function FieldRow({ title, children }) {
   );
 }
 
-/* Where you are in the four steps of setting up, as TTB's journeys show theirs: a circle for each, on a line, a
-   step done green with a tick, the one you are on lime with its number, those to come outlined. small: in the line
-   over a camera step's words. */
-export function Steps({ step, name, small }) {
-  const C = useColours();
-  const s = useS();
-  const d = small ? 16 : 22;
-  return (
-    <View style={s.steps} accessible accessibilityRole="progressbar" accessibilityLabel={`Step ${step} of 4${name ? `, ${name}` : ''}`}>
-      {[1, 2, 3, 4].map((n) => {
-        const done = n < step;
-        const at = n === step;
-        return (
-          <React.Fragment key={n}>
-            {n > 1 ? <View style={[s.stepLine, { width: small ? 8 : 12, backgroundColor: n <= step ? C.green : C.line }]} /> : null}
-            <View style={[s.stepDot, { width: d, height: d, borderRadius: d / 2 }, done ? s.stepDone : at ? s.stepAt : s.stepToCome]}>
-              {done ? <StepTick size={d} /> : <Tx style={[s.stepN, { fontSize: small ? 10 : 12, color: at ? BRAND.limeInk : C.dim }]} maxFontSizeMultiplier={1}>{`${n}`}</Tx>}
-            </View>
-          </React.Fragment>
-        );
-      })}
-    </View>
-  );
-}
-
-// a tick drawn with two strokes, in a step done (no picture needed, so no symbol and no drawing)
-function StepTick({ size }) {
-  const w = Math.max(1.5, size / 11);
-  return (
-    <View style={{ width: size * 0.46, height: size * 0.26, borderLeftWidth: w, borderBottomWidth: w, borderColor: '#FFFFFF', transform: [{ rotate: '-45deg' }], marginTop: -size * 0.08 }} />
-  );
-}
-
 /* A round control of 44. look: 'glass' (it floats over content: the way back, the controls over the camera; Apple's
    Liquid Glass where the iPhone has it, which answers a finger itself, so it doesn't dim), 'tint' (inside a page: the
    green's tint), 'danger' (red's tint, for the trash), 'lime' (on a feature card's green). glass is look 'glass'. */
@@ -349,13 +316,6 @@ const useS = themed((C) => StyleSheet.create({
   field: { flex: 1, minWidth: 0, minHeight: 28, paddingVertical: 4, paddingHorizontal: 0, color: C.ink, fontSize: 17 },
   fieldName: { width: 76 },
   fields: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10 },
-  steps: { flexDirection: 'row', alignItems: 'center' },
-  stepLine: { height: 2, borderRadius: 1, marginHorizontal: 3 },
-  stepDot: { alignItems: 'center', justifyContent: 'center' },
-  stepDone: { backgroundColor: BRAND.green },
-  stepAt: { backgroundColor: BRAND.lime },
-  stepToCome: { borderWidth: 1.5, borderColor: C.dark ? '#3A4A42' : '#C9D2C4' },
-  stepN: { fontWeight: '700', fontVariant: ['tabular-nums'] },
   round: { width: SIZE.control, height: SIZE.control, borderRadius: SIZE.control / 2, alignItems: 'center', justifyContent: 'center' },
   roundTint: { backgroundColor: C.tint },
   roundDanger: { backgroundColor: C.dangerTint },

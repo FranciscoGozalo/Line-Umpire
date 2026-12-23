@@ -1,59 +1,55 @@
-// Runs the app's ball finder (modules/line-umpire-camera/ios/BallFinderCore.swift) over frames from a file, and
-// prints what it finds in each: for comparing it with its JavaScript twin (tools/finder-check.mjs).
+// Plays every match of a golden file (tools/golden.mjs) through the Watch's own rules, and fails on the first thing that
+// differs from the iPhone's: the scoreboard, the words or the recordings.
 //
-//   check frames.nv12 <width> <height> [cbMax=104 crMin=104 … lag=2 grow=1 roi=x0,y0,x1,y1]
-//
-// The file holds frames one after another, each a brightness plane (width × height) and then a colour plane at half
-// the size, blue and red side by side for each pixel.
+//   swiftc tools/swift-check/main.swift targets/watch/{Score,Calls,Match}.swift -o /tmp/check && /tmp/check test/golden.json
+
 import Foundation
 
-let args = CommandLine.arguments
-guard args.count >= 4, let w = Int(args[2]), let h = Int(args[3]) else {
-  FileHandle.standardError.write("usage: check frames.nv12 width height [setting=value ...]\n".data(using: .utf8)!)
-  exit(2)
-}
-let finder = BallFinder()
-for pair in args.dropFirst(4) {
-  let parts = pair.split(separator: "=", maxSplits: 1).map(String.init)
-  guard parts.count == 2 else { continue }
-  if parts[0] == "roi" {
-    finder.roi = parts[1].split(separator: ",").compactMap { Int($0) }
-    continue
-  }
-  guard let value = Int(parts[1]) else { continue }
-  switch parts[0] {
-  case "cbMax": finder.cbMax = value
-  case "crMin": finder.crMin = value
-  case "crMax": finder.crMax = value
-  case "yMin": finder.yMin = value
-  case "motionMin": finder.motionMin = value
-  case "maxArea": finder.maxArea = value
-  case "keep": finder.keep = value
-  case "lag": finder.lag = value
-  case "grow": finder.grow = value != 0
-  default: break
-  }
+guard CommandLine.arguments.count > 1, let data = FileManager.default.contents(atPath: CommandLine.arguments[1]),
+      let list = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]] else {
+    print("usage: check golden.json")
+    exit(2)
 }
 
-guard let data = FileManager.default.contents(atPath: args[1]) else {
-  FileHandle.standardError.write("cannot read \(args[1])\n".data(using: .utf8)!)
-  exit(1)
+func said(_ call: [Line]) -> [String] { [Calls.words(call), call.map { $0.say.joined(separator: "+") }.joined(separator: " ")] }
+
+func shown(_ m: Match) -> String {
+    let s = m.score
+    return [s.shownPoints.joined(separator: "/"), s.shownGames.map { "\($0[0])-\($0[1])" } ?? "",
+            s.sets.map { "\($0.shown[0])-\($0.shown[1])" }.joined(separator: " "), "\(s.serverNow)",
+            s.tiebreak == nil ? "" : s.tiebreak!.match ? "match" : "set", "\(s.winner ?? -1)"].joined(separator: "|")
 }
-let cw = w / 2
-let ch = h / 2
-let size = w * h + 2 * cw * ch
-let count = data.count / size
-var out = ""
-data.withUnsafeBytes { (raw: UnsafeRawBufferPointer) in
-  guard let base = raw.bindMemory(to: UInt8.self).baseAddress else { return }
-  for n in 0..<count {
-    let frame = base + n * size
-    let blobs = finder.find(
-      luma: frame, lumaStride: w, lumaWidth: w, lumaHeight: h,
-      chroma: frame + w * h, chromaStride: 2 * cw, width: cw, height: ch
-    )
-    let spots = blobs.map { String(format: "%.3f,%.3f,%.3f", $0.u, $0.v, $0.d) }
-    out += "\(n)" + spots.map { ";" + $0 }.joined() + "\n"
-  }
+
+var points = 0
+func check(_ what: String, _ got: [String], _ want: [String], _ at: String) {
+    if got != want {
+        print("\(at): \(what)\n  iPhone  \(want)\n  Watch   \(got)")
+        exit(1)
+    }
 }
-print(out, terminator: "")
+
+for (i, one) in list.enumerated() {
+    let recorded = one["recorded"] as! [Bool]
+    let ends = one["ends"] as! Bool
+    var m = Match(["id": one["id"]!, "won": "", "setup": one["setup"]!])!
+    check("the opening", said(Calls.opening(m.score, m.who(recorded))), one["start"] as! [String], "match \(i)")
+    for (n, raw) in (one["steps"] as! [[String]]).enumerated() {
+        let at = "match \(i), point \(n + 1)"
+        let call = m.give(Int(raw[0])!, recorded, ends: ends)
+        check("the score", [shown(m)], [raw[1]], at)
+        check("the call", said(call), [raw[2], raw[3]], at)
+        if raw.count > 4 {
+            var back = m
+            check("a point taken back", said(back.takeBack(recorded)), [raw[4], raw[5]], at)
+            check("said again", said(Calls.say(m.score, m.who(recorded))), [raw[6], raw[7]], at)
+        }
+        points += 1
+    }
+    check("who won each point", [m.won], [one["won"] as! String], "match \(i)")
+    check("the result", [m.result], [one["result"] as! String], "match \(i)")
+    // as it is kept and sent, and read back
+    let kept = try! JSONSerialization.data(withJSONObject: m.plain)
+    let back = Match(try! JSONSerialization.jsonObject(with: kept) as? [String: Any])
+    if back != m { print("match \(i): kept and read back, it is another match"); exit(1) }
+}
+print("\(list.count) matches, \(points) points: the Watch and the iPhone agree")

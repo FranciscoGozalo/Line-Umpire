@@ -1,122 +1,151 @@
-/* What the umpire says and how (src/core/calls.js). */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { lineCall, Takes, clipName, recordingList, doubtAt, doubtFor, LINE_CALLS, LEVELS, CHAIR_LINES, MOST_DOUBT, SPEED_DOUBT } from '../src/core/calls.js';
-import { pixelAt } from '../src/core/guide.js';
-import { intrinsics, calibrateFromCorners, cornerPoints } from '../src/core/geometry.js';
-import { createRequire } from 'node:module';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+import { recordings, sayable, words } from '../src/core/calls.js';
+import { begin, changeServer, endMatch, give, newer, readMatch, resultOf, sayAgain, setupOf, startMatch, stateOf, takeBack } from '../src/core/match.js';
+import { nameId, nameTexts, recordingsOf } from '../src/core/names.js';
+import { remember, settingsOf, takeIn, withResult } from '../src/core/state.js';
+import { golden, text } from '../tools/golden.mjs';
+import { COPIES, mastersHere, webList } from '../tools/voice-files.mjs';
 
-const SIM = createRequire(import.meta.url)('./helpers/sim.cjs');
-const out = (by, line = 'baseline') => ({ out: true, margin: -by, line });
+const root = new URL('..', import.meta.url).pathname;
+const setup = { kind: 'singles', players: [['Ana', ''], ['Ben', '']], server: 0, format: { sets: 3, final: 'set', deciding: false } };
+const run = (won, said = [true, true], s = setup) => {
+  let m = startMatch(s, 0);
+  let call = [];
+  for (const w of won) ({ match: m, call } = give(m, Number(w), said, {}, m.at + 1000));
+  return { m, said: words(call), say: call.flatMap((l) => l.say) };
+};
+const games = (who) => [...who].map((g) => g.repeat(4)).join('');
 
-test('a ball that is in gets no call', () => {
-  assert.equal(lineCall({ out: false, margin: 0.02, line: 'baseline' }), null);
-  assert.equal(lineCall(null), null);
+test('the umpire calls the server first, and names whoever is ahead', () => {
+  assert.equal(words(begin(startMatch(setup), [true, true]).call), 'Best of three sets. Ana to serve. Play.');
+  assert.equal(run('0').said, 'Fifteen–love.');
+  assert.equal(run('1').said, 'Love–fifteen.');
+  assert.equal(run('0000' + '0').said, 'Love–fifteen.', 'Ben serves now');
+  assert.equal(run('000111').said, 'Deuce.');
+  assert.equal(run('0001110').said, 'Advantage Ana.');
+  assert.equal(run(games('0')).said, 'Game, Ana. First game. Change ends.');
+  assert.equal(run(games('01')).said, 'Game, Ben. One game all.');
+  assert.equal(run(games('010')).said, 'Game, Ana. Ana leads two games to one. Change ends.');
+  assert.equal(run(games('000000')).said, 'Game and first set, Ana. Six games to love. Ana leads one set to love.');
+  assert.equal(run(games('010101010101')).said, 'Game, Ben. Six games all. Tie-break.');
+  assert.equal(run(`${games('010101010101')}001`).said, 'Two–one, Ana.');
+  assert.equal(run(games('000000111111')).said, 'Game and second set, Ben. Six games to love. One set all.');
+  assert.equal(run(games('000000000000')).said, 'Game, set and match, Ana. Six–love, six–love.');
 });
 
-test('the closer the ball, the firmer the call', () => {
-  assert.deepEqual(lineCall(out(0.03)), { said: true, id: 'out', level: 'tight', words: 'Out', by: 0.03 });
-  assert.equal(lineCall(out(0.2)).level, 'firm');
-  assert.equal(lineCall(out(0.9)).level, 'clear');
+test('a point taken back, and the score said again', () => {
+  const { m } = run('001');
+  assert.equal(words(takeBack(m, [true, true]).call), 'Correction. Thirty–love.');
+  assert.equal(words(takeBack(run('0').m, [true, true]).call), 'Correction. Love–all.');
+  assert.equal(words(sayAgain(m, [true, true]).call), 'Thirty–fifteen.');
+  assert.equal(words(sayAgain(run(games('01')).m, [true, true]).call), 'One game all.');
 });
 
-test('a serve is a fault; the other style says where a rally ball missed', () => {
-  assert.equal(lineCall(out(0.2), { serve: true }).words, 'Fault');
-  assert.equal(lineCall(out(0.2, 'baseline'), { style: 'where' }).words, 'Long');
-  assert.equal(lineCall(out(0.2, 'sideline'), { style: 'where' }).words, 'Wide');
-  assert.equal(lineCall(out(0.2, 'sideline'), { style: 'where', serve: true }).words, 'Fault');
+test('a name with no recording: on the screen all the same, and the call goes without it', () => {
+  const r = run('0001110', [false, true]);
+  assert.equal(r.said, 'Advantage Ana.');
+  assert.deepEqual(r.say, ['advantage_server']);
+  const none = run('000111', [true, true], { ...setup, players: [['', ''], ['', '']] });
+  assert.equal(none.said, 'Deuce.');
+  const plain = run(games('0'), [true, true], { ...setup, players: [['', ''], ['', '']] });
+  assert.equal(plain.said, 'Game. First game. Change ends.');
 });
 
-test('if in doubt, it is in', () => {
-  assert.deepEqual(lineCall(out(0.03), { doubt: 0.05 }), { said: false, why: 'doubt', by: 0.03 });
-  assert.equal(lineCall(out(0.06), { doubt: 0.05 }).said, true);
-});
-
-test('the doubt is small near the phone and larger at the far baseline', () => {
-  const cam = SIM.makeCamera({ lens: 'front', height: 2.6, back: 4, offsetX: 0 });
-  const K = intrinsics(cam.W, cam.H, cam.hfov);
-  const marks = Object.values(cornerPoints('singles')).map(([X, Y]) => { const p = SIM.project(cam, [X, Y, 0]); return { u: p.u, v: p.v }; });
-  const cal = { ...calibrateFromCorners(marks, K, 'singles'), refined: true };
-  const near = doubtAt(cal, 0, -11.885);
-  const far = doubtAt(cal, 0, 11.885);
-  assert.ok(near >= 0.015 && near < 0.03, `near ${near}`);
-  assert.ok(far > near && far <= 0.15, `far ${far}`);
-  assert.ok(doubtAt({ ...cal, refined: false }, 0, 11.885) > far);
-});
-
-// The court as the phone finds it, the phone 2.6 m up and 4 m behind the baseline, on the simulator.
-function aCourt() {
-  const cam = SIM.makeCamera({ lens: 'front', height: 2.6, back: 4, offsetX: 0 });
-  const K = intrinsics(cam.W, cam.H, cam.hfov);
-  const marks = Object.values(cornerPoints('singles')).map(([X, Y]) => { const p = SIM.project(cam, [X, Y, 0]); return { u: p.u, v: p.v }; });
-  return { ...calibrateFromCorners(marks, K, 'singles'), refined: true };
-}
-
-test('the doubt grows with the ball’s speed across the line, and not with its speed along it', () => {
-  const cal = aCourt();
-  const B = 11.885 + 0.02;
-  const spot = doubtAt(cal, 0, B);
-  const at = (v, n = [0, 1], fps = 120, more = {}) => doubtFor(cal, 0, B, { v, n, fps, ...more });
-  // straight at the far baseline at 25 m/s: the share of a frame's travel, in proportion to the pixel there
-  const straight = at([0, 25, -6]);
-  assert.equal(straight.spot, spot);
-  assert.ok(Math.abs(straight.speed - SPEED_DOUBT * (25 / 120) * (pixelAt(cal, 0, B) / 0.1)) < 1e-12);
-  assert.ok(Math.abs(straight.doubt - (spot + straight.speed)) < 1e-12);
-  assert.ok(straight.speed > 0.1 && straight.doubt <= MOST_DOUBT, `${straight.speed} more at the far baseline`);
-  // running along the line: nothing more; across it at an angle, its speed across the line counts
-  assert.equal(at([25, 0, -6]).speed, 0);
-  assert.equal(at([25, 0, -6]).doubt, spot);
-  const angled = at([25 * Math.SQRT1_2, 25 * Math.SQRT1_2, -6]);
-  assert.ok(Math.abs(angled.speed - straight.speed * Math.SQRT1_2) < 1e-12);
-  // which way it crosses doesn't matter; faster, more; at twice the frames a second, half as much
-  assert.ok(Math.abs(at([0, -25, -6], [0, -1]).speed - straight.speed) < 1e-12);
-  assert.ok(at([0, 35, -6]).speed > straight.speed);
-  assert.ok(Math.abs(at([0, 25, -6], [0, 1], 240).speed - straight.speed / 2) < 1e-12);
-  // near the phone a pixel covers far less court, and so the same ball adds far less
-  const near = doubtFor(cal, 0, -B, { v: [0, -25, -6], n: [0, -1], fps: 120 });
-  assert.ok(near.speed > 0 && near.speed < straight.speed / 4, `${near.speed} near, ${straight.speed} far`);
-  // the strength: 0 is the spot's alone; never more than MOST_DOUBT
-  assert.equal(at([0, 25, -6], [0, 1], 120, { strength: 0 }).doubt, spot);
-  assert.equal(at([0, 400, -6]).doubt, MOST_DOUBT);
-});
-
-test('where the ball’s speed isn’t known, the doubt is the spot’s, as before', () => {
-  const cal = aCourt();
-  for (const [x, y] of [[0, 11.9], [4.13, -6], [-2, -11.9]]) {
-    const spot = doubtAt(cal, x, y);
-    for (const more of [{}, { v: null, n: [0, 1], fps: 120 }, { v: [0, 20, -5], n: null, fps: 120 }, { v: [0, 20, -5], n: [0, 1] }, { v: [NaN, 20], n: [0, 1], fps: 120 }]) {
-      assert.deepEqual(doubtFor(cal, x, y, more), { doubt: spot, spot, speed: null });
+test('every call of every match has its recordings on the list, in no other voice', () => {
+  const all = recordings();
+  for (const m of golden({ matches: 60, seed: 5 })) {
+    const heard = [m.start[1], ...m.steps.flatMap((s) => [s[3], s[5], s[7]])].filter(Boolean).join(' ').split(/[ +]/).filter(Boolean);
+    for (const id of heard) {
+      const plain = id.replace(/\+$/, '');
+      assert.ok(all.has(id) || plain === '@0' || plain === '@1' || plain === '@', `${id} has no recording`);
+    }
+  }
+  for (const dir of ['src', 'modules/umpire', 'targets/watch']) {
+    for (const f of readdirSync(join(root, dir), { recursive: true })) {
+      if (!/\.(js|swift)$/.test(f)) continue;
+      const code = readFileSync(join(root, dir, f), 'utf8');
+      assert.ok(!/AVSpeech|expo-speech|speechSynthesis/.test(code), `${dir}/${f} speaks in another voice`);
     }
   }
 });
 
-test('every take is heard before any comes back, and never twice running', () => {
-  const takes = new Takes(7);
-  const heard = [];
-  for (let i = 0; i < 60; i++) heard.push(takes.next('out:tight', 6));
-  for (let r = 0; r < 10; r++) assert.deepEqual(heard.slice(r * 6, r * 6 + 6).sort(), [0, 1, 2, 3, 4, 5]);
-  for (let i = 1; i < heard.length; i++) assert.notEqual(heard[i], heard[i - 1]);
-  // the same seed, the same order; one take is always that take
-  const again = new Takes(7);
-  assert.deepEqual(heard.slice(0, 12), Array.from({ length: 12 }, () => again.next('out:tight', 6)));
-  assert.equal(new Takes(3).next('x', 1), 0);
+test('what has no recording is left out, a sentence at a time', () => {
+  const { call } = give(run('0').m, 0, [true, true]);
+  assert.deepEqual(sayable(call, (id) => id === 'score_thirty_love').map((l) => l.words), ['Thirty–love.']);
+  const game = give(run('000').m, 0, [true, true]).call;
+  assert.deepEqual(sayable(game, (id) => id === 'game_to').map((l) => l.words), ['Game, Ana.']);
+  assert.deepEqual(recordingsOf(sayable(game, (id) => id === 'game_to'), ['Ana', 'Ben']), [['game_to', nameId('Ana')]]);
 });
 
-test('a call gets its take and its clip', () => {
-  const takes = new Takes(1);
-  const c = takes.forCall(lineCall(out(0.03)));
-  assert.match(c.clip, /^line_out_tight_[1-6]$/);
-  assert.equal(takes.forCall(null), null);
-  assert.equal(takes.forCall({ said: false, why: 'doubt', by: 0.01 }).said, false);
-  assert.equal(clipName('ready', null, 0), 'chair_ready_1');
+test('a name is known by its words, in both of its recordings', () => {
+  assert.equal(nameId('Ana'), nameId('ana'));
+  assert.notEqual(nameId('Ana'), nameId('Anna'));
+  assert.match(nameId('Zoë', true), /^name_[0-9a-f]{8}_on$/);
+  assert.deepEqual(nameTexts('Ana and Ben').map((t) => t.words), ['Ana and Ben.', 'Ana and Ben,']);
 });
 
-test('the list of clips to record names each once', () => {
-  const list = recordingList();
-  const names = list.map((c) => c.name);
-  assert.equal(new Set(names).size, names.length);
-  const lineCount = ['out', 'fault'].reduce((n, id) => n + LEVELS.reduce((m, l) => m + LINE_CALLS[id].takes[l], 0), 0);
-  assert.equal(list.filter((c) => c.voice === 'line').length, lineCount);
-  assert.equal(list.filter((c) => c.voice === 'chair').length, Object.keys(CHAIR_LINES).length * 2);
-  assert.ok(recordingList({ style: 'where', serves: false }).every((c) => c.voice === 'chair' || /Long|Wide/.test(c.words)));
+test('the recordings are the same in the iPhone app, the Watch app and the browser', () => {
+  const here = mastersHere();
+  const all = recordings();
+  for (const id of here) assert.ok(all.has(id), `${id} is on no call`);
+  for (const dir of COPIES) {
+    assert.deepEqual(readdirSync(dir).map((f) => f.replace('.m4a', '')).sort(), here);
+    for (const id of here) assert.ok(statSync(join(dir, `${id}.m4a`)).size > 2000, id);
+  }
+  assert.equal(readFileSync(join(root, 'modules/umpire/clips.web.js'), 'utf8'), webList(here));
+});
+
+test('a match is kept as who won each point, and read back whole', () => {
+  const { m } = run(games('0101') + '001');
+  const back = readMatch(JSON.parse(JSON.stringify(m)));
+  assert.deepEqual(back, m);
+  assert.deepEqual(stateOf(back), stateOf(m));
+  assert.equal(readMatch({ id: 'x', won: '012' }), null);
+  assert.equal(readMatch(null), null);
+});
+
+test('of two copies of a match the one changed more is kept', () => {
+  const a = run('00').m;
+  const b = give(a, 1, [true, true]).match;
+  assert.equal(newer(a, b), b);
+  assert.equal(newer(b, a), b);
+  assert.equal(newer(null, a), a);
+  const back = takeBack(b, [true, true]).match;
+  assert.equal(newer(b, back), back, 'a point taken back is a change too');
+  assert.equal(changeServer(a).match.setup.server, 1);
+  assert.equal(changeServer(a).match.won, a.won);
+});
+
+test('a finished match in a line', () => {
+  assert.equal(resultOf(run(games('000000000000')).m).words, 'Ana beat Ben 6–0 6–0');
+  assert.equal(resultOf(endMatch(run(games('010')).m).match).words, 'Ana v Ben 2–1, not finished');
+  assert.equal(resultOf(startMatch(setup)), null);
+});
+
+test('iPhone and Apple Watch: each takes in what the other says, and nothing is lost', () => {
+  const mine = { match: run('0').m, setup: setupOf(setup), settings: settingsOf({ at: 5 }), people: ['Ana'], results: [], cleared: '' };
+  const further = give(mine.match, 0, [true, true]).match;
+  assert.equal(takeIn(mine, { match: further }).match.won, '00');
+  assert.equal(takeIn({ ...mine, match: further }, { match: mine.match }).match.won, '00', 'an older copy changes nothing');
+  // put away on the other: its result is kept here
+  const over = run(games('000000000000')).m;
+  const away = takeIn({ ...mine, match: over }, { cleared: over.id });
+  assert.equal(away.match, null);
+  assert.equal(away.results[0].words, 'Ana beat Ben 6–0 6–0');
+  // put away here: the other's copy doesn't bring it back
+  assert.equal(takeIn({ ...mine, match: null, cleared: over.id }, { match: over }).match, null);
+  // settings: the later change
+  assert.equal(takeIn(mine, { settings: { calls: false, at: 9 } }).settings.calls, false);
+  assert.equal(takeIn(mine, { settings: { calls: false, at: 3 } }).settings.calls, true);
+  assert.deepEqual(takeIn(mine, { people: ['Ben', 'Ana'] }).people, ['Ana', 'Ben']);
+  assert.equal(takeIn(mine, null), mine);
+  assert.deepEqual(remember(['Ana', 'Ben'], ['Cal']), ['Cal', 'Ana', 'Ben']);
+  assert.equal(withResult(withResult([], resultOf(over)), resultOf(over)).length, 1);
+});
+
+test('the matches the Watch is held to are the ones these rules play (npm run golden)', () => {
+  assert.equal(readFileSync(join(root, 'test/golden.json'), 'utf8'), text(golden()));
 });
