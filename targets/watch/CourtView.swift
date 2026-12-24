@@ -15,7 +15,9 @@ struct CourtView: View {
             .overlay { Caption() }
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    Button { umpire.undo() } label: { Image(systemName: "arrow.uturn.backward") }
+                    // the app's lime would fill the button, and draw the arrow in lime on it
+                    Button { umpire.undo() } label: { Image(systemName: "arrow.uturn.backward").foregroundStyle(match.canTakeBack ? Color.white : Color.soft.opacity(0.6)) }
+                        .tint(Color(white: 0.25))
                         .disabled(!match.canTakeBack)
                         .accessibilityLabel("Undo the Last Point")
                 }
@@ -49,6 +51,8 @@ private struct Half: View {
                     Spacer(minLength: 0)
                 }
                 .foregroundStyle(ink)
+                // the call takes this line's place, for the moment it is there (Caption)
+                .opacity(side == 0 && umpire.caption != nil ? 0 : 1)
                 HStack(alignment: .firstTextBaseline, spacing: 9) {
                     ForEach(Array(score.sets.enumerated()), id: \.offset) { _, set in
                         Text("\(set.shown[side])")
@@ -61,7 +65,8 @@ private struct Half: View {
                             .foregroundStyle(ink)
                     }
                     Spacer(minLength: 0)
-                    Text(score.shownPoints[side])
+                    // with an advantage the other side shows nothing, in the same room, so its games stay where they were
+                    Text(score.shownPoints[side].isEmpty ? " " : score.shownPoints[side])
                         .font(.system(size: 50, weight: .bold, design: .rounded))
                         .foregroundStyle(lit ? Color.limeInk : Color.lime)
                         .lineLimit(1)
@@ -109,7 +114,7 @@ private struct Half: View {
     }
 }
 
-/// What has just been called, over the net for a moment.
+/// What has just been called, along the net for a moment, where your own name is the rest of the time.
 struct Caption: View {
     @EnvironmentObject private var umpire: Umpire
     @Environment(\.accessibilityReduceMotion) private var still
@@ -120,13 +125,13 @@ struct Caption: View {
                 Text(words)
                     .font(.system(size: 15, weight: .semibold))
                     .foregroundStyle(Color.limeInk)
-                    .multilineTextAlignment(.center)
-                    .lineLimit(2)
-                    .minimumScaleFactor(0.8)
-                    .padding(.horizontal, 13)
-                    .padding(.vertical, 6)
-                    .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color.lime))
-                    .padding(.horizontal, 10)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.55)
+                    .padding(.horizontal, 12)
+                    .frame(maxWidth: .infinity, minHeight: 28)
+                    .background(Capsule().fill(Color.lime))
+                    .padding(.horizontal, 3)
+                    .offset(y: 10)
                     .transition(still ? .opacity : .scale(scale: 0.92).combined(with: .opacity))
             }
         }

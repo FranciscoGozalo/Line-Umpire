@@ -139,6 +139,7 @@ final class Link: NSObject, WCSessionDelegate {
   // MARK: WCSessionDelegate
 
   func session(_ session: WCSession, activationDidCompleteWith activationState: WCSessionActivationState, error: Error?) {
+    NSLog("[Umpire] link: %d, paired %d, Watch app installed %d, in reach %d", activationState.rawValue, session.isPaired ? 1 : 0, session.isWatchAppInstalled ? 1 : 0, session.isReachable ? 1 : 0)
     guard activationState == .activated else { return }
     if !session.receivedApplicationContext.isEmpty { heard(session.receivedApplicationContext) }
     pushLast()
@@ -148,6 +149,7 @@ final class Link: NSObject, WCSessionDelegate {
   func sessionDidDeactivate(_ session: WCSession) { WCSession.default.activate() }
 
   func sessionWatchStateDidChange(_ session: WCSession) {
+    NSLog("[Umpire] the Watch changed: paired %d, app installed %d", session.isPaired ? 1 : 0, session.isWatchAppInstalled ? 1 : 0)
     lock.lock()
     sent = []
     lock.unlock()

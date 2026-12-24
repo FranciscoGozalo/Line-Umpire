@@ -88,7 +88,23 @@ jobs:
       - name: Photograph the iPhone app
         run: |
           APP=$(ls -d build/Build/Products/Release-iphonesimulator/*.app | head -1)
-          DEVICE=$(xcrun simctl list devices available -j | node -e "const d=JSON.parse(require('fs').readFileSync(0)).devices;const all=Object.values(d).flat().filter(x=>/^iPhone/.test(x.name));console.log((all.find(x=>/Pro$/.test(x.name))||all[0]).udid)")
+          # The iPhone and the Watch are made and paired before either starts: paired later, neither sees the other's app.
+          xcrun simctl list -j runtimes > runtimes.json
+          xcrun simctl list -j devicetypes > devicetypes.json
+          cat > pick.js <<'PICK'
+          const fs = require('fs');
+          const [os, re] = process.argv.slice(2);
+          const newest = JSON.parse(fs.readFileSync('runtimes.json')).runtimes.filter((x) => x.name.startsWith(os + ' ') && x.isAvailable !== false)
+            .sort((a, b) => String(a.version).localeCompare(String(b.version), undefined, { numeric: true })).pop();
+          const can = newest.supportedDeviceTypes && newest.supportedDeviceTypes.length ? newest.supportedDeviceTypes : JSON.parse(fs.readFileSync('devicetypes.json')).devicetypes;
+          console.log(newest.identifier, can.filter((x) => new RegExp(re).test(x.name)).pop().identifier);
+          PICK
+          read RUNTIME KIND < <(node pick.js iOS '^iPhone.*Pro$')
+          DEVICE=$(xcrun simctl create "Umpire iPhone" "$KIND" "$RUNTIME")
+          read RUNTIME KIND < <(node pick.js watchOS 'Series.*4[56]mm')
+          WATCH=$(xcrun simctl create "Umpire Watch" "$KIND" "$RUNTIME")
+          xcrun simctl pair "$WATCH" "$DEVICE"
+          xcrun simctl boot "$WATCH" || true
           xcrun simctl boot "$DEVICE" || true
           xcrun simctl bootstatus "$DEVICE" -b
           xcrun simctl status_bar "$DEVICE" override --time 9:41 --batteryState charged --batteryLevel 100 || true
@@ -115,6 +131,7 @@ jobs:
           show "screen=home" iphone-11-home-dark
           xcrun simctl ui "$DEVICE" appearance light
           echo "IPHONE_SIM=$DEVICE" >> "$GITHUB_ENV"
+          echo "WATCH=$WATCH" >> "$GITHUB_ENV"
           echo "IPHONE_APP=$APP" >> "$GITHUB_ENV"
 
       # A simulator that can't be made or paired doesn't fail the run (the builds above are what must pass); what
@@ -123,20 +140,6 @@ jobs:
         continue-on-error: true
         run: |
           set -x
-          xcrun simctl list -j runtimes > runtimes.json
-          xcrun simctl list -j devicetypes > devicetypes.json
-          pick() {
-            node -e "
-              const fs=require('fs');
-              const r=JSON.parse(fs.readFileSync('runtimes.json')).runtimes.filter(x=>/^watchOS/.test(x.name)&&x.isAvailable!==false);
-              r.sort((a,b)=>String(a.version).localeCompare(String(b.version),undefined,{numeric:true}));
-              const rt=r[r.length-1];
-              const all=JSON.parse(fs.readFileSync('devicetypes.json')).devicetypes.filter(x=>/^Apple Watch/.test(x.name));
-              const ok=rt.supportedDeviceTypes&&rt.supportedDeviceTypes.length?rt.supportedDeviceTypes.filter(x=>/^Apple Watch/.test(x.name)):all;
-              const kind=ok.filter(x=>new RegExp(process.argv[1]).test(x.name)).pop()||ok[ok.length-1];
-              console.log(rt.identifier, kind.identifier);
-            " "$1"
-          }
           W=com.franciscogozalo.lineumpire.watchkitapp
           WATCHAPP="$IPHONE_APP/Watch/UmpireWatch.app"
           pages() {
@@ -148,10 +151,6 @@ jobs:
             done
           }
           # the largest ordinary watch, paired with the iPhone, and the smallest there is
-          read RUNTIME KIND < <(pick 'Series.*4[56]mm')
-          WATCH=$(xcrun simctl create "Umpire Watch" "$KIND" "$RUNTIME")
-          PAIR=$(xcrun simctl pair "$WATCH" "$IPHONE_SIM") && xcrun simctl pair_activate "$PAIR" || true
-          xcrun simctl boot "$WATCH" || true
           xcrun simctl bootstatus "$WATCH" -b
           xcrun simctl install "$WATCH" "$WATCHAPP"
           pages "$WATCH" large
@@ -172,7 +171,7 @@ jobs:
             echo "--- iPhone"; xcrun simctl spawn "$IPHONE_SIM" log show --last 6m --style compact --predicate 'process == "Umpire" AND eventMessage CONTAINS "[Umpire]"'; } > sim-shots/log.txt 2>&1 || true
           cat sim-shots/log.txt
           xcrun simctl shutdown "$WATCH" || true
-          read RUNTIME KIND < <(pick '4[012]mm')
+          read RUNTIME KIND < <(node pick.js watchOS '4[012]mm')
           SMALL=$(xcrun simctl create "Umpire Small" "$KIND" "$RUNTIME")
           xcrun simctl boot "$SMALL" || true
           xcrun simctl bootstatus "$SMALL" -b

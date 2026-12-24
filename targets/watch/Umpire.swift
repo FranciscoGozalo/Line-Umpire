@@ -246,13 +246,16 @@ final class Umpire: NSObject, ObservableObject {
         var out: [String: Any] = ["by": "watch", "setup": setup.plain, "settings": settings.plain, "people": people, "sentAt": Match.now()]
         if let match { out["match"] = match.plain }
         if !cleared.isEmpty { out["cleared"] = cleared }
-        try? WCSession.default.updateApplicationContext(out)
+        do { try WCSession.default.updateApplicationContext(out) } catch { NSLog("[Umpire] not left for iPhone: %@", String(describing: error)) }
         guard inReach else { answer?(false); return }
         if let say { out["say"] = say }
         out["id"] = UUID().uuidString
         WCSession.default.sendMessage(out, replyHandler: { reply in
             answer?((reply["said"] as? NSNumber)?.boolValue ?? false)
-        }, errorHandler: { _ in answer?(false) })
+        }, errorHandler: { error in
+            NSLog("[Umpire] iPhone was not reached: %@", String(describing: error))
+            answer?(false)
+        })
     }
 
     private func heard(_ dict: [String: Any]) {
@@ -285,6 +288,7 @@ final class Umpire: NSObject, ObservableObject {
 
 extension Umpire: WCSessionDelegate {
     func session(_ session: WCSession, activationDidCompleteWith activationState: WCSessionActivationState, error: Error?) {
+        NSLog("[Umpire] link: %d, iPhone app installed %d, in reach %d", activationState.rawValue, session.isCompanionAppInstalled ? 1 : 0, session.isReachable ? 1 : 0)
         guard activationState == .activated else { return }
         if !session.receivedApplicationContext.isEmpty { heard(session.receivedApplicationContext) }
     }
