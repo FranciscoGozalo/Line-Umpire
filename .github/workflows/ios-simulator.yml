@@ -124,7 +124,7 @@ jobs:
             DRAWN=0
             for TRY in 1 2 3 4 5 6 7 8 9 10 11 12; do
               xcrun simctl io "$DEVICE" screenshot "sim-shots/$2.png"
-              if [ "$(stat -f %z "sim-shots/$2.png")" -gt 200000 ]; then DRAWN=$((DRAWN + 1)); else DRAWN=0; fi
+              if [ "$(stat -f %z "sim-shots/$2.png")" -gt 100000 ]; then DRAWN=$((DRAWN + 1)); else DRAWN=0; fi
               if [ "$DRAWN" -ge 2 ]; then break; fi
               sleep 4
             done
@@ -154,6 +154,7 @@ jobs:
           sleep 5
           xcrun simctl io "$DEVICE" screenshot sim-shots/iphone-13-made.png
           find "$DATA/Library/Caches/reels" -name '*.mp4' -exec cp {} sim-shots/reel.mp4 \; || true
+          node --input-type=module -e "import { readFileSync } from 'node:fs'; import { secondsIn } from './studio/length.js'; const b = readFileSync('sim-shots/reel.mp4'); console.log('the reel: ' + secondsIn(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)) + ' seconds');" || true
           ls -l sim-shots
           echo "IPHONE_SIM=$DEVICE" >> "$GITHUB_ENV"
           echo "WATCH=$WATCH" >> "$GITHUB_ENV"

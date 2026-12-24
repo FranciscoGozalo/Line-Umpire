@@ -9,6 +9,7 @@ import { playedOut, sampleFor } from '../src/core/sample.js';
 import { momentsOf, rowsOf, statsOf, storyOf } from '../src/core/stats.js';
 import { words } from '../src/core/calls.js';
 import { page, written } from '../studio/build.mjs';
+import { secondsIn } from '../studio/length.js';
 
 const root = new URL('..', import.meta.url).pathname;
 const setup = { kind: 'singles', players: [['Ana', ''], ['Ben', '']], server: 0, format: { sets: 3, final: 'set', deciding: false } };
@@ -95,4 +96,15 @@ test('the samples the app is photographed with are matches', () => {
 
 test('the reel’s page is the one studio/ makes (npm run studio)', async () => {
   assert.equal(readFileSync(join(root, 'src/studio/page.js'), 'utf8'), written(await page()));
+});
+
+// two films iOS's own recorder made on the simulator (24 December 2026), their pictures and sound taken out: the same
+// 25-second reel, once whole and once cut off when the Mac was held up
+test('a reel that lost its end is known by its length', () => {
+  const file = (name) => { const b = readFileSync(join(root, 'test', name)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.length); };
+  assert.ok(Math.abs(secondsIn(file('reel-whole.mp4')) - 24.88) < 0.1, String(secondsIn(file('reel-whole.mp4'))));
+  assert.ok(Math.abs(secondsIn(file('reel-cut.mp4')) - 8.3) < 0.1, String(secondsIn(file('reel-cut.mp4'))));
+  assert.equal(secondsIn(new Uint8Array([0x1a, 0x45, 0xdf, 0xa3, 1, 2, 3, 4, 5, 6, 7, 8]).buffer), null, 'a WebM can’t be told');
+  assert.equal(secondsIn(file('reel-whole.mp4').slice(0, 5000)), null, 'nor can a file broken off, and nothing is refused for it');
+  assert.equal(secondsIn(new ArrayBuffer(0)), null);
 });

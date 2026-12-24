@@ -1,10 +1,13 @@
 /* Filming a reel on iPhone: the canvas is drawn as it plays and WebKit's own recorder films it, in the time the reel
    takes, with its sound mixed in: the music, lowered while the umpire speaks, and the umpire. */
+import { secondsIn } from './length.js';
+
 const TYPES = ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4;codecs=avc1,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm'];
 const MUSIC = 0.63;
 const UNDER = 0.22; // the music while the umpire speaks
 const CALL_AT = 0.45; // seconds in, as the names arrive
 const PAUSE = 0.28; // between two sentences
+const SHORT = 1; // a film this many seconds shorter than it should be was cut off
 
 export const canFilm = () => typeof window.MediaRecorder !== 'undefined' && !!HTMLCanvasElement.prototype.captureStream;
 
@@ -120,5 +123,8 @@ export async function film({ canvas, ms, draw, music, call, onProgress, cancelle
   const mime = (rec.mimeType || type || 'video/mp4').split(';')[0];
   const blob = new Blob(chunks, { type: mime });
   if (!blob.size) throw new Error('empty');
+  // held up, iPhone can lose the end of a film and still call it done: that one is never handed over
+  const seconds = secondsIn(await blob.arrayBuffer());
+  if (seconds != null && seconds < ms / 1000 - SHORT) throw new Error('short');
   return { blob, ext: mime.includes('mp4') ? 'mp4' : 'webm', silent: !mixed && !!(music || (call && call.length)) };
 }
