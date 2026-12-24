@@ -60,7 +60,8 @@ if (import.meta.url === `file://${process.argv[1]}`) {
       page.on('console', (m) => { if (['warning', 'error'].includes(m.type())) wrong.push(`${name}: ${m.text().slice(0, 200)}`); });
       page.on('pageerror', (e) => wrong.push(`${name}: ${e.message}`));
       await page.goto(`http://localhost:${server.address().port}/?${query}&inset=${inset.join(',')}`);
-      await page.waitForTimeout(250);
+      // a reel's opening has arrived by then
+      await page.waitForTimeout(state === 'reel' ? 3500 : 250);
       const cut = await page.evaluate(() => {
         const found = [];
         for (const el of document.querySelectorAll('div, span')) {
