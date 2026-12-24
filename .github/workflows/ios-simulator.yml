@@ -118,7 +118,7 @@ jobs:
           show() {
             xcrun simctl terminate "$DEVICE" "$BUNDLE" 2>/dev/null || true
             xcrun simctl launch "$DEVICE" "$BUNDLE" -umpireShow "$1"
-            sleep "${3:-5}"
+            sleep "${3:-9}"
             xcrun simctl io "$DEVICE" screenshot "sim-shots/$2.png"
           }
           show "screen=home&past=0" iphone-01-home 14

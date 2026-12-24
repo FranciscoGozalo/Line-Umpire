@@ -56,9 +56,11 @@ real umpire would"), as real umpires do it: the score itself is only ever worded
 
 - **Nothing is ever said in another voice.** A sentence without all its recordings is left unsaid; a side whose name
   isn't recorded is called without it ("Advantage, server.").
-- **Still to record:** `node tools/voice-files.mjs --missing` lists them: on 24 December 2026, 398 of 415
-  recordings, 6,287 characters, waiting on Francisco's yes to the ElevenLabs credits. Until then only the score within a
-  game, and "Play.", are heard.
+- **Every one is recorded:** 415 recordings of 226 lines, on 24 December 2026 (Francisco's yes that day), in The Tennis
+  Broker's male voice alone. `node tools/voice-files.mjs --missing` lists any that a change of words leaves to record. Two
+  things learnt making them: asked for the same way, takes come out alike, so each has a delivery of its own (calm, firm,
+  measured, brisk…); and a dash between rising numbers is read as a range ("fifteen to forty"), so those were asked for
+  with a comma. Each was listened back to by a speech recogniser before it was kept.
 - **Names** are recorded from iPhone with an ElevenLabs key of one's own (Names, kept in the Keychain). For the
   App Store that has to become a service of ours, with its line in the Privacy Policy.
 
