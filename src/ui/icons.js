@@ -44,6 +44,12 @@ export function Disclosure({ color: given, size = 16 }) {
   return <SF name="chevron.right" size={size} color={color} fill={0.6} weight="semibold" drawn={drawn} />;
 }
 
+export function CloseIcon({ size = 22, color: given }) {
+  const color = useInk(given);
+  const drawn = <Icon size={size}><Path d="M6 6l12 12M18 6L6 18" {...line(color, 2.4)} /></Icon>;
+  return <SF name="xmark" size={size} color={color} fill={0.68} weight="semibold" drawn={drawn} />;
+}
+
 export function SpeakerIcon({ size = 22, color: given, muted }) {
   const color = useInk(given);
   const drawn = (

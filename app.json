@@ -21,11 +21,6 @@
       "bundleIdentifier": "com.franciscogozalo.lineumpire",
       "config": {
         "usesNonExemptEncryption": false
-      },
-      "infoPlist": {
-        "UIBackgroundModes": [
-          "audio"
-        ]
       }
     },
     "plugins": [

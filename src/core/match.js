@@ -2,17 +2,22 @@
    and it is worked out again from them (score.js): taking a point back is dropping the last one, and a match reads
    back exactly wherever it is sent.
 
-     { v: 2, id, rev, at, setup, won, ended }
+     { v: 2, id, rev, at, setup, won, when, toss, body, ended }
        id      when it began (an ISO time): what tells one match from another
        rev     how many times it has been changed: of two copies of one match, the higher is the newer
        at      when it was last changed (ms)
        won     who won each point, in order: '0110…'
+       when    when each was given, in seconds from the start: [31, 58, …]
+       toss    null, or { won: the side that won the toss, serve: whether it chose to serve }
+       body    null, or what the Watch measured of its wearer: { kcal, heart, peak, metres }
        ended   null, or when it was ended before it was won (ms)
        setup   { kind: 'singles' | 'doubles', players: [[a, b], [c, d]], server: 0 | 1, format }
 
-   The Watch's twin is targets/watch/Match.swift. */
+   Matches are played on the Watch alone; iPhone shows them and makes their reels (stats.js). The Watch's twin is
+   targets/watch/Match.swift, and what is played here is what it is held to (test/golden.json). */
 import { FORMAT, board, newScore, point } from './score.js';
 import { announce, correction, opening, say, whoFor } from './calls.js';
+import { fnv } from './names.js';
 
 const NAME_MOST = 20;
 export const SETUP = { kind: 'singles', players: [['', ''], ['', '']], server: 0, format: { ...FORMAT } };
@@ -57,16 +62,25 @@ export function formatWords(format) {
   return out.join(' · ');
 }
 
-export function startMatch(setup, now = Date.now()) {
-  return { v: 2, id: new Date(now).toISOString(), rev: 1, at: now, setup: setupOf(setup), won: '', ended: null };
+const count = (v) => (Number.isFinite(Number(v)) && Number(v) > 0 ? Math.round(Number(v)) : 0);
+const tossOf = (t) => (t && typeof t === 'object' && (t.won === 0 || t.won === 1) ? { won: t.won, serve: t.serve !== false } : null);
+export function bodyOf(b) {
+  if (!b || typeof b !== 'object') return null;
+  const out = { kcal: count(b.kcal), heart: count(b.heart), peak: count(b.peak), metres: count(b.metres) };
+  return out.kcal || out.heart || out.metres ? out : null;
+}
+
+export function startMatch(setup, now = Date.now(), toss = null) {
+  return { v: 2, id: new Date(now).toISOString(), rev: 1, at: now, setup: setupOf(setup), won: '', when: [], toss: tossOf(toss), body: null, ended: null };
 }
 
 // A match as it was kept or sent, or null if it isn't one.
 export function readMatch(m) {
   if (!m || typeof m !== 'object' || typeof m.id !== 'string' || !m.id || typeof m.won !== 'string' || !/^[01]*$/.test(m.won) || !m.setup) return null;
+  const when = Array.isArray(m.when) && m.when.length === m.won.length ? m.when.map((t) => Math.max(0, Math.round(Number(t) || 0))) : [];
   return {
     v: 2, id: m.id, rev: Number(m.rev) > 0 ? Math.floor(m.rev) : 1, at: Number(m.at) || 0,
-    setup: setupOf(m.setup), won: m.won, ended: Number(m.ended) > 0 ? Number(m.ended) : null,
+    setup: setupOf(m.setup), won: m.won, when, toss: tossOf(m.toss), body: bodyOf(m.body), ended: Number(m.ended) > 0 ? Number(m.ended) : null,
   };
 }
 
@@ -86,27 +100,35 @@ export const isOver = (match) => !!match && (stateOf(match).over || !!match.ende
 
 const changed = (match, patch, now) => ({ ...match, ...patch, rev: match.rev + 1, at: now });
 
+// Which wording a call has: a match starts on either, and it turns with every game.
+const start = (match) => fnv(match.id) % 2;
+export function wayOf(match, state = stateOf(match)) {
+  return start(match) + state.games[0] + state.games[1] + state.sets.reduce((n, x) => n + (x.match ? 1 : x.games[0] + x.games[1]), 0);
+}
+
 /* Each of these returns { match, call }: the match as it now is, and what the umpire says of it ([] for nothing).
    said: whether each side's name is recorded, so can be said. */
-export const begin = (match, said) => ({ match, call: opening(stateOf(match), whoFor(sideNames(match.setup), said)) });
+export const begin = (match, said) => ({ match, call: opening(stateOf(match), whoFor(sideNames(match.setup), said), start(match)) });
 
 export function give(match, side, said, options = {}, now = Date.now()) {
   const before = stateOf(match);
   if (isOver(match) || (side !== 0 && side !== 1)) return { match, call: [] };
   const { state, events } = point(before, side);
-  const next = changed(match, { won: match.won + side }, now);
+  const when = match.when.length === match.won.length ? match.when.concat(Math.max(0, Math.round((now - Date.parse(match.id)) / 1000))) : [];
+  const next = changed(match, { won: match.won + side, when }, now);
   memo.set(next, state);
-  return { match: next, call: announce(state, events, whoFor(sideNames(match.setup), said), options) };
+  return { match: next, call: announce(state, events, whoFor(sideNames(match.setup), said), { ...options, way: wayOf(next, state) }) };
 }
 
 export const canTakeBack = (match) => !!match && !match.ended && match.won.length > 0;
 export function takeBack(match, said, now = Date.now()) {
   if (!canTakeBack(match)) return { match, call: [] };
-  const next = changed(match, { won: match.won.slice(0, -1) }, now);
-  return { match: next, call: correction(stateOf(next), whoFor(sideNames(match.setup), said)) };
+  const next = changed(match, { won: match.won.slice(0, -1), when: match.when.slice(0, -1) }, now);
+  // it turns with every correction: they come one after another
+  return { match: next, call: correction(stateOf(next), whoFor(sideNames(match.setup), said), start(match) + next.rev) };
 }
 
-export const sayAgain = (match, said) => ({ match, call: say(stateOf(match), whoFor(sideNames(match.setup), said)) });
+export const sayAgain = (match, said) => ({ match, call: say(stateOf(match), whoFor(sideNames(match.setup), said), wayOf(match)) });
 
 // The other side serves: for a match set up the wrong way round. The points stay as they are.
 export function changeServer(match, now = Date.now()) {

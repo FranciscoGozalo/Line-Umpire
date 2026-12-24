@@ -1,107 +1,55 @@
-/* The first page: the next match, set up as the last one was so that starting it is one tap, or the match being played.
-   Whatever is set here is on Apple Watch too. */
-import React, { useEffect, useState } from 'react';
+/* The first page: the match on Apple Watch while there is one, and the way to its scoreboard; else the last one played,
+   its reel a tap away. The score is kept on the Watch alone, so nothing here starts a match or gives a point. */
+import React from 'react';
 import { StyleSheet } from 'react-native';
-import { boardOf, cleanName, formatWords, isOver, ownSide, sideLabels } from '../core/match';
 import { watch } from '../../modules/umpire';
-import { changeSetup, end, start, useUmpire } from '../umpire';
-import { useAsk } from '../ui/ask';
+import { boardOf, formatWords, isOver } from '../core/match';
+import { useUmpire } from '../umpire';
 import { F, FeatureCard } from '../ui/feature';
 import { ArrowIcon, CallIcon, MatchIcon } from '../ui/icons';
-import { Divider, Field, FieldRow, Group, Row, Segmented, SwitchRow, Tx } from '../ui/kit';
+import { Group, Row, Tx } from '../ui/kit';
 import { ListedActions, Page } from '../ui/layout';
 import { ScoreRows } from '../ui/score';
-import { useType } from '../ui/theme';
-
-// A first name, as it is typed: kept without its loose spaces, shown as typed.
-function NameField({ value, onChange, placeholder, label, last }) {
-  const [text, setText] = useState(value);
-  useEffect(() => { if (cleanName(text) !== value) setText(value); }, [value]);
-  return (
-    <Field
-      value={text}
-      placeholder={placeholder}
-      accessibilityLabel={label}
-      autoCapitalize="words"
-      autoComplete="off"
-      textContentType="none"
-      returnKeyType={last ? 'done' : 'next'}
-      maxLength={20}
-      onChangeText={(t) => { setText(t); onChange(cleanName(t)); }}
-      onBlur={() => setText(cleanName(text))}
-    />
-  );
-}
+import { whenWords } from '../when';
 
 function watchWords() {
   const w = watch();
-  if (!w.paired) return null;
-  return w.installed ? 'Umpire is on your Apple Watch. Start on either: both keep the same match.' : 'Umpire can keep the score from your Apple Watch. Install it in the Watch app on iPhone.';
+  if (!w.paired) return 'Umpire keeps the score on Apple Watch. Pair one with this iPhone to use it.';
+  if (!w.installed) return 'Umpire keeps the score on Apple Watch. Install it there from the Watch app on this iPhone.';
+  return 'Open Umpire on Apple Watch, toss the coin and start. The score shows here as you play.';
 }
 
 export default function Home({ go }) {
-  const T = useType();
-  const { match, setup } = useUmpire();
-  const [ask, sheet] = useAsk();
+  const { match, matches } = useUmpire();
+  const live = match && !isOver(match) ? match : null;
+  const last = !live && matches[0];
   const others = [
     { title: 'Matches', icon: MatchIcon, onPress: () => go('matches'), listed: true },
-    { title: 'Calls', icon: CallIcon, onPress: () => go('calls'), listed: true },
+    { title: 'Names', icon: CallIcon, onPress: () => go('names'), listed: true },
   ];
-
-  if (match && !isOver(match)) {
-    const b = boardOf(match);
-    const askEnd = () => ask({ title: 'End This Match?', message: 'The score as it stands is kept in Matches.', confirm: 'End Match', onConfirm: () => { end(); go('board'); } });
-    return (
-      <>
-        <Page title="Umpire" actions={{ main: { title: 'Carry On', icon: ArrowIcon, onPress: () => go('board') }, others }}>
-          <FeatureCard style={s.card} onPress={() => go('board')} accessibilityRole="button" accessibilityLabel="Carry On">
-            <Tx style={F.caps}>{b.tiebreak === 'match' ? 'Match tie-break' : b.tiebreak ? 'Tie-break' : 'In play'}</Tx>
-            <ScoreRows match={match} />
-            <Tx style={F.foot}>{formatWords(match.setup.format)}</Tx>
-          </FeatureCard>
-          <Group>
-            <Row title="End Match" danger onPress={askEnd} />
-          </Group>
-          <Group><ListedActions first /></Group>
-        </Page>
-        {sheet}
-      </>
-    );
-  }
-
-  const doubles = setup.kind === 'doubles';
-  const labels = sideLabels(setup);
-  const name = (side, i) => ({
-    value: setup.players[side][i],
-    onChange: (text) => changeSetup({ players: setup.players.map((p, x) => p.map((n, y) => (x === side && y === i ? text : n))) }),
-  });
-  const format = (patch) => changeSetup({ format: { ...setup.format, ...patch } });
-  const side = (title, at) => (
-    <FieldRow title={title}>
-      <NameField key={`${at}0`} {...name(at, 0)} placeholder="First name" label={`${title}, first name`} />
-      {doubles ? <Tx style={T.sub}>&amp;</Tx> : null}
-      {doubles ? <NameField key={`${at}1`} {...name(at, 1)} placeholder="First name" label={`${title}, second player’s first name`} last /> : null}
-    </FieldRow>
-  );
+  const main = live ? { title: 'Scoreboard', icon: ArrowIcon, onPress: () => go('board') } : last ? { title: 'Make the Reel', icon: ArrowIcon, onPress: () => go('reel', last.id) } : null;
+  const b = live && boardOf(live);
   return (
-    <Page title="Umpire" lede="Give each point with a tap. The Tennis Broker voice calls the score." actions={{ main: { title: 'Start Match', icon: ArrowIcon, onPress: () => { start(); go('board'); } }, others }}>
-      <Group title="Players" footer="Names are optional. Without them the umpire calls the score alone.">
-        <Row title="Match" right={<Segmented snug label="Match" value={setup.kind} onChange={(kind) => changeSetup({ kind })} options={[['singles', 'Singles'], ['doubles', 'Doubles']]} />} />
-        <Divider />
-        {side(ownSide(setup), 0)}
-        <Divider />
-        {side('Them', 1)}
-        <Divider />
-        <Row title="Serves First" right={<Segmented snug label="Serves First" value={setup.server} onChange={(server) => changeSetup({ server })} options={[[0, labels[0]], [1, labels[1]]]} />} />
-      </Group>
-      <Group title="Format">
-        <Row title="Sets" right={<Segmented snug label="Sets" value={setup.format.sets} onChange={(sets) => format({ sets })} options={[[3, 'Best of 3'], [1, 'One Set']]} />} />
-        {setup.format.sets === 3 ? <Divider /> : null}
-        {setup.format.sets === 3 ? <SwitchRow title="Match Tie-Break" detail="First to ten, in place of a third set." value={setup.format.final === 'tiebreak'} onChange={(on) => format({ final: on ? 'tiebreak' : 'set' })} /> : null}
-        <Divider />
-        <SwitchRow title="Deciding Point" detail="At deuce, the next point wins the game." value={setup.format.deciding} onChange={(deciding) => format({ deciding })} />
-      </Group>
-      <Group footer={watchWords()}><ListedActions first /></Group>
+    <Page title="Umpire" lede={live ? null : 'Tap the score on Apple Watch. The Tennis Broker voice calls it.'} actions={{ main, others }}>
+      {live ? (
+        <FeatureCard style={s.card} onPress={() => go('board')} accessibilityRole="button" accessibilityLabel="Scoreboard">
+          <Tx style={F.caps}>{b.tiebreak === 'match' ? 'Match tie-break' : b.tiebreak ? 'Tie-break' : 'On Apple Watch now'}</Tx>
+          <ScoreRows match={live} />
+          <Tx style={F.foot}>{formatWords(live.setup.format)}</Tx>
+        </FeatureCard>
+      ) : last ? (
+        <FeatureCard style={s.card} onPress={() => go('match', last.id)} accessibilityRole="button" accessibilityLabel="The last match">
+          <Tx style={F.caps}>Last match</Tx>
+          <ScoreRows match={last} />
+          <Tx style={F.foot}>{whenWords(last.id)}</Tx>
+        </FeatureCard>
+      ) : null}
+      {live ? null : (
+        <Group title="A New Match">
+          <Row title={watchWords()} />
+        </Group>
+      )}
+      <Group><ListedActions first /></Group>
     </Page>
   );
 }

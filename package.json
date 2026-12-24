@@ -2,14 +2,17 @@
   "name": "line-umpire",
   "private": true,
   "version": "1.0.0",
-  "description": "Umpire: keeps the score of a tennis match, on Apple Watch or iPhone, and calls it out loud in The Tennis Broker voice.",
+  "description": "Umpire: keeps the score of a tennis match on Apple Watch and calls it out loud in The Tennis Broker voice; iPhone is its scoreboard and makes the match's reel.",
   "main": "index.js",
   "scripts": {
     "start": "expo start",
     "export:ios": "expo export --platform ios",
     "test": "node --test --test-timeout=120000 test/*.test.mjs",
     "voice": "node tools/voice-files.mjs",
-    "golden": "node tools/golden.mjs"
+    "golden": "node tools/golden.mjs",
+    "studio": "node studio/build.mjs",
+    "music": "node tools/music.mjs",
+    "eas-build-pre-install": "node tools/music.mjs"
   },
   "dependencies": {
     "@bacons/apple-targets": "5.0.0",
@@ -29,6 +32,10 @@
     "react-native": "0.88.1",
     "react-native-safe-area-context": "~5.11.1",
     "react-native-svg": "15.16.0",
-    "react-native-web": "^0.21.4"
+    "react-native-web": "^0.21.4",
+    "react-native-webview": "14.0.1"
+  },
+  "devDependencies": {
+    "esbuild": "^0.21.5"
   }
 }

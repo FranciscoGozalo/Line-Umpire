@@ -2,6 +2,9 @@
    No Apple Watch, and no name's recording. */
 import { CLIPS } from './clips.web';
 
+// a reel is looked at without its music in a browser
+const MUSIC = {};
+
 const PAUSE = 280;
 let audio = null;
 let turn = 0;
@@ -28,8 +31,17 @@ export async function say(call) {
   }
   return true;
 }
-export const keepSpeakerAwake = () => {};
-export const route = () => ({ name: '', type: '' });
+export const board = () => {};
+export async function bytes(id) {
+  const src = id.startsWith('music_') ? MUSIC[id] : CLIPS[id];
+  if (!src) return null;
+  try {
+    const data = new Uint8Array(await (await fetch(typeof src === 'string' ? src : src.uri || src)).arrayBuffer());
+    let out = '';
+    for (let i = 0; i < data.length; i += 0x8000) out += String.fromCharCode(...data.subarray(i, i + 0x8000));
+    return window.btoa(out);
+  } catch (e) { return null; }
+}
 export const keepName = async () => false;
 export const sendNames = () => {};
 export const tell = () => {};

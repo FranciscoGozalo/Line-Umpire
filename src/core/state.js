@@ -1,25 +1,16 @@
-/* What iPhone and Apple Watch both hold, and how two copies become one: the match being played, how the next is set up,
-   the settings of the calls, and the names used lately. Each tells the other all of it whenever it changes
-   (modules/umpire, targets/watch/Umpire.swift); nothing has to arrive in order, or at all.
+/* What iPhone holds, and how it takes in what the Watch tells it. The Watch alone keeps the score (Francisco, 24
+   December 2026: "The score tracking during the match needs to exist only on the watch, not the phone"): iPhone shows
+   the match as a scoreboard, keeps the finished ones and makes their reels. So a match goes one way, from the Watch:
 
-     { match, setup, settings, people, cleared }
+     { match, cleared, people, finished }
 
-   cleared is the id of the match last put away, so that the other's copy of it doesn't bring it back. */
-import { newer, readMatch, resultOf, setupOf } from './match.js';
+   match is the one being played or just won, cleared the id of the one last put away, finished a match over, sent by
+   itself so that it arrives even if iPhone was at home. iPhone tells the Watch the names it knows and whether its
+   scoreboard is on, which is when the calls come from it (modules/umpire). */
+import { isOver, newer, readMatch } from './match.js';
 
-export const RESULTS_KEPT = 60;
-export const PEOPLE_KEPT = 12;
-
-/* calls: the score is called out loud. from: for a point given on Apple Watch, who calls it, iPhone when it is near
-   ('iphone') or always the Watch ('watch'). ends: "Change ends." is said. workout: a match on Apple Watch is a tennis
-   workout. at: when they were last changed; of two copies the later is kept. */
-export function settingsOf(s) {
-  const o = s && typeof s === 'object' ? s : {};
-  return {
-    calls: o.calls !== false, from: o.from === 'watch' ? 'watch' : 'iphone', ends: o.ends !== false, workout: o.workout !== false,
-    at: Number.isFinite(Number(o.at)) ? Number(o.at) : 0,
-  };
-}
+export const MATCHES_KEPT = 60;
+export const PEOPLE_KEPT = 24;
 
 const names = (list) => (Array.isArray(list) ? list.filter((n) => typeof n === 'string' && n) : []);
 
@@ -29,33 +20,36 @@ export function remember(people, used) {
   return [...now, ...names(people).filter((n) => !now.includes(n))].slice(0, PEOPLE_KEPT);
 }
 
-// Past matches, the latest first, one for each.
-export function withResult(results, result) {
-  const list = Array.isArray(results) ? results : [];
-  if (!result) return list;
-  return [result, ...list.filter((r) => r.id !== result.id)].sort((a, b) => (a.id < b.id ? 1 : -1)).slice(0, RESULTS_KEPT);
+// Finished matches, the latest first, one copy of each; a match without a point isn't kept.
+export function withMatch(matches, match) {
+  const list = Array.isArray(matches) ? matches : [];
+  if (!match || !match.won || !isOver(match)) return list;
+  const before = list.find((m) => m.id === match.id);
+  if (before && newer(before, match) === before) return list;
+  return [match, ...list.filter((m) => m.id !== match.id)].sort((a, b) => (a.id < b.id ? 1 : -1)).slice(0, MATCHES_KEPT);
 }
 
-/* mine with what the other says taken in. A match put away on either stays away; a match of the other's that replaces
-   mine, or is put away, has its result kept (results is this side's own list). */
+export const readMatches = (list) => (Array.isArray(list) ? list.map(readMatch).filter(Boolean) : []);
+
+/* mine with what the Watch says taken in. An older copy of the match changes nothing; one no longer over, its last point
+   taken back, leaves the finished ones until it is over again. gone: the ids of those deleted here, and
+   dropped the names taken off here, which don't return. */
 export function takeIn(mine, theirs) {
   if (!theirs || typeof theirs !== 'object') return mine;
   const out = { ...mine };
-  const other = readMatch(theirs.match);
-  const keep = (m) => { out.results = withResult(out.results, resultOf(m)); };
-  if (out.match && typeof theirs.cleared === 'string' && out.match.id === theirs.cleared) {
-    keep(out.match);
-    out.match = null;
+  const gone = names(out.gone);
+  const keep = (m) => { if (m && !gone.includes(m.id)) out.matches = withMatch(out.matches, m); };
+  const told = readMatch(theirs.match);
+  if (typeof theirs.cleared === 'string' && theirs.cleared) out.cleared = theirs.cleared;
+  if (told && told.id !== out.cleared) out.match = newer(out.match, told);
+  if (out.match && out.match.id === out.cleared) out.match = null;
+  if (told) {
+    if (isOver(told)) keep(told);
+    else out.matches = (out.matches || []).filter((m) => m.id !== told.id || newer(m, told) === m);
   }
-  if (other && other.id !== out.cleared) {
-    const kept = newer(out.match, other);
-    if (kept !== out.match) {
-      if (out.match && out.match.id !== other.id) keep(out.match);
-      out.match = other;
-    }
-  }
-  if (theirs.settings && settingsOf(theirs.settings).at > settingsOf(out.settings).at) out.settings = settingsOf(theirs.settings);
-  if (!out.match && theirs.setup) out.setup = setupOf(theirs.setup);
-  out.people = remember(remember([], theirs.people), out.people).slice(0, PEOPLE_KEPT);
+  // sent as it was won, and perhaps passed on the way by news that its last point was taken back
+  const over = readMatch(theirs.finished);
+  if (over && !(out.match && out.match.id === over.id && !isOver(out.match) && newer(out.match, over) === out.match)) keep(over);
+  if (theirs.people) out.people = remember(out.people, names(theirs.people).filter((n) => !names(out.dropped).includes(n)));
   return out;
 }

@@ -1,6 +1,6 @@
 /* Made-up matches with invented names, for photographing the app in a browser (preview.web.js) and on a simulator
    (preview.js). Asked for as an address's query: screen=board&match=deuce. */
-import { give, setupOf, startMatch } from './match.js';
+import { boardOf, give, isOver, setupOf, startMatch } from './match.js';
 
 const AT = Date.UTC(2026, 11, 23, 14, 5);
 
@@ -19,13 +19,30 @@ function played(kind) {
   return m;
 }
 
-const RESULTS = [
-  ['2026-12-20T10:32:00.000Z', 'Morag beat Sam 6–4 3–6 10–7', 94], ['2026-12-16T18:05:00.000Z', 'Priya & Callum beat Morag & Ewan 6–3 7–5', 81],
-  ['2026-12-13T11:10:00.000Z', 'Morag beat Fiona 6–2 6–4', 62], ['2026-12-09T18:00:00.000Z', 'Won 6–4', 38],
-].map(([id, words, minutes]) => ({ id, words, minutes, winner: 0, names: ['Us', 'Them'], sets: [] }));
+/* A match over, as the Watch would have kept it, played out from a seed: whoever serves wins about three points in five,
+   side 0 a little more often (edge), a point every half minute or so and longer at the change of ends. */
+export function playedOut({ at, players, seed, edge = 0, final = 'set', body = null }) {
+  let r = seed;
+  const chance = () => { r = (Math.imul(r, 1103515245) + 12345) >>> 0; return ((r >>> 8) % 100000) / 100000; };
+  let m = startMatch(setupOf({ kind: players[0][1] ? 'doubles' : 'singles', players, server: 0, format: { sets: 3, final } }), Date.parse(at));
+  while (!isOver(m)) {
+    const server = boardOf(m).server;
+    const hold = 0.6 + (server ? -edge : edge);
+    const side = chance() < hold ? server : 1 - server;
+    m = give(m, side, [true, true], {}, m.at + Math.round(18000 + chance() * 16000 + (m.won.length % 13 === 12 ? 70000 : 0))).match;
+  }
+  return { ...m, body };
+}
+const PAST = [
+  { at: '2026-12-20T10:32:00.000Z', players: [['Morag', ''], ['Sam', '']], seed: 43, edge: 0.02, final: 'tiebreak', body: { kcal: 486, heart: 139, peak: 172, metres: 3420 } },
+  { at: '2026-12-16T18:05:00.000Z', players: [['Morag', 'Ewan'], ['Priya', 'Callum']], seed: 6, edge: 0.02 },
+  { at: '2026-12-13T11:10:00.000Z', players: [['Morag', ''], ['Fiona', '']], seed: 40, edge: 0.02 },
+  { at: '2026-12-09T18:00:00.000Z', players: [['', ''], ['', '']], seed: 9, edge: 0.02 },
+];
+export const pastMatches = () => PAST.map(playedOut);
 
-// screen: home, board, matches, calls or names; match: play, called, deuce, doubles, long, unnamed, tiebreak, over or
-// none; new=1: nothing set up yet; results=0: no past matches. null when nothing is asked.
+// screen: home, board, matches, match, reel or names; match: play, called, deuce, doubles, long, unnamed, tiebreak, over
+// or none; make=1: the reel is made at once; past=0: no past matches; about: which past match (0 the latest). null when nothing is asked.
 export function sampleFor(query) {
   const q = {};
   for (const part of String(query || '').replace(/^\?/, '').split('&')) {
@@ -33,14 +50,16 @@ export function sampleFor(query) {
     if (k) q[k] = decodeURIComponent(v || '');
   }
   if (!q.screen) return null;
+  const past = q.past === '0' ? [] : pastMatches();
   return {
     screen: q.screen,
+    make: q.make === '1',
     inset: q.inset,
     state: {
       match: q.match && q.match !== 'none' ? played(q.match) : null,
-      setup: q.new ? {} : { kind: 'singles', players: [['Morag', ''], ['Sam', '']], server: 0, format: { sets: 3, final: 'tiebreak' } },
-      results: q.results === '0' ? [] : RESULTS,
-      people: ['Morag', 'Sam'],
+      matches: past,
+      about: past.length ? past[Number(q.about) || 0].id : null,
+      people: q.past === '0' ? [] : ['Morag', 'Sam', 'Ewan', 'Priya', 'Fiona'],
       caption: q.match === 'called' ? 'Thirty–all' : q.match === 'deuce' ? 'Advantage Morag' : '',
     },
   };

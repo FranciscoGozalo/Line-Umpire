@@ -2,10 +2,9 @@
 // of the Watch's (targets/watch/Voice.swift). The score's words are built in (voice/); a name's recordings are kept in
 // Documents/names once made.
 //
-// It has to be able to speak with iPhone locked, or in a bag with another app in front, because the Watch asks it to: an
-// app may start a sound from there only with a session that mixes with others, so this one always does. While a call is
-// said, other sound is lowered; between calls the session starts again beside it, with a tone too low and too quiet to
-// hear that keeps a Bluetooth speaker from going to sleep and swallowing the start of the next call.
+// iPhone speaks only while its scoreboard is on (Link.swift). Other sound is lowered while a call is said; between calls
+// the session starts again beside it, with a tone too low and too quiet to hear that keeps a Bluetooth speaker from going
+// to sleep and swallowing the start of the next call.
 
 import AVFoundation
 
@@ -29,6 +28,9 @@ final class Voice {
     return nil
   }()
 
+  // a name's recordings: at a sentence's end or in its middle, and up to three takes of each (src/core/names.js)
+  private static let nameForm = "^name_[0-9a-f]{8}(_on)?(_t[23])?$"
+
   private let names: URL = {
     let folder = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("names", isDirectory: true)
     try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -36,7 +38,7 @@ final class Voice {
   }()
 
   func name(_ id: String) -> URL? {
-    guard id.range(of: "^name_[0-9a-f]{8}(_on)?$", options: .regularExpression) != nil else { return nil }
+    guard id.range(of: Voice.nameForm, options: .regularExpression) != nil else { return nil }
     let file = names.appendingPathComponent(id + ".m4a")
     return FileManager.default.fileExists(atPath: file.path) ? file : nil
   }
@@ -47,9 +49,9 @@ final class Voice {
 
   func has(_ id: String) -> Bool { url(id) != nil }
 
-  func route() -> [String: String] {
-    let out = AVAudioSession.sharedInstance().currentRoute.outputs.first
-    return ["name": out?.portName ?? "", "type": out?.portType.rawValue ?? ""]
+  func bytes(_ id: String) -> Data? {
+    let from = id.hasPrefix("music_") ? built?.url(forResource: id, withExtension: "mp3") : url(id)
+    return from.flatMap { try? Data(contentsOf: $0) }
   }
 
   @discardableResult
@@ -143,7 +145,7 @@ final class Voice {
   /// A name as it was recorded has silence round it and a level of its own: what is kept starts on the name, ends just
   /// after it, and is as loud as the score's words, so that it sits in a sentence with them.
   func keepName(_ id: String, from file: URL) -> URL? {
-    guard id.range(of: "^name_[0-9a-f]{8}(_on)?$", options: .regularExpression) != nil,
+    guard id.range(of: Voice.nameForm, options: .regularExpression) != nil,
           let source = try? AVAudioFile(forReading: file),
           let buffer = AVAudioPCMBuffer(pcmFormat: source.processingFormat, frameCapacity: AVAudioFrameCount(source.length)),
           (try? source.read(into: buffer)) != nil, let samples = buffer.floatChannelData?[0] else { return nil }
@@ -162,7 +164,7 @@ final class Voice {
     let heard = loudest * 0.05
     guard let first = level.firstIndex(where: { $0 > heard }), let last = level.lastIndex(where: { $0 > heard }) else { return nil }
     let from = max(0, first * step - Int(rate * 0.02))
-    let to = min(count, (last + 1) * step + Int(rate * (id.hasSuffix("_on") ? 0.05 : 0.09)))
+    let to = min(count, (last + 1) * step + Int(rate * (id.contains("_on") ? 0.05 : 0.09)))
     // the voiced part at -16.7 dB, as the score's words are, never clipping
     let voiced = level[first...last].filter { $0 > loudest * 0.3 }
     let rms = (voiced.reduce(0) { $0 + $1 * $1 } / Float(max(1, voiced.count))).squareRoot()

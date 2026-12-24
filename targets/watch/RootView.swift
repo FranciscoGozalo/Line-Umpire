@@ -95,6 +95,10 @@ struct ResultView: View {
                 .padding(.horizontal, 10)
                 .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(LinearGradient(colors: [.courtTop, .court], startPoint: .top, endPoint: .bottom)))
                 .accessibilityElement(children: .combine)
+                Text("Its numbers and its reel are on iPhone.")
+                    .font(.system(size: 13))
+                    .foregroundStyle(Color.soft)
+                    .multilineTextAlignment(.center)
                 MainButton(title: "Done") { umpire.done() }
                 if match.canTakeBack {
                     Button { umpire.undo() } label: { Label("Undo", systemImage: "arrow.uturn.backward").font(.system(size: 16, weight: .medium)) }

@@ -1,17 +1,18 @@
-/* Names: the players' names in The Tennis Broker voice. Each is recorded once, on this iPhone, with an ElevenLabs key
-   (src/names.js); until then the umpire calls the score without it. */
+/* Names: who plays, for the Watch to offer, and each name in The Tennis Broker voice. A name is recorded once, on this
+   iPhone, with an ElevenLabs key (src/names.js); until then the umpire calls the score without it. */
 import React, { useEffect, useState } from 'react';
 import { StyleSheet } from 'react-native';
 import { say } from '../../modules/umpire';
-import { spokenNames } from '../core/match';
+import { cleanName, spokenNames } from '../core/match';
 import { nameId } from '../core/names';
 import { checkKey, forgetKey, keepKey, keyNow, recordName } from '../names';
 import { pasted } from '../paste';
 import { previewScreen } from '../preview';
-import { hasName, useUmpire } from '../umpire';
+import { addName, hasName, removeName, useUmpire } from '../umpire';
 import { CallIcon, KeyIcon } from '../ui/icons';
-import { Divider, Group, Row, Tx } from '../ui/kit';
+import { Button, Divider, Field, FieldRow, Group, Row, Tx } from '../ui/kit';
 import { Page } from '../ui/layout';
+import { useSwipeList } from '../ui/swipeList';
 import { useColours, useType } from '../ui/theme';
 
 const WORDS = {
@@ -30,14 +31,16 @@ const TONE = { ready: 'greenInk', novoice: 'warn', refused: 'dangerInk', bad: 'w
 export default function Names({ go }) {
   const C = useColours();
   const T = useType();
-  const { match, setup, people } = useUmpire();
+  const { match, people } = useUmpire();
+  const [typed, setTyped] = useState('');
   const [key, setKey] = useState({ key: null, state: 'none' });
   const [making, setMaking] = useState(null);
 
   useEffect(() => { if (!previewScreen) keyNow().then(setKey).catch(() => {}); }, []);
 
-  // the sides of the match first (a pair is one name: "Ana and Ben"), then anyone used lately
-  const list = [...new Set([...spokenNames(match ? match.setup : setup), ...people].filter(Boolean))];
+  // the sides of the match first (a pair is one name: "Ana and Ben"), then everyone else
+  const list = [...new Set([...(match ? spokenNames(match.setup) : []), ...people].filter(Boolean))];
+  const add = () => { addName(cleanName(typed)); setTyped(''); };
   async function paste() {
     setKey((k) => ({ ...k, state: 'busy' }));
     setKey(await keepKey(await pasted()));
@@ -49,38 +52,47 @@ export default function Names({ go }) {
     setMaking(null);
     if (state !== 'ready') setKey((k) => ({ ...k, state }));
   }
+  const [rows] = useSwipeList({
+    items: list,
+    idOf: (name) => name,
+    onDelete: removeName,
+    row: (name, { closeFirst, remove }) => {
+      const there = hasName(name);
+      return (
+        <Row
+          title={name}
+          value={there ? null : making === name ? 'Recording…' : key.key ? 'Record' : null}
+          tone="good"
+          label={there ? `Hear ${name}` : key.key ? `Record ${name}` : name}
+          right={there ? <CallIcon size={22} color={C.greenInk} /> : null}
+          onPress={closeFirst(() => (there ? say([[nameId(name)]]) : key.key && record(name)))}
+          actions={[{ name: 'delete', label: 'Remove' }]}
+          onAction={remove}
+        />
+      );
+    },
+  });
   return (
     <Page
       title="Names"
-      onBack={() => go('calls')}
-      lede="Each name is recorded once in The Tennis Broker voice, then called with no signal, here and on Apple Watch."
-      actions={{ main: { title: key.key ? 'Paste a New Key' : 'Paste Key', icon: KeyIcon, onPress: paste, disabled: key.state === 'busy' } }}
+      onBack={() => go('home')}
+      lede="Names added here are offered on Apple Watch. Each is recorded once in The Tennis Broker voice, then called with no signal."
+      actions={{ main: key.key ? null : { title: 'Paste Key', icon: KeyIcon, onPress: paste, disabled: key.state === 'busy' } }}
     >
-      {list.length ? (
-        <Group title="Players" footer="Until a name is recorded, the umpire calls the score without it.">
-          {list.map((name, i) => {
-            const there = hasName(name);
-            return (
-              <React.Fragment key={name}>
-                {i ? <Divider /> : null}
-                <Row
-                  title={name}
-                  value={there ? null : making === name ? 'Recording…' : 'Record'}
-                  tone="good"
-                  label={there ? `Hear ${name}` : `Record ${name}`}
-                  right={there ? <CallIcon size={22} color={C.greenInk} /> : null}
-                  disabled={!there && (!key.key || !!making)}
-                  onPress={() => (there ? say([[nameId(name)]]) : record(name))}
-                />
-              </React.Fragment>
-            );
-          })}
-        </Group>
-      ) : null}
+      <Group title="Players" footer={list.length ? 'Until a name is recorded, the umpire calls the score without it. Swipe one left to remove it.' : null}>
+        <FieldRow title="Name">
+          <Field value={typed} onChangeText={setTyped} placeholder="First name" accessibilityLabel="A player’s first name" autoCapitalize="words" autoComplete="off" textContentType="none" returnKeyType="done" maxLength={20} onSubmitEditing={add} submitBehavior="submit" />
+          {cleanName(typed) ? <Button title="Add" size="card" onPress={add} /> : null}
+        </FieldRow>
+        {list.length ? <Divider /> : null}
+        {rows}
+      </Group>
       <Group title="ElevenLabs Key" footer="The key stays on this iPhone, and is only ever sent to ElevenLabs.">
         <Row title="Key" value={key.key || 'None'} label={key.key ? 'A key is kept' : 'No key yet'} />
         {key.key ? (
           <>
+            <Divider />
+            <Row title="Paste a New Key" tint onPress={paste} />
             <Divider />
             <Row title="Check Again" tint onPress={() => { setKey((k) => ({ ...k, state: 'busy' })); checkKey().then(setKey); }} />
             <Divider />

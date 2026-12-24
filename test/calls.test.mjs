@@ -2,17 +2,18 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { recordings, sayable, words } from '../src/core/calls.js';
-import { begin, changeServer, endMatch, give, newer, readMatch, resultOf, sayAgain, setupOf, startMatch, stateOf, takeBack } from '../src/core/match.js';
+import { allTakes, recordings, sayable, takeId, takes, takesOf, tossed, whoFor, words } from '../src/core/calls.js';
+import { begin, changeServer, endMatch, give, newer, isOver, readMatch, resultOf, sayAgain, startMatch, stateOf, takeBack } from '../src/core/match.js';
 import { nameId, nameTexts, recordingsOf } from '../src/core/names.js';
-import { remember, settingsOf, takeIn, withResult } from '../src/core/state.js';
+import { readMatches, remember, takeIn, withMatch } from '../src/core/state.js';
 import { golden, text } from '../tools/golden.mjs';
 import { COPIES, mastersHere, webList } from '../tools/voice-files.mjs';
 
 const root = new URL('..', import.meta.url).pathname;
 const setup = { kind: 'singles', players: [['Ana', ''], ['Ben', '']], server: 0, format: { sets: 3, final: 'set', deciding: false } };
-const run = (won, said = [true, true], s = setup) => {
-  let m = startMatch(s, 0);
+// begun at 0 a match starts on the calls' second wording, at 1000 on their first (match.js wayOf)
+const run = (won, said = [true, true], s = setup, from = 1000) => {
+  let m = startMatch(s, from);
   let call = [];
   for (const w of won) ({ match: m, call } = give(m, Number(w), said, {}, m.at + 1000));
   return { m, said: words(call), say: call.flatMap((l) => l.say) };
@@ -20,28 +21,64 @@ const run = (won, said = [true, true], s = setup) => {
 const games = (who) => [...who].map((g) => g.repeat(4)).join('');
 
 test('the umpire calls the server first, and names whoever is ahead', () => {
-  assert.equal(words(begin(startMatch(setup), [true, true]).call), 'Best of three sets. Ana to serve. Play.');
+  assert.equal(words(begin(startMatch(setup, 0), [true, true]).call), 'Best of three sets. Ana to serve. Play.');
   assert.equal(run('0').said, 'Fifteen–love.');
   assert.equal(run('1').said, 'Love–fifteen.');
   assert.equal(run('0000' + '0').said, 'Love–fifteen.', 'Ben serves now');
   assert.equal(run('000111').said, 'Deuce.');
   assert.equal(run('0001110').said, 'Advantage Ana.');
   assert.equal(run(games('0')).said, 'Game, Ana. First game. Change ends.');
-  assert.equal(run(games('01')).said, 'Game, Ben. One game all.');
+  assert.equal(run(games('01')).said, 'Game, Ben. One game all, first set.');
   assert.equal(run(games('010')).said, 'Game, Ana. Ana leads two games to one. Change ends.');
   assert.equal(run(games('000000')).said, 'Game and first set, Ana. Six games to love. Ana leads one set to love.');
   assert.equal(run(games('010101010101')).said, 'Game, Ben. Six games all. Tie-break.');
   assert.equal(run(`${games('010101010101')}001`).said, 'Two–one, Ana.');
   assert.equal(run(games('000000111111')).said, 'Game and second set, Ben. Six games to love. One set all.');
-  assert.equal(run(games('000000000000')).said, 'Game, set and match, Ana. Six–love, six–love.');
+  assert.equal(run(games('000000000000')).said, 'Game, set, match, Ana. Six–love, six–love.');
+});
+
+test('the words of a game’s end turn with every game, and with every match', () => {
+  const other = (won) => run(won, [true, true], setup, 0).said;
+  assert.equal(words(begin(startMatch(setup, 1000), [true, true]).call), 'Best of three sets. Ana to serve. Ready? Play.');
+  assert.equal(other(games('0')), 'Game, Ana. Ana leads one game to love. Change ends, please.');
+  assert.equal(other(games('01')), 'Game, Ben. One game all.');
+  assert.equal(other(games('010')), 'Game, Ana. Ana leads two games to one, first set. Change ends, please.');
+  assert.equal(other(games('000000000000')), 'Game, set and match, Ana. Six–love, six–love.');
+  // the score itself is only ever said as it is
+  for (const won of ['0', '01', '0011', '000111', '0001110']) assert.equal(other(won), run(won).said);
+});
+
+test('a recording is never heard twice running, and each take is heard before any comes back', () => {
+  const all = new Set(allTakes().map((t) => t.id));
+  for (const id of ['score_deuce', 'game_to', 'ends', 'game', 'leads_2_1']) {
+    const pick = takes((x) => all.has(x));
+    const n = takesOf(id);
+    const heard = Array.from({ length: n * 12 }, () => pick(id));
+    heard.forEach((x, i) => { if (i) assert.notEqual(x, heard[i - 1], id); });
+    for (let i = 0; i < heard.length; i += n) assert.equal(new Set(heard.slice(i, i + n)).size, n, `${id}: every take in each round`);
+  }
+  // with one take there, or none, there is nothing to choose
+  assert.equal(takes((x) => x === 'ends')('ends'), 'ends');
+  assert.equal(takes(() => false)('ends'), 'ends');
+  assert.equal(new Set(allTakes().map((t) => t.id)).size, allTakes().length);
+  assert.equal(takeId('ends', 1), 'ends');
+});
+
+test('the toss: who won it, what they chose, and who serves', () => {
+  const who = whoFor(['Ana', 'Ben'], [true, true]);
+  assert.equal(words(tossed(1, true, who, 0)), 'Ben won the toss and elected to serve.');
+  assert.equal(words(tossed(0, false, who, 1)), 'Ana won the toss and chose to receive.');
+  assert.deepEqual(startMatch(setup, 0, { won: 1, serve: false }).toss, { won: 1, serve: false });
+  assert.equal(startMatch(setup, 0, { won: 4 }).toss, null);
 });
 
 test('a point taken back, and the score said again', () => {
   const { m } = run('001');
   assert.equal(words(takeBack(m, [true, true]).call), 'Correction. Thirty–love.');
+  assert.equal(words(takeBack(takeBack(m, [true, true]).match, [true, true]).call), 'Correction. The score is, Fifteen–love.');
   assert.equal(words(takeBack(run('0').m, [true, true]).call), 'Correction. Love–all.');
   assert.equal(words(sayAgain(m, [true, true]).call), 'Thirty–fifteen.');
-  assert.equal(words(sayAgain(run(games('01')).m, [true, true]).call), 'One game all.');
+  assert.equal(words(sayAgain(run(games('01')).m, [true, true]).call), 'One game all, first set.');
 });
 
 test('a name with no recording: on the screen all the same, and the call goes without it', () => {
@@ -84,12 +121,16 @@ test('a name is known by its words, in both of its recordings', () => {
   assert.equal(nameId('Ana'), nameId('ana'));
   assert.notEqual(nameId('Ana'), nameId('Anna'));
   assert.match(nameId('Zoë', true), /^name_[0-9a-f]{8}_on$/);
-  assert.deepEqual(nameTexts('Ana and Ben').map((t) => t.words), ['Ana and Ben.', 'Ana and Ben,']);
+  const texts = nameTexts('Ana and Ben');
+  assert.deepEqual([...new Set(texts.map((t) => t.words))], ['Ana and Ben.', 'Ana and Ben,']);
+  assert.equal(new Set(texts.map((t) => t.id)).size, 6, 'three takes of each');
+  // what iPhone's native side keeps (modules/umpire/ios/Voice.swift nameForm)
+  for (const { id } of texts) assert.match(id, /^name_[0-9a-f]{8}(_on)?(_t[23])?$/);
 });
 
 test('the recordings are the same in the iPhone app, the Watch app and the browser', () => {
   const here = mastersHere();
-  const all = recordings();
+  const all = new Set(allTakes().map((t) => t.id));
   for (const id of here) assert.ok(all.has(id), `${id} is on no call`);
   for (const dir of COPIES) {
     assert.deepEqual(readdirSync(dir).map((f) => f.replace('.m4a', '')).sort(), here);
@@ -103,6 +144,9 @@ test('a match is kept as who won each point, and read back whole', () => {
   const back = readMatch(JSON.parse(JSON.stringify(m)));
   assert.deepEqual(back, m);
   assert.deepEqual(stateOf(back), stateOf(m));
+  assert.equal(back.when.length, 19);
+  // a point taken back takes its time with it
+  assert.equal(takeBack(m, [true, true]).match.when.length, 18);
   assert.equal(readMatch({ id: 'x', won: '012' }), null);
   assert.equal(readMatch(null), null);
 });
@@ -125,25 +169,45 @@ test('a finished match in a line', () => {
   assert.equal(resultOf(startMatch(setup)), null);
 });
 
-test('iPhone and Apple Watch: each takes in what the other says, and nothing is lost', () => {
-  const mine = { match: run('0').m, setup: setupOf(setup), settings: settingsOf({ at: 5 }), people: ['Ana'], results: [], cleared: '' };
-  const further = give(mine.match, 0, [true, true]).match;
-  assert.equal(takeIn(mine, { match: further }).match.won, '00');
-  assert.equal(takeIn({ ...mine, match: further }, { match: mine.match }).match.won, '00', 'an older copy changes nothing');
-  // put away on the other: its result is kept here
+test('iPhone takes in the match as the Watch keeps it, and keeps the finished ones', () => {
+  const none = { match: null, matches: [], people: ['Ana'], gone: [], dropped: [], cleared: '' };
+  const { m } = run('0');
+  const further = give(m, 0, [true, true]).match;
+  const on = takeIn(none, { match: m });
+  assert.equal(on.match.won, '0');
+  assert.equal(on.matches.length, 0, 'a match in play is not a past one');
+  assert.equal(takeIn(on, { match: further }).match.won, '00');
+  assert.equal(takeIn(takeIn(on, { match: further }), { match: m }).match.won, '00', 'an older copy changes nothing');
+
   const over = run(games('000000000000')).m;
-  const away = takeIn({ ...mine, match: over }, { cleared: over.id });
+  const won = takeIn(on, { match: over });
+  assert.equal(won.matches[0].id, over.id, 'kept the moment it is won');
+  const away = takeIn(won, { cleared: over.id });
   assert.equal(away.match, null);
-  assert.equal(away.results[0].words, 'Ana beat Ben 6–0 6–0');
-  // put away here: the other's copy doesn't bring it back
-  assert.equal(takeIn({ ...mine, match: null, cleared: over.id }, { match: over }).match, null);
-  // settings: the later change
-  assert.equal(takeIn(mine, { settings: { calls: false, at: 9 } }).settings.calls, false);
-  assert.equal(takeIn(mine, { settings: { calls: false, at: 3 } }).settings.calls, true);
-  assert.deepEqual(takeIn(mine, { people: ['Ben', 'Ana'] }).people, ['Ana', 'Ben']);
-  assert.equal(takeIn(mine, null), mine);
+  assert.equal(away.matches.length, 1);
+  assert.equal(takeIn(away, { match: over, cleared: over.id }).match, null, 'put away on the Watch, it stays so');
+  // the last point taken back: it is being played again
+  assert.equal(takeIn(won, { match: takeBack(over, [true, true]).match }).matches.length, 0);
+  // and the news of the win, arriving after that, doesn't make it a past one
+  assert.equal(takeIn(takeIn(on, { match: takeBack(over, [true, true]).match }), { finished: over }).matches.length, 0);
+  // sent by itself, with iPhone away the whole time; and with what the Watch measured, once
+  const alone = takeIn(none, { finished: over });
+  assert.equal(alone.match, null);
+  const measured = { ...over, rev: over.rev + 1, body: { kcal: 400, heart: 130, peak: 160, metres: 3000 } };
+  const later = takeIn(alone, { finished: measured });
+  assert.equal(later.matches.length, 1);
+  assert.equal(later.matches[0].body.kcal, 400);
+  assert.equal(takeIn(later, { finished: over }).matches[0].body.kcal, 400);
+  // deleted here, it doesn't come back
+  assert.equal(takeIn({ ...none, gone: [over.id] }, { finished: over }).matches.length, 0);
+
+  assert.deepEqual(takeIn(none, { people: ['Ben', 'Ana'] }).people, ['Ben', 'Ana']);
+  assert.deepEqual(takeIn({ ...none, dropped: ['Ben'] }, { people: ['Ben', 'Ana'] }).people, ['Ana']);
+  assert.equal(takeIn(none, null), none);
   assert.deepEqual(remember(['Ana', 'Ben'], ['Cal']), ['Cal', 'Ana', 'Ben']);
-  assert.equal(withResult(withResult([], resultOf(over)), resultOf(over)).length, 1);
+  assert.equal(withMatch([], endMatch(startMatch(setup, 0)).match).length, 0, 'a match without a point is not kept');
+  assert.equal(readMatches([over, { id: 1 }, null]).length, 1);
+  assert.ok(isOver(over));
 });
 
 test('the matches the Watch is held to are the ones these rules play (npm run golden)', () => {

@@ -1,0 +1,85 @@
+/* A match's reel on iPhone: studio/'s page in a web view, playing it, and filming it when asked. make() answers with the
+   film as a file for the share sheet. (Studio.web.js: the same page in a frame.) */
+import React, { forwardRef, useEffect, useImperativeHandle, useRef } from 'react';
+import { Directory, File, Paths } from 'expo-file-system';
+import { WebView } from 'react-native-webview';
+import html from '../studio/page';
+
+// the film being shared and the one before it: older ones go as the next is made
+function room() {
+  const dir = new Directory(Paths.cache, 'reels');
+  if (!dir.exists) dir.create({ intermediates: true });
+  const files = dir.list().filter((f) => f instanceof File).sort((a, b) => (a.name < b.name ? 1 : -1));
+  for (const f of files.slice(1)) { try { f.delete(); } catch (e) { /* being read */ } }
+  return dir;
+}
+
+/* Through its ref: make({ music, call, onProgress }) → { uri, silent }, and cancel(). content: what the reel says
+   (src/core/reel.js); still: one picture of it. */
+export const Studio = forwardRef(function Studio({ content, still, style }, ref) {
+  const web = useRef(null);
+  const ready = useRef(false);
+  const job = useRef(null);
+  const run = (code) => { if (ready.current && web.current) web.current.injectJavaScript(`${code};true;`); };
+  const show = () => run(`studio.show(${JSON.stringify(content)}, ${!!still})`);
+  const fail = (why) => {
+    const j = job.current;
+    job.current = null;
+    if (!j) return;
+    try { if (j.file) j.file.delete(); } catch (e) { /* gone */ }
+    j.no(new Error(why));
+  };
+  useEffect(show, [content, still]);
+  useEffect(() => () => fail('cancelled'), []);
+  useImperativeHandle(ref, () => ({
+    make: ({ music, call, onProgress }) => new Promise((ok, no) => {
+      if (!ready.current || job.current) { no(new Error('stopped')); return; }
+      job.current = { ok, no, onProgress, file: null };
+      run(`studio.make(${JSON.stringify({ music, call })})`);
+    }),
+    cancel: () => run('studio.cancel()'),
+  }));
+  const heard = (event) => {
+    let m;
+    try { m = JSON.parse(event.nativeEvent.data); } catch (e) { return; }
+    if (m.type === 'ready') { ready.current = true; show(); return; }
+    const j = job.current;
+    if (!j) return;
+    if (m.type === 'progress') { j.onProgress(m.p); return; }
+    if (m.type === 'error') { fail(m.why); return; }
+    try {
+      if (m.type === 'piece') {
+        if (!j.file) {
+          j.file = new File(room(), `Umpire ${Date.now()}.mp4`);
+          j.file.create();
+        }
+        j.file.writeSync(m.data, { encoding: 'base64', append: true });
+      } else if (m.type === 'done') {
+        job.current = null;
+        j.ok({ uri: j.file.uri, silent: m.silent });
+      }
+    } catch (e) {
+      fail('full');
+    }
+  };
+  // short of memory, iOS may stop the page: what was being made is over, and the reel plays again
+  const gone = () => { ready.current = false; fail('stopped'); if (web.current) web.current.reload(); };
+  return (
+    <WebView
+      ref={web}
+      source={{ html, baseUrl: 'https://localhost/' }}
+      originWhitelist={['*']}
+      onMessage={heard}
+      mediaPlaybackRequiresUserAction={false}
+      allowsInlineMediaPlayback
+      scrollEnabled={false}
+      bounces={false}
+      automaticallyAdjustContentInsets={false}
+      contentInsetAdjustmentBehavior="never"
+      onContentProcessDidTerminate={gone}
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+      style={[{ backgroundColor: 'transparent' }, style]}
+    />
+  );
+});

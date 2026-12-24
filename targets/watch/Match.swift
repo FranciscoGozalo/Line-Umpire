@@ -1,5 +1,6 @@
-// A match as it is kept, on the Watch and the iPhone alike: the twin of src/core/match.js, which sets the format out.
-// Only who won each point is kept; the score is worked out again from them, so taking a point back is dropping the last.
+// A match as it is kept: the twin of src/core/match.js, which sets the format out. Only who won each point is kept, and
+// when; the score is worked out again from them, so taking a point back is dropping the last. Matches are played here on
+// the Watch alone: iPhone is sent each to show it, and to make its reel once it is over.
 
 import Foundation
 
@@ -54,12 +55,30 @@ struct Setup: Equatable {
     }
 }
 
+/// Who won the coin toss, and whether they chose to serve.
+struct Toss: Equatable {
+    var won: Int
+    var serve: Bool
+    /// The side that serves first.
+    var server: Int { serve ? won : 1 - won }
+}
+
+/// What the Watch measured of its wearer during the match, when it ran as a workout.
+struct Measured: Equatable {
+    var kcal = 0, heart = 0, peak = 0, metres = 0
+    var isEmpty: Bool { kcal == 0 && heart == 0 && metres == 0 }
+}
+
 struct Match: Equatable {
     var id: String
     var rev = 1
     var at: Double
     var setup: Setup
     private(set) var won: String
+    /// When each point was given, in seconds from the start; empty when it isn't known for all of them.
+    private(set) var when: [Int]
+    var toss: Toss? = nil
+    private(set) var body: Measured? = nil
     var ended: Double? = nil
     private(set) var score: Score
 
@@ -71,13 +90,22 @@ struct Match: Equatable {
 
     static func now() -> Double { (Date().timeIntervalSince1970 * 1000).rounded() }
 
-    init(_ setup: Setup, at time: Double = Match.now()) {
+    /// FNV-1a of a text, as src/core/names.js fnv has it.
+    static func fnv(_ text: String) -> UInt32 {
+        var h: UInt32 = 0x811c9dc5
+        for byte in text.utf8 { h = (h ^ UInt32(byte)) &* 0x01000193 }
+        return h
+    }
+
+    init(_ setup: Setup, toss: Toss? = nil, at time: Double = Match.now()) {
         let f = ISO8601DateFormatter()
         f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
         id = f.string(from: Date(timeIntervalSince1970: time / 1000))
         at = time
         self.setup = setup
         won = ""
+        when = []
+        self.toss = toss
         score = Match.play(setup, "")
     }
 
@@ -90,13 +118,25 @@ struct Match: Equatable {
         at = (dict["at"] as? NSNumber)?.doubleValue ?? 0
         self.setup = Setup(setup)
         self.won = won
+        let times = (dict["when"] as? [NSNumber] ?? []).map { max(0, $0.intValue) }
+        when = times.count == won.count ? times : []
+        if let t = dict["toss"] as? [String: Any], let side = (t["won"] as? NSNumber)?.intValue, side == 0 || side == 1 {
+            toss = Toss(won: side, serve: (t["serve"] as? NSNumber)?.boolValue ?? true)
+        }
+        if let b = dict["body"] as? [String: Any] {
+            func count(_ key: String) -> Int { max(0, (b[key] as? NSNumber)?.intValue ?? 0) }
+            let read = Measured(kcal: count("kcal"), heart: count("heart"), peak: count("peak"), metres: count("metres"))
+            if !read.isEmpty { body = read }
+        }
         if let e = (dict["ended"] as? NSNumber)?.doubleValue, e > 0 { ended = e }
         score = Match.play(self.setup, won)
     }
 
     /// For keeping and for sending: plain values, nothing null.
     var plain: [String: Any] {
-        var out: [String: Any] = ["v": 2, "id": id, "rev": rev, "at": at, "setup": setup.plain, "won": won]
+        var out: [String: Any] = ["v": 2, "id": id, "rev": rev, "at": at, "setup": setup.plain, "won": won, "when": when]
+        if let toss { out["toss"] = ["won": toss.won, "serve": toss.serve] as [String: Any] }
+        if let body { out["body"] = ["kcal": body.kcal, "heart": body.heart, "peak": body.peak, "metres": body.metres] }
         if let ended { out["ended"] = ended }
         return out
     }
@@ -104,6 +144,27 @@ struct Match: Equatable {
     var isOver: Bool { score.over || ended != nil }
     var canTakeBack: Bool { ended == nil && !won.isEmpty }
     func who(_ recorded: [Bool]) -> Who { Who(setup.names, recorded: recorded) }
+
+    private var begins: Int { Int(Match.fnv(id) % 2) }
+    /// Which wording a call has: a match starts on either, and it turns with every game (match.js wayOf).
+    var way: Int { begins + score.games[0] + score.games[1] + score.sets.reduce(0) { $0 + ($1.match ? 1 : $1.games[0] + $1.games[1]) } }
+    func opening(_ recorded: [Bool]) -> [Line] { Calls.opening(score, who(recorded), way: begins) }
+    func said(_ recorded: [Bool]) -> [Line] { Calls.say(score, who(recorded), way: way) }
+
+    /// Seconds from the start.
+    private func since(_ time: Double) -> Int {
+        let f = ISO8601DateFormatter()
+        f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        guard let began = f.date(from: id) else { return 0 }
+        return max(0, Int(((time - began.timeIntervalSince1970 * 1000) / 1000).rounded()))
+    }
+
+    /// What was measured, kept with the match once its workout has ended.
+    mutating func measured(_ body: Measured, at time: Double = Match.now()) {
+        guard !body.isEmpty else { return }
+        self.body = body
+        changed(time)
+    }
 
     private mutating func changed(_ time: Double) {
         rev += 1
@@ -114,17 +175,19 @@ struct Match: Equatable {
     mutating func give(_ side: Int, _ recorded: [Bool], ends: Bool = true, at time: Double = Match.now()) -> [Line] {
         guard !isOver, side == 0 || side == 1 else { return [] }
         let events = score.point(side)
+        when = when.count == won.count ? when + [since(time)] : []
         won.append(side == 1 ? "1" : "0")
         changed(time)
-        return Calls.announce(score, events, who(recorded), ends: ends)
+        return Calls.announce(score, events, who(recorded), ends: ends, way: way)
     }
 
     mutating func takeBack(_ recorded: [Bool], at time: Double = Match.now()) -> [Line] {
         guard canTakeBack else { return [] }
         won.removeLast()
+        if !when.isEmpty { when.removeLast() }
         score = Match.play(setup, won)
         changed(time)
-        return Calls.correction(score, who(recorded))
+        return Calls.correction(score, who(recorded), way: begins + rev)
     }
 
     /// The other side serves: for a match set up the wrong way round. The points stay as they are.
@@ -139,15 +202,6 @@ struct Match: Equatable {
         guard !isOver else { return }
         ended = time
         changed(time)
-    }
-
-    /// Of two copies, the one to keep: the match begun later, and of one match the one changed more, then later.
-    static func newer(_ a: Match?, _ b: Match?) -> Match? {
-        guard let a else { return b }
-        guard let b else { return a }
-        if a.id != b.id { return a.id > b.id ? a : b }
-        if a.rev != b.rev { return a.rev > b.rev ? a : b }
-        return b.at > a.at ? b : a
     }
 
     /// The sets, from a side: "6–4 3–6 10–7".

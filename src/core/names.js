@@ -1,17 +1,20 @@
 /* A name in the umpire's voice: recorded once for whoever has it, in two ways, because a name that ends a sentence
-   ("Game, Ana.") falls and one in the middle of it ("Ana leads three games to two.") doesn't.
+   ("Game, Ana.") falls and one in the middle of it ("Ana leads three games to two.") doesn't, and three times each, as a
+   name is heard more than anything else.
 
    A recording goes by the name's own words, the same on iPhone and Apple Watch (targets/watch/Voice.swift Voice.id). */
-export function nameId(spoken, on = false) {
+export function fnv(text) {
   let h = 0x811c9dc5;
-  for (const b of new TextEncoder().encode(String(spoken).toLowerCase())) h = Math.imul(h ^ b, 0x01000193) >>> 0;
-  return `name_${h.toString(16).padStart(8, '0')}${on ? '_on' : ''}`;
+  for (const b of new TextEncoder().encode(String(text))) h = Math.imul(h ^ b, 0x01000193) >>> 0;
+  return h;
 }
+export const nameId = (spoken, on = false) => `name_${fnv(String(spoken).toLowerCase()).toString(16).padStart(8, '0')}${on ? '_on' : ''}`;
 
 export const nameIds = (spoken) => (spoken ? [nameId(spoken), nameId(spoken, true)] : []);
 
-// What is asked of the voice for each: { id, words }.
-export const nameTexts = (spoken) => [{ id: nameId(spoken), words: `${spoken}.` }, { id: nameId(spoken, true), words: `${spoken},` }];
+// What is asked of the voice for a name: { id, words } for each take of each way (calls.js NAME_TAKES).
+export const nameTexts = (spoken, takes = 3) => [[nameId(spoken), `${spoken}.`], [nameId(spoken, true), `${spoken},`]]
+  .flatMap(([id, words]) => Array.from({ length: takes }, (_, n) => ({ id: n ? `${id}_t${n + 1}` : id, words })));
 
 /* The recordings of a call's sentences (calls.js sayable has already left out those that can't be said): '@0' and '@1+'
    become the two sides' names. */

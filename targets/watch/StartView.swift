@@ -1,5 +1,5 @@
-// Before a match. It is set up as the last one was, so the next is one tap; who plays, who serves and the format are
-// below. With no names typed the sides are Us and Them, and the umpire calls the score without names.
+// Before a match. It is set up as the last one was, so the next is one tap; the coin toss, who plays, who serves and the
+// format are below. With no names typed the sides are Us and Them, and the umpire calls the score without names.
 
 import SwiftUI
 
@@ -32,6 +32,7 @@ struct StartView: View {
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel("\(umpire.setup.labels[0]) against \(umpire.setup.labels[1]). \(umpire.setup.labels[umpire.setup.server]) to serve. \(umpire.setup.formatWords)")
                     MainButton(title: "Start Match") { umpire.start() }
+                    row("Coin Toss", "circle.lefthalf.filled", "toss")
                     row("Players", "person.2.fill", "players")
                     Button { umpire.setup.server = 1 - umpire.setup.server } label: {
                         line("Serves First", "tennisball.fill", umpire.setup.labels[umpire.setup.server])
@@ -44,13 +45,14 @@ struct StartView: View {
             .navigationTitle("Umpire")
             .navigationDestination(for: String.self) { page in
                 switch page {
+                case "toss": TossView()
                 case "players": PlayersView()
                 case "format": FormatView()
                 default: OptionsView()
                 }
             }
         }
-        .onAppear { if let shown = umpire.shown, shown == "players" || shown == "options" { path = [shown] } }
+        .onAppear { if let shown = umpire.shown, ["players", "options", "toss", "tossed"].contains(shown) { path = [shown == "tossed" ? "toss" : shown] } }
     }
 
     private func row(_ title: String, _ symbol: String, _ page: String) -> some View {
@@ -138,13 +140,12 @@ struct OptionsView: View {
 
     var body: some View {
         List {
-            Toggle("Call the Score", isOn: Binding(get: { umpire.settings.calls }, set: { on in umpire.change { $0.calls = on } }))
-            Toggle(isOn: Binding(get: { umpire.settings.iphone }, set: { on in umpire.change { $0.iphone = on } })) {
-                words("Speak from iPhone", "When it’s near. Otherwise from Apple Watch.")
+            Toggle(isOn: Binding(get: { umpire.settings.calls }, set: { on in umpire.change { $0.calls = on } })) {
+                words("Call the Score", "From iPhone while its scoreboard is on, otherwise from Apple Watch.")
             }
             Toggle("Call Change of Ends", isOn: Binding(get: { umpire.settings.ends }, set: { on in umpire.change { $0.ends = on } }))
             Toggle(isOn: Binding(get: { umpire.settings.workout }, set: { on in umpire.change { $0.workout = on } })) {
-                words("Match as a Workout", "Keeps the score on screen, and adds the match to Fitness.")
+                words("Match as a Workout", "Keeps the score on screen, adds the match to Fitness, and gives its reel your heart rate and calories.")
             }
         }
         .navigationTitle("Options")

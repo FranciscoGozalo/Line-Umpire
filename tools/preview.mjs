@@ -28,11 +28,12 @@ export const SHAPES = [
   ['duo-open-upright', 669, 951, [84, 0, 34, 0]], ['duo-open-sideways', 951, 669, [0, 84, 21, 0]],
 ];
 export const STATES = [
-  ['home', 'screen=home'], ['home-new', 'screen=home&new=1&results=0'], ['home-in-play', 'screen=home&match=play'],
+  ['home', 'screen=home'], ['home-new', 'screen=home&past=0'], ['home-in-play', 'screen=home&match=play'],
   ['board', 'screen=board&match=play'], ['board-called', 'screen=board&match=called'], ['board-advantage', 'screen=board&match=deuce'],
   ['board-doubles', 'screen=board&match=doubles'], ['board-long', 'screen=board&match=long'], ['board-tiebreak', 'screen=board&match=tiebreak'],
-  ['board-unnamed', 'screen=board&match=unnamed'], ['result', 'screen=board&match=over'],
-  ['matches', 'screen=matches'], ['matches-none', 'screen=matches&results=0'], ['calls', 'screen=calls'], ['names', 'screen=names'],
+  ['board-unnamed', 'screen=board&match=unnamed'], ['board-over', 'screen=board&match=over'],
+  ['matches', 'screen=matches'], ['matches-none', 'screen=matches&past=0'], ['match', 'screen=match'], ['match-doubles', 'screen=match&about=1'],
+  ['match-unnamed', 'screen=match&about=3'], ['reel', 'screen=reel'], ['names', 'screen=names'], ['names-none', 'screen=names&past=0'],
 ];
 
 if (import.meta.url === `file://${process.argv[1]}`) {

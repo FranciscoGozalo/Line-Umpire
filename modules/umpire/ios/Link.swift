@@ -1,10 +1,10 @@
 // The iPhone's side of the Apple Watch app (targets/watch/Umpire.swift), through WatchConnectivity.
 //
-// What the iPhone app knows goes to the Watch whenever it changes (send): as the application context, which is the latest
-// and is delivered whenever the Watch app wakes, and at once as a message while the Watch is in reach. What the Watch
-// sends is handed to the JavaScript ("onHeard"), or waits for it (take). A call to be said (say) is played here, before
-// anything else and without the JavaScript, so that it is said at once even when the Watch has just woken this app in the
-// background; the Watch waits for the answer, and speaks itself when there is none.
+// The Watch keeps the score. What it says goes to the JavaScript ("onHeard"), or waits for it (take): how the match
+// stands, of which only the latest matters, and each finished match by itself, which is kept here until the JavaScript has
+// it. The Watch is told the names iPhone knows and whether its scoreboard is on (send). While it is on, the Watch asks
+// for each call to be made here (say): it is played before anything else and without the JavaScript, and the Watch, which
+// waits for the answer, speaks itself when there is none.
 
 import ExpoModulesCore
 import UIKit
@@ -20,7 +20,9 @@ final class Link: NSObject, WCSessionDelegate {
   private var waiting: [[String: Any]] = []
   private var last: [String: Any]? = nil
   private var sent: Set<String> = []
-  private var task: UIBackgroundTaskIdentifier = .invalid
+  // the scoreboard is on: calls are made here. Read and set on the main thread.
+  var board = false
+  private static let finished = "umpireFinished"
 
   func activate() {
     guard WCSession.isSupported() else { return }
@@ -38,7 +40,9 @@ final class Link: NSObject, WCSessionDelegate {
   func take() -> [[String: Any]] {
     lock.lock()
     defer { lock.unlock() }
-    let out = waiting
+    let kept = UserDefaults.standard.array(forKey: Link.finished) as? [[String: Any]] ?? []
+    UserDefaults.standard.removeObject(forKey: Link.finished)
+    let out = kept + waiting
     waiting = []
     return out
   }
@@ -101,10 +105,9 @@ final class Link: NSObject, WCSessionDelegate {
     let call = rest.removeValue(forKey: "say") as? [[String]]
     if let reply {
       if let call {
-        stayAwake()
         DispatchQueue.main.async {
-          let said = Voice.shared.play(call)
-          Voice.shared.keepAwake(true)
+          // only with the scoreboard in front: from a pocket or a bag, the Watch is the one to hear
+          let said = self.board && UIApplication.shared.applicationState == .active && Voice.shared.play(call)
           NSLog("[Umpire] asked by the Watch to say %@: %@", call.map { $0.joined(separator: "+") }.joined(separator: ", "), said ? "said" : "not said")
           reply(["said": said])
         }
@@ -112,28 +115,19 @@ final class Link: NSObject, WCSessionDelegate {
         reply([:])
       }
     }
-    if call != nil { rest["said"] = true }
     lock.lock()
     let listening = observing && module != nil
-    // only the latest matters: each says all the Watch knows
-    if !listening { waiting = [rest] }
+    if !listening {
+      if rest["finished"] != nil {
+        let kept = UserDefaults.standard.array(forKey: Link.finished) as? [[String: Any]] ?? []
+        UserDefaults.standard.set(Array((kept + [rest]).suffix(60)), forKey: Link.finished)
+      } else {
+        // only the latest matters: each says all the Watch knows
+        waiting = [rest]
+      }
+    }
     lock.unlock()
     if listening { module?.sendEvent("onHeard", rest) }
-  }
-
-  /// A little time to say it, with the app in the background.
-  private func stayAwake() {
-    DispatchQueue.main.async {
-      guard self.task == .invalid else { return }
-      self.task = UIApplication.shared.beginBackgroundTask(withName: "Umpire") { self.done() }
-      DispatchQueue.main.asyncAfter(deadline: .now() + 12) { self.done() }
-    }
-  }
-
-  private func done() {
-    guard task != .invalid else { return }
-    UIApplication.shared.endBackgroundTask(task)
-    task = .invalid
   }
 
   // MARK: WCSessionDelegate
@@ -157,6 +151,7 @@ final class Link: NSObject, WCSessionDelegate {
   }
 
   func session(_ session: WCSession, didReceiveApplicationContext applicationContext: [String: Any]) { heard(applicationContext) }
+  func session(_ session: WCSession, didReceiveUserInfo userInfo: [String: Any] = [:]) { heard(userInfo) }
   func session(_ session: WCSession, didReceiveMessage message: [String: Any]) { heard(message) }
   func session(_ session: WCSession, didReceiveMessage message: [String: Any], replyHandler: @escaping ([String: Any]) -> Void) {
     heard(message, reply: replyHandler)

@@ -1,12 +1,14 @@
-// The match being played, what is tapped, and what is said. Every tap is done here at once and kept on the Watch; the
-// iPhone is told, and is only ever asked to speak: if it doesn't answer in time, the Watch says the call itself.
+// The match being played, what is tapped, and what is said. The score is kept here and nowhere else: every tap is done
+// at once and kept on the Watch. iPhone is told, for its scoreboard and for the matches it keeps, and changes nothing.
 //
-// Between the two (set out in src/link.js, the iPhone's side): each sends the other what it knows as the application
-// context (the latest, delivered whenever the other wakes) and, in reach, as a message. Both keep the newer copy of the
-// match (Match.newer).
-//   the Watch to the iPhone   { match, setup, settings, by: "watch", say: [[recordings], …], id }
-//   the iPhone to the Watch   { match, setup, settings, people, cleared }
-// A name recorded on the iPhone arrives as a file, its own id as its name.
+// Between the two (src/core/state.js is iPhone's side):
+//   the Watch to iPhone   { by: "watch", match, cleared, people } as the application context (the latest, delivered
+//                         whenever iPhone's app wakes) and, in reach, as a message, with { say: [[recordings], …] } when
+//                         iPhone is to make the call; and { finished: match } once a match is over, by itself and
+//                         queued, so that it arrives however far away iPhone was
+//   iPhone to the Watch   { people, dropped, board }: the names it knows and those taken off, and whether its scoreboard is on. While it is, the calls
+//                         come from iPhone, which is louder and out on the bench; else from here.
+// A name recorded on iPhone arrives as a file, its own id as its name.
 
 import Accessibility
 import Foundation
@@ -16,28 +18,33 @@ import WatchKit
 
 struct Settings: Equatable {
     var calls = true          // the score is called out loud
-    var iphone = true         // through the iPhone when it is near; else the Watch
     var ends = true           // "Change ends."
     var workout = true        // a match is a tennis workout
-    var at: Double = 0        // when they were last changed: the later copy is kept
 
     init() {}
     init(_ dict: [String: Any]) {
         calls = (dict["calls"] as? NSNumber)?.boolValue ?? true
-        iphone = (dict["from"] as? String ?? "iphone") != "watch"
         ends = (dict["ends"] as? NSNumber)?.boolValue ?? true
         workout = (dict["workout"] as? NSNumber)?.boolValue ?? true
-        at = (dict["at"] as? NSNumber)?.doubleValue ?? 0
     }
-    var plain: [String: Any] { ["calls": calls, "from": iphone ? "iphone" : "watch", "ends": ends, "workout": workout, "at": at] }
+    var plain: [String: Any] { ["calls": calls, "ends": ends, "workout": workout] }
 }
 
 final class Umpire: NSObject, ObservableObject {
     static let shared = Umpire()
 
     @Published private(set) var match: Match? = nil
-    @Published var setup = Setup() { didSet { if setup != oldValue { keep() } } }
+    @Published var setup = Setup() {
+        didSet {
+            guard setup != oldValue else { return }
+            // a toss is for the two who were there, and stands until someone else is set to serve
+            if let toss, setup.players != oldValue.players || setup.doubles != oldValue.doubles || setup.server != toss.server { self.toss = nil }
+            keep()
+        }
+    }
     @Published private(set) var settings = Settings()
+    /// The toss for the next match, once there has been one: who won it, and what they chose.
+    @Published private(set) var toss: Toss? = nil
     /// Names used lately, on either, the latest first.
     @Published private(set) var people: [String] = []
     /// What has just been said, on the screen for a moment, and the side the point went to.
@@ -50,6 +57,11 @@ final class Umpire: NSObject, ObservableObject {
     private var lastTap = Date.distantPast
     private var captionWork: DispatchWorkItem? = nil
     private var litWork: DispatchWorkItem? = nil
+    private var takes = Takes()
+    // iPhone's scoreboard is on, so the calls come from there
+    private var board = false
+    // the copy of a finished match iPhone was last sent
+    private var sent = ""
 
     private override init() {
         shown = Sample.asked()
@@ -70,9 +82,10 @@ final class Umpire: NSObject, ObservableObject {
         Sample.play(self)
     }
 
-    func sample(_ match: Match?, setup: Setup, people: [String], caption: String?) {
+    func sample(_ match: Match?, setup: Setup, toss: Toss?, people: [String], caption: String?) {
         self.match = match
         self.setup = setup
+        self.toss = toss
         self.people = people
         self.caption = caption
     }
@@ -88,12 +101,23 @@ final class Umpire: NSObject, ObservableObject {
 
     var wantsWorkout: Bool { settings.workout && match != nil && match?.isOver == false }
 
-    func start() {
+    /// The coin has come down for a side, and they have chosen: the match is set up with whoever serves.
+    func tossed(_ side: Int, serve: Bool) {
+        let made = Toss(won: side, serve: serve)
+        setup.server = made.server
+        toss = made
+        WKInterfaceDevice.current().play(.click)
         let next = Match(setup)
+        say(Calls.tossed(side, serve: serve, next.who(recorded(next)), way: next.way), next)
+    }
+
+    func start() {
+        let next = Match(setup, toss: toss)
         match = next
+        toss = nil
         remember(setup.players.flatMap { $0 })
         WKInterfaceDevice.current().play(.start)
-        said(Calls.opening(next.score, next.who(recorded(next))))
+        said(next.opening(recorded(next)))
         if settings.workout { Workout.shared.start() }
     }
 
@@ -108,7 +132,20 @@ final class Umpire: NSObject, ObservableObject {
         let big = next.score.games != games || next.score.sets.count != sets
         WKInterfaceDevice.current().play(next.isOver ? .success : big ? .directionUp : .click)
         said(call)
-        if next.isOver { Workout.shared.stop() }
+        if next.isOver { finish() }
+    }
+
+    /// The match is over: its workout ends, what it measured is kept with the match, and iPhone is sent it.
+    private func finish() {
+        guard let id = match?.id else { return }
+        Workout.shared.stop { [weak self] body in
+            guard let self, var over = self.match, over.id == id, over.isOver else { return }
+            if let body { over.measured(over.body.map { Measured(kcal: $0.kcal + body.kcal, heart: $0.heart > 0 ? $0.heart : body.heart, peak: max($0.peak, body.peak), metres: $0.metres + body.metres) } ?? body) }
+            self.match = over
+            self.keep()
+            self.tell()
+            self.hand(over)
+        }
     }
 
     func undo() {
@@ -123,7 +160,7 @@ final class Umpire: NSObject, ObservableObject {
 
     func sayAgain() {
         guard let match else { return }
-        said(Calls.say(match.score, match.who(recorded(match))), even: true)
+        said(match.said(recorded(match)), even: true)
     }
 
     func changeServer() {
@@ -142,32 +179,30 @@ final class Umpire: NSObject, ObservableObject {
         match = next
         keep()
         tell()
-        Workout.shared.stop()
+        finish()
     }
 
     /// Done with a match that is over: back to the start, set up as it was.
     func done() {
         guard let over = match else { return }
+        hand(over)
         cleared = over.id
         match = nil
         keep()
         tell()
-        Workout.shared.stop()
     }
     private var cleared = ""
 
     func change(_ edit: (inout Settings) -> Void) {
         edit(&settings)
-        settings.at = Match.now()
         keep()
-        tell()
         if settings.workout && wantsWorkout { Workout.shared.start() }
         if !settings.workout { Workout.shared.stop() }
     }
 
     private func remember(_ names: [String]) {
         let used = names.filter { !$0.isEmpty }
-        people = Array((used + people.filter { !used.contains($0) }).prefix(12))
+        people = Array((used + people.filter { !used.contains($0) }).prefix(24))
         keep()
     }
 
@@ -175,34 +210,44 @@ final class Umpire: NSObject, ObservableObject {
 
     private func recorded(_ m: Match) -> [Bool] { m.setup.spoken.map { Voice.shared.hasName($0) } }
 
-    /// A call: on the screen for a moment, and out loud, from the iPhone when it is near, else from here.
+    /// A call in the match: kept and told, on the screen for a moment, and out loud.
     private func said(_ call: [Line], even: Bool = false) {
         keep()
         show(call)
         guard settings.calls || even, let match else { tell(); return }
+        say(call, match)
+    }
+
+    /// Says it from iPhone while its scoreboard is on, else from here. Which take of each recording is chosen here, so a
+    /// line is never said the same way twice running, whoever says it.
+    private func say(_ call: [Line], _ match: Match) {
+        guard settings.calls || self.match != nil else { return }
         let names = match.setup.spoken
         let parts = Calls.sayable(call) { Voice.shared.has($0) }.map { sentence in
             sentence.map { id -> String in
-                guard id.hasPrefix("@") else { return id }
-                let side = id.dropFirst().first == "1" ? 1 : 0
-                return Voice.id(names[side], on: id.hasSuffix("+"))
+                let plain = id.hasPrefix("@") ? Voice.id(names[id.dropFirst().first == "1" ? 1 : 0], on: id.hasSuffix("+")) : id
+                return takes.next(plain) { Voice.shared.has($0) }
             }
         }
         guard !parts.isEmpty else { tell(); return }
-        guard settings.iphone, inReach else {
+        guard board, inReach else {
             let said = Voice.shared.play(parts)
-            NSLog("[Umpire] said on Apple Watch: %@", said ? "yes" : "no")
+            NSLog("[Umpire] said on Apple Watch: %@ (%@)", parts.map { $0.joined(separator: "+") }.joined(separator: ", "), said ? "yes" : "no")
             tell()
             return
         }
         Voice.shared.stop()
-        // asked of the iPhone; said here if it hasn't answered in time, once
+        // asked of iPhone; said here if it hasn't answered in time, once
         var answered = false
-        let here = { (iphoneSaid: Bool) in
+        let here = { [weak self] (iphoneSaid: Bool) in
             guard !answered else { return }
             answered = true
             NSLog("[Umpire] said on %@", iphoneSaid ? "iPhone" : "Apple Watch, for want of iPhone")
-            if !iphoneSaid { Voice.shared.play(parts) }
+            if !iphoneSaid {
+                // its scoreboard isn't on after all: the next is said from here at once, until it says that it is
+                self?.board = false
+                Voice.shared.play(parts)
+            }
         }
         tell(say: parts) { ok in DispatchQueue.main.async { here(ok) } }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.9) { here(false) }
@@ -211,9 +256,9 @@ final class Umpire: NSObject, ObservableObject {
     private func show(_ call: [Line]) {
         // the first thing said, and a change of ends, which is what players need to see
         var words = call.first?.words ?? ""
-        if words == "Correction.", call.count > 1 { words = call[1].words }
+        if words.hasPrefix("Correction."), call.count > 1 { words = call[1].words }
         if words.hasPrefix("Best of") || words == "One set." { words = call.dropFirst().first?.words ?? words }
-        if call.count > 1, call.last?.words == "Change ends." { words += " Change ends." }
+        if call.count > 1, call.last?.words.hasPrefix("Change ends") == true { words += " Change ends." }
         guard !words.isEmpty else { return }
         if words.hasSuffix(".") { words.removeLast() }
         caption = words
@@ -240,10 +285,18 @@ final class Umpire: NSObject, ObservableObject {
         return session.activationState == .activated && session.isReachable
     }
 
+    /// A finished match by itself, queued by watchOS until iPhone has it.
+    private func hand(_ over: Match) {
+        let copy = "\(over.id) \(over.rev)"
+        guard shown == nil, copy != sent, !over.won.isEmpty, WCSession.isSupported(), WCSession.default.activationState == .activated else { return }
+        sent = copy
+        WCSession.default.transferUserInfo(["by": "watch", "finished": over.plain])
+    }
+
     /// The iPhone is told how things stand, and asked to say something (say, answered with whether it did).
     private func tell(say: [[String]]? = nil, _ answer: ((Bool) -> Void)? = nil) {
         guard shown == nil, WCSession.isSupported(), WCSession.default.activationState == .activated else { answer?(false); return }
-        var out: [String: Any] = ["by": "watch", "setup": setup.plain, "settings": settings.plain, "people": people, "sentAt": Match.now()]
+        var out: [String: Any] = ["by": "watch", "people": people, "sentAt": Match.now()]
         if let match { out["match"] = match.plain }
         if !cleared.isEmpty { out["cleared"] = cleared }
         do { try WCSession.default.updateApplicationContext(out) } catch { NSLog("[Umpire] not left for iPhone: %@", String(describing: error)) }
@@ -261,19 +314,12 @@ final class Umpire: NSObject, ObservableObject {
     private func heard(_ dict: [String: Any]) {
         DispatchQueue.main.async {
             guard self.shown == nil else { return }
-            let theirs = Match(dict["match"] as? [String: Any])
-            let clearedThere = dict["cleared"] as? String ?? ""
-            let was = self.match
-            if let mine = self.match, mine.id == clearedThere { self.match = nil }
-            if let theirs, theirs.id != self.cleared, Match.newer(self.match, theirs) != self.match { self.match = theirs }
-            if let s = dict["settings"] as? [String: Any], Settings(s).at > self.settings.at { self.settings = Settings(s) }
-            if self.match == nil, let s = dict["setup"] as? [String: Any] { self.setup = Setup(s) }
+            if let on = (dict["board"] as? NSNumber)?.boolValue { self.board = on }
+            let dropped = dict["dropped"] as? [String] ?? []
+            self.people.removeAll { dropped.contains($0) }
             for name in (dict["people"] as? [String] ?? []).reversed() where !self.people.contains(name) { self.people.insert(name, at: 0) }
-            self.people = Array(self.people.prefix(12))
+            self.people = Array(self.people.prefix(24))
             self.keep()
-            if self.match != was {
-                if self.wantsWorkout { Workout.shared.start() } else { Workout.shared.stop() }
-            }
         }
     }
 
@@ -309,7 +355,7 @@ extension Umpire: WCSessionDelegate {
 enum Sample {
     static func asked() -> String? {
         let words = UserDefaults.standard.string(forKey: "umpireShow") ?? ""
-        return ["start", "players", "match", "called", "advantage", "doubles", "tiebreak", "more", "over", "options"].contains(words) ? words : nil
+        return ["start", "toss", "tossed", "players", "match", "called", "advantage", "doubles", "tiebreak", "more", "over", "options"].contains(words) ? words : nil
     }
 
     /// A real match, played by itself on the simulator with the iPhone app beside it (-umpirePlay 00110): each point is
@@ -344,7 +390,8 @@ enum Sample {
         case "over": games("0101010100" + "0101010100")
         default: break
         }
-        let none = ["start", "players", "options"].contains(what)
-        umpire.sample(none ? nil : m, setup: setup, people: ["Morag", "Sam", "Ewan", "Priya", "Callum"], caption: caption)
+        let none = ["start", "players", "options", "toss", "tossed"].contains(what)
+        if what == "over" { m.measured(Measured(kcal: 486, heart: 139, peak: 172, metres: 3420)) }
+        umpire.sample(none ? nil : m, setup: setup, toss: nil, people: ["Morag", "Sam", "Ewan", "Priya", "Callum"], caption: caption)
     }
 }

@@ -1,0 +1,147 @@
+/* What a match was made of, worked out from who won each point and when (match.js): the numbers on iPhone's match page
+   and in its reel. Sides are 0 and 1 throughout; a figure for both is [side 0's, side 1's]. */
+import { board, newScore, point } from './score.js';
+import { sideLabels, stateOf } from './match.js';
+
+const other = (side) => 1 - side;
+const HARD = 6; // points in a row worth a mention
+const LONG = 10; // points in a game that make it a long one
+
+/* Returns null for a match without a point, else:
+     minutes, played (points), points
+     serve      { won, of } for each side's own service points
+     breaks     { won, of } for each side's break points
+     games      games won
+     flow       after each point, how many points side 0 is ahead by (starting at 0)
+     marks      where each set ended: { at: the point's number, games }
+     run        the most points in a row: { side, points }
+     game       the longest game: { points, deuces, set, score: games before it, winner, seconds }
+     saved      match points saved by whoever won: a number
+     back       the biggest lead in games overturned to win a set: { side, set, from: [own, theirs], to: [own, theirs] }
+     ahead      the last point after which the winner was never behind or level (its number), or null
+     sets       { games, seconds } each
+     body       what the Watch measured, or null */
+export function statsOf(match) {
+  if (!match || !match.won) return null;
+  const timed = match.when && match.when.length === match.won.length ? match.when : null;
+  const pair = () => ({ won: [0, 0], of: [0, 0] });
+  const out = { played: match.won.length, points: [0, 0], games: [0, 0], serve: pair(), breaks: pair(), flow: [0], marks: [], run: { side: 0, points: 0 }, game: null, saved: 0, back: null, ahead: null, sets: [], body: match.body || null };
+  let s = newScore({ server: match.setup.server, format: match.setup.format });
+  let run = 0;
+  let deuces = 0;
+  let from = 0; // where the game being played began
+  let worst = [0, 0]; // each side's biggest deficit in games in this set
+  let worstAt = [null, null];
+  const matchPoints = [0, 0];
+  const at = (n) => (timed ? (n > 0 ? timed[n - 1] : 0) : 0);
+  let setFrom = 0;
+  [...match.won].forEach((ch, i) => {
+    const side = Number(ch);
+    const b = board(s);
+    for (const x of [0, 1]) {
+      const next = point(s, x).events;
+      if (next.some((e) => e.type === 'game') && !s.tiebreak && b.server !== x) { out.breaks.of[x]++; if (x === side) out.breaks.won[x]++; }
+      if (next.some((e) => e.type === 'match')) matchPoints[x]++;
+    }
+    out.serve.of[b.server]++;
+    if (side === b.server) out.serve.won[side]++;
+    out.points[side]++;
+    run = i && match.won[i - 1] === ch ? run + 1 : 1;
+    if (run > out.run.points) out.run = { side, points: run };
+    out.flow.push(out.flow[i] + (side ? -1 : 1));
+
+    const before = s;
+    const { state, events } = point(s, side);
+    if (!state.tiebreak && !before.tiebreak && state.points[0] >= 3 && state.points[0] === state.points[1]) deuces++;
+    if (events.some((e) => e.type === 'game')) {
+      const points = i + 1 - from;
+      out.games[side]++;
+      if (!before.tiebreak && (!out.game || points > out.game.points)) {
+        out.game = { points, deuces, set: before.sets.length, score: before.games.slice(), winner: side, seconds: at(i + 1) - at(from) };
+      }
+      from = i + 1;
+      deuces = 0;
+      const set = events.find((e) => e.type === 'set');
+      if (!set) {
+        for (const x of [0, 1]) {
+          const down = state.games[other(x)] - state.games[x];
+          if (down > worst[x]) { worst[x] = down; worstAt[x] = [state.games[x], state.games[other(x)]]; }
+        }
+      } else {
+        const w = set.winner;
+        const last = state.sets[state.sets.length - 1];
+        if (!last.match && worst[w] >= 2 && (!out.back || worst[w] > out.back.from[1] - out.back.from[0])) {
+          out.back = { side: w, set: state.sets.length - 1, from: worstAt[w], to: [last.games[w], last.games[other(w)]] };
+        }
+        out.marks.push({ at: i + 1, games: (last.match ? last.tiebreak : last.games).slice() });
+        out.sets.push({ games: (last.match ? last.tiebreak : last.games).slice(), seconds: at(i + 1) - at(setFrom) });
+        setFrom = i + 1;
+        worst = [0, 0];
+        worstAt = [null, null];
+      }
+    }
+    s = state;
+  });
+  if (s.over) {
+    out.saved = matchPoints[other(s.winner)];
+    const sign = s.winner ? -1 : 1;
+    let k = out.flow.length - 1;
+    while (k > 0 && out.flow[k] * sign > 0) k--;
+    out.ahead = out.flow[out.flow.length - 1] * sign > 0 ? k + 1 : null;
+  }
+  out.minutes = Math.max(1, Math.round((timed ? at(out.played) : (match.at - Date.parse(match.id)) / 1000) / 60));
+  return out;
+}
+
+export const percent = (won, of) => (of ? Math.round((won / of) * 100) : null);
+export const long = (minutes) => (minutes >= 60 ? `${Math.floor(minutes / 60)} h ${minutes % 60} min` : `${minutes} min`);
+const setWords = (match, i) => (match.setup.format.sets === 1 ? 'set' : ['first set', 'second set', 'final set'][i]);
+
+/* The rows two sides are compared in: { title, values: [as shown], share: [0 to 1 of the row's bar] }. */
+export function rowsOf(stats) {
+  const rows = [];
+  const share = ([a, b]) => (a + b ? [a / (a + b), b / (a + b)] : [0.5, 0.5]);
+  rows.push({ title: 'Points Won', values: stats.points.map(String), share: share(stats.points) });
+  const serve = [0, 1].map((x) => percent(stats.serve.won[x], stats.serve.of[x]));
+  if (serve.every((x) => x != null)) rows.push({ title: 'Points Won on Serve', values: serve.map((x) => `${x}%`), share: share(serve) });
+  if (stats.breaks.of[0] + stats.breaks.of[1]) rows.push({ title: 'Break Points Won', values: [0, 1].map((x) => (stats.breaks.of[x] ? `${stats.breaks.won[x]} of ${stats.breaks.of[x]}` : '0')), share: share(stats.breaks.won) });
+  return rows;
+}
+
+// a side with no name, inside a sentence
+const within = (name) => (['You', 'Us', 'Them'].includes(name) ? name.toLowerCase() : name);
+const severalIn = (name) => name.includes(' & ') || ['You', 'Us', 'Them'].includes(name);
+
+/* The shape of the match in a line, about whoever won it; what stood out in it is momentsOf's. */
+export function storyOf(match, stats) {
+  const s = stateOf(match);
+  if (!s.over) return 'As it stood.';
+  const w = s.winner;
+  const name = sideLabels(match.setup)[w];
+  const own = { You: 'You', Us: 'We', Them: 'They' }[name] || name;
+  const sets = s.sets.map((x) => (x.match ? x.tiebreak : x.games)).map((g) => (g[w] > g[other(w)] ? w : other(w)));
+  const last = s.sets[s.sets.length - 1];
+  if (stats.points[w] < stats.points[other(w)]) return `${own} won it with fewer points.`;
+  if (sets.length === 1) return last.games[0] + last.games[1] === 13 ? 'It took a tie-break.' : stats.ahead === 1 ? `${own} led from start to finish.` : `${own} ${severalIn(name) ? 'take' : 'takes'} the set.`;
+  if (sets[0] !== w) return `${own} came from a set down.`;
+  if (sets.length === 3) return last.match ? 'It went to a match tie-break.' : 'It went to a final set.';
+  const led = stats.ahead === 1 && !(stats.back && stats.back.side === w);
+  return led ? `${own} led from start to finish.` : `${own} ${severalIn(name) ? 'win' : 'wins'} in straight sets.`;
+}
+
+/* The moments worth a scene, the best first, two at most: { label, big, line }. */
+export function momentsOf(match, stats) {
+  const names = sideLabels(match.setup);
+  const out = [];
+  if (stats.back && stats.back.from[1] - stats.back.from[0] >= 2) {
+    const { side, set, from, to } = stats.back;
+    out.push({ label: 'Comeback', big: `${to[0]}–${to[1]}`, line: `${names[side]}, from ${from[0]}–${from[1]} down in the ${setWords(match, set)}` });
+  }
+  if (stats.game && stats.game.points >= LONG) {
+    const { points, set, score } = stats.game;
+    out.push({ label: 'Longest game', big: `${points} points`, line: `At ${Math.max(...score)}–${Math.min(...score)} in the ${setWords(match, set)}` });
+  }
+  if (stats.run.points >= HARD) out.push({ label: 'Longest run', big: `${stats.run.points} in a row`, line: `Points won by ${within(names[stats.run.side])}` });
+  if (stats.saved) out.unshift({ label: 'Match points saved', big: String(stats.saved), line: `By ${within(names[stateOf(match).winner])}` });
+  return out.slice(0, 2);
+}

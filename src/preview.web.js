@@ -5,5 +5,6 @@ import { sampleFor } from './core/sample';
 const sample = typeof window === 'undefined' ? null : sampleFor(window.location.search);
 export const previewScreen = sample && sample.screen;
 export const previewed = sample && sample.state;
+export const previewMake = !!(sample && sample.make);
 const inset = ((sample && sample.inset) || '').split(',').map(Number);
 export const previewInset = inset.length === 4 && inset.every(Number.isFinite) ? { top: inset[0], right: inset[1], bottom: inset[2], left: inset[3] } : null;

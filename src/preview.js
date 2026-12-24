@@ -8,4 +8,5 @@ try { asked = Settings.get('umpireShow'); } catch (e) { asked = null; }
 const sample = typeof asked === 'string' ? sampleFor(asked) : null;
 export const previewScreen = sample && sample.screen;
 export const previewed = sample && sample.state;
+export const previewMake = !!(sample && sample.make);
 export const previewInset = null;

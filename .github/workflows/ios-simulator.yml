@@ -35,6 +35,9 @@ jobs:
       - name: Install
         run: npm ci
 
+      - name: The reels' music
+        run: npm run music
+
       # the Watch's rules are held to the iPhone's here too, by Xcode's own Swift
       - name: Tests
         run: npm test
@@ -118,19 +121,26 @@ jobs:
             sleep "${3:-5}"
             xcrun simctl io "$DEVICE" screenshot "sim-shots/$2.png"
           }
-          show "screen=home&new=1" iphone-01-home 14
-          show "screen=home" iphone-02-home-names
+          show "screen=home&past=0" iphone-01-home 14
+          show "screen=home" iphone-02-home-last
           show "screen=home&match=play" iphone-03-in-play
-          show "screen=board&match=called" iphone-04-called
+          show "screen=board&match=called" iphone-04-scoreboard
           show "screen=board&match=deuce" iphone-05-advantage
           show "screen=board&match=long" iphone-06-long-names
-          show "screen=board&match=over" iphone-07-result
-          show "screen=matches" iphone-08-matches
-          show "screen=calls" iphone-09-calls
+          show "screen=matches" iphone-07-matches
+          show "screen=match" iphone-08-match
+          show "screen=reel" iphone-09-reel 8
           show "screen=names" iphone-10-names
           xcrun simctl ui "$DEVICE" appearance dark
-          show "screen=home" iphone-11-home-dark
+          show "screen=match" iphone-11-match-dark
           xcrun simctl ui "$DEVICE" appearance light
+          # a reel really made: filmed by iOS's own recorder, with its music
+          show "screen=reel&make=1" iphone-12-making 12
+          sleep 26
+          xcrun simctl io "$DEVICE" screenshot sim-shots/iphone-13-made.png
+          DATA=$(xcrun simctl get_app_container "$DEVICE" "$BUNDLE" data)
+          find "$DATA/Library/Caches/reels" -name '*.mp4' -exec cp {} sim-shots/reel.mp4 \; || true
+          ls -l sim-shots
           echo "IPHONE_SIM=$DEVICE" >> "$GITHUB_ENV"
           echo "WATCH=$WATCH" >> "$GITHUB_ENV"
           echo "IPHONE_APP=$APP" >> "$GITHUB_ENV"
@@ -144,7 +154,7 @@ jobs:
           W=com.franciscogozalo.lineumpire.watchkitapp
           WATCHAPP="$IPHONE_APP/Watch/UmpireWatch.app"
           pages() {
-            for PAGE in start players options match called advantage doubles tiebreak more over; do
+            for PAGE in start toss tossed players options match called advantage doubles tiebreak more over; do
               xcrun simctl terminate "$1" "$W" 2>/dev/null || true
               xcrun simctl launch "$1" "$W" -umpireShow "$PAGE"
               sleep 4

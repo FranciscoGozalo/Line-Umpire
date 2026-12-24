@@ -1,5 +1,5 @@
 /* The recordings, from their masters to where each app takes them. A master (assets/voice/<id>.wav, 24 kHz mono 16-bit)
-   is kept once, by the id src/core/calls.js gives its words; this makes a smaller copy (AAC, 64 kilobits) of each in the
+   is kept once, by the id src/core/calls.js gives its words, and _t2, _t3… for its other takes; this makes a smaller copy (AAC, 64 kilobits) of each in the
    Watch's folder and the iPhone module's, and the browser's list. The copies are committed: the build has no ffmpeg.
 
      node tools/voice-files.mjs            makes the copies that are missing or older than their masters
@@ -7,7 +7,7 @@
 import { execFileSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { recordings } from '../src/core/calls.js';
+import { allTakes } from '../src/core/calls.js';
 
 const root = new URL('..', import.meta.url).pathname;
 export const MASTERS = join(root, 'assets/voice');
@@ -16,12 +16,12 @@ export const mastersHere = () => readdirSync(MASTERS).filter((f) => f.endsWith('
 export const webList = (ids) => `/* Written by tools/voice-files.mjs: the recordings, for a browser. */\nexport const CLIPS = {\n${ids.map((id) => `  ${id}: require('../../assets/voice/${id}.wav'),`).join('\n')}\n};\n`;
 
 if (import.meta.url === `file://${process.argv[1]}`) {
-  const all = recordings();
+  const all = allTakes();
   const here = mastersHere();
   if (process.argv.includes('--missing')) {
-    const missing = [...all].filter(([id]) => !here.includes(id));
-    for (const [id, words] of missing) console.log(`${id.padEnd(22)} ${words}`);
-    console.log(`\n${missing.length} of ${all.size} to record, ${missing.reduce((n, [, w]) => n + w.length, 0)} characters`);
+    const missing = all.filter(({ id }) => !here.includes(id));
+    for (const { id, words } of missing) console.log(`${id.padEnd(26)} ${words}`);
+    console.log(`\n${missing.length} of ${all.length} to record, ${missing.reduce((n, { words }) => n + words.length, 0)} characters`);
   } else {
     const [watch, phone] = COPIES;
     for (const dir of COPIES) mkdirSync(dir, { recursive: true });

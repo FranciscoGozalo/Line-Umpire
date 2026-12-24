@@ -1,32 +1,35 @@
-/* Umpire on iPhone: one page at a time (Home, the match, Matches, Calls, Names), over the state of src/umpire.js. */
+/* Umpire on iPhone: one page at a time (Home, the scoreboard, Matches, a match, its reel, Names), over the state of
+   src/umpire.js. */
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, BackHandler, Platform, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
-import { previewInset, previewScreen } from './preview';
+import { previewed, previewInset, previewScreen } from './preview';
 import { Sized } from './ui/layout';
 import { useColours, useReduceMotion } from './ui/theme';
 import Board from './screens/Board';
-import Calls from './screens/Calls';
 import Home from './screens/Home';
+import Match from './screens/Match';
 import Matches from './screens/Matches';
 import Names from './screens/Names';
+import Reel from './screens/Reel';
 import { useUmpire } from './umpire';
 import { isOver } from './core/match';
 
-const SCREENS = { home: Home, board: Board, matches: Matches, calls: Calls, names: Names };
-const BACK = { board: 'home', matches: 'home', calls: 'home', names: 'calls' };
+const SCREENS = { home: Home, board: Board, matches: Matches, match: Match, reel: Reel, names: Names };
+const BACK = { board: 'home', matches: 'home', match: 'matches', reel: 'match', names: 'home' };
 
 function Pages() {
   const C = useColours();
   const reduce = useReduceMotion();
   const { match } = useUmpire();
-  // a match being played, or just won, is what the app opens on
-  const [at, setAt] = useState(previewScreen || (match ? 'board' : 'home'));
+  // a match being played is what the app opens on
+  const [{ at, about }, setAt] = useState({ at: previewScreen || (match && !isOver(match) ? 'board' : 'home'), about: previewed ? previewed.about : null });
   const fade = useRef(new Animated.Value(1)).current;
-  const go = (to) => {
+  // about: the id of the match a page is for, kept on the way back
+  const go = (to, id) => {
     if (to === at || !SCREENS[to]) return;
-    setAt(to);
+    setAt({ at: to, about: id || about });
     fade.setValue(0);
     Animated.timing(fade, { toValue: 1, duration: reduce ? 120 : 220, useNativeDriver: Platform.OS !== 'web' }).start();
   };
@@ -46,7 +49,7 @@ function Pages() {
   return (
     <View style={[s.fill, { backgroundColor: at === 'board' ? '#0B100D' : C.bg }]}>
       <StatusBar style={C.dark ? 'light' : 'dark'} />
-      <Animated.View style={[s.fill, { opacity: previewScreen ? 1 : fade }]}><Screen key={at} go={go} /></Animated.View>
+      <Animated.View style={[s.fill, { opacity: previewScreen ? 1 : fade }]}><Screen key={at} go={go} id={about} /></Animated.View>
     </View>
   );
 }

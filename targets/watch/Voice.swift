@@ -20,11 +20,9 @@ final class Voice {
     }()
 
     /// A name's recordings by the name's own words, worked out the same way on the iPhone (src/names.js nameId):
-    /// "name_1a2b3c4d", with "_on" for the one said when the sentence goes on.
+    /// "name_1a2b3c4d", with "_on" for the one said when the sentence goes on, and "_t2" and "_t3" for its other takes.
     static func id(_ spoken: String, on: Bool) -> String {
-        var h: UInt32 = 0x811c9dc5
-        for byte in spoken.lowercased().utf8 { h = (h ^ UInt32(byte)) &* 0x01000193 }
-        return "name_" + String(format: "%08x", h) + (on ? "_on" : "")
+        "name_" + String(format: "%08x", Match.fnv(spoken.lowercased())) + (on ? "_on" : "")
     }
 
     private func url(_ id: String) -> URL? {

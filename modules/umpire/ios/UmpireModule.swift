@@ -35,13 +35,16 @@ public class UmpireModule: Module {
       Voice.shared.stop()
     }.runOnQueue(.main)
 
-    // A match is on: a Bluetooth speaker is kept from going to sleep between calls.
-    AsyncFunction("keepSpeakerAwake") { (on: Bool) in
+    // The scoreboard is on, with its sound: the Watch's calls are made here, and a Bluetooth speaker is kept from going
+    // to sleep between them.
+    AsyncFunction("board") { (on: Bool) in
+      Link.shared.board = on
       Voice.shared.keepAwake(on)
     }.runOnQueue(.main)
 
-    Function("route") { () -> [String: String] in
-      return Voice.shared.route()
+    // A recording's own bytes, or the music for a reel of so many seconds ("music_25"), for the page that films a reel.
+    AsyncFunction("bytes") { (id: String) -> String? in
+      return Voice.shared.bytes(id)?.base64EncodedString()
     }
 
     // A name just recorded, tidied and kept under its id, and sent to the Watch.
@@ -51,7 +54,7 @@ public class UmpireModule: Module {
       return true
     }
 
-    // The names of a match, sent to a Watch that may not have them yet.
+    // Names' recordings, sent to a Watch that may not have them yet.
     Function("sendNames") { (ids: [String]) in
       for id in ids {
         if let url = Voice.shared.name(id) { Link.shared.sendName(id, url) }

@@ -1,12 +1,12 @@
 /* The players' names in The Tennis Broker voice, recorded by ElevenLabs from this iPhone with a key of its owner's own
    (the Names page; kept in the Keychain by src/secure.js, and sent to ElevenLabs alone).
 
-   A name is recorded once, in two ways (core/names.js), tidied and kept by the native side (modules/umpire keepName) and
+   A name is recorded once, three times each of the two ways it is said (core/names.js), tidied and kept by the native side (modules/umpire keepName) and
    sent to Apple Watch; after that it costs nothing and needs no signal. A match never waits for one: until a name is
    recorded, the score is called without it. */
 import { Directory, File, Paths } from 'expo-file-system';
 import { fetch } from 'expo/fetch';
-import { keepName } from '../modules/umpire';
+import { have, keepName } from '../modules/umpire';
 import { nameTexts } from './core/names';
 import { keyFrom, keyShown, pickBrokerVoice, speechRequest } from './core/phrases';
 import { getSecret, setSecret } from './secure';
@@ -63,9 +63,8 @@ export async function forgetKey() {
   await setSecret(VOICE, null);
 }
 
-/* Records a name both ways. Answers 'ready', 'none' (no key), or what stopped it. */
+/* Records a name, every take of both ways. Answers 'ready', 'none' (no key), or what stopped it. */
 export async function recordName(spoken) {
-  if (hasName(spoken)) return 'ready';
   const key = await getSecret(KEY);
   if (!key) return 'none';
   let voice = await getSecret(VOICE);
@@ -76,7 +75,10 @@ export async function recordName(spoken) {
     await setSecret(VOICE, voice);
   }
   try {
-    for (const { id, words } of nameTexts(spoken)) {
+    const texts = nameTexts(spoken);
+    // one stopped half way carries on with the rest
+    const there = have(texts.map((t) => t.id));
+    for (const { id, words } of texts.filter((t) => !there.has(t.id))) {
       const { url, body } = speechRequest(voice, words);
       const res = await request(url, { method: 'POST', headers: { 'xi-api-key': key, 'Content-Type': 'application/json', Accept: 'audio/mpeg' }, body: JSON.stringify(body) });
       if (res.status === 401 || res.status === 403) return 'refused';

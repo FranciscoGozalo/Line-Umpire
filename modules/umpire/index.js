@@ -8,8 +8,10 @@ const Native = requireNativeModule('Umpire');
 export const have = (ids) => new Set(Native.have(ids));
 export const say = (call) => Native.say(call).catch(() => false);
 export const hush = () => { Native.hush().catch(() => {}); };
-export const keepSpeakerAwake = (on) => { Native.keepSpeakerAwake(!!on).catch(() => {}); };
-export const route = () => Native.route();
+// The scoreboard is on, with its sound: the Watch's calls are made here.
+export const board = (on) => { Native.board(!!on).catch(() => {}); };
+// a recording's bytes, or a reel's music's ("music_25"), in base64; null when it isn't here
+export const bytes = (id) => Native.bytes(id).catch(() => null);
 export const keepName = (id, uri) => Native.keepName(id, uri).catch(() => false);
 export const sendNames = (ids) => Native.sendNames(ids);
 export const tell = (state) => Native.tell(state);

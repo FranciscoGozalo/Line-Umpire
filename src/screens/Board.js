@@ -1,161 +1,119 @@
-/* The match on iPhone: a scoreboard to stand by the net or on a bench, and to give points on. The screen is the court:
-   the other side at the top and yours at the foot, or yours on the left when iPhone is on its side; a tap on a side is
-   its point. Over the net, the few things that aren't a point. When the match is won, its result. */
+/* The scoreboard: iPhone out on the bench or by the net post, showing the match the Watch is keeping. It is only looked
+   at (Francisco, 24 December 2026: "The phone can be used as a tiny scoreboard instead"): two rows, as on a court's own
+   board, with nothing to tap by mistake but the way out and the sound. While it is on, with its sound, the calls come from
+   here. On its side the rows have the figures beside the names; upright, below them. */
 import React, { useEffect } from 'react';
-import { Pressable, Share, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { stayAwake } from '../awake';
-import { boardOf, canTakeBack, isOver, resultOf, sideLabels, sideNames } from '../core/match';
-import { again, changeSettings, done, point, swapServer, undo, useUmpire } from '../umpire';
-import { F, FeatureCard } from '../ui/feature';
-import { CallIcon, Chevron, ShareIcon, SpeakerIcon, SwapIcon, TickIcon, UndoIcon } from '../ui/icons';
+import { boardOf, formatWords, isOver, sideLabels } from '../core/match';
+import { scoreboard, setSound, useUmpire } from '../umpire';
+import { CloseIcon, SpeakerIcon } from '../ui/icons';
 import { RoundButton, SIZE, Tx } from '../ui/kit';
-import { Page, useShape } from '../ui/layout';
-import { Ball, ScoreRows } from '../ui/score';
+import { useShape } from '../ui/layout';
+import { Ball } from '../ui/score';
 import { BRAND, Scheme } from '../ui/theme';
 
-const INK = { on: BRAND.limeInk, off: '#FFFFFF' };
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+const said = (b, side) => (b.points[side] === 'Ad' ? 'advantage' : b.points[side] === '' ? '40' : b.points[side] === '0' && !b.tiebreak ? 'love' : b.points[side]);
 
-// The points' size: the same on both sides, from the smaller of the two's rooms.
-const bigFor = (w, h) => Math.round(clamp(Math.min(w * 0.46, h * 0.62), 60, 300));
-
-function Half({ match, side, lit, pad, w, h, big, corners }) {
-  const b = boardOf(match);
-  const name = sideLabels(match.setup)[side];
-  const ink = lit ? INK.on : INK.off;
-  const small = Math.round(clamp(big * 0.36, 26, 84));
-  const points = b.points[side];
-  const said = points === 'Ad' ? 'advantage' : points === '' ? '40' : points === '0' && !b.tiebreak ? 'love' : points;
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={`${name}${b.server === side ? ', serving' : ''}, ${said}${b.games ? `, ${b.games[side]} ${b.games[side] === 1 ? 'game' : 'games'}` : ''}`}
-      accessibilityHint={`Gives the point to ${name}.`}
-      onPress={() => point(side)}
-      style={({ pressed }) => [s.half, corners, { width: w, height: h, paddingTop: pad.top, paddingBottom: pad.bottom, paddingLeft: pad.left, paddingRight: pad.right, backgroundColor: lit ? BRAND.lime : side ? '#1F4D37' : '#285E44', opacity: pressed && !lit ? 0.9 : 1 }]}
-    >
-      <View style={s.nameRow}>
-        {b.server === side ? <Ball size={14} color={lit ? BRAND.limeInk : BRAND.lime} /> : null}
-        <Tx style={[s.name, { color: ink, fontSize: clamp(big * 0.2, 22, 38), lineHeight: clamp(big * 0.2, 22, 38) * 1.25 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>{name}</Tx>
-      </View>
-      <View style={s.figures}>
-        <View style={s.left}>
-          {b.sets.map((x, i) => <Tx key={i} maxFontSizeMultiplier={1} style={[s.figure, { color: ink, opacity: 0.6, fontSize: small * 0.78, lineHeight: small * 1.1, fontWeight: '500' }]}>{x[side]}</Tx>)}
-          {b.games ? <Tx maxFontSizeMultiplier={1} style={[s.figure, { color: ink, fontSize: small, lineHeight: small * 1.1 }]}>{b.games[side]}</Tx> : null}
+function Row({ b, side, name, big, wide, last }) {
+  const cell = big * 0.74;
+  const won = b.over && b.winner === side;
+  const figures = (
+    <View style={s.figures}>
+      {b.sets.map((x, i) => <Tx key={i} maxFontSizeMultiplier={1} style={[s.figure, { width: cell * 0.8, fontSize: big * 0.62, lineHeight: big * 1.1, color: b.over ? (won ? '#FFFFFF' : DIM) : DIM }]}>{x[side]}</Tx>)}
+      {b.games ? <Tx maxFontSizeMultiplier={1} style={[s.figure, { width: cell, fontSize: big * 0.86, lineHeight: big * 1.1, color: '#FFFFFF', fontWeight: '600' }]}>{b.games[side]}</Tx> : null}
+      {b.over ? null : (
+        <View style={{ width: big * 1.5 }}>
+          <Tx maxFontSizeMultiplier={1} style={[s.points, { fontSize: big, lineHeight: big * 1.1 }]}>{b.points[side]}</Tx>
         </View>
-        <Tx maxFontSizeMultiplier={1} style={[s.points, { color: lit ? BRAND.limeInk : BRAND.lime, fontSize: big, lineHeight: big * 1.02 }]}>{points}</Tx>
+      )}
+    </View>
+  );
+  // a pair beside the figures has a line each, so both can be read from the court
+  const pair = wide && name.includes(' & ');
+  const size = big * (pair ? 0.33 : wide ? 0.42 : 0.3);
+  const label = (
+    <View style={[s.name, wide && s.nameWide]}>
+      <View style={{ width: big * 0.24 }}>{!b.over && b.server === side ? <Ball size={Math.round(big * 0.15)} /> : null}</View>
+      <View style={{ flexShrink: 1 }}>
+        {(pair ? name.split(/(?<=&) /) : [name]).map((words) => (
+          <Tx key={words} maxFontSizeMultiplier={1} style={{ color: b.over && !won ? DIM : '#FFFFFF', fontWeight: '700', fontSize: size, lineHeight: size * 1.28 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.5}>{words}</Tx>
+        ))}
       </View>
-    </Pressable>
+    </View>
   );
-}
-
-function Won({ match, go }) {
-  const r = resultOf(match);
-  const b = boardOf(match);
-  const typed = b.winner == null ? '' : sideNames(match.setup)[b.winner];
-  const title = b.winner == null ? 'Match Ended' : !typed ? (b.winner ? 'They Win' : 'You Win') : `${typed} ${typed.includes(' & ') ? 'Win' : 'Wins'}`;
-  const others = [
-    r ? { title: 'Share', icon: ShareIcon, onPress: () => Share.share({ message: r.words }).catch(() => {}) } : null,
-    canTakeBack(match) ? { title: 'Undo', label: 'Undo the Last Point', icon: UndoIcon, onPress: undo } : null,
-  ];
   return (
-    <Page title={title} actions={{ main: { title: 'Done', icon: TickIcon, onPress: () => { done(); go('home'); } }, others }}>
-      <FeatureCard style={s.card}>
-        <Tx style={F.caps}>{b.winner == null ? 'As it stood' : 'Game, set and match'}</Tx>
-        <ScoreRows match={match} />
-        {r ? <Tx style={F.foot}>{`${r.minutes} ${r.minutes === 1 ? 'minute' : 'minutes'}`}</Tx> : null}
-      </FeatureCard>
-    </Page>
+    <View
+      accessible
+      accessibilityLabel={`${name}${b.server === side && !b.over ? ', serving' : ''}. ${b.over ? '' : `${said(b, side)}. `}${b.games ? `Games ${b.games[side]}. ` : ''}${b.sets.length ? `Sets ${b.sets.map((x) => x[side]).join(', ')}` : ''}`}
+      style={[wide ? s.rowWide : s.row, !last && s.rule, { paddingVertical: big * (wide ? 0.1 : 0.16) }]}
+    >
+      {label}
+      {figures}
+    </View>
   );
 }
 
-const BAR = 68;
-const GAP = 6;
+const DIM = 'rgba(255,255,255,0.55)';
 
 export default function Board({ go }) {
-  const { match, settings, caption, lit } = useUmpire();
+  const { match, caption, sound } = useUmpire();
   const { w, h, inset } = useShape();
   const live = !!match && !isOver(match);
   useEffect(() => {
-    stayAwake(live);
-    return () => stayAwake(false);
-  }, [live]);
-  // put away on Apple Watch while it was looked at here
+    stayAwake(true);
+    scoreboard(true);
+    return () => { stayAwake(false); scoreboard(false); };
+  }, []);
+  // put away on the Watch
   useEffect(() => { if (!match) go('home'); }, [!match]);
   if (!match) return null;
-  if (!live) return <Won match={match} go={go} />;
 
+  const b = boardOf(match);
+  const names = sideLabels(match.setup);
   const wide = w > h;
-  const side = { left: Math.max(20, inset.left + 8), right: Math.max(20, inset.right + 8) };
-  const foot = Math.max(12, inset.bottom);
-  // the bar over the net, or along the foot of a wide screen, where the Home indicator's room is its own
-  const inBar = wide ? { left: side.left, right: side.right, foot: foot - 8 } : { left: side.left - 4, right: side.right - 4, foot: 0 };
-  const bar = (
-    <View style={[s.bar, { height: BAR + inBar.foot, paddingBottom: inBar.foot, paddingLeft: inBar.left, paddingRight: inBar.right }]}>
-      <RoundButton glass label="Back" onPress={() => go('home')}><Chevron color="#FFFFFF" /></RoundButton>
-      <RoundButton glass label="Undo the Last Point" onPress={undo} disabled={!canTakeBack(match)}><UndoIcon color="#FFFFFF" /></RoundButton>
-      <View style={s.apart} />
-      <RoundButton glass label="Say It Again" onPress={again}><CallIcon color="#FFFFFF" /></RoundButton>
-      <RoundButton glass label={settings.calls ? 'Turn Calls Off' : 'Turn Calls On'} onPress={() => changeSettings({ calls: !settings.calls })}><SpeakerIcon color={settings.calls ? BRAND.lime : '#FFFFFF'} muted={!settings.calls} /></RoundButton>
-      <RoundButton glass label="Change Server" onPress={swapServer}><SwapIcon color="#FFFFFF" /></RoundButton>
-      {caption ? (
-        // over the controls to its right: the way back and Undo stay, for a point given by mistake
-        <View style={[s.captionAt, { left: inBar.left + 2 * SIZE.control + 26, right: inBar.right, bottom: inBar.foot }]} pointerEvents="none">
-          <Tx style={s.captionText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.5}>{caption}</Tx>
-        </View>
-      ) : null}
-    </View>
-  );
-  let court;
-  if (wide) {
-    const hh = h - (BAR + foot - 8);
-    const hw = (w - GAP) / 2;
-    const top = Math.max(16, inset.top);
-    const big = bigFor(hw - 20 - Math.max(side.left, side.right), hh - top - 14);
-    court = (
-      <>
-        <View style={s.across}>
-          <Half match={match} side={0} lit={lit === 0} w={hw} h={hh} big={big} pad={{ top, bottom: 14, left: side.left, right: 20 }} corners={{ borderBottomRightRadius: 18, borderBottomLeftRadius: 18 }} />
-          <Half match={match} side={1} lit={lit === 1} w={hw} h={hh} big={big} pad={{ top, bottom: 14, left: 20, right: side.right }} corners={{ borderBottomRightRadius: 18, borderBottomLeftRadius: 18 }} />
-        </View>
-        {bar}
-      </>
-    );
-  } else {
-    // the two sides have the same room for their score, whatever the screen keeps at its top and foot
-    const top = Math.max(16, inset.top + 4);
-    const room = (h - BAR - top - foot) / 2;
-    const big = bigFor(w - side.left - side.right, room - 16);
-    court = (
-      <>
-        <Half match={match} side={1} lit={lit === 1} w={w} h={room + top} big={big} pad={{ ...side, top, bottom: 14 }} corners={{ borderBottomRightRadius: 26, borderBottomLeftRadius: 26 }} />
-        {bar}
-        <Half match={match} side={0} lit={lit === 0} w={w} h={room + foot} big={big} pad={{ ...side, top: 16, bottom: foot }} corners={{ borderTopRightRadius: 26, borderTopLeftRadius: 26 }} />
-      </>
-    );
-  }
+  const pad = { left: Math.max(20, inset.left + 8), right: Math.max(20, inset.right + 8), top: Math.max(14, inset.top), bottom: Math.max(14, inset.bottom) };
+  const across = w - pad.left - pad.right;
+  const down = h - pad.top - pad.bottom - SIZE.control;
+  // as large as the room lets the figures be: every set, the games and the points in a row
+  const columns = b.sets.length * 0.6 + (b.games ? 0.74 : 0) + (b.over ? 0 : 1.5);
+  const big = Math.round(wide ? clamp(Math.min(across / (columns + 1.9), down / 3.1), 56, 210) : clamp(Math.min(across / (columns + 0.1), down / 4.6), 56, 170));
+  // what has just been called stands out; what kind of match it is doesn't
+  const footSize = caption && live ? clamp(big * 0.26, 20, 38) : clamp(big * 0.17, 15, 24);
+  const foot = !live ? 'Game, set and match' : caption || (b.tiebreak === 'match' ? 'Match tie-break' : b.tiebreak ? 'Tie-break' : formatWords(match.setup.format));
   return (
     <Scheme dark>
-      <StatusBar style="light" />
-      <View style={s.court}>{court}</View>
+      <StatusBar style="light" hidden={wide} />
+      <View style={[s.page, { paddingTop: pad.top, paddingBottom: pad.bottom, paddingLeft: pad.left, paddingRight: pad.right }]}>
+        <View style={s.bar}>
+          <RoundButton glass label="Close the Scoreboard" onPress={() => go('home')}><CloseIcon color="#FFFFFF" /></RoundButton>
+          <RoundButton glass label={sound ? 'Turn iPhone’s Calls Off' : 'Turn iPhone’s Calls On'} onPress={() => setSound(!sound)}><SpeakerIcon color={sound ? BRAND.lime : '#FFFFFF'} muted={!sound} /></RoundButton>
+        </View>
+        <View style={s.board}>
+          <Row b={b} side={1} name={names[1]} big={big} wide={wide} />
+          <Row b={b} side={0} name={names[0]} big={big} wide={wide} last />
+          <View style={{ minHeight: big * 0.5, justifyContent: 'flex-end' }}>
+            <Tx maxFontSizeMultiplier={1.2} style={[s.foot, { fontSize: footSize, lineHeight: footSize * 1.3, color: caption && live ? BRAND.lime : DIM }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>{foot}</Tx>
+          </View>
+        </View>
+      </View>
     </Scheme>
   );
 }
 
 const s = StyleSheet.create({
-  court: { flex: 1, backgroundColor: '#0B100D' },
-  across: { flexDirection: 'row', gap: GAP },
-  half: { overflow: 'hidden', justifyContent: 'space-between' },
-  nameRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  name: { fontWeight: '700', flexShrink: 1 },
-  figures: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' },
-  left: { flexDirection: 'row', alignItems: 'baseline', gap: 14, paddingBottom: 8 },
-  figure: { fontWeight: '700', fontVariant: ['tabular-nums'] },
-  points: { fontWeight: '800', letterSpacing: -2, fontVariant: ['tabular-nums'] },
-  bar: { flexDirection: 'row', alignItems: 'center', gap: 14 },
-  apart: { flex: 1 },
-  captionAt: { position: 'absolute', top: 0, marginVertical: 8, borderRadius: 26, paddingHorizontal: 18, justifyContent: 'center', backgroundColor: BRAND.lime },
-  captionText: { color: BRAND.limeInk, fontSize: 24, lineHeight: 30, fontWeight: '700', textAlign: 'center' },
-  card: { padding: 20, gap: 12 },
+  page: { flex: 1, backgroundColor: '#0B100D' },
+  bar: { flexDirection: 'row', justifyContent: 'space-between', height: SIZE.control },
+  board: { flex: 1, justifyContent: 'center' },
+  row: { gap: 2 },
+  rowWide: { flexDirection: 'row', alignItems: 'center' },
+  rule: { borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.16)' },
+  name: { flexDirection: 'row', alignItems: 'center' },
+  nameWide: { flex: 1, paddingRight: 12 },
+  figures: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end' },
+  figure: { fontVariant: ['tabular-nums'], textAlign: 'center', fontWeight: '500' },
+  points: { color: BRAND.lime, fontWeight: '800', fontVariant: ['tabular-nums'], textAlign: 'right', letterSpacing: -1 },
+  foot: { fontWeight: '600', textAlign: 'center' },
 });

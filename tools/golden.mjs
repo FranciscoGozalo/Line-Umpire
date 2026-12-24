@@ -5,8 +5,8 @@
      node tools/golden.mjs --matches 400 --seed 7 --out <file>    more of them, to try the Swift on */
 import { writeFileSync } from 'node:fs';
 import { board } from '../src/core/score.js';
-import { words } from '../src/core/calls.js';
-import { begin, give, resultOf, sayAgain, startMatch, stateOf, takeBack } from '../src/core/match.js';
+import { tossed, whoFor, words } from '../src/core/calls.js';
+import { begin, give, resultOf, sayAgain, sideNames, startMatch, stateOf, takeBack } from '../src/core/match.js';
 
 const NAMES = [
   [['', ''], ['', '']], [['Ana', ''], ['Ben', '']], [['Morag', 'Ewan'], ['Priya', 'Sam']], [['', ''], ['Zoë', '']], [['Isla', 'Tom'], ['', '']],
@@ -45,7 +45,9 @@ export function golden({ matches = 24, seed = 11 } = {}) {
     const p = 0.5 + (rnd() - 0.5) * (i % 3 === 0 ? 0.02 : 0.22);
     // a server's points are won more often than not, so sets go with serve and reach six all
     const hold = i % 2 ? 0.17 : 0;
-    let m = startMatch(setup, Date.UTC(2026, 11, 24, 9, 0, 0) + i * 3600000);
+    const at = Date.UTC(2026, 11, 24, 9, 0, 0) + i * 3600000;
+    let m = startMatch(setup, at, { won: i % 2, serve: i % 3 !== 0 });
+    const toss = [true, false].map((serve) => said(tossed(i % 2, serve, whoFor(sideNames(m.setup), recorded), i)));
     const steps = [];
     const start = said(begin(m, recorded).call);
     let n = 0;
@@ -60,7 +62,7 @@ export function golden({ matches = 24, seed = 11 } = {}) {
       if (n % 9 === 0) step.push(...said(takeBack(m, recorded).call), ...said(sayAgain(m, recorded).call));
       steps.push(step);
     }
-    out.push({ id: m.id, setup: m.setup, recorded, ends, start, steps, won: m.won, result: resultOf(m).words });
+    out.push({ id: m.id, at, setup: m.setup, toss: m.toss, tossed: toss, recorded, ends, start, steps, won: m.won, when: m.when, result: resultOf(m).words });
   }
   return out;
 }
