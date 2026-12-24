@@ -6,7 +6,7 @@
    --match is one of the sample matches (src/core/sample.js). --still writes pictures of those moments instead (ms).
    The music is npm run music's; the umpire's call is there where its recordings are. */
 import { execFileSync, spawn } from 'node:child_process';
-import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -60,8 +60,15 @@ if (still) {
   }));
   const track = join(root, `modules/umpire/ios/music/music_${MUSIC.find((n) => n * 1000 >= ms)}.mp3`);
   const voice = sayable(openingCall(match, [false, false]), (id) => existsSync(join(root, `assets/voice/${id}.wav`))).map((l) => l.say.map((id) => join(root, `assets/voice/${id}.wav`)));
-  if (voice.length) console.log(`the umpire: ${voice.flat().length} recordings are here; a film has none until the call is whole`);
-  const sound = existsSync(track) ? ['-i', track, '-af', 'volume=0.63', '-c:a', 'aac', '-b:a', '160k', '-shortest'] : [];
+  // laid as studio/film.js lays it: the call from CALL_AT, the music down under it
+  const long = (f) => Number(execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', f], { encoding: 'utf8' }));
+  const [CALL_AT, PAUSE, LOUD, UNDER] = ['CALL_AT', 'PAUSE', 'MUSIC', 'UNDER'].map((n) => Number(new RegExp(`\\b${n} = ([\\d.]+)`).exec(readFileSync(join(root, 'studio/film.js'), 'utf8'))[1]));
+  const parts = [];
+  let at = CALL_AT;
+  voice.forEach((sentence, n) => { if (n) at += PAUSE; for (const f of sentence) { parts.push([f, at]); at += long(f); } });
+  const down = parts.length ? `if(lt(t,${CALL_AT - 0.3}),${LOUD},if(lt(t,${CALL_AT}),${LOUD}-(${LOUD - UNDER})*(t-${CALL_AT - 0.3})/0.3,if(lt(t,${at}),${UNDER},min(${LOUD},${UNDER}+(${LOUD - UNDER})*(t-${at})/0.6))))` : String(LOUD);
+  const mix = `[1:a]aresample=48000,volume='${down}':eval=frame[m];${parts.map(([, from], n) => `[${n + 2}:a]aresample=48000,aformat=channel_layouts=stereo,adelay=${Math.round(from * 1000)}:all=1[v${n}];`).join('')}[m]${parts.map((x, n) => `[v${n}]`).join('')}amix=inputs=${parts.length + 1}:normalize=0:duration=first,alimiter=limit=0.95:level=0[a]`;
+  const sound = existsSync(track) ? ['-i', track, ...parts.flatMap(([f]) => ['-i', f]), '-filter_complex', mix, '-map', '0:v', '-map', '[a]', '-c:a', 'aac', '-b:a', '160k', '-shortest'] : [];
   await new Promise((ok, no) => {
     const ff = spawn('ffmpeg', ['-v', 'error', '-y', '-framerate', String(FPS), '-i', join(dir, '%05d.jpg'), ...sound, '-vf', 'scale=out_color_matrix=bt709:out_range=tv', '-c:v', 'libx264', '-preset', 'medium', '-crf', arg('--crf', '18'), '-pix_fmt', 'yuv420p', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-movflags', '+faststart', out], { stdio: 'inherit' });
     ff.on('exit', (code) => (code ? no(new Error('ffmpeg')) : ok()));
