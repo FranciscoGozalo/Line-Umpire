@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
     inputs:
       mac:
-        description: "Which of GitHub's Macs: macos-latest, or macos-15-intel when none of those is free"
+        description: "Which of GitHub's Macs: macos-latest, or macos-26-intel when none of those is free (macos-15's Xcode is too old for the iPhone app)"
         required: false
         default: macos-latest
 
