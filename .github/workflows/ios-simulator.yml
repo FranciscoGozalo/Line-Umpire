@@ -1,7 +1,8 @@
 # The apps built on one of GitHub's Macs, as there is no Mac here: it shows that everything in Swift compiles (the
 # Apple Watch app, and the iPhone's voice and link), without spending one of Expo's builds, and photographs each page of
-# both on real iOS and watchOS. The two simulators are paired, and the Watch then plays a real match by itself, which
-# has to reach the iPhone app and be called there. Nothing is signed and nothing reaches Apple.
+# both on real iOS and watchOS. The Watch then plays a real match by itself, calling it from its own recordings. It can't
+# show the link with iPhone: paired or not, each simulator says the other's app isn't installed (WCErrorDomain 7018, 24
+# December 2026; Line Umpire's was the same), so the Watch speaks for itself there. Nothing is signed or reaches Apple.
 # Start it by hand: Actions > iPhone simulator > Run workflow.
 name: iPhone simulator
 

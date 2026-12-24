@@ -47,13 +47,14 @@ sentence and the middle of one.
 - `npm test` runs the rules, the calls, the link and, where there is a Swift compiler, the Watch's own rules
   (`SWIFTC=<path>` names one).
 - `node tools/preview.mjs` photographs every iPhone page at six shapes in a browser, and says what doesn't fit.
-- Actions › iPhone simulator builds both apps on a Mac, photographs every page of each, and has the Watch play a match
-  that must reach iPhone.
+- Actions › iPhone simulator builds both apps on a Mac, photographs every page of each, and has the Watch play and call a
+  match by itself. The simulators don't join the two apps, so the link between Watch and iPhone shows only on real ones.
 
 ## Before a build for TestFlight
 
 - The Watch app's App ID (`com.franciscogozalo.lineumpire.watchkitapp`) needs HealthKit, for the workout.
 - It is version 1.0.0, so no update reaches the 0.x builds on TestFlight, and none of theirs reaches it.
-- What only a real iPhone and Apple Watch can show: how loud the Watch is on a court; whether iPhone, locked, says a
+- What only a real iPhone and Apple Watch can show: that a match on one appears on the other; how loud the Watch is on a
+  court; whether iPhone, locked, says a
   call the Watch asks for; whether the Watch speaks with the wrist down; how soon after the tap a call starts through a
   Bluetooth speaker.
