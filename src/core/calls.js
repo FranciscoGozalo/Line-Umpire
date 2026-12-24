@@ -194,7 +194,8 @@ export const correction = (state, who, way = 0) => {
 /* The sentences that can be said with these recordings, in order (have(id): whether a recording is there; a name's
    is '@0' and so on, as said decides). A sentence is said whole or not at all. */
 export const sayable = (call, have) => call.filter((l) => l.say.length && l.say.every((id) => id.startsWith('@') || have(id)));
-export const words = (call) => call.map((l) => l.words).join(' ');
+// read as one: after a comma the next goes on ("The score is, fifteen–all.")
+export const words = (call) => call.map((l, i) => (i && call[i - 1].words.endsWith(',') ? l.words.charAt(0).toLowerCase() + l.words.slice(1) : l.words)).join(' ');
 
 /* ---------- every recording ---------- */
 

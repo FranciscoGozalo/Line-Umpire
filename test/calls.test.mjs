@@ -75,7 +75,7 @@ test('the toss: who won it, what they chose, and who serves', () => {
 test('a point taken back, and the score said again', () => {
   const { m } = run('001');
   assert.equal(words(takeBack(m, [true, true]).call), 'Correction. Thirty–love.');
-  assert.equal(words(takeBack(takeBack(m, [true, true]).match, [true, true]).call), 'Correction. The score is, Fifteen–love.');
+  assert.equal(words(takeBack(takeBack(m, [true, true]).match, [true, true]).call), 'Correction. The score is, fifteen–love.');
   assert.equal(words(takeBack(run('0').m, [true, true]).call), 'Correction. Love–all.');
   assert.equal(words(sayAgain(m, [true, true]).call), 'Thirty–fifteen.');
   assert.equal(words(sayAgain(run(games('01')).m, [true, true]).call), 'One game all, first set.');

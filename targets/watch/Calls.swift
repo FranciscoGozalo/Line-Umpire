@@ -184,7 +184,12 @@ enum Calls {
         call.map { $0.say }.filter { say in !say.isEmpty && say.allSatisfy { $0.hasPrefix("@") || have($0) } }
     }
 
-    static func words(_ call: [Line]) -> String { call.map { $0.words }.joined(separator: " ") }
+    /// Read as one: after a comma the next goes on ("The score is, fifteen–all.").
+    static func words(_ call: [Line]) -> String {
+        call.enumerated().map { i, line in
+            i > 0 && call[i - 1].words.hasSuffix(",") ? line.words.prefix(1).lowercased() + line.words.dropFirst() : line.words
+        }.joined(separator: " ")
+    }
 }
 
 /// Which take of a recording is said next. The same words are recorded several times, each said differently
