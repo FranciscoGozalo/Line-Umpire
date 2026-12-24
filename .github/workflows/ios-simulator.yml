@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
     inputs:
       mac:
-        description: "Which of GitHub's Macs: macos-latest, or macos-26-intel when none of those is free (macos-15's Xcode is too old for the iPhone app)"
+        description: "Which of GitHub's Macs: macos-latest, or macos-26-intel when none of those is free (it builds the apps, but takes over two hours to photograph them; macos-15's Xcode is too old for the iPhone app)"
         required: false
         default: macos-latest
 
@@ -119,7 +119,16 @@ jobs:
             xcrun simctl terminate "$DEVICE" "$BUNDLE" 2>/dev/null || true
             xcrun simctl launch "$DEVICE" "$BUNDLE" -umpireShow "$1"
             sleep "${3:-9}"
-            xcrun simctl io "$DEVICE" screenshot "sim-shots/$2.png"
+            # A slow Mac photographs the app before it has drawn anything (the Home Screen, then a blank page, about
+            # 65 KB): taken again until two in a row show a page, for a minute at most.
+            DRAWN=0
+            for TRY in 1 2 3 4 5 6 7 8 9 10 11 12; do
+              xcrun simctl io "$DEVICE" screenshot "sim-shots/$2.png"
+              if [ "$(stat -f %z "sim-shots/$2.png")" -gt 200000 ]; then DRAWN=$((DRAWN + 1)); else DRAWN=0; fi
+              if [ "$DRAWN" -ge 2 ]; then break; fi
+              sleep 4
+            done
+            echo "$2: photograph $TRY"
           }
           show "screen=home&past=0" iphone-01-home 14
           show "screen=home" iphone-02-home-last
@@ -137,8 +146,13 @@ jobs:
           # a reel really made: filmed by iOS's own recorder, with its music
           show "screen=reel&make=1" iphone-12-making 12
           sleep 26
-          xcrun simctl io "$DEVICE" screenshot sim-shots/iphone-13-made.png
           DATA=$(xcrun simctl get_app_container "$DEVICE" "$BUNDLE" data)
+          for TRY in 1 2 3 4 5 6; do
+            if find "$DATA/Library/Caches/reels" -name '*.mp4' -size +1000k 2>/dev/null | grep -q .; then break; fi
+            sleep 10
+          done
+          sleep 5
+          xcrun simctl io "$DEVICE" screenshot sim-shots/iphone-13-made.png
           find "$DATA/Library/Caches/reels" -name '*.mp4' -exec cp {} sim-shots/reel.mp4 \; || true
           ls -l sim-shots
           echo "IPHONE_SIM=$DEVICE" >> "$GITHUB_ENV"

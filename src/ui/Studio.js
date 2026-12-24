@@ -14,8 +14,10 @@ function room() {
   return dir;
 }
 
-/* Through its ref: make({ music, call, onProgress }) → { uri, silent }, and cancel(). content: what the reel says
-   (src/core/reel.js); still: one picture of it. */
+const OPENING = 30000; // how long a reel asked for early waits for its page
+
+/* Through its ref: make({ music, call, onProgress }) → { uri, silent }, and cancel(). Asked for before the page has
+   opened, a reel waits for it and is then made. content: what the reel says (src/core/reel.js); still: one picture of it. */
 export const Studio = forwardRef(function Studio({ content, still, style }, ref) {
   const web = useRef(null);
   const ready = useRef(false);
@@ -26,23 +28,31 @@ export const Studio = forwardRef(function Studio({ content, still, style }, ref)
     const j = job.current;
     job.current = null;
     if (!j) return;
+    clearTimeout(j.wait);
     try { if (j.file) j.file.delete(); } catch (e) { /* gone */ }
     j.no(new Error(why));
+  };
+  const begin = () => {
+    const j = job.current;
+    if (!j || !j.ask) return;
+    clearTimeout(j.wait);
+    run(j.ask);
+    j.ask = null;
   };
   useEffect(show, [content, still]);
   useEffect(() => () => fail('cancelled'), []);
   useImperativeHandle(ref, () => ({
     make: ({ music, call, onProgress }) => new Promise((ok, no) => {
-      if (!ready.current || job.current) { no(new Error('stopped')); return; }
-      job.current = { ok, no, onProgress, file: null };
-      run(`studio.make(${JSON.stringify({ music, call })})`);
+      if (job.current) { no(new Error('stopped')); return; }
+      job.current = { ok, no, onProgress, file: null, ask: `studio.make(${JSON.stringify({ music, call })})`, wait: null };
+      if (ready.current) begin(); else job.current.wait = setTimeout(() => fail('stopped'), OPENING);
     }),
-    cancel: () => run('studio.cancel()'),
+    cancel: () => { if (job.current && job.current.ask) fail('cancelled'); else run('studio.cancel()'); },
   }));
   const heard = (event) => {
     let m;
     try { m = JSON.parse(event.nativeEvent.data); } catch (e) { return; }
-    if (m.type === 'ready') { ready.current = true; show(); return; }
+    if (m.type === 'ready') { ready.current = true; show(); begin(); return; }
     const j = job.current;
     if (!j) return;
     if (m.type === 'progress') { j.onProgress(m.p); return; }
@@ -63,7 +73,7 @@ export const Studio = forwardRef(function Studio({ content, still, style }, ref)
     }
   };
   // short of memory, iOS may stop the page: what was being made is over, and the reel plays again
-  const gone = () => { ready.current = false; fail('stopped'); if (web.current) web.current.reload(); };
+  const gone = () => { ready.current = false; if (!job.current || !job.current.ask) fail('stopped'); if (web.current) web.current.reload(); };
   return (
     <WebView
       ref={web}
