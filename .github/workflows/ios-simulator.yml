@@ -63,7 +63,7 @@ jobs:
           xcodebuild -project "$PROJECT" -target UmpireWatch -configuration Release -sdk watchsimulator \
             SYMROOT="$PWD/build-watch" CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=YES ARCHS="$(uname -m)" COMPILER_INDEX_STORE_ENABLE=NO \
             build | (xcbeautify --quiet 2>/dev/null || tail -n 300)
-          ls -R build-watch/Release-watchsimulator/UmpireWatch.app | head -60
+          ls -R build-watch/Release-watchsimulator/UmpireWatch.app | sed -n 1,60p
 
       # The iPhone app, with the Watch app inside it as it ships (each target for its own simulator: so no -sdk here).
       - name: Build for the simulator
@@ -83,7 +83,7 @@ jobs:
           ON_WATCH=$(find "$WATCHAPP" -name '*.m4a' | wc -l | tr -d ' ')
           ON_PHONE=$(ls "$APP/UmpireVoice.bundle"/*.m4a | wc -l | tr -d ' ')
           echo "recordings: $WANT kept, $ON_WATCH in the Watch app, $ON_PHONE in the iPhone app"
-          find "$WATCHAPP" -name '*.m4a' | head -3
+          find "$WATCHAPP" -name '*.m4a' | sed -n 1,3p
           test "$WANT" = "$ON_WATCH" && test "$WANT" = "$ON_PHONE"
           for KEY in CFBundleIdentifier CFBundleShortVersionString CFBundleVersion WKCompanionAppBundleIdentifier WKRunsIndependentlyOfCompanionApp WKBackgroundModes; do
             echo "Watch app $KEY: $(/usr/libexec/PlistBuddy -c "Print :$KEY" "$WATCHAPP/Info.plist" 2>/dev/null | tr '\n' ' ')"
