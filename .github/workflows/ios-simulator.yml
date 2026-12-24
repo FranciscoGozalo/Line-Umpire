@@ -7,11 +7,16 @@ name: iPhone simulator
 
 on:
   workflow_dispatch:
+    inputs:
+      mac:
+        description: "Which of GitHub's Macs: macos-latest, or macos-15-intel when none of those is free"
+        required: false
+        default: macos-latest
 
 jobs:
   simulator:
-    runs-on: macos-latest
-    timeout-minutes: 80
+    runs-on: ${{ inputs.mac }}
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
 
@@ -52,7 +57,7 @@ jobs:
           PROJECT=$(ls -d ios/*.xcodeproj | head -1)
           set -o pipefail
           xcodebuild -project "$PROJECT" -target UmpireWatch -configuration Release -sdk watchsimulator \
-            SYMROOT="$PWD/build-watch" CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=YES ARCHS=arm64 COMPILER_INDEX_STORE_ENABLE=NO \
+            SYMROOT="$PWD/build-watch" CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=YES ARCHS="$(uname -m)" COMPILER_INDEX_STORE_ENABLE=NO \
             build | (xcbeautify --quiet 2>/dev/null || tail -n 300)
           ls -R build-watch/Release-watchsimulator/UmpireWatch.app | head -60
 
@@ -64,7 +69,7 @@ jobs:
           set -o pipefail
           xcodebuild -workspace "$WORKSPACE" -scheme "$SCHEME" -configuration Release \
             -derivedDataPath build -destination 'generic/platform=iOS Simulator' \
-            CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=YES ARCHS=arm64 COMPILER_INDEX_STORE_ENABLE=NO \
+            CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=YES ARCHS="$(uname -m)" COMPILER_INDEX_STORE_ENABLE=NO \
             | (xcbeautify --quiet 2>/dev/null || tail -n 300)
           APP=$(ls -d build/Build/Products/Release-iphonesimulator/*.app | head -1)
           WATCHAPP="$APP/Watch/UmpireWatch.app"
