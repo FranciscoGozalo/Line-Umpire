@@ -272,10 +272,11 @@ function callsOf(match, { states, events, games, a, said, saved, back, run, thei
   // how it began: "Play.", or "Ready? Play."
   add('play', 0, 95, 'the start', opening(states[0], null, wayOf(match, states[0])).filter((l) => /^play/.test(l.say[0])).pop());
   if (over) add('end', states.length - 1, 100, 'the end of the match: who won it', after(states.length - 1)[0], true);
-  saved.forEach((i, k) => {
-    add('matchpoint', i, 90 - k, `just before a match point for ${side(b)}`, now(i));
-    if (i + 1 < states.length - 1) add('saved', i + 1, 40 - k, 'just after it was saved', now(i + 1));
-  });
+  // the last of them is the one it turned on, so it is the one that has to be heard; one that came straight after another was
+  // saved is a match point still
+  const nth = (n) => saved.length - 1 - n;
+  saved.forEach((i, n) => add('matchpoint', i, 90 - nth(n), `just before a match point for ${side(b)}`, now(i)));
+  saved.forEach((i, n) => { if (i + 1 < states.length - 1) add('saved', i + 1, 40 - nth(n), 'just after it was saved', now(i + 1)); });
   games.forEach((g) => {
     if (g.at === states.length - 1) return;
     const set = events[g.at - 1].find((e) => e.type === 'set');

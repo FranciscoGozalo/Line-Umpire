@@ -314,3 +314,20 @@ test('a recording’s length is read from the recording', () => {
   assert.equal(wavSeconds(''), 0);
   assert.equal(wavSeconds('SUQzBAAAAAAA'), 0, 'an MP3 isn’t one');
 });
+
+test('the turning point is called at the score it shows', () => {
+  const WORD = { 5: 'five', 6: 'six', 7: 'seven', 8: 'eight', 9: 'nine', 15: 'fifteen', 30: 'thirty', 40: 'forty', 0: 'love' };
+  let many = 0;
+  for (let seed = 1; seed <= 600; seed++) {
+    const match = playedOut({ at: '2026-12-20T10:00:00.000Z', players: [['Priya'], ['Callum']], seed, edge: 0, final: seed % 2 ? 'tiebreak' : 'set', order: '0' });
+    const plot = plotOf(match);
+    if (!plot.turn || plot.turn.kind !== 'saved') continue;
+    const turn = reelOf(match, plot, { chosen: ['turn'] }).scenes.find((x) => x.id === 'turn');
+    const call = turn.parts.find((x) => x.who === 'umpire');
+    const score = turn.data.from.split('–');
+    if (!call || !score.every((x) => WORD[x])) continue;
+    if (plot.turn.count > 1) many++;
+    for (const x of score) assert.ok(call.words.toLowerCase().includes(WORD[x]), `${seed}: ${turn.data.from} called ${call.words}`);
+  }
+  assert.ok(many > 5);
+});

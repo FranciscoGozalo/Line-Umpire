@@ -285,18 +285,19 @@ function timed(page, { said, calls, seconds, spoken }) {
 function cast(plot, ids) {
   const out = [];
   const used = new Set();
-  const take = (page, kinds, most = 1) => {
+  const take = (page, kinds, calls = plot.calls) => {
     if (!ids.includes(page)) return;
     let n = 0;
-    for (const c of plot.calls) {
-      if (n === most || !kinds.includes(c.kind) || used.has(c.words)) continue;
+    for (const c of calls) {
+      if (n || !kinds.includes(c.kind) || used.has(c.words)) continue;
       used.add(c.words);
       out.push({ ...c, page, words: named(c.words, plot), set: c.board.sets.length - 1 });
       n++;
     }
   };
   take('result', plot.over ? ['end'] : ['stood']);
-  if (plot.turn) take('turn', { saved: ['matchpoint'], back: ['ahead'] }[plot.turn.kind] || []);
+  // the last match point saved, as the page says: the score it shows is the one called
+  if (plot.turn) take('turn', { saved: ['matchpoint'], back: ['ahead'] }[plot.turn.kind] || [], [...plot.calls].sort((x, y) => y.at - x.at));
   if (plot.over) take('last', ['lastpoint']);
   take('longest', ['longest']);
   // one call for the sets: level, where they were, else the first of them
