@@ -57,8 +57,19 @@ export const pastMatches = () => PAST.map(playedOut);
 /* screen: new, board, matches, match, numbers, reel, player, settings, names or who; keys=1: both keys are there; menu: the one opened on New Match (serve or
    format; coin: the toss; players, on Matches, its other list); start: a match on its way to the Watch (1), or one it has
    to be opened for (away); kind and names=0: how New Match stands; match: play, called, deuce, sudden, doubles, long,
-   unnamed, tiebreak, third, rest, over or none; make=1: the reel is made at once; past=0: no past matches; about: which
-   past match (0 the latest), whose page, or the seat being filled (10). null when nothing is asked. */
+   unnamed, tiebreak, third, rest, over or none; make=1: the reel is made at once; body=0: nothing measured; past=0: no past matches; about: which
+   past match (0 the latest), whose page, or the seat being filled (10); broker: signed in to The Tennis Broker, its first
+   group chosen (1), its second (2), or its groups there but none chosen (0), long for long names, or a trouble's name;
+   null when nothing is asked. */
+const PLAYERS = ['Ailsa Murray', 'Callum Reid', 'Eilidh Ross', 'Ewan Hay', 'Fiona Laird', 'Lewis Kerr', 'Morag Dunn', 'Priya Shah', 'Rhona Bell', 'Sam Lewis', 'Sam Lowe', 'Tom Park'];
+const LONG = ['Alexandrina Featherstonehaugh', 'Bartholomew Cholmondeley-Warner', 'Christopher Abercrombie', 'Maximiliana Wolfeschlegelstein'];
+function brokerFor(how) {
+  if (!how) return null;
+  if (!['0', '1', '2', 'long'].includes(how)) return { trouble: how };
+  const group = (ref, name, list, me) => ({ ref, name, me, players: list.map((n, i) => ({ id: i + 1, name: n })) });
+  const groups = how === 'long' ? [group('a', 'Saturday Social Tennis', LONG, 1)] : [group('a', 'Thursday Tennis', PLAYERS, 7), group('b', 'Friday Doubles', PLAYERS.slice(3, 8), 4), group('c', 'Sunday Singles', PLAYERS.slice(0, 5), null)];
+  return { signedIn: true, name: 'Morag Dunn', groups, source: { 1: 'a', 2: 'b', long: 'a' }[how] || null };
+}
 export function sampleFor(query) {
   const q = {};
   for (const part of String(query || '').replace(/^\?/, '').split('&')) {
@@ -67,7 +78,7 @@ export function sampleFor(query) {
   }
   if (!q.screen) return null;
   const now = q.match && q.match !== 'none' ? played(q.match) : null;
-  const past = [...(now && isOver(now) ? [now] : []), ...(q.past === '0' ? [] : pastMatches())];
+  const past = [...(now && isOver(now) ? [now] : []), ...(q.past === '0' ? [] : pastMatches().map((m) => (q.body === '0' ? { ...m, body: null } : m)))];
   return {
     screen: q.screen,
     make: q.make === '1',
@@ -80,6 +91,7 @@ export function sampleFor(query) {
       setup: { ...setupOf({ kind: q.kind || (q.names === 'again' ? 'singles' : 'doubles'), players: q.names === '0' ? [] : q.names === 'again' ? [['Morag', ''], ['Sam', '']] : q.names === 'long' ? [['Alexandrina', 'Bartholomew'], ['Maximiliana', 'Christopher']] : [['Priya', 'Lewis'], ['Callum', 'Rhona']], server: 0, format: { sets: 3, final: 'tiebreak' } }), first: 0 },
       start: q.start ? { id: new Date(AT).toISOString(), at: AT, setup: setupOf({ kind: 'doubles', players: [['Priya', 'Lewis'], ['Callum', 'Rhona']], server: 0 }), toss: null, first: 0, open: q.start !== 'away' } : null,
       about: q.screen === 'who' ? q.about || null : q.screen === 'player' ? q.about || 'Morag' : past.length ? past[Number(q.about) || 0].id : null,
+      broker: brokerFor(q.broker),
       rest: q.match === 'rest' ? { until: Date.now() + REST.ends * 1000 - 6000, set: false } : null,
       people: q.past === '0' ? [] : ['Morag', 'Sam', 'Ewan', 'Priya', 'Fiona', 'Callum', 'Lewis', 'Rhona'],
       caption: q.match === 'called' ? 'Thirty–all' : q.match === 'deuce' ? 'Advantage Morag' : '',

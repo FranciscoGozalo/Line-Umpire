@@ -1,5 +1,5 @@
 /* A match once it is over. What happened: who won, the sets, a sentence, and the whole of it as one line, point by point.
-   Then the numbers that tell it, the rest of them a page away; and its reel. On an open iPhone Duo the first is one half and
+   Then what Apple Watch measured, and the numbers that tell it, the rest of them a page away; and its reel. On an open iPhone Duo the first is one half and
    the second the other. */
 import React from 'react';
 import { Share, StyleSheet, View } from 'react-native';
@@ -8,6 +8,7 @@ import { statsFor } from '../core/players';
 import { taleOf, tellingOf } from '../core/stats';
 import { useUmpire } from '../umpire';
 import { Card, Panel } from '../ui/card';
+import { Effort } from '../ui/effort';
 import { Flow } from '../ui/flow';
 import { ShareIcon } from '../ui/icons';
 import { Compared, Go, Round, Row, Rule, Tx } from '../ui/kit';
@@ -75,16 +76,20 @@ export default function Match({ go, back, id }) {
   const over = kind === 'tall';
   const low = kind === 'low';
   const open = kind === 'open';
-  const most = open ? Math.max(3, Math.min(6, Math.floor((h - pad.t - pad.b - 150) / 69))) : over ? Math.max(3, Math.min(4, Math.floor((h - mid - pad.b - 140) / 69))) : 3;
+  // measured, or never yet: what to turn on is said on the latest match alone
+  const effort = !!stats.body || (match === matches[0] && !matches.some((m) => m.body));
+  const under = effort ? 128 : 0;
+  const most = open ? Math.max(3, Math.min(6, Math.floor((h - pad.t - pad.b - 150 - under) / 69))) : over ? Math.max(3, Math.min(4, Math.floor((h - mid - pad.b - 140 - under) / 69))) : 3;
   return (
     <Page
       onBack={back}
       bar={dayOf(id)}
       actions={<Round icon={ShareIcon} label="Share the Score" onPress={() => Share.share({ message: resultOf(match).words }).catch(() => {})} />}
-      left={<Story match={match} stats={stats} small={low} room={room} line={!low} beside={over} h={open ? Math.max(230, h - pad.t - 60 - pad.b - 236) : over ? mid - pad.t - 60 - 148 : 252} />}
+      left={<Story match={match} stats={stats} small={low} room={room} line={!low} beside={over} h={open ? Math.max(230, h - pad.t - 60 - pad.b - 236) : over ? mid - pad.t - 60 - 148 : kind === 'closed' && effort ? 164 : 252} />}
       right={(
         <View style={styles.parts}>
           {low ? <Panel style={styles.card}><Wide>{(x) => <Flow match={match} stats={stats} w={x} h={210} />}</Wide></Panel> : null}
+          {effort ? <Effort body={stats.body} /> : null}
           <Telling match={match} stats={stats} most={most} tight={low} onAll={() => go('numbers', id)} />
         </View>
       )}

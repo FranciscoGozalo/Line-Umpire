@@ -38,6 +38,7 @@ struct MoreView: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 6) {
+                PulseView()
                 // from iPhone, while its scoreboard is on: the Watch itself never makes a sound
                 if umpire.board || umpire.shown != nil { row("Say It Again", "megaphone.fill") { umpire.sayAgain() } }
                 // in singles there is only the other one; in doubles, whoever it is by name
@@ -71,6 +72,65 @@ struct MoreView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
         .font(.system(size: 17, weight: .medium))
+    }
+}
+
+/// The heart rate now and the calories so far, while the match is a workout.
+private struct PulseView: View {
+    @ObservedObject private var pulse = Pulse.shared
+
+    var body: some View {
+        if pulse.heart > 0 || pulse.kcal > 0 {
+            HStack(alignment: .firstTextBaseline, spacing: 0) {
+                if pulse.heart > 0 {
+                    Image(systemName: "heart.fill").font(.system(size: 14)).foregroundStyle(Color.red).padding(.trailing, 5)
+                    figure(pulse.heart, "bpm")
+                }
+                Spacer(minLength: 8)
+                if pulse.kcal > 0 { figure(pulse.kcal, "kcal") }
+            }
+            .padding(.horizontal, 6)
+            .padding(.bottom, 4)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel([pulse.heart > 0 ? "\(pulse.heart) beats a minute" : nil, pulse.kcal > 0 ? "\(pulse.kcal) kilocalories" : nil].compactMap { $0 }.joined(separator: ", "))
+        }
+    }
+
+    private func figure(_ value: Int, _ unit: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 3) {
+            Text("\(value)").font(.system(size: 26, weight: .semibold)).monospacedDigit()
+            Text(unit).font(.system(size: 13)).foregroundStyle(Color.soft)
+        }
+        .lineLimit(1)
+        .minimumScaleFactor(0.7)
+    }
+}
+
+/// What was measured during a match, two figures to a line.
+private struct MeasuredView: View {
+    let of: Measured
+
+    private var figures: [(String, String)] {
+        [(of.kcal > 0 ? "\(of.kcal)" : "", "kcal"), (of.metres >= 100 ? String(format: "%.1f", Double(of.metres) / 1000) : "", "km"),
+         (of.heart > 0 ? "\(of.heart)" : "", "avg bpm"), (of.peak > 0 ? "\(of.peak)" : "", "max bpm")].filter { !$0.0.isEmpty }
+    }
+
+    var body: some View {
+        LazyVGrid(columns: [GridItem(.flexible(), spacing: 6), GridItem(.flexible(), spacing: 6)], spacing: 6) {
+            ForEach(figures, id: \.1) { value, unit in
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(value).font(.system(size: 21, weight: .semibold)).monospacedDigit()
+                    Text(unit).font(.system(size: 12)).foregroundStyle(Color.soft)
+                }
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 6)
+                .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color.control))
+                .accessibilityElement(children: .combine)
+            }
+        }
     }
 }
 
@@ -110,7 +170,7 @@ struct ServerView: View {
     }
 }
 
-/// A match won, or ended: who, and the sets.
+/// A match won, or ended: who, the sets, and what was measured, which comes a few seconds after, as the workout is saved.
 struct ResultView: View {
     @EnvironmentObject private var umpire: Umpire
     let match: Match
@@ -133,10 +193,12 @@ struct ResultView: View {
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 6)
                 .accessibilityElement(children: .combine)
-                Text("Its numbers and its reel are on iPhone.")
-                    .font(.system(size: 13))
-                    .foregroundStyle(Color.soft)
-                    .multilineTextAlignment(.center)
+                if let measured = match.body {
+                    MeasuredView(of: measured)
+                } else if umpire.settings.workout && Workout.shared.refused {
+                    note("Heart rate and calories weren’t measured. On iPhone, open Settings, Privacy & Security, Health, then Umpire.")
+                }
+                note("Its numbers and its reel are on iPhone.")
                 MainButton(title: "Done") { umpire.done() }
                 if match.canTakeBack {
                     Button { umpire.undo() } label: { Label("Undo", systemImage: "arrow.uturn.backward").font(.system(size: 16, weight: .medium)) }
@@ -144,6 +206,13 @@ struct ResultView: View {
                 }
             }
         }
+    }
+
+    private func note(_ words: String) -> some View {
+        Text(words)
+            .font(.system(size: 13))
+            .foregroundStyle(Color.soft)
+            .multilineTextAlignment(.center)
     }
 
     private var title: String {

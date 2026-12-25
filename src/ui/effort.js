@@ -1,0 +1,33 @@
+/* What Apple Watch measured of whoever wore it, on their match's own page (Francisco, 25 December 2026: "I don't see any of
+   the health data capture by the watch?"): the four figures in a row, or two and two where that is too narrow. Where nothing was measured, what to turn on for the
+   next one. It is theirs alone: never on the scoreboard, never sent anywhere, and in a reel only if they choose it there. */
+import React from 'react';
+import { StyleSheet, View } from 'react-native';
+import { Panel } from './card';
+import { Figures, Rule, Section, SIDE, Tx } from './kit';
+import { usePaneWidth } from './page';
+import { useType } from './theme';
+
+const TITLE = 'From Apple Watch';
+const MISSED = 'Heart rate and calories weren’t measured in this match. For the next one, turn on Match as a Workout in Options on Apple Watch, and allow Umpire in iPhone’s Settings › Privacy & Security › Health.';
+
+export const effortOf = (body) => [
+  body.kcal ? [String(body.kcal), 'kcal'] : null,
+  body.heart ? [String(body.heart), 'avg bpm'] : null,
+  body.peak ? [String(body.peak), 'max bpm'] : null,
+  body.metres >= 100 ? [(body.metres / 1000).toFixed(1), 'km'] : null,
+].filter(Boolean);
+
+export function Effort({ body, footer }) {
+  const T = useType();
+  const of = body ? effortOf(body) : [];
+  const narrow = usePaneWidth(true, true) < 300;
+  const lines = of.length > 3 && narrow ? [of.slice(0, 2), of.slice(2)] : [of];
+  return (
+    <Section title={TITLE} footer={of.length ? footer : null}>
+      <Panel>{of.length ? lines.map((line, i) => <React.Fragment key={line[0][1]}>{i ? <Rule inset /> : null}<View style={s.of}><Figures of={line} close /></View></React.Fragment>) : <Tx style={[T.soft, s.missed]}>{MISSED}</Tx>}</Panel>
+    </Section>
+  );
+}
+
+const s = StyleSheet.create({ of: { paddingHorizontal: SIDE, paddingVertical: 14 }, missed: { paddingHorizontal: SIDE, paddingVertical: 15 } });

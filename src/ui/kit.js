@@ -104,14 +104,14 @@ export function Disc({ name, side = null, size = 36 }) {
   );
 }
 // Figures side by side, each over what it is: [[figure, words], …].
-export function Figures({ of }) {
+export function Figures({ of, close }) {
   const T = useType();
   const C = useColours();
   return (
-    <View style={s.figures} accessible accessibilityLabel={of.map(([v, words]) => `${words}: ${v}`).join(', ')}>
+    <View style={[s.figures, close && { gap: 10 }]} accessible accessibilityLabel={of.map(([v, words]) => `${words}: ${v}`).join(', ')}>
       {of.map(([v, words], i) => (
-        <View key={words} style={[s.figure, i > 0 && { borderLeftWidth: StyleSheet.hairlineWidth, borderColor: C.line, paddingLeft: 16 }]}>
-          <Tx {...oneLine(0.6)} maxFontSizeMultiplier={1.2} style={[T.num, s.big, { color: i === 1 ? C.you : C.ink }]}>{v}</Tx>
+        <View key={words} style={[s.figure, i > 0 && { borderLeftWidth: StyleSheet.hairlineWidth, borderColor: C.line, paddingLeft: close ? 10 : 16 }]}>
+          <Tx {...oneLine(0.6)} maxFontSizeMultiplier={1.2} style={[T.num, s.big, close && s.less, { color: i === 1 && !close ? C.you : C.ink }]}>{v}</Tx>
           <Tx {...oneLine(0.7)} maxFontSizeMultiplier={1.2} style={T.foot}>{words}</Tx>
         </View>
       ))}
@@ -209,6 +209,7 @@ const s = StyleSheet.create({
   figures: { flexDirection: 'row', gap: 16 },
   figure: { flex: 1, gap: 2 },
   big: { fontSize: 27, lineHeight: 33, fontWeight: '600', letterSpacing: -0.8 },
+  less: { fontSize: 24, lineHeight: 29 },
   round: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   choice: { flexDirection: 'row', height: 48, borderRadius: 24, padding: 4 },
   one: { flex: 1, borderRadius: 20, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 14 },

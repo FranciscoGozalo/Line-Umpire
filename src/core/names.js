@@ -16,10 +16,11 @@ export const nameId = (spoken, on = false) => `name_${fnv(ASKED + String(spoken)
 export const nameIds = (spoken) => (spoken ? [nameId(spoken), nameId(spoken, true)] : []);
 
 /* What is asked of the voice for a name: { id, words } for each take of each way (calls.js NAME_TAKES), its delivery in
-   brackets before it, which is heard and never said. Each take has its own, so that no two are alike. */
+   brackets before it, which is heard and never said. Each take has its own, so that no two are alike. said: how it is said,
+   where that isn't as it is written (core/groups.js saidAs). */
 const HOW = { end: ['calm', 'measured', 'firm'], on: ['measured', 'brisk', 'calm'] };
-export const nameTexts = (spoken) => [[nameId(spoken), '.', HOW.end], [nameId(spoken, true), ',', HOW.on]]
-  .flatMap(([id, mark, how]) => how.map((h, n) => ({ id: n ? `${id}_t${n + 1}` : id, words: `[${h}] ${spoken}${mark}` })));
+export const nameTexts = (spoken, said = spoken) => [[nameId(spoken), '.', HOW.end], [nameId(spoken, true), ',', HOW.on]]
+  .flatMap(([id, mark, how]) => how.map((h, n) => ({ id: n ? `${id}_t${n + 1}` : id, words: `[${h}] ${said}${mark}` })));
 
 /* The recordings of a call's sentences (calls.js sayable has already left out those that can't be said): '@0' to '@5+'
    become the match's names (match.js voices). */

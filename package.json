@@ -1,7 +1,7 @@
 {
   "name": "line-umpire",
   "private": true,
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Umpire: keeps the score of a tennis match on Apple Watch; iPhone sets it up, calls it out loud in The Tennis Broker voice, is its scoreboard and makes the match's reel.",
   "main": "index.js",
   "scripts": {

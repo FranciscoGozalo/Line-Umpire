@@ -15,6 +15,8 @@ export const bytes = (id) => Native.bytes(id).catch(() => null);
 export const keepName = (id, uri) => Native.keepName(id, uri).catch(() => false);
 // Umpire opened on Apple Watch, for a match set up here; false when it has to be opened by hand.
 export const openWatch = () => Native.openWatch().catch(() => false);
+// iPhone's own sheet for a passkey of the site: { state: 'ready' | 'cancelled' | 'failed', … } (ios/Passkey.swift)
+export const passkey = (site, challenge) => Native.passkey(site, challenge).catch(() => ({ state: 'failed' }));
 export const tell = (state) => Native.tell(state);
 export const watch = () => Native.watch();
 

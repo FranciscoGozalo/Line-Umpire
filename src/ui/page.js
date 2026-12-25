@@ -2,6 +2,7 @@
    an iPhone; two halves where the sides of the screen can be apart, with nothing across an iPhone Duo's fold.
 
      title      large, at the head of the page         bar     a few words between the buttons at the top, soft
+     tool       a control beside the way back, in the words' place
      onBack     the way back, top left                 actions the page's small buttons, at the top, or in the Duo's column
      left right its two halves, one after the other in a column; only left, and it has the whole width
      near       its second half stands close under the first in a column, as one thing
@@ -87,10 +88,11 @@ function Pane({ box, pad, top, foot, back, children, still }) {
   );
 }
 
-export function Page({ title, bar, onBack, actions, left, right, over, near, foot, footLeft }) {
+export function Page({ title, bar, tool, onBack, actions, left, right, over, near, foot, footLeft }) {
   const sh = useShape();
   const T = useType();
   const { w, h, pad, mid, kind } = sh;
+  const beside = Math.min(320, usePaneWidth(!!right, false) - 54);
   const two = sh.side && !!right;
   const fold = kind === 'tall' && over && !!right;
   const top = pad.t + (onBack ? 60 : 6);
@@ -132,6 +134,7 @@ export function Page({ title, bar, onBack, actions, left, right, over, near, foo
       {panes}
       {feet}
       {onBack ? <View style={[s.at, { left: pad.l - 4, top: pad.t }]}><Round icon={Chevron} label="Back" onPress={onBack} /></View> : null}
+      {tool ? <View style={[s.at, { left: pad.l + 54, top: pad.t, width: beside }]}>{tool}</View> : null}
       {bar ? (
         <View style={[s.at, s.bar, side == null ? { left: pad.l + 52, top: pad.t, width: (two ? mid : w - pad.r) - pad.l - 60 } : { left: pad.l + side - 12, right: pad.r + side - 12, top: pad.t, alignItems: 'center' }]}>
           <Tx numberOfLines={1} maxFontSizeMultiplier={1.2} style={T.soft}>{bar}</Tx>

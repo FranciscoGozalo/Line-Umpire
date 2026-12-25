@@ -1,7 +1,8 @@
 /* What iPhone knows of the umpire. The score is kept on the Watch alone (targets/watch/Umpire.swift): here a match is set
    up and begun there (begin), shown as it stands and called out loud; the finished ones are kept, and names recorded.
 
-   useUmpire() answers { match, matches, people, caption, rest, sound, says, recorded, start, setup }, and redraws with it.
+   useUmpire() answers { match, matches, people, links, caption, rest, sound, says, recorded, start, setup }, and redraws with it.
+   links is who among people came from a group in The Tennis Broker (core/groups.js).
    start is a match on its way to the Watch: { id, setup, toss, first, open }, open false once the Watch has to be opened by
    hand; setup what New Match stands at, with first, which of the serving pair goes first, or null. */
 import { useSyncExternalStore } from 'react';
@@ -9,6 +10,7 @@ import { board, have, onHeard, openWatch, say, tell, watch } from '../modules/um
 import { NAME_TAKES, takeId, words } from './core/calls';
 import { tossed } from './core/calls';
 import { cleanName, isOver, readMatch, sayAgain, setupOf, sideNames, spokenNames, voices, wayOf, startMatch } from './core/match';
+import { keptAs, linked, readLinks } from './core/groups';
 import { nameIds, recordingsOf } from './core/names';
 import { nextSetup, without } from './core/setup';
 import { readMatches, readStart, remember, saysOf, startOf, takeIn } from './core/state';
@@ -24,7 +26,7 @@ function first() {
   const k = previewed || kept.read();
   return {
     match: readMatch(k.match), matches: readMatches(k.matches), people: remember([], k.people), gone: Array.isArray(k.gone) ? k.gone : [],
-    dropped: Array.isArray(k.dropped) ? k.dropped : [],
+    dropped: Array.isArray(k.dropped) ? k.dropped : [], links: readLinks(k.links),
     cleared: typeof k.cleared === 'string' ? k.cleared : '', sound: k.sound !== false, says: saysOf(k.says), start: previewed ? previewed.start || null : readStart(k.start), setup: asSetUp(k.setup, readMatches(k.matches)), caption: (previewed && previewed.caption) || '', rest: (previewed && previewed.rest) || null, recorded: 0,
   };
 }
@@ -38,8 +40,8 @@ function set(patch) {
   for (const fn of listeners) fn();
 }
 function keep() {
-  const { match, matches, people, gone, dropped, cleared, sound, says, start, setup } = state;
-  if (!previewed) kept.write({ match, matches, people, gone, dropped, cleared, sound, says, start, setup });
+  const { match, matches, people, links, gone, dropped, cleared, sound, says, start, setup } = state;
+  if (!previewed) kept.write({ match, matches, people, links, gone, dropped, cleared, sound, says, start, setup });
 }
 // all the Watch is to know, each time whole: only the latest reaches a Watch that was away
 function share() {
@@ -78,6 +80,13 @@ export function addPlayer(typed) {
   keep();
   share();
   return had;
+}
+/* Somebody of a group in The Tennis Broker (src/broker.js), kept as any player is. Answers with the name they go by here. */
+export function addFrom(group, player) {
+  const name = addPlayer(keptAs(player.name, { people: state.people, links: state.links, group }));
+  set({ links: linked(state.links, state.people, name, player) });
+  keep();
+  return name;
 }
 // their matches stay
 export function removePlayer(name) {

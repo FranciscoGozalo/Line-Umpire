@@ -1,15 +1,29 @@
 // A match is a tennis workout, if you say so: while it runs, Umpire stays in front on the Watch and goes on with the wrist
 // down, and the match is added to Fitness when it ends. What the Watch measured of its wearer meanwhile (calories, heart rate,
-// distance) is kept with the match, for its page on iPhone and, only if they choose it there, its reel. Nothing else is
-// read from Health.
+// distance) is shown on the page under the court while it is played, and kept with the match, for its result here, its page on
+// iPhone and, only if they choose it there, its reel. Nothing else is read from Health.
 //
 // A match nobody ended isn't hours of tennis: with no tap for a quarter of an hour the workout pauses, and after an hour
 // it ends. The next tap takes it up again.
 
+import Combine
 import Foundation
 import HealthKit
 
-final class Workout: NSObject, HKWorkoutSessionDelegate {
+/// The heart rate now and the calories so far, for what shows them alone: they change every few seconds, and the court
+/// isn't drawn again for it. Zeros while nothing is measured.
+final class Pulse: ObservableObject {
+    static let shared = Pulse()
+    @Published private(set) var heart = 0
+    @Published private(set) var kcal = 0
+
+    func set(heart: Int, kcal: Int) {
+        if heart != self.heart { self.heart = heart }
+        if kcal != self.kcal { self.kcal = kcal }
+    }
+}
+
+final class Workout: NSObject, HKWorkoutSessionDelegate, HKLiveWorkoutBuilderDelegate {
     static let shared = Workout()
     static let pauses: TimeInterval = 15 * 60
     static let ends: TimeInterval = 60 * 60
@@ -26,6 +40,7 @@ final class Workout: NSObject, HKWorkoutSessionDelegate {
     private static let energy = HKQuantityType(.activeEnergyBurned)
     private static let heart = HKQuantityType(.heartRate)
     private static let distance = HKQuantityType(.distanceWalkingRunning)
+    private static let beats = HKUnit.count().unitDivided(by: .minute())
 
     var running: Bool { session != nil }
     /// Whether adding workouts has been refused, in the question asked before the first.
@@ -61,6 +76,7 @@ final class Workout: NSObject, HKWorkoutSessionDelegate {
         live.dataSource = HKLiveWorkoutDataSource(healthStore: store, workoutConfiguration: made.workoutConfiguration)
         live.dataSource?.enableCollection(for: Workout.distance, predicate: nil)
         made.delegate = self
+        live.delegate = self
         session = made
         builder = live
         return live
@@ -104,6 +120,7 @@ final class Workout: NSObject, HKWorkoutSessionDelegate {
         guard let session, let builder else { then?(nil); return }
         self.session = nil
         self.builder = nil
+        Pulse.shared.set(heart: 0, kcal: 0)
         closing[ObjectIdentifier(session)] = (session, builder, then)
         session.stopActivity(with: Date())
         // should the news that it has stopped never come
@@ -115,7 +132,7 @@ final class Workout: NSObject, HKWorkoutSessionDelegate {
         builder.endCollection(withEnd: Date()) { _, error in
             if let error { NSLog("[Umpire] the workout's end: %@", String(describing: error)) }
             func sum(_ type: HKQuantityType, _ unit: HKUnit) -> Int { Int((builder.statistics(for: type)?.sumQuantity()?.doubleValue(for: unit) ?? 0).rounded()) }
-            let beats = HKUnit.count().unitDivided(by: .minute())
+            let beats = Workout.beats
             let heart = builder.statistics(for: Workout.heart)
             let body = Measured(kcal: sum(Workout.energy, .kilocalorie()),
                                 heart: Int((heart?.averageQuantity()?.doubleValue(for: beats) ?? 0).rounded()),
@@ -127,6 +144,18 @@ final class Workout: NSObject, HKWorkoutSessionDelegate {
                 if made == nil { NSLog("[Umpire] the workout wasn't saved: %@", String(describing: error)) }
                 session.end()
             }
+        }
+    }
+
+    func workoutBuilderDidCollectEvent(_ workoutBuilder: HKLiveWorkoutBuilder) {}
+
+    func workoutBuilder(_ workoutBuilder: HKLiveWorkoutBuilder, didCollectDataOf collectedTypes: Set<HKSampleType>) {
+        guard collectedTypes.contains(Workout.heart) || collectedTypes.contains(Workout.energy) else { return }
+        let heart = Int((workoutBuilder.statistics(for: Workout.heart)?.mostRecentQuantity()?.doubleValue(for: Workout.beats) ?? 0).rounded())
+        let kcal = Int((workoutBuilder.statistics(for: Workout.energy)?.sumQuantity()?.doubleValue(for: .kilocalorie()) ?? 0).rounded())
+        DispatchQueue.main.async {
+            // one that has just ended says nothing more
+            if self.builder === workoutBuilder { Pulse.shared.set(heart: heart, kcal: kcal) }
         }
     }
 

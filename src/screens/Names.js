@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { say } from '../../modules/umpire';
+import { saidAs } from '../core/groups';
 import { voices } from '../core/match';
 import { nameId } from '../core/names';
 import { keyNow } from '../elevenlabs';
@@ -28,7 +29,7 @@ const STOPPED = {
 export default function Names({ back }) {
   const C = useColours();
   const T = useType();
-  const { match, people } = useUmpire();
+  const { match, people, links } = useUmpire();
   const [voiced, setVoiced] = useState(previewKeys);
   const [making, setMaking] = useState(null);
   const [stopped, setStopped] = useState(null);
@@ -40,7 +41,7 @@ export default function Names({ back }) {
     if (making) return;
     setMaking(name);
     setStopped(null);
-    const state = await recordName(name);
+    const state = await recordName(name, saidAs(name, links));
     setMaking(null);
     if (state !== 'ready') setStopped(state);
   }

@@ -651,6 +651,7 @@ enum Sample {
         default: break
         }
         let none = ["start", "players", "format", "deuce", "options", "faults", "toss", "tossed"].contains(what)
+        if what == "more" { Pulse.shared.set(heart: 142, kcal: 312) }
         if what == "over" { m.measured(Measured(kcal: 486, heart: 139, peak: 172, metres: 3420)) }
         umpire.sample(none ? nil : m, setup: setup, toss: nil, people: ["Morag", "Sam", "Ewan", "Priya", "Callum"], caption: caption, lit: lit, faults: what != "plain", hold: hold, rest: rest)
     }

@@ -3,11 +3,11 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
 import { formatWords, resultOf, sideLabels } from '../core/match';
-import { bodyRows } from '../core/reel';
 import { decidersRow, long, momentsOf, playersTable, rowsOf, serveRows, statsOf } from '../core/stats';
 import { forget, useUmpire } from '../umpire';
 import { useAsk } from '../ui/ask';
 import { Panel } from '../ui/card';
+import { Effort } from '../ui/effort';
 import { Compared, oneLine, Row, Rows, Rule, Section, SIDE, Tx } from '../ui/kit';
 import { Page, useShape } from '../ui/page';
 import { themed, useType } from '../ui/theme';
@@ -50,7 +50,6 @@ export default function Numbers({ back, home, id }) {
   const moments = momentsOf(match, stats);
   const table = playersTable(stats);
   const compared = [...rowsOf(stats), ...(table ? [] : serveRows(stats)), decidersRow(stats)].filter(Boolean);
-  const body = bodyRows(stats.body);
   const { words } = resultOf(match);
   const remove = () => ask({ title: 'Delete This Match?', message: words, confirm: 'Delete', onConfirm: () => { home('matches'); forget(id); } });
   const T = useType();
@@ -72,7 +71,7 @@ export default function Numbers({ back, home, id }) {
           <View style={s.parts}>
             {table ? <PlayerByPlayer table={table} tight={tight} /> : null}
             {moments.length ? <Section title="Moments"><Rows>{moments.map((m) => <Row key={m.label} title={m.label} detail={m.line} value={m.big} />)}</Rows></Section> : null}
-            {body.length ? <Section title="From Apple Watch" footer="Seen by you alone, unless you put it in the reel."><Rows>{body.map((r) => <Row key={r.line} title={r.line} value={`${r.value} ${r.unit}`} />)}</Rows></Section> : null}
+            <Effort body={stats.body} footer="Seen by you alone, unless you put it in the reel." />
             <Section footer={`${whenWords(id)} · ${long(stats.minutes)} · ${formatWords(match.setup.format)}`}><Rows><Row title="Delete Match" danger onPress={remove} /></Rows></Section>
           </View>
         )}

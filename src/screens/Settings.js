@@ -1,9 +1,10 @@
 /* Settings, behind the first page's gear: what the umpire calls besides the score, the players' names it can say (Names.js),
-   and the two keys, each with what it is for and whether it works (Francisco, 25 December 2026: "ElevenLabs Key and Claude
+   the account of The Tennis Broker whose groups can be picked from (src/broker.js), and the two keys, each with what it is for and whether it works (Francisco, 25 December 2026: "ElevenLabs Key and Claude
    should sit behind a settings button"). Both are kept in this iPhone's Keychain. */
 import React, { useEffect, useState } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
 import Constants from 'expo-constants';
+import { refresh, signIn, signOut, TROUBLE as BROKER, useBroker } from '../broker';
 import { checkKey, forgetKey, keepKey, keyNow } from '../elevenlabs';
 import { checkClaudeKey, claudeKey, forgetClaudeKey, keepClaudeKey } from '../narrator';
 import { pasted } from '../paste';
@@ -60,6 +61,25 @@ function KeyPart({ who, what, from, of, ask, kept }) {
   );
 }
 
+/* The account of The Tennis Broker: signed in with its passkey, or not. */
+function Broker({ ask }) {
+  const C = useColours();
+  const T = useType();
+  const { signedIn, name, groups, busy, trouble } = useBroker();
+  useEffect(() => { refresh(true); }, []);
+  const many = groups.length === 1 ? '1 group' : groups.length ? `${groups.length} groups` : busy ? 'Updating…' : 'No groups yet';
+  const out = () => ask({ title: 'Sign Out?', message: 'Your groups leave this iPhone. Players you’ve already picked stay.', confirm: 'Sign Out', onConfirm: signOut });
+  return (
+    <Section title="The Tennis Broker" footer="Who’s playing can be picked from the groups you run or play in. Umpire gets their players’ names, and sends nothing back.">
+      <Rows>
+        {signedIn ? <Row title={name || 'Signed In'} value={many} /> : <Row title={busy ? 'Signing In…' : 'Sign In'} step disabled={!!busy} onPress={signIn} label="Sign in to The Tennis Broker" />}
+        {signedIn ? <Row title="Sign Out" step onPress={out} /> : null}
+      </Rows>
+      {trouble ? <Tx style={[T.foot, s.trouble, { color: C.danger }]} accessibilityLiveRegion="polite">{BROKER[trouble]}</Tx> : null}
+    </Section>
+  );
+}
+
 export default function Settings({ go, back }) {
   const C = useColours();
   const T = useType();
@@ -86,6 +106,7 @@ export default function Settings({ go, back }) {
             <Section footer="The score is called with a player’s name once it’s recorded in The Tennis Broker voice.">
               <Rows><Row title="Players’ Names" value={people.length ? `${known} of ${people.length} recorded` : 'None Yet'} opens onPress={() => go('names')} /></Rows>
             </Section>
+            <Broker ask={ask} />
           </View>
         )}
         right={(

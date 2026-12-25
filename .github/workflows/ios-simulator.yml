@@ -171,6 +171,8 @@ jobs:
           show "screen=new&menu=format" iphone-04-menu-format
           show "screen=who&names=0&past=0" iphone-05-who-first
           show "screen=who&about=10" iphone-05-who
+          show "screen=who&about=10&broker=1" iphone-05-who-group
+          show "screen=who&broker=0&menu=group" iphone-05-who-choose
           show "screen=matches&menu=players" iphone-05-players
           show "screen=new&match=play" iphone-06-playing
           show "screen=new&names=again" iphone-06-again
@@ -187,6 +189,7 @@ jobs:
           show "screen=player" iphone-17-player
           show "screen=settings" iphone-18-settings
           show "screen=settings&keys=1" iphone-18-settings-keys
+          show "screen=settings&keys=1&broker=1" iphone-18-settings-in
           show "screen=names&keys=1" iphone-18-names
           show "screen=reel" iphone-19-reel 8
           xcrun simctl ui "$DEVICE" appearance dark

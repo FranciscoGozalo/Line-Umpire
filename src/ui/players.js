@@ -10,7 +10,8 @@ import { useColours, useType } from './theme';
 export const narrowed = (list, typed, nameOf = (x) => x) => { const t = cleanName(typed).toLowerCase(); return t ? list.filter((x) => nameOf(x).toLowerCase().includes(t)) : list; };
 export const REMOVE = (name, played) => ({ title: `Remove ${name}?`, message: played ? 'They leave your players. Their matches stay.' : 'They leave your players.', confirm: 'Remove' });
 
-export function AddPlayer({ typed, setTyped, onAdd }) {
+// words: what the field says before anything is typed
+export function AddPlayer({ typed, setTyped, onAdd, words = 'Add Player' }) {
   const C = useColours();
   const T = useType();
   const name = cleanName(typed);
@@ -20,7 +21,7 @@ export function AddPlayer({ typed, setTyped, onAdd }) {
       <TextInput
         value={typed}
         onChangeText={setTyped}
-        placeholder="Add Player"
+        placeholder={words}
         placeholderTextColor={C.soft}
         selectionColor={C.you}
         keyboardAppearance={C.dark ? 'dark' : 'light'}

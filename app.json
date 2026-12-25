@@ -3,7 +3,7 @@
     "name": "Umpire",
     "slug": "line-umpire",
     "scheme": "umpire",
-    "version": "1.1.0",
+    "version": "1.2.0",
     "runtimeVersion": {
       "policy": "appVersion"
     },
@@ -19,6 +19,9 @@
       "supportsTablet": false,
       "requireFullScreen": true,
       "bundleIdentifier": "com.franciscogozalo.lineumpire",
+      "associatedDomains": [
+        "webcredentials:the-tennis-broker.netlify.app"
+      ],
       "config": {
         "usesNonExemptEncryption": false
       },

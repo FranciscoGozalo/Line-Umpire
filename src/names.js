@@ -9,9 +9,9 @@ import { nameTexts } from './core/names';
 import { speech } from './elevenlabs';
 import { namesChanged } from './umpire';
 
-/* Records a name, every take of both ways. Answers 'ready', or what stopped it (elevenlabs.js speech), or 'silent'. */
-export async function recordName(spoken) {
-  const texts = nameTexts(spoken);
+/* Records a name, every take of both ways; said: how it is said (core/groups.js saidAs). Answers 'ready', or what stopped it (elevenlabs.js speech), or 'silent'. */
+export async function recordName(spoken, said) {
+  const texts = nameTexts(spoken, said);
   // one stopped half way carries on with the rest
   const there = have(texts.map((t) => t.id));
   for (const { id, words } of texts.filter((t) => !there.has(t.id))) {

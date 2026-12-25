@@ -1,14 +1,20 @@
 /* Who's Playing?, asked as a match is set up (Francisco, 25 December 2026: "it should ask for players when setting a match and
    store them as players (like the tennis broker)"). Its seats are at the top, the one being filled underlined; under them, or
    beside them where there is room, every player kept here, A to Z. A tap puts one in the seat and goes on to the next that
-   is empty; a tap on one already in takes them out. A name typed is a new player, kept for the next match too. */
-import React, { useState } from 'react';
+   is empty; a tap on one already in takes them out. A name typed is a new player, kept for the next match too.
+
+   Signed in with the account of The Tennis Broker (src/broker.js), the list can be any of its groups' instead: whoever is
+   picked from one is kept here too, under their first name (core/groups.js). */
+import React, { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
+import { refresh, show, signIn, TROUBLE, useBroker } from '../broker';
+import { inOrder, keptAs } from '../core/groups';
 import { rosterOf } from '../core/players';
 import { emptySeat, seat, seatOf, seatsOf, seatWords } from '../core/setup';
-import { addPlayer, removePlayer, setUp, useUmpire } from '../umpire';
+import { addFrom, addPlayer, removePlayer, setUp, useUmpire } from '../umpire';
 import { Card, Panel } from '../ui/card';
-import { Choice, Disc, Go, Row, Rule, Section, Tx } from '../ui/kit';
+import { Choice, Disc, Go, Row, Rows, Rule, Section, Tx } from '../ui/kit';
+import { MenuCapsule } from '../ui/menu';
 import { Page, useShape, Wide } from '../ui/page';
 import { AddPlayer, narrowed, REMOVE } from '../ui/players';
 import { sizeFor } from '../ui/shape';
@@ -45,7 +51,9 @@ function Seats({ all, at, setup, onPick, w }) {
 export default function Who({ back, id }) {
   const s = useS();
   const { kind: shape, h } = useShape();
-  const { setup, people, matches } = useUmpire();
+  const { setup, people, links, matches } = useUmpire();
+  const { signedIn, groups, source, busy, trouble } = useBroker();
+  useEffect(() => { refresh(true); }, []);
   const [typed, setTyped] = useState('');
   const [picked, setPicked] = useState(id ? { side: Number(id[0]), i: Number(id[1]), own: true } : null); // own: chosen by hand
   const all = seatsOf(setup);
@@ -68,21 +76,39 @@ export default function Who({ back, id }) {
       return <Row title={name} left={<Disc name={name} side={in_ ? in_.side : null} />} value={in_ ? seatWords(setup, in_.side, in_.i) : null} ticked={!!in_} onPress={closeFirst(() => { tap(name); setTyped(''); })} actions={[{ name: 'delete', label: 'Remove' }]} onAction={remove} />;
     },
   });
+  /* A group's own list: whoever is tapped is kept here as they take their seat. */
+  const group = groups.find((g) => g.ref === source);
+  const theirs = group ? narrowed(inOrder(group), typed, (p) => p.name).map((p) => {
+    const name = keptAs(p.name, { people, links, group });
+    const in_ = seatOf(setup, name);
+    return <Row key={p.id} title={p.name} detail={p.id === group.me ? 'You' : null} left={<Disc name={p.name} side={in_ ? in_.side : null} />} value={in_ ? seatWords(setup, in_.side, in_.i) : null} ticked={!!in_} onPress={() => { tap(in_ ? name : addFrom(group, p)); setTyped(''); }} />;
+  }) : null;
+  const from = [{ id: '', name: 'My Players', section: 0, on: !group }, ...groups.map((g) => ({ id: g.ref, name: g.name, section: 1, on: g === group }))];
+  const choose = groups.length ? <MenuCapsule name="group" title={group ? group.name : 'My Players'} items={from} onPick={(ref) => { show(ref || null); setTyped(''); }} label={`Players from ${group ? group.name : 'My Players'}`} arrows /> : null;
   return (
     <>
       <Page
         title="Who’s Playing?"
         onBack={back}
-        left={(
-          <View style={s.parts}>
-            <Choice label="Singles or doubles" value={setup.kind} onChange={kind} options={[['singles', 'Singles'], ['doubles', 'Doubles']]} />
-            <Card style={s.card}><Wide>{(w) => <Seats {...{ all, at, setup, w }} onPick={setPicked} />}</Wide></Card>
-          </View>
-        )}
+        // up there, so that the players have the room under the seats
+        tool={<Choice label="Singles or doubles" value={setup.kind} onChange={kind} options={[['singles', 'Singles'], ['doubles', 'Doubles']]} style={s.kind} />}
+        near
+        left={<Card style={s.card}><Wide>{(w) => <Seats {...{ all, at, setup, w }} onPick={setPicked} />}</Wide></Card>}
         right={(
-          <Section title="Players" footer={roster.length ? null : 'Everyone you add is kept here for your next match.'}>
-            <Panel><AddPlayer typed={typed} setTyped={setTyped} onAdd={add} />{rows}</Panel>
-          </Section>
+          <View style={s.parts}>
+            {choose}
+            <Section title={choose ? null : 'Players'} footer={group ? (group.players.length ? null : 'Nobody is in this group yet.') : roster.length ? null : 'Everyone you add is kept here for your next match.'}>
+              <Panel>
+                <AddPlayer typed={typed} setTyped={setTyped} onAdd={add} words={group ? 'Find or Add a Player' : 'Add Player'} />
+                {theirs ? theirs.map((row) => <React.Fragment key={row.key}><Rule inset />{row}</React.Fragment>) : rows}
+              </Panel>
+            </Section>
+            {signedIn || typed ? null : (
+              <Section footer={TROUBLE[trouble] || 'Pick players from the groups you run or play in.'}>
+                <Rows><Row title={busy ? 'Signing In…' : 'Sign In to The Tennis Broker'} step disabled={!!busy} onPress={signIn} /></Rows>
+              </Section>
+            )}
+          </View>
         )}
         // on an iPhone on its side it would lie over the seats: Back does the same
         foot={shape === 'low' && h < 440 ? null : <Go title="Done" onPress={back} />}
@@ -93,7 +119,8 @@ export default function Who({ back, id }) {
 }
 
 const useS = themed(() => StyleSheet.create({
-  parts: { gap: 18 },
+  parts: { gap: 16 },
+  kind: { height: 44 },
   card: { paddingTop: 10, paddingBottom: 18 },
   gap: { marginTop: 16, marginBottom: 6 },
   line: { flexDirection: 'row', gap: 16 },

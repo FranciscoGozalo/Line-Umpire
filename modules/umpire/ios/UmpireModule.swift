@@ -1,4 +1,4 @@
-// The iPhone's native side of Umpire: the voice (Voice.swift), the Apple Watch (Link.swift) and a button with iOS's own menu
+// The iPhone's native side of Umpire: the voice (Voice.swift), the Apple Watch (Link.swift), a passkey (Passkey.swift) and a button with iOS's own menu
 // (MenuButton.swift), as the app's JavaScript calls them (modules/umpire/index.js, src/ui/menu.ios.js).
 
 import ExpoModulesCore
@@ -56,6 +56,11 @@ public class UmpireModule: Module {
     AsyncFunction("openWatch") { (promise: Promise) in
       Link.shared.open { promise.resolve($0) }
     }
+
+    // Signs in with a passkey of a site's, on iPhone's own sheet (Passkey.swift).
+    AsyncFunction("passkey") { (site: String, challenge: String, promise: Promise) in
+      Passkey.ask(site: site, challenge: challenge) { promise.resolve($0) }
+    }.runOnQueue(.main)
 
     Function("tell") { (state: [String: Any]) in
       Link.shared.send(state)
