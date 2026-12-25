@@ -30,7 +30,7 @@ export const SHAPES = [
 ];
 export const STATES = [
   ['new', 'screen=new'], ['new-singles', 'screen=new&kind=singles'], ['new-unnamed', 'screen=new&names=0&past=0'], ['new-long', 'screen=new&names=long'],
-  ['new-serve', 'screen=new&menu=serve'], ['new-format', 'screen=new&menu=format'], ['new-name', 'screen=new&menu=name10'], ['new-in-play', 'screen=new&match=play'], ['new-coin', 'screen=new&menu=coin'],
+  ['new-serve', 'screen=new&menu=serve'], ['new-format', 'screen=new&menu=format'], ['who', 'screen=who&about=10'], ['who-first', 'screen=who&names=0&past=0'], ['who-singles', 'screen=who&kind=singles'], ['who-long', 'screen=who&names=long'], ['players', 'screen=matches&menu=players'], ['players-none', 'screen=matches&menu=players&past=0'], ['new-in-play', 'screen=new&match=play'], ['new-coin', 'screen=new&menu=coin'],
   ['board', 'screen=board&match=play'], ['board-called', 'screen=board&match=called'], ['board-advantage', 'screen=board&match=deuce'],
   ['board-doubles', 'screen=board&match=doubles'], ['board-long', 'screen=board&match=long'], ['board-tiebreak', 'screen=board&match=tiebreak'], ['board-third', 'screen=board&match=third'],
   ['board-rest', 'screen=board&match=rest'], ['board-sudden', 'screen=board&match=sudden'], ['board-waiting', 'screen=board&start=1'], ['board-away', 'screen=board&start=away'],

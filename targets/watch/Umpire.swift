@@ -448,7 +448,7 @@ final class Umpire: NSObject, ObservableObject {
 
     private func remember(_ names: [String]) {
         let used = names.filter { !$0.isEmpty }
-        people = Array((used + people.filter { !used.contains($0) }).prefix(24))
+        people = Array((used + people.filter { !used.contains($0) }).prefix(60))
         keep()
     }
 
@@ -563,7 +563,7 @@ final class Umpire: NSObject, ObservableObject {
             let dropped = dict["dropped"] as? [String] ?? []
             self.people.removeAll { dropped.contains($0) }
             for name in (dict["people"] as? [String] ?? []).reversed() where !self.people.contains(name) { self.people.insert(name, at: 0) }
-            self.people = Array(self.people.prefix(24))
+            self.people = Array(self.people.prefix(60))
             self.keep()
             // last, so that its first call is made with all of the above
             if let start = Start(dict["start"] as? [String: Any]) { self.asked(start) }

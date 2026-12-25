@@ -8,9 +8,9 @@ import { useSyncExternalStore } from 'react';
 import { board, have, onHeard, openWatch, say, tell, watch } from '../modules/umpire';
 import { NAME_TAKES, takeId, words } from './core/calls';
 import { tossed } from './core/calls';
-import { isOver, readMatch, sayAgain, setupOf, sideNames, spokenNames, voices, wayOf, startMatch } from './core/match';
+import { cleanName, isOver, readMatch, sayAgain, setupOf, sideNames, spokenNames, voices, wayOf, startMatch } from './core/match';
 import { nameIds, recordingsOf } from './core/names';
-import { nextSetup } from './core/setup';
+import { nextSetup, without } from './core/setup';
 import { readMatches, readStart, remember, saysOf, startOf, takeIn } from './core/state';
 import { fileStore } from './store';
 import { previewed } from './preview';
@@ -68,14 +68,20 @@ export function namesChanged() {
   set({ recorded: state.recorded + 1 });
   share();
 }
-export function addName(name) {
-  if (!name) return;
-  set({ people: remember(state.people, [name]), dropped: state.dropped.filter((n) => n !== name) });
+/* The players: added as a match is set up or on their own page, and kept. Answers with the name as it is kept, which for one
+   there already is as they were first written. */
+export function addPlayer(typed) {
+  const name = cleanName(typed);
+  if (!name) return null;
+  const had = state.people.find((n) => n.toLowerCase() === name.toLowerCase()) || name;
+  set({ people: remember(state.people, [had]), dropped: state.dropped.filter((n) => n !== had) });
   keep();
   share();
+  return had;
 }
-export function removeName(name) {
-  set({ people: state.people.filter((n) => n !== name), dropped: [name, ...state.dropped.filter((n) => n !== name)].slice(0, 40) });
+// their matches stay
+export function removePlayer(name) {
+  set({ people: state.people.filter((n) => n !== name), dropped: [name, ...state.dropped.filter((n) => n !== name)].slice(0, 40), setup: without(state.setup, name) });
   keep();
   share();
 }

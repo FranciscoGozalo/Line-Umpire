@@ -1,6 +1,5 @@
 // A button that opens iOS's own menu: on iOS 26 a glass one, which its menu pours out of (Francisco, 25 December 2026: "Use
-// Apple's liquid glass design language"). Without glass it is clear, and lies over words the app has drawn. The app says
-// what is in the menu (src/ui/menu.ios.js); what is picked goes back as an event.
+// Apple's liquid glass design language"). The app says what is in the menu (src/ui/menu.ios.js); what is picked goes back as an event.
 
 import ExpoModulesCore
 import UIKit
@@ -21,7 +20,6 @@ final class MenuButton: ExpoView {
   let onPick = EventDispatcher()
 
   var items: [MenuItem] = []
-  var glass = false
   var title = ""
   var label = ""
   /// The ball of whoever serves, before the words; or the arrows of a choice, after them.
@@ -75,11 +73,6 @@ final class MenuButton: ExpoView {
   private static let ink = UIColor { $0.userInterfaceStyle == .dark ? .white : UIColor(red: 15 / 255, green: 21 / 255, blue: 18 / 255, alpha: 1) }
 
   private func look() -> UIButton.Configuration {
-    guard glass else {
-      var clear = UIButton.Configuration.plain()
-      clear.background.backgroundColor = .clear
-      return clear
-    }
     var look: UIButton.Configuration
     if #available(iOS 26.0, *) {
       look = .glass()

@@ -73,6 +73,13 @@ export function playersOf(matches) {
   return [...all.values()].map(({ name, played, won }) => ({ name, played, won }));
 }
 
+/* The players kept here, A to Z, each with how they have done: { name, played, won }. people: their names (state.js), in the
+   order they were last used. */
+export function rosterOf(people, matches) {
+  const done = new Map(playersOf(matches).map((p) => [same(p.name), p]));
+  return people.map((name) => ({ played: 0, won: 0, ...done.get(same(name)), name })).sort((a, b) => a.name.localeCompare(b.name, 'en', { sensitivity: 'base' }));
+}
+
 /* One of them: { name, played, won, matches: theirs, the latest first,
      line      points won on serve in each match it is known for, the first played first: [{ id, percent }]
      rows      servedRows over all of them, each with last: the same figure in their latest match, or null with only one

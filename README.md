@@ -73,6 +73,12 @@ great"; "polished, clean, minimalist where it counts, meaningful where it needs 
 format are changed where they stand; **the scoreboard**; and **the match**, told in a sentence, its points as one line, then its
 numbers. Matches and Players, a player, the voice and the reel's page are behind two small buttons.
 
+- **Who's Playing?** is asked as a match is set up (Francisco, the same evening: "Players name shouldn't be a menu, it should ask for
+  players when setting a match and store them as players (like the tennis broker)"; `src/screens/Who.js`): the seats, and every
+  player kept, A to Z. A tap seats one and goes on to the next empty seat, a tap on one already in takes them out, and a name
+  typed is a new player, kept. There is one list of players for the whole app, with no groups; Players, beside Matches, is the
+  same list with how each has done, where one is added or removed (their matches stay), and the Watch has it to pick from.
+
 - **Its colours are The Tennis Broker's** (the same day: "you could reuse/refine the one from the tennis broker app"), each
   meaning one thing (`src/ui/theme.js`): your side is its green, its lime on dark; the other side is plain ink; lime is
   also the one button to go on with, and the ball by whoever serves. The ground is plain with a soft light at its corners. No
@@ -82,7 +88,7 @@ numbers. Matches and Players, a player, the voice and the reel's page are behind
   fold, each side of the match on its own; open upright, one half over the other; closed, the page's buttons in the
   column the system keeps; and an iPhone either way up. The points are as large as each lets two figures be.
 - **Liquid Glass is for the controls** ("Use Apple's liquid glass design language"), never for what is read (`src/ui/glass.js`).
-  The menus are iOS's own, which pour out of what is tapped (`modules/umpire/ios/MenuButton.swift`, `src/ui/menu.ios.js`;
+  Who serves and the kind of match are iOS's own menus, which pour out of what is tapped (`modules/umpire/ios/MenuButton.swift`, `src/ui/menu.ios.js`;
   in a browser a likeness, `menu.js`). Before iOS 26 and with Reduce Transparency they are plain.
 - **The line of a match** (`src/ui/flow.js`, `src/core/chart.js`) is how far ahead your side was after every point; a finger
   along it, under a glass lens, goes back to any of them and says how things stood.

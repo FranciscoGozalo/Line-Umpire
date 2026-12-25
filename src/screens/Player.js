@@ -1,6 +1,6 @@
 /* A player over their matches: how many they have won, how they serve and how that has gone from match to match, who with,
    and the matches themselves. */
-import React, { useEffect, useMemo } from 'react';
+import React, { useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { resultOf } from '../core/match';
 import { playerOf } from '../core/players';
@@ -12,14 +12,14 @@ import { useType } from '../ui/theme';
 import { dayOf } from '../when';
 
 const LINE_MOST = 12; // matches on the chart, the latest
-export const wonWords = ({ played, won }) => `Won ${won} of ${played}`;
+export const wonWords = ({ played, won }) => (played ? `Won ${won} of ${played}` : 'No matches yet');
 
 // part: 'serve' or 'rest'; whole: all of them under each other, with the name over them (beside the list on an open Duo)
 export function PlayerParts({ name, go, part, whole }) {
   const T = useType();
   const { matches } = useUmpire();
   const p = useMemo(() => playerOf(matches, name), [matches, name]);
-  if (!p) return null;
+  if (!p) return part === 'rest' ? null : <View>{whole ? <Tx style={T.title} accessibilityRole="header">{name}</Tx> : null}<Tx style={T.say}>No matches yet.</Tx></View>;
   const line = p.line.slice(-LINE_MOST);
   const some = p.line.length < p.played;
   const serve = (
@@ -52,10 +52,7 @@ export function PlayerParts({ name, go, part, whole }) {
 export default function Player({ go, back, id }) {
   const { matches } = useUmpire();
   const p = useMemo(() => playerOf(matches, id), [matches, id]);
-  // their last match deleted
-  useEffect(() => { if (!p) back(); }, [!p]);
-  if (!p) return null;
-  return <Page title={p.name} onBack={back} left={<PlayerParts name={id} go={go} part="serve" />} right={<PlayerParts name={id} go={go} part="rest" />} />;
+  return <Page title={p ? p.name : id} onBack={back} left={<PlayerParts name={id} go={go} part="serve" />} right={p ? <PlayerParts name={id} go={go} part="rest" /> : null} />;
 }
 
 const s = StyleSheet.create({ parts: { gap: 32 } });

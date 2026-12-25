@@ -12,7 +12,7 @@
 import { isOver, newer, readMatch, setupOf } from './match.js';
 
 export const MATCHES_KEPT = 300; // a player's page goes back over them (players.js)
-export const PEOPLE_KEPT = 24;
+export const PEOPLE_KEPT = 60; // the players, on the Watch too (Umpire.swift)
 
 const names = (list) => (Array.isArray(list) ? list.filter((n) => typeof n === 'string' && n) : []);
 

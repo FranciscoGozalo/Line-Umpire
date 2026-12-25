@@ -12,7 +12,8 @@
    VoiceOver never sees the red Delete: the row itself carries a Delete action (kit.js Row's actions).
 
      onSwipe(how)  'start' as a drag begins, then where it ended: 'open', 'closed' or 'delete' (the long swipe)
-     onDelete()    the red Delete touched */
+     onDelete()    the red Delete touched
+     word          what the red one says, where it isn't Delete */
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, PanResponder, Platform, Pressable, StyleSheet } from 'react-native';
 import * as Haptics from 'expo-haptics';
@@ -30,7 +31,7 @@ function tick() {
   try { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {}); } catch (e) { /* no tick, all the same */ }
 }
 
-export function SwipeRow({ children, open, full, gone, onSwipe, onDelete, onGone, reduce }) {
+export function SwipeRow({ children, open, full, gone, onSwipe, onDelete, onGone, reduce, word = 'Delete' }) {
   const x = useRef(new Animated.Value(0)).current;
   const fade = useRef(new Animated.Value(1)).current;
   // where the row is, or is going to (Animated's own value can't be read back as it moves on the native side)
@@ -128,7 +129,7 @@ export function SwipeRow({ children, open, full, gone, onSwipe, onDelete, onGone
     >
       <Animated.View style={[StyleSheet.absoluteFill, s.red, red]} {...hidden}>
         <Pressable onPress={onDelete} style={({ pressed }) => [s.action, pressed && s.pressed]}>
-          <Tx style={s.actionText} numberOfLines={1}>Delete</Tx>
+          <Tx style={s.actionText} numberOfLines={1}>{word}</Tx>
         </Pressable>
       </Animated.View>
       <Animated.View style={[{ opacity: fade, transform: [{ translateX: x }] }]}>

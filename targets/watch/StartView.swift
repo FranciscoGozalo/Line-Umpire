@@ -114,7 +114,7 @@ struct NameView: View {
             if !name.isEmpty { Button("No Name") { name = ""; dismiss() } }
             let others = umpire.people.filter { person in !umpire.setup.players.contains { $0.contains(person) } }
             if !others.isEmpty {
-                Section("Recent") {
+                Section("Players") {
                     ForEach(others, id: \.self) { person in Button(person) { name = person; dismiss() } }
                 }
             }

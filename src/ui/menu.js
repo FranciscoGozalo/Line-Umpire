@@ -37,15 +37,6 @@ export function MenuCapsule({ title, items, onPick, label, ball, arrows, style, 
     </View>
   );
 }
-export function MenuOver({ children, items, onPick, label, style, name }) {
-  const [from, open, menu] = useMenu(items, onPick, name);
-  return (
-    <View ref={from} style={style}>
-      <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={open} style={({ pressed }) => ({ opacity: pressed ? 0.5 : 1 })}>{children}</Pressable>
-      {menu}
-    </View>
-  );
-}
 
 function Menu({ at, items, pick, shut }) {
   const C = useColours();
@@ -54,8 +45,8 @@ function Menu({ at, items, pick, shut }) {
   const p = useRef(new Animated.Value(0)).current;
   useEffect(() => { Animated.timing(p, { toValue: 1, duration: 380, easing: Easing.bezier(0.24, 1.2, 0.42, 1), useNativeDriver: false }).start(); }, []);
   const tall = items.length * EACH + new Set(items.map((x) => x.section)).size * 15 + 3;
-  const left = Math.max(10, Math.min(w - inset.right - WIDE - 6, at.w > 40 && at.h < 60 ? at.x + at.w / 2 - WIDE / 2 : at.x - 8));
-  const top = Math.max(8, Math.min(h - inset.bottom - tall - 6, at.h < 60 ? at.y + at.h - tall : at.y - 8));
+  const left = Math.max(10, Math.min(w - inset.right - WIDE - 6, at.x + at.w / 2 - WIDE / 2));
+  const top = Math.max(8, Math.min(h - inset.bottom - tall - 6, at.y + at.h - tall));
   const grow = { opacity: p.interpolate({ inputRange: [0, 0.4], outputRange: [0.2, 1], extrapolate: 'clamp' }), transform: [{ scale: p.interpolate({ inputRange: [0, 1], outputRange: [0.6, 1] }) }] };
   return (
     <Modal transparent visible animationType="none" onRequestClose={shut}>

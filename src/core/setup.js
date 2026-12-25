@@ -1,9 +1,8 @@
-/* A match being set up on iPhone: what New Match says, and what is in each menu that pours out of what is tapped there.
+/* A match being set up on iPhone: what New Match says, who is playing, and what is in each menu that pours out of what is tapped.
    A menu is a list of items, { id, name, section, on, stays, symbol, danger }: a line between one section and the next, a
    tick by those that are on, and stays where the menu is left open for another. Plain rules, tested (test/look.test.mjs). */
 import { cleanName, setupOf } from './match.js';
 
-const NAMES_MOST = 12; // in a menu; the rest are on the Voice page
 const other = (side) => 1 - side;
 export const seats = (setup) => (setup.kind === 'doubles' ? [0, 1] : [0]);
 
@@ -38,16 +37,22 @@ export function servePicked(id) {
   return { server: Number(id[0]), first: id.length > 1 ? Number(id[1]) : null };
 }
 
-// Those who could stand at this place: the names known, without whoever is in the match already.
-export function nameItems(setup, side, i, people) {
-  const now = setup.players[side][i];
-  const taken = [0, 1].flatMap((x) => seated(setup, x)).filter((n) => n && n !== now);
-  const known = [...new Set([...(now ? [now] : []), ...people])].filter((n) => !taken.includes(n)).slice(0, NAMES_MOST);
-  return [
-    ...known.map((name) => ({ id: `=${name}`, name, section: 0, on: name === now })),
-    { id: 'new', name: 'New Name…', section: 1, symbol: 'plus' },
-    ...(now ? [{ id: 'none', name: 'No Name', section: 1, symbol: 'xmark' }] : []),
-  ];
+/* Who is playing, picked from the players kept here (screens/Who.js), as The Tennis Broker's New Session has them: a seat is
+   { side, i }, yours first, then beside you, then theirs. */
+const same = (a, b) => !!a && !!b && a.toLowerCase() === b.toLowerCase();
+export const seatsOf = (setup) => [0, 1].flatMap((side) => seats(setup).map((i) => ({ side, i })));
+export const seatOf = (setup, name) => seatsOf(setup).find(({ side, i }) => same(setup.players[side][i], name)) || null;
+export const emptySeat = (setup) => seatsOf(setup).find(({ side, i }) => !setup.players[side][i]) || null;
+export const nobody = (setup) => !seatsOf(setup).some(({ side, i }) => setup.players[side][i]);
+// a player taken out of wherever they are, a partner's place that singles hides among them
+export const without = (setup, name) => ({ ...setup, players: setup.players.map((pair) => pair.map((n) => (same(n, name) ? '' : n))) });
+/* A player tapped: out of their seat if they have one, else into the seat being filled, `at`. { setup, at }: at is the seat the
+   next one tapped takes, the same one again once there is none empty. */
+export function seat(setup, name, at) {
+  const had = seatOf(setup, name);
+  if (had) return { setup: without(setup, name), at: had };
+  const next = named(without(setup, name), at.side, at.i, name);
+  return { setup: next, at: emptySeat(next) || at };
 }
 export const named = (setup, side, i, name) => setupOf({ ...setup, players: setup.players.map((pair, x) => (x === side ? pair.map((n, k) => (k === i ? cleanName(name) : n)) : pair)) });
 

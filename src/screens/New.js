@@ -1,18 +1,18 @@
-/* New Match, the app's first page: who is playing, who serves and what kind of match, each tapped to change it where it
-   stands, and one button. Their names are where their score will be, theirs above or on the left and yours below or on the
+/* New Match, the app's first page: who is playing (Who.js asks, from the players kept here), who serves and what kind of
+   match, each tapped to change it, and one button. Their names are where their score will be, theirs above or on the left and yours below or on the
    right. The match is begun on Apple Watch, which keeps its score; while one is being played there, this is the way to
    its scoreboard. */
 import React, { useEffect, useState } from 'react';
-import { Alert, AppState, Platform, StyleSheet, View } from 'react-native';
+import { AppState, Pressable, StyleSheet, View } from 'react-native';
 import { watch } from '../../modules/umpire';
 import { boardOf, formatWords, isOver } from '../core/match';
-import { formatItems, formatPicked, lengthWords, nameItems, named, seats, seatWords, serveItems, serveIn, servePicked, serveWords } from '../core/setup';
+import { formatItems, formatPicked, lengthWords, nobody, seats, seatWords, serveItems, serveIn, servePicked, serveWords } from '../core/setup';
 import { previewMenu, previewScreen } from '../preview';
 import { begin, setUp, useUmpire } from '../umpire';
 import { Ground } from '../ui/ground';
 import { ClockIcon, VoiceIcon, WatchIcon } from '../ui/icons';
 import { Go, Round, Rule, Tx } from '../ui/kit';
-import { MenuCapsule, MenuOver } from '../ui/menu';
+import { MenuCapsule } from '../ui/menu';
 import { Corner, useShape } from '../ui/page';
 import { sizeFor } from '../ui/shape';
 import { themed, useColours, useType } from '../ui/theme';
@@ -40,18 +40,14 @@ function useWatch() {
   return trouble;
 }
 
-function askName(now, then) {
-  const title = now ? 'New Name' : 'Player’s Name';
-  if (Platform.OS === 'ios') Alert.prompt(title, 'A first name is all the umpire needs.', [{ text: 'Cancel', style: 'cancel' }, { text: 'Done', isPreferred: true, onPress: (name) => then(name) }], 'plain-text', '');
-  else then(window.prompt(title) || '');
-}
+let asked = false; // who is playing, since the app opened: a match can be played without names
 
 export default function New({ go }) {
   const T = useType();
   const C = useColours();
   const s = useS();
   const sh = useShape();
-  const { match, people, setup } = useUmpire();
+  const { match, setup } = useUmpire();
   const trouble = useWatch();
   const [toss, setToss] = useState(null);
   const [coin, setCoin] = useState(previewMenu === 'coin');
@@ -61,10 +57,7 @@ export default function New({ go }) {
   const two = sh.side;
 
   const change = (next) => setUp({ ...setup, ...next });
-  const pickName = (side, i) => (id) => {
-    if (id === 'new') askName(setup.players[side][i], (name) => { if (name && name.trim()) change(named(setup, side, i, name)); });
-    else change(named(setup, side, i, id === 'none' ? '' : id.slice(1)));
-  };
+  const choose = (at = null) => { asked = true; go('who', at); };
   const pickServe = (id) => { const x = servePicked(id); if (!x) { setCoin(true); return; } setToss(null); change(x); };
   const start = () => { begin(setup, toss); setToss(null); go('board'); };
 
@@ -79,7 +72,7 @@ export default function New({ go }) {
       {lines(side).map(({ i, name, words }) => {
         const text = <Tx maxFontSizeMultiplier={1} numberOfLines={1} style={[s.name, { fontSize: size, lineHeight: Math.round(size * 1.22), color: name ? (side ? C.ink : C.you) : C.faint }]}>{words}</Tx>;
         return live ? <View key={i}>{text}</View>
-          : <MenuOver key={i} name={`name${side}${i}`} items={nameItems(now, side, i, people)} onPick={pickName(side, i)} label={name ? `${name}, ${side ? 'the other side' : 'your side'}` : `${words}: choose a name`}>{text}</MenuOver>;
+          : <Pressable key={i} accessibilityRole="button" accessibilityLabel={name ? `${name}, ${side ? 'the other side' : 'your side'}` : words} accessibilityHint="Chooses who is playing." onPress={() => choose(`${side}${i}`)} style={({ pressed }) => ({ opacity: pressed ? 0.5 : 1 })}>{text}</Pressable>;
       })}
       {live ? <Tx style={[T.name, T.num, { color: side ? C.ink : C.you }]}>{[...b.sets.map((x) => x[side]), ...(b.games ? [b.games[side]] : [])].join('  ')}</Tx> : null}
     </View>
@@ -94,11 +87,17 @@ export default function New({ go }) {
     </View>
   ));
   const button = live ? <Go title="Scoreboard" onPress={() => go('board')} />
+    : nobody(setup) && !asked ? <Go title="Choose Players" onPress={() => choose()} />
     : <Go title={kind === 'low' ? 'Start on Watch' : 'Start on Apple Watch'} icon={WatchIcon} onPress={start} disabled={!!trouble} />;
   const title = (
     <View style={{ paddingRight: sh.column || kind === 'low' ? 0 : 108 }}>
       <Tx style={T.title} accessibilityRole="header">{live ? 'Playing Now' : 'New Match'}</Tx>
       {trouble && !live ? <Tx style={T.soft}>{trouble}</Tx> : null}
+      {live || (nobody(setup) && !asked) ? null : (
+        <Pressable accessibilityRole="button" onPress={() => choose()} hitSlop={8} style={({ pressed }) => [s.change, { opacity: pressed ? 0.5 : 1 }]}>
+          <Tx style={[T.body, { color: C.you, fontWeight: '500' }]}>{nobody(setup) ? 'Choose Players' : 'Change Players'}</Tx>
+        </Pressable>
+      )}
     </View>
   );
 
@@ -162,5 +161,6 @@ const useS = themed(() => StyleSheet.create({
   apart: { marginVertical: 20 },
   beside: { flexDirection: 'row', gap: 10 },
   under: { gap: 12 },
+  change: { alignSelf: 'flex-start', marginTop: 4 },
   half: { flex: 1 },
 }));

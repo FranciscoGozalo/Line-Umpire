@@ -3,18 +3,20 @@
 import React, { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { resultOf, sideLabels, stateOf } from '../core/match';
-import { playersOf } from '../core/players';
+import { rosterOf } from '../core/players';
 import { long, statsOf } from '../core/stats';
-import { forget, useUmpire } from '../umpire';
-import { Choice, Go, oneLine, Row, Rows, Section, Tx } from '../ui/kit';
+import { previewMenu } from '../preview';
+import { addPlayer, forget, removePlayer, useUmpire } from '../umpire';
+import { Choice, Go, oneLine, Row, Rule, Tx } from '../ui/kit';
 import { Page, useShape } from '../ui/page';
+import { AddPlayer, narrowed, REMOVE } from '../ui/players';
 import { useSwipeList } from '../ui/swipeList';
 import { themed, useType } from '../ui/theme';
 import { dayOf } from '../when';
 import { Story, Telling } from './Match';
 import { PlayerParts, wonWords } from './Player';
 
-let kept = 'matches'; // which of the two was looked at last
+let kept = previewMenu === 'players' ? 'players' : 'matches'; // which of the two was looked at last
 
 function Small({ match, picked, inset, onPress, actions, onAction }) {
   const T = useType();
@@ -49,12 +51,13 @@ function Small({ match, picked, inset, onPress, actions, onAction }) {
 
 export default function Matches({ go, back }) {
   const T = useType();
-  const { matches } = useUmpire();
+  const { matches, people } = useUmpire();
   const { kind } = useShape();
   const [which, setWhich] = useState(kept);
   const [at, setAt] = useState({});
   const open = kind === 'open';
-  const players = useMemo(() => playersOf(matches), [matches]);
+  const players = useMemo(() => rosterOf(people, matches), [people, matches]);
+  const [typed, setTyped] = useState('');
   const show = (v) => { kept = v; setWhich(v); };
   // on two halves something is always shown beside the list: the latest, until another is picked
   const match = open ? matches.find((m) => m.id === at.match) || matches[0] : null;
@@ -68,10 +71,17 @@ export default function Matches({ go, back }) {
       <Small match={m} inset={open} picked={open && match === m} onPress={closeFirst(() => (open ? setAt({ ...at, match: m.id }) : go('match', m.id)))} actions={[{ name: 'delete', label: 'Delete' }]} onAction={remove} />
     ),
   });
+  const [names, asked] = useSwipeList({
+    items: narrowed(players, typed, (p) => p.name),
+    idOf: (p) => p.name,
+    question: (p) => REMOVE(p.name, p.played),
+    onDelete: (p) => removePlayer(p.name),
+    word: 'Remove',
+    row: (p, { closeFirst, remove }) => <Row title={p.name} value={wonWords(p)} opens={!open} big={open && p.name === player} onPress={closeFirst(() => (open ? setAt({ ...at, player: p.name }) : go('player', p.name)))} actions={[{ name: 'delete', label: 'Remove' }]} onAction={remove} />,
+  });
   const list = which === 'matches'
     ? matches.length ? <View style={open ? own.wider : null}>{rows}</View> : <Tx style={T.say}>Each match you play is kept here, with its numbers and its reel.</Tx>
-    : players.length ? <Section><Rows>{players.map((p) => <Row key={p.name.toLowerCase()} title={p.name} value={wonWords(p)} opens={!open} big={open && p.name === player} onPress={() => (open ? setAt({ ...at, player: p.name }) : go('player', p.name))} />)}</Rows></Section>
-      : <Tx style={T.say}>How each player does is kept here, once their names are in a match.</Tx>;
+    : <View><Rule /><AddPlayer typed={typed} setTyped={setTyped} onAdd={(name) => setAt({ ...at, player: addPlayer(name) })} />{names}</View>;
   let right = null;
   if (open && which === 'matches' && match) {
     const stats = statsOf(match);
@@ -89,6 +99,7 @@ export default function Matches({ go, back }) {
         foot={open && which === 'matches' && match ? <Go title="Make the Reel" onPress={() => go('reel', match.id)} /> : null}
       />
       {sheet}
+      {asked}
     </>
   );
 }

@@ -4,8 +4,9 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { flowIn, marksOf, placed, setEnds, setWords, standing } from '../src/core/chart.js';
 import { boardOf, setupOf, stateOf } from '../src/core/match.js';
+import { rosterOf } from '../src/core/players.js';
 import { pastMatches, sampleFor } from '../src/core/sample.js';
-import { formatItems, formatPicked, lengthWords, named, nameItems, nextSetup, serveIn, serveItems, servePicked, serveWords } from '../src/core/setup.js';
+import { formatItems, formatPicked, emptySeat, lengthWords, named, nextSetup, nobody, seat, seatOf, seatsOf, serveIn, serveItems, servePicked, serveWords } from '../src/core/setup.js';
 import { readStart, startOf } from '../src/core/state.js';
 import { statsOf } from '../src/core/stats.js';
 import { CAP, FIGURES, shapeFor, sizeFor } from '../src/ui/shape.js';
@@ -99,9 +100,35 @@ test('who serves first is one of the players, or the coin', () => {
   assert.equal(servePicked('toss'), null);
 });
 
-test('a name is offered to one place at a time', () => {
-  const items = nameItems(setup, 0, 0, ['Ana', 'Ben', 'Cat', 'Eve']);
-  assert.deepEqual(items.map((x) => x.name), ['Ana', 'Eve', 'New Name…', 'No Name']);
+test('players are ticked into the seats one after another, and out again', () => {
+  let s = setupOf({ kind: 'doubles' });
+  let at = emptySeat(s);
+  assert.ok(nobody(s));
+  for (const name of ['Ana', 'Ben', 'Cat', 'Dan']) ({ setup: s, at } = seat(s, name, at));
+  assert.deepEqual(s.players, [['Ana', 'Ben'], ['Cat', 'Dan']]);
+  assert.equal(emptySeat(s), null);
+  // full: the next takes the seat still being filled
+  assert.deepEqual(seat(s, 'Eve', at).setup.players, [['Ana', 'Ben'], ['Cat', 'Eve']]);
+  // one already in goes out, and theirs is the seat to fill
+  const out = seat(s, 'ben', at);
+  assert.deepEqual(out.setup.players, [['Ana', ''], ['Cat', 'Dan']]);
+  assert.deepEqual(out.at, { side: 0, i: 1 });
+  assert.deepEqual(seat(out.setup, 'Eve', out.at).setup.players[0], ['Ana', 'Eve']);
+  // in singles a partner nobody sees is never left to come back twice
+  const singles = { ...s, kind: 'singles' };
+  assert.equal(seatsOf(singles).length, 2);
+  assert.equal(seatOf(singles, 'Ben'), null);
+  assert.deepEqual(seat(singles, 'Ben', { side: 1, i: 0 }).setup.players, [['Ana', ''], ['Ben', 'Dan']]);
+});
+
+test('the players kept, A to Z, each with how they have done', () => {
+  const list = rosterOf(['Zoe', 'morag', 'Ewan'], pastMatches());
+  assert.deepEqual(list.map((p) => p.name), ['Ewan', 'morag', 'Zoe']);
+  assert.deepEqual([list[1].played, list[1].won], [3, 2]);
+  assert.deepEqual([list[2].played, list[2].won], [0, 0]);
+});
+
+test('a name is cleaned as it is kept', () => {
   assert.equal(named(setup, 1, 0, 'eve').players[1][0].toLowerCase(), 'eve');
   assert.deepEqual(named(setup, 1, 0, 'Eve').players[0], ['Ana', 'Ben']);
 });

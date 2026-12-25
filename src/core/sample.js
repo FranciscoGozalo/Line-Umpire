@@ -53,11 +53,11 @@ const PAST = [
 ];
 export const pastMatches = () => PAST.map(playedOut);
 
-/* screen: new, board, matches, match, numbers, reel, player or voice; menu: the one opened on New Match (serve, format, coin for the toss,
-   name00); start: a match on its way to the Watch (1), or one it has to be opened for (away); kind and names=0: how New Match
-   stands; match: play, called, deuce, sudden, doubles, long,
-   unnamed, tiebreak, third, rest, over or none; make=1: the reel is made at once; past=0: no past matches; about: which past match
-   (0 the latest), or whose page. null when nothing is asked. */
+/* screen: new, board, matches, match, numbers, reel, player, voice or who; menu: the one opened on New Match (serve or
+   format; coin: the toss; players, on Matches, its other list); start: a match on its way to the Watch (1), or one it has
+   to be opened for (away); kind and names=0: how New Match stands; match: play, called, deuce, sudden, doubles, long,
+   unnamed, tiebreak, third, rest, over or none; make=1: the reel is made at once; past=0: no past matches; about: which
+   past match (0 the latest), whose page, or the seat being filled (10). null when nothing is asked. */
 export function sampleFor(query) {
   const q = {};
   for (const part of String(query || '').replace(/^\?/, '').split('&')) {
@@ -77,7 +77,7 @@ export function sampleFor(query) {
       matches: past,
       setup: { ...setupOf({ kind: q.kind || 'doubles', players: q.names === '0' ? [] : q.names === 'long' ? [['Alexandrina', 'Bartholomew'], ['Maximiliana', 'Christopher']] : [['Priya', 'Lewis'], ['Callum', 'Rhona']], server: 0, format: { sets: 3, final: 'tiebreak' } }), first: 0 },
       start: q.start ? { id: new Date(AT).toISOString(), at: AT, setup: setupOf({ kind: 'doubles', players: [['Priya', 'Lewis'], ['Callum', 'Rhona']], server: 0 }), toss: null, first: 0, open: q.start !== 'away' } : null,
-      about: q.screen === 'player' ? q.about || 'Morag' : past.length ? past[Number(q.about) || 0].id : null,
+      about: q.screen === 'who' ? q.about || null : q.screen === 'player' ? q.about || 'Morag' : past.length ? past[Number(q.about) || 0].id : null,
       rest: q.match === 'rest' ? { until: Date.now() + REST.ends * 1000 - 6000, set: false } : null,
       people: q.past === '0' ? [] : ['Morag', 'Sam', 'Ewan', 'Priya', 'Fiona', 'Callum', 'Lewis', 'Rhona'],
       caption: q.match === 'called' ? 'Thirty–all' : q.match === 'deuce' ? 'Advantage Morag' : '',

@@ -75,7 +75,6 @@ public class UmpireModule: Module {
       Events("onPick")
 
       Prop("items") { (view: MenuButton, items: [MenuItem]) in view.items = items }
-      Prop("glass") { (view: MenuButton, glass: Bool) in view.glass = glass }
       Prop("title") { (view: MenuButton, title: String) in view.title = title }
       Prop("label") { (view: MenuButton, label: String) in view.label = label }
       Prop("ball") { (view: MenuButton, ball: Bool) in view.ball = ball }

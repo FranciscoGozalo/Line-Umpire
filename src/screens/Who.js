@@ -1,0 +1,96 @@
+/* Who's Playing?, asked as a match is set up (Francisco, 25 December 2026: "it should ask for players when setting a match and
+   store them as players (like the tennis broker)"). Its seats are at the top, the one being filled underlined; under them, or
+   beside them where there is room, every player kept here, A to Z. A tap puts one in the seat and goes on to the next that
+   is empty; a tap on one already in takes them out. A name typed is a new player, kept for the next match too. */
+import React, { useState } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { rosterOf } from '../core/players';
+import { emptySeat, seat, seatOf, seatsOf, seatWords } from '../core/setup';
+import { addPlayer, removePlayer, setUp, useUmpire } from '../umpire';
+import { Choice, Go, Row, Rule, Section, Tx } from '../ui/kit';
+import { Page, useShape, Wide } from '../ui/page';
+import { AddPlayer, narrowed, REMOVE } from '../ui/players';
+import { sizeFor } from '../ui/shape';
+import { useSwipeList } from '../ui/swipeList';
+import { themed, useColours, useType } from '../ui/theme';
+
+// id: the seat tapped on New Match, side then place ("10")
+export default function Who({ back, id }) {
+  const T = useType();
+  const C = useColours();
+  const s = useS();
+  const { kind: shape, h } = useShape();
+  const { setup, people, matches } = useUmpire();
+  const [typed, setTyped] = useState('');
+  const [picked, setPicked] = useState(id ? { side: Number(id[0]), i: Number(id[1]), own: true } : null); // own: chosen by hand
+  const all = seatsOf(setup);
+  const at = (picked && all.find((x) => x.side === picked.side && x.i === picked.i)) || emptySeat(setup) || all[0];
+
+  const tap = (name) => { const next = seat(setup, name, at); setUp({ ...setup, ...next.setup }); setPicked(next.at); };
+  // with every seat taken and none chosen, a new player only joins the list
+  const add = (name) => { const kept = addPlayer(name); if (kept && !seatOf(setup, kept) && (emptySeat(setup) || (picked && picked.own))) tap(kept); };
+  const kind = (k) => { const next = { ...setup, kind: k }; setUp(next); setPicked(emptySeat(next)); };
+
+  const roster = rosterOf(people, matches);
+  const [rows, sheet] = useSwipeList({
+    items: narrowed(roster, typed, (p) => p.name),
+    idOf: (p) => p.name,
+    question: (p) => REMOVE(p.name, p.played),
+    onDelete: (p) => removePlayer(p.name),
+    word: 'Remove',
+    row: ({ name }, { closeFirst, remove }) => {
+      const in_ = seatOf(setup, name);
+      return <Row title={name} value={in_ ? seatWords(setup, in_.side, in_.i) : null} ticked={!!in_} onPress={closeFirst(() => { tap(name); setTyped(''); })} actions={[{ name: 'delete', label: 'Remove' }]} onAction={remove} />;
+    },
+  });
+  const line = (side, w) => (
+    <View style={s.line}>
+      {all.filter((x) => x.side === side).map(({ i }, _, both) => {
+        const name = setup.players[side][i];
+        const on = at.side === side && at.i === i;
+        const colour = side ? C.ink : C.you;
+        const words = seatWords(setup, side, i);
+        const size = sizeFor(name || 'Choose', (w - (both.length - 1) * 16) / both.length, 28, 15, 0.62);
+        return (
+          <Pressable key={i} accessibilityRole="button" accessibilityLabel={name ? `${words}, ${name}` : `${words}, nobody yet`} accessibilityState={{ selected: on }} onPress={() => setPicked({ side, i, own: true })} style={({ pressed }) => [s.seat, { opacity: pressed ? 0.5 : 1 }]}>
+            <Tx maxFontSizeMultiplier={1.2} style={T.foot}>{words}</Tx>
+            <Tx maxFontSizeMultiplier={1} numberOfLines={1} style={[s.name, { fontSize: size, color: name ? colour : C.faint }]}>{name || 'Choose'}</Tx>
+            <View style={[s.bar, on && { backgroundColor: colour }]} />
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+  return (
+    <>
+      <Page
+        title="Who’s Playing?"
+        onBack={back}
+        left={(
+          <View style={s.parts}>
+            <Choice label="Singles or doubles" value={setup.kind} onChange={kind} options={[['singles', 'Singles'], ['doubles', 'Doubles']]} />
+            <Wide>{(w) => <>{line(1, w)}<Rule />{line(0, w)}</>}</Wide>
+          </View>
+        )}
+        right={(
+          <Section title="Players" footer={roster.length ? null : 'Everyone you add is kept here for your next match.'}>
+            <Rule />
+            <AddPlayer typed={typed} setTyped={setTyped} onAdd={add} />
+            {rows}
+          </Section>
+        )}
+        // on an iPhone on its side it would lie over the seats: Back does the same
+        foot={shape === 'low' && h < 440 ? null : <Go title="Done" onPress={back} />}
+      />
+      {sheet}
+    </>
+  );
+}
+
+const useS = themed(() => StyleSheet.create({
+  parts: { gap: 14 },
+  line: { flexDirection: 'row', gap: 16 },
+  seat: { flex: 1, paddingTop: 10 },
+  name: { lineHeight: 36, fontWeight: '600', letterSpacing: -0.7, paddingRight: 2 },
+  bar: { height: 3, borderRadius: 2, marginTop: 5 },
+}));

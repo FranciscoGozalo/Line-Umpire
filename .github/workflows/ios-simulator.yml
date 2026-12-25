@@ -157,7 +157,9 @@ jobs:
           show "screen=new" iphone-02-new
           show "screen=new&menu=serve" iphone-03-menu-serve
           show "screen=new&menu=format" iphone-04-menu-format
-          show "screen=new&menu=name10" iphone-05-menu-name
+          show "screen=who&names=0&past=0" iphone-05-who-first
+          show "screen=who&about=10" iphone-05-who
+          show "screen=matches&menu=players" iphone-05-players
           show "screen=new&match=play" iphone-06-playing
           show "screen=board&match=called" iphone-07-scoreboard
           show "screen=board&match=deuce" iphone-08-advantage

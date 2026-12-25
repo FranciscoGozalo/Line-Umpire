@@ -1,5 +1,5 @@
 /* Umpire on iPhone: one page at a time (New Match, the scoreboard, Matches, a match, its numbers, its reel, a player,
-   Voice), over the state of src/umpire.js. New Match is always the first; Back is to the page a page was opened from. */
+   Voice, Who's Playing?), over the state of src/umpire.js. New Match is always the first; Back is to the page a page was opened from. */
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, BackHandler, Easing, Platform, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaInsetsContext } from 'react-native-safe-area-context';
@@ -15,10 +15,11 @@ import Numbers from './screens/Numbers';
 import Player from './screens/Player';
 import Reel from './screens/Reel';
 import Voice from './screens/Voice';
+import Who from './screens/Who';
 import { useUmpire } from './umpire';
 import { isOver } from './core/match';
 
-const SCREENS = { new: New, board: Board, matches: Matches, match: Match, numbers: Numbers, reel: Reel, player: Player, voice: Voice };
+const SCREENS = { new: New, board: Board, matches: Matches, match: Match, numbers: Numbers, reel: Reel, player: Player, voice: Voice, who: Who };
 const FIRST = [{ at: 'new' }];
 
 function Pages() {
