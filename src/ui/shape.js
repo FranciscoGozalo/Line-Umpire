@@ -51,6 +51,9 @@ export function shapeFor(w, h, inset) {
 // two figures' width and height, by the size they are set in (San Francisco, semibold, tightened)
 export const FIGURES = 1.2;
 export const CAP = 0.74;
+/* The line figures are set in, by their size: San Francisco's own. iOS centres words in a line only as tall as the font's or
+   taller; in a shorter one they ride up out of the middle, by a tenth of their size at 1 (seen on 25 December 2026). */
+export const LINE = 1.2;
 
 /* The size words are set in to fit a width on one line, `most` at most and `least` at least: worked out from how many
    letters there are, so that it is the same before they are drawn as after. */

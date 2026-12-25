@@ -28,13 +28,13 @@ export const Studio = forwardRef(function Studio({ content, still, style }, ref)
   const job = useRef(null);
   const run = (code) => { if (ready.current && web.current) web.current.injectJavaScript(`${code};true;`); };
   const show = () => run(`studio.show(${JSON.stringify(content)}, ${!!still})`);
-  const fail = (why) => {
+  const fail = (why, more) => {
     const j = job.current;
     job.current = null;
     if (!j) return;
     clearTimeout(j.wait);
     try { if (j.file) j.file.delete(); } catch (e) { /* gone */ }
-    j.no(new Error(why));
+    j.no(Object.assign(new Error(why), { more }));
   };
   const begin = () => {
     const j = job.current;
@@ -60,7 +60,7 @@ export const Studio = forwardRef(function Studio({ content, still, style }, ref)
     const j = job.current;
     if (!j) return;
     if (m.type === 'progress') { j.onProgress(m.p); return; }
-    if (m.type === 'error') { fail(m.why); return; }
+    if (m.type === 'error') { fail(m.why, m.more); return; }
     try {
       if (m.type === 'piece') {
         if (!j.file) {

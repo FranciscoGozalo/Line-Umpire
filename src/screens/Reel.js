@@ -161,7 +161,7 @@ function Build({ go, back, match, plot }) {
       Share.share({ url: made.uri }).catch(() => {});
       tidy();
     } catch (e) {
-      if (e.message !== 'cancelled') setNote(WRONG[e.message] || 'The reel couldn’t be made. Try again.');
+      if (e.message !== 'cancelled') setNote((WRONG[e.message] || 'The reel couldn’t be made. Try again.') + (previewMake ? ` (${e.message}${e.more ? `: ${e.more}` : ''})` : '')); // a simulator's picture says why
     } finally {
       stayAwake(false);
       setMaking(null);

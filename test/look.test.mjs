@@ -1,6 +1,7 @@
 // How the app is laid out (src/ui/shape.js), the line of a match and the words on it (src/core/chart.js), and a match being
 // set up on iPhone (src/core/setup.js).
 import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
 import test from 'node:test';
 import { flowIn, marksOf, placed, setEnds, setWords, standing } from '../src/core/chart.js';
 import { boardOf, setupOf, stateOf } from '../src/core/match.js';
@@ -9,7 +10,7 @@ import { pastMatches, sampleFor } from '../src/core/sample.js';
 import { formatItems, formatPicked, emptySeat, lengthWords, named, nextSetup, nobody, seat, seatOf, seatsOf, serveIn, serveItems, servePicked, serveWords } from '../src/core/setup.js';
 import { readStart, startOf } from '../src/core/state.js';
 import { statsOf } from '../src/core/stats.js';
-import { CAP, FIGURES, shapeFor, sizeFor } from '../src/ui/shape.js';
+import { CAP, FIGURES, LINE, shapeFor, sizeFor } from '../src/ui/shape.js';
 import { SHAPES } from '../tools/preview.mjs';
 
 const inset = ([top, right, bottom, left]) => ({ top, right, bottom, left });
@@ -163,4 +164,16 @@ test('a match set up here says which of a pair serves first, for the Watch not t
 test('every page photographed can be made from the sample', () => {
   for (const q of ['screen=new&menu=serve', 'screen=board&match=third', 'screen=board&start=away', 'screen=match', 'screen=player', 'screen=voice']) assert.ok(sampleFor(q).state, q);
   assert.equal(sampleFor('match=play'), null);
+});
+
+// iOS centres words only in a line as tall as the font's own; in a shorter one large figures ride up, a browser's don't.
+test('no words are set in a line shorter than the font’s own', () => {
+  const files = ['src/screens', 'src/ui'].flatMap((d) => readdirSync(d).filter((f) => f.endsWith('.js')).map((f) => `${d}/${f}`));
+  let seen = 0;
+  for (const f of files) {
+    const code = readFileSync(f, 'utf8');
+    for (const [, size, line] of code.matchAll(/fontSize: ([\d.]+), lineHeight: ([\d.]+)/g)) { seen++; assert.ok(line / size >= LINE, `${f}: ${line} for ${size}`); }
+    for (const [, by] of code.matchAll(/lineHeight: Math\.round\(\w+(?: \* ([\w.]+))?\)/g)) { seen++; assert.ok(by === 'LINE' || Number(by) >= LINE, `${f}: ${by}`); }
+  }
+  assert.ok(seen > 20, String(seen));
 });

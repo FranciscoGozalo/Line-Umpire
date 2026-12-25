@@ -67,7 +67,7 @@ window.studio = {
       });
       await hand(made);
     } catch (e) {
-      tell({ type: 'error', why: (e && e.message) || 'stopped' });
+      tell({ type: 'error', why: (e && e.message) || 'stopped', more: e && e.more });
     }
     making = false;
     from = 0;

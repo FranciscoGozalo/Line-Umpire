@@ -14,11 +14,11 @@ on:
         required: false
         default: macos-latest
       only:
-        description: "watch: the Watch app alone, built and photographed at its largest and smallest (about ten minutes, for a change to its pages); anything else: everything"
+        description: "watch: the Watch app alone, built and photographed at its largest and smallest (about ten minutes, for a change to its pages); iphone: the iPhone app alone, with no Watch beside it to slow it; anything else: everything"
         required: false
         default: everything
       pages:
-        description: "With watch: only these pages (match names long…), for a change to a few; none: all of them"
+        description: "With watch or iphone: only these pages (match names long…; new-first who scoreboard making…), for a change to a few; none: all of them"
         required: false
         default: ""
 
@@ -123,22 +123,29 @@ jobs:
 
       - name: Photograph the iPhone app
         if: inputs.only != 'watch'
+        env:
+          ONLY: ${{ inputs.only }}
+          PAGES: ${{ inputs.pages }}
         run: |
           APP=$(ls -d build/Build/Products/Release-iphonesimulator/*.app | head -1)
           # The iPhone and the Watch are made and paired before either starts: paired later, neither sees the other's app.
           read RUNTIME KIND < <(node tools/simulator.cjs iOS '^iPhone.*Pro$')
           DEVICE=$(xcrun simctl create "Umpire iPhone" "$KIND" "$RUNTIME")
-          read RUNTIME KIND < <(node tools/simulator.cjs watchOS 'Series.*4[56]mm')
-          WATCH=$(xcrun simctl create "Umpire Watch" "$KIND" "$RUNTIME")
-          xcrun simctl pair "$WATCH" "$DEVICE"
-          xcrun simctl boot "$WATCH" || true
+          if [ "$ONLY" != iphone ]; then
+            read RUNTIME KIND < <(node tools/simulator.cjs watchOS 'Series.*4[56]mm')
+            WATCH=$(xcrun simctl create "Umpire Watch" "$KIND" "$RUNTIME")
+            xcrun simctl pair "$WATCH" "$DEVICE"
+            xcrun simctl boot "$WATCH" || true
+          fi
           xcrun simctl boot "$DEVICE" || true
           xcrun simctl bootstatus "$DEVICE" -b
           xcrun simctl status_bar "$DEVICE" override --time 9:41 --batteryState charged --batteryLevel 100 || true
           xcrun simctl install "$DEVICE" "$APP"
           mkdir -p sim-shots
           BUNDLE=com.franciscogozalo.lineumpire
+          wanted() { [ -z "$PAGES" ] || [[ " $PAGES " == *" ${1#iphone-??-} "* ]]; }
           show() {
+            wanted "$2" || return 0
             xcrun simctl terminate "$DEVICE" "$BUNDLE" 2>/dev/null || true
             xcrun simctl launch "$DEVICE" "$BUNDLE" -umpireShow "$1"
             sleep "${3:-9}"
@@ -184,6 +191,7 @@ jobs:
           xcrun simctl ui "$DEVICE" appearance light
           # a reel really made: filmed by iOS's own recorder, with its music
           show "screen=reel&make=1" iphone-26-making 12
+          if wanted iphone-26-making; then
           sleep 26
           DATA=$(xcrun simctl get_app_container "$DEVICE" "$BUNDLE" data)
           for TRY in 1 2 3 4 5 6; do
@@ -194,6 +202,7 @@ jobs:
           xcrun simctl io "$DEVICE" screenshot sim-shots/iphone-27-made.png
           find "$DATA/Library/Caches/reels" -name '*.mp4' -exec cp {} sim-shots/reel.mp4 \; || true
           node --input-type=module -e "import { readFileSync } from 'node:fs'; import { secondsIn } from './studio/length.js'; const b = readFileSync('sim-shots/reel.mp4'); console.log('the reel: ' + secondsIn(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)) + ' seconds');" || true
+          fi
           ls -l sim-shots
           echo "IPHONE_SIM=$DEVICE" >> "$GITHUB_ENV"
           echo "WATCH=$WATCH" >> "$GITHUB_ENV"
@@ -202,7 +211,7 @@ jobs:
       # A simulator that can't be made or paired doesn't fail the run (the builds above are what must pass); what
       # happened is in sim-shots/log.txt.
       - name: Photograph the Watch app, and play a match on it
-        if: inputs.only != 'watch'
+        if: inputs.only != 'watch' && inputs.only != 'iphone'
         continue-on-error: true
         run: |
           set -x
@@ -247,7 +256,7 @@ jobs:
       # Signed for this Mac alone, so that it has its Health entitlement: a match as a workout, as far as Health's question,
       # which only a person can answer. The run doesn't depend on it.
       - name: Ask Health on the Watch
-        if: inputs.only != 'watch'
+        if: inputs.only != 'watch' && inputs.only != 'iphone'
         continue-on-error: true
         run: |
           set -x

@@ -145,6 +145,7 @@ export async function film({ canvas, ms, draw, music, cues = [], onProgress, can
   const chunks = [];
   rec.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
   let hidden = false;
+  let frames = 0;
   const away = () => { if (document.visibilityState === 'hidden') hidden = true; };
   document.addEventListener('visibilitychange', away);
   try {
@@ -160,6 +161,7 @@ export async function film({ canvas, ms, draw, music, cues = [], onProgress, can
         // iPhone stops drawing for an app that isn't in front: what was filmed is spoilt
         if (hidden || cancelled()) { rec.onstop = null; try { rec.stop(); } catch (e) { /* stopped */ } no(new Error(hidden ? 'away' : 'cancelled')); return; }
         draw(Math.min(t, ms));
+        frames++;
         onProgress(Math.min(1, t / ms));
         if (t < ms + 150) requestAnimationFrame(tick); else rec.stop();
       };
@@ -175,6 +177,6 @@ export async function film({ canvas, ms, draw, music, cues = [], onProgress, can
   if (!blob.size) throw new Error('empty');
   // held up, iPhone can lose the end of a film and still call it done: that one is never handed over
   const seconds = secondsIn(await blob.arrayBuffer());
-  if (seconds != null && seconds < ms / 1000 - SHORT) throw new Error('short');
+  if (seconds != null && seconds < ms / 1000 - SHORT) throw Object.assign(new Error('short'), { more: `${seconds.toFixed(1)} of ${(ms / 1000).toFixed(1)} s, ${frames} frames, ${blob.size} bytes` });
   return { blob, ext: mime.includes('mp4') ? 'mp4' : 'webm', silent: !mixed && (!!music || cues.some((x) => (x.data || []).length)) };
 }

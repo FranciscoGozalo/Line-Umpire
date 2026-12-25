@@ -16,7 +16,7 @@ import { Ground } from '../ui/ground';
 import { CloseIcon, SpeakerIcon } from '../ui/icons';
 import { Ball, Go, Round, Tx, useReduceMotion } from '../ui/kit';
 import { Corner, useShape } from '../ui/page';
-import { CAP, FIGURES, sizeFor } from '../ui/shape';
+import { CAP, FIGURES, LINE, sizeFor } from '../ui/shape';
 import { themed, useColours } from '../ui/theme';
 
 const NATIVE = Platform.OS !== 'web';
@@ -51,7 +51,7 @@ function Points({ words, lost, size, colour, faint, right }) {
   const parts = words.split(' ');
   return (
     <Animated.View style={{ height: size * CAP, flexDirection: 'row', gap: size * (0.14 - EDGE), opacity: Animated.multiply(p, faint ? 0.28 : 1), transform: [{ translateX: right ? size * EDGE : 0 }, { translateY: p.interpolate({ inputRange: [0, 1], outputRange: [reduce ? 0 : size * 0.06, 0] }) }] }}>
-      {parts.map((t, i) => <Tx key={i} maxFontSizeMultiplier={1} style={{ color: colour, fontSize: size, lineHeight: Math.round(size), marginTop: Math.round((-size * (1 - CAP)) / 2), fontWeight: '600', letterSpacing: -size * 0.055, paddingRight: size * EDGE, fontVariant: ['tabular-nums'], opacity: lost && lost[i] ? 0.32 : 1 }}>{t}</Tx>)}
+      {parts.map((t, i) => <Tx key={i} maxFontSizeMultiplier={1} style={{ color: colour, fontSize: size, lineHeight: Math.round(size * LINE), marginTop: Math.round((-size * (LINE - CAP)) / 2), fontWeight: '600', letterSpacing: -size * 0.055, paddingRight: size * EDGE, fontVariant: ['tabular-nums'], opacity: lost && lost[i] ? 0.32 : 1 }}>{t}</Tx>)}
     </Animated.View>
   );
 }
@@ -125,7 +125,7 @@ export default function Board({ go, home }) {
     );
     const small = over || !games.length ? null : (
       <View style={[s.games, { gap: gz * 0.36 }]}>
-        {games.map((g, i) => <Tx key={i} maxFontSizeMultiplier={1} style={{ color: colour, opacity: g.done ? 0.42 : 1, fontSize: gz, lineHeight: Math.round(gz * 1.02), fontWeight: '600', letterSpacing: -gz * 0.03, fontVariant: ['tabular-nums'] }}>{g.v}</Tx>)}
+        {games.map((g, i) => <Tx key={i} maxFontSizeMultiplier={1} style={{ color: colour, opacity: g.done ? 0.42 : 1, fontSize: gz, lineHeight: Math.round(gz * LINE), marginVertical: Math.round(gz * (1.02 - LINE) / 2), fontWeight: '600', letterSpacing: -gz * 0.03, fontVariant: ['tabular-nums'] }}>{g.v}</Tx>)}
       </View>
     );
     const big = <Points words={score} lost={over ? b.sets.map((x) => x[side] < x[1 - side]) : null} size={Math.floor(fit)} colour={colour} faint={!!waiting || (!over && !b.points[side])} right={!beside} />;

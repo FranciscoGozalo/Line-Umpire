@@ -10,6 +10,7 @@ import { Flow } from '../ui/flow';
 import { ShareIcon } from '../ui/icons';
 import { Compared, Go, Round, Row, Rows, Rule, Tx } from '../ui/kit';
 import { Page, useShape, Wide } from '../ui/page';
+import { LINE } from '../ui/shape';
 import { themed, useType } from '../ui/theme';
 import { dayOf } from '../when';
 
@@ -21,7 +22,7 @@ export function Sets({ sets, size = 44, style }) {
   return (
     <View style={[s.sets, { gap: size * 0.36 }, style]}>
       {sets.map((g, i) => (
-        <Tx key={i} maxFontSizeMultiplier={1.1} numberOfLines={1} style={[s.set, { fontSize: size, lineHeight: Math.round(size * 1.14), letterSpacing: -size * 0.045 }]}><Tx style={s.own}>{g[0]}</Tx>{`–${g[1]}`}</Tx>
+        <Tx key={i} maxFontSizeMultiplier={1.1} numberOfLines={1} style={[s.set, { fontSize: size, lineHeight: Math.round(size * LINE), marginVertical: Math.round(size * (1.14 - LINE) / 2), letterSpacing: -size * 0.045 }]}><Tx style={s.own}>{g[0]}</Tx>{`–${g[1]}`}</Tx>
       ))}
     </View>
   );
