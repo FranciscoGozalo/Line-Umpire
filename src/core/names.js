@@ -16,6 +16,6 @@ export const nameIds = (spoken) => (spoken ? [nameId(spoken), nameId(spoken, tru
 export const nameTexts = (spoken, takes = 3) => [[nameId(spoken), `${spoken}.`], [nameId(spoken, true), `${spoken},`]]
   .flatMap(([id, words]) => Array.from({ length: takes }, (_, n) => ({ id: n ? `${id}_t${n + 1}` : id, words })));
 
-/* The recordings of a call's sentences (calls.js sayable has already left out those that can't be said): '@0' and '@1+'
-   become the two sides' names. */
+/* The recordings of a call's sentences (calls.js sayable has already left out those that can't be said): '@0' to '@5+'
+   become the match's names (match.js voices). */
 export const recordingsOf = (call, spoken) => call.map((l) => l.say.map((id) => (id.startsWith('@') ? nameId(spoken[Number(id[1])], id.endsWith('+')) : id)));

@@ -7,7 +7,11 @@ extension Color {
     static let limeInk = Color(red: 23 / 255, green: 52 / 255, blue: 4 / 255)
     static let court = Color(red: 29 / 255, green: 72 / 255, blue: 53 / 255)
     static let courtTop = Color(red: 40 / 255, green: 94 / 255, blue: 68 / 255)
-    static let net = Color(red: 16 / 255, green: 22 / 255, blue: 19 / 255)
+    // the scoreboard: a row, the row serving, and the button between them, plain and on a second serve
+    static let row = Color(red: 31 / 255, green: 35 / 255, blue: 33 / 255)
+    static let serving = Color(red: 31 / 255, green: 90 / 255, blue: 64 / 255)
+    static let button = Color(red: 58 / 255, green: 64 / 255, blue: 61 / 255)
+    static let second = Color(red: 70 / 255, green: 82 / 255, blue: 15 / 255)
     static let soft = Color(white: 0.68)
 }
 

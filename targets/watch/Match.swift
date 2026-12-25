@@ -23,13 +23,18 @@ struct Setup: Equatable {
     var names: [String] { [pair(0, " & "), pair(1, " & ")] }
     /// As the umpire says it ("Ana and Ben").
     var spoken: [String] { [pair(0, " and "), pair(1, " and ")] }
+    /// Every name the umpire may say: the two sides', then the four players' own. A call has them by their place here,
+    /// "@0" to "@5", and `recorded` says which there are recordings of.
+    var voices: [String] { spoken + players.flatMap { $0 } }
+    /// A pair whose two can be told apart, so that the server can be asked for and kept by name.
+    func isPair(_ side: Int) -> Bool { doubles && !players[side][0].isEmpty && !players[side][1].isEmpty && players[side][0] != players[side][1] }
     /// On the screen, a side with no name is You (Us in doubles) or Them.
     var labels: [String] { [names[0].isEmpty ? (doubles ? "Us" : "You") : names[0], names[1].isEmpty ? "Them" : names[1]] }
 
     var formatWords: String {
         var out = [format.sets == 1 ? "One set" : "Best of three"]
         if format.finalTiebreak && format.sets != 1 { out.append("match tie-break") }
-        if format.deciding { out.append("deciding point") }
+        if format.deciding { out.append("sudden-death deuce") }
         return out.joined(separator: " · ")
     }
 
@@ -47,11 +52,12 @@ struct Setup: Equatable {
         format.sets = (f["sets"] as? NSNumber)?.intValue == 1 ? 1 : 3
         format.finalTiebreak = format.sets != 1 && f["final"] as? String == "tiebreak"
         format.deciding = (f["deciding"] as? NSNumber)?.boolValue ?? false
+        format.timed = (f["timed"] as? NSNumber)?.boolValue ?? false
     }
 
     var plain: [String: Any] {
         ["kind": doubles ? "doubles" : "singles", "players": players, "server": server,
-         "format": ["sets": format.sets, "final": format.finalTiebreak ? "tiebreak" : "set", "deciding": format.deciding] as [String: Any]]
+         "format": ["sets": format.sets, "final": format.finalTiebreak ? "tiebreak" : "set", "deciding": format.deciding, "timed": format.timed] as [String: Any]]
     }
 }
 
@@ -88,9 +94,14 @@ struct Match: Equatable {
     private(set) var faults = ""
     /// The point now being played is on a second serve.
     private(set) var second = false
+    /// In doubles, which of each pair serves first, set by set: "01" is side 0's first player and side 1's second, "-" one
+    /// nobody has said. A set nobody has said anything of goes as the one before it.
+    private(set) var order = ""
     var toss: Toss? = nil
     private(set) var body: Measured? = nil
     var ended: Double? = nil
+    /// The rest the last point is followed by, in seconds (Score.rest): for whoever has just given it, and not kept.
+    private(set) var rest = 0
     private(set) var score: Score
 
     private static func play(_ setup: Setup, _ won: String) -> Score {
@@ -134,6 +145,8 @@ struct Match: Equatable {
         let missed = dict["faults"] as? String ?? ""
         faults = missed.count == won.count && missed.allSatisfy { "012".contains($0) } ? missed : ""
         second = (dict["second"] as? NSNumber)?.boolValue ?? false
+        let said = dict["order"] as? String ?? ""
+        order = said.count % 2 == 0 && said.count <= 6 && said.allSatisfy { "01-".contains($0) } ? said : ""
         if let t = dict["toss"] as? [String: Any], let side = (t["won"] as? NSNumber)?.intValue, side == 0 || side == 1 {
             toss = Toss(won: side, serve: (t["serve"] as? NSNumber)?.boolValue ?? true)
         }
@@ -148,7 +161,7 @@ struct Match: Equatable {
 
     /// For keeping and for sending: plain values, nothing null.
     var plain: [String: Any] {
-        var out: [String: Any] = ["v": 2, "id": id, "rev": rev, "at": at, "setup": setup.plain, "won": won, "when": when, "faults": faults, "second": second]
+        var out: [String: Any] = ["v": 2, "id": id, "rev": rev, "at": at, "setup": setup.plain, "won": won, "when": when, "faults": faults, "second": second, "order": order]
         if let toss { out["toss"] = ["won": toss.won, "serve": toss.serve] as [String: Any] }
         if let body { out["body"] = ["kcal": body.kcal, "heart": body.heart, "peak": body.peak, "metres": body.metres] }
         if let ended { out["ended"] = ended }
@@ -162,8 +175,62 @@ struct Match: Equatable {
     private var begins: Int { Int(Match.fnv(id) % 2) }
     /// Which wording a call has: a match starts on either, and it turns with every game (match.js wayOf).
     var way: Int { begins + score.games[0] + score.games[1] + score.sets.reduce(0) { $0 + ($1.match ? 1 : $1.games[0] + $1.games[1]) } }
-    func opening(_ recorded: [Bool]) -> [Line] { Calls.opening(score, who(recorded), way: begins) }
-    func said(_ recorded: [Bool]) -> [Line] { Calls.say(score, who(recorded), way: way) }
+    func opening(_ recorded: [Bool]) -> [Line] { Calls.opening(score, serving(recorded), way: begins) }
+    func said(_ recorded: [Bool]) -> [Line] { Calls.say(score, who(recorded), way: way, server: serving(recorded)) }
+    /// With 30 seconds of a change of ends to go: "Time. Priya to serve."
+    func time(_ recorded: [Bool], server: Bool) -> [Line] { Calls.time(server ? serving(recorded) : nil) }
+
+    // MARK: Who serves
+
+    /// Which of a side serves first in the set being played; nil where nobody has said.
+    private func first(_ side: Int) -> Int? {
+        let all = Array(order)
+        for set in stride(from: score.sets.count, through: 0, by: -1) where 2 * set + side < all.count {
+            if let one = all[2 * set + side].wholeNumberValue { return one }
+        }
+        return nil
+    }
+
+    /// Which of the pair serving serves now, 0 or 1; nil in singles, for a pair without its names, and until it has been
+    /// said. A pair serves its games in turn, all set, tie-break and all.
+    var server: Int? {
+        let turn = score.turnNow
+        guard !score.over, setup.isPair(turn.side), let first = first(turn.side) else { return nil }
+        return (first + turn.n) % 2
+    }
+
+    /// The side whose server has to be asked for before the next point: once for each pair, as its first game begins.
+    var asks: Int? { !isOver && setup.isPair(score.turnNow.side) && server == nil ? score.turnNow.side : nil }
+
+    /// "Priya to serve.": the player's own name, or the side's where that is all there is; nil while it has to be asked, and
+    /// for a side with no name.
+    private func serving(_ recorded: [Bool]) -> Line? {
+        let side = score.turnNow.side
+        if server == nil && setup.isPair(side) { return nil }
+        let at = server.map { 2 + 2 * side + $0 } ?? side
+        return Calls.toServe(server.map { setup.players[side][$0] } ?? setup.names[side], at < recorded.count ? recorded[at] : true, at: at)
+    }
+
+    /// Says who serves now, a side and which of its two (nil in singles): the answer to asks, and Change Server, which may
+    /// turn the match round to the other side too. The points stay as they are.
+    mutating func serves(_ side: Int, _ player: Int? = nil, at time: Double = Match.now()) {
+        guard !isOver else { return }
+        if side != score.turnNow.side {
+            setup.server = 1 - setup.server
+            score = Match.play(setup, won)
+        }
+        changed(time)
+        guard let player, setup.isPair(side) else { return }
+        var all = Array(order)
+        while all.count < 2 * (score.sets.count + 1) { all.append("-") }
+        all[2 * score.sets.count + side] = (player + score.turnNow.n) % 2 == 0 ? "0" : "1"
+        order = String(all)
+    }
+
+    /// The answer to asks, said: before the first point as the match begins, later as that pair's first game does.
+    func answered(_ recorded: [Bool], server: Bool) -> [Line] {
+        won.isEmpty ? opening(recorded) : [server ? serving(recorded) : nil].compactMap { $0 }
+    }
 
     /// Seconds from the start.
     private func since(_ time: Double) -> Int {
@@ -188,9 +255,9 @@ struct Match: Equatable {
     }
 
     /// Each of these answers with what the umpire says of it ([] for nothing).
-    /// The point goes to a side, on whichever serve the net says it is; missed is 2 for a double fault. faults: whether
-    /// the umpire says "Fault."
-    mutating func give(_ side: Int, _ recorded: [Bool], ends: Bool = true, faults say: Bool = false, missed: Int? = nil, at time: Double = Match.now()) -> [Line] {
+    /// The point goes to a side, on whichever serve Fault says it is; missed is 2 for a double fault. faults: whether
+    /// the umpire says "Fault."; server: whether it says who serves as a game begins.
+    mutating func give(_ side: Int, _ recorded: [Bool], ends: Bool = true, faults say: Bool = false, server names: Bool = false, missed: Int? = nil, at time: Double = Match.now()) -> [Line] {
         guard !isOver, side == 0 || side == 1 else { return [] }
         let missed = missed ?? (second ? 1 : 0)
         let events = score.point(side)
@@ -199,16 +266,34 @@ struct Match: Equatable {
         second = false
         won.append(side == 1 ? "1" : "0")
         changed(time)
-        return (missed == 2 && say ? Calls.faulted() : []) + Calls.announce(score, events, who(recorded), ends: ends, way: way)
+        rest = score.rest(after: events)
+        return (missed == 2 && say ? Calls.faulted() : []) + Calls.announce(score, events, who(recorded), ends: ends, way: way, server: names && !score.over ? serving(recorded) : nil)
     }
 
     /// A serve missed: the first makes it a second serve, the second gives the point to whoever is receiving.
-    mutating func fault(_ recorded: [Bool], ends: Bool = true, faults say: Bool = false, at time: Double = Match.now()) -> [Line] {
+    mutating func fault(_ recorded: [Bool], ends: Bool = true, faults say: Bool = false, server names: Bool = false, at time: Double = Match.now()) -> [Line] {
         guard !isOver else { return [] }
-        if second { return give(1 - score.serverNow, recorded, ends: ends, faults: say, missed: 2, at: time) }
+        if second { return give(1 - score.serverNow, recorded, ends: ends, faults: say, server: names, missed: 2, at: time) }
         second = true
         changed(time)
         return say ? Calls.faulted() : []
+    }
+
+    /// The fault just called was a let: the serve is played again. A double fault gives its point back, and it is a second
+    /// serve again; a first fault leaves a first serve. Asked for only straight after the fault.
+    mutating func letServe(faults say: Bool = false, at time: Double = Match.now()) -> [Line] {
+        guard ended == nil, second || !won.isEmpty else { return [] }
+        let again = !second
+        if again {
+            won.removeLast()
+            if !when.isEmpty { when.removeLast() }
+            if !faults.isEmpty { faults.removeLast() }
+            score = Match.play(setup, won)
+        }
+        second = again
+        rest = 0
+        changed(time)
+        return say ? Calls.replayed(again) : []
     }
 
     /// The last tap taken back: a serve missed, with nothing said, or a point, and with it the serve it was played on.
@@ -219,20 +304,13 @@ struct Match: Equatable {
             changed(time)
             return []
         }
+        rest = 0
         won.removeLast()
         if !when.isEmpty { when.removeLast() }
         if !faults.isEmpty { second = faults.removeLast() != "0" }
         score = Match.play(setup, won)
         changed(time)
         return Calls.correction(score, who(recorded), way: begins + rev)
-    }
-
-    /// The other side serves: for a match set up the wrong way round. The points stay as they are.
-    mutating func changeServer(at time: Double = Match.now()) {
-        guard !isOver else { return }
-        setup.server = 1 - setup.server
-        score = Match.play(setup, won)
-        changed(time)
     }
 
     mutating func end(at time: Double = Match.now()) {

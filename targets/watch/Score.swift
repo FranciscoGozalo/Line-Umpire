@@ -13,7 +13,8 @@ struct Format: Equatable {
 
     var sets: Int = 3              // 3 (best of three) or 1
     var finalTiebreak: Bool = false // a match tie-break to ten in place of the final set
-    var deciding: Bool = false     // at deuce the next point wins the game
+    var deciding: Bool = false     // at deuce the next point wins the game (Sudden-Death Deuce)
+    var timed: Bool = false        // the change of ends is timed (Score.rest), which changes nothing in the score
 
     var setsToWin: Int { sets == 1 ? 1 : 2 }
 }
@@ -130,6 +131,32 @@ struct Score: Equatable {
         tiebreak = Tiebreak(to: Format.matchTiebreakTo, first: server, end: end, match: true)
         events.append(.tiebreak(match: true))
     }
+
+    /// Whose turn it is to serve: the side, and how many games of this set it has served before this one, a tie-break's
+    /// turns counted on from them. In doubles that says which of the pair it is (Match.server).
+    var turnNow: (side: Int, n: Int) {
+        guard let tb = tiebreak else { return (server, (games[0] + games[1]) / 2) }
+        let turns = (points[0] + points[1] + 1) / 2
+        return (serverNow, (tb.match ? 0 : Format.games) + turns / 2)
+    }
+
+    /// The rest a point is followed by, in seconds: 90 at a change of ends, two minutes between sets, and none after a
+    /// set's first game or in a tie-break, where the players change ends and play on.
+    func rest(after events: [Event]) -> Int {
+        var game = false, set = false
+        for event in events {
+            if case .game = event { game = true }
+            if case .set = event { set = true }
+        }
+        guard !over, game else { return 0 }
+        if set { return 120 }
+        return events.contains(.ends) && games[0] + games[1] > 1 ? 90 : 0
+    }
+    /// How much of a rest is left as the umpire says "Time."
+    static let time = 30
+
+    /// Whether the point about to be played decides its game: deuce, where the next point wins it.
+    var isDecider: Bool { !over && tiebreak == nil && format.deciding && points == [3, 3] }
 
     // MARK: What a scoreboard shows, side 0's first
 

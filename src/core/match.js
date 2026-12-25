@@ -2,7 +2,7 @@
    and it is worked out again from them (score.js): taking a point back is dropping the last one, and a match reads
    back exactly wherever it is sent.
 
-     { v: 2, id, rev, at, setup, won, when, faults, second, toss, body, ended }
+     { v: 2, id, rev, at, setup, won, when, faults, second, order, toss, body, ended }
        id      when it began (an ISO time): what tells one match from another
        rev     how many times it has been changed: of two copies of one match, the higher is the newer
        at      when it was last changed (ms)
@@ -10,6 +10,8 @@
        when    when each was given, in seconds from the start: [31, 58, …]
        faults  how many serves missed before each: '0102…', a 2 being a double fault; '' when it isn't known for all of them
        second  whether the point now being played is on a second serve
+       order   in doubles, which of each pair serves first, set by set: '01' is side 0's first player and side 1's second,
+               '-' one nobody has said. A set nobody has said anything of goes as the one before it
        toss    null, or { won: the side that won the toss, serve: whether it chose to serve }
        body    null, or what the Watch measured of its wearer: { kcal, heart, peak, metres }
        ended   null, or when it was ended before it was won (ms)
@@ -17,8 +19,8 @@
 
    Matches are played on the Watch alone; iPhone shows them and makes their reels (stats.js). The Watch's twin is
    targets/watch/Match.swift, and what is played here is what it is held to (test/golden.json). */
-import { FORMAT, board, newScore, point } from './score.js';
-import { announce, correction, faulted, opening, say, whoFor } from './calls.js';
+import { FORMAT, board, newScore, point, turnNow } from './score.js';
+import { announce, correction, faulted, opening, replayed, say, time, toServe, whoFor } from './calls.js';
 import { fnv } from './names.js';
 
 const NAME_MOST = 20;
@@ -28,7 +30,7 @@ export const cleanName = (name) => String(name == null ? '' : name).replace(/\s+
 
 export function formatOf(f) {
   const x = f && typeof f === 'object' ? f : {};
-  return { sets: x.sets === 1 ? 1 : 3, final: x.final === 'tiebreak' && x.sets !== 1 ? 'tiebreak' : 'set', deciding: x.deciding === true };
+  return { sets: x.sets === 1 ? 1 : 3, final: x.final === 'tiebreak' && x.sets !== 1 ? 'tiebreak' : 'set', deciding: x.deciding === true, timed: x.timed === true };
 }
 
 // A setup with everything in it, whatever was kept before.
@@ -51,6 +53,9 @@ const pair = (setup, side, join) => {
 };
 export const sideNames = (setup) => [0, 1].map((side) => pair(setup, side, ' & '));
 export const spokenNames = (setup) => [0, 1].map((side) => pair(setup, side, ' and '));
+// Every name the umpire may say: the two sides', then the four players' own (side 0's two, side 1's two). A call has them
+// by their place here, '@0' to '@5', and `said` below is whether each is recorded.
+export const voices = (setup) => [...spokenNames(setup), ...setup.players.flat()];
 
 // What a side is called on the screen when it has no name: the scorer's own is You, or Us in doubles.
 export const ownSide = (setup) => (setup.kind === 'doubles' ? 'Us' : 'You');
@@ -60,12 +65,13 @@ export function formatWords(format) {
   const f = formatOf(format);
   const out = [f.sets === 1 ? 'One set' : 'Best of three'];
   if (f.final === 'tiebreak') out.push('match tie-break');
-  if (f.deciding) out.push('deciding point');
+  if (f.deciding) out.push('sudden-death deuce');
   return out.join(' · ');
 }
 
 const count = (v) => (Number.isFinite(Number(v)) && Number(v) > 0 ? Math.round(Number(v)) : 0);
 const faultsOf = (m) => (typeof m.faults === 'string' && m.faults.length === m.won.length && /^[012]*$/.test(m.faults) ? m.faults : '');
+const orderOf = (o) => (typeof o === 'string' && /^([01-]{2}){0,3}$/.test(o) ? o : '');
 const tossOf = (t) => (t && typeof t === 'object' && (t.won === 0 || t.won === 1) ? { won: t.won, serve: t.serve !== false } : null);
 export function bodyOf(b) {
   if (!b || typeof b !== 'object') return null;
@@ -74,7 +80,7 @@ export function bodyOf(b) {
 }
 
 export function startMatch(setup, now = Date.now(), toss = null) {
-  return { v: 2, id: new Date(now).toISOString(), rev: 1, at: now, setup: setupOf(setup), won: '', when: [], faults: '', second: false, toss: tossOf(toss), body: null, ended: null };
+  return { v: 2, id: new Date(now).toISOString(), rev: 1, at: now, setup: setupOf(setup), won: '', when: [], faults: '', second: false, order: '', toss: tossOf(toss), body: null, ended: null };
 }
 
 // A match as it was kept or sent, or null if it isn't one.
@@ -83,7 +89,7 @@ export function readMatch(m) {
   const when = Array.isArray(m.when) && m.when.length === m.won.length ? m.when.map((t) => Math.max(0, Math.round(Number(t) || 0))) : [];
   return {
     v: 2, id: m.id, rev: Number(m.rev) > 0 ? Math.floor(m.rev) : 1, at: Number(m.at) || 0,
-    setup: setupOf(m.setup), won: m.won, when, faults: faultsOf(m), second: m.second === true, toss: tossOf(m.toss), body: bodyOf(m.body), ended: Number(m.ended) > 0 ? Number(m.ended) : null,
+    setup: setupOf(m.setup), won: m.won, when, faults: faultsOf(m), second: m.second === true, order: orderOf(m.order), toss: tossOf(m.toss), body: bodyOf(m.body), ended: Number(m.ended) > 0 ? Number(m.ended) : null,
   };
 }
 
@@ -101,6 +107,56 @@ export function stateOf(match) {
 export const boardOf = (match) => board(stateOf(match));
 export const isOver = (match) => !!match && (stateOf(match).over || !!match.ended);
 
+/* ---------- who serves ---------- */
+
+/* A pair whose two can be told apart, so that the server can be asked for and kept by name: in doubles, with both names
+   typed, and not the same. */
+export const isPair = (setup, side) => setup.kind === 'doubles' && !!setup.players[side][0] && !!setup.players[side][1] && setup.players[side][0] !== setup.players[side][1];
+
+// Which of a side serves first in the set being played, or null where nobody has said.
+function firstOf(match, side, set) {
+  for (let k = set; k >= 0; k--) {
+    const c = match.order[2 * k + side];
+    if (c === '0' || c === '1') return Number(c);
+  }
+  return null;
+}
+/* Which of the pair serving serves now: 0 or 1, or null in singles, for a pair without its names, and until it has been
+   said (asks). A pair serves its games in turn, all set, tie-break and all (Rules of Tennis 14). */
+export function serverOf(match, s = stateOf(match)) {
+  const { side, n } = turnNow(s);
+  if (s.over || !isPair(match.setup, side)) return null;
+  const first = firstOf(match, side, s.sets.length);
+  return first == null ? null : (first + n) % 2;
+}
+// The side whose server has to be asked for before the next point, or null: once for each pair, as its first game begins.
+export function asks(match) {
+  if (isOver(match)) return null;
+  const { side } = turnNow(stateOf(match));
+  return isPair(match.setup, side) && serverOf(match) == null ? side : null;
+}
+/* "Priya to serve.": the player's own name, or the side's where that is all there is; null while it has to be asked, and
+   for a side with no name. */
+function serving(match, s, said) {
+  const { side } = turnNow(s);
+  const i = serverOf(match, s);
+  if (i == null && isPair(match.setup, side)) return null;
+  const at = i == null ? side : 2 + 2 * side + i;
+  return toServe(i == null ? sideNames(match.setup)[side] : match.setup.players[side][i], said[at] !== false, at);
+}
+/* Says who serves now, a side and which of its two (null in singles): the answer to asks, and Change Server, which may
+   turn the match round to the other side too. The points stay as they are. */
+export function serves(match, side, player, now = Date.now()) {
+  if (isOver(match)) return { match, call: [] };
+  const next = changed(match, side === turnNow(stateOf(match)).side ? {} : { setup: { ...match.setup, server: 1 - match.setup.server } }, now);
+  if (player == null || !isPair(match.setup, side)) return { match: next, call: [] };
+  const s = stateOf(next);
+  const order = [...next.order.padEnd(2 * (s.sets.length + 1), '-')];
+  order[2 * s.sets.length + side] = String((((player - turnNow(s).n) % 2) + 2) % 2);
+  next.order = order.join('');
+  return { match: next, call: [] };
+}
+
 const changed = (match, patch, now) => ({ ...match, ...patch, rev: match.rev + 1, at: now });
 
 // Which wording a call has: a match starts on either, and it turns with every game.
@@ -110,10 +166,13 @@ export function wayOf(match, state = stateOf(match)) {
 }
 
 /* Each of these returns { match, call }: the match as it now is, and what the umpire says of it ([] for nothing).
-   said: whether each side's name is recorded, so can be said. */
-export const begin = (match, said) => ({ match, call: opening(stateOf(match), whoFor(sideNames(match.setup), said), start(match)) });
+   said: whether each of the match's names (voices) is recorded, so can be said. */
+export const begin = (match, said) => ({ match, call: opening(stateOf(match), serving(match, stateOf(match), said), start(match)) });
+// The answer to asks, said: before the first point as the match begins, later as that pair's first game does.
+export const answered = (match, said, options = {}) => (match.won ? { match, call: [options.server ? serving(match, stateOf(match), said) : null].filter(Boolean) } : begin(match, said));
 
-// The point goes to a side. missed: how many serves missed first; left out, it is as the net was tapped (fault, below).
+/* The point goes to a side. missed: how many serves missed first; left out, it is as Fault was tapped (fault, below).
+   options.server: whether the umpire says who serves as a game begins. */
 export function give(match, side, said, options = {}, now = Date.now(), missed = match.second ? 1 : 0) {
   const before = stateOf(match);
   if (isOver(match) || (side !== 0 && side !== 1)) return { match, call: [] };
@@ -122,16 +181,25 @@ export function give(match, side, said, options = {}, now = Date.now(), missed =
   const faults = match.faults.length === match.won.length ? match.faults + missed : '';
   const next = changed(match, { won: match.won + side, when, faults, second: false }, now);
   memo.set(next, state);
-  const call = announce(state, events, whoFor(sideNames(match.setup), said), { ...options, way: wayOf(next, state) });
+  const call = announce(state, events, whoFor(sideNames(match.setup), said), { ends: options.ends, way: wayOf(next, state), server: options.server && !state.over ? serving(next, state, said) : null });
   return { match: next, call: missed === 2 && options.faults ? [...faulted(), ...call] : call };
 }
 
-/* A serve missed: the net tapped. The first makes it a second serve, the second gives the point to whoever is receiving.
+/* A serve missed: Fault tapped. The first makes it a second serve, the second gives the point to whoever is receiving.
    options.faults: whether the umpire says so. */
 export function fault(match, said, options = {}, now = Date.now()) {
   if (isOver(match)) return { match, call: [] };
   if (match.second) return give(match, 1 - boardOf(match).server, said, options, now, 2);
   return { match: changed(match, { second: true }, now), call: options.faults ? faulted() : [] };
+}
+
+/* The fault just called was a let: the serve is played again. A double fault gives its point back, and it is a second
+   serve again; a first fault leaves a first serve. Asked for only straight after the fault. */
+export function letServe(match, options = {}, now = Date.now()) {
+  if (match.ended || !(match.second || match.won)) return { match, call: [] };
+  const again = !match.second;
+  const patch = again ? { won: match.won.slice(0, -1), when: match.when.slice(0, -1), faults: match.faults.slice(0, -1), second: true } : { second: false };
+  return { match: changed(match, patch, now), call: options.faults ? replayed(again) : [] };
 }
 
 /* The last tap taken back: a serve missed, with nothing said, or a point, and with it the serve it was played on. */
@@ -144,13 +212,9 @@ export function takeBack(match, said, now = Date.now()) {
   return { match: next, call: correction(stateOf(next), whoFor(sideNames(match.setup), said), start(match) + next.rev) };
 }
 
-export const sayAgain = (match, said) => ({ match, call: say(stateOf(match), whoFor(sideNames(match.setup), said), wayOf(match)) });
-
-// The other side serves: for a match set up the wrong way round. The points stay as they are.
-export function changeServer(match, now = Date.now()) {
-  if (isOver(match)) return { match, call: [] };
-  return { match: changed(match, { setup: { ...match.setup, server: 1 - match.setup.server } }, now), call: [] };
-}
+export const sayAgain = (match, said) => ({ match, call: say(stateOf(match), whoFor(sideNames(match.setup), said), wayOf(match), serving(match, stateOf(match), said)) });
+// With 30 seconds of a change of ends to go: "Time. Priya to serve."
+export const timeUp = (match, said, options = {}) => ({ match, call: time(options.server ? serving(match, stateOf(match), said) : null) });
 
 export const endMatch = (match, now = Date.now()) => ({ match: isOver(match) ? match : changed(match, { ended: now }, now), call: [] });
 

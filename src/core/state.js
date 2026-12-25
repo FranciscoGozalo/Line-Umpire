@@ -9,7 +9,7 @@
    scoreboard is on, which is when the calls come from it (modules/umpire). */
 import { isOver, newer, readMatch } from './match.js';
 
-export const MATCHES_KEPT = 60;
+export const MATCHES_KEPT = 300; // a player's page goes back over them (players.js)
 export const PEOPLE_KEPT = 24;
 
 const names = (list) => (Array.isArray(list) ? list.filter((n) => typeof n === 'string' && n) : []);

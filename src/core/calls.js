@@ -7,7 +7,8 @@
    A call is a list of sentences, each { words, say }: the words for the screen, and the recordings that say them, one
    after another. The score's own words are the same for everyone, so each is recorded once and built into the app; a
    name is recorded once for whoever has it and joined in. '@0' and '@1' stand for a side's name where a sentence ends
-   on it ("Game, Ana."), '@0+' and '@1+' where the sentence goes on ("Ana leads…").
+   on it ("Game, Ana."), '@0+' and '@1+' where the sentence goes on ("Ana leads…"); '@2' to '@5' are the players' own, two
+   to a side ("Priya to serve."; match.js voices has all six).
 
    A side whose name isn't typed, or isn't recorded yet, is called without it: "Advantage, server." Whatever has no
    recording is left unsaid, never said by another voice (Francisco, 23 December 2026: "The voice must be the tennis
@@ -19,7 +20,11 @@
    a few sentences have a second wording umpires use ("Ana leads three games to two, first set."). So:
      way    which wording: it turns with every game (match.js wayOf), so no two games running are called alike.
      takes  how many times the same words are recorded, each said differently (takesOf): the Watch goes through them all
-            in a new order each time round, never one twice running (Takes, below). */
+            in a new order each time round, never one twice running (Takes, below).
+
+   Said for those who want them, each with a switch of its own: who serves, as each game begins ("Priya to serve.";
+   Francisco, 25 December 2026: "Add the says who's serving"), a serve that misses and a let, the change of ends, and
+   "Time", with 30 seconds of a change of ends to go. */
 import { GAMES, serverNow } from './score.js';
 
 const other = (side) => 1 - side;
@@ -44,6 +49,9 @@ function about(who, side, named, plain) {
   const [, ...say] = who.said[side] ? named : plain;
   return { words, say };
 }
+
+// "Ana leads", "Ana & Ben lead": on the screen, that is; the recordings have only the one.
+const leads = (name) => `${name} ${name.includes(' & ') ? 'lead' : 'leads'}`;
 
 // Whether the call is on its second wording. A match of one set has no set to name, so its games keep to the first.
 const second = (way) => way % 2 === 1;
@@ -87,7 +95,7 @@ function gamesLine(s, who, way = 0) {
     const first = [`${FIRST[n]}.`, `first_${n + 1}`];
     if (!second(way)) return line(...first);
     const later = n ? [`, ${IN_SET[n]}.`, 'leads_1_0_on', `in_set_${n + 1}`] : ['.', 'leads_1_0'];
-    return about(who, lead, [`${who.names[lead]} leads one game to love${later[0]}`, `@${lead}+`, ...later.slice(1)], first);
+    return about(who, lead, [`${leads(who.names[lead])} one game to love${later[0]}`, `@${lead}+`, ...later.slice(1)], first);
   }
   const tail = more ? `, ${IN_SET[n]}.` : '.';
   const on = more ? '_on' : '';
@@ -96,14 +104,14 @@ function gamesLine(s, who, way = 0) {
   const hi = s.games[lead];
   const lo = s.games[other(lead)];
   const words = `${number(hi)} games to ${loveOr(lo)}${tail}`;
-  return about(who, lead, [`${who.names[lead]} leads ${words}`, `@${lead}+`, `leads_${hi}_${lo}${on}`, ...rest], [cap(words), `games_${hi}_${lo}${on}`, ...rest]);
+  return about(who, lead, [`${leads(who.names[lead])} ${words}`, `@${lead}+`, `leads_${hi}_${lo}${on}`, ...rest], [cap(words), `games_${hi}_${lo}${on}`, ...rest]);
 }
 
 function setsLine(s, who) {
   const [a, b] = s.won;
   if (a === b) return line('One set all.', 'sets_all');
   const lead = a > b ? 0 : 1;
-  return about(who, lead, [`${who.names[lead]} leads one set to love.`, `@${lead}+`, 'leads_set'], ['One set to love.', 'sets_1_0']);
+  return about(who, lead, [`${leads(who.names[lead])} one set to love.`, `@${lead}+`, 'leads_set'], ['One set to love.', 'sets_1_0']);
 }
 
 // A finished set as the winner's result has it: "six–four", or a match tie-break's "ten–seven".
@@ -118,9 +126,12 @@ function result(set, winner) {
    (it is recorded). */
 export const whoFor = (names, said = [true, true]) => ({ names, said: [0, 1].map((i) => !!names[i] && !!said[i]) });
 
+// "Priya to serve." at: which of the match's names it is (match.js voices); nobody for a side with no name.
+export const toServe = (name, said, at) => (name ? { words: `${name} to serve.`, say: said ? [`@${at}+`, 'to_serve'] : [] } : null);
+
 /* What the umpire says after a point. `state` and `events` are point()'s. ends: whether "Change ends." is said. way:
-   which wording. */
-export function announce(state, events, who, { ends = true, way = 0 } = {}) {
+   which wording. server: who serves the game now beginning (toServe), said last. */
+export function announce(state, events, who, { ends = true, way = 0, server = null } = {}) {
   const has = (type) => events.find((e) => e.type === type);
   const out = [];
   const match = has('match');
@@ -153,6 +164,7 @@ export function announce(state, events, who, { ends = true, way = 0 } = {}) {
     out.push(standing(state, who, false, way));
   }
   if (ends && has('ends')) out.push(second(way) ? line('Change ends, please.', 'ends_b') : line('Change ends.', 'ends'));
+  if (server && game) out.push(server);
   return out.filter(Boolean);
 }
 
@@ -164,21 +176,27 @@ export function tossed(won, serve, who, way = 0) {
   return [{ words: `${who.names[won]} won the toss and ${does}.`, say: who.said[won] ? [`@${won}+`, id] : [] }];
 }
 
-// Before the first point: "Best of three sets. Ana to serve. Play."
-export function opening(state, who, way = 0) {
-  const side = serverNow(state);
-  const out = [state.format.sets === 1 ? line('One set.', 'one_set') : line('Best of three sets.', 'best_of_three')];
-  if (who.names[side]) out.push({ words: `${who.names[side]} to serve.`, say: who.said[side] ? [`@${side}+`, 'to_serve'] : [] });
-  out.push(second(way) ? line('Ready? Play.', 'play_b') : line('Play.', 'play'));
-  return out;
+// Before the first point: "Best of three sets. Ana to serve. Play." server: toServe's.
+export function opening(state, server, way = 0) {
+  return [
+    state.format.sets === 1 ? line('One set.', 'one_set') : line('Best of three sets.', 'best_of_three'),
+    server,
+    second(way) ? line('Ready? Play.', 'play_b') : line('Play.', 'play'),
+  ].filter(Boolean);
 }
+
+// With 30 seconds of a change of ends or a set's rest to go: "Time. Priya to serve."
+export const time = (server) => [line('Time.', 'time'), server].filter(Boolean);
 
 // A serve that misses. Said only for those who ask for it (Francisco, 24 December 2026: "There's no need for the umpire to
 // say fault (should be optional)"); a second is followed by the score it makes.
 export const faulted = () => [line('Fault.', 'fault')];
 
+// A fault taken back for a let, said by whoever asks for faults: the serve is played again, the first or the second.
+export const replayed = (again) => [again ? line('Let, second service.', 'let_second') : line('Let, first service.', 'let_first')];
+
 // Say It Again: the score as it stands, the games too between games. After a match, its result.
-export function say(state, who, way = 0) {
+export function say(state, who, way = 0, server = null) {
   if (state.over) return announce(state, [{ type: 'match', winner: state.winner }], who, { way });
   const now = standing(state, who, false, way);
   if (now) return [now];
@@ -186,7 +204,7 @@ export function say(state, who, way = 0) {
   if (state.tiebreak) return [state.tiebreak.match ? line('Match tie-break. First to ten.', 'tiebreak_match') : line('Tie-break.', 'tiebreak')];
   if (a + b) return [gamesLine(state, who, way)];
   if (state.sets.length) return [setsLine(state, who)];
-  return opening(state, who, way);
+  return opening(state, server, way);
 }
 
 // A point taken back: "Correction. Fifteen–all.", or "Correction. The score is, fifteen–all."
@@ -265,6 +283,9 @@ export function recordings() {
   add('correction', 'Correction.');
   add('correction_is', 'Correction. The score is,');
   add('fault', 'Fault.');
+  add('let_first', 'Let, first service.');
+  add('let_second', 'Let, second service.');
+  add('time', 'Time.');
   add('to_serve', 'to serve.');
   add('best_of_three', 'Best of three sets.');
   add('one_set', 'One set.');
@@ -278,14 +299,14 @@ export function recordings() {
 }
 
 /* How many times each is recorded, by how often it is heard in a match: the points of a game over and over, a game's
-   end some twenty times, the games once or twice, a tie-break's score or a result hardly ever. */
+   end and its next server some twenty times, the games once or twice, a tie-break's score or a result hardly ever. */
 export function takesOf(id) {
   if (id === 'score_love_all') return 1;
   if (id === 'score_deuce_deciding' || id === 'score_deuce_choice') return 2;
-  if (id.startsWith('score_') || id === 'advantage' || id === 'game_to' || id === 'fault') return 5;
-  if (id === 'game' || id.startsWith('advantage_')) return 4;
+  if (id.startsWith('score_') || id === 'advantage' || id === 'game_to' || id === 'fault' || id === 'to_serve') return 5;
+  if (id === 'game' || id === 'time' || id.startsWith('advantage_')) return 4;
   if (id.startsWith('tb_') || id.startsWith('result_') || id.startsWith('toss_')) return 1;
-  if (id === 'ends' || id === 'correction' || id === 'play' || id.startsWith('in_set_')) return 3;
+  if (id === 'ends' || id === 'correction' || id === 'play' || id.startsWith('in_set_') || id.startsWith('let_')) return 3;
   return 2;
 }
 // A name is heard more than anything: its recordings are made three times each.

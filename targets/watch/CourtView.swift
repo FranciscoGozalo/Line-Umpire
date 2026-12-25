@@ -1,237 +1,416 @@
-// A match in play: the screen is the court from above the net, the other side at the top and yours at the bottom. Tap a
-// side to give it the point. When a serve misses, tap the net first (Francisco, 24 December 2026: "little to no
-// intrusive… like an additional tap before the point moves"): forgotten, the score is right all the same. Undo is at the
-// top left, where a tap meant for the court never lands.
+// A match in play, to be read at a glance and used without looking (Francisco, 25 December 2026: "pragmatic one; it's for a
+// sport so needs to be easy to read and use on the watch"): a scoreboard of two rows, the other side's on top and yours
+// below. Each row is a button: tap whoever won the point. Between them is one more, for a serve that misses: Fault, and
+// for four seconds after it Let, which takes the fault back; a double pinch does the same (Double Tap). While a change of
+// ends is timed, the time left is shown there. Undo is at the top left, where a tap meant for the score never lands.
+//
+// In doubles the server is asked for by name, once for each pair, as its first game begins (WhoServes); after that the
+// name serving is the lime one.
 
 import SwiftUI
 
+/// Sizes by the Watch's own width: from the smallest there is, 158 points inside its margins, to a 46 mm one.
+private struct Fit {
+    let t: CGFloat
+    init(_ width: CGFloat) { t = min(1.1, max(0, (width - 158) / 40)) }
+    func callAsFunction(_ small: CGFloat, _ large: CGFloat) -> CGFloat { small + (large - small) * t }
+}
+
 struct CourtView: View {
     @EnvironmentObject private var umpire: Umpire
+    /// Whether this page is the one on screen: the double pinch is its button's only then.
+    let front: Bool
 
     var body: some View {
         if let match = umpire.match {
             GeometryReader { room in
-                let net = umpire.settings.faults
-                let small = room.size.height < 170
-                let tall: CGFloat = small ? 24 : 26, apart: CGFloat = net && small ? 3 : 4
-                let half = (room.size.height - (net ? tall + 2 * apart : apart)) / 2
-                // everything on a side is sized by the room there is, down to the smallest Watch's 62 points beside the net
-                let tight = net || half < 92
-                let size = tight ? min(1, max(0.8, half / 76)) : 1
-                VStack(spacing: apart) {
-                    Half(match: match, side: 1, size: size, net: net, tight: tight)
-                    if net { Net(match: match, tall: tall).zIndex(1) }
-                    Half(match: match, side: 0, size: size, net: net, tight: tight)
+                let fit = Fit(room.size.width)
+                ZStack(alignment: .top) {
+                    if let side = umpire.asks {
+                        WhoServes(match: match, side: side, fit: fit)
+                    } else {
+                        board(match, fit, room.size.height)
+                        Strip(match: match, fit: fit)
+                    }
                 }
-                .overlay { if !net { Caption(tall: 28, round: 14).padding(.horizontal, 3).offset(y: 10) } }
+                .animation(.easeOut(duration: 0.2), value: umpire.asks)
             }
+            // up to the foot of the Undo button, and down to the end of the screen
+            .padding(.top, -8)
+            .padding(.horizontal, 2)
+            .ignoresSafeArea(edges: .bottom)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     // the app's lime would fill the button, and draw the arrow in lime on it
-                    Button { umpire.undo() } label: { Image(systemName: "arrow.uturn.backward").foregroundStyle(match.canTakeBack ? Color.white : Color.soft.opacity(0.6)) }
+                    Button { umpire.undo() } label: { Image(systemName: "arrow.uturn.backward").foregroundStyle(umpire.canUndo ? Color.white : Color.soft.opacity(0.6)) }
                         .tint(Color(white: 0.25))
-                        .disabled(!match.canTakeBack)
-                        .accessibilityLabel(match.second ? "Undo the Fault" : "Undo the Last Point")
+                        .disabled(!umpire.canUndo)
+                        .accessibilityLabel(umpire.canPutBack ? "Undo Who Serves" : match.second ? "Undo the Fault" : "Undo the Last Point")
                 }
             }
-            .ignoresSafeArea(edges: .bottom)
-            .padding(.horizontal, 2)
         }
+    }
+
+    private func board(_ match: Match, _ fit: Fit, _ height: CGFloat) -> some View {
+        let apart: CGFloat = fit(1.5, 2.5)
+        let button = fit(28, 34)
+        let middle = umpire.settings.faults || umpire.rest != nil
+        let tall = max(40, (height - (middle ? button + 2 * apart : apart)) / 2)
+        return VStack(spacing: apart) {
+            Row(match: match, side: 1, fit: fit, tall: tall)
+            if middle { Middle(match: match, fit: fit, tall: button, front: front).zIndex(1) }
+            Row(match: match, side: 0, fit: fit, tall: tall)
+        }
+        .overlay { if !middle { Caption(tall: fit(28, 32), size: fit(15, 17)).padding(.horizontal, 3) } }
     }
 }
 
-/// One side of the net, all of it a button: the name, the ball when it serves ("2nd" on its second serve), its sets and
-/// games, and its points.
-private struct Half: View {
+/// Between Undo and the clock: the sets played, yours first; at a deuce that decides the game, that it does.
+private struct Strip: View {
+    @Environment(\.isLuminanceReduced) private var dimmed
+    let match: Match
+    let fit: Fit
+
+    var body: some View {
+        let sudden = match.score.isDecider
+        Text(sudden ? "Sudden Death" : sets.map { "\($0[0])–\($0[1])" }.joined(separator: " "))
+            .font(.system(size: sudden ? fit(12, 14) : fit(14, 16.5), weight: .semibold))
+            .monospacedDigit()
+            .foregroundStyle(sudden ? Color.lime : Color.white.opacity(dimmed ? 0.55 : 0.75))
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
+            .frame(width: fit(72, 92), height: 20)
+            .offset(y: fit(-24, -29))
+            .allowsHitTesting(false)
+            .accessibilityLabel(sudden ? "Sudden-death deuce: the next point wins the game" : "Sets, " + sets.map { "\($0[0]) \($0[1])" }.joined(separator: ", "))
+            .accessibilityHidden(!sudden && sets.isEmpty)
+    }
+
+    /// Those before the one the rows show, which with the match over is the last.
+    private var sets: [[Int]] {
+        let all = match.score.sets.map { $0.shown }
+        return match.score.over ? Array(all.dropLast()) : all
+    }
+}
+
+/// One side of the scoreboard, all of it a button: who they are, its games, and its points, the largest thing there is.
+private struct Row: View {
     @EnvironmentObject private var umpire: Umpire
     @Environment(\.isLuminanceReduced) private var dimmed
     @Environment(\.accessibilityReduceMotion) private var still
     let match: Match
     let side: Int
-    let size: CGFloat
-    let net: Bool
-    let tight: Bool
+    let fit: Fit
+    let tall: CGFloat
+
+    private var lit: Bool { umpire.lit == side && !dimmed }
+    private var serving: Bool { !match.score.over && match.score.serverNow == side }
+    private var points: String { match.score.shownPoints[side] }
 
     var body: some View {
-        let score = match.score
-        let lit = umpire.lit == side && !dimmed
-        let ink = lit ? Color.limeInk : Color.white
         Button { umpire.point(side) } label: {
-            VStack(alignment: .leading, spacing: 0) {
-                HStack(spacing: 6) {
-                    if score.serverNow == side {
-                        if match.second {
-                            Text("2nd")
-                                .font(.system(size: 11.5, weight: .bold, design: .rounded))
-                                .foregroundStyle(lit ? Color.lime : Color.limeInk)
-                                .padding(.horizontal, 6)
-                                .frame(height: 17)
-                                .background(Capsule().fill(lit ? Color.limeInk : Color.lime))
-                                .fixedSize()
-                        } else {
-                            Circle().fill(lit ? Color.limeInk : Color.lime).frame(width: 9, height: 9)
-                        }
-                    }
-                    Text(match.setup.labels[side])
-                        .font(.system(size: max(15, 17 * size), weight: .semibold))
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.65)
-                    Spacer(minLength: 0)
-                }
-                .foregroundStyle(ink)
-                .frame(height: max(18, 20 * size))
-                // with no net the call takes this line's place, for the moment it is there (Caption)
-                .opacity(!net && side == 0 && umpire.caption != nil ? 0 : 1)
-                HStack(alignment: .firstTextBaseline, spacing: 9) {
-                    ForEach(Array(score.sets.enumerated()), id: \.offset) { _, set in
-                        Text("\(set.shown[side])")
-                            .font(.system(size: 20 * size, weight: .medium, design: .rounded))
-                            .foregroundStyle(ink.opacity(0.6))
-                    }
-                    if let games = score.shownGames {
-                        Text("\(games[side])")
-                            .font(.system(size: 28 * size, weight: .semibold, design: .rounded))
-                            .foregroundStyle(ink)
-                    }
-                    Spacer(minLength: 0)
-                    // with an advantage the other side shows nothing, in the same room, so its games stay where they were
-                    Text(score.shownPoints[side].isEmpty ? " " : score.shownPoints[side])
-                        .font(.system(size: 50 * size, weight: .bold, design: .rounded))
-                        .foregroundStyle(lit ? Color.limeInk : Color.lime)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.6)
-                        .contentTransition(still ? .identity : .numericText())
-                }
-                .monospacedDigit()
-                // the figures' own line is much taller than they are: on a small side there is no room for that air
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.vertical, tight ? -10 * size : 0)
-                // clear of the screen's own round corners
-                .padding(.horizontal, side == 0 ? 5 * size : 0)
+            HStack(spacing: 0) {
+                who.frame(maxWidth: .infinity, alignment: .leading)
+                Text(games.map { "\($0)" } ?? "")
+                    .font(.system(size: fit(24, 32), weight: .semibold, design: .rounded))
+                    .foregroundStyle(lit ? Color.limeInk : Color.white)
+                    .frame(minWidth: fit(15, 20))
+                    .padding(.horizontal, fit(3, 5))
+                // with an advantage the other side shows nothing, in the same room, so its games stay where they were
+                Text(points.isEmpty ? " " : points)
+                    .font(.system(size: points == "Ad" ? fit(43, 58) : fit(49, 65), weight: .bold, design: .rounded))
+                    .foregroundStyle(lit ? Color.limeInk : Color.lime)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+                    .contentTransition(still ? .identity : .numericText())
+                    .frame(width: fit(64, 80), alignment: .trailing)
             }
-            .padding(.horizontal, 13 * size)
-            .padding(.vertical, 6 * size)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(ground(lit))
+            .monospacedDigit()
+            .padding(.leading, side == 0 ? fit(11, 15) : fit(9, 12))
+            .padding(.trailing, side == 0 ? fit(10, 13) : fit(8, 9))
+            // the figures' own line is taller than they are, and a row has no room for that air
+            .frame(height: tall)
+            .frame(maxWidth: .infinity)
+            .background { ground }
+            .clipShape(shape)
             .contentShape(shape)
         }
         .buttonStyle(.plain)
-        .animation(still ? nil : .easeOut(duration: 0.25), value: umpire.lit)
+        .animation(still ? nil : .easeOut(duration: 0.2), value: umpire.lit)
         .accessibilityLabel(label)
         .accessibilityHint("Gives the point to \(match.setup.labels[side]).")
     }
 
-    private var shape: UnevenRoundedRectangle {
-        side == 0
-            ? UnevenRoundedRectangle(topLeadingRadius: 14, bottomLeadingRadius: 34, bottomTrailingRadius: 34, topTrailingRadius: 14, style: .continuous)
-            : UnevenRoundedRectangle(topLeadingRadius: 20, bottomLeadingRadius: 14, bottomTrailingRadius: 14, topTrailingRadius: 20, style: .continuous)
+    /// A pair's two one above the other; a side with one name, or none, as it is called. The lime name is serving.
+    private var who: some View {
+        VStack(alignment: .leading, spacing: fit(0, 1)) {
+            ForEach(Array(names.enumerated()), id: \.offset) { i, name in
+                let now = serving && (names.count == 1 || match.server == i)
+                Text(name)
+                    .font(.system(size: names.count == 1 ? fit(16.5, 20.5) : fit(14.5, 18.5), weight: now ? .bold : .semibold))
+                    .foregroundStyle(lit ? Color.limeInk : now ? Color.lime : Color.white.opacity(serving ? 0.75 : 1))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.55)
+            }
+        }
     }
 
-    @ViewBuilder private func ground(_ lit: Bool) -> some View {
+    private var names: [String] {
+        let two = match.setup.doubles ? match.setup.players[side].filter { !$0.isEmpty } : []
+        return two.count == 2 ? two : [match.setup.labels[side]]
+    }
+
+    /// This set's games; in a match tie-break none, and with the match over the last set's.
+    private var games: Int? {
+        match.score.over ? match.score.sets.last?.shown[side] : match.score.shownGames?[side]
+    }
+
+    private var shape: UnevenRoundedRectangle {
+        let near = fit(8, 10), far = side == 0 ? fit(27, 36) : fit(16, 20)
+        return UnevenRoundedRectangle(topLeadingRadius: side == 0 ? near : far, bottomLeadingRadius: side == 0 ? far : near,
+                                      bottomTrailingRadius: side == 0 ? far : near, topTrailingRadius: side == 0 ? near : far, style: .continuous)
+    }
+
+    @ViewBuilder private var ground: some View {
         if dimmed {
-            shape.strokeBorder(Color.court, lineWidth: 1)
-        } else if lit {
-            shape.fill(Color.lime)
+            shape.strokeBorder(serving ? Color.serving : Color.row, lineWidth: 1)
         } else {
-            shape.fill(LinearGradient(colors: side == 0 ? [.courtTop, .court] : [.court, .courtTop.opacity(0.75)], startPoint: .top, endPoint: .bottom))
+            shape.fill(lit ? Color.lime : serving ? Color.serving : Color.row)
         }
     }
 
     private var label: String {
-        let score = match.score
         var parts = [match.setup.labels[side]]
-        if score.serverNow == side { parts.append(match.second ? "on second serve" : "serving") }
-        let points = score.shownPoints[side]
-        parts.append(points == "Ad" ? "advantage" : points.isEmpty ? "40" : points == "0" && score.tiebreak == nil ? "love" : points)
-        if let games = score.shownGames { parts.append("\(games[side]) \(games[side] == 1 ? "game" : "games")") }
+        if serving {
+            let name = match.server.map { match.setup.players[side][$0] + " " } ?? ""
+            parts.append(name + (match.second ? "on second serve" : "serving"))
+        }
+        parts.append(points == "Ad" ? "advantage" : points.isEmpty ? "40" : points == "0" && match.score.tiebreak == nil ? "love" : points)
+        if let games { parts.append("\(games) \(games == 1 ? "game" : "games")") }
         return parts.joined(separator: ", ")
     }
 }
 
-/// The net, a button for a serve that misses: once for a fault, and again for a double fault, which gives the point away.
-/// It takes a tap a little above and below itself too. What the umpire calls is shown on it, for a moment.
-private struct Net: View {
+/// Between the rows, for a serve that misses: Fault, then for four seconds Let (the line along it is the time left), then
+/// Double Fault, which gives the point away. While a change of ends is timed it counts that down, and a tap plays on.
+private struct Middle: View {
     @EnvironmentObject private var umpire: Umpire
     @Environment(\.isLuminanceReduced) private var dimmed
     @Environment(\.accessibilityReduceMotion) private var still
     let match: Match
+    let fit: Fit
     let tall: CGFloat
-    private static let reach: CGFloat = 8
-    private static let shape = RoundedRectangle(cornerRadius: 7, style: .continuous)
+    let front: Bool
+    // it takes a tap a little above and below itself too
+    private static let reach: CGFloat = 6
 
-    var body: some View {
-        let lit = umpire.lit == Umpire.net && !dimmed
-        let ink = lit ? Color.limeInk : match.second ? Color.lime : Color.white
-        Button { umpire.fault() } label: {
-            Text(match.second && !lit ? "Double Fault" : "Fault")
-                .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(ink.opacity(dimmed ? 0.7 : 1))
-                .lineLimit(1)
-                .padding(.horizontal, 10)
-                .background(Capsule().fill(lit ? Color.lime : Color.net).blur(radius: 3).opacity(dimmed ? 0 : 1))
-                .frame(maxWidth: .infinity)
-                .frame(height: tall)
-                .background { cords(match.second ? Color.lime : Color.white, lit) }
-                .clipShape(Net.shape)
-                .padding(.vertical, Net.reach)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .padding(.vertical, -Net.reach)
-        .padding(.horizontal, 1)
-        .overlay { Caption(tall: tall, round: 7).padding(.horizontal, 1) }
-        .animation(still ? nil : .easeOut(duration: 0.25), value: umpire.lit)
-        .accessibilityLabel(match.second ? "Double Fault" : "Fault")
-        .accessibilityHint(match.second ? "Gives the point to \(match.setup.labels[1 - match.score.serverNow])." : "For a first serve that misses.")
+    private enum Now: Equatable { case pressed(String), again, rest(Rest), second, fault }
+    private var now: Now {
+        if umpire.lit == Umpire.middle && !dimmed { return .pressed(umpire.hold?.double == true ? "Double Fault" : "Fault") }
+        if umpire.hold != nil { return .again }
+        if let rest = umpire.rest { return .rest(rest) }
+        return match.second ? .second : .fault
     }
 
-    /// The cords, and the white tape along the top.
-    @ViewBuilder private func cords(_ colour: Color, _ lit: Bool) -> some View {
-        if lit {
-            Color.lime
-        } else if dimmed {
-            VStack { Rectangle().fill(colour.opacity(0.5)).frame(height: 1); Spacer(minLength: 0) }
-        } else {
-            Canvas { context, size in
-                var mesh = Path()
-                for x in stride(from: -size.height, through: size.width, by: 7) {
-                    mesh.move(to: CGPoint(x: x, y: 0))
-                    mesh.addLine(to: CGPoint(x: x + size.height, y: size.height))
-                    mesh.move(to: CGPoint(x: x + size.height, y: 0))
-                    mesh.addLine(to: CGPoint(x: x, y: size.height))
+    var body: some View {
+        Button { umpire.pressed() } label: {
+            ZStack {
+                ground
+                words
+                switch now {
+                case .again: if let hold = umpire.hold { Shrinking(from: hold.from, until: hold.until) }
+                case .rest(let rest): Shrinking(from: rest.from, until: rest.until)
+                default: EmptyView()
                 }
-                context.stroke(mesh, with: .color(colour.opacity(0.22)), lineWidth: 0.8)
-                context.fill(Path(CGRect(x: 0, y: 0, width: size.width, height: 2.5)), with: .color(colour))
             }
-            .background(Color.net)
+            .frame(maxWidth: .infinity)
+            .frame(height: tall)
+            .clipShape(shape)
+            .padding(.vertical, Middle.reach)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .modifier(Pinch(on: front && umpire.settings.pinch))
+        .padding(.vertical, -Middle.reach)
+        .overlay { Caption(tall: tall, size: fit(15.5, 18)) }
+        .animation(still ? nil : .easeOut(duration: 0.2), value: umpire.lit)
+        .accessibilityLabel(label)
+        .accessibilityHint(hint)
+    }
+
+    private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: fit(10, 12), style: .continuous) }
+
+    @ViewBuilder private var ground: some View {
+        if dimmed {
+            shape.strokeBorder(Color.button, lineWidth: 1)
+        } else {
+            switch now {
+            case .pressed: shape.fill(Color.lime)
+            case .again: shape.fill(Color.black).overlay { shape.strokeBorder(Color.lime, lineWidth: 1.5) }
+            case .second, .rest: shape.fill(Color.second)
+            case .fault: shape.fill(Color.button)
+            }
+        }
+    }
+
+    @ViewBuilder private var words: some View {
+        switch now {
+        case .pressed(let words): word(words, Color.limeInk)
+        case .again: word("Let", Color.lime)
+        case .rest(let rest): Left(rest: rest, size: fit(15.5, 18))
+        case .second: word("Double Fault", Color.lime)
+        case .fault: word("Fault", Color.white.opacity(dimmed ? 0.7 : 1))
+        }
+    }
+
+    private func word(_ words: String, _ colour: Color) -> some View {
+        Text(words)
+            .font(.system(size: fit(16.5, 19), weight: .semibold))
+            .foregroundStyle(colour)
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
+    }
+
+    private var label: String {
+        switch now {
+        case .pressed(let words): return words
+        case .again: return "Let"
+        case .rest(let rest): return rest.set ? "Between sets" : "Change of ends"
+        case .second: return "Double Fault"
+        case .fault: return "Fault"
+        }
+    }
+
+    private var hint: String {
+        switch now {
+        case .again, .pressed: return "Takes the fault back: the serve is played again."
+        case .rest: return "Plays on now."
+        case .second: return "Gives the point to \(match.setup.labels[1 - match.score.serverNow])."
+        case .fault: return "For a first serve that misses."
         }
     }
 }
 
-/// What has just been called, along the net for a moment.
+/// The double pinch, Apple's Double Tap, presses the button with no hand on the screen: watchOS 11, on Series 9, SE 3,
+/// Ultra 2 and later. One control to a screen may have it.
+private struct Pinch: ViewModifier {
+    let on: Bool
+
+    func body(content: Content) -> some View {
+        if #available(watchOS 11.0, *) {
+            content.handGestureShortcut(.primaryAction, isEnabled: on)
+        } else {
+            content
+        }
+    }
+}
+
+/// "Change Ends 1:24", then "Time 0:28".
+private struct Left: View {
+    @Environment(\.isLuminanceReduced) private var dimmed
+    let rest: Rest
+    let size: CGFloat
+
+    var body: some View {
+        TimelineView(.periodic(from: rest.from, by: 1)) { clock in
+            let left = max(0, Int(rest.until.timeIntervalSince(clock.date).rounded()))
+            let words = left <= Score.time ? "Time" : rest.set ? "Set Break" : "Change Ends"
+            // with the wrist down it is drawn too seldom for seconds
+            Text(dimmed ? words : "\(words)  \(left / 60):\(left % 60 < 10 ? "0" : "")\(left % 60)")
+                .font(.system(size: size, weight: .semibold))
+                .monospacedDigit()
+                .foregroundStyle(Color.lime)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+                .padding(.horizontal, 6)
+        }
+    }
+}
+
+/// How long is left, as a line along the button's foot.
+private struct Shrinking: View {
+    @Environment(\.isLuminanceReduced) private var dimmed
+    let from: Date
+    let until: Date
+
+    var body: some View {
+        GeometryReader { room in
+            TimelineView(.animation(minimumInterval: 1 / 20, paused: dimmed)) { clock in
+                let left = until.timeIntervalSince(clock.date) / until.timeIntervalSince(from)
+                Rectangle()
+                    .fill(Color.lime)
+                    .frame(width: room.size.width * min(1, max(0, left)), height: 2.5)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+            }
+        }
+        .opacity(dimmed ? 0 : 1)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+
+/// What has just been called, over the middle for a moment. A tap goes through it.
 struct Caption: View {
     @EnvironmentObject private var umpire: Umpire
     @Environment(\.accessibilityReduceMotion) private var still
     let tall: CGFloat
-    let round: CGFloat
+    let size: CGFloat
 
     var body: some View {
         ZStack {
             if let words = umpire.caption {
                 Text(words)
-                    .font(.system(size: 15, weight: .semibold))
+                    .font(.system(size: size, weight: .semibold))
                     .foregroundStyle(Color.limeInk)
                     .lineLimit(1)
-                    .minimumScaleFactor(0.55)
-                    .padding(.horizontal, 10)
+                    .minimumScaleFactor(0.5)
+                    .padding(.horizontal, 8)
                     .frame(maxWidth: .infinity)
                     .frame(height: tall)
-                    .background(RoundedRectangle(cornerRadius: round, style: .continuous).fill(Color.lime))
-                    .transition(still ? .opacity : .scale(scale: 0.92).combined(with: .opacity))
+                    .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(Color.lime))
+                    .transition(still ? .opacity : .scale(scale: 0.94).combined(with: .opacity))
             }
         }
         .animation(.easeOut(duration: 0.2), value: umpire.caption)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
+    }
+}
+
+/// Asked once for each pair, as its first game begins: which of the two serves. After that they serve in turn.
+private struct WhoServes: View {
+    @EnvironmentObject private var umpire: Umpire
+    let match: Match
+    let side: Int
+    let fit: Fit
+
+    var body: some View {
+        VStack(spacing: fit(4, 5)) {
+            Text("Who serves?")
+                .font(.system(size: fit(17, 20), weight: .semibold))
+                .lineLimit(1)
+                .frame(height: fit(22, 27))
+                .accessibilityAddTraits(.isHeader)
+            ForEach(0..<2, id: \.self) { i in
+                Button { umpire.serves(side, i) } label: {
+                    Text(match.setup.players[side][i])
+                        .font(.system(size: fit(23, 28), weight: .bold))
+                        .foregroundStyle(Color.limeInk)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.5)
+                        .padding(.horizontal, 14)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .background(shape(i).fill(Color.lime))
+                        .contentShape(shape(i))
+                }
+                .buttonStyle(.plain)
+                .accessibilityHint("Serves this game.")
+            }
+        }
+    }
+
+    private func shape(_ i: Int) -> UnevenRoundedRectangle {
+        let small: CGFloat = fit(12, 16), foot: CGFloat = i == 1 ? fit(27, 36) : small
+        return UnevenRoundedRectangle(topLeadingRadius: small, bottomLeadingRadius: foot, bottomTrailingRadius: foot, topTrailingRadius: small, style: .continuous)
     }
 }

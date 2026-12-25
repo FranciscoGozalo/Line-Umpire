@@ -2,7 +2,7 @@
 // at once and kept on the Watch. iPhone is told, for its scoreboard and for the matches it keeps, and changes nothing.
 //
 // Between the two (src/core/state.js is iPhone's side):
-//   the Watch to iPhone   { by: "watch", match, cleared, people } as the application context (the latest, delivered
+//   the Watch to iPhone   { by: "watch", match, cleared, people, rest } as the application context (the latest, delivered
 //                         whenever iPhone's app wakes) and, in reach, as a message, with { say: [[recordings], …] } when
 //                         iPhone is to make the call; and { finished: match } once a match is over, by itself and
 //                         queued, so that it arrives however far away iPhone was
@@ -19,9 +19,11 @@ import WatchKit
 struct Settings: Equatable {
     var calls = true          // the score is called out loud
     var ends = true           // "Change ends."
+    var server = true         // "Priya to serve.", as each game begins
     var workout = true        // a match is a tennis workout
-    var faults = true         // the net is a button, for a serve that misses
-    var callFaults = false    // "Fault."
+    var faults = true         // there is a button for a serve that misses
+    var callFaults = false    // "Fault." and "Let, first service."
+    var pinch = true          // a double pinch presses that button (Double Tap)
 
     init() {}
     init(_ dict: [String: Any]) {
@@ -30,8 +32,29 @@ struct Settings: Equatable {
         workout = (dict["workout"] as? NSNumber)?.boolValue ?? true
         faults = (dict["faults"] as? NSNumber)?.boolValue ?? true
         callFaults = (dict["callFaults"] as? NSNumber)?.boolValue ?? false
+        server = (dict["server"] as? NSNumber)?.boolValue ?? true
+        pinch = (dict["pinch"] as? NSNumber)?.boolValue ?? true
     }
-    var plain: [String: Any] { ["calls": calls, "ends": ends, "workout": workout, "faults": faults, "callFaults": callFaults] }
+    var plain: [String: Any] { ["calls": calls, "ends": ends, "server": server, "workout": workout, "faults": faults, "callFaults": callFaults, "pinch": pinch] }
+}
+
+/// A fault just tapped, which for a few seconds can still be called a let. A double fault's point is given at once and shown,
+/// and what follows from it (the score called, the match won) waits until it can't be taken back.
+struct Hold {
+    static let seconds: TimeInterval = 4
+    let from: Date
+    let until: Date
+    let double: Bool
+    /// What a double fault is followed by: the score before it, what the umpire says of it, and the rest there is then.
+    let before: Score
+    let call: [Line]
+}
+
+/// A change of ends being timed, or the longer rest between sets (Score.rest).
+struct Rest: Equatable {
+    let from: Date
+    let until: Date
+    let set: Bool
 }
 
 final class Umpire: NSObject, ObservableObject {
@@ -51,10 +74,14 @@ final class Umpire: NSObject, ObservableObject {
     @Published private(set) var toss: Toss? = nil
     /// Names used lately, on either, the latest first.
     @Published private(set) var people: [String] = []
-    /// What has just been said, on the screen for a moment, and the side the point went to, or the net.
+    /// What has just been said, on the screen for a moment, and the side the point went to, or the button between them.
     @Published private(set) var caption: String? = nil
     @Published private(set) var lit: Int? = nil
-    static let net = 2
+    static let middle = 2
+    @Published private(set) var hold: Hold? = nil
+    @Published private(set) var rest: Rest? = nil
+    // the match as it was before somebody was said to serve, for Undo
+    @Published private var before: Match? = nil
 
     /// What a screenshot on the simulator asked to be shown, or nil.
     let shown: String?
@@ -62,6 +89,8 @@ final class Umpire: NSObject, ObservableObject {
     private var lastTap = Date.distantPast
     private var captionWork: DispatchWorkItem? = nil
     private var litWork: DispatchWorkItem? = nil
+    private var holdWork: DispatchWorkItem? = nil
+    private var restWork: [DispatchWorkItem] = []
     private var takes = Takes()
     // iPhone's scoreboard is on, so the calls come from there
     private var board = false
@@ -89,14 +118,16 @@ final class Umpire: NSObject, ObservableObject {
         if let match, wantsWorkout, Match.now() - match.at < Workout.ends * 1000 { DispatchQueue.main.async { Workout.shared.recover() } }
     }
 
-    func sample(_ match: Match?, setup: Setup, toss: Toss?, people: [String], caption: String?, lit: Int?, net: Bool) {
+    func sample(_ match: Match?, setup: Setup, toss: Toss?, people: [String], caption: String?, lit: Int?, faults: Bool, hold: Hold? = nil, rest: Rest? = nil) {
         self.match = match
         self.setup = setup
         self.toss = toss
         self.people = people
         self.caption = caption
         self.lit = lit
-        settings.faults = net
+        self.hold = hold
+        self.rest = rest
+        settings.faults = faults
     }
 
     private func keep() {
@@ -124,43 +155,158 @@ final class Umpire: NSObject, ObservableObject {
         let next = Match(setup, toss: toss)
         match = next
         toss = nil
+        before = nil
         remember(setup.players.flatMap { $0 })
         WKInterfaceDevice.current().play(.start)
-        said(next.opening(recorded(next)))
+        // in doubles the opening waits for who serves
+        said(next.asks == nil ? next.opening(recorded(next)) : [])
         if settings.workout { Workout.shared.start() }
     }
 
+    /// The match is over, as far as the screen goes: not while its last point may still be a let.
+    var isOver: Bool { match?.isOver == true && hold == nil }
+    /// The side whose server is asked for before the next point, once what has just happened has been seen.
+    var asks: Int? { hold == nil && lit == nil ? match?.asks : nil }
+
+    // a second tap within a moment is the same finger, or a sleeve: Undo is for the rest
+    private var again: Bool { Date().timeIntervalSince(lastTap) <= 0.6 }
+
     func point(_ side: Int) {
-        // a second tap within a moment is the same finger, or a sleeve: Undo is for the rest
-        guard var next = match, !next.isOver, Date().timeIntervalSince(lastTap) > 0.6 else { return }
+        guard let now = match, !again else { return }
+        // a double fault followed by a question, or by the end of the match: that first, and the tap is let go
+        if hold?.double == true, now.isOver || now.asks != nil { lastTap = Date(); return settle() }
+        guard var next = match, !next.isOver else { return }
         lastTap = Date()
-        let before = next.score
-        let call = next.give(side, recorded(next), ends: settings.ends, faults: settings.callFaults)
-        given(next, side, before, call)
-    }
-
-    /// The net: a serve has missed. The first is only kept, with a tap on the wrist; a second gives the point away.
-    func fault() {
-        guard settings.faults, var next = match, !next.isOver, Date().timeIntervalSince(lastTap) > 0.6 else { return }
-        lastTap = Date()
-        let before = next.score
-        let call = next.fault(recorded(next), ends: settings.ends, faults: settings.callFaults)
-        if !next.second { return given(next, 1 - before.serverNow, before, call) }
-        match = next
-        light(Umpire.net)
-        WKInterfaceDevice.current().play(.click)
-        said(call)
-        played()
-        if call.isEmpty { AccessibilityNotification.Announcement("Second serve.").post() }
-    }
-
-    private func given(_ next: Match, _ side: Int, _ before: Score, _ call: [Line]) {
+        drop()
+        let was = next.score
+        let call = next.give(side, recorded(next), ends: settings.ends, faults: settings.callFaults, server: settings.server)
         match = next
         light(side)
-        let big = next.score.games != before.games || next.score.sets.count != before.sets.count
-        WKInterfaceDevice.current().play(next.isOver ? .success : big ? .directionUp : .click)
-        said(call)
-        if next.isOver { finish() } else { played() }
+        landed(was, call)
+    }
+
+    /// The button between the two sides, tapped or pinched for: a serve that has missed; straight after that, a let; and
+    /// while a change of ends is timed, that they are ready to play.
+    func pressed() {
+        guard match != nil, !again else { return }
+        lastTap = Date()
+        if let hold { return letServe(hold) }
+        if rest != nil { return playOn() }
+        if settings.faults { fault() }
+    }
+
+    /// A serve missed: the first makes it a second serve, the second gives the point away. Either can still be a let.
+    private func fault() {
+        guard var next = match, !next.isOver else { return }
+        let was = next.score, double = next.second
+        let call = next.fault(recorded(next), ends: settings.ends, server: settings.server)
+        match = next
+        before = nil
+        hush()
+        hold = Hold(from: Date(), until: Date().addingTimeInterval(Hold.seconds), double: double, before: was, call: call)
+        light(Umpire.middle)
+        WKInterfaceDevice.current().play(double ? .directionDown : .click)
+        let work = DispatchWorkItem { [weak self] in self?.settle() }
+        holdWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + Hold.seconds, execute: work)
+        if settings.callFaults { said(Calls.faulted(), shown: []) } else { said([]) }
+        AccessibilityNotification.Announcement(double ? "Double fault." : "Second serve.").post()
+        played()
+    }
+
+    /// The fault stands. After a double fault, what follows from its point.
+    private func settle() {
+        guard let was = hold else { return }
+        drop()
+        guard was.double, match != nil else { return }
+        // with the app asleep meanwhile, too late to be said
+        landed(was.before, was.call, from: was.from, aloud: Date() < was.until.addingTimeInterval(5))
+    }
+
+    /// The fault was a let: the serve is played again.
+    private func letServe(_ was: Hold) {
+        guard var next = match else { return }
+        drop()
+        let call = next.letServe(faults: settings.callFaults)
+        match = next
+        lit = nil
+        WKInterfaceDevice.current().play(.retry)
+        said(call, shown: Calls.replayed(was.double))
+        played()
+    }
+
+    private func drop() {
+        holdWork?.cancel()
+        holdWork = nil
+        hold = nil
+        before = nil
+        stopRest()
+    }
+
+    /// A point has been given: felt, called, and what follows from it.
+    private func landed(_ was: Score, _ call: [Line], from: Date = Date(), aloud: Bool = true) {
+        guard let match else { return }
+        let big = match.score.games != was.games || match.score.sets.count != was.sets.count
+        WKInterfaceDevice.current().play(match.isOver ? .success : big ? .directionUp : .click)
+        if match.setup.format.timed && match.rest > 0 { startRest(match.rest, from: from) }
+        said(call, aloud: aloud)
+        if match.isOver { finish() } else { played() }
+    }
+
+    // MARK: Who serves, and the change of ends
+
+    /// Who serves now, a side and which of its two (nil in singles): the answer to Who Serves?, and Change Server.
+    func serves(_ side: Int, _ player: Int? = nil) {
+        settle()
+        guard var next = match, !next.isOver else { return }
+        let asked = next.asks != nil
+        let was = next
+        next.serves(side, player)
+        match = next
+        before = was
+        setup.server = next.setup.server
+        lastTap = Date()
+        WKInterfaceDevice.current().play(.click)
+        if asked { said(next.answered(recorded(next), server: settings.server)) } else { said([]) }
+    }
+
+    /// Undo puts who serves back first, if that was the last thing done.
+    var canPutBack: Bool { before != nil }
+    var canUndo: Bool { canPutBack || match?.canTakeBack == true }
+
+    private func startRest(_ seconds: Int, from: Date) {
+        stopRest()
+        let until = from.addingTimeInterval(TimeInterval(seconds))
+        guard until > Date() else { return }
+        rest = Rest(from: from, until: until, set: seconds > 90)
+        let time = DispatchWorkItem { [weak self] in self?.time() }
+        let over = DispatchWorkItem { [weak self] in self?.playOn() }
+        restWork = [time, over]
+        let left = until.timeIntervalSinceNow
+        DispatchQueue.main.asyncAfter(deadline: .now() + max(0, left - TimeInterval(Score.time)), execute: time)
+        DispatchQueue.main.asyncAfter(deadline: .now() + left, execute: over)
+    }
+
+    private func stopRest() {
+        for work in restWork { work.cancel() }
+        restWork = []
+        rest = nil
+    }
+
+    /// "Time.", with 30 seconds to go.
+    private func time() {
+        // with the app asleep meanwhile, too late
+        guard let match, let rest, rest.until.timeIntervalSinceNow > 10 else { return }
+        WKInterfaceDevice.current().play(.notification)
+        AccessibilityNotification.Announcement("Time.").post()
+        if settings.calls { say(match.time(recorded(match), server: settings.server), match) }
+    }
+
+    private func playOn() {
+        guard rest != nil else { return }
+        stopRest()
+        WKInterfaceDevice.current().play(.click)
+        tell()
     }
 
     private func played() {
@@ -209,8 +355,23 @@ final class Umpire: NSObject, ObservableObject {
     }
 
     func undo() {
+        if let was = before, let now = match {
+            var back = was
+            back.rev = now.rev + 1
+            back.at = Match.now()
+            match = back
+            before = nil
+            setup.server = back.setup.server
+            WKInterfaceDevice.current().play(.click)
+            return said([])
+        }
         guard var next = match, next.canTakeBack else { return }
-        let call = next.takeBack(recorded(next))
+        // a double fault taken back before its score was called has nothing to put right out loud
+        let quiet = hold?.double == true
+        drop()
+        lit = nil
+        let taken = next.takeBack(recorded(next))
+        let call = quiet ? [] : taken
         match = next
         ending?.cancel()
         ending = nil
@@ -224,17 +385,8 @@ final class Umpire: NSObject, ObservableObject {
         said(match.said(recorded(match)), even: true)
     }
 
-    func changeServer() {
-        guard var next = match else { return }
-        next.changeServer()
-        match = next
-        setup.server = next.setup.server
-        WKInterfaceDevice.current().play(.click)
-        keep()
-        tell()
-    }
-
     func endMatch() {
+        drop()
         guard var next = match else { return }
         next.end()
         match = next
@@ -246,6 +398,7 @@ final class Umpire: NSObject, ObservableObject {
     /// Done with a match that is over: back to the start, set up as it was.
     func done() {
         guard let over = match else { return }
+        drop()
         if ending != nil { close(over) }
         hand(over)
         cleared = over.id
@@ -260,11 +413,14 @@ final class Umpire: NSObject, ObservableObject {
         keep()
         if settings.workout && wantsWorkout { Workout.shared.start() }
         if !settings.workout { Workout.shared.stop() }
-        // no net to tap any more, so no second serve left waiting on it
-        if !settings.faults, var next = match, next.second, !next.isOver {
-            _ = next.takeBack(recorded(next))
-            match = next
-            said([])
+        // no button any more, so no fault left waiting on it
+        if !settings.faults {
+            settle()
+            if var next = match, next.second, !next.isOver {
+                _ = next.takeBack(recorded(next))
+                match = next
+                said([])
+            }
         }
     }
 
@@ -276,13 +432,13 @@ final class Umpire: NSObject, ObservableObject {
 
     // MARK: What is said
 
-    private func recorded(_ m: Match) -> [Bool] { m.setup.spoken.map { Voice.shared.hasName($0) } }
+    private func recorded(_ m: Match) -> [Bool] { m.setup.voices.map { Voice.shared.hasName($0) } }
 
-    /// A call in the match: kept and told, on the screen for a moment, and out loud.
-    private func said(_ call: [Line], even: Bool = false) {
+    /// A call in the match: kept and told, on the screen for a moment (shown, where that isn't all of it), and out loud.
+    private func said(_ call: [Line], shown: [Line]? = nil, even: Bool = false, aloud: Bool = true) {
         keep()
-        show(call)
-        guard settings.calls || even, let match else { tell(); return }
+        show(shown ?? call)
+        guard aloud, settings.calls || even, let match else { tell(); return }
         say(call, match)
     }
 
@@ -290,10 +446,10 @@ final class Umpire: NSObject, ObservableObject {
     /// line is never said the same way twice running, whoever says it.
     private func say(_ call: [Line], _ match: Match) {
         guard settings.calls || self.match != nil else { return }
-        let names = match.setup.spoken
+        let names = match.setup.voices
         let parts = Calls.sayable(call) { Voice.shared.has($0) }.map { sentence in
             sentence.map { id -> String in
-                let plain = id.hasPrefix("@") ? Voice.id(names[id.dropFirst().first == "1" ? 1 : 0], on: id.hasSuffix("+")) : id
+                let plain = id.hasPrefix("@") ? Voice.id(names[id.dropFirst().first?.wholeNumberValue ?? 0], on: id.hasSuffix("+")) : id
                 return takes.next(plain) { Voice.shared.has($0) }
             }
         }
@@ -324,17 +480,23 @@ final class Umpire: NSObject, ObservableObject {
     private func show(_ call: [Line]) {
         // the first thing said, and a change of ends, which is what players need to see
         var words = call.first?.words ?? ""
-        if words.hasPrefix("Correction.") || words == "Fault.", call.count > 1 { words = call[1].words }
+        if words.hasPrefix("Correction."), call.count > 1 { words = call[1].words }
         if words.hasPrefix("Best of") || words == "One set." { words = call.dropFirst().first?.words ?? words }
-        if call.count > 1, call.last?.words.hasPrefix("Change ends") == true { words += " Change ends." }
+        if call.dropFirst().contains(where: { $0.words.hasPrefix("Change ends") }) { words += " Change ends." }
         guard !words.isEmpty else { return }
         if words.hasSuffix(".") { words.removeLast() }
+        captionWork?.cancel()
         caption = words
         AccessibilityNotification.Announcement(Calls.words(call)).post()
-        captionWork?.cancel()
         let work = DispatchWorkItem { [weak self] in self?.caption = nil }
         captionWork = work
         DispatchQueue.main.asyncAfter(deadline: .now() + 2.6, execute: work)
+    }
+
+    /// What was last called leaves the screen, for the button under it.
+    private func hush() {
+        captionWork?.cancel()
+        caption = nil
     }
 
     private func light(_ side: Int) {
@@ -367,6 +529,7 @@ final class Umpire: NSObject, ObservableObject {
         var out: [String: Any] = ["by": "watch", "people": people, "sentAt": Match.now()]
         if let match { out["match"] = match.plain }
         if !cleared.isEmpty { out["cleared"] = cleared }
+        if let rest { out["rest"] = ["until": (rest.until.timeIntervalSince1970 * 1000).rounded(), "set": rest.set] as [String: Any] }
         do { try WCSession.default.updateApplicationContext(out) } catch { NSLog("[Umpire] not left for iPhone: %@", String(describing: error)) }
         guard inReach else { answer?(false); return }
         if let say { out["say"] = say }
@@ -423,10 +586,10 @@ extension Umpire: WCSessionDelegate {
 enum Sample {
     static func asked() -> String? {
         let words = UserDefaults.standard.string(forKey: "umpireShow") ?? ""
-        return ["start", "toss", "tossed", "players", "match", "fault", "second", "called", "advantage", "doubles", "tiebreak", "plain", "more", "over", "options", "faults"].contains(words) ? words : nil
+        return ["start", "toss", "tossed", "players", "format", "options", "faults", "match", "called", "fault", "let", "second", "double", "advantage", "sudden", "rest", "time", "tiebreak", "serves", "doubles", "names", "plain", "more", "server", "over"].contains(words) ? words : nil
     }
 
-    /// A real match, played by itself on the simulator with the iPhone app beside it (-umpirePlay 0f011f0, f the net): each
+    /// A real match, played by itself on the simulator with the iPhone app beside it (-umpirePlay 0f011f0, f the button between them): each
     /// tap is done as a finger's is, so the score, the calls and the link with iPhone are the app's own.
     static func play(_ umpire: Umpire) {
         guard let won = UserDefaults.standard.string(forKey: "umpirePlay"), !won.isEmpty else { return }
@@ -437,32 +600,48 @@ enum Sample {
             umpire.change { $0.workout = workout }
             umpire.start()
             for (n, tap) in won.enumerated() {
-                DispatchQueue.main.asyncAfter(deadline: .now() + 3 * Double(n + 1)) { if tap == "f" { umpire.fault() } else { umpire.point(tap == "1" ? 1 : 0) } }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 3 * Double(n + 1)) { if tap == "f" { umpire.pressed() } else { umpire.point(tap == "1" ? 1 : 0) } }
             }
         }
     }
 
     static func set(_ what: String, _ umpire: Umpire) {
+        let four = ["serves", "doubles", "names", "tiebreak", "server", "rest"].contains(what)
         var setup = Setup()
-        setup.players = [["Morag", what == "doubles" ? "Ewan" : ""], [what == "doubles" ? "Priya" : "Sam", what == "doubles" ? "Callum" : ""]]
-        setup.doubles = what == "doubles"
+        setup.players = what == "names" ? [["Alexandra", "Christopher"], ["Maximiliano", "Bo"]] : four ? [["Morag", "Ewan"], ["Priya", "Callum"]] : [["Morag", ""], ["Sam", ""]]
+        setup.doubles = four
+        setup.format.timed = true
+        setup.format.deciding = what == "sudden" || what == "format"
         var m = Match(setup)
-        // games to love, then the points of the game in play
-        func games(_ who: String) { for g in who { for _ in 0..<4 { _ = m.give(g == "1" ? 1 : 0, [true, true]) } } }
-        func points(_ who: String) { for p in who { _ = m.give(p == "1" ? 1 : 0, [true, true]) } }
-        var caption: String? = nil
+        let all = [Bool](repeating: true, count: 6)
+        // games to love, then the points of the game in play; in doubles Morag and Priya serve first
+        func answer() { if let side = m.asks { m.serves(side, 0) } }
+        func points(_ who: String) { for p in who { answer(); _ = m.give(p == "1" ? 1 : 0, all) } }
+        func games(_ who: String) { for g in who { points(String(repeating: String(g), count: 4)) } }
+        let first = "0101010100"
+        var caption: String? = nil, lit: Int? = nil, hold: Hold? = nil, rest: Rest? = nil
+        // a fault just tapped, with most of its four seconds to go; a rest with this much of it left
+        func held(_ double: Bool) { hold = Hold(from: Date().addingTimeInterval(-1), until: Date().addingTimeInterval(600), double: double, before: m.score, call: []) }
+        func resting(_ left: TimeInterval) { rest = Rest(from: Date().addingTimeInterval(left - 90), until: Date().addingTimeInterval(left), set: false) }
         switch what {
-        case "match", "more", "plain": games("0101010100" + "010"); points("001")
-        case "fault", "second": games("0101010100" + "010"); points("001"); _ = m.fault([true, true])
-        case "called": games("0101010100" + "010"); points("0011"); caption = "Thirty–all"
-        case "advantage": games("0101010100" + "010"); points("0001110"); caption = "Advantage Morag"
-        case "doubles": games("0101"); points("0")
-        case "tiebreak": games("0101010100" + "010101010101"); points("0010101")
-        case "over": games("0101010100" + "0101010100")
+        case "match", "more", "plain": games(first + "010"); points("001")
+        case "server", "doubles": games(first + "010"); points("001")
+        case "names": games(first + "010"); points("001")
+        case "called": games(first + "010"); points("0011"); caption = "Thirty–all"
+        case "fault": games(first + "010"); points("001"); _ = m.fault(all); held(false); lit = Umpire.middle
+        case "let": games(first + "010"); points("001"); _ = m.fault(all); held(false)
+        case "second": games(first + "010"); points("001"); _ = m.fault(all)
+        case "double": games(first + "010"); points("001"); _ = m.fault(all); _ = m.fault(all); held(true)
+        case "advantage": games(first + "010"); points("0001110")
+        case "sudden": games(first + "010"); points("000111")
+        case "rest": games(first + "010"); resting(85)
+        case "time": games(first + "010"); resting(28)
+        case "tiebreak": games(first + "010101010101"); points("0010101")
+        case "over": games(first + "0101010100")
         default: break
         }
-        let none = ["start", "players", "options", "faults", "toss", "tossed"].contains(what)
+        let none = ["start", "players", "format", "options", "faults", "toss", "tossed"].contains(what)
         if what == "over" { m.measured(Measured(kcal: 486, heart: 139, peak: 172, metres: 3420)) }
-        umpire.sample(none ? nil : m, setup: setup, toss: nil, people: ["Morag", "Sam", "Ewan", "Priya", "Callum"], caption: caption, lit: what == "fault" ? Umpire.net : nil, net: what != "plain")
+        umpire.sample(none ? nil : m, setup: setup, toss: nil, people: ["Morag", "Sam", "Ewan", "Priya", "Callum"], caption: caption, lit: lit, faults: what != "plain", hold: hold, rest: rest)
     }
 }

@@ -13,8 +13,9 @@ export const MATCH_TIEBREAK_TO = 10;
 /* The format:
      sets      3 (best of three) or 1
      final     'set' (the final set is a set like the others) or 'tiebreak' (a match tie-break to ten in its place)
-     deciding  true: at deuce the next point wins the game */
-export const FORMAT = { sets: 3, final: 'set', deciding: false };
+     deciding  true: at deuce the next point wins the game (Sudden-Death Deuce)
+     timed     true: the change of ends is timed (restAfter), which changes nothing in the score */
+export const FORMAT = { sets: 3, final: 'set', deciding: false, timed: false };
 
 const other = (side) => 1 - side;
 
@@ -118,6 +119,29 @@ export function point(state, winner) {
   }
   return { state: s, events };
 }
+
+/* Whose turn it is to serve: the side, and how many games of this set it has served before this one (n), a tie-break's
+   turns counted on from them. In doubles a pair takes its games in turn, so n says which of the two it is (match.js). */
+export function turnNow(s) {
+  if (!s.tiebreak) return { side: s.server, n: Math.floor((s.games[0] + s.games[1]) / 2) };
+  const turns = Math.floor((s.points[0] + s.points[1] + 1) / 2);
+  return { side: serverNow(s), n: (s.tiebreak.match ? 0 : GAMES) + Math.floor(turns / 2) };
+}
+
+/* The rest a point is followed by, in seconds: 90 at a change of ends, two minutes between sets. None after a set's first
+   game or in a tie-break, where the players change ends and play on. The umpire says "Time" when TIME of it is left.
+   (Rules of Tennis 29; ITF Duties and Procedures: "Announce "Time" after sixty (60)/ninety (90) seconds".) */
+export const REST = { ends: 90, set: 120 };
+export const TIME = 30;
+export function restAfter(s, events) {
+  const has = (type) => events.some((e) => e.type === type);
+  if (s.over || !has('game')) return 0;
+  if (has('set')) return REST.set;
+  return has('ends') && s.games[0] + s.games[1] > 1 ? REST.ends : 0;
+}
+
+// Whether the point about to be played decides its game: deuce, where the next point wins it.
+export const isDecider = (s) => !s.over && !s.tiebreak && s.format.deciding && s.points[0] === 3 && s.points[1] === 3;
 
 const SHOWN = ['0', '15', '30', '40'];
 

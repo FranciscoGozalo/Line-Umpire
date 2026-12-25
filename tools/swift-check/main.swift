@@ -17,59 +17,93 @@ func shown(_ m: Match) -> String {
     let s = m.score
     return [s.shownPoints.joined(separator: "/"), s.shownGames.map { "\($0[0])-\($0[1])" } ?? "",
             s.sets.map { "\($0.shown[0])-\($0.shown[1])" }.joined(separator: " "), "\(s.serverNow)",
-            s.tiebreak == nil ? "" : s.tiebreak!.match ? "match" : "set", "\(s.winner ?? -1)"].joined(separator: "|")
+            s.tiebreak == nil ? "" : s.tiebreak!.match ? "match" : "set", "\(s.winner ?? -1)",
+            m.server.map { "\($0)" } ?? "-", m.asks.map { "\($0)" } ?? "-", "\(s.turnNow.n)", s.isDecider ? "decider" : "", "\(m.rest)"].joined(separator: "|")
 }
 
 var points = 0
 func check(_ what: String, _ got: [String], _ want: [String], _ at: String) {
     if got != want {
-        print("\(at): \(what)\n  iPhone  \(want)\n  Watch   \(got)")
+        // of a long list, the first that differs
+        let n = zip(got, want).enumerated().first { $0.element.0 != $0.element.1 }?.offset ?? min(got.count, want.count)
+        print("\(at): \(what)\n  iPhone  \(want.dropFirst(n).prefix(3))\n  Watch   \(got.dropFirst(n).prefix(3))")
         exit(1)
     }
 }
+func fail(_ words: String) -> Never { print(words); exit(1) }
 
 for (i, one) in list.enumerated() {
     let recorded = one["recorded"] as! [Bool]
-    let ends = one["ends"] as! Bool
-    var time = (one["at"] as! NSNumber).doubleValue
-    var m = Match(["id": one["id"]!, "won": "", "when": [Int](), "setup": one["setup"]!, "toss": one["toss"]!])!
+    let ends = one["ends"] as! Bool, loud = one["loud"] as! Bool, names = one["names"] as! Bool
+    var time = 0.0
+    var m = Match(["id": one["id"]!, "at": one["at"]!, "won": "", "when": [Int](), "setup": one["setup"]!, "toss": one["toss"]!])!
+    // the rest a point is followed by is the Watch's own, while it counts it: the same again once the match is asked who serves
+    func answer(_ asked: Any?, _ at: String) {
+        guard let asked = asked as? [String] else {
+            if m.asks != nil { fail("\(at): asks who serves, and iPhone doesn't") }
+            return
+        }
+        if m.asks.map({ "\($0)" }) != asked[0] { fail("\(at): asks \(String(describing: m.asks)) who serves, iPhone \(asked[0])") }
+        m.serves(Int(asked[0])!, Int(asked[1])!, at: m.at + 2000)
+        check("the answer", said(m.answered(recorded, server: names)), [asked[2], asked[3]], at)
+        check("who serves then", [shown(m)], [asked[4]], at)
+    }
     for (n, serve) in [true, false].enumerated() {
         check("the toss", said(Calls.tossed(i % 2, serve: serve, m.who(recorded), way: i)), (one["tossed"] as! [[String]])[n], "match \(i)")
     }
+    answer(one["first"], "match \(i)")
     check("the opening", said(m.opening(recorded)), one["start"] as! [String], "match \(i)")
-    let loud = one["loud"] as! Bool
-    for (n, raw) in (one["steps"] as! [[String]]).enumerated() {
+    for (n, step) in (one["steps"] as! [[String: Any]]).enumerated() {
         let at = "match \(i), point \(n + 1)"
-        time += 30000
-        // "f1": the net, then side 1; "ff1": the net twice, so the point is side 1's by itself
-        let missed = raw[0].filter { $0 == "f" }.count
-        for tap in 0..<min(missed, 1) {
-            check("a fault", said(m.fault(recorded, ends: ends, faults: loud, at: time)), loud ? ["Fault.", "fault"] : ["", ""], at)
-            if !m.second || !m.canTakeBack { print("\(at): no second serve after fault \(tap + 1)"); exit(1) }
-            var back = m
-            check("a fault taken back", said(back.takeBack(recorded)), ["", ""], at)
-            if back.second || back.won != m.won { print("\(at): a fault taken back leaves one"); exit(1) }
+        time = m.at + 30000
+        // "f1": Fault, then side 1; "ff": Fault twice, so the point is the other side's by itself; "l": a let, straight after one
+        let taps = Array(step["taps"] as! String), heard = step["heard"] as! [String]
+        var missed = 0
+        for (k, tap) in taps.enumerated() {
+            let call: [Line]
+            if tap == "f" {
+                missed += 1
+                call = m.fault(recorded, ends: ends, faults: loud, server: names, at: time)
+                if missed == 1 {
+                    if !m.second || !m.canTakeBack { fail("\(at): no second serve after a fault") }
+                    var back = m
+                    check("a fault taken back", said(back.takeBack(recorded)), ["", ""], at)
+                    if back.second || back.won != m.won { fail("\(at): a fault taken back leaves one") }
+                }
+            } else if tap == "l" {
+                missed -= 1
+                call = m.letServe(faults: loud, at: time)
+                if m.second != (missed == 1) || m.faults.count != m.won.count { fail("\(at): a let is on the wrong serve") }
+            } else {
+                call = m.give(Int(String(tap))!, recorded, ends: ends, faults: loud, server: names, at: time)
+            }
+            check("tap \(k + 1), \(tap)", [said(call).joined(separator: " = ")], [heard[k]], at)
         }
-        let call = missed == 2 ? m.fault(recorded, ends: ends, faults: loud, at: time) : m.give(Int(String(raw[0].last!))!, recorded, ends: ends, faults: loud, at: time)
-        check("the score", [shown(m)], [raw[1]], at)
-        check("the call", said(call), [raw[2], raw[3]], at)
-        if raw.count > 4 {
+        check("the score", [shown(m)], [step["shown"] as! String], at)
+        if let taken = step["back"] as? [String] {
             var back = m
-            check("a point taken back", said(back.takeBack(recorded)), [raw[4], raw[5]], at)
-            if back.second != (missed > 0) || back.faults.count != back.won.count { print("\(at): a point taken back is on the wrong serve"); exit(1) }
-            check("said again", said(m.said(recorded)), [raw[6], raw[7]], at)
+            check("a point taken back", said(back.takeBack(recorded)), taken, at)
+            if back.second != (missed > 0) || back.faults.count != back.won.count { fail("\(at): a point taken back is on the wrong serve") }
+            check("said again", said(m.said(recorded)), step["again"] as! [String], at)
+            check("Time", said(m.time(recorded, server: names)), step["time"] as! [String], at)
+        }
+        answer(step["asked"], at)
+        if let put = step["put"] as? [Any] {
+            m.serves((put[0] as! NSNumber).intValue, (put[1] as! NSNumber).intValue, at: m.at + 2000)
+            check("the server put right", [shown(m)], [put[2] as! String], at)
         }
         points += 1
     }
     check("who won each point", [m.won], [one["won"] as! String], "match \(i)")
     check("the faults", [m.faults], [one["faults"] as! String], "match \(i)")
+    check("who serves first", [m.order], [one["order"] as! String], "match \(i)")
     check("when each was given", m.when.map { "\($0)" }, (one["when"] as! [NSNumber]).map { "\($0)" }, "match \(i)")
     check("the result", [m.result], [one["result"] as! String], "match \(i)")
     m.measured(Measured(kcal: 412, heart: 131, peak: 168, metres: 3140))
     // as it is kept and sent, and read back
     let kept = try! JSONSerialization.data(withJSONObject: m.plain)
     let back = Match(try! JSONSerialization.jsonObject(with: kept) as? [String: Any])
-    if back != m { print("match \(i): kept and read back, it is another match"); exit(1) }
+    if back != m { fail("match \(i): kept and read back, it is another match") }
 }
 
 // two workouts of one match are one: 300 kcal at 140 and 100 at 120 is 135, and a piece with no heart rate changes none

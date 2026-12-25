@@ -80,7 +80,7 @@ jobs:
             xcrun simctl boot "$SIM" || true
             xcrun simctl bootstatus "$SIM" -b
             xcrun simctl install "$SIM" build-watch/Release-watchsimulator/UmpireWatch.app
-            for PAGE in match fault second called advantage doubles tiebreak plain; do
+            for PAGE in match fault let second double called advantage sudden rest time tiebreak serves doubles names plain more server format faults; do
               xcrun simctl terminate "$SIM" "$W" 2>/dev/null || true
               xcrun simctl launch "$SIM" "$W" -umpireShow "$PAGE"
               sleep 4
@@ -188,7 +188,7 @@ jobs:
           W=com.franciscogozalo.lineumpire.watchkitapp
           WATCHAPP="$IPHONE_APP/Watch/UmpireWatch.app"
           pages() {
-            for PAGE in start toss tossed players options faults match fault second called advantage doubles tiebreak plain more over; do
+            for PAGE in start toss tossed players format options faults match fault let second double called advantage sudden rest time tiebreak serves doubles names plain more server over; do
               xcrun simctl terminate "$1" "$W" 2>/dev/null || true
               xcrun simctl launch "$1" "$W" -umpireShow "$PAGE"
               sleep 4

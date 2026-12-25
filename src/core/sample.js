@@ -8,7 +8,7 @@ function played(kind) {
   const doubles = kind === 'doubles' || kind === 'long';
   const players = kind === 'long' ? [['Alexandrina', 'Bartholomew'], ['Maximiliana', 'Christopher']]
     : kind === 'unnamed' ? [['', ''], ['', '']] : doubles ? [['Morag', 'Ewan'], ['Priya', 'Callum']] : [['Morag', ''], ['Sam', '']];
-  let m = startMatch(setupOf({ kind: doubles ? 'doubles' : 'singles', players, server: 0, format: { sets: 3, final: 'tiebreak' } }), AT);
+  let m = { ...startMatch(setupOf({ kind: doubles ? 'doubles' : 'singles', players, server: 0, format: { sets: 3, final: 'tiebreak' } }), AT), order: doubles ? '00' : '' };
   const points = (who) => { for (const p of who) m = give(m, Number(p), [true, true], {}, m.at + 28000).match; };
   const games = (who) => { for (const g of who) points(g.repeat(4)); };
   games('0101010100');
@@ -21,14 +21,15 @@ function played(kind) {
 
 /* A match over, as the Watch would have kept it, played out from a seed: whoever serves wins about three points in five,
    side 0 a little more often (edge), a point every half minute or so and longer at the change of ends. faults: whether
-   the net was tapped for the serves that missed. */
-export function playedOut({ at, players, seed, edge = 0, final = 'set', body = null, faults = true }) {
+   Fault was tapped for the serves that missed. order: who of each pair served first, once it had been asked. */
+export function playedOut({ at, players, seed, edge = 0, final = 'set', body = null, faults = true, order = '' }) {
   let r = seed;
   const chance = () => { r = (Math.imul(r, 1103515245) + 12345) >>> 0; return ((r >>> 8) % 100000) / 100000; };
   // the serves have a chance of their own, so a match is the same with them as without
   let n = seed * 7 + 1;
   const net = () => { n = (Math.imul(n, 1103515245) + 12345) >>> 0; return ((n >>> 8) % 100000) / 100000; };
   let m = startMatch(setupOf({ kind: players[0][1] ? 'doubles' : 'singles', players, server: 0, format: { sets: 3, final } }), Date.parse(at));
+  m.order = order;
   while (!isOver(m)) {
     const server = boardOf(m).server;
     const hold = 0.6 + (server ? -edge : edge);
@@ -43,7 +44,7 @@ export function playedOut({ at, players, seed, edge = 0, final = 'set', body = n
 }
 const PAST = [
   { at: '2026-12-20T10:32:00.000Z', players: [['Morag', ''], ['Sam', '']], seed: 43, edge: 0.02, final: 'tiebreak', body: { kcal: 486, heart: 139, peak: 172, metres: 3420 } },
-  { at: '2026-12-16T18:05:00.000Z', players: [['Morag', 'Ewan'], ['Priya', 'Callum']], seed: 6, edge: 0.02 },
+  { at: '2026-12-16T18:05:00.000Z', players: [['Morag', 'Ewan'], ['Priya', 'Callum']], seed: 6, edge: 0.02, order: '00' },
   { at: '2026-12-13T11:10:00.000Z', players: [['Morag', ''], ['Fiona', '']], seed: 40, edge: 0.02 },
   { at: '2026-12-09T18:00:00.000Z', players: [['', ''], ['', '']], seed: 9, edge: 0.02, faults: false },
 ];

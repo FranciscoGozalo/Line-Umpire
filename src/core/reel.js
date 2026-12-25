@@ -2,7 +2,7 @@
    only, as it is handed to the page that draws. */
 import { announce, whoFor } from './calls.js';
 import { boardOf, isOver, sideLabels, sideNames, stateOf, wayOf } from './match.js';
-import { long, momentsOf, rowsOf, serveRows, statsOf, storyOf } from './stats.js';
+import { long, momentsOf, percent, rowsOf, serveRows, statsOf, storyOf } from './stats.js';
 
 // The music there is, in seconds: a reel is exactly one of these long, so that it ends on the music's last chord.
 export const MUSIC = [25, 30, 40];
@@ -17,6 +17,13 @@ export function bodyRows(body) {
     body.heart ? { value: String(body.heart), unit: 'bpm', line: body.peak ? `Average heart rate, ${body.peak} at its highest` : 'Average heart rate' } : null,
     body.metres >= 100 ? { value: (body.metres / 1000).toFixed(1), unit: 'km', line: 'On the move' } : null,
   ].filter(Boolean);
+}
+
+/* In doubles, the four and the points each won on serve, the best first: [{ name, percent }], or [] where it isn't known
+   who served, or one of them never did. */
+export function serversOf(stats) {
+  const all = stats.players.map((p) => ({ name: p.name, percent: percent(p.serve.won, p.serve.of) }));
+  return all.length === 4 && all.every((p) => p.percent != null) ? all.sort((a, b) => b.percent - a.percent) : [];
 }
 
 /* day: the match's day as this iPhone writes it. effort: whether what the Watch measured is in it. */
@@ -36,9 +43,11 @@ export function reelOf(match, { day = '', effort = false } = {}) {
   const moments = momentsOf(match, stats);
   const body = effort ? bodyRows(stats.body) : [];
   const ordered = (rows) => rows.map((r) => ({ title: r.title, values: order(r.values), share: order(r.share) }));
-  const serve = ordered(serveRows(stats));
+  // in doubles each of the four, not the pairs again
+  const servers = serversOf(stats);
+  const serve = servers.length ? [] : ordered(serveRows(stats));
   const scenes = [{ id: 'result', ms: 4600 }, { id: 'flow', ms: 6000 }, { id: 'numbers', ms: 5400 }];
-  if (serve.length) scenes.push({ id: 'serve', ms: 5600 });
+  if (servers.length || serve.length) scenes.push({ id: 'serve', ms: 5600 });
   if (moments.length) scenes.push({ id: 'moments', ms: moments.length > 1 ? 5400 : 4200 });
   if (body.length) scenes.push({ id: 'body', ms: 4800 });
   // the shortest music that leaves each scene time to be read; what is over, or short, is shared out between them
@@ -54,7 +63,7 @@ export function reelOf(match, { day = '', effort = false } = {}) {
     story: storyOf(match, stats),
     flow: { line, zero: hi / (hi - lo), step: 1 / (hi - lo), marks: stats.marks.map((m) => ({ at: m.at, words: order(m.games).join('–') })) },
     rows: ordered(rowsOf(stats)),
-    serve, moments, body, scenes,
+    servers, serve, moments, body, scenes,
   };
 }
 

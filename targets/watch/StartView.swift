@@ -52,7 +52,7 @@ struct StartView: View {
                 }
             }
         }
-        .onAppear { if let shown = umpire.shown, ["players", "options", "faults", "toss", "tossed"].contains(shown) { path = [shown == "tossed" ? "toss" : shown == "faults" ? "options" : shown] } }
+        .onAppear { if let shown = umpire.shown, ["players", "format", "options", "faults", "toss", "tossed"].contains(shown) { path = [shown == "tossed" ? "toss" : shown == "faults" ? "options" : shown] } }
     }
 
     private func row(_ title: String, _ symbol: String, _ page: String) -> some View {
@@ -129,7 +129,10 @@ struct FormatView: View {
             if umpire.setup.format.sets == 3 {
                 Toggle(isOn: $umpire.setup.format.finalTiebreak) { words("Match Tie-Break", "First to ten, in place of a final set.") }
             }
-            Toggle(isOn: $umpire.setup.format.deciding) { words("Deciding Point", "At deuce, the next point wins the game.") }
+            Toggle(isOn: $umpire.setup.format.deciding) { words("Sudden-Death Deuce", "At deuce, the next point wins the game.") }
+            Toggle(isOn: $umpire.setup.format.timed) {
+                words("Timed Change of Ends", "90 seconds, two minutes between sets. The umpire says “Time” with 30 seconds to go.")
+            }
         }
         .navigationTitle("Format")
     }
@@ -150,14 +153,22 @@ struct OptionsView: View {
             Toggle(isOn: Binding(get: { umpire.settings.calls }, set: { on in umpire.change { $0.calls = on } })) {
                 words("Call the Score", "From iPhone while its scoreboard is on, otherwise from Apple Watch.")
             }
+            Toggle(isOn: Binding(get: { umpire.settings.server }, set: { on in umpire.change { $0.server = on } })) {
+                words("Say Who Serves", "As each game begins, for names recorded on iPhone.")
+            }
             Toggle("Call Change of Ends", isOn: Binding(get: { umpire.settings.ends }, set: { on in umpire.change { $0.ends = on } }))
             Toggle(isOn: Binding(get: { umpire.settings.faults }, set: { on in umpire.change { $0.faults = on } })) {
-                words("Record Faults", "The net becomes a button. Tap it when a serve misses.")
+                words("Record Faults", "Tap Fault when a serve misses, and again within four seconds for a let.")
             }
             .id("faults")
             if umpire.settings.faults {
+                if #available(watchOS 11.0, *) {
+                    Toggle(isOn: Binding(get: { umpire.settings.pinch }, set: { on in umpire.change { $0.pinch = on } })) {
+                        words("Double Pinch", "Pinch finger and thumb together twice in place of tapping Fault. Series 9, SE 3, Ultra 2 or later.")
+                    }
+                }
                 Toggle(isOn: Binding(get: { umpire.settings.callFaults }, set: { on in umpire.change { $0.callFaults = on } })) {
-                    words("Call Faults", "Says “Fault” out loud.")
+                    words("Call Faults", "Says “Fault” and “Let” out loud.")
                 }
             }
             Toggle(isOn: Binding(get: { umpire.settings.workout }, set: { on in umpire.change { $0.workout = on } })) {
