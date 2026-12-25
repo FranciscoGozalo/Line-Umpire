@@ -153,7 +153,7 @@ test('a match is kept as who won each point, and read back whole', () => {
   assert.equal(readMatch(null), null);
 });
 
-test('a serve that misses: the net once is a second serve, twice gives the point away', () => {
+test('a serve that misses: Fault once is a second serve, twice gives the point away', () => {
   const yes = [true, true];
   let m = startMatch(setup, 1000);
   let r = fault(m, yes);

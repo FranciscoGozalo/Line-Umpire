@@ -55,10 +55,10 @@ test('the story is about both who played, and speaks of a side with no name as i
   assert.equal(storyOf(stopped, statsOf(stopped)), 'As it stood.');
 });
 
-// taps as they are made: 0 and 1 a side, f the net
+// taps as they are made: 0 and 1 a side, f a fault
 const tapped = (taps, s = setup) => { let m = startMatch(s, 0); for (const t of taps) m = (t === 'f' ? fault(m, [true, true], {}, m.at + 9000) : give(m, Number(t), [true, true], {}, m.at + 9000)).match; return m; };
 
-test('how each side served, from the net', () => {
+test('how each side served, from the faults tapped', () => {
   // Ana: 0, second serve lost, double fault, 0, second serve won, 0 (Ana's game); Ben: 1, double fault, 1, 1, 1
   const s = statsOf(tapped('0' + 'f1' + 'ff' + '0' + 'f0' + '0' + '1' + 'ff' + '1' + '1' + '1'));
   assert.deepEqual(s.games, [1, 1]);
@@ -68,7 +68,7 @@ test('how each side served, from the net', () => {
   assert.deepEqual(serveRows(s).map((r) => [r.title, ...r.values]), [
     ['First Serves In', '50%', '80%'], ['Won on First Serve', '100%', '100%'], ['Won on Second Serve', '33%', '0%'], ['Double Faults', '1', '1'],
   ]);
-  // nobody tapped the net: nothing is said, rather than every first serve in
+  // nobody tapped Fault: nothing is said, rather than every first serve in
   assert.deepEqual(serveRows(statsOf(play(games('01')))), []);
   // only Ana's were tapped, so Ben's aren't known
   const one = serveRows(statsOf(tapped('0f00' + '0' + games('1'))));

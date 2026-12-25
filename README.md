@@ -18,17 +18,33 @@ is the same app (`com.franciscogozalo.lineumpire`).
   (SwiftUI) has the toss, the match, the calls and the recordings, with no iPhone needed. A match can run as a tennis
   workout, which keeps the app on the screen and lets it speak with the wrist down.
 - **iPhone** (`src`, Expo and React Native) shows the match as a scoreboard to read from the court, with nothing on it that
-  changes the score; keeps the finished matches with their numbers (`src/core/stats.js`); makes their reels; and records
-  names. `modules/umpire` is its native side: the voice, and the link with the Watch.
+  changes the score; keeps the finished matches, 300 of them, with their numbers (`src/core/stats.js`), in doubles player by
+  player; has a page for each player over all of theirs (`src/core/players.js`); makes the reels; and records names. `modules/umpire` is its native side: the voice, and the link with the Watch.
 - **A match goes one way**, from the Watch to iPhone (`src/core/state.js`): as it stands now, of which only the latest
   matters, and once it is over by itself, queued by watchOS until iPhone has it, so a match played with iPhone at home is
   there afterwards. iPhone sends the names it knows, their recordings, and whether its scoreboard is on.
-- **The net is a button, for a serve that misses** (Francisco, 24 December 2026: faults recorded with "little to no
-  intrusive… an additional tap before the point moves", "just record the data", the umpire's "Fault" optional). One tap on
-  the net before the point makes it a second serve, with nothing said and the ball turned to "2nd"; two are a double
-  fault, which gives the point away by itself. Tap only when a serve misses: forgotten, the score is right all the same.
-  A match keeps how many missed before each point (`faults`, beside `won`), and Undo takes back one tap at a time.
-  Options › Record Faults takes the button away; Call Faults, off to begin with, has the umpire say "Fault."
+- **The match on the Watch is a scoreboard** (Francisco, 25 December 2026: "pragmatic one; it's for a sport so needs to be
+  easy to read and use on the watch"; `targets/watch/CourtView.swift`): two rows, theirs on top and yours below, each a
+  button for the point, with the points as large as they go. The picture of a court it had before is gone.
+- **Fault is the button between the rows**, for a serve that misses (24 December: faults recorded with "little to no
+  intrusive… an additional tap before the point moves", "just record the data", the umpire's "Fault" optional). One tap
+  before the point makes it a second serve; two are a double fault, which gives the point away by itself. For four seconds
+  after either the button says Let, which takes that serve back. Forgotten, the score is right all the same. A match keeps
+  how many missed before each point (`faults`, beside `won`), and Undo takes back one tap at a time. Options › Record Faults
+  takes the button away; Call Faults, off to begin with, has the umpire say "Fault." and "Let, first service."
+- **A double pinch presses that button** with no hand on the screen (Francisco: "use any of the watch motions available
+  then; like the finger pinch and double pinch one for fault 2 for Let", in place of a raised arm, "which can false
+  trigger"). It is Apple's own Double Tap, the one gesture of the kind an app may have, and one button to a screen: so one
+  double pinch is a fault and another within four seconds a let. watchOS 11, on Series 9, SE 3, Ultra 2 and later;
+  Options › Double Pinch.
+- **Who serves, by name.** In doubles each pair is asked once, as its first game begins, which of the two serves; they
+  serve in turn after that (`order` in a match), and Change Server puts it right at any time without touching the points.
+  The server's name is lime on the Watch and bright on the scoreboard, and the umpire says "Priya to serve." as each game
+  begins (Options › Say Who Serves). It is what gives each player serving numbers of their own.
+- **A timed change of ends** (Francisco: "the timing for changes add as an option at match setup"; Format › Timed Change of
+  Ends, off to begin with): 90 seconds, two minutes after a set, and "Time." with 30 to go, as officials time them (ITF
+  Duties and Procedures for Officials); none after a set's first game or in a tie-break. The middle button counts it down,
+  and a tap plays on. A deciding point is called Sudden-Death Deuce throughout, his words for it.
 - **Who speaks.** iPhone while its scoreboard is on, being louder and nearer a Bluetooth speaker; else the Watch. If iPhone
   hasn't answered in 0.9 seconds the Watch makes the call, and goes on making them until the scoreboard says it is back.
 - **A match as a workout** (`targets/watch/Workout.swift`): a tennis workout in Fitness, with the heart rate, calories
@@ -44,7 +60,8 @@ is the same app (`com.franciscogozalo.lineumpire`).
 
 Made on iPhone from a finished match (`src/core/reel.js` says what it says, `studio/` draws and films it in a web view:
 `npm run studio` after a change there): the result, how the match went point by point, the numbers, how each side served
-(where faults were tapped; a side with none tapped has a dash, never every first serve in), what stood out, and, only when
+(where faults were tapped; a side with none tapped has a dash, never every first serve in) or, in doubles, the points each
+of the four won on serve, what stood out, and, only when
 asked for, what the Watch measured of whoever wore it. It is about the match and both who played it. It moves as The Tennis
 Broker's reels do: one page, its scoreboard on screen throughout, nothing that cuts or bounces. It lasts 25, 30 or 40
 seconds, the shortest that gives each page time to be read, as long as its music, which is The Tennis Broker's own and is
@@ -69,12 +86,18 @@ real umpire would"), as real umpires do it: the score itself is only ever worded
 
 - **Nothing is ever said in another voice.** A sentence without all its recordings is left unsaid; a side whose name
   isn't recorded is called without it ("Advantage, server.").
-- **Every one is recorded:** 420 recordings of 227 lines, on 24 December 2026 (Francisco's yes that day), in The Tennis
-  Broker's male voice alone; "Fault." is five of Line Umpire's own, in the same voice, levelled as the rest are. `node tools/voice-files.mjs --missing` lists any that a change of words leaves to record. Two
-  things learnt making them: asked for the same way, takes come out alike, so each has a delivery of its own (calm, firm,
-  measured, brisk…); and a dash between rising numbers is read as a range ("fifteen to forty"), so those were asked for
-  with a comma. Each was listened back to by a speech recogniser before it was kept.
-- **Names** are recorded from iPhone with an ElevenLabs key of one's own (Names, kept in the Keychain). For the
+- **Every one is recorded, and every one with a delivery:** 433 recordings of 230 lines, in The Tennis Broker's male voice
+  alone. What is asked of ElevenLabs (Eleven v4) always starts with one, as The Tennis Broker's own calls do: `[firm]
+  Fifteen–love.`, `[calm] [unhurried] Change ends, please.` (Francisco, 25 December 2026: "Ensure all recordings use
+  "emotion" tags like the tennis broker text does"; the 230 made without one the day before were made again). A tag is
+  heard, never said. `node tools/voice-files.mjs --missing` lists any that a change of words leaves to record. Learnt
+  making them: asked for the same way, takes come out alike, so each take of a line has a delivery of its own; a dash
+  between rising numbers is read as a range ("fifteen to forty"), so those were asked for with a comma; `[measured]` can
+  break a short score in two ("Six. Love."), where `[firm]` or `[clearly]` keeps it whole. Each was listened back to by a
+  speech recogniser, and its pitch, pauses and length measured, before it was kept.
+- **Names** are recorded from iPhone with an ElevenLabs key of one's own (Names, kept in the Keychain), each take with its
+  delivery too (`src/core/names.js`). In doubles that is each player's own name, for who serves, and the pair's together
+  ("Ana and Ben"), for the score. A name recorded by 1.0.0 (4), before the deliveries, is to be recorded again. For the
   App Store that has to become a service of ours, with its line in the Privacy Policy.
 
 ## Trying it
@@ -99,5 +122,5 @@ real umpire would"), as real umpires do it: the score itself is only ever worded
 - What only a real iPhone and Apple Watch can show: that the score on the Watch appears on the scoreboard, and a finished
   match among iPhone's; how loud the Watch is on a court; that it speaks with the wrist down; how soon after the tap a
   call starts from iPhone, and through a Bluetooth speaker; that a reel is filmed with its sound; Health's question at the
-  first match, the workout in Fitness and what the Watch measured on the match's page; and whether the net is easy to hit
-  between points.
+  first match, the workout in Fitness and what the Watch measured on the match's page; whether a
+  row and Fault are easy to hit between points; and the double pinch, which no simulator can make.
