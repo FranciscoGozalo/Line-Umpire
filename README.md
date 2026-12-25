@@ -189,8 +189,15 @@ real umpire would"), as real umpires do it: the score itself is only ever worded
 - 1.0.0 (4) and (5) take updates made from 5051b6e and before. After it the version is 1.1.0, as the iPhone's native side and
   the Watch changed, so no update made since reaches them. HealthKit is on for the iPhone app's own App ID too since that
   evening (`com.franciscogozalo.lineumpire`), and its profile made again, as the Watch's was.
+- **1.1.0 (7)**, made from 6ccdd14 and in TestFlight on 25 December 2026 (Francisco: "New UI/UX across everything. Build and
+  deploy", then "Send to testflight, for live proofing"): the new design on iPhone, iPhone Duo and Apple Watch, and Who's
+  Playing? with its list of players. There is no 6: its number was taken by a start that stopped before a build was made,
+  as the App Store Connect key in the environment (`EXPO_ASC_KEY_P8`) has no BEGIN and END lines, which the file
+  `EXPO_ASC_API_KEY_PATH` names has to have. Updates for it are made from here on, while the native side stays the same.
 - What only a real iPhone and Apple Watch can show: that the score on the Watch appears on the scoreboard, and a finished
-  match among iPhone's; that Start on iPhone opens Umpire on the Watch and begins the match there, with the Watch asleep, open, and out of reach; that Health's question is asked once, on iPhone, for both; that the score goes on with the wrist down; how soon after the tap a
+  match among iPhone's; that Start on iPhone opens Umpire on the Watch and begins the match there, with the Watch asleep, open,
+  and out of reach; that a player added on either is on both; that Health's question is asked once, on iPhone, for both; that
+  the score goes on with the wrist down; how soon after the tap a
   call starts from iPhone, and through a Bluetooth speaker; that a reel is filmed with its sound, its narrator recorded with a real key; Health's question at the
   first match, the workout in Fitness and what the Watch measured on the match's page; whether a
   row and Fault are easy to hit between points; and the double pinch, which no simulator can make.
