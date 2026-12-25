@@ -1,16 +1,47 @@
 /* Filming a reel on iPhone: the canvas is drawn as it plays and WebKit's own recorder films it, in the time the reel
-   takes, with its sound mixed in: the music, lowered while the umpire speaks, and the umpire. */
+   takes, with its sound mixed in: the music, the umpire's calls and the narrator, each at its own moment. */
 import { secondsIn } from './length.js';
 
 const TYPES = ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4;codecs=avc1,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm'];
 const MUSIC = 0.63;
-const UNDER = 0.22; // the music while the umpire speaks
-const HUSH = 0.03; // and in a trailer's silence
-const CALL_AT = 0.45; // seconds in, as the names arrive
-const PAUSE = 0.28; // between two sentences
+const UNDER = 0.22; // the music while someone speaks
+const HUSH = 0.03; // and in a silence
+const DOWN = 0.3; // seconds it takes to give way, and to come back
+const BACK = 0.5;
+const BETWEEN = 1.1; // it comes up again between two voices only where there is this long to hear it
+const JOIN = 0.8; // from one playing of a track to the next, in a reel longer than it
+const VOICE = 0.166; // how loud a voice is: the umpire's recordings are all about this
 const SHORT = 1; // a film this many seconds shorter than it should be was cut off
 
 export const canFilm = () => typeof window.MediaRecorder !== 'undefined' && !!HTMLCanvasElement.prototype.captureStream;
+
+/* How loud the music is all through: [[seconds, gain], …], straight from each to the next. spans: when it gives way, in
+   order, [from, to, how far it goes down]. length: the reel's; long: the track's, when it is to be let down at the end. */
+export function levels(spans, length, long = 0) {
+  const points = [[0, MUSIC]];
+  const put = (t, v) => points.push([Math.max(points[points.length - 1][0], t), v]);
+  let now = MUSIC;
+  spans.forEach(([from, to, low], i) => {
+    const next = spans[i + 1];
+    put(from - DOWN, now);
+    put(from, low);
+    put(to, low);
+    now = low;
+    if (!next || next[0] - to > BETWEEN) { put(to + (low === HUSH ? 0.12 : BACK), MUSIC); now = MUSIC; }
+  });
+  if (long > length + 0.3) { put(length - 1.2, now); put(length, 0); }
+  return points;
+}
+/* When a track is played, for a reel of this length: once, or where it is shorter than the reel twice over, so that its last chord
+   is still the reel's last. One gives way to the other in a silence, or else under a voice, where it isn't heard to.
+   [{ at (when it starts), from, to (when it is heard; null: from its start, to its end) }] */
+export function playings(length, long, spans = []) {
+  if (long >= length - 0.4) return [{ at: 0, from: null, to: null }];
+  const second = Math.max(0, length - long);
+  const there = spans.map(([a, b, low]) => ({ a: Math.max(a, second), b: Math.min(b, long), low })).filter((x) => x.b - x.a >= JOIN).sort((x, y) => x.low - y.low || y.b - y.a - (x.b - x.a))[0];
+  const join = there ? (there.a + there.b - JOIN) / 2 : (second + Math.min(long, length)) / 2 - JOIN / 2;
+  return [{ at: 0, from: null, to: join + JOIN }, { at: second, from: join, to: null }];
+}
 
 let context = null;
 // The page's sound, once it may play it: null when it may not, and the reel is then filmed without.
@@ -23,42 +54,46 @@ export async function sound() {
   }
   return context.state === 'running' ? context : null;
 }
-async function decoded(c, base64) {
-  if (!base64) return null;
+async function decoded(c, data) {
+  if (!data) return null;
   // a recording as the app sends it, or already as its bytes
-  const bytes = typeof base64 === 'string' ? Uint8Array.from(atob(base64), (ch) => ch.charCodeAt(0)).buffer : base64.slice(0);
+  const bytes = typeof data === 'string' ? Uint8Array.from(atob(data), (ch) => ch.charCodeAt(0)).buffer : data.slice(0);
   return new Promise((ok) => {
     const p = c.decodeAudioData(bytes, ok, () => ok(null));
     if (p && p.catch) p.catch(() => ok(null));
   });
 }
+// What brings a recording to the loudness of the rest: by its louder half, so that its pauses don't count.
+function toVoice(buffer) {
+  const s = buffer.getChannelData(0);
+  const n = Math.round(buffer.sampleRate * 0.05);
+  const all = [];
+  let peak = 0.001;
+  for (let k = 0; k + n <= s.length; k += n) {
+    let sum = 0;
+    for (let j = k; j < k + n; j++) { sum += s[j] * s[j]; peak = Math.max(peak, Math.abs(s[j])); }
+    all.push(sum / n);
+  }
+  const loud = all.sort((a, b) => b - a).slice(0, Math.ceil(all.length / 2));
+  const level = Math.sqrt(loud.reduce((a, b) => a + b, 0) / Math.max(1, loud.length));
+  return level > 0.001 ? Math.max(0.5, Math.min(2.5, VOICE / level, 0.95 / peak)) : 1;
+}
 
-/* music: a track in base64, or null. call: sentences, each a list of recordings in base64 with whether the sentence
-   goes on straight after ({ data, on }). cues: a trailer's, each at its own moment: { at (seconds), ms, data: its
-   recordings, one after another ([] for a line nobody has recorded), hush: true for its silence }. aloud: played as it is
-   rather than kept for a film. */
-export async function mix(length, music, call, cues = [], aloud = false) {
+/* music: a track in base64, or null. cues: what is heard (src/core/reel.js cuesOf), each at its own moment: { at (seconds),
+   ms, data: its recordings, one after another ([] for a line nobody has recorded), hush: true for a silence }. aloud: played as it
+   is rather than kept for a film. */
+export async function mix(length, music, cues = [], aloud = false) {
   const c = await sound();
-  if (!c || (!music && !call.length && !cues.length)) return null;
+  if (!c || (!music && !cues.some((x) => (x.data || []).length))) return null;
   const track = await decoded(c, music);
   const parts = [];
-  let at = CALL_AT;
-  for (const [n, sentence] of call.entries()) {
-    if (n) at += PAUSE;
-    for (const { data } of sentence) {
-      const buffer = await decoded(c, data);
-      if (!buffer) continue;
-      parts.push({ buffer, at });
-      at += buffer.duration;
-    }
-  }
   const spans = []; // when the music gives way, to what, in order
   for (const cue of cues) {
     let end = cue.at;
     for (const data of cue.data || []) {
       const buffer = await decoded(c, data);
       if (!buffer) continue;
-      parts.push({ buffer, at: end });
+      parts.push({ buffer, at: end, gain: toVoice(buffer) });
       end += buffer.duration;
     }
     if (cue.hush) spans.push([cue.at, cue.at + cue.ms / 1000, HUSH]);
@@ -72,47 +107,36 @@ export async function mix(length, music, call, cues = [], aloud = false) {
     const put = (buffer, when, gain) => {
       const src = c.createBufferSource();
       src.buffer = buffer;
-      src.connect(gain).connect(to);
+      src.connect(gain);
       src.start(when);
       playing.push(src);
     };
     if (track) {
       const g = c.createGain();
-      g.gain.setValueAtTime(MUSIC, now);
-      let level = MUSIC;
-      spans.forEach(([from, to, low], i) => {
-        const next = spans[i + 1];
-        g.gain.setValueAtTime(level, now + Math.max(0, from - 0.3));
-        g.gain.linearRampToValueAtTime(low, now + Math.max(0.01, from));
-        g.gain.setValueAtTime(low, now + to);
-        level = low;
-        // up again between two, where there is the time to be heard
-        if (!next || next[0] - to > 1.1) { g.gain.linearRampToValueAtTime(MUSIC, now + to + (low === HUSH ? 0.12 : 0.45)); level = MUSIC; }
-      });
-      if (parts.length && !cues.length) {
-        g.gain.setValueAtTime(MUSIC, now + Math.max(0, CALL_AT - 0.3));
-        g.gain.linearRampToValueAtTime(UNDER, now + CALL_AT);
-        g.gain.setValueAtTime(UNDER, now + at);
-        g.gain.linearRampToValueAtTime(MUSIC, now + at + 0.6);
+      g.connect(to);
+      levels(spans, length, track.duration).forEach(([t, v], i) => (i ? g.gain.linearRampToValueAtTime(v, now + t) : g.gain.setValueAtTime(v, now + t)));
+      for (const p of playings(length, track.duration, spans)) {
+        const own = c.createGain();
+        own.connect(g);
+        if (p.from != null) { own.gain.setValueAtTime(0, now); own.gain.setValueAtTime(0, now + p.from); own.gain.linearRampToValueAtTime(1, now + p.from + JOIN); }
+        if (p.to != null) { own.gain.setValueAtTime(1, now + p.to - JOIN); own.gain.linearRampToValueAtTime(0, now + p.to); }
+        put(track, now + p.at, own);
       }
-      // a track longer than the reel is let down at its end
-      if (track.duration > length + 0.3) {
-        g.gain.setValueAtTime(MUSIC, now + length - 1.2);
-        g.gain.linearRampToValueAtTime(0, now + length);
-      }
-      put(track, now, g);
     }
-    const voice = c.createGain();
-    voice.gain.value = 1;
-    for (const p of parts) put(p.buffer, now + p.at, voice);
+    for (const p of parts) {
+      const voice = c.createGain();
+      voice.gain.value = p.gain;
+      voice.connect(to);
+      put(p.buffer, now + p.at, voice);
+    }
   };
   return { stream: to.stream, start, stop: () => playing.forEach((x) => { try { x.stop(); } catch (e) { /* over */ } }) };
 }
 
 /* Films draw(ms) from 0 to ms. Resolves to { blob, ext, silent }: silent when a sound was asked for and couldn't be
    played. cancelled(): asked at every frame. */
-export async function film({ canvas, ms, draw, music, call, cues, onProgress, cancelled }) {
-  const mixed = await mix(ms / 1000, music, call || [], cues || []);
+export async function film({ canvas, ms, draw, music, cues = [], onProgress, cancelled }) {
+  const mixed = await mix(ms / 1000, music, cues);
   const video = canvas.captureStream(30);
   const stream = mixed ? new MediaStream([...video.getVideoTracks(), ...mixed.stream.getAudioTracks()]) : video;
   const type = TYPES.find((t) => window.MediaRecorder.isTypeSupported && window.MediaRecorder.isTypeSupported(t)) || '';
@@ -152,5 +176,5 @@ export async function film({ canvas, ms, draw, music, call, cues, onProgress, ca
   // held up, iPhone can lose the end of a film and still call it done: that one is never handed over
   const seconds = secondsIn(await blob.arrayBuffer());
   if (seconds != null && seconds < ms / 1000 - SHORT) throw new Error('short');
-  return { blob, ext: mime.includes('mp4') ? 'mp4' : 'webm', silent: !mixed && !!(music || (call && call.length) || (cues && cues.length)) };
+  return { blob, ext: mime.includes('mp4') ? 'mp4' : 'webm', silent: !mixed && (!!music || cues.some((x) => (x.data || []).length)) };
 }

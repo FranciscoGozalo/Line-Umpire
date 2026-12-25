@@ -5,7 +5,8 @@ import { StyleSheet } from 'react-native';
 import { say } from '../../modules/umpire';
 import { cleanName, voices } from '../core/match';
 import { nameId } from '../core/names';
-import { checkKey, forgetKey, keepKey, keyNow, recordName } from '../names';
+import { checkKey, forgetKey, keepKey, keyNow } from '../elevenlabs';
+import { recordName } from '../names';
 import { pasted } from '../paste';
 import { previewScreen } from '../preview';
 import { addName, hasName, removeName, useUmpire } from '../umpire';
@@ -19,14 +20,17 @@ const WORDS = {
   none: 'Copy your key in ElevenLabs (Developers › API Keys), then tap Paste Key.',
   busy: 'Checking with ElevenLabs…',
   ready: 'The Tennis Broker voice is ready.',
-  unchecked: 'Kept. It’s checked with ElevenLabs when a name is recorded.',
+  unchecked: 'Kept. It’s checked with ElevenLabs when something is recorded.',
   novoice: 'The key works, but its account has no voice called The Tennis Broker.',
   refused: 'ElevenLabs didn’t accept this key. Copy it again and paste it.',
   offline: 'ElevenLabs couldn’t be reached. Try again in a moment.',
+  busy_there: 'ElevenLabs is busy. Try again in a moment.',
+  spent: 'This ElevenLabs account has no credits left.',
+  full: 'The recording couldn’t be saved. Free some space on this iPhone, then try again.',
   silent: 'That recording came back silent. Try again.',
   bad: 'What was copied isn’t a key. Copy the key itself, then tap Paste Key.',
 };
-const TONE = { ready: 'greenInk', novoice: 'warn', refused: 'dangerInk', bad: 'warn', offline: 'warn', silent: 'warn' };
+const TONE = { ready: 'greenInk', novoice: 'warn', refused: 'dangerInk', bad: 'warn', offline: 'warn', silent: 'warn', busy_there: 'warn', spent: 'warn', full: 'warn' };
 
 export default function Names({ back }) {
   const C = useColours();
@@ -87,7 +91,7 @@ export default function Names({ back }) {
         {list.length ? <Divider /> : null}
         {rows}
       </Group>
-      <Group title="ElevenLabs Key" footer="The key stays on this iPhone, and is only ever sent to ElevenLabs.">
+      <Group title="ElevenLabs Key" footer="The key records the names, and a reel’s narrator. It stays on this iPhone, and is only ever sent to ElevenLabs.">
         <Row title="Key" value={key.key || 'None'} label={key.key ? 'A key is kept' : 'No key yet'} />
         {key.key ? (
           <>

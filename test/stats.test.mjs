@@ -1,10 +1,9 @@
-/* What a match was made of, and what its reel says. */
+/* What a match was made of. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { boardOf, endMatch, fault, give, resultOf, startMatch, stateOf } from '../src/core/match.js';
-import { bodyRows, MUSIC, openingCall, reelOf } from '../src/core/reel.js';
 import { playedOut, sampleFor } from '../src/core/sample.js';
 import { playerOf, playersOf } from '../src/core/players.js';
 import { decidersRow, momentsOf, playersTable, rowsOf, serveRows, statsOf, storyOf } from '../src/core/stats.js';
@@ -77,45 +76,6 @@ test('how each side served, from the faults tapped', () => {
   for (const r of one) assert.deepEqual(r.share, [0.5, 0.5]);
 });
 
-test('every reel: whole seconds of music, both sides, and nothing about anyone’s body unless asked', () => {
-  let several = 0;
-  const seen = {};
-  for (let seed = 1; seed <= 300; seed++) {
-    const body = seed % 2 ? { kcal: 400, heart: 130, peak: 161, metres: 2900 } : null;
-    const faults = seed % 4 !== 3;
-    const m = playedOut({ ...two, seed, edge: (seed % 5) / 50, final: seed % 3 ? 'set' : 'tiebreak', body, faults });
-    const stats = statsOf(m);
-    const won = boardOf(m).winner;
-    for (const effort of [false, true]) {
-      const r = reelOf(m, { day: 'Sunday', effort });
-      const total = r.scenes.reduce((n, x) => n + x.ms, 0);
-      assert.ok(MUSIC.includes(total / 1000), `${seed}: ${total}`);
-      assert.ok(r.scenes.every((x) => x.ms >= (x.id === 'moments' ? 4000 : 3600)), `${seed}: ${JSON.stringify(r.scenes)}`);
-      seen[total / 1000] = (seen[total / 1000] || 0) + 1;
-      assert.equal(r.body.length > 0, effort && !!body);
-      assert.equal(JSON.stringify(r).includes('kcal'), effort && !!body);
-      assert.deepEqual([r.serve.length, r.scenes.some((x) => x.id === 'serve')], faults ? [4, true] : [0, false]);
-      assert.equal(r.names[0], won ? 'Ben' : 'Ana', 'the winner first');
-      const sets = r.sets.filter(([a, b]) => a > b).length;
-      assert.ok(sets > r.sets.length - sets);
-      assert.ok(r.flow.zero >= 0 && r.flow.zero <= 1);
-      for (const v of r.flow.line) assert.ok(r.flow.zero - v * r.flow.step >= -1e-9 && r.flow.zero - v * r.flow.step <= 1 + 1e-9);
-      for (const row of [...r.rows, ...r.serve]) assert.ok(Math.abs(row.share[0] + row.share[1] - 1) < 1e-9 && !row.values.some((v) => /NaN|null/.test(v)));
-      assert.ok(r.moments.length <= 2);
-      if (r.moments.length === 2) several++;
-    }
-    assert.equal(stats.points[0] + stats.points[1], m.won.length);
-    assert.equal(stats.serve.of[0] + stats.serve.of[1], m.won.length);
-    if (faults) assert.deepEqual([0, 1].map((x) => stats.first.of[x] + stats.second.of[x]), stats.serve.of);
-    assert.match(words(openingCall(m, [true, true])), /^Game, set( and|,) match, (Ana|Ben)\. /);
-  }
-  assert.ok(several > 50);
-  for (const seconds of MUSIC) assert.ok(seen[seconds] > 20, `reels of each length: ${JSON.stringify(seen)}`);
-  assert.equal(reelOf(play('0')), null, 'a match being played has none');
-  assert.equal(reelOf(endMatch(play(games('010') + '01')).match).title, 'As it stood');
-  assert.deepEqual(bodyRows({ kcal: 0, heart: 0, peak: 0, metres: 40 }), []);
-});
-
 const pairs = { at: '2026-12-16T18:05:00.000Z', players: [['Morag', 'Ewan'], ['Priya', 'Callum']] };
 
 test('in doubles each of the four has figures of their own, and they add up to the pair’s', () => {
@@ -135,13 +95,6 @@ test('in doubles each of the four has figures of their own, and they add up to t
     // the fewest double faults are the best
     const faults = t.rows[3]; const least = Math.min(...faults.values.map(Number));
     faults.best.forEach((b, i) => { if (b) assert.equal(Number(faults.values[i]), least); });
-    // the reel has the four in place of the pairs, the best first
-    const reel = reelOf(m);
-    assert.equal(reel.serve.length, 0);
-    assert.equal(reel.servers.length, 4);
-    reel.servers.forEach((x, i) => { if (i) assert.ok(x.percent <= reel.servers[i - 1].percent); });
-    assert.equal(reel.scenes.filter((x) => x.id === 'serve').length, 1);
-    assert.ok(MUSIC.includes(reel.scenes.reduce((n, x) => n + x.ms, 0) / 1000));
   }
   // nobody said who served: the pairs' figures, as before
   const unsaid = statsOf(playedOut({ ...pairs, seed: 6 }));

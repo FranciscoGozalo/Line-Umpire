@@ -1,212 +1,209 @@
-/* A match's reel: about 25 seconds, upright (1080 by 1920), about the match and both who played it. The scoreboard is on
-   screen throughout: it opens the reel large, as the umpire calls game, set and match, then travels up and stays while
-   what's under it changes: how the match went, its numbers, its best moments, and, only if asked for, what the Watch
-   measured. What is said comes from src/core/reel.js; here is only how it looks and moves. */
+/* A match's reel, drawn: upright (1080 by 1920), a page for each of its sections, about the match and both who played it.
+   What is said and when comes from src/core/reel.js; here is only how it looks and moves.
+
+   Every page is made the same way: its title, the narrator's line as its headline (a sentence at a time, as they are said),
+   its figures, and at the foot what the umpire calls. Who is playing is on screen throughout, large as the reel opens and
+   again at the result, small at the top between; each side has its own colour there and in every figure after. */
 import { C, H, INNER, PAD, W, bar, easeOut, fit, font, ground, lerp, lines, mark, prog, settle, sizeFor, travel } from './draw.js';
 
 const MOVE = 520; // a piece arriving
 const GOING = 230; // a piece leaving
-const APART = 45; // between one leaving and the next
+const APART = 40; // between one leaving and the next
+const SIDE = [C.lime, C.ink]; // the two sides
+const BAR = [C.lime, 'rgba(234,243,222,0.62)'];
 
-// The moment each scene starts, and the scene being drawn.
-export const lengthOf = (content) => content.scenes.reduce((n, s) => n + s.ms, 0);
-function sceneAt(content, ms) {
-  let at = ms;
+export const lengthOf = (reel) => reel.ms;
+function sceneAt(reel, ms) {
   let i = 0;
-  while (i < content.scenes.length - 1 && at >= content.scenes[i].ms) { at -= content.scenes[i].ms; i++; }
-  return { i, id: content.scenes[i].id, ms: content.scenes[i].ms, at };
+  while (i < reel.scenes.length - 1 && ms >= reel.scenes[i + 1].at) i++;
+  return reel.scenes[i];
 }
-// Shown still (Reduce Motion, and the preview's first picture): the opening once it has all arrived.
-export const stillMs = (content) => content.scenes[0].ms - 900;
+// Shown still (Reduce Motion, and the preview's first picture): a page once it has all arrived, the second where there is one.
+export const stillMs = (reel) => { const s = reel.scenes[reel.scenes.length > 2 ? 1 : 0]; return s.at + s.ms - 900; };
 
-/* ---------- the scoreboard ---------- */
+/* ---------- who is playing ---------- */
 
-// Large in the middle as the reel opens; small under the header while the rest goes by; large again to end on.
-const BIG = { y: 860, row: 190, name: 104, figure: 150, cell: 150 };
-const SMALL = { y: 286, row: 76, name: 46, figure: 54, cell: 66 };
+const TOP = { y: 290, row: 78, name: 46, figure: 54, cell: 66, dot: 9, in: 38 };
+const MEET = { y: 1010, row: 170, name: 104, figure: 104, cell: 0, dot: 15, in: 62 };
+const RESULT = { y: 760, row: 180, name: 84, figure: 150, cell: 150, dot: 13, in: 54 };
 
-function board(ctx, content, how, ms) {
+function board(ctx, reel, ms) {
+  const first = reel.scenes[0];
+  const last = reel.scenes[reel.scenes.length - 1];
+  const down = travel(prog(ms, last.at - 260, 1000));
+  const up = first.id === 'meet' ? travel(prog(ms, first.at + first.ms - 300, 1000)) : 1;
   const at = {};
-  for (const k of Object.keys(BIG)) at[k] = lerp(BIG[k], SMALL[k], how);
-  const n = content.sets.length;
-  const figures = n * at.cell;
-  const room = INNER - figures - 30;
-  content.names.forEach((name, row) => {
-    const won = row === 0 && content.won;
-    const p = settle(prog(ms, 260 + row * 130, 900));
+  for (const k of Object.keys(TOP)) at[k] = lerp(first === last ? RESULT[k] : lerp(MEET[k], TOP[k], up), RESULT[k], down);
+  // the sets, once their page has shown them; all of them at the result
+  const seen = reel.scenes.find((x) => x.id === 'sets');
+  const known = seen ? seen.data.rows.filter((r) => !r.open).map((r) => r.score) : [];
+  const all = last.data.sets;
+  const base = last.at + 260;
+  reel.names.forEach((name, row) => {
+    const start = 200 + row * 130;
+    const p = settle(prog(ms, start, 900));
     if (p <= 0) return;
     ctx.save();
-    ctx.globalAlpha *= easeOut(prog(ms, 260 + row * 130, MOVE));
-    ctx.translate(0, (1 - p) * 60);
+    ctx.globalAlpha *= easeOut(prog(ms, start, MOVE));
+    ctx.translate(0, (1 - p) * 50);
     const y = at.y + row * at.row;
-    // the name's size is worked out at its largest, so that it is the same name all the way up
-    const size = (sizeFor(ctx, name, INNER - n * BIG.cell - 30, BIG.name, 46) / BIG.name) * at.name;
-    font(ctx, Math.max(size, how > 0.5 ? 34 : 0), 700);
-    ctx.fillStyle = won || !content.won ? C.ink : C.soft;
-    ctx.fillText(fit(ctx, name, room), PAD, y);
+    const lost = down > 0 && reel.winner != null && reel.winner !== row ? easeOut(prog(ms, base + 300, 600)) : 0;
+    const wide = Math.max(down > 0 ? all.length * RESULT.cell * down : 0, up >= 1 && known.length ? known.length * TOP.cell * (1 - down) : 0);
+    const size = Math.max(30, at.name * Math.min(1, sizeFor(ctx, name, INNER - at.in - wide - 24, 104, 20, 700) / 104 * (104 / at.name)));
+    ctx.fillStyle = SIDE[row];
+    ctx.beginPath();
+    ctx.arc(PAD + at.dot, y - size * 0.34, at.dot, 0, Math.PI * 2);
+    ctx.fill();
+    font(ctx, size, 700);
+    ctx.fillStyle = C.ink;
+    ctx.save();
+    ctx.globalAlpha *= 1 - 0.34 * lost;
+    ctx.fillText(fit(ctx, name, INNER - at.in - wide + 2), PAD + at.in, y);
+    ctx.restore();
     ctx.textAlign = 'center';
-    content.sets.forEach((set, i) => {
-      const x = PAD + INNER - figures + at.cell * (i + 0.5) + at.cell * 0.14;
-      const q = settle(prog(ms, 620 + i * 160 + row * 60, 700));
+    const put = (set, i, n, cell, fig, o, rise = 0) => {
+      if (o <= 0) return;
       ctx.save();
-      ctx.globalAlpha *= easeOut(prog(ms, 620 + i * 160 + row * 60, 380));
-      const long = String(set[row]).length > 1;
-      font(ctx, at.figure * (long ? 0.78 : 1), 800);
-      ctx.fillStyle = set[row] > set[1 - row] ? C.lime : C.soft;
-      ctx.fillText(String(set[row]), x, y + (1 - q) * 40);
+      ctx.globalAlpha *= o;
+      font(ctx, fig * (Math.max(...set.map((v) => String(v).length)) > 1 ? 0.76 : 1), 800);
+      const ahead = set[row] > set[1 - row];
+      ctx.fillStyle = ahead ? SIDE[row] : C.soft;
+      ctx.fillText(String(set[row]), PAD + INNER - cell * (n - i - 0.5) + (down ? 6 : 0), y + (fig - size) * 0.3 + rise);
       ctx.restore();
-    });
+    };
+    if (down < 1) known.forEach((set, i) => put(set, i, known.length, TOP.cell, TOP.figure, easeOut(prog(ms, seen.at + seen.ms - 100 + i * 90, 420)) * (1 - prog(down, 0, 0.4))));
+    if (down > 0) all.forEach((set, i) => { const from = base + i * 190 + row * 60; put(set, i, all.length, RESULT.cell, RESULT.figure, easeOut(prog(ms, from, 380)), (1 - settle(prog(ms, from, 700))) * 40); });
     ctx.textAlign = 'left';
     ctx.restore();
   });
-  // the line between the two, as on a court's own board
-  ctx.save();
-  ctx.globalAlpha *= easeOut(prog(ms, 500, 700));
-  ctx.fillStyle = C.rule;
-  ctx.fillRect(PAD, at.y + at.row * 0.24 + lerp(8, 4, how), INNER * settle(prog(ms, 400, 1000)), 2);
-  ctx.restore();
+  const rule = easeOut(prog(ms, 420, 700)) * (first.id === 'meet' ? up : 1);
+  if (rule > 0) {
+    ctx.save();
+    ctx.globalAlpha *= rule;
+    ctx.fillStyle = C.rule;
+    ctx.fillRect(PAD, lerp(TOP.y + TOP.row + 42, RESULT.y + RESULT.row + 66, down), INNER, 2);
+    ctx.restore();
+  }
 }
 
-/* ---------- the scenes ---------- */
+/* ---------- the parts of a page ---------- */
 
-// Each draws with piece(start, out, draw): something that comes at `start` (ms into the scene), rising into place, and
-// goes in its turn as the scene makes way (out 0 first, from the foot up).
-const SCENES = {
-  result: {
-    out: 2,
-    draw(ctx, k) {
-      k.piece(180, 0, () => eyebrow(ctx, k.content.title, 620));
-      k.piece(1500, 1, () => {
-        font(ctx, 46, 400);
-        ctx.fillStyle = C.soft;
-        ctx.fillText(k.content.foot, PAD, 1240);
-      });
-    },
-  },
-  flow: {
-    out: 3,
-    draw(ctx, k) {
-      const { flow, names } = k.content;
-      k.piece(240, 2, () => eyebrow(ctx, 'How it went', 540));
-      k.piece(380, 1, () => headline(ctx, k.content.story, 632));
-      const top = 900;
-      const tall = 620;
-      const mid = top + tall * flow.zero;
-      const last = flow.line.length - 1;
-      const x = (i) => PAD + (i / last) * INNER;
-      const path = curve(flow.line).map((v, i) => [x(i), mid - v * flow.step * tall]);
-      k.piece(560, 0, () => {
-        const end = easeInOut(prog(k.at, 800, 3000)) * last;
-        ctx.fillStyle = C.rule;
-        ctx.fillRect(PAD, mid - 1, INNER * settle(prog(k.at, 560, 1000)), 2);
-        font(ctx, 34, 600);
-        ctx.fillStyle = C.soft;
-        ctx.fillText(`${names[0]} ahead`, PAD, top - 30);
-        if (flow.zero < 0.86) ctx.fillText(`${names[1]} ahead`, PAD, top + tall + 60);
-        // each set: a line where it ended, and its score under it
-        const words = setLabels(ctx, flow.marks, x);
-        flow.marks.forEach((m, i) => {
-          if (end < m.at - 0.01) return;
-          ctx.save();
-          ctx.globalAlpha *= easeOut(prog(k.at, momentOf(m.at / last), 420));
-          if (m.at < last) { ctx.fillStyle = C.rule; ctx.fillRect(x(m.at) - 1, top, 2, tall); }
-          ctx.textAlign = 'center';
-          font(ctx, 46, 700);
-          ctx.fillStyle = C.ink;
-          ctx.fillText(m.words, words[i], top + tall + 140);
-          ctx.restore();
-        });
-        if (end > 0) along(ctx, path, end, mid, top, tall);
-      }, 0);
-    },
-  },
-  numbers: {
-    out: 5,
-    draw(ctx, k) {
-      const { rows } = k.content;
-      k.piece(0, 4, () => eyebrow(ctx, 'The numbers', 560));
-      compared(ctx, k, rows, { from: 800 + (3 - rows.length) * 100, gap: 350, apart: 420 });
-    },
-  },
-  serve: {
-    out: 6,
-    draw(ctx, k) {
-      // in doubles, the four and the points each won on serve, the best first
-      const { servers } = k.content;
-      if (servers.length) {
-        k.piece(0, 5, () => eyebrow(ctx, 'Points won on serve', 560));
-        servers.forEach((who, i) => k.piece(180 + i * 260, 4 - i, () => {
-          const p = settle(prog(k.at, 300 + i * 260, 1100));
-          const y = 740 + i * 230;
-          const best = who.percent === servers[0].percent;
-          font(ctx, 60, 700);
-          ctx.fillStyle = C.ink;
-          ctx.fillText(fit(ctx, who.name, INNER - 260), PAD, y);
-          font(ctx, 92, 800);
-          ctx.fillStyle = best ? C.lime : C.ink;
-          ctx.textAlign = 'right';
-          ctx.fillText(counted(`${who.percent}%`, p), PAD + INNER + 4, y + 6);
-          ctx.textAlign = 'left';
-          bar(ctx, PAD, y + 48, INNER, 16, 'rgba(234,243,222,0.16)');
-          bar(ctx, PAD, y + 48, (INNER * who.percent * p) / 100, 16, best ? C.lime : C.bar);
-        }));
-        return;
+function eyebrow(ctx, text, y) {
+  font(ctx, 38, 700);
+  ctx.fillStyle = C.dim;
+  ctx.letterSpacing = '2px';
+  ctx.fillText(text.toUpperCase(), PAD, y);
+  ctx.letterSpacing = '0px';
+}
+// The narrator's sentences, each as it is said, from `y` down, as large as three lines of them can be.
+const sentences = (text) => text.match(/[^.!?…]+[.!?…]+[”’]?|[^.!?…]+$/g).map((x) => x.trim());
+function headline(ctx, part, ms, y, out, { most = 88, rows = 3 } = {}) {
+  const all = sentences(part.words);
+  let size = most + 4;
+  let set;
+  do {
+    size -= 4;
+    font(ctx, size, 800);
+    set = all.map((x) => lines(ctx, x, INNER, 9));
+    // two short sentences share a line where they can
+    if (all.length > 1 && ctx.measureText(part.words).width <= INNER) set = [[part.words]];
+  } while (size > 52 && (set.flat().length > rows || set.flat().some((l) => ctx.measureText(l).width > INNER)));
+  const letters = set.map((ls) => ls.join(' ').length + 9);
+  const whole = letters.reduce((n, x) => n + x, 0);
+  let from = part.at;
+  let at = y;
+  set.forEach((ls, n) => {
+    ls.forEach((l, k) => {
+      const start = from + k * 90 - 60;
+      const o = easeOut(prog(ms, start, 460)) * (1 - out);
+      if (o > 0) {
+        ctx.save();
+        ctx.globalAlpha *= o;
+        font(ctx, size, 800);
+        ctx.fillStyle = C.ink;
+        ctx.fillText(l, PAD - size * 0.04, at + (1 - settle(prog(ms, start, 900))) * 40 - 14 * out);
+        ctx.restore();
       }
-      k.piece(0, 5, () => eyebrow(ctx, 'Serve', 500));
-      compared(ctx, k, k.content.serve, { from: 710, gap: 275, under: 60, apart: 300 });
-    },
-  },
-  moments: {
-    out: 6,
-    draw(ctx, k) {
-      const list = k.content.moments;
-      list.forEach((m, i) => {
-        const top = list.length === 1 ? 820 : 640 + i * 560;
-        const start = i * 1300;
-        const out = (list.length - 1 - i) * 3;
-        k.piece(start, out + 2, () => eyebrow(ctx, m.label, top));
-        k.piece(start + 160, out + 1, () => {
-          font(ctx, sizeFor(ctx, m.big, INNER, 190, 90), 800);
-          ctx.fillStyle = C.lime;
-          ctx.fillText(m.big, PAD - 6, top + 200);
-        }, 60);
-        k.piece(start + 320, out, () => {
-          font(ctx, 46, 400);
-          ctx.fillStyle = C.ink;
-          lines(ctx, m.line, INNER, 2).forEach((l, n) => ctx.fillText(l, PAD, top + 286 + n * 58));
-        });
-      });
-    },
-  },
-  body: {
-    out: 5,
-    draw(ctx, k) {
-      k.piece(0, 4, () => eyebrow(ctx, 'From Apple Watch', 560));
-      const list = k.content.body;
-      list.forEach((r, i) => {
-        const y = 810 + i * 300;
-        const start = 160 + i * 260;
-        k.piece(start, 3 - i, () => {
-          const p = settle(prog(k.at, start, 1200));
-          font(ctx, 170, 800);
-          ctx.fillStyle = C.lime;
-          const v = counted(r.value, p);
-          ctx.fillText(v, PAD - 6, y);
-          const w = ctx.measureText(v).width;
-          font(ctx, 54, 600);
-          ctx.fillStyle = C.ink;
-          ctx.fillText(r.unit, PAD + w + 18, y);
-          font(ctx, 40, 400);
-          ctx.fillStyle = C.soft;
-          ctx.fillText(r.line, PAD, y + 62);
-        }, 50);
-      });
-    },
-  },
-  end: { out: 0, draw() {} },
-};
+      at += size * 1.12;
+    });
+    from += (part.ms * letters[n]) / whole;
+  });
+}
+// The whole numbers in a figure, counted up ("64%", "4 of 7": its first; "3.4").
+function counted(text, p) {
+  if (p >= 1) return text;
+  return String(text).replace(/\d+(\.\d)?/, (n) => (n.includes('.') ? (Number(n) * p).toFixed(1) : String(Math.round(Number(n) * p))));
+}
+// Three figures or so side by side, what each is under it; a side's in its own colour.
+function figures(ctx, k, list, y, start, out = 0) {
+  if (!list.length) return;
+  const wide = INNER / list.length;
+  list.forEach((f, i) => k.piece(start + i * 110, out, () => {
+    const p = settle(prog(k.at, start + i * 110, 1000));
+    const x = PAD + i * wide;
+    font(ctx, 92, 800);
+    ctx.fillStyle = f.side == null ? C.ink : SIDE[f.side];
+    ctx.fillText(counted(f.value, p), x - 3, y);
+    ctx.fillStyle = C.soft;
+    // one size for all, on two lines each where a pair's names are long
+    const size = Math.min(...list.map((g) => sizeFor(ctx, g.line, wide - 24, 36, 26, 600)));
+    const long = list.some((g) => { font(ctx, size, 600); return ctx.measureText(g.line).width > wide - 20; });
+    font(ctx, long ? 32 : size, 600);
+    const under = lines(ctx, f.line, wide - 20, 2);
+    under.forEach((l, n) => ctx.fillText(l, x, y + 54 + n * 38));
+    font(ctx, 34, 400);
+    if (f.what) ctx.fillText(f.what, x, y + 98 + (long ? 38 : 0));
+  }));
+}
+// Figures for both sides, a row each: its title, the two of them, and a bar shared between them.
+function compared(ctx, k, rows) {
+  const few = rows.length < 3;
+  const gap = rows.length > 3 ? 224 : few ? 370 : 280;
+  const from = rows.length > 3 ? 1010 : few ? 1100 : 1040;
+  // as large as leaves the two apart
+  font(ctx, 140, 800);
+  const size = few ? Math.min(140, ...rows.map((r) => (140 * (INNER - 90)) / (ctx.measureText(r.values[0]).width + ctx.measureText(r.values[1]).width))) : 92;
+  rows.forEach((r, i) => {
+    const y = from + i * gap;
+    const start = 160 + i * 260;
+    k.piece(start, rows.length - i, () => {
+      const p = settle(prog(k.at, start + 100, 1100));
+      font(ctx, 40, 600);
+      ctx.fillStyle = C.dim;
+      ctx.fillText(r.title, PAD, y - (few ? 124 : 88));
+      font(ctx, size, 800);
+      ctx.fillStyle = SIDE[0];
+      ctx.fillText(counted(r.values[0], p), PAD - 4, y + 14);
+      ctx.fillStyle = SIDE[1];
+      ctx.textAlign = 'right';
+      ctx.fillText(counted(r.values[1], p), PAD + INNER + 4, y + 14);
+      ctx.textAlign = 'left';
+      shared(ctx, r.share, y + 52, p);
+    });
+  });
+}
+function shared(ctx, share, y, p) {
+  const room = INNER - (share[0] && share[1] ? 10 : 0);
+  bar(ctx, PAD, y, room * share[0] * p, 16, BAR[0]);
+  const right = room * share[1] * p;
+  bar(ctx, PAD + INNER - right, y, right, 16, BAR[1]);
+}
+// Two figures with a dash, each in its side's colour, from the left; how wide it is.
+function score(ctx, pair, x, y, size, alpha = 1) {
+  font(ctx, size, 800);
+  ctx.save();
+  ctx.globalAlpha *= alpha;
+  let at = x;
+  [[String(pair[0]), SIDE[0]], ['–', C.soft], [String(pair[1]), SIDE[1]]].forEach(([t, colour], i) => {
+    ctx.fillStyle = colour;
+    ctx.fillText(t, at, y);
+    at += ctx.measureText(t).width + (i < 2 ? size * 0.05 : 0);
+  });
+  ctx.restore();
+  return at - x;
+}
 
-/* ---------- how it went ---------- */
+/* ---------- the line of who led ---------- */
 
 // Who leads, point by point, is all teeth: each is drawn as the middle of the few around it, the ends as they are.
 export function curve(line) {
@@ -219,7 +216,7 @@ export function curve(line) {
   });
 }
 // The line as far as it has been played, a soft light between it and level, and a ball at its end.
-export function along(ctx, path, end, mid, top, tall) {
+function along(ctx, path, end, mid, top, tall) {
   const i = Math.floor(end);
   const part = end - i;
   const seen = path.slice(0, i + 1);
@@ -231,95 +228,238 @@ export function along(ctx, path, end, mid, top, tall) {
     ctx.lineTo(...seen[seen.length - 1]);
   };
   const [ex, ey] = seen[seen.length - 1];
-  const light = ctx.createLinearGradient(0, top, 0, top + tall);
   const level = Math.max(0.001, Math.min(0.999, (mid - top) / tall));
-  light.addColorStop(0, 'rgba(215,242,74,0.26)');
+  // lime above level, the other side's below it
+  const light = ctx.createLinearGradient(0, top, 0, top + tall);
+  light.addColorStop(0, 'rgba(215,242,74,0.3)');
   light.addColorStop(level, 'rgba(215,242,74,0.02)');
-  light.addColorStop(1, 'rgba(215,242,74,0.26)');
+  light.addColorStop(level, 'rgba(234,243,222,0.02)');
+  light.addColorStop(1, 'rgba(234,243,222,0.26)');
+  const ink = ctx.createLinearGradient(0, top, 0, top + tall);
+  ink.addColorStop(0, SIDE[0]);
+  ink.addColorStop(Math.max(0, level - 0.012), SIDE[0]);
+  ink.addColorStop(Math.min(1, level + 0.012), SIDE[1]);
+  ink.addColorStop(1, SIDE[1]);
   trace();
   ctx.lineTo(ex, mid);
   ctx.lineTo(seen[0][0], mid);
   ctx.closePath();
   ctx.fillStyle = light;
   ctx.fill();
-  ctx.strokeStyle = C.lime;
+  ctx.strokeStyle = ink;
   ctx.lineWidth = 8;
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
   trace();
   ctx.stroke();
-  ctx.fillStyle = C.lime;
+  ctx.fillStyle = ey > mid + 2 ? SIDE[1] : SIDE[0];
   ctx.beginPath();
   ctx.arc(ex, ey, 17, 0, Math.PI * 2);
   ctx.fill();
 }
-// Where each set's score goes: under the middle of the set, moved along where a short set leaves it no room.
-function setLabels(ctx, marks, x) {
-  font(ctx, 46, 700);
-  const half = marks.map((m) => ctx.measureText(m.words).width / 2);
-  const at = marks.map((m, i) => Math.min(PAD + INNER - half[i], Math.max(PAD + half[i], (x(i ? marks[i - 1].at : 0) + x(m.at)) / 2)));
-  for (let i = at.length - 2; i >= 0; i--) at[i] = Math.min(at[i], at[i + 1] - half[i + 1] - half[i] - 36);
-  return at;
-}
-// the moment in the scene at which the line has come so far along (0 to 1)
-const momentOf = (share) => 800 + 3000 * (share < 0.5 ? Math.sqrt(share / 2) : 1 - Math.sqrt((1 - share) / 2));
-
 const easeInOut = (x) => (x < 0.5 ? 2 * x * x : 1 - (-2 * x + 2) ** 2 / 2);
-// The whole numbers in a figure, counted up ("64%", "4 of 7": its first; "3.4").
-function counted(text, p) {
-  if (p >= 1) return text;
-  return String(text).replace(/^\d+(\.\d)?/, (n) => (n.includes('.') ? (Number(n) * p).toFixed(1) : String(Math.round(Number(n) * p))));
+function chart(ctx, k, { line, zero, step, marks = [] }, top, tall, start, long) {
+  const mid = top + tall * zero;
+  const last = line.length - 1;
+  const x = (i) => PAD + (i / last) * INNER;
+  const end = easeInOut(prog(k.at, start, long)) * last;
+  ctx.fillStyle = C.rule;
+  ctx.fillRect(PAD, mid - 1, INNER * settle(prog(k.at, start - 240, 1000)), 2);
+  for (const m of marks) {
+    if (end < m) continue;
+    ctx.fillStyle = C.rule;
+    ctx.fillRect(x(m) - 1, top, 2, tall);
+  }
+  if (end > 0) along(ctx, curve(line).map((v, i) => [x(i), mid - v * step * tall]), end, mid, top, tall);
 }
-/* Figures for both sides, a row each: its title, the two of them, and a bar shared between them; the first has the names
-   under it (under: the room they need before the next). apart: between one row coming and the next. */
-function compared(ctx, k, rows, { from, gap, under = 0, apart }) {
-  const { names } = k.content;
-  rows.forEach((r, i) => {
-    const y = from + i * gap + (i ? under : 0);
-    const start = 180 + i * apart;
-    k.piece(start, rows.length - i, () => {
-      const p = settle(prog(k.at, start + 120, 1100));
-      font(ctx, 40, 600);
-      ctx.fillStyle = C.dim;
-      ctx.fillText(r.title, PAD, y - 84);
-      font(ctx, 92, 800);
-      ctx.fillStyle = C.lime;
-      ctx.fillText(counted(r.values[0], p), PAD - 4, y + 26);
-      ctx.fillStyle = C.ink;
-      ctx.textAlign = 'right';
-      ctx.fillText(counted(r.values[1], p), PAD + INNER + 4, y + 26);
-      ctx.textAlign = 'left';
-      const room = INNER - 10;
-      bar(ctx, PAD, y + 70, room * r.share[0] * p, 16, C.lime);
-      const right = room * r.share[1] * p;
-      bar(ctx, PAD + INNER - right, y + 70, right, 16, C.bar);
-      if (i) return;
-      font(ctx, 36, 400);
-      ctx.fillStyle = C.soft;
-      ctx.fillText(fit(ctx, names[0], INNER / 2 - 20), PAD, y + 134);
-      ctx.textAlign = 'right';
-      ctx.fillText(fit(ctx, names[1], INNER / 2 - 20), PAD + INNER, y + 134);
-      ctx.textAlign = 'left';
-    });
-  });
-}
-function eyebrow(ctx, text, y) {
-  font(ctx, 38, 700);
-  ctx.fillStyle = C.dim;
-  ctx.letterSpacing = '2px';
-  ctx.fillText(text.toUpperCase(), PAD, y);
-  ctx.letterSpacing = '0px';
-}
-function headline(ctx, text, y) {
-  font(ctx, 70, 800);
-  ctx.fillStyle = C.ink;
-  lines(ctx, text, INNER, 2).forEach((l, i) => ctx.fillText(l, PAD, y + i * 82));
-}
+
+/* ---------- the pages ---------- */
+
+/* Each draws with k.piece(start, out, draw): something that comes at `start` (ms into the page), rising into place, and goes in
+   its turn as the page makes way (out 0 first, from the foot up). out: how many turns that takes. */
+const PAGES = {
+  meet: {
+    out: 3,
+    draw(ctx, k) {
+      const { format, figures: list } = k.data;
+      k.piece(760, 1, () => { font(ctx, 42, 400); ctx.fillStyle = C.soft; ctx.fillText(format, PAD, 1290); });
+      figures(ctx, k, list, 1540, 1000);
+    },
+  },
+  sets: {
+    out: 5,
+    draw(ctx, k) {
+      const { rows } = k.data;
+      rows.forEach((r, i) => k.piece(k.lands[i], rows.length - i, () => {
+        const y = 1020 + i * (rows.length > 2 ? 275 : 320);
+        const p = settle(prog(k.at, k.lands[i] + 60, 1000));
+        font(ctx, 48, 700);
+        ctx.fillStyle = C.ink;
+        ctx.fillText(r.title, PAD, y - 40);
+        font(ctx, 38, 400);
+        ctx.fillStyle = C.soft;
+        ctx.fillText(r.line, PAD, y + 20);
+        font(ctx, 132, 800);
+        const wide = ctx.measureText(`${r.score[0]}–${r.score[1]}`).width + 13;
+        score(ctx, r.score, PAD + INNER - wide, y + 18, 132, r.open ? 0.66 : 1);
+        shared(ctx, r.share, y + 64, p);
+      }));
+    },
+  },
+  flow: {
+    out: 3,
+    draw(ctx, k) {
+      k.piece(300, 1, () => chart(ctx, k, k.data, 910, 520, 460, 2700), 0);
+      figures(ctx, k, k.data.figures, 1590, 900);
+    },
+  },
+  numbers: { out: 6, draw: (ctx, k) => compared(ctx, k, k.data.rows) },
+  serve: { out: 6, draw: (ctx, k) => compared(ctx, k, k.data.rows) },
+  pressure: { out: 5, draw: (ctx, k) => compared(ctx, k, k.data.rows) },
+  runs: { out: 4, draw: (ctx, k) => compared(ctx, k, k.data.rows) },
+  players: {
+    out: 6,
+    draw(ctx, k) {
+      k.piece(120, 5, () => { font(ctx, 38, 500); ctx.fillStyle = C.soft; ctx.fillText('Points won on serve', PAD, 880); });
+      k.data.players.forEach((who, i) => k.piece(200 + i * 200, 4 - i, () => {
+        const p = settle(prog(k.at, 300 + i * 200, 1100));
+        const y = 1000 + i * 222;
+        font(ctx, 60, 700);
+        ctx.fillStyle = C.ink;
+        ctx.fillText(fit(ctx, who.name, INNER - 250), PAD, y);
+        font(ctx, 92, 800);
+        ctx.fillStyle = SIDE[who.side];
+        ctx.textAlign = 'right';
+        ctx.fillText(counted(`${who.percent}%`, p), PAD + INNER + 4, y + 6);
+        ctx.textAlign = 'left';
+        bar(ctx, PAD, y + 40, INNER, 16, 'rgba(234,243,222,0.14)');
+        bar(ctx, PAD, y + 40, (INNER * who.percent * p) / 100, 16, BAR[who.side]);
+        font(ctx, 36, 400);
+        ctx.fillStyle = C.soft;
+        ctx.fillText(who.line, PAD, y + 104);
+      }));
+    },
+  },
+  body: {
+    out: 5,
+    draw(ctx, k) {
+      k.data.rows.forEach((r, i) => {
+        const y = 1050 + i * 270;
+        const start = 200 + i * 240;
+        k.piece(start, 3 - i, () => {
+          font(ctx, 160, 800);
+          ctx.fillStyle = C.lime;
+          const v = counted(r.value, settle(prog(k.at, start, 1200)));
+          ctx.fillText(v, PAD - 6, y);
+          const w = ctx.measureText(v).width;
+          font(ctx, 54, 600);
+          ctx.fillStyle = C.ink;
+          ctx.fillText(r.unit, PAD + w + 18, y);
+          font(ctx, 40, 400);
+          ctx.fillStyle = C.soft;
+          ctx.fillText(r.line, PAD, y + 62);
+        }, 50);
+      });
+    },
+  },
+  longest: {
+    out: 4,
+    draw(ctx, k) {
+      const { big, unit, where, line, figures: list } = k.data;
+      k.piece(200, 3, () => {
+        font(ctx, 210, 800);
+        ctx.fillStyle = C.ink;
+        const v = counted(big, settle(prog(k.at, 260, 1100)));
+        ctx.fillText(v, PAD - 8, 1050);
+        const w = ctx.measureText(v).width;
+        font(ctx, 60, 700);
+        ctx.fillText(unit, PAD + w + 16, 1050);
+        font(ctx, 42, 400);
+        ctx.fillStyle = C.soft;
+        ctx.fillText(where, PAD, 1124);
+      }, 50);
+      k.piece(500, 1, () => {
+        const hi = Math.max(1, ...line);
+        const lo = Math.min(-1, ...line);
+        chart(ctx, k, { line, zero: hi / (hi - lo), step: 1 / (hi - lo) }, 1200, 230, 640, 1900);
+      }, 0);
+      figures(ctx, k, list, 1600, 800);
+    },
+  },
+  // what it was, until the silence is over; then what it became
+  turn: {
+    out: 3,
+    draw(ctx, k) {
+      const { label, from, line, to, side } = k.data;
+      const [come, turned] = k.lands;
+      const after = easeOut(prog(k.at, turned, 460));
+      k.piece(come, 1, () => {
+        ctx.save();
+        ctx.globalAlpha *= 1 - after;
+        ctx.save();
+        ctx.globalAlpha *= 1 - 0.9 * k.hush;
+        font(ctx, 46, 600);
+        ctx.fillStyle = C.dim;
+        ctx.fillText(label, PAD, 1010);
+        font(ctx, 44, 400);
+        ctx.fillStyle = C.soft;
+        lines(ctx, line, INNER, 2).forEach((l, i) => ctx.fillText(l, PAD, 1420 + i * 58));
+        ctx.restore();
+        font(ctx, sizeFor(ctx, from, INNER, 340, 200), 800);
+        ctx.fillStyle = C.ink;
+        ctx.fillText(from, PAD - 14, 1310 - 30 * after);
+        ctx.restore();
+      }, 60);
+      k.piece(turned, 0, () => {
+        const size = sizeFor(ctx, to, INNER, 250, 118);
+        font(ctx, size, 800);
+        ctx.fillStyle = SIDE[side];
+        lines(ctx, to, INNER, 2).forEach((l, i, all) => ctx.fillText(l, PAD - size * 0.04, 1310 - (all.length - 1 - i) * size * 1.02));
+        font(ctx, 44, 400);
+        ctx.fillStyle = C.soft;
+        ctx.fillText(fit(ctx, k.names[side], INNER), PAD, 1420);
+      }, 60);
+    },
+  },
+  last: {
+    out: 3,
+    draw(ctx, k) {
+      const { steps, line } = k.data;
+      let n = -1;
+      while (n + 1 < steps.length && k.at >= k.lands[n + 1]) n++;
+      k.piece(140, 2, () => { font(ctx, 46, 500); ctx.fillStyle = C.dim; ctx.fillText(fit(ctx, line, INNER), PAD, 960); });
+      if (n < 0) return;
+      k.piece(k.lands[0], 1, () => {
+        const p = n ? easeOut(prog(k.at, k.lands[n], 170)) : 1;
+        const { points } = steps[n];
+        const big = steps.map((x) => { font(ctx, 300, 800); return ctx.measureText(`${x.points[0]}–${x.points[1]}`).width + 30; });
+        const size = Math.min(300, (300 * INNER) / Math.max(...big));
+        score(ctx, points, PAD - 12, 1290 + (1 - p) * 26, size, 0.25 + 0.75 * p);
+      });
+      // a mark for each point, in the colour of whoever won it, on their side of the line
+      k.piece(k.lands[0], 0, () => {
+        const wide = INNER / Math.max(8, steps.length);
+        ctx.fillStyle = C.rule;
+        ctx.fillRect(PAD, 1471, wide * steps.length * settle(prog(k.at, k.lands[0], 1000)), 2);
+        steps.slice(0, n + 1).forEach((x, i) => {
+          ctx.save();
+          ctx.globalAlpha *= easeOut(prog(k.at, k.lands[i], 260));
+          ctx.fillStyle = SIDE[x.side];
+          ctx.beginPath();
+          ctx.arc(PAD + wide * (i + 0.5), 1472 + (x.side ? 40 : -40), 17, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        });
+      }, 0);
+    },
+  },
+  result: { out: 2, draw(ctx, k) { figures(ctx, k, k.data.figures, 1560, 900); } },
+};
 
 /* ---------- a frame ---------- */
 
 // The canvas, ready for a frame, with the ground on it.
-export function blank(canvas, ms) {
+function blank(canvas, ms) {
   if (canvas.width !== W) canvas.width = W;
   if (canvas.height !== H) canvas.height = H;
   const ctx = canvas.getContext('2d');
@@ -331,49 +471,82 @@ export function blank(canvas, ms) {
   return ctx;
 }
 
-export function drawFrame(canvas, content, ms) {
+export function drawFrame(canvas, reel, ms) {
   const ctx = blank(canvas, ms);
-  const total = lengthOf(content);
-  const s = sceneAt(content, Math.min(ms, total - 1));
-  const scene = SCENES[s.id];
-  const last = content.scenes[content.scenes.length - 1].ms;
-  const ending = ms - (total - last); // since the last page's start
-  const goes = s.ms - (Math.max(0, scene.out - 1) * APART + GOING);
+  const s = sceneAt(reel, ms);
+  const page = PAGES[s.id];
+  const ending = ms - reel.end; // since the last page's start
+  const stays = 1 - prog(ending, -520, 380);
+  const at = ms - s.at;
+  const goes = s.ms - ((page.out + 1) * APART + GOING);
+  // how far a silence has taken hold, 0 to 1
+  const quiet = s.parts.find((p) => p.who === 'silence');
+  const hush = quiet ? easeOut(prog(ms, quiet.at - 60, 380)) * (1 - easeOut(prog(ms, quiet.at + quiet.ms - 40, 240))) : 0;
+  if (hush > 0) {
+    ctx.fillStyle = `rgba(3,14,9,${0.6 * hush})`;
+    ctx.fillRect(0, 0, W, H);
+  }
   const k = {
-    content,
-    at: s.at,
+    data: s.data, lands: s.lands, names: reel.names, at, hush,
     piece(start, out, draw, rise = 40) {
-      const p = settle(prog(s.at, start, MOVE + 260));
-      const o = 1 - prog(s.at, goes + out * APART, GOING);
-      if (s.at < start || o <= 0) return;
+      if (at < start) return;
+      const o = 1 - prog(at, goes + out * APART, GOING);
+      if (o <= 0) return;
       ctx.save();
-      ctx.globalAlpha = easeOut(prog(s.at, start, MOVE)) * o;
-      ctx.translate(0, (1 - p) * rise - 14 * (1 - o));
+      ctx.globalAlpha *= easeOut(prog(at, start, MOVE)) * o;
+      ctx.translate(0, (1 - settle(prog(at, start, MOVE + 260))) * rise - 14 * (1 - o));
       draw();
       ctx.restore();
     },
   };
-
-  // the scoreboard: up as the first scene makes way, down again and out as the last page comes
-  const first = content.scenes[0].ms;
-  const up = travel(prog(ms, first - 300, 1100));
-  const away = 1 - prog(ending, -520, 380);
-  if (away > 0) {
+  if (stays > 0) {
     ctx.save();
-    ctx.globalAlpha = away;
-    ctx.translate(0, -14 * (1 - away));
-    board(ctx, content, up, ms);
+    ctx.globalAlpha = stays;
+    ctx.translate(0, -14 * (1 - stays));
+    ctx.save();
+    ctx.globalAlpha *= 1 - 0.9 * hush;
+    board(ctx, reel, ms);
+    const top = s.id === 'result' ? 540 : 500;
+    k.piece(0, page.out, () => eyebrow(ctx, s.id === 'result' ? s.data.title : s.title, top));
+    // the narrator: the page's headline, or two of them, one after the other
+    const told = s.parts.filter((p) => p.who === 'narrator');
+    told.forEach((p, i) => {
+      if (ms < p.at - 60) return;
+      const next = told[i + 1];
+      const out = Math.max(prog(at, goes + page.out * APART, GOING), next ? prog(ms, next.at - 300, 260) : 0);
+      if (s.id === 'result') {
+        ctx.save();
+        ctx.globalAlpha *= easeOut(prog(ms, p.at - 60, 600));
+        font(ctx, 46, 700);
+        ctx.fillStyle = C.lime;
+        ctx.fillText(reel.title, PAD, 1160);
+        ctx.restore();
+      }
+      headline(ctx, p, ms, s.id === 'result' ? 1262 : 610, out, s.id === 'result' ? { rows: 2 } : {});
+    });
+    ctx.restore();
+    page.draw(ctx, k);
+    // what the umpire calls, at the foot
+    for (const p of s.parts) {
+      if (p.who !== 'umpire') continue;
+      const o = easeOut(prog(ms, p.at, 300)) * (1 - prog(ms, Math.min(p.at + p.ms + 700, s.at + s.ms - 260), 260)) * (1 - 0.9 * hush);
+      if (o <= 0) continue;
+      ctx.save();
+      ctx.globalAlpha *= o;
+      font(ctx, 46, 600);
+      ctx.fillStyle = C.dim;
+      ctx.fillText(fit(ctx, `“${p.words}”`, INNER), PAD, 1800 + (1 - settle(prog(ms, p.at, 700))) * 24);
+      ctx.restore();
+    }
     ctx.restore();
   }
-  scene.draw(ctx, k);
-
-  bookends(ctx, content.day, ms, ending);
+  bookends(ctx, reel.day, ms, ending);
   return canvas;
 }
 
 /* The header, there from the start; at the end its mark goes to the middle and becomes the last page's. ending: ms since
    the last page's start. */
-export function bookends(ctx, day, ms, ending) {
+function bookends(ctx, day, ms, ending) {
   const said = easeOut(prog(ms, 60, 520)) * (1 - prog(ending, -620, 240));
   if (said > 0) {
     ctx.save();

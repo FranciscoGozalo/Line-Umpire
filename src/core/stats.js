@@ -27,12 +27,17 @@ const LONG = 10; // points in a game that make it a long one
      back       the biggest lead in games overturned to win a set: { side, set, from: [own, theirs], to: [own, theirs] }
      ahead      the last point after which the winner was never behind or level (its number), or null
      sets       { games, seconds } each
+     list       every game: { side: whoever won it, server, set, before: games before it, points: [won by each], deuces,
+                seconds, tiebreak: false, 'set' or 'match', from and to: its first point's number and its last's }
+     runs       { points, games }: the most in a row for each side, games within one set
+     lead       { most: the furthest ahead each side was, in points; changes: how often the lead changed hands }
+     deuce      the games that went to deuce, won by each side
      body       what the Watch measured, or null */
 export function statsOf(match) {
   if (!match || !match.won) return null;
   const timed = match.when && match.when.length === match.won.length ? match.when : null;
   const pair = () => ({ won: [0, 0], of: [0, 0] });
-  const out = { played: match.won.length, points: [0, 0], games: [0, 0], serve: pair(), held: pair(), breaks: pair(), flow: [0], marks: [], run: { side: 0, points: 0 }, game: null, saved: 0, back: null, ahead: null, sets: [], first: pair(), second: pair(), doubles: [0, 0], tapped: [false, false], deciders: [0, 0], players: [], body: match.body || null };
+  const out = { played: match.won.length, points: [0, 0], games: [0, 0], serve: pair(), held: pair(), breaks: pair(), flow: [0], marks: [], run: { side: 0, points: 0 }, game: null, saved: 0, back: null, ahead: null, sets: [], first: pair(), second: pair(), doubles: [0, 0], tapped: [false, false], deciders: [0, 0], players: [], list: [], runs: { points: [0, 0], games: [0, 0] }, lead: { most: [0, 0], changes: 0 }, deuce: [0, 0], body: match.body || null };
   let s = newScore({ server: match.setup.server, format: match.setup.format });
   let run = 0;
   let deuces = 0;
@@ -44,6 +49,8 @@ export function statsOf(match) {
   const each = [0, 1].map((side) => (isPair(match.setup, side) ? match.setup.players[side].map((name, i) => ({ side, i, name, serve: one(), first: one(), second: one(), doubles: 0, held: one() })) : null));
   const at = (n) => (timed ? (n > 0 ? timed[n - 1] : 0) : 0);
   let setFrom = 0;
+  let streak = 0; // games in a row, by whoever won the last
+  let leader = null;
   [...match.won].forEach((ch, i) => {
     const side = Number(ch);
     const b = board(s);
@@ -74,13 +81,31 @@ export function statsOf(match) {
     out.points[side]++;
     run = i && match.won[i - 1] === ch ? run + 1 : 1;
     if (run > out.run.points) out.run = { side, points: run };
+    out.runs.points[side] = Math.max(out.runs.points[side], run);
     out.flow.push(out.flow[i] + (side ? -1 : 1));
+    const by1 = out.flow[i + 1];
+    if (by1) {
+      const ahead = by1 > 0 ? 0 : 1;
+      out.lead.most[ahead] = Math.max(out.lead.most[ahead], Math.abs(by1));
+      if (leader != null && leader !== ahead) out.lead.changes++;
+      leader = ahead;
+    }
 
     const before = s;
     const { state, events } = point(s, side);
     if (!state.tiebreak && !before.tiebreak && state.points[0] >= 3 && state.points[0] === state.points[1]) deuces++;
     if (events.some((e) => e.type === 'game')) {
       const points = i + 1 - from;
+      const prior = out.list[out.list.length - 1];
+      const kind = before.tiebreak ? (before.tiebreak.match ? 'match' : 'set') : false;
+      const taken = [0, 0];
+      for (let k = from; k <= i; k++) taken[Number(match.won[k])]++;
+      out.list.push({ side, server: before.tiebreak ? null : b.server, set: before.sets.length, before: before.games.slice(), points: taken, deuces, seconds: at(i + 1) - at(from), tiebreak: kind, from, to: i + 1 });
+      if (kind !== 'match') {
+        streak = prior && prior.side === side && prior.set === before.sets.length ? streak + 1 : 1;
+        out.runs.games[side] = Math.max(out.runs.games[side], streak);
+      }
+      if (deuces) out.deuce[side]++;
       out.games[side]++;
       if (!before.tiebreak) {
         out.held.of[b.server]++;

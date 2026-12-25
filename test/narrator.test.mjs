@@ -1,0 +1,105 @@
+/* The narrator as iPhone records it (src/narrator.js, src/elevenlabs.js), with a stand-in for ElevenLabs, for the files and
+   for the Keychain: what is asked for, what is kept, and what is said when it can't be had. */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { build } from 'esbuild';
+
+const root = new URL('..', import.meta.url).pathname;
+const FAKES = {
+  react: 'export const useEffect = () => {}, useMemo = (f) => f(), useRef = (x) => ({ current: x }), useState = (x) => [typeof x === "function" ? x() : x, () => {}];',
+  'expo/fetch': 'export const fetch = (...a) => globalThis.phone.fetch(...a);',
+  'expo-file-system': `const files = () => globalThis.phone.files;
+    export const Paths = { document: 'doc', cache: 'cache' };
+    export class Directory { constructor(...p) { this.path = p.join('/'); } get exists() { return files().has(this.path); } create() { files().set(this.path, null); }
+      list() { return [...files().keys()].filter((k) => k.startsWith(this.path + '/')).map((k) => new File(k)); } }
+    export class File { constructor(...p) { this.path = p.map((x) => x.path || x).join('/'); } get exists() { return files().has(this.path); } get size() { return files().get(this.path).data.length; }
+      get modificationTime() { return files().get(this.path).at; } create() { if (globalThis.phone.full) throw new Error('no space'); files().set(this.path, { data: new Uint8Array(), at: ++globalThis.phone.now }); }
+      delete() { files().delete(this.path); } writeSync(d) { files().get(this.path).data = d; } base64Sync() { return Buffer.from(files().get(this.path).data).toString('base64'); } textSync() { return ''; } }`,
+  './preview': 'export const previewScreen = null;',
+  './secure': 'const s = () => globalThis.phone.secrets; export const getSecret = async (n) => s().get(n) || null; export const setSecret = async (n, v) => { if (v) s().set(n, v); else s().delete(n); return true; };',
+};
+const made = await build({
+  stdin: { contents: "export * from './src/narrator.js'; export { keepKey, keyNow } from './src/elevenlabs.js';", resolveDir: root },
+  bundle: true, write: false, format: 'esm', logLevel: 'error',
+  plugins: [{ name: 'fakes', setup(b) { b.onResolve({ filter: /.*/ }, (a) => (FAKES[a.path] ? { path: a.path, namespace: 'fake' } : null)); b.onLoad({ filter: /.*/, namespace: 'fake' }, (a) => ({ contents: FAKES[a.path] })); } }],
+});
+const file = join(mkdtempSync(join(tmpdir(), 'umpire-narrator-')), 'phone.mjs');
+writeFileSync(file, made.outputFiles[0].text);
+
+const VOICES = { voices: [{ name: 'The Tennis Broker (female)', voice_id: 'f' }, { name: 'The Tennis Broker', voice_id: 'm' }] };
+const answer = (status, body) => ({ ok: status < 300, status, json: async () => body, text: async () => JSON.stringify(body), arrayBuffer: async () => body.buffer });
+const KEY = `sk_${'a1'.repeat(20)}`;
+function phone({ voices = VOICES, say = () => answer(200, new Uint8Array(48000)) } = {}) {
+  const asked = [];
+  globalThis.phone = {
+    asked, files: new Map(), secrets: new Map(), now: 0, full: false,
+    fetch: async (url, init) => { asked.push({ url, init }); return url.endsWith('/voices') ? answer(200, voices) : say(url, init); },
+  };
+  return globalThis.phone;
+}
+const LINE = '[hushed, close, slow] One point from losing it all.';
+
+test('a line is recorded once in The Tennis Broker voice, and kept', async () => {
+  const { keepKey, recordLine, recordedFor, recordingOf } = await import(file);
+  const p = phone();
+  assert.equal(recordedFor(LINE), null);
+  assert.equal(await recordLine(LINE), 'none', 'nothing is asked of anyone without a key');
+  assert.equal(p.asked.length, 0);
+  assert.equal((await keepKey(`  ${KEY}\n`)).state, 'ready');
+  assert.equal(await recordLine(LINE), 'ready');
+  const { url, init } = p.asked.at(-1);
+  assert.match(url, /^https:\/\/api\.elevenlabs\.io\/v1\/text-to-speech\/m\?/, 'his voice, not another of its versions');
+  assert.equal(init.headers['xi-api-key'], KEY);
+  assert.deepEqual(JSON.parse(init.body), { text: LINE, model_id: 'eleven_v4' });
+  assert.equal(recordedFor(LINE), 3, 'three seconds of 128 kilobits');
+  assert.equal(Buffer.from(recordingOf(LINE), 'base64').length, 48000);
+  assert.ok(![...p.files.keys()].some((k) => k.includes(KEY)));
+  assert.ok(p.asked.every((x) => x.url.startsWith('https://api.elevenlabs.io/')), 'the key goes to ElevenLabs alone');
+});
+
+test('what stops it is told apart, and nothing is kept for it', async () => {
+  const { keepKey, recordLine, recordedFor } = await import(file);
+  let n = 0;
+  const stopped = async (say, more = {}) => {
+    const line = `[low] Try ${++n}.`;
+    const p = phone({ say, ...more });
+    await keepKey(KEY);
+    p.full = !!more.full;
+    const state = await recordLine(line);
+    assert.equal(recordedFor(line), null);
+    return state;
+  };
+  assert.equal(await stopped(() => answer(401, { detail: { status: 'invalid_api_key' } })), 'refused');
+  assert.equal(await stopped(() => answer(401, { detail: { status: 'quota_exceeded' } })), 'spent');
+  assert.equal(await stopped(() => answer(429, {})), 'busy_there');
+  assert.equal(await stopped(() => answer(500, {})), 'offline');
+  assert.equal(await stopped(() => { throw new Error('no network'); }), 'offline');
+  assert.equal(await stopped(() => answer(200, new Uint8Array(300))), 'offline', 'nothing said');
+  assert.equal(await stopped(undefined, { voices: { voices: [{ name: 'Rachel', voice_id: 'r' }] } }), 'novoice', 'never another voice in its place');
+  assert.equal(await stopped(undefined, { full: true }), 'full');
+});
+
+test('the oldest recordings go once there are too many', async () => {
+  const { keepKey, recordLine, recordedFor, tidy } = await import(file);
+  phone();
+  await keepKey(KEY);
+  for (let i = 0; i < 245; i++) await recordLine(`[low] Line ${i}.`);
+  tidy();
+  assert.equal([...globalThis.phone.files.keys()].filter((k) => k.endsWith('.mp3')).length, 240);
+  assert.equal(recordedFor('[low] Line 0.'), null);
+  assert.equal(recordedFor('[low] Line 244.'), 3);
+});
+
+test('a Claude key is one of Anthropic’s, and is shown without giving it away', async () => {
+  const { claudeKey, forgetClaudeKey, keepClaudeKey } = await import(file);
+  phone();
+  assert.equal(await keepClaudeKey(KEY), null, 'not ElevenLabs’');
+  const key = `sk-ant-api03-${'b2'.repeat(30)}`;
+  assert.equal(await keepClaudeKey(key), 'sk-…b2b2');
+  assert.equal(await claudeKey(), 'sk-…b2b2');
+  await forgetClaudeKey();
+  assert.equal(await claudeKey(), null);
+});

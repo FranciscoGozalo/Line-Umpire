@@ -58,36 +58,39 @@ is the same app (`com.franciscogozalo.lineumpire`).
 
 ## The reel
 
-Made on iPhone from a finished match (`src/core/reel.js` says what it says, `studio/` draws and films it in a web view:
-`npm run studio` after a change there): the result, how the match went point by point, the numbers, how each side served
-(where faults were tapped; a side with none tapped has a dash, never every first serve in) or, in doubles, the points each
-of the four won on serve, what stood out, and, only when
-asked for, what the Watch measured of whoever wore it. It is about the match and both who played it. It moves as The Tennis
-Broker's reels do: one page, its scoreboard on screen throughout, nothing that cuts or bounces. It lasts 25, 30 or 40
-seconds, the shortest that gives each page time to be read, as long as its music, which is The Tennis Broker's own and is
-fetched before a build (`npm run music`; EAS runs it) rather than kept here. `node tools/film.mjs` films one here, from an
-invented match.
+Made on iPhone from a finished match, and built by whoever makes it (Francisco, 25 December 2026: "the reels should show more
+information. See like the tennis broker where you can pick sections to build your own reel"; the narrator "more like trailer
+highlights", not a report). One reel, in place of the plain one and the trailer there were before:
 
-### Its trailer
+- **Sections to tick** (`src/core/reel.js` `SECTIONS`; `src/screens/Reel.js`): The Match-Up, Set by Set, How It Went, The
+  Numbers, On Serve, Player by Player, Under Pressure, In a Row, Your Effort, The Longest Game, The Turning Point and The Last
+  Game, always ending on the result. Only those a match has something for are listed, each with its seconds. What was ticked is
+  kept for the next reel, but for Your Effort: what the Watch measured is asked for each time.
+- **Each is a page made one way** (`studio/reel.js`): its title, the narrator's line as its headline, its figures, and what the
+  umpire calls at its foot. Who is playing is on screen throughout, each side in its own colour, in the match's own order; the
+  winner isn't put first, and where the ending is worth keeping the last set is shown as it stood until the end.
+- **As long as its music**: 15 to 60 seconds, the shortest that gives each page its time, ending on the last chord. With so much
+  ticked that a minute isn't enough, it is as long as it needs, and its track is joined to itself in the turning point's silence
+  (`studio/film.js` `playings`). The music is The Tennis Broker's own, fetched before a build (`npm run music`; EAS runs it)
+  rather than kept here. 1.0.0 (5) was built with three of the tracks (25, 30 and 40 seconds) and uses those.
+- **The narrator** is The Tennis Broker, recorded by ElevenLabs as the reel is made ("The narrator should be sent to elevenlabs to
+  generate on the fly like the reels in the tennis broker app"), with the key of the Names page and each line's delivery
+  (`src/narrator.js`, `src/elevenlabs.js`, `src/core/narrator.js`): two lines at a time, each kept by its words, so the same reel
+  again costs nothing and one more page only its own line. About 300 to 400 characters a reel. If it can't be recorded, the reel
+  isn't made without it: the page says why, and Narrator can be turned off. With no key its words are only on the screen, and
+  no other voice ever reads them.
+- **Its words** are written for the match. `src/core/story.js` `plotOf` finds the story in the points (The Escape, The Comeback,
+  Fine Margins, The Wall and six more) and the facts that bear it out; with a Claude key of one's own (kept in the Keychain,
+  pasted on the reel's page) `src/core/brief.js` asks Claude for a line for every page the match could have, once, as the page
+  opens, so ticking another later asks nothing more. It is sent the score's facts with {A} and {B} for the players: no name and
+  nothing the Watch measured. Each match, and each Write Another, starts from somewhere else, and is shown what was said before.
+  `checked` reads what comes back: every number one of the facts it rests on, nothing a score can't know, nothing unkind, the
+  ending kept for the umpire's last call. What fails goes back with what is wrong, twice at most. With no key or no connection
+  the lines are the app's own (`src/core/lines.js`), under the same check. A request Claude declines is answered by another of
+  its models (`fallbacks`).
 
-A reel narrated like a film trailer rather than reported (not in the app's screens yet). It is a framework, so every
-match gets one of its own:
-
-1. `src/core/trailer.js` `plotOf` finds the story in the finished match (The Escape, The Comeback, Fine Margins, The Wall
-   and six more), the facts that bear it out, and the calls the umpire made that tell it.
-2. `src/core/trailerBrief.js` asks Claude for a script: a few narrator lines cut against those calls, with at most one
-   silence. It is sent the story, the facts and the calls with {A} and {B} for the players: no name and nothing the Watch
-   measured. Each match, and each telling of one, starts from somewhere else, and it is shown the openings and endings it
-   must not repeat.
-3. `checked` reads what comes back: every number has to be one of the facts it rests on, nothing a score can't know,
-   nothing unkind, the ending kept for the umpire's last call. What fails goes back with what is wrong, twice at most.
-4. With no connection or no key, `src/core/trailerWords.js` tells the same story in the app's own words, under the same check.
-5. `cutOf` times it to the voice and the music; `studio/trailer.js` draws it and `studio/film.js` mixes it: the music under
-   both voices, and gone in the silence.
-
-Claude is asked straight from iPhone with a person's own key, so before the App Store this needs a small server of ours to
-hold one, or theirs to be asked for as ElevenLabs' is. A request Claude declines is answered by another of its models
-(`fallbacks`). The narrator's lines have no recordings yet (`deliveryOf` says how each is to be asked for).
+Before the App Store, both keys have to become a service of ours, with its line in the Privacy Policy. `npm run studio` after a
+change in `studio/`. `node tools/film.mjs` films a reel here from an invented match, with any sections.
 
 ## The voice
 
@@ -123,7 +126,7 @@ real umpire would"), as real umpires do it: the score itself is only ever worded
 
 ## Trying it
 
-- `npm test` runs the rules, the calls, the link, the numbers, every kind of reel and, where there is a Swift compiler, the Watch's own rules
+- `npm test` runs the rules, the calls, the link, the numbers, every kind of reel, the narrator's recording and, where there is a Swift compiler, the Watch's own rules
   (`SWIFTC=<path>` names one).
 - `node tools/preview.mjs` photographs every iPhone page at six shapes in a browser, and says what doesn't fit.
 - Actions › iPhone simulator builds both apps on a Mac, photographs every page of each, and has the Watch play and call a
@@ -147,6 +150,6 @@ real umpire would"), as real umpires do it: the score itself is only ever worded
 - It is version 1.0.0, so no update reaches the 0.x builds on TestFlight, and none of theirs reaches it.
 - What only a real iPhone and Apple Watch can show: that the score on the Watch appears on the scoreboard, and a finished
   match among iPhone's; how loud the Watch is on a court; that it speaks with the wrist down; how soon after the tap a
-  call starts from iPhone, and through a Bluetooth speaker; that a reel is filmed with its sound; Health's question at the
+  call starts from iPhone, and through a Bluetooth speaker; that a reel is filmed with its sound, its narrator recorded with a real key; Health's question at the
   first match, the workout in Fitness and what the Watch measured on the match's page; whether a
   row and Fault are easy to hit between points; and the double pinch, which no simulator can make.

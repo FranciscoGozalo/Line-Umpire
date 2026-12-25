@@ -34,7 +34,7 @@ export const STATES = [
   ['board-rest', 'screen=board&match=rest'], ['board-sudden', 'screen=board&match=sudden'],
   ['board-unnamed', 'screen=board&match=unnamed'], ['board-over', 'screen=board&match=over'],
   ['matches', 'screen=matches'], ['matches-none', 'screen=matches&past=0'], ['match', 'screen=match'], ['match-doubles', 'screen=match&about=1'],
-  ['match-unnamed', 'screen=match&about=3'], ['reel', 'screen=reel'], ['players', 'screen=players'], ['players-none', 'screen=players&past=0'],
+  ['match-unnamed', 'screen=match&about=3'], ['reel', 'screen=reel'], ['reel-doubles', 'screen=reel&about=1'], ['players', 'screen=players'], ['players-none', 'screen=players&past=0'],
   ['player', 'screen=player'], ['player-once', 'screen=player&about=Priya'], ['names', 'screen=names'], ['names-none', 'screen=names&past=0'],
 ];
 
@@ -63,7 +63,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
       page.on('pageerror', (e) => wrong.push(`${name}: ${e.message}`));
       await page.goto(`http://localhost:${server.address().port}/?${query}&inset=${inset.join(',')}`);
       // a reel's opening has arrived by then
-      await page.waitForTimeout(state === 'reel' ? 3500 : 250);
+      await page.waitForTimeout(state.startsWith('reel') ? 3500 : 250);
       const cut = await page.evaluate(() => {
         const found = [];
         for (const el of document.querySelectorAll('div, span')) {

@@ -1,107 +1,219 @@
-/* A match's reel: it plays as it will be, with what is in it to choose, then is filmed on this iPhone, in the time it
-   takes to play, and handed to iOS's share sheet. Nothing is sent anywhere until then. */
+/* A match's reel: it plays as it will be, with its sections to tick (Francisco, 25 December 2026: "See like the tennis broker
+   where you can pick sections to build your own reel") and what is heard to choose. Making it records the narrator first,
+   where there is a key to record with, then films it on this iPhone in the time it takes to play, and hands it to iOS's share
+   sheet. The film itself is sent nowhere until then. */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Share, StyleSheet, View } from 'react-native';
 import { bytes, have } from '../../modules/umpire';
-import { sayable, takes, words } from '../core/calls';
+import { sayable, takes } from '../core/calls';
 import { spokenNames } from '../core/match';
 import { recordingsOf } from '../core/names';
-import { bodyRows, MUSIC, openingCall, reelOf } from '../core/reel';
+import { narrated, spokenIn, wavSeconds } from '../core/narrator';
+import { allSlots, cuesOf, MUSIC, reelOf, sectionsOf, USUAL } from '../core/reel';
+import { deliveryOf, plotOf } from '../core/story';
 import { stayAwake } from '../awake';
-import { previewMake } from '../preview';
+import { keyNow } from '../elevenlabs';
+import { choices, choose, recordedFor, recordingOf, recordLine, tidy, useNarrator } from '../narrator';
+import { pasted } from '../paste';
+import { previewMake, previewScreen } from '../preview';
 import { hasName, useUmpire } from '../umpire';
 import { Studio } from '../ui/Studio';
-import { ArrowIcon, CloseIcon } from '../ui/icons';
-import { Divider, Group, SwitchRow, Tx, useReduceMotion } from '../ui/kit';
+import { useAsk } from '../ui/ask';
+import { ArrowIcon, CloseIcon, TickIcon } from '../ui/icons';
+import { Group, Row, Rows, SwitchRow, Tx, useReduceMotion } from '../ui/kit';
 import { Page, useShape } from '../ui/layout';
-import { themed, useType } from '../ui/theme';
+import { themed, useColours, useType } from '../ui/theme';
 import { dayOf, stampOf } from '../when';
 
 const there = (id) => have([id]).size === 1;
-// the umpire's own call of the result, as recordings and in words
-function callOf(match) {
-  const names = spokenNames(match.setup);
-  const call = sayable(openingCall(match, names.map(hasName)), there);
-  const pick = takes(there);
-  return { words: words(call), ids: recordingsOf(call, names).map((sentence) => sentence.map(pick)) };
-}
 const WRONG = {
   away: 'Umpire has to stay in front while the reel is made. Try again.',
   unsupported: 'This iPhone can’t make a reel. It needs iOS 16.4 or later.',
   full: 'The reel couldn’t be saved. Free some space on this iPhone, then try again.',
 };
+// what stopped the narrator (elevenlabs.js speech), and what to do about it
+const UNSAID = {
+  offline: 'The narrator couldn’t be recorded: ElevenLabs couldn’t be reached. Try again, or turn Narrator off.',
+  busy_there: 'The narrator couldn’t be recorded: ElevenLabs is busy. Try again in a moment.',
+  spent: 'The narrator couldn’t be recorded: your ElevenLabs account has no credits left. Turn Narrator off to make the reel without it.',
+  refused: 'The narrator couldn’t be recorded: ElevenLabs didn’t accept your key. Paste it again in Names, or turn Narrator off.',
+  novoice: 'The narrator couldn’t be recorded: your ElevenLabs account has no voice called The Tennis Broker. Turn Narrator off to make the reel without it.',
+  none: 'The narrator needs your ElevenLabs key. Paste it in Names, or turn Narrator off.',
+  full: 'The narrator couldn’t be saved. Free some space on this iPhone, then try again.',
+};
+// what came of asking Claude (core/brief.js)
+const UNWRITTEN = {
+  bad: 'What was copied isn’t a Claude key. Copy the key itself, then try again.',
+  refused: 'Claude didn’t accept the key. Remove it, then paste it again.',
+  busy: 'Claude is busy, or the account has no credit left. Try again later.',
+  offline: 'Claude couldn’t be reached. Try again in a moment.',
+  unusable: 'Nothing Claude wrote was right for this match. Try again.',
+};
 
-export default function Reel({ back, id }) {
+/* The umpire's calls as they are said in this reel: which recordings, one take each, and how long they last. They are read
+   as the page opens, so that the reel shown is timed as the one made will be. */
+function useCalls(match, plot) {
+  const [calls, setCalls] = useState(() => new Map());
+  useEffect(() => {
+    if (!plot) return undefined;
+    let open = true;
+    const names = spokenNames(match.setup);
+    const pick = takes(there);
+    Promise.all(plot.calls.map(async (c) => {
+      if (!sayable([c], there).length) return [c.id, { seconds: null, data: [] }];
+      const data = await Promise.all(recordingsOf([c], names)[0].map((id) => bytes(pick(id))));
+      return [c.id, { seconds: data.reduce((n, d) => n + wavSeconds(d), 0) || null, data: data.filter(Boolean) }];
+    })).then((all) => { if (open) setCalls(new Map(all)); });
+    return () => { open = false; };
+  }, [plot]);
+  return calls;
+}
+/* The music this build has: 1.0.0 (5), which updates reach too, was made with three of the tracks. */
+let known = null;
+function useTracks() {
+  const [tracks, setTracks] = useState(known || MUSIC);
+  useEffect(() => {
+    if (!known && !previewScreen) bytes('music_15').then((x) => { known = x ? MUSIC : [25, 30, 40]; setTracks(known); });
+  }, []);
+  return tracks;
+}
+
+export default function Reel({ go, back, id }) {
+  const { matches, recorded } = useUmpire();
+  const match = matches.find((m) => m.id === id);
+  const plot = useMemo(() => (match ? plotOf(match, { matches, said: spokenNames(match.setup).slice(0, 2).map(hasName) }) : null), [match, recorded]);
+  return plot ? <Build key={plot.id} {...{ go, back, match, plot }} /> : null;
+}
+
+function Build({ go, back, match, plot }) {
   const T = useType();
+  const C = useColours();
   const s = useS();
   const still = useReduceMotion();
   const { h } = useShape();
-  const { matches, recorded } = useUmpire();
-  const match = matches.find((m) => m.id === id);
-  const [music, setMusic] = useState(true);
-  const [call, setCall] = useState(true);
-  const [effort, setEffort] = useState(false);
-  const [at, setAt] = useState(null); // how far along the film is, 0 to 1
+  const [ask, sheet] = useAsk();
+  const last = useMemo(choices, []);
+  // the Watch's own figures are asked for each time: a reel never shows them because the one before did
+  const [chosen, setChosen] = useState(() => (Array.isArray(last.chosen) ? last.chosen : USUAL));
+  const [music, setMusic] = useState(last.music !== false);
+  const [umpire, setUmpire] = useState(last.umpire !== false);
+  const [narrator, setNarrator] = useState(last.narrator !== false);
+  const [voiced, setVoiced] = useState(false); // there is an ElevenLabs key
+  const [making, setMaking] = useState(null); // { recording: done, of } or { at: 0 to 1 }
   const [note, setNote] = useState('');
+  const [heard, setHeard] = useState(0); // lines recorded since the page opened
   const studio = useRef(null);
+  const stopped = useRef(false);
+  const calls = useCalls(match, plot);
+  const tracks = useTracks();
+  const slots = useMemo(() => allSlots(match, plot), [match, plot]);
+  const words = useNarrator(plot, slots);
 
-  const content = useMemo(() => (match ? reelOf(match, { day: dayOf(match.id), effort }) : null), [match, effort]);
-  const said = useMemo(() => (match ? callOf(match) : { words: '', ids: [] }), [match, recorded]);
+  useEffect(() => { if (!previewScreen) keyNow().then((k) => setVoiced(!!k.key)).catch(() => {}); }, []);
+  const speaks = narrator && voiced;
+  const textOf = (part) => deliveryOf(part, plot);
+  const options = {
+    lines: words.lines, umpire, narrator: speaks, tracks,
+    seconds: (part) => (part.who === 'umpire' ? (calls.get(part.call) || {}).seconds : part.who === 'narrator' ? recordedFor(textOf(part)) : null),
+  };
+  const reelNow = () => reelOf(match, plot, { chosen, day: dayOf(match.id), ...options });
+  const on = [words.lines, umpire, speaks, tracks, calls, chosen, heard];
+  const reel = useMemo(reelNow, on);
+  const sections = useMemo(() => sectionsOf(match, plot, options).filter((x) => x.there), on);
   useEffect(() => {
     // a simulator asked to make one as it opens (preview.js)
     const asked = previewMake ? setTimeout(make, 4000) : null;
-    return () => { clearTimeout(asked); stayAwake(false); };
+    return () => { clearTimeout(asked); stopped.current = true; stayAwake(false); };
   }, []);
-  if (!content) return null;
-  const measured = bodyRows(match.body).length > 0;
-  const seconds = Math.round(content.scenes.reduce((n, x) => n + x.ms, 0) / 1000);
+  const seconds = Math.round(reel.ms / 1000);
+
+  const pick = (x) => {
+    const next = chosen.includes(x) ? chosen.filter((y) => y !== x) : [...chosen, x];
+    setChosen(next);
+    choose({ chosen: next.filter((y) => y !== 'body') });
+  };
+  const set = (what, to) => (v) => { to(v); choose({ [what]: v }); };
 
   async function make() {
     setNote('');
-    setAt(0);
+    stopped.current = false;
     stayAwake(true);
     try {
-      const track = music ? await bytes(`music_${MUSIC.find((n) => n >= seconds) || MUSIC[0]}`) : null;
-      const voice = call ? await Promise.all(said.ids.map((sentence) => Promise.all(sentence.map(async (r) => ({ data: await bytes(r) }))))) : [];
-      const made = await studio.current.make({ name: `Umpire ${stampOf(match.id)}`, music: track, call: voice, onProgress: setAt });
+      let film = reelNow();
+      if (speaks) {
+        const got = await narrated({ reelNow, textOf, there: (t) => recordedFor(t) != null, record: recordLine, onProgress: (done, of) => setMaking({ recording: done, of }), cancelled: () => stopped.current });
+        setHeard((n) => n + 1);
+        if (got.state !== 'ready') { if (got.state !== 'cancelled') setNote(UNSAID[got.state] || UNSAID.offline); return; }
+        film = got.reel;
+      }
+      setMaking({ at: 0 });
+      const track = music ? await bytes(`music_${film.music}`) : null;
+      const cues = cuesOf(film, (part) => {
+        if (part.who === 'umpire') return (calls.get(part.call) || {}).data;
+        const mine = recordingOf(textOf(part));
+        return mine ? [mine] : [];
+      });
+      const made = await studio.current.make({ content: film, name: `Umpire ${stampOf(match.id)}`, music: track, cues, onProgress: (at) => setMaking({ at }) });
       if (made.silent) setNote('The sound couldn’t be played, so this reel has none.');
       Share.share({ url: made.uri }).catch(() => {});
+      tidy();
     } catch (e) {
       if (e.message !== 'cancelled') setNote(WRONG[e.message] || 'The reel couldn’t be made. Try again.');
+    } finally {
+      stayAwake(false);
+      setMaking(null);
     }
-    stayAwake(false);
-    setAt(null);
   }
-  const making = at != null;
+  const stop = () => { stopped.current = true; if (making && making.at != null) studio.current.cancel(); };
+  const lines = spokenIn(reelOf(match, plot, { chosen, day: '', ...options, narrator: true })).length;
+  const far = making ? (making.at != null ? making.at : making.of ? making.recording / making.of : 0) : 0;
+  const doing = making && (making.at != null ? `Making the reel… ${Math.max(0, Math.ceil(seconds * (1 - making.at)))} seconds left` : `Recording the narrator… ${making.recording} of ${making.of}`);
   return (
-    <Page
-      title="Reel"
-      onBack={() => { if (making) studio.current.cancel(); back(); }}
-      lede={`${seconds} seconds, made on this iPhone.`}
-      actions={{ main: making ? { title: 'Cancel', icon: CloseIcon, onPress: () => studio.current.cancel() } : { title: 'Make the Reel', icon: ArrowIcon, onPress: make } }}
-    >
-      <View style={[s.film, { height: Math.max(240, Math.min(440, h - 120)) }]}><Studio ref={studio} content={content} still={still && !making} style={s.view} /></View>
-      {making ? (
-        <View style={s.making} accessible accessibilityRole="progressbar" accessibilityLabel="Making the reel" accessibilityValue={{ min: 0, max: 100, now: Math.round(at * 100) }}>
-          <View style={s.track}><View style={[s.done, { width: `${at * 100}%` }]} /></View>
-          <Tx style={T.sub}>{`Making the reel… ${Math.max(0, Math.ceil(seconds * (1 - at)))} seconds left`}</Tx>
-        </View>
-      ) : (
-        <>
-          {note ? <Tx style={T.sub} accessibilityLiveRegion="polite">{note}</Tx> : null}
-          <Group title="Sound">
-            <SwitchRow title="Music" value={music} onChange={setMusic} />
-            {said.ids.length ? <Divider /> : null}
-            {said.ids.length ? <SwitchRow title="The Umpire’s Call" detail={said.words} value={call} onChange={setCall} /> : null}
-          </Group>
-          {measured ? (
-            <Group title="From Apple Watch" footer="Calories, heart rate and distance, as measured on your wrist.">
-              <SwitchRow title="Your Effort" value={effort} onChange={setEffort} />
+    <>
+      <Page
+        title="Reel"
+        onBack={() => { if (making) stop(); back(); }}
+        lede={`${seconds} seconds, made on this iPhone.`}
+        actions={{ main: making ? { title: 'Cancel', icon: CloseIcon, onPress: stop } : { title: 'Make the Reel', icon: ArrowIcon, onPress: make, disabled: words.writing } }}
+      >
+        <View style={[s.film, { height: Math.max(240, Math.min(440, h - 120)) }]}><Studio ref={studio} content={reel} still={still && !(making && making.at != null)} style={s.view} /></View>
+        {making ? (
+          <View style={s.making} accessible accessibilityRole="progressbar" accessibilityLabel={making.at != null ? 'Making the reel' : 'Recording the narrator'} accessibilityValue={{ min: 0, max: 100, now: Math.round(far * 100) }}>
+            <View style={s.track}><View style={[s.done, { width: `${far * 100}%` }]} /></View>
+            <Tx style={T.sub}>{doing}</Tx>
+          </View>
+        ) : (
+          <>
+            {note ? <Tx style={T.sub} accessibilityLiveRegion="polite">{note}</Tx> : null}
+            <Group title="Sections" footer={sections.some((x) => x.id === 'body') ? 'Your Effort shows what Apple Watch measured on your wrist, and is ticked afresh for each reel.' : 'It always ends on the result.'}>
+              <Rows>
+                {sections.map((x) => {
+                  const ticked = chosen.includes(x.id);
+                  return <Row key={x.id} title={x.title} value={`${Math.round(x.ms / 1000)} sec`} onPress={() => pick(x.id)} label={`${x.title}, ${Math.round(x.ms / 1000)} seconds`} checked={ticked} right={<View style={s.tick}>{ticked ? <TickIcon size={20} color={C.greenInk} /> : null}</View>} />;
+                })}
+              </Rows>
             </Group>
-          ) : null}
-        </>
-      )}
-    </Page>
+            <Group title="Sound" footer={voiced ? `The narrator is recorded in The Tennis Broker voice with your ElevenLabs credits, each line once. This reel has ${lines}, with the players’ names in some.` : 'With your ElevenLabs key, The Tennis Broker reads the words on screen.'}>
+              <Rows>
+                <SwitchRow title="Music" value={music} onChange={set('music', setMusic)} />
+                <SwitchRow title="The Umpire’s Calls" value={umpire} onChange={set('umpire', setUmpire)} />
+                {voiced ? <SwitchRow title="Narrator" value={narrator} onChange={set('narrator', setNarrator)} /> : <Row title="Narrator" value="Add Your Key" onPress={() => go('names')} label="Narrator, add your ElevenLabs key" />}
+              </Rows>
+            </Group>
+            <Group title="Words" footer={words.key ? 'Written by Claude for this match. It is sent the score, never a name.' : 'These are Umpire’s own. With a Claude key they are written for each match, from its score and never a name.'}>
+              <Rows>
+                <Row title={words.writing ? 'Writing…' : 'Write Another'} tint disabled={words.writing} onPress={words.another} />
+                {words.key
+                  ? <Row title="Claude Key" value={words.key} onPress={() => ask({ title: 'Remove Your Claude Key?', message: 'Reels go back to Umpire’s own words. Those already written are kept.', confirm: 'Remove Key', onConfirm: words.forgetKey })} />
+                  : <Row title="Claude Key" value="Paste Key" onPress={async () => words.setKey(await pasted())} label="Paste a Claude key" />}
+              </Rows>
+            </Group>
+            {words.state && UNWRITTEN[words.state] ? <Tx style={[T.sub, s.under]} accessibilityLiveRegion="polite">{UNWRITTEN[words.state]}</Tx> : null}
+          </>
+        )}
+      </Page>
+      {sheet}
+    </>
   );
 }
 
@@ -111,4 +223,6 @@ const useS = themed((C) => StyleSheet.create({
   making: { gap: 10 },
   track: { height: 8, borderRadius: 4, backgroundColor: C.raised, overflow: 'hidden' },
   done: { height: 8, borderRadius: 4, backgroundColor: C.green },
+  tick: { width: 24, alignItems: 'center' },
+  under: { marginHorizontal: 16, marginTop: -8 },
 }));

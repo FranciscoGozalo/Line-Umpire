@@ -1,20 +1,18 @@
-/* A match's trailer: half a minute for its reel in which a narrator tells it as a film's trailer would, cut against what
-   the umpire called on the day (Francisco, 25 December 2026: an assessment of the match "narrated on the reel"; "More like
-   trailer highlights, that example is too robotic"; "It just needs a framework built so that it can use that every time").
+/* What a match's story is, for the narrator of its reel (Francisco, 25 December 2026: an assessment of the match "narrated
+   on the reel"; "More like trailer highlights, that example is too robotic"; "It just needs a framework built so that it can
+   use that every time").
 
-   What makes one a trailer rather than a report is here, the same for every match:
      plotOf      what happened, from the points alone: the kind of story it was, the facts there are to say, and the calls
-                 there are to cut to. No name in it and nothing the Watch measured: a side is {A} (whoever won) or {B}
-     checked     whether a script tells the truth and is a trailer: every number belongs to a fact it names, nothing said
-                 that a scoreboard can't know, the ending kept back, few words, the calls in the order they were made
-     cutOf       when each part is heard and what is on screen with it, to fit a track of the reel's music
-   The words come from Claude (trailerBrief.js), or where there is no signal, no key or no script that passes, from the
-   app's own (trailerWords.js). Both are held to the same check, so neither can say what didn't happen.
+                 the umpire made that tell it. No name in it and nothing the Watch measured: a side is {A} (whoever won)
+                 or {B}
+     checked     whether the narrator's lines tell the truth and make a trailer: every number belongs to a fact its line
+                 names, nothing said that a scoreboard can't know, the ending kept back, few words
 
-   A script is { beats: [{ who: 'narrator' | 'umpire' | 'silence', line, facts, tone, call }] }: the narrator's line, the
-   ids of the facts it rests on and how it is said; the umpire's call by its id; or a moment with nothing said. */
-import { announce, say, whoFor } from './calls.js';
-import { isOver, isPair, sideLabels, sideNames, stateOf, wayOf } from './match.js';
+   A narrator's line belongs to a page of the reel (reel.js), goes over what that page shows, and is
+   { slot: the page's, line, facts: the ids of those it rests on, tone: how it is said }. They come from Claude (brief.js),
+   or where there is no key, no signal or none that passes, from the app's own (lines.js), under the same check. */
+import { announce, opening, say, whoFor } from './calls.js';
+import { isOver, isPair, sideNames, stateOf, wayOf } from './match.js';
 import { fnv } from './names.js';
 import { board, newScore, point } from './score.js';
 import { long, statsOf } from './stats.js';
@@ -108,7 +106,11 @@ function pastOf(match, matches, winner) {
               call: 'you' or 'they' for a side with no name, players: { '{A1}': 'Priya', … } in doubles }
      facts    [{ id, text, numbers }]: all there is to say, each with the numbers it lets a line use
      calls    [{ id, kind, words, say, when, at, board, last }]: what the umpire can be heard to say, in the order it was called
-     minutes, points, lost (how many of their last matches in a row {A} had lost to {B}), gap (points between them)
+       past     how these sides had met before: { met, won: [side 0's, side 1's] }, or null
+     turn     what it turned on (below), or null
+     changes, slowest, dropped   how often the lead changed, how many minutes the longest game took, and whether anyone lost
+              a service game
+   minutes, points, lost (how many of their last matches in a row {A} had lost to {B}), gap (points between them)
    matches: the others iPhone keeps, for how the same sides have met before. said: whether each side's name is recorded. */
 export function plotOf(match, { matches = [], said = [false, false] } = {}) {
   const stats = statsOf(match);
@@ -198,13 +200,33 @@ export function plotOf(match, { matches = [], said = [false, false] } = {}) {
     const share = [a, b].map((side) => Math.round((serve.won[side] / serve.of[side]) * 100));
     fact('serve', `on serve ${A} won ${share[0]}% of points and ${B} won ${share[1]}%`, share);
   }
-  const past = over ? pastOf(match, matches, a) : null;
-  if (past) {
+  const past = pastOf(match, matches, a);
+  if (past && over) {
     fact('past', `these sides have met ${past.met} ${past.met === 1 ? 'time' : 'times'} before on this iPhone: ${A} won ${past.won[a]} and ${B} won ${past.won[b]}${past.lost > 1 ? `; ${B} had won the last ${past.lost}` : ''}. With this one ${A} ${sides.A.many ? 'have' : 'has'} won ${past.won[a] + 1}`, [past.met, past.met + 1, past.won[a] + 1, past.won[a], past.won[b], past.lost, ...(past.won[a] && past.won[b] ? [] : [1])]);
     if (!past.won[a]) fact('firstwin', `it is the first time ${A} ${sides.A.many ? 'have' : 'has'} beaten ${B === '{B}' ? '{B}' : 'them'}`, [1]);
   }
 
   const lostGames = won.reduce((k, x) => k + (x.match ? 0 : x.g[b]), 0);
+  /* what it turned on: { kind: 'saved', 'back', 'games' or 'points', side, set: 0 to 2 or 'match', tie: whether in that set's
+     tie-break, games: the games then (a match point in a game), from: the score then, to: and at the end of the set, count },
+     each score that side's own first */
+  const own = (pair, side) => [pair[side], pair[other(side)]];
+  const setAt = (s) => (s.tiebreak && s.tiebreak.match ? 'match' : s.sets.length);
+  const turn = (() => {
+    if (saved.length) {
+      const s = states[saved[saved.length - 1]];
+      return { kind: 'saved', side: a, set: setAt(s), tie: !!s.tiebreak && !s.tiebreak.match, games: s.tiebreak ? null : own(s.games, a), from: own(board(s).points.map((x) => x || '40'), a), count: saved.length };
+    }
+    if (back) return { kind: 'back', side: a, set: back.set, from: back.from, to: back.to };
+    const long = [run, theirs].filter((x) => x && x.games >= 3).sort((x, y) => y.games - x.games)[0];
+    if (long) { const side = long === run ? a : b; return { kind: 'games', side, set: long.set, from: own(long.from, side), count: long.games }; }
+    if (stats.run.points < 5) return null;
+    const first = match.won.indexOf(String(stats.run.side).repeat(stats.run.points));
+    const s = states[first];
+    return { kind: 'points', side: stats.run.side, set: setAt(s), tie: !!s.tiebreak && !s.tiebreak.match, from: own(s.tiebreak ? s.points : s.games, stats.run.side), count: stats.run.points };
+  })();
+  if (turn && turn.kind === 'points') fact('turn', `the longest run of points was ${turn.count}, by ${n(turn.side)}`, [turn.count]);
+
   const arc = !over ? 'unfinished'
     : saved.length ? 'escape'
     : past && past.lost >= 2 ? 'rematch'
@@ -219,11 +241,12 @@ export function plotOf(match, { matches = [], said = [false, false] } = {}) {
   return {
     id: match.id, arc, title: ARCS[arc].title, secret: ARCS[arc].secret, over, sides, minutes, points: played, facts,
     calls: callsOf(match, { states, events, games, a, said, saved, back, run, theirs, over, stats }),
-    gap: apart, doubles, lost: past ? past.lost : 0,
+    gap: apart, doubles, lost: past ? past.lost : 0, past: past && { met: past.met, won: past.won }, turn,
+    changes: stats.lead.changes, slowest: stats.game ? Math.round(stats.game.seconds / 60) : 0, dropped: stats.held.won.some((x, i) => x < stats.held.of[i]),
   };
 }
 
-/* What the umpire can be heard saying: a sentence of each call that mattered, as it was called, at most ten of them. A
+/* What the umpire can be heard saying: a sentence of each call that mattered, as it was called, at most ten of them, and how it began. A
    side whose name isn't recorded is called without it. */
 function callsOf(match, { states, events, games, a, said, saved, back, run, theirs, over, stats }) {
   const b = other(a);
@@ -246,6 +269,8 @@ function callsOf(match, { states, events, games, a, said, saved, back, run, thei
   const now = (i) => say(states[i], states[i].tiebreak || states[i].points[0] + states[i].points[1] ? who : lead, wayOf(match, states[i]))[0];
   const side = (x) => (typed[x] ? (x === a ? '{A}' : '{B}') : x === 0 ? 'you' : 'they');
 
+  // how it began: "Play.", or "Ready? Play."
+  add('play', 0, 95, 'the start', opening(states[0], null, wayOf(match, states[0])).filter((l) => /^play/.test(l.say[0])).pop());
   if (over) add('end', states.length - 1, 100, 'the end of the match: who won it', after(states.length - 1)[0], true);
   saved.forEach((i, k) => {
     add('matchpoint', i, 90 - k, `just before a match point for ${side(b)}`, now(i));
@@ -281,7 +306,7 @@ function callsOf(match, { states, events, games, a, said, saved, back, run, thei
   }
   // in the order they were called; of those made at once, the set, then the sets, then the tie-break to come
   const turnOf = (x) => ['setA', 'setB', 'level', 'tiebreak'].indexOf(x.kind);
-  return found.sort((x, y) => y.worth - x.worth).slice(0, 10).sort((x, y) => x.at - y.at || turnOf(x) - turnOf(y))
+  return found.sort((x, y) => y.worth - x.worth).slice(0, 11).sort((x, y) => x.at - y.at || turnOf(x) - turnOf(y))
     .map(({ worth, ...c }, i) => ({ id: `call${i + 1}`, ...c }));
 }
 
@@ -301,13 +326,13 @@ export function named(line, plot) {
 
 /* ---------- the check ---------- */
 
-export const LIMITS = { beats: [5, 13], words: [9, 62], line: 14, umpire: [1, 4], music: [25, 30, 40] };
+export const LIMITS = { line: 14, each: 9 }; // words in a line at most, and in each of them on average
 
 const UNITS = { zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19 };
 const TENS = { twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90 };
 const ALIKE = { love: 0, twice: 2, double: 2, both: 2, pair: 2, dozen: 12, second: 2, third: 3, fourth: 4, fifth: 5, sixth: 6, seventh: 7, eighth: 8, ninth: 9, tenth: 10 };
 // said with no number meant
-const IDIOMS = /\b(second best|counts? twice|think twice|no one|one court|one hand|(the |just the )?(last|next|same|hard) one|the one after|one more|one last|one by one|one thing|one side|the other one|this one|that one|which one|every one|one another|(two|both) (pairs|players|sides|teams)|(second|third) (set|serve|chance)|final set|first set|in love|love[ds]?|all four|four players|four friends)\b/g;
+const IDIOMS = /\b(second best|second thoughts|second look|one way|one direction|one umpire|one half|both halves|love[–-]all|first ball|counts? twice|think twice|no one|one court|one hand|(the |just the )?(last|next|same|hard) one|the one after|one more|one last|one by one|one thing|one side|the other one|this one|that one|which one|every one|one another|(two|both) (pairs|players|sides|teams)|(second|third) (set|serve|chance)|final set|first set|in love|love[ds]?|all four|four players|four friends)\b/g;
 
 /* Every number a line says, in words or figures ("Seventy-one minutes. Four–two." is 71, 4 and 2). */
 export function numbersIn(line) {
@@ -346,74 +371,46 @@ const KEEPS = [
 const GIVES = /\b(beat|beats|beaten|victor(y|ious)|triumph\w*|champions?|won (it|the match|it all)|wins? (it|the match|it all)|winners? of the match)\b/i;
 const words = (line) => String(line).split(/\s+/).filter((w) => /[\p{L}\p{N}{]/u.test(w)).length;
 
-/* Whether a script is this match's trailer: { ok, beats (put right where that changes nothing said), problems: [in words
-   for whoever wrote it] }. */
-export function checked(script, plot) {
+/* Whether lines are this match's: { ok, lines (put right where that changes nothing said), problems: [in words for whoever
+   wrote them] }. slots: the pages' that need one, in the order they are heard (reel.js slotsOf); whatever is before 'after'
+   is before the umpire's last call. */
+export function checked(script, plot, slots) {
   const problems = [];
-  const wrong = (i, why) => problems.push(i == null ? why : `Beat ${i + 1}: ${why}.`);
-  const given = script && Array.isArray(script.beats) ? script.beats : [];
+  const given = script && Array.isArray(script.lines) ? script.lines : [];
   const byId = new Map(plot.facts.map((f) => [f.id, f]));
-  const calls = new Map(plot.calls.map((c) => [c.id, c]));
-  const beats = given.map((x) => {
-    const who = x && x.who;
-    if (who === 'umpire') return { who, call: String(x.call || '') };
-    if (who === 'silence') return { who };
-    return { who: 'narrator', line: String((x && x.line) || '').replace(/\s+/g, ' ').replace(/'/g, '’').trim(), facts: Array.isArray(x && x.facts) ? x.facts.map(String) : [], tone: TONES.includes(x && x.tone) ? x.tone : 'low' };
-  });
-  const [least, most] = LIMITS.beats;
-  if (beats.length < least || beats.length > most) wrong(null, `It has ${beats.length} beats: keep to between ${least} and ${most}.`);
-
-  const end = plot.over ? beats.findIndex((x) => x.who === 'umpire' && calls.get(x.call) && calls.get(x.call).last) : beats.length;
+  const all = given.filter((x) => x && slots.includes(x.slot)).map((x) => ({
+    slot: x.slot, line: String(x.line || '').replace(/\s+/g, ' ').replace(/'/g, '’').trim(),
+    facts: Array.isArray(x.facts) ? x.facts.map(String) : [], tone: TONES.includes(x.tone) ? x.tone : 'low',
+  })).sort((x, y) => slots.indexOf(x.slot) - slots.indexOf(y.slot));
   let spoken = 0;
-  let at = -1;
   const heard = new Set();
-  beats.forEach((x, i) => {
-    if (x.who === 'umpire') {
-      const c = calls.get(x.call);
-      if (!c) return wrong(i, `there is no call “${x.call}”`);
-      if (heard.has(x.call)) wrong(i, 'that call has been used already');
-      if (c.at < at) wrong(i, `“${c.words}” was called before the one you put ahead of it: keep the calls in the order given`);
-      heard.add(x.call);
-      at = Math.max(at, c.at);
-      if (i && beats[i - 1].who === 'umpire') wrong(i, 'two calls run together: put a line or a silence between them');
-      return undefined;
-    }
-    if (x.who === 'silence') {
-      if (i === 0 || i === beats.length - 1) wrong(i, 'a silence belongs in the middle, just before the turn');
-      return undefined;
-    }
-    if (!x.line) return wrong(i, 'it has no words');
+  const said = new Set();
+  all.forEach((x) => {
+    const wrong = (why) => problems.push(`${x.slot}: ${why}.`);
+    if (heard.has(x.slot)) wrong('it has two lines: keep one');
+    heard.add(x.slot);
+    if (!x.line) { wrong('it has no words'); return; }
+    const own = x.line.toLowerCase();
+    if (said.has(own)) wrong('another page says the same');
+    said.add(own);
     const n = words(x.line);
     spoken += n;
-    if (n > LIMITS.line) wrong(i, `${n} words are too many for one line: ${LIMITS.line} at most, and most lines far fewer`);
-    for (const [test, why] of KEEPS) { const m = x.line.match(test); if (m) wrong(i, `“${m[0]}” ${why}`); }
+    if (n > LIMITS.line) wrong(`${n} words are too many for one line: ${LIMITS.line} at most, and most lines far fewer`);
+    for (const [test, why] of KEEPS) { const m = x.line.match(test); if (m) wrong(`“${m[0]}” ${why}`); }
     const unknown = (x.line.match(/\{[^}]*\}?/g) || []).filter((p) => !placeholders(plot).includes(p));
-    if (unknown.length) wrong(i, `${unknown[0]} isn’t one of the names you were given`);
+    if (unknown.length) wrong(`${unknown[0]} isn’t one of the names you were given`);
     const missing = x.facts.filter((f) => !byId.has(f));
-    if (missing.length) wrong(i, `there is no fact “${missing[0]}”`);
+    if (missing.length) wrong(`there is no fact “${missing[0]}”`);
     const allowed = new Set(x.facts.flatMap((f) => (byId.get(f) ? byId.get(f).numbers : [])));
     const bad = numbersIn(x.line).filter((v) => !allowed.has(v));
-    if (bad.length) wrong(i, `the number ${bad[0]} isn’t in the facts it names (${x.facts.join(', ') || 'none'}): name the fact it comes from, or leave it out`);
-    if (/\bhours?\b/i.test(x.line) && plot.minutes < 60) wrong(i, `the match lasted ${plot.minutes} minutes, not an hour`);
-    if (plot.secret && i < end && GIVES.test(x.line)) wrong(i, 'it gives the ending away: keep that for the umpire’s last call');
-    return undefined;
+    if (bad.length) wrong(`the number ${bad[0]} isn’t in the facts it names (${x.facts.join(', ') || 'none'}): name the fact it comes from, or leave it out`);
+    if (/\bhours?\b/i.test(x.line) && plot.minutes < 60) wrong(`the match lasted ${plot.minutes} minutes, not an hour`);
+    if (plot.secret && x.slot !== 'after' && GIVES.test(x.line)) wrong('it gives the ending away: keep that for the umpire’s last call');
   });
-  const [few, many] = LIMITS.words;
-  if (spoken < few || spoken > many) wrong(null, `The narrator says ${spoken} words in all: keep to between ${few} and ${many}.`);
-  if (beats.length && beats[0].who !== 'narrator') wrong(0, 'open on the narrator');
-  if (beats.filter((x) => x.who === 'silence').length > 1) wrong(null, 'One silence is enough.');
-  if (plot.over) {
-    if (end < 0) wrong(null, `End on the umpire’s last call (${plot.calls.find((c) => c.last).id}).`);
-    else if (beats.length - end > 2 || (beats[end + 1] && beats[end + 1].who !== 'narrator')) wrong(null, 'After the umpire’s last call there is room for one line at most.');
-  }
-  const cuts = beats.filter((x) => x.who === 'umpire').length;
-  const [low, high] = LIMITS.umpire;
-  if (plot.calls.length && (cuts < low || cuts > high)) wrong(null, `It cuts to the umpire ${cuts} times: between ${low} and ${high}.`);
-  if (!problems.length) {
-    const cut = cutOf(beats, plot);
-    if (cut.over > 0) wrong(null, `It runs about ${Math.ceil(cut.over / 1000)} seconds too long: cut a beat or shorten the lines.`);
-  }
-  return { ok: !problems.length, beats, problems };
+  const without = slots.filter((id) => !heard.has(id));
+  if (without.length) problems.push(`There is no line for ${without.join(', ')}.`);
+  if (spoken > LIMITS.each * slots.length) problems.push(`The narrator says ${spoken} words in all: keep to ${LIMITS.each * slots.length} at most.`);
+  return { ok: !problems.length, lines: all, problems };
 }
 
 // The names a line may use.
@@ -421,71 +418,10 @@ export function placeholders(plot) {
   return ['A', 'B'].flatMap((x) => (plot.sides[x].name ? [`{${x}}`, ...plot.sides[x].players.map((_, i) => `{${x}${i + 1}}`)] : []));
 }
 
-/* ---------- the cut ---------- */
-
-const START = 1100; // the ground and the music alone
-const END = 3600; // the last page
-const APART = { 'narrator>narrator': 340, 'narrator>umpire': 260, 'umpire>narrator': 420, silence: 120 };
-const SILENCE = 1500;
-const HOLD = 1300; // the result on screen before the last line, or before the last page
-
-// How long a line takes to say, in ms, where nobody has recorded it yet: slowly, with a breath at each stop.
-export const saidIn = (line) => Math.round(420 + words(line) * 390 + (String(line).match(/[.…!?](?=\s)/g) || []).length * 380);
-const calledIn = (text) => Math.round(500 + words(text) * 330);
-
-/* When everything happens: { ms, music (seconds of the track), over (ms too long, 0 when it fits), parts: [{ at, ms, room
-   (until the next), beat… }], end (the last page's start) }. What time is spare goes between the parts, most of it round
-   the turn. seconds(beat): how long its recording lasts, where there is one. */
-export function cutOf(beats, plot, seconds = () => null) {
-  const calls = new Map(plot.calls.map((c) => [c.id, c]));
-  const parts = beats.map((x) => {
-    const real = seconds(x);
-    if (x.who === 'umpire') { const c = calls.get(x.call); return { ...x, words: named(c.words, plot), say: c.say, board: c.board, point: c.at, last: c.last, ms: real ? real * 1000 : calledIn(named(c.words, plot)) }; }
-    if (x.who === 'silence') return { ...x, ms: SILENCE };
-    return { ...x, words: named(x.line, plot), ms: real ? real * 1000 : saidIn(named(x.line, plot)) };
-  });
-  const gaps = parts.map((p, i) => {
-    const next = parts[i + 1];
-    if (p.last) return HOLD;
-    if (!next) return 700;
-    return p.who === 'silence' || next.who === 'silence' ? APART.silence : APART[`${p.who}>${next.who}`] || 300;
-  });
-  const needs = START + parts.reduce((n, p, i) => n + p.ms + gaps[i], 0) + END;
-  const music = LIMITS.music.find((n) => n * 1000 >= needs) || LIMITS.music[LIMITS.music.length - 1];
-  const spare = Math.max(0, music * 1000 - needs);
-  // a breath after every part, twice as long after a call and round a silence; the last page takes what is over that
-  const weight = parts.map((p, i) => (p.who === 'umpire' || p.who === 'silence' || (parts[i + 1] && parts[i + 1].who === 'silence') ? 2 : 1));
-  const each = Math.min(420, spare / Math.max(1, weight.reduce((n, w) => n + w, 0)));
-  let at = START;
-  const out = parts.map((p, i) => {
-    const room = p.ms + gaps[i] + each * weight[i];
-    const part = { ...p, at: Math.round(at), ms: Math.round(p.ms), room: Math.round(room) };
-    at += room;
-    return part;
-  });
-  return { ms: Math.max(music * 1000, Math.round(at + END)), music, over: Math.max(0, needs - music * 1000), parts: out, end: Math.round(at) };
-}
-
-/* What the studio draws of a trailer (studio/trailer.js), and what is heard with it: the parts as cutOf has them, and round
-   them the scoreboard's names, in the match's own order, and the line of who led, point by point (above level is side
-   0). day: as this iPhone writes it. */
-export function trailerOf(match, plot, beats, { day = '', seconds } = {}) {
-  const cut = cutOf(beats, plot, seconds);
-  const line = statsOf(match).flow;
-  const hi = Math.max(1, ...line);
-  const lo = Math.min(-1, ...line);
-  const s = stateOf(match);
-  return { kind: 'trailer', day, title: plot.title, names: sideLabels(match.setup), winner: s.winner, final: board(s).sets, ms: cut.ms, end: cut.end, music: cut.music, parts: cut.parts, flow: { line, zero: hi / (hi - lo), step: 1 / (hi - lo) } };
-}
-
-/* What is heard with it, for the studio to mix (studio/film.js): each part's recordings at its moment, and the silence.
-   recording(part): what plays for it, one after another, or nothing where nobody has recorded it. */
-export const cuesOf = (content, recording) => content.parts.map((p) => ({ at: p.at / 1000, ms: p.ms, hush: p.who === 'silence', data: p.who === 'silence' ? [] : recording(p) || [] }));
-
 /* How each tone is asked of the voice: its delivery in brackets, which is heard and never said, as the umpire's calls have
    theirs; and the narrator is always The Tennis Broker, low and slow, the cinema's voice rather than the chair's. */
 const HOW = { low: '[low, slow, cinematic]', building: '[building, intense]', hushed: '[hushed, close, slow]', struck: '[struck, deliberate]', warm: '[warm, proud, slow]', wry: '[dry, amused, slow]' };
-export const deliveryOf = (beat, plot) => `${HOW[beat.tone] || HOW.low} ${named(beat.line, plot)}`;
+export const deliveryOf = (line, plot) => `${HOW[line.tone] || HOW.low} ${named(line.line, plot)}`;
 
-// What tells one telling of a match from another, so that each can be asked for in its turn.
-export const seedOf = (plot, turn = 0) => fnv(`${plot.id}:${turn}`);
+// What tells one match from another, and one page of it (of), so that each begins its words somewhere of its own.
+export const seedOf = (plot, of = '') => fnv(`${plot.id}:${of}`);

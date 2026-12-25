@@ -19,8 +19,9 @@ function room() {
 
 const OPENING = 30000; // how long a reel asked for early waits for its page
 
-/* Through its ref: make({ name, music, call, onProgress }) → { uri, silent }, and cancel(). name: the file's. Asked for before the page has
-   opened, a reel waits for it and is then made. content: what the reel says (src/core/reel.js); still: one picture of it. */
+/* Through its ref: make({ content, name, music, cues, onProgress }) → { uri, silent }, and cancel(). name: the file's; cues: what is
+   heard in it (src/core/reel.js cuesOf). Asked for before the page has opened, a reel waits for it and is then made. content: the
+   reel shown playing; still: one picture of it. */
 export const Studio = forwardRef(function Studio({ content, still, style }, ref) {
   const web = useRef(null);
   const ready = useRef(false);
@@ -45,9 +46,9 @@ export const Studio = forwardRef(function Studio({ content, still, style }, ref)
   useEffect(show, [content, still]);
   useEffect(() => () => fail('cancelled'), []);
   useImperativeHandle(ref, () => ({
-    make: ({ name, music, call, onProgress }) => new Promise((ok, no) => {
+    make: ({ content: reel, name, music, cues, onProgress }) => new Promise((ok, no) => {
       if (job.current) { no(new Error('stopped')); return; }
-      job.current = { ok, no, name, onProgress, file: null, ask: `studio.make(${JSON.stringify({ music, call })})`, wait: null };
+      job.current = { ok, no, name, onProgress, file: null, ask: `studio.make(${JSON.stringify({ content: reel, music, cues })})`, wait: null };
       if (ready.current) begin(); else job.current.wait = setTimeout(() => fail('stopped'), OPENING);
     }),
     cancel: () => { if (job.current && job.current.ask) fail('cancelled'); else run('studio.cancel()'); },

@@ -1,29 +1,45 @@
 /* A past match's reel as a film, drawn by the app's own studio/ in Chromium, frame by frame, with its sound: to look at
    without an iPhone.
 
-     node tools/film.mjs --match 0 [--effort] [--still 2000,6000] --out reel.mp4
+     node tools/film.mjs [--match 0] [--sections meet,sets,turn | --sections all] [--turn 0] [--narrator <folder>]
+                         [--still 2000,6000] --out reel.mp4
 
-   --match is one of the sample matches (src/core/sample.js). --still writes pictures of those moments instead (ms).
-   The music is npm run music's; the umpire's call is there where its recordings are. */
+   --match is one of the sample matches (src/core/sample.js); --sections those ticked (src/core/reel.js), the usual ones
+   without it; --turn how many times Write Another was tapped. --narrator is a folder of the lines recorded, each by its slot
+   (meet.mp3, turned.mp3…); without it they are only on the screen. --still writes pictures of those moments instead (ms).
+   The music is npm run music's; the umpire's calls are the app's own recordings. */
 import { execFileSync, spawn } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { build } from 'esbuild';
-import { sayable } from '../src/core/calls.js';
-import { MUSIC, openingCall, reelOf } from '../src/core/reel.js';
+import { spokenNames } from '../src/core/match.js';
+import { ownLines } from '../src/core/lines.js';
+import { allSlots, cuesOf, reelOf, SECTIONS, USUAL } from '../src/core/reel.js';
 import { pastMatches } from '../src/core/sample.js';
+import { plotOf } from '../src/core/story.js';
+import { levels, playings } from '../studio/film.js';
 
 const require = createRequire(import.meta.url);
 const root = resolve(new URL('..', import.meta.url).pathname);
 const args = process.argv.slice(2);
 const arg = (name, or) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : or; };
 const out = resolve(arg('--out', 'reel.mp4'));
-const match = pastMatches()[Number(arg('--match', 0))];
+const past = pastMatches();
+const match = past[Number(arg('--match', 0))];
 const day = new Date(match.id).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
-const content = reelOf(match, { day, effort: args.includes('--effort') });
-const ms = content.scenes.reduce((n, s) => n + s.ms, 0);
+const long = (f) => Number(execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', f], { encoding: 'utf8' }));
+
+const plot = plotOf(match, { matches: past, said: spokenNames(match.setup).map(() => false) });
+const lines = ownLines(plot, allSlots(match, plot), Number(arg('--turn', 0)));
+const asked = arg('--sections', '');
+const chosen = asked === 'all' ? SECTIONS.map((x) => x.id) : asked ? asked.split(',') : USUAL;
+const told = arg('--narrator', '');
+const files = (part) => (part.who === 'umpire' ? part.say.map((id) => join(root, `assets/voice/${id}.wav`)) : [join(told, `${part.slot}.mp3`)]).filter(existsSync);
+const seconds = (part) => (part.who === 'silence' ? 0 : files(part).reduce((n, f) => n + long(f), 0)) || null;
+const content = reelOf(match, plot, { chosen, lines, day, narrator: !!told, seconds });
+const { ms } = content;
 const FPS = 30;
 const PAGES = 3;
 
@@ -58,17 +74,27 @@ if (still) {
     const page = await pageOf();
     while (next < count) { const n = next++; writeFileSync(join(dir, `${String(n).padStart(5, '0')}.jpg`), await frame(page, (n * 1000) / FPS, 'image/jpeg')); }
   }));
-  const track = join(root, `modules/umpire/ios/music/music_${MUSIC.find((n) => n * 1000 >= ms)}.mp3`);
-  const voice = sayable(openingCall(match, [false, false]), (id) => existsSync(join(root, `assets/voice/${id}.wav`))).map((l) => l.say.map((id) => join(root, `assets/voice/${id}.wav`)));
-  // laid as studio/film.js lays it: the call from CALL_AT, the music down under it
-  const long = (f) => Number(execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', f], { encoding: 'utf8' }));
-  const [CALL_AT, PAUSE, LOUD, UNDER] = ['CALL_AT', 'PAUSE', 'MUSIC', 'UNDER'].map((n) => Number(new RegExp(`\\b${n} = ([\\d.]+)`).exec(readFileSync(join(root, 'studio/film.js'), 'utf8'))[1]));
-  const parts = [];
-  let at = CALL_AT;
-  voice.forEach((sentence, n) => { if (n) at += PAUSE; for (const f of sentence) { parts.push([f, at]); at += long(f); } });
-  const down = parts.length ? `if(lt(t,${CALL_AT - 0.3}),${LOUD},if(lt(t,${CALL_AT}),${LOUD}-(${LOUD - UNDER})*(t-${CALL_AT - 0.3})/0.3,if(lt(t,${at}),${UNDER},min(${LOUD},${UNDER}+(${LOUD - UNDER})*(t-${at})/0.6))))` : String(LOUD);
-  const mix = `[1:a]aresample=48000,volume='${down}':eval=frame[m];${parts.map(([, from], n) => `[${n + 2}:a]aresample=48000,aformat=channel_layouts=stereo,adelay=${Math.round(from * 1000)}:all=1[v${n}];`).join('')}[m]${parts.map((x, n) => `[v${n}]`).join('')}amix=inputs=${parts.length + 1}:normalize=0:duration=first,alimiter=limit=0.95:level=0[a]`;
-  const sound = existsSync(track) ? ['-i', track, ...parts.flatMap(([f]) => ['-i', f]), '-filter_complex', mix, '-map', '0:v', '-map', '[a]', '-c:a', 'aac', '-b:a', '160k', '-shortest'] : [];
+  // mixed as studio/film.js mixes it, but for bringing the voices to one loudness
+  const track = join(root, `modules/umpire/ios/music/music_${content.music}.mp3`);
+  const spans = [];
+  const voices = [];
+  for (const cue of cuesOf(content, files)) {
+    let end = cue.at;
+    for (const f of cue.data) { voices.push([f, end]); end += long(f); }
+    if (cue.hush) spans.push([cue.at, cue.at + cue.ms / 1000, 0.03]); else if (end > cue.at) spans.push([cue.at, end, 0.22]);
+  }
+  let sound = [];
+  if (existsSync(track)) {
+    const lasts = long(track);
+    const points = levels(spans, ms / 1000, lasts);
+    const level = points.slice(1).reduceRight((rest, [t, v], i) => { const [a, b] = points[i]; return t > a ? `if(lt(t,${t}),${b}+(${v - b})*(t-${a})/${t - a},${rest})` : rest; }, String(points.at(-1)[1]));
+    const plays = playings(ms / 1000, lasts, spans);
+    const inputs = [...plays.map(() => track), ...voices.map(([f]) => f)];
+    const music = plays.map((p, i) => `[${i + 1}:a]aresample=48000,adelay=${Math.round(p.at * 1000)}:all=1${p.from != null ? `,afade=t=in:st=${p.from}:d=0.8` : ''}${p.to != null ? `,afade=t=out:st=${p.to - 0.8}:d=0.8` : ''}[p${i}];`).join('');
+    const said = voices.map(([, at], i) => `[${plays.length + i + 1}:a]aresample=48000,aformat=channel_layouts=stereo,adelay=${Math.round(at * 1000)}:all=1[v${i}];`).join('');
+    const mix = `${music}${plays.map((_, i) => `[p${i}]`).join('')}amix=inputs=${plays.length}:normalize=0,volume='${level}':eval=frame[m];${said}[m]${voices.map((_, i) => `[v${i}]`).join('')}amix=inputs=${voices.length + 1}:normalize=0:duration=longest,alimiter=limit=0.95:level=0,atrim=0:${ms / 1000}[a]`;
+    sound = [...inputs.flatMap((f) => ['-i', f]), '-filter_complex', mix, '-map', '0:v', '-map', '[a]', '-c:a', 'aac', '-b:a', '160k', '-shortest'];
+  }
   await new Promise((ok, no) => {
     const ff = spawn('ffmpeg', ['-v', 'error', '-y', '-framerate', String(FPS), '-i', join(dir, '%05d.jpg'), ...sound, '-vf', 'scale=out_color_matrix=bt709:out_range=tv', '-c:v', 'libx264', '-preset', 'medium', '-crf', arg('--crf', '18'), '-pix_fmt', 'yuv420p', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-movflags', '+faststart', out], { stdio: 'inherit' });
     ff.on('exit', (code) => (code ? no(new Error('ffmpeg')) : ok()));

@@ -134,10 +134,11 @@ export function Rows({ children }) {
 /* A row: a picture where it has one (icon: one of icons.js's, drawn in the app's green), its name, and on the right
    a value (coloured by tone), a control, or a chevron when it opens something. With onPress the whole row is the
    button (tint: green words, a step on; danger: red words, a step that ends or removes something); selected (true or
-   false) is for a row that is one of a list to choose from, and marks the one chosen. actions are VoiceOver's actions
+   false) is for a row that is one of a list to choose from, and marks the one chosen; checked (true or false) for one of a list
+   to tick as many of as are wanted. actions are VoiceOver's actions
    on the row ([{ name, label }], e.g. Delete for a row that is swiped to delete: ui/swipeRow.js), each done by
    onAction(name). */
-export function Row({ title, detail, value, tone, right, onPress, tint, danger, chevron, label, disabled, selected, actions, onAction, icon: Picture }) {
+export function Row({ title, detail, value, tone, right, onPress, tint, danger, chevron, label, disabled, selected, checked, actions, onAction, icon: Picture }) {
   const C = useColours();
   const T = useType();
   const s = useS();
@@ -159,9 +160,9 @@ export function Row({ title, detail, value, tone, right, onPress, tint, danger, 
   }
   return (
     <Pressable
-      accessibilityRole="button"
+      accessibilityRole={checked == null ? 'button' : 'checkbox'}
       accessibilityLabel={label || title}
-      accessibilityState={selected == null ? { disabled: !!disabled } : { disabled: !!disabled, selected: !!selected }}
+      accessibilityState={{ disabled: !!disabled, ...(selected == null ? null : { selected: !!selected }), ...(checked == null ? null : { checked: !!checked }) }}
       accessibilityActions={actions}
       onAccessibilityAction={actions && onAction ? (e) => onAction(e.nativeEvent.actionName) : undefined}
       disabled={disabled}
