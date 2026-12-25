@@ -65,10 +65,10 @@ struct MoreView: View {
     }
 
     private func label(_ title: String, _ symbol: String, _ colour: Color? = nil) -> some View {
-        HStack(spacing: 10) {
-            Image(systemName: symbol).frame(width: 24).foregroundStyle(colour ?? Color.soft)
+        HStack(spacing: 8) {
+            Image(systemName: symbol).frame(width: 21).foregroundStyle(colour ?? Color.soft)
             Text(title).foregroundStyle(colour ?? Color.white).lineLimit(1).minimumScaleFactor(0.7)
-            Spacer(minLength: 0)
+                .frame(maxWidth: .infinity, alignment: .leading)
         }
         .font(.system(size: 17, weight: .medium))
     }

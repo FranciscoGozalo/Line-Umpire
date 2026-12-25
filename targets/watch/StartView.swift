@@ -101,7 +101,7 @@ struct PlayersView: View {
     }
 }
 
-/// A first name: said, written or typed, or one used lately.
+/// One of the players, who are iPhone's own list too, A to Z; or someone new, their first name said, written or typed.
 struct NameView: View {
     @EnvironmentObject private var umpire: Umpire
     @Environment(\.dismiss) private var dismiss
@@ -109,17 +109,23 @@ struct NameView: View {
 
     var body: some View {
         List {
-            TextField("First Name", text: $name)
-                .textInputAutocapitalization(.words)
-            if !name.isEmpty { Button("No Name") { name = ""; dismiss() } }
-            let others = umpire.people.filter { person in !umpire.setup.players.contains { $0.contains(person) } }
-            if !others.isEmpty {
-                Section("Players") {
-                    ForEach(others, id: \.self) { person in Button(person) { name = person; dismiss() } }
-                }
+            ForEach(others, id: \.self) { person in Button(person) { name = person; dismiss() } }
+            Section {
+                TextField("First Name", text: $name)
+                    .textInputAutocapitalization(.words)
+                if !name.isEmpty { Button("Nobody") { name = ""; dismiss() } }
+            } header: {
+                if !others.isEmpty { Text("Someone Else") }
             }
         }
-        .navigationTitle("Name")
+        .navigationTitle("Who’s Playing?")
+    }
+
+    // those not in the match already
+    private var others: [String] {
+        umpire.people
+            .filter { person in !umpire.setup.players.contains { $0.contains(person) } }
+            .sorted { $0.localizedCaseInsensitiveCompare($1) == .orderedAscending }
     }
 }
 
