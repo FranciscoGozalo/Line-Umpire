@@ -139,7 +139,7 @@ struct FormatView: View {
             Toggle(isOn: $umpire.setup.format.deciding) { words("Sudden-Death\nDeuce", "At deuce, the next point wins the game.") }
                 .id("deuce")
             Toggle(isOn: $umpire.setup.format.timed) {
-                words("Timed Change of Ends", "90 seconds, two minutes between sets. The umpire says “Time” with 30 seconds to go.")
+                words("Timed Change of Ends", "90 seconds, two minutes between sets. A tap on the wrist with 30 seconds to go.")
             }
         }
     }
@@ -157,13 +157,6 @@ struct OptionsView: View {
 
     private var list: some View {
         List {
-            Toggle(isOn: Binding(get: { umpire.settings.calls }, set: { on in umpire.change { $0.calls = on } })) {
-                words("Call the Score", "From iPhone while its scoreboard is on, otherwise from Apple Watch.")
-            }
-            Toggle(isOn: Binding(get: { umpire.settings.server }, set: { on in umpire.change { $0.server = on } })) {
-                words("Say Who Serves", "As each game begins, for names recorded on iPhone.")
-            }
-            Toggle("Call Change of Ends", isOn: Binding(get: { umpire.settings.ends }, set: { on in umpire.change { $0.ends = on } }))
             Toggle(isOn: Binding(get: { umpire.settings.faults }, set: { on in umpire.change { $0.faults = on } })) {
                 words("Record Faults", "Tap Fault when a serve misses, and again within four seconds for a let.")
             }
@@ -174,14 +167,11 @@ struct OptionsView: View {
                         words("Double Pinch", "Pinch finger and thumb together twice in place of tapping Fault. Series 9, SE 3, Ultra 2 or later.")
                     }
                 }
-                Toggle(isOn: Binding(get: { umpire.settings.callFaults }, set: { on in umpire.change { $0.callFaults = on } })) {
-                    words("Call Faults", "Says “Fault” and “Let” out loud.")
-                }
             }
             Toggle(isOn: Binding(get: { umpire.settings.workout }, set: { on in umpire.change { $0.workout = on } })) {
                 words("Match as a Workout", Workout.shared.refused && umpire.settings.workout
                     ? "Umpire can’t add workouts. On iPhone, open Settings, Privacy & Security, Health, then Umpire."
-                    : "Keeps the score on screen, lets the umpire speak with your wrist down, and adds the match to Fitness.")
+                    : "Keeps the score on screen, and adds the match to Fitness.")
             }
         }
     }

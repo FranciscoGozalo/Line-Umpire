@@ -13,7 +13,8 @@ export const board = (on) => { Native.board(!!on).catch(() => {}); };
 // a recording's bytes, or a reel's music's ("music_25"), in base64; null when it isn't here
 export const bytes = (id) => Native.bytes(id).catch(() => null);
 export const keepName = (id, uri) => Native.keepName(id, uri).catch(() => false);
-export const sendNames = (ids) => Native.sendNames(ids);
+// Umpire opened on Apple Watch, for a match set up here; false when it has to be opened by hand.
+export const openWatch = () => Native.openWatch().catch(() => false);
 export const tell = (state) => Native.tell(state);
 export const watch = () => Native.watch();
 

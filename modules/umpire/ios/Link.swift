@@ -2,11 +2,12 @@
 //
 // The Watch keeps the score. What it says goes to the JavaScript ("onHeard"), or waits for it (take): how the match
 // stands, of which only the latest matters, and each finished match by itself, which is kept here until the JavaScript has
-// it. The Watch is told the names iPhone knows and whether its scoreboard is on (send). While it is on, the Watch asks
-// for each call to be made here (say): it is played before anything else and without the JavaScript, and the Watch, which
-// waits for the answer, speaks itself when there is none.
+// it. The Watch is told the names iPhone knows, whether its scoreboard is on, and a match set up here to be begun there
+// (send). While the scoreboard is on, the Watch asks for each call to be made here (say): it is played before anything else
+// and without the JavaScript. The Watch itself never makes a sound.
 
 import ExpoModulesCore
+import HealthKit
 import UIKit
 import WatchConnectivity
 
@@ -19,7 +20,6 @@ final class Link: NSObject, WCSessionDelegate {
   private var observing = false
   private var waiting: [[String: Any]] = []
   private var last: [String: Any]? = nil
-  private var sent: Set<String> = []
   // the scoreboard is on: calls are made here. Read and set on the main thread.
   var board = false
   private static let finished = "umpireFinished"
@@ -89,15 +89,26 @@ final class Link: NSObject, WCSessionDelegate {
     if let state { push(state) }
   }
 
-  /// A name's recording, once to each Watch app installed (what was sent is forgotten when that changes).
-  func sendName(_ id: String, _ file: URL) {
-    guard WCSession.isSupported() else { return }
-    let session = WCSession.default
-    guard session.activationState == .activated, session.isPaired, session.isWatchAppInstalled else { return }
-    lock.lock()
-    let new = sent.insert(id).inserted
-    lock.unlock()
-    if new { session.transferFile(file, metadata: ["name": id]) }
+  // MARK: Opening the Watch's app
+
+  private let health = HKHealthStore()
+
+  /// Has watchOS open Umpire on the Watch, for a match set up here: Apple's way for a workout begun from iPhone, and so
+  /// with Health's permission, asked here once for both. Answers whether it was opened.
+  func open(_ done: @escaping (Bool) -> Void) {
+    let session = WCSession.isSupported() ? WCSession.default : nil
+    guard let session, session.activationState == .activated, session.isPaired, session.isWatchAppInstalled, HKHealthStore.isHealthDataAvailable() else { return done(false) }
+    let read: Set<HKObjectType> = [HKQuantityType(.activeEnergyBurned), HKQuantityType(.heartRate), HKQuantityType(.distanceWalkingRunning)]
+    health.requestAuthorization(toShare: [HKObjectType.workoutType()], read: read) { [health] _, error in
+      if let error { NSLog("[Umpire] Health: %@", String(describing: error)) }
+      let what = HKWorkoutConfiguration()
+      what.activityType = .tennis
+      what.locationType = .unknown
+      health.startWatchApp(with: what) { opened, error in
+        NSLog("[Umpire] the Watch's app: %@", opened ? "opened" : String(describing: error))
+        done(opened)
+      }
+    }
   }
 
   private func heard(_ message: [String: Any], reply: (([String: Any]) -> Void)? = nil) {
@@ -106,7 +117,7 @@ final class Link: NSObject, WCSessionDelegate {
     if let reply {
       if let call {
         DispatchQueue.main.async {
-          // only with the scoreboard in front: from a pocket or a bag, the Watch is the one to hear
+          // only with the scoreboard in front: not from a pocket or a bag
           let said = self.board && UIApplication.shared.applicationState == .active && Voice.shared.play(call)
           NSLog("[Umpire] asked by the Watch to say %@: %@", call.map { $0.joined(separator: "+") }.joined(separator: ", "), said ? "said" : "not said")
           reply(["said": said])
@@ -144,9 +155,6 @@ final class Link: NSObject, WCSessionDelegate {
 
   func sessionWatchStateDidChange(_ session: WCSession) {
     NSLog("[Umpire] the Watch changed: paired %d, app installed %d", session.isPaired ? 1 : 0, session.isWatchAppInstalled ? 1 : 0)
-    lock.lock()
-    sent = []
-    lock.unlock()
     pushLast()
   }
 

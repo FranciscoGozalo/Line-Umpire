@@ -120,4 +120,25 @@ for _ in 0..<300 { heard.append(takes.next("a", have.contains)) }
 for n in 1..<heard.count where heard[n] == heard[n - 1] { print("a take was said twice running"); exit(1) }
 for n in stride(from: 0, to: heard.count, by: 3) where Set(heard[n..<n + 3]).count != 3 { print("a take was left out"); exit(1) }
 if takes.next("b", have.contains) != "b" || takes.next("c", have.contains) != "c" { print("a recording with one take"); exit(1) }
+// a match set up on iPhone: begun once, never over one in play, and only set up when it comes late
+let asked = Start(["id": "2026-12-25T10:00:00.000Z", "at": 1000.0, "setup": ["kind": "doubles", "players": [["Ana", "Ben"], ["Cat", "Dan"]], "server": 1, "format": ["sets": 1]] as [String: Any],
+                   "toss": ["won": 0, "serve": false] as [String: Any]])!
+if asked.setup.names != ["Ana & Ben", "Cat & Dan"] || asked.setup.format.sets != 1 || asked.toss?.server != asked.setup.server { print("a match set up on iPhone is read as another"); exit(1) }
+let before = "2026-12-25T09:59:59.999Z"
+let told: [(Start.What, Start.What)] = [
+    (asked.what(now: 2000, last: "", playing: false), .begin), (asked.what(now: 2000, last: before, playing: false), .begin),
+    (asked.what(now: 2000, last: asked.id, playing: false), .leave), (asked.what(now: 2000, last: asked.id, playing: true), .leave),
+    (asked.what(now: 2000, last: "2026-12-25T10:00:00.001Z", playing: false), .leave), (asked.what(now: 2000, last: before, playing: true), .refuse),
+    (asked.what(now: 1000 + Start.fresh, last: before, playing: false), .setUp),
+]
+for (n, (got, want)) in told.enumerated() where got != want { print("a match set up on iPhone, case \(n + 1): \(got), not \(want)"); exit(1) }
+if Start(nil) != nil || Start(["id": "", "at": 1, "setup": [:] as [String: Any]]) != nil || Start(["id": "x", "at": 1]) != nil { print("a match without its setup is begun"); exit(1) }
+
+// what iPhone can say: the built-in recordings, and the names it has sent word of
+var clips = Clips()
+if Recordings.all.count < 400 || !clips.has("score_deuce") || clips.has("") || clips.hasName("Ana") { print("the recordings iPhone has"); exit(1) }
+clips.names = [Clips.id("Ana", on: false), Clips.id("ana", on: true)]
+if !clips.hasName("Ana") || clips.hasName("Ben") { print("the names iPhone has"); exit(1) }
+if Clips.id("Ana", on: true) != CommandLine.arguments[2] { print("a name's recording goes by another name here"); exit(1) }
+
 print("\(list.count) matches, \(points) points: the Watch and the iPhone agree")

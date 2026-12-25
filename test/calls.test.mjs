@@ -5,10 +5,10 @@ import { join } from 'node:path';
 import { allTakes, recordings, sayable, takeId, takes, takesOf, tossed, whoFor, words } from '../src/core/calls.js';
 import { answered, asks, begin, canTakeBack, endMatch, fault, formatWords, give, letServe, newer, isOver, readMatch, resultOf, sayAgain, serverOf, serves, startMatch, stateOf, takeBack, timeUp, voices } from '../src/core/match.js';
 import { nameId, nameTexts, recordingsOf } from '../src/core/names.js';
-import { readMatches, remember, restOf, takeIn, withMatch } from '../src/core/state.js';
+import { START_FRESH, readMatches, readStart, remember, restOf, saysOf, startOf, takeIn, withMatch } from '../src/core/state.js';
 import { serverNow } from '../src/core/score.js';
 import { golden, text } from '../tools/golden.mjs';
-import { COPIES, mastersHere, webList } from '../tools/voice-files.mjs';
+import { COPIES, WATCH_LIST, mastersHere, watchList, webList } from '../tools/voice-files.mjs';
 
 const root = new URL('..', import.meta.url).pathname;
 const setup = { kind: 'singles', players: [['Ana', ''], ['Ben', '']], server: 0, format: { sets: 3, final: 'set', deciding: false } };
@@ -134,10 +134,12 @@ test('the recordings are the same in the iPhone app, the Watch app and the brows
   const here = mastersHere();
   const all = new Set(allTakes().map((t) => t.id));
   for (const id of here) assert.ok(all.has(id), `${id} is on no call`);
-  for (const dir of COPIES) {
-    assert.deepEqual(readdirSync(dir).map((f) => f.replace('.m4a', '')).sort(), here);
-    for (const id of here) assert.ok(statSync(join(dir, `${id}.m4a`)).size > 2000, id);
-  }
+  assert.deepEqual(readdirSync(COPIES).map((f) => f.replace('.m4a', '')).sort(), here);
+  for (const id of here) assert.ok(statSync(join(COPIES, `${id}.m4a`)).size > 2000, id);
+  // the Watch, which never makes a sound, knows them by name and has none
+  assert.equal(readFileSync(WATCH_LIST, 'utf8'), watchList(here));
+  assert.deepEqual(readdirSync(join(root, 'targets/watch'), { recursive: true }).filter((f) => /\.(m4a|mp3|wav|caf)$/.test(f)), []);
+  for (const f of readdirSync(join(root, 'targets/watch')).filter((x) => x.endsWith('.swift'))) assert.doesNotMatch(readFileSync(join(root, 'targets/watch', f), 'utf8'), /AVFoundation|AVAudio|AVSpeech/, f);
   assert.equal(readFileSync(join(root, 'modules/umpire/clips.web.js'), 'utf8'), webList(here));
 });
 
@@ -359,4 +361,39 @@ test('iPhone takes in the match as the Watch keeps it, and keeps the finished on
 
 test('the matches the Watch is held to are the ones these rules play (npm run golden)', () => {
   assert.equal(readFileSync(join(root, 'test/golden.json'), 'utf8'), text(golden()));
+});
+
+test('a match set up on iPhone is on its way until the Watch has it', () => {
+  const none = { match: null, matches: [], people: [], cleared: '' };
+  const start = startOf({ ...setup, players: [[' Ana ', ''], ['Ben', '']] }, { won: 1, serve: false }, 5000);
+  assert.equal(start.id, new Date(5000).toISOString());
+  assert.deepEqual(start.setup.players, [['Ana', ''], ['Ben', '']]);
+  assert.equal(start.setup.server, 0, 'who won the toss chose to receive');
+  assert.equal(startOf(setup, null, 5000).toss, null);
+  const on = { ...none, start };
+  // begun: it comes back under the same id
+  const begun = { ...startMatch(start.setup, 9000, start.toss), id: start.id };
+  const now = takeIn(on, { match: begun });
+  assert.equal(now.start, null);
+  assert.equal(now.match.id, start.id);
+  // word of an older match, and of nothing at all, leaves it waiting
+  assert.equal(takeIn(on, { match: startMatch(setup, 1000) }).start, start);
+  assert.equal(takeIn(on, { people: ['Cat'] }).start, start);
+  // over before iPhone heard of it; put away; begun by hand instead; and another in play on the Watch
+  assert.equal(takeIn(on, { finished: { ...begun, won: games('000000000000') } }).start, null);
+  assert.equal(takeIn(on, { cleared: start.id }).start, null);
+  assert.equal(takeIn(on, { match: startMatch(setup, 6000) }).start, null);
+  const busy = takeIn(on, { match: startMatch(setup, 1000), refused: start.id });
+  assert.equal(busy.start, null);
+  assert.equal(busy.match.id, new Date(1000).toISOString());
+  // kept while it may still begin by itself, and no longer
+  assert.deepEqual(readStart(JSON.parse(JSON.stringify(start)), 6000), start);
+  assert.equal(readStart(start, 5000 + START_FRESH), null);
+  for (const bad of [null, {}, { id: 'x' }, { id: 'x', at: 5000 }]) assert.equal(readStart(bad, 6000), null);
+  assert.equal(readFileSync(join(root, 'targets/watch/Start.swift'), 'utf8').includes('fresh: Double = 10 * 60 * 1000'), START_FRESH === 600000);
+});
+
+test('what is called besides the score', () => {
+  assert.deepEqual(saysOf(null), { ends: true, server: true, faults: false });
+  assert.deepEqual(saysOf({ ends: false, server: false, faults: true }), { ends: false, server: false, faults: true });
 });

@@ -7,6 +7,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { nameId } from '../src/core/names.js';
 
 const root = new URL('..', import.meta.url).pathname;
 const swiftc = process.env.SWIFTC || 'swiftc';
@@ -17,8 +18,8 @@ test('the Watch’s score, words and recordings are the iPhone’s', { skip: the
   const dir = mkdtempSync(join(tmpdir(), 'umpire-'));
   try {
     const check = join(dir, 'check');
-    execFileSync(swiftc, ['tools/swift-check/main.swift', ...['Score', 'Calls', 'Match'].map((f) => `targets/watch/${f}.swift`), '-o', check], { cwd: root });
-    assert.match(execFileSync(check, ['test/golden.json'], { cwd: root, encoding: 'utf8' }), /agree/);
+    execFileSync(swiftc, ['tools/swift-check/main.swift', ...['Score', 'Calls', 'Match', 'Start', 'Recordings'].map((f) => `targets/watch/${f}.swift`), '-o', check], { cwd: root });
+    assert.match(execFileSync(check, ['test/golden.json', nameId('Ana', true)], { cwd: root, encoding: 'utf8' }), /agree/);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

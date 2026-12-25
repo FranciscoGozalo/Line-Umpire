@@ -67,6 +67,15 @@ struct Toss: Equatable {
     var serve: Bool
     /// The side that serves first.
     var server: Int { serve ? won : 1 - won }
+
+    init(won: Int, serve: Bool) {
+        self.won = won
+        self.serve = serve
+    }
+    init?(_ dict: [String: Any]?) {
+        guard let dict, let side = (dict["won"] as? NSNumber)?.intValue, side == 0 || side == 1 else { return nil }
+        self.init(won: side, serve: (dict["serve"] as? NSNumber)?.boolValue ?? true)
+    }
 }
 
 /// What the Watch measured of its wearer during the match, when it ran as a workout.
@@ -147,9 +156,7 @@ struct Match: Equatable {
         second = (dict["second"] as? NSNumber)?.boolValue ?? false
         let said = dict["order"] as? String ?? ""
         order = said.count % 2 == 0 && said.count <= 6 && said.allSatisfy { "01-".contains($0) } ? said : ""
-        if let t = dict["toss"] as? [String: Any], let side = (t["won"] as? NSNumber)?.intValue, side == 0 || side == 1 {
-            toss = Toss(won: side, serve: (t["serve"] as? NSNumber)?.boolValue ?? true)
-        }
+        toss = Toss(dict["toss"] as? [String: Any])
         if let b = dict["body"] as? [String: Any] {
             func count(_ key: String) -> Int { max(0, (b[key] as? NSNumber)?.intValue ?? 0) }
             let read = Measured(kcal: count("kcal"), heart: count("heart"), peak: count("peak"), metres: count("metres"))

@@ -1,0 +1,64 @@
+// What iPhone asks of the Watch: a match set up there and to be begun here, and what it wants called. And what it can
+// say, so that a call is only ever put together from recordings it has.
+
+import Foundation
+
+/// A match set up on iPhone (src/core/state.js startOf). It is told again each time the Watch opens, so that it is there
+/// whichever of the two is opened first; its id, which the match then has, is what makes it begin once.
+struct Start: Equatable {
+    /// It begins by itself for this long after Start was tapped on iPhone; after that somebody opened the Watch for another reason.
+    static let fresh: Double = 10 * 60 * 1000
+
+    let id: String
+    let at: Double
+    let setup: Setup
+    let toss: Toss?
+
+    enum What { case leave, refuse, setUp, begin }
+
+    init?(_ dict: [String: Any]?) {
+        guard let dict, let id = dict["id"] as? String, !id.isEmpty, let at = (dict["at"] as? NSNumber)?.doubleValue,
+              let setup = dict["setup"] as? [String: Any] else { return nil }
+        self.id = id
+        self.at = at
+        self.setup = Setup(setup)
+        toss = Toss(dict["toss"] as? [String: Any])
+    }
+
+    /// last: the one taken in before; playing: a match is in play here, which nothing from iPhone puts away.
+    func what(now: Double, last: String, playing: Bool) -> What {
+        if id <= last { return .leave }
+        if playing { return .refuse }
+        return now - at < Start.fresh ? .begin : .setUp
+    }
+}
+
+/// What iPhone calls besides the score: a change of ends, who serves as a game begins, and faults.
+struct Says: Equatable {
+    var ends = true
+    var server = true
+    var faults = false
+
+    init() {}
+    init(_ dict: [String: Any]) {
+        ends = (dict["ends"] as? NSNumber)?.boolValue ?? true
+        server = (dict["server"] as? NSNumber)?.boolValue ?? true
+        faults = (dict["faults"] as? NSNumber)?.boolValue ?? false
+    }
+    var plain: [String: Any] { ["ends": ends, "server": server, "faults": faults] }
+}
+
+/// The recordings iPhone has: those built into the app (Recordings.swift), and the names it has said are recorded there.
+struct Clips {
+    var names: Set<String> = []
+
+    func has(_ id: String) -> Bool { id.hasPrefix("name_") ? names.contains(id) : Recordings.all.contains(id) }
+    func hasName(_ spoken: String) -> Bool { !spoken.isEmpty && has(Clips.id(spoken, on: false)) && has(Clips.id(spoken, on: true)) }
+
+    /// A name's recordings by the name's own words, worked out the same way on iPhone (src/core/names.js nameId; "2:" is how
+    /// it was asked for): "name_1a2b3c4d", with "_on" for the one said when the sentence goes on, and "_t2" and "_t3" for
+    /// its other takes.
+    static func id(_ spoken: String, on: Bool) -> String {
+        "name_" + String(format: "%08x", Match.fnv("2:" + spoken.lowercased())) + (on ? "_on" : "")
+    }
+}

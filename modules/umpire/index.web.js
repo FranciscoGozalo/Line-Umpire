@@ -43,7 +43,7 @@ export async function bytes(id) {
   } catch (e) { return null; }
 }
 export const keepName = async () => false;
-export const sendNames = () => {};
+export const openWatch = async () => false;
 export const tell = () => {};
 export const watch = () => ({ supported: true, paired: true, installed: true, reachable: true });
 export const onHeard = () => () => {};

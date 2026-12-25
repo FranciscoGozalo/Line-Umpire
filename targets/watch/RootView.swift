@@ -38,12 +38,8 @@ struct MoreView: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 6) {
-                row("Say It Again", "megaphone.fill") { umpire.sayAgain() }
-                Button { umpire.change { $0.calls.toggle() } } label: {
-                    label(umpire.settings.calls ? "Calls On" : "Calls Off", umpire.settings.calls ? "speaker.wave.2.fill" : "speaker.slash.fill")
-                }
-                .accessibilityLabel("Calls")
-                .accessibilityValue(umpire.settings.calls ? "On" : "Off")
+                // from iPhone, while its scoreboard is on: the Watch itself never makes a sound
+                if umpire.board || umpire.shown != nil { row("Say It Again", "megaphone.fill") { umpire.sayAgain() } }
                 // in singles there is only the other one; in doubles, whoever it is by name
                 row("Change Server", "tennisball.fill") {
                     guard let match = umpire.match else { return }

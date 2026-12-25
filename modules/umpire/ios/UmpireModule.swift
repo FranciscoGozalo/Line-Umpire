@@ -47,18 +47,14 @@ public class UmpireModule: Module {
       return Voice.shared.bytes(id)?.base64EncodedString()
     }
 
-    // A name just recorded, tidied and kept under its id, and sent to the Watch.
+    // A name just recorded, tidied and kept under its id.
     AsyncFunction("keepName") { (id: String, file: URL) -> Bool in
-      guard let kept = Voice.shared.keepName(id, from: file) else { return false }
-      Link.shared.sendName(id, kept)
-      return true
+      return Voice.shared.keepName(id, from: file) != nil
     }
 
-    // Names' recordings, sent to a Watch that may not have them yet.
-    Function("sendNames") { (ids: [String]) in
-      for id in ids {
-        if let url = Voice.shared.name(id) { Link.shared.sendName(id, url) }
-      }
+    // Umpire opened on the Watch, for a match just set up here.
+    AsyncFunction("openWatch") { (promise: Promise) in
+      Link.shared.open { promise.resolve($0) }
     }
 
     Function("tell") { (state: [String: Any]) in

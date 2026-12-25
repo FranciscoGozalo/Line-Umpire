@@ -1,6 +1,5 @@
-// A match is a tennis workout, if you say so: while it runs, Umpire stays in front on the Watch and may speak with the
-// wrist down, which watchOS allows an app during a workout (and only with its audio background mode: Info.plist), and the
-// match is added to Fitness when it ends. What the Watch measured of its wearer meanwhile (calories, heart rate,
+// A match is a tennis workout, if you say so: while it runs, Umpire stays in front on the Watch and goes on with the wrist
+// down, and the match is added to Fitness when it ends. What the Watch measured of its wearer meanwhile (calories, heart rate,
 // distance) is kept with the match, for its page on iPhone and, only if they choose it there, its reel. Nothing else is
 // read from Health.
 //

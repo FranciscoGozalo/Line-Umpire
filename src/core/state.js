@@ -1,18 +1,35 @@
 /* What iPhone holds, and how it takes in what the Watch tells it. The Watch alone keeps the score (Francisco, 24
    December 2026: "The score tracking during the match needs to exist only on the watch, not the phone"): iPhone shows
-   the match as a scoreboard, keeps the finished ones and makes their reels. So a match goes one way, from the Watch:
+   the match as a scoreboard, calls it, keeps the finished ones and makes their reels. So a match goes one way, from the Watch:
 
-     { match, cleared, people, finished, rest }
+     { match, cleared, people, finished, rest, refused }
 
    match is the one being played or just won, cleared the id of the one last put away, finished a match over, sent by
-   itself so that it arrives even if iPhone was at home, and rest a change of ends being timed. iPhone tells the Watch the names it knows and whether its
-   scoreboard is on, which is when the calls come from it (modules/umpire). */
-import { isOver, newer, readMatch } from './match.js';
+   itself so that it arrives even if iPhone was at home, rest a change of ends being timed, and refused a match set up here that couldn't begin for another in
+   play there. iPhone tells the Watch the names it knows, whether its scoreboard is on, which is when it calls, and a match
+   set up here for the Watch to begin (startOf; Francisco, 25 December 2026: "I would like the initial setup for a match to
+   be on the phone"), whose id the match then has (modules/umpire, targets/watch/Start.swift). */
+import { isOver, newer, readMatch, setupOf } from './match.js';
 
 export const MATCHES_KEPT = 300; // a player's page goes back over them (players.js)
 export const PEOPLE_KEPT = 24;
 
 const names = (list) => (Array.isArray(list) ? list.filter((n) => typeof n === 'string' && n) : []);
+
+/* A match set up here, to be begun on the Watch: { id, at, setup, toss }. It waits there for the Watch to open, and
+   begins by itself for ten minutes (START_FRESH, Start.swift's too); after that it is only set up there, and is let go here. */
+export const START_FRESH = 10 * 60 * 1000;
+export function startOf(setup, toss = null, now = Date.now()) {
+  const won = toss && (toss.won === 0 || toss.won === 1) ? { won: toss.won, serve: toss.serve !== false } : null;
+  return { id: new Date(now).toISOString(), at: now, setup: { ...setupOf(setup), ...(won ? { server: won.serve ? won.won : 1 - won.won } : {}) }, toss: won };
+}
+export function readStart(s, now = Date.now()) {
+  if (!s || typeof s !== 'object' || typeof s.id !== 'string' || !(Number(s.at) > now - START_FRESH) || !s.setup) return null;
+  return startOf(s.setup, s.toss, Number(s.at));
+}
+
+// What is called besides the score: a change of ends, who serves as a game begins, and faults.
+export const saysOf = (s) => ({ ends: !s || s.ends !== false, server: !s || s.server !== false, faults: !!s && s.faults === true });
 
 // The names just used go first.
 export function remember(people, used) {
@@ -46,6 +63,9 @@ export function takeIn(mine, theirs) {
   if (typeof theirs.cleared === 'string' && theirs.cleared) out.cleared = theirs.cleared;
   if (told && told.id !== out.cleared) out.match = newer(out.match, told);
   if (out.match && out.match.id === out.cleared) out.match = null;
+  // begun there, or one after it; or not to be, for another match in play
+  const { start } = out;
+  if (start && ((told && told.id >= start.id) || [theirs.finished && theirs.finished.id, theirs.cleared, theirs.refused].includes(start.id))) out.start = null;
   // the Watch says so for as long as it lasts, and no longer
   if (told) out.rest = out.match && out.match.id === told.id && !isOver(told) ? restOf(theirs.rest) : null;
   if (!out.match) out.rest = null;

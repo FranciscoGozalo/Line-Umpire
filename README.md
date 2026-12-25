@@ -1,7 +1,7 @@
 # Umpire
 
-An app for Apple Watch that keeps the score of a tennis match and calls it out loud, in The Tennis Broker voice, with the
-players' names. Tap the side that won the point: "Fifteen–love." "Advantage Ana." "Game, Ben. Ben leads three games to
+An app for Apple Watch that keeps the score of a tennis match, which iPhone calls out loud in The Tennis Broker voice, with
+the players' names. Tap the side that won the point: "Fifteen–love." "Advantage Ana." "Game, Ben. Ben leads three games to
 two. Change ends." iPhone is its scoreboard, keeps the finished matches and makes a reel of each.
 
 It was Line Umpire, which called the lines from a camera on the back fence. On 23 December 2026 Francisco asked for a
@@ -15,8 +15,8 @@ is the same app (`com.franciscogozalo.lineumpire`).
 
 - **The score is kept on the Watch, and nowhere else** (Francisco, 24 December 2026: "The score tracking during the match
   needs to exist only on the watch, not the phone. The phone can be used as a tiny scoreboard instead"). `targets/watch`
-  (SwiftUI) has the toss, the match, the calls and the recordings, with no iPhone needed. A match can run as a tennis
-  workout, which keeps the app on the screen and lets it speak with the wrist down.
+  (SwiftUI) has the toss, the match and the words of each call, with no iPhone needed. A match can run as a tennis
+  workout, which keeps the app on the screen and going with the wrist down.
 - **iPhone** (`src`, Expo and React Native) shows the match as a scoreboard to read from the court, with nothing on it that
   changes the score; keeps the finished matches, 300 of them, with their numbers (`src/core/stats.js`), in doubles player by
   player; has a page for each player over all of theirs (`src/core/players.js`); makes the reels; and records names. `modules/umpire` is its native side: the voice, and the link with the Watch.
@@ -45,8 +45,18 @@ is the same app (`com.franciscogozalo.lineumpire`).
   Ends, off to begin with): 90 seconds, two minutes after a set, and "Time." with 30 to go, as officials time them (ITF
   Duties and Procedures for Officials); none after a set's first game or in a tie-break. The middle button counts it down,
   and a tap plays on. A deciding point is called Sudden-Death Deuce throughout, his words for it.
-- **Who speaks.** iPhone while its scoreboard is on, being louder and nearer a Bluetooth speaker; else the Watch. If iPhone
-  hasn't answered in 0.9 seconds the Watch makes the call, and goes on making them until the scoreboard says it is back.
+- **iPhone speaks, and the Watch never makes a sound** (Francisco, 25 December 2026: "As a standalone, the focus would be
+  just to record the points; no need to say out-loud or anything"). iPhone calls while its scoreboard is on; the Watch
+  has no recordings of its own, only their names (`targets/watch/Recordings.swift`, written by `tools/voice-files.mjs`)
+  and which players' names iPhone has recorded, so that it still puts each call together and chooses its takes. A call made
+  with iPhone just out of reach waits four seconds for it, then is let go. What is called besides the score is iPhone's
+  to say (`saysOf` in `src/core/state.js`).
+- **A match can be set up on iPhone and begun on the Watch** (the same day: "I would like the initial setup for a match to
+  be on the phone, but optionally it should be fully functional on the watch too"): `begin` in `src/umpire.js` leaves it
+  for the Watch and has watchOS open Umpire there, which is Apple's way for a workout begun from iPhone and so asks for
+  Health on iPhone. The match begins by itself within ten minutes of Start; opened later than that, the Watch has it set
+  up with Start to tap; and one in play on the Watch is never put away for it (`targets/watch/Start.swift`). The Watch
+  still does all of it alone. The page it is set up on waits for Francisco to choose between two designs.
 - **A match as a workout** (`targets/watch/Workout.swift`): a tennis workout in Fitness, with the heart rate, calories
   and distance kept with the match. It pauses after 15 minutes without a tap and ends after an hour, so a match nobody
   ended isn't hours of tennis; it is taken up again by the next tap, or after the app has stopped. There is only ever
@@ -148,9 +158,11 @@ real umpire would"), as real umpires do it: the score itself is only ever worded
   TestFlight"): the Watch as a scoreboard, Fault and Let, the double pinch, who serves by name, a timed change of ends,
   Sudden-Death Deuce, Player by Player and the players' pages, and every recording with a delivery. A name too long for
   its row takes room from the points, on both sides alike (`Row.isLong` in `CourtView.swift`).
-- It is version 1.0.0, so no update reaches the 0.x builds on TestFlight, and none of theirs reaches it.
+- 1.0.0 (4) and (5) take updates made from 5051b6e and before. After it the version is 1.1.0, as the iPhone's native side and
+  the Watch changed, so no update made since reaches them. **Its build needs HealthKit turned on for the iPhone app's own
+  App ID too** (`com.franciscogozalo.lineumpire`), and that app's profile made again, as the Watch's was.
 - What only a real iPhone and Apple Watch can show: that the score on the Watch appears on the scoreboard, and a finished
-  match among iPhone's; how loud the Watch is on a court; that it speaks with the wrist down; how soon after the tap a
+  match among iPhone's; that Start on iPhone opens Umpire on the Watch and begins the match there, with the Watch asleep, open, and out of reach; that Health's question is asked once, on iPhone, for both; that the score goes on with the wrist down; how soon after the tap a
   call starts from iPhone, and through a Bluetooth speaker; that a reel is filmed with its sound, its narrator recorded with a real key; Health's question at the
   first match, the workout in Fitness and what the Watch measured on the match's page; whether a
   row and Fault are easy to hit between points; and the double pinch, which no simulator can make.

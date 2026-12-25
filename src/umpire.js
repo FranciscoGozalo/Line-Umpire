@@ -1,13 +1,14 @@
-/* What iPhone knows of the umpire. The score is kept on the Watch alone (targets/watch/Umpire.swift): here the match is
-   shown as it stands, the finished ones are kept, and names are recorded for the Watch to say.
+/* What iPhone knows of the umpire. The score is kept on the Watch alone (targets/watch/Umpire.swift): here a match is set
+   up and begun there (begin), shown as it stands and called out loud; the finished ones are kept, and names recorded.
 
-   useUmpire() answers { match, matches, people, caption, rest, sound, recorded }, and redraws with it. */
+   useUmpire() answers { match, matches, people, caption, rest, sound, says, recorded, start }, and redraws with it. start
+   is a match on its way to the Watch: { id, setup, toss, open }, open false once the Watch has to be opened by hand. */
 import { useSyncExternalStore } from 'react';
-import { board, have, onHeard, say, sendNames, tell } from '../modules/umpire';
+import { board, have, onHeard, openWatch, say, tell, watch } from '../modules/umpire';
 import { NAME_TAKES, takeId, words } from './core/calls';
 import { isOver, readMatch, sayAgain, voices } from './core/match';
 import { nameIds } from './core/names';
-import { readMatches, remember, takeIn } from './core/state';
+import { readMatches, readStart, remember, saysOf, startOf, takeIn } from './core/state';
 import { fileStore } from './store';
 import { previewed } from './preview';
 
@@ -19,7 +20,7 @@ function first() {
   return {
     match: readMatch(k.match), matches: readMatches(k.matches), people: remember([], k.people), gone: Array.isArray(k.gone) ? k.gone : [],
     dropped: Array.isArray(k.dropped) ? k.dropped : [],
-    cleared: typeof k.cleared === 'string' ? k.cleared : '', sound: k.sound !== false, caption: (previewed && previewed.caption) || '', rest: (previewed && previewed.rest) || null, recorded: 0,
+    cleared: typeof k.cleared === 'string' ? k.cleared : '', sound: k.sound !== false, says: saysOf(k.says), start: previewed ? null : readStart(k.start), caption: (previewed && previewed.caption) || '', rest: (previewed && previewed.rest) || null, recorded: 0,
   };
 }
 
@@ -32,10 +33,20 @@ function set(patch) {
   for (const fn of listeners) fn();
 }
 function keep() {
-  const { match, matches, people, gone, dropped, cleared, sound } = state;
-  if (!previewed) kept.write({ match, matches, people, gone, dropped, cleared, sound });
+  const { match, matches, people, gone, dropped, cleared, sound, says, start } = state;
+  if (!previewed) kept.write({ match, matches, people, gone, dropped, cleared, sound, says, start });
 }
-const share = () => { if (!previewed) tell({ people: state.people, dropped: state.dropped, board: shown && state.sound, sentAt: Date.now() }); };
+// all the Watch is to know, each time whole: only the latest reaches a Watch that was away
+function share() {
+  if (previewed) return;
+  const { people, dropped, sound, says, start, match } = state;
+  const names = [...people, ...[start, match].flatMap((x) => (x ? voices(x.setup) : []))];
+  tell({
+    people, dropped, says, board: shown && sound, sentAt: Date.now(),
+    named: [...have([...new Set(names)].flatMap(recordingsFor))],
+    ...(start ? { start: { id: start.id, at: start.at, setup: start.setup, toss: start.toss } } : {}),
+  });
+}
 
 export function useUmpire() {
   return useSyncExternalStore((fn) => { listeners.add(fn); return () => listeners.delete(fn); }, () => state, () => state);
@@ -46,12 +57,11 @@ export function useUmpire() {
 export const hasName = (spoken) => !!spoken && have(nameIds(spoken)).size === 2;
 // every take there is of a name's two recordings
 const recordingsFor = (spoken) => nameIds(spoken).flatMap((id) => Array.from({ length: NAME_TAKES }, (_, n) => takeId(id, n + 1)));
-const sendAll = (names) => { const ids = names.filter(hasName).flatMap(recordingsFor); if (ids.length) sendNames([...have(ids)]); };
 
-// a name just recorded is sent to the Watch, and said from the next call
+// a name just recorded is said from the next call
 export function namesChanged() {
   set({ recorded: state.recorded + 1 });
-  sendAll([...state.people, ...(state.match ? voices(state.match.setup) : [])]);
+  share();
 }
 export function addName(name) {
   if (!name) return;
@@ -65,12 +75,39 @@ export function removeName(name) {
   share();
 }
 
+/* ---------- a match set up here ---------- */
+
+/* Begun on the Watch, which is told of it and opened if it isn't already. It has begun once it comes back as the match
+   (takeIn), which is what opens the scoreboard; its first call is made here, so the sound is on from now. */
+export async function begin(setup, toss = null) {
+  const start = { ...startOf(setup, toss), open: true };
+  const names = start.setup.players.flat().filter(Boolean);
+  set({ start, people: remember(state.people, names), dropped: state.dropped.filter((n) => !names.includes(n)) });
+  keep();
+  scoreboard(true);
+  const opened = watch().reachable || (await openWatch());
+  if (!opened && state.start && state.start.id === start.id) set({ start: { ...state.start, open: false } });
+}
+// Not to be played after all, before the Watch has begun it.
+export function callOff() {
+  if (!state.start) return;
+  set({ start: null });
+  keep();
+  scoreboard(false);
+}
+
 /* ---------- the scoreboard ---------- */
 
 // On while its page is open. With its sound on, the Watch's calls are made here.
 export function scoreboard(on) {
   shown = on;
   board(shown && state.sound);
+  share();
+}
+// what is called besides the score (state.js saysOf)
+export function setSays(says) {
+  set({ says: saysOf({ ...state.says, ...says }) });
+  keep();
   share();
 }
 export function setSound(sound) {
@@ -100,12 +137,13 @@ export function forget(id) {
 export const sample = () => say([['score_fifteen_love']]);
 
 onHeard((theirs) => {
-  const before = state.match;
+  const { match: before, start: was } = state;
   const next = takeIn(state, theirs);
   set(next);
   keep();
   const { match } = state;
-  if (match && (!before || before.id !== match.id)) sendAll(voices(match.setup));
+  // a match begun, whose names may be recorded here; or a start that has been taken in
+  if ((match && (!before || before.id !== match.id)) || was !== state.start) share();
   if (match && !isOver(match) && match.won && (!before || before.won !== match.won)) show(match);
 });
 // the names this iPhone knows, for a Watch app opened since

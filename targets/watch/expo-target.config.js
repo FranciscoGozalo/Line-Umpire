@@ -1,6 +1,6 @@
 /* Umpire on the Apple Watch, in SwiftUI: added to the Xcode project at each prebuild by @bacons/apple-targets, embedded
    in the iPhone app, and signed with an App ID of its own (com.franciscogozalo.lineumpire.watchkitapp, the one Line
-   Umpire's Watch app had). It keeps the score and speaks by itself; Health is asked for so that a match can run as a
+   Umpire's Watch app had). It keeps the score by itself, in silence; Health is asked for so that a match can run as a
    tennis workout (Workout.swift), and the App ID needs that capability turned on before it is signed. */
 /** @type {import('@bacons/apple-targets/app.plugin').ConfigFunction} */
 module.exports = () => ({
