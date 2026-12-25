@@ -24,6 +24,7 @@ const LONG = 10; // points in a game that make it a long one
      run        the most points in a row: { side, points }
      game       the longest game: { points, deuces, set, score: games before it, winner, seconds }
      saved      match points saved by whoever won: a number
+     brink      the number of points played when the first of them came, or null
      back       the biggest lead in games overturned to win a set: { side, set, from: [own, theirs], to: [own, theirs] }
      ahead      the last point after which the winner was never behind or level (its number), or null
      sets       { games, seconds } each
@@ -37,7 +38,7 @@ export function statsOf(match) {
   if (!match || !match.won) return null;
   const timed = match.when && match.when.length === match.won.length ? match.when : null;
   const pair = () => ({ won: [0, 0], of: [0, 0] });
-  const out = { played: match.won.length, points: [0, 0], games: [0, 0], serve: pair(), held: pair(), breaks: pair(), flow: [0], marks: [], run: { side: 0, points: 0 }, game: null, saved: 0, back: null, ahead: null, sets: [], first: pair(), second: pair(), doubles: [0, 0], tapped: [false, false], deciders: [0, 0], players: [], list: [], runs: { points: [0, 0], games: [0, 0] }, lead: { most: [0, 0], changes: 0 }, deuce: [0, 0], body: match.body || null };
+  const out = { played: match.won.length, points: [0, 0], games: [0, 0], serve: pair(), held: pair(), breaks: pair(), flow: [0], marks: [], run: { side: 0, points: 0 }, game: null, saved: 0, brink: null, back: null, ahead: null, sets: [], first: pair(), second: pair(), doubles: [0, 0], tapped: [false, false], deciders: [0, 0], players: [], list: [], runs: { points: [0, 0], games: [0, 0] }, lead: { most: [0, 0], changes: 0 }, deuce: [0, 0], body: match.body || null };
   let s = newScore({ server: match.setup.server, format: match.setup.format });
   let run = 0;
   let deuces = 0;
@@ -45,6 +46,7 @@ export function statsOf(match) {
   let worst = [0, 0]; // each side's biggest deficit in games in this set
   let worstAt = [null, null];
   const matchPoints = [0, 0];
+  const brink = [null, null];
   const one = () => ({ won: 0, of: 0 });
   const each = [0, 1].map((side) => (isPair(match.setup, side) ? match.setup.players[side].map((name, i) => ({ side, i, name, serve: one(), first: one(), second: one(), doubles: 0, held: one() })) : null));
   const at = (n) => (timed ? (n > 0 ? timed[n - 1] : 0) : 0);
@@ -57,7 +59,7 @@ export function statsOf(match) {
     for (const x of [0, 1]) {
       const next = point(s, x).events;
       if (next.some((e) => e.type === 'game') && !s.tiebreak && b.server !== x) { out.breaks.of[x]++; if (x === side) out.breaks.won[x]++; }
-      if (next.some((e) => e.type === 'match')) matchPoints[x]++;
+      if (next.some((e) => e.type === 'match')) { matchPoints[x]++; if (brink[x] == null) brink[x] = i; }
     }
     const held = side === b.server;
     const by = each[b.server] && serverOf(match, s);
@@ -140,6 +142,7 @@ export function statsOf(match) {
   });
   if (s.over) {
     out.saved = matchPoints[other(s.winner)];
+    out.brink = brink[other(s.winner)];
     const sign = s.winner ? -1 : 1;
     let k = out.flow.length - 1;
     while (k > 0 && out.flow[k] * sign > 0) k--;
@@ -239,6 +242,26 @@ export function storyOf(match, stats) {
   if (sets.length === 3) return last.match ? 'It went to a match tie-break.' : 'It went to a final set.';
   const led = stats.ahead === 1 && !(stats.back && stats.back.side === w);
   return led ? `${own} led from start to finish.` : `${own} ${severalIn(name) ? 'win' : 'wins'} in straight sets.`;
+}
+
+const COUNT = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
+const counted = (n, one) => `${COUNT[n] || n} ${one}${n === 1 ? '' : 's'}`;
+
+/* The match in one sentence, under its score: how it was won, then the most telling thing about it. */
+export function taleOf(match, stats) {
+  const s = stateOf(match);
+  if (!s.over) return 'As it stood when it was ended.';
+  const w = s.winner;
+  const last = s.sets[s.sets.length - 1];
+  const sets = s.sets.map((x) => (x.match ? x.tiebreak : x.games)).map((g) => (g[w] > g[other(w)] ? w : other(w)));
+  const tiebreak = !!last.match || last.games[0] + last.games[1] === 13;
+  const how = sets[0] !== w ? 'From a set down' : sets.length === 3 ? (last.match ? 'In a match tie-break' : 'In a final set')
+    : sets.length === 1 ? (tiebreak ? 'In a tie-break' : 'In one set') : 'In straight sets';
+  const more = stats.saved ? `with ${counted(stats.saved, 'match point')} saved`
+    : stats.points[w] < stats.points[other(w)] ? 'with fewer points won'
+      : stats.back && stats.back.side === w ? `after trailing ${stats.back.from[0]}–${stats.back.from[1]}${sets.length > 1 ? ` in the ${setWords(match, stats.back.set)}` : ''}`
+        : stats.ahead === 1 ? 'never behind' : null;
+  return `${how}${more ? `, ${more}` : ''}.`;
 }
 
 /* The moments worth a scene, the best first, two at most: { label, big, line }. */

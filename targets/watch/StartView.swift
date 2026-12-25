@@ -11,24 +11,18 @@ struct StartView: View {
         NavigationStack(path: $path) {
             ScrollView {
                 VStack(spacing: 8) {
-                    VStack(alignment: .leading, spacing: 3) {
-                        ForEach([1, 0], id: \.self) { side in
-                            HStack(spacing: 6) {
-                                if umpire.setup.server == side { Ball(size: 9) }
-                                Text(umpire.setup.labels[side])
-                                    .font(.system(size: 19, weight: .semibold))
-                                    .lineLimit(1)
-                                    .minimumScaleFactor(0.7)
-                            }
-                        }
+                    VStack(alignment: .leading, spacing: 5) {
+                        name(1)
+                        Color.line.frame(height: 1)
+                        name(0)
                         Text(umpire.setup.formatWords)
                             .font(.system(size: 13))
-                            .foregroundStyle(Color.white.opacity(0.75))
+                            .foregroundStyle(Color.soft)
                             .lineLimit(2)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(12)
-                    .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(LinearGradient(colors: [.courtTop, .court], startPoint: .top, endPoint: .bottom)))
+                    .padding(.horizontal, 6)
+                    .padding(.bottom, 4)
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel("\(umpire.setup.labels[0]) against \(umpire.setup.labels[1]). \(umpire.setup.labels[umpire.setup.server]) to serve. \(umpire.setup.formatWords)")
                     MainButton(title: "Start Match") { umpire.start() }
@@ -40,9 +34,10 @@ struct StartView: View {
                     row("Format", "list.number", "format")
                     row("Options", "gearshape.fill", "options")
                 }
-                .buttonBorderShape(.roundedRectangle(radius: 16))
+                .buttonBorderShape(.capsule)
+                .tint(Color.soft)
             }
-            .navigationTitle("Umpire")
+            .navigationTitle("New Match")
             .navigationDestination(for: String.self) { page in
                 switch page {
                 case "toss": TossView()
@@ -55,15 +50,26 @@ struct StartView: View {
         .onAppear { if let shown = umpire.shown, ["players", "format", "options", "faults", "deuce", "toss", "tossed"].contains(shown) { path = [["tossed": "toss", "faults": "options", "deuce": "format"][shown] ?? shown] } }
     }
 
+    private func name(_ side: Int) -> some View {
+        HStack(spacing: 6) {
+            Text(umpire.setup.labels[side])
+                .font(.system(size: 23, weight: .semibold))
+                .foregroundStyle(Color.side(side))
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+            if umpire.setup.server == side { Ball(size: 9) }
+        }
+    }
+
     private func row(_ title: String, _ symbol: String, _ page: String) -> some View {
         NavigationLink(value: page) { line(title, symbol, nil) }
     }
 
     private func line(_ title: String, _ symbol: String, _ value: String?) -> some View {
         HStack(spacing: 10) {
-            Image(systemName: symbol).frame(width: 24).foregroundStyle(Color.lime)
+            Image(systemName: symbol).frame(width: 24).foregroundStyle(Color.soft)
             VStack(alignment: .leading, spacing: 0) {
-                Text(title).font(.system(size: 17, weight: .medium)).lineLimit(1).minimumScaleFactor(0.7)
+                Text(title).font(.system(size: 17, weight: .medium)).foregroundStyle(Color.white).lineLimit(1).minimumScaleFactor(0.7)
                 if let value { Text(value).font(.system(size: 13)).foregroundStyle(Color.soft).lineLimit(1) }
             }
             Spacer(minLength: 0)

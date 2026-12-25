@@ -1,0 +1,167 @@
+/* A page, laid out by shape.js: its words and figures on the ground, scrolling under what floats over them. One column on
+   an iPhone; two halves where the sides of the screen can be apart, with nothing across an iPhone Duo's fold.
+
+     title      large, at the head of the page         bar     a few words between the buttons at the top, soft
+     onBack     the way back, top left                 actions the page's small buttons, at the top, or in the Duo's column
+     left right its two halves, one after the other in a column; only left, and it has the whole width
+     over       on an open Duo upright: left above the fold and right below it, instead of one long column
+     foot       its main button: under the right half on an open Duo, under the left one where it is low, else at the foot
+     footLeft   something at the foot of the left half (else at the foot)
+   */
+import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { Animated, Platform, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Fade, Ground } from './ground';
+import { Chevron } from './icons';
+import { Round, Tx } from './kit';
+import { shapeFor } from './shape';
+import { useType } from './theme';
+
+/* The size everything is laid out to is the size the app's own view really has, measured as it is laid out: the window's
+   size as React Native reports it can lag behind a turn. Until then that report is the first guess. */
+const Size = createContext(null);
+export function Sized({ children }) {
+  const [size, setSize] = useState(null);
+  const measure = (e) => {
+    const { width, height } = e.nativeEvent.layout;
+    if (!(width > 0 && height > 0)) return;
+    setSize((old) => (old && old.width === width && old.height === height ? old : { width, height }));
+  };
+  return <View style={s.fill} onLayout={measure}><Size.Provider value={size}>{children}</Size.Provider></View>;
+}
+export function useShape() {
+  const reported = useWindowDimensions();
+  const { width, height } = useContext(Size) || reported;
+  const { top, right, bottom, left } = useSafeAreaInsets();
+  return useMemo(() => shapeFor(width, height, { top, right, bottom, left }), [width, height, top, right, bottom, left]);
+}
+
+// The page's small buttons, in the Duo's column one under the other, else along the top from its right edge.
+export function Corner({ children, shape: sh }) {
+  const all = React.Children.toArray(children).filter(Boolean);
+  return all.map((child, i) => {
+    const at = sh.column ? { [sh.column.side]: sh.column.in - 22, top: sh.column.top + i * 54 }
+      // on its side an iPhone keeps room at its end, and the island is half way down it
+      : sh.kind === 'low' ? { right: Math.max(14, sh.inset.right - 45), top: 18 + i * 54 } : { right: sh.pad.r - 4 + (all.length - 1 - i) * 54, top: sh.pad.t };
+    return <View key={child.key || i} style={[s.at, at]}>{child}</View>;
+  });
+}
+
+const Hold = createContext(() => {});
+export const useHold = () => useContext(Hold); // useHold()(true): the page stays still while a finger slides along something
+
+function Pane({ box, pad, top, foot, back, children, still }) {
+  const sh = useShape();
+  const [held, hold] = useState(false);
+  const far = useRef(new Animated.Value(0)).current;
+  const gone = useRef(false);
+  const scrolled = (e) => {
+    const now = e.nativeEvent.contentOffset.y > 10;
+    if (now === gone.current) return;
+    gone.current = now;
+    Animated.timing(far, { toValue: now ? 1 : 0, duration: 200, useNativeDriver: Platform.OS !== 'web' }).start();
+  };
+  const under = sh.pad.b + 56;
+  const head = back ? top - 6 : Math.max(sh.inset.top, 0) + 14;
+  return (
+    <View style={[s.pane, box]}>
+      {still ? <View style={[pad, { paddingTop: top }]}>{children}</View> : (
+        <ScrollView
+          onScroll={scrolled}
+          scrollEventThrottle={32}
+          scrollEnabled={!held}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="interactive"
+          automaticallyAdjustKeyboardInsets
+          contentInsetAdjustmentBehavior="never"
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={[pad, { paddingTop: top, paddingBottom: foot ? under + 30 : sh.pad.b + 12 }]}
+        >
+          <Hold.Provider value={hold}>{children}</Hold.Provider>
+        </ScrollView>
+      )}
+      <Animated.View style={[s.top, { opacity: far, pointerEvents: 'none' }]}><Fade screen={sh} box={{ left: box.left, top: box.top, width: box.width, height: Math.round(head + 10) }} solid={0.6} /></Animated.View>
+      {foot ? <View style={[s.bottom, { pointerEvents: 'none' }]}><Fade screen={sh} box={{ left: box.left, top: box.top + box.height - under - 44, width: box.width, height: under + 44 }} foot solid={0.52} /></View> : null}
+    </View>
+  );
+}
+
+export function Page({ title, bar, onBack, actions, left, right, over, foot, footLeft }) {
+  const sh = useShape();
+  const T = useType();
+  const { w, h, pad, mid, kind } = sh;
+  const two = sh.side && !!right;
+  const fold = kind === 'tall' && over && !!right;
+  const top = pad.t + (onBack ? 60 : 6);
+  const head = title ? <Tx key="title" style={[T.title, s.title]} accessibilityRole="header">{title}</Tx> : null;
+  const inside = { paddingLeft: pad.l, paddingRight: pad.r };
+  let panes;
+  let feet = [];
+  if (two) {
+    const gap = kind === 'open' ? 36 : 15;
+    const at = [{ paddingLeft: pad.l, paddingRight: gap }, { paddingLeft: gap, paddingRight: pad.r }];
+    const own = [footLeft || (kind === 'low' && foot), kind === 'low' && !footLeft ? null : foot];
+    panes = (
+      <>
+        <Pane key="l" box={{ left: 0, top: 0, width: mid, height: h }} pad={at[0]} top={top} foot={!!own[0]} back={!!onBack}>{head}{left}</Pane>
+        <Pane key="r" box={{ left: mid, top: 0, width: w - mid, height: h }} pad={at[1]} top={pad.t + 2} foot={!!own[1]}>{right}</Pane>
+      </>
+    );
+    feet = own.map((x, i) => x && <View key={i} style={[s.at, { bottom: pad.b, left: i ? mid + gap : pad.l, width: i ? w - mid - gap - pad.r : mid - gap - pad.l }]}>{x}</View>);
+  } else if (fold) {
+    panes = (
+      <>
+        <Pane key="l" box={{ left: 0, top: 0, width: w, height: mid }} pad={inside} top={top} back={!!onBack} still>{head}{left}</Pane>
+        <Pane key="r" box={{ left: 0, top: mid, width: w, height: h - mid }} pad={inside} top={18} foot={!!foot}>{right}</Pane>
+      </>
+    );
+  } else {
+    panes = <Pane key="l" box={{ left: 0, top: 0, width: w, height: h }} pad={inside} top={top} foot={!!(foot || footLeft)} back={!!onBack}>{head}{left}{right ? <View style={s.next}>{right}</View> : null}</Pane>;
+  }
+  if (!two && (foot || footLeft)) {
+    const wide = Math.min(w - pad.l - pad.r, 380);
+    feet = [<View key="f" style={[s.at, { bottom: pad.b, left: pad.l + (w - pad.l - pad.r - wide) / 2, width: wide }]}>{foot || footLeft}</View>];
+  }
+  const buttons = React.Children.toArray(actions && actions.props ? actions.props.children : actions).filter(Boolean).length;
+  // the words at the top stand clear of the buttons beside them
+  const side = sh.side || sh.column ? null : 8 + Math.max(1, buttons) * 54;
+  return (
+    <View style={s.fill}>
+      <Ground w={w} h={h} />
+      {panes}
+      {feet}
+      {onBack ? <View style={[s.at, { left: pad.l - 4, top: pad.t }]}><Round icon={Chevron} label="Back" onPress={onBack} /></View> : null}
+      {bar ? (
+        <View style={[s.at, s.bar, side == null ? { left: pad.l + 52, top: pad.t, width: (two ? mid : w - pad.r) - pad.l - 60 } : { left: pad.l + side - 12, right: pad.r + side - 12, top: pad.t, alignItems: 'center' }]}>
+          <Tx numberOfLines={1} maxFontSizeMultiplier={1.2} style={T.soft}>{bar}</Tx>
+        </View>
+      ) : null}
+      {actions ? <Corner shape={sh}>{actions.props && actions.type === React.Fragment ? actions.props.children : actions}</Corner> : null}
+    </View>
+  );
+}
+
+// How wide a page's own part is: the left half's, or the right's, or the whole.
+export function usePaneWidth(two, right) {
+  const { w, pad, mid, kind, side } = useShape();
+  const gap = kind === 'open' ? 36 : 15;
+  if (!side || !two) return w - pad.l - pad.r;
+  return right ? w - mid - gap - pad.r : mid - gap - pad.l;
+}
+
+// Measured where it lies: children is given its width, once there is one.
+export function Wide({ children, style }) {
+  const [w, setW] = useState(0);
+  return <View style={style} onLayout={(e) => setW(Math.floor(e.nativeEvent.layout.width))}>{w > 0 ? children(w) : null}</View>;
+}
+
+const s = StyleSheet.create({
+  fill: { flex: 1 },
+  at: { position: 'absolute' },
+  pane: { position: 'absolute', overflow: 'hidden' },
+  top: { position: 'absolute', left: 0, right: 0, top: 0 },
+  bottom: { position: 'absolute', left: 0, right: 0, bottom: 0 },
+  title: { marginBottom: 14 },
+  next: { marginTop: 32 },
+  bar: { height: 44, justifyContent: 'center' },
+});

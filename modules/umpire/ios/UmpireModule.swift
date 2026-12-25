@@ -1,5 +1,5 @@
-// The iPhone's native side of Umpire: the voice (Voice.swift) and the Apple Watch (Link.swift), as the app's JavaScript
-// calls them (modules/umpire/index.js).
+// The iPhone's native side of Umpire: the voice (Voice.swift), the Apple Watch (Link.swift) and a button with iOS's own menu
+// (MenuButton.swift), as the app's JavaScript calls them (modules/umpire/index.js, src/ui/menu.ios.js).
 
 import ExpoModulesCore
 
@@ -68,6 +68,21 @@ public class UmpireModule: Module {
 
     Function("watch") { () -> [String: Any] in
       return Link.shared.status()
+    }
+
+    // A button that opens iOS's own menu (MenuButton.swift).
+    View(MenuButton.self) {
+      Events("onPick")
+
+      Prop("items") { (view: MenuButton, items: [MenuItem]) in view.items = items }
+      Prop("glass") { (view: MenuButton, glass: Bool) in view.glass = glass }
+      Prop("title") { (view: MenuButton, title: String) in view.title = title }
+      Prop("label") { (view: MenuButton, label: String) in view.label = label }
+      Prop("ball") { (view: MenuButton, ball: Bool) in view.ball = ball }
+      Prop("arrows") { (view: MenuButton, arrows: Bool) in view.arrows = arrows }
+      Prop("opens") { (view: MenuButton, opens: Bool) in view.opens = opens }
+
+      OnViewDidUpdateProps { (view: MenuButton) in view.refresh() }
     }
   }
 }

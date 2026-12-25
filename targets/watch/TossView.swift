@@ -56,11 +56,11 @@ struct TossView: View {
         Button(action: action) {
             Text(words)
                 .font(.system(size: 17, weight: .semibold))
-                .foregroundStyle(main ? Color.limeInk : Color.white)
+                .foregroundStyle(main ? Color.onLime : Color.white)
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
                 .frame(maxWidth: .infinity, minHeight: 46)
-                .background(Capsule().fill(main ? Color.lime : Color(white: 0.2)))
+                .background { if main { Capsule().fill(Color.lime) } else { Color.clear.modifier(Glassy(shape: Capsule())) } }
         }
         .buttonStyle(.plain)
     }
@@ -134,12 +134,12 @@ struct Coin: View, Animatable {
                 ZStack {
                     Circle().fill(lime
                         ? LinearGradient(colors: [Color(red: 0.93, green: 0.99, blue: 0.55), .lime], startPoint: .top, endPoint: .bottom)
-                        : LinearGradient(colors: [Color(red: 0.24, green: 0.52, blue: 0.38), .courtTop], startPoint: .top, endPoint: .bottom))
-                    Circle().strokeBorder((lime ? Color.limeInk : Color.lime).opacity(0.35), lineWidth: 1.5).padding(size * 0.055)
+                        : LinearGradient(colors: [.white, Color(red: 0.86, green: 0.89, blue: 0.87)], startPoint: .top, endPoint: .bottom))
+                    Circle().strokeBorder(Color.onLime.opacity(0.2), lineWidth: 1.5).padding(size * 0.055)
                     Text(name.replacingOccurrences(of: " & ", with: "\n"))
-                        .font(.system(size: size * 0.24, weight: .bold, design: .rounded))
+                        .font(.system(size: size * 0.24, weight: .semibold))
                         .multilineTextAlignment(.center)
-                        .foregroundStyle(lime ? Color.limeInk : Color.white)
+                        .foregroundStyle(Color.onLime)
                         .lineLimit(2)
                         .minimumScaleFactor(0.35)
                         .padding(size * 0.13)

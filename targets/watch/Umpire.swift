@@ -172,6 +172,7 @@ final class Umpire: NSObject, ObservableObject {
         guard what == .begin else { return keep() }
         var next = Match(start.setup, toss: start.toss)
         next.id = start.id
+        if let first = start.first { next.serves(next.setup.server, first) }
         begin(next)
     }
 

@@ -8,10 +8,10 @@ import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import { SymbolView } from './symbol';
 import { useColours } from './theme';
 
-// The colour asked for, else the theme's own for where the picture is drawn: its ink (or, for a chevron, faint).
-function useInk(given, kind = 'ink') {
+// The colour asked for, else the page's ink.
+function useInk(given) {
   const C = useColours();
-  return given || C[kind];
+  return given || C.ink;
 }
 
 const hidden = { accessibilityElementsHidden: true, importantForAccessibility: 'no-hide-descendants' };
@@ -36,12 +36,6 @@ export function Chevron({ size = 22, color: given, dir = 'left' }) {
   const color = useInk(given);
   const drawn = <Icon size={size}><Path d={dir === 'left' ? 'M14.5 5 7.5 12l7 7' : 'M9.5 5l7 7-7 7'} {...line(color, 2.4)} /></Icon>;
   return <SF name={dir === 'left' ? 'chevron.left' : 'chevron.right'} size={size} color={color} fill={0.6} weight="semibold" drawn={drawn} />;
-}
-
-export function Disclosure({ color: given, size = 16 }) {
-  const color = useInk(given, 'faint');
-  const drawn = <Icon size={size}><Path d="M9 5l7 7-7 7" {...line(color, 2.6)} /></Icon>;
-  return <SF name="chevron.right" size={size} color={color} fill={0.6} weight="semibold" drawn={drawn} />;
 }
 
 export function CloseIcon({ size = 22, color: given }) {
@@ -74,82 +68,10 @@ export function ShareIcon({ size = 20, color: given }) {
   return <SF name="square.and.arrow.up" size={size} color={color} fill={0.74} drawn={drawn} />;
 }
 
-export function UndoIcon({ size = 22, color: given }) {
-  const color = useInk(given);
-  const drawn = (
-    <Icon size={size}>
-      <Path d="M9 5.5 4.5 10 9 14.5" {...line(color, 2)} />
-      <Path d="M4.8 10h9.7a5 5 0 0 1 0 10H11" {...line(color, 2)} />
-    </Icon>
-  );
-  return <SF name="arrow.uturn.backward" size={size} color={color} fill={0.66} weight="semibold" drawn={drawn} />;
-}
-
 export function TickIcon({ size = 20, color: given }) {
   const color = useInk(given);
   const drawn = <Icon size={size}><Path d="M5 12.5l4.6 4.6L19 7.5" {...line(color, 2.8)} /></Icon>;
   return <SF name="checkmark" size={size} color={color} fill={0.72} weight="bold" drawn={drawn} />;
-}
-
-export function KeyIcon({ size = 24, color: given }) {
-  const color = useInk(given);
-  const drawn = (
-    <Icon size={size}>
-      <Circle cx={8} cy={12} r={4.5} {...line(color, 1.9)} />
-      <Path d="M12.5 12h9M18.5 12v3.5M21.5 12v2.5" {...line(color, 1.9)} />
-    </Icon>
-  );
-  return <SF name="key.horizontal" size={size} color={color} fill={0.78} drawn={drawn} />;
-}
-
-export function MatchIcon({ size = 24, color: given }) {
-  const color = useInk(given);
-  return (
-    <Icon size={size}>
-      <Circle cx={4} cy={7.5} r={1.9} fill={color} />
-      <Path d="M8 7.5h6.5M8 16.5h6.5" {...line(color, 2)} />
-      <Rect x={17} y={4.5} width={4.5} height={6} rx={1.3} {...line(color, 1.8)} />
-      <Rect x={17} y={13.5} width={4.5} height={6} rx={1.3} {...line(color, 1.8)} />
-    </Icon>
-  );
-}
-
-// Whoever has played.
-export function PeopleIcon({ size = 24, color: given }) {
-  const color = useInk(given);
-  const drawn = (
-    <Icon size={size}>
-      <Circle cx={9} cy={8} r={3.4} {...line(color, 1.9)} />
-      <Path d="M2.8 19.2c.4-3.6 2.9-5.6 6.2-5.6s5.8 2 6.2 5.6z" {...line(color, 1.9)} />
-      <Path d="M15.6 5a3.2 3.2 0 0 1 0 6.1M17.6 13.9c2.1.7 3.4 2.5 3.7 5.3h-2.4" {...line(color, 1.9)} />
-    </Icon>
-  );
-  return <SF name="person.2" size={size} color={color} fill={0.86} drawn={drawn} />;
-}
-
-export function ArrowIcon({ size = 24, color: given }) {
-  const color = useInk(given);
-  const drawn = <Icon size={size}><Path d="M5 12h14M13 6l6 6-6 6" {...line(color, 2.6)} /></Icon>;
-  return <SF name="arrow.right" size={size} color={color} fill={0.62} weight="bold" drawn={drawn} />;
-}
-
-// Calling the score out: Say It Again, and the page of the calls' own settings.
-export function CallIcon({ size = 24, color: given }) {
-  const color = useInk(given);
-  const drawn = (
-    <Icon size={size}>
-      <Path d="M4 10v4a1 1 0 0 0 1 1h2.2L17 19.5v-15L7.2 9H5a1 1 0 0 0-1 1z" fill={color} />
-      <Path d="M8 15.5l1.2 4.3h2.3l-1-3.4M19.6 9.6a4 4 0 0 1 0 4.8" {...line(color, 1.9)} />
-    </Icon>
-  );
-  return <SF name="megaphone.fill" size={size} color={color} fill={0.8} drawn={drawn} />;
-}
-
-// The other side serves.
-export function SwapIcon({ size = 22, color: given }) {
-  const color = useInk(given);
-  const drawn = <Icon size={size}><Path d="M8 19V5m0 0L4.5 8.5M8 5l3.5 3.5M16 5v14m0 0l3.5-3.5M16 19l-3.5-3.5" {...line(color, 2)} /></Icon>;
-  return <SF name="arrow.up.arrow.down" size={size} color={color} fill={0.7} weight="semibold" drawn={drawn} />;
 }
 
 export function WatchIcon({ size = 24, color: given }) {
@@ -161,4 +83,36 @@ export function WatchIcon({ size = 24, color: given }) {
     </Icon>
   );
   return <SF name="applewatch" size={size} color={color} fill={0.82} drawn={drawn} />;
+}
+
+// The matches played.
+export function ClockIcon({ size = 24, color: given }) {
+  const color = useInk(given);
+  const drawn = <Icon size={size}><Circle cx={12} cy={12} r={8.5} {...line(color, 1.9)} /><Path d="M12 7.3V12l3.2 2" {...line(color, 1.9)} /></Icon>;
+  return <SF name="clock" size={size} color={color} fill={0.78} drawn={drawn} />;
+}
+
+// The umpire's voice: what it calls, and the names it knows.
+export function VoiceIcon({ size = 24, color: given }) {
+  const color = useInk(given);
+  const drawn = <Icon size={size}><Path d="M4 10.5v3M8 7.5v9M12 4.5v15M16 8v8M20 10.5v3" {...line(color, 2.1)} /></Icon>;
+  return <SF name="waveform" size={size} color={color} fill={0.8} drawn={drawn} />;
+}
+
+export function PlayIcon({ size = 24, color: given }) {
+  const color = useInk(given);
+  const drawn = <Icon size={size}><Path d="M8 5.5v13l10.5-6.5z" fill={color} /></Icon>;
+  return <SF name="play.fill" size={size} color={color} fill={0.62} drawn={drawn} />;
+}
+
+export function PlusIcon({ size = 24, color: given }) {
+  const color = useInk(given);
+  const drawn = <Icon size={size}><Path d="M12 5v14M5 12h14" {...line(color, 2.2)} /></Icon>;
+  return <SF name="plus" size={size} color={color} fill={0.66} weight="semibold" drawn={drawn} />;
+}
+
+// A choice among a few, where iOS doesn't draw it itself (menu.js).
+export function ArrowsIcon({ size = 13, color: given }) {
+  const color = useInk(given);
+  return <Icon size={size}><Path d="m7 9 5-5 5 5M7 15l5 5 5-5" {...line(color, 2.8)} /></Icon>;
 }

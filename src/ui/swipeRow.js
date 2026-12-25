@@ -17,7 +17,6 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, PanResponder, Platform, Pressable, StyleSheet } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { Tx } from './kit';
-import { themed } from './theme';
 import { ACTION, dragged, fullAt, swipeEnd } from './swipe';
 
 // The row is moved on the native side on iPhone; the browser preview has no native side (and warns if asked).
@@ -32,7 +31,6 @@ function tick() {
 }
 
 export function SwipeRow({ children, open, full, gone, onSwipe, onDelete, onGone, reduce }) {
-  const s = useS();
   const x = useRef(new Animated.Value(0)).current;
   const fade = useRef(new Animated.Value(1)).current;
   // where the row is, or is going to (Animated's own value can't be read back as it moves on the native side)
@@ -115,11 +113,8 @@ export function SwipeRow({ children, open, full, gone, onSwipe, onDelete, onGone
   }, [gone, !!tall.current]);
 
   const w = size ? size.w : 0;
-  // Delete stays at the row's end until the row has gone past it, then follows the row's edge (a long swipe takes
-  // it across), as Mail's does
-  const follow = w > ACTION ? x.interpolate({ inputRange: [-w, -ACTION, 0], outputRange: [ACTION - w, 0, 0], extrapolate: 'clamp' }) : 0;
-  // nothing of the red shows at rest, not even along an edge
-  const red = x.interpolate({ inputRange: [-1, 0], outputRange: [1, 0], extrapolate: 'clamp' });
+  // the red comes in from the right at the row's own edge, as the rows lie on the page's ground and nothing is behind them
+  const red = { opacity: fade, transform: [{ translateX: Animated.add(x, w || 9999) }] };
   return (
     <Animated.View
       style={[s.row, gone && tall.current ? { height: tall.current } : null]}
@@ -131,26 +126,22 @@ export function SwipeRow({ children, open, full, gone, onSwipe, onDelete, onGone
       }}
       {...pan.current.panHandlers}
     >
-      <Animated.View style={[StyleSheet.absoluteFill, s.red, { opacity: Animated.multiply(red, fade) }]} {...hidden}>
-        <Animated.View style={[s.action, { transform: [{ translateX: follow }] }]}>
-          <Pressable onPress={onDelete} style={({ pressed }) => [s.actionPress, pressed && s.pressed]}>
-            <Tx style={s.actionText} numberOfLines={1}>Delete</Tx>
-          </Pressable>
-        </Animated.View>
+      <Animated.View style={[StyleSheet.absoluteFill, s.red, red]} {...hidden}>
+        <Pressable onPress={onDelete} style={({ pressed }) => [s.action, pressed && s.pressed]}>
+          <Tx style={s.actionText} numberOfLines={1}>Delete</Tx>
+        </Pressable>
       </Animated.View>
-      <Animated.View style={[s.content, { opacity: fade, transform: [{ translateX: x }] }]}>
+      <Animated.View style={[{ opacity: fade, transform: [{ translateX: x }] }]}>
         {children}
       </Animated.View>
     </Animated.View>
   );
 }
 
-const useS = themed((C) => StyleSheet.create({
+const s = StyleSheet.create({
   row: { overflow: 'hidden' },
-  red: { backgroundColor: C.danger },
-  action: { position: 'absolute', top: 0, bottom: 0, right: 0, width: ACTION },
-  actionPress: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  actionText: { color: '#FFFFFF', fontSize: 17, fontWeight: '500' },
+  red: { backgroundColor: '#C4372B', borderRadius: 14 },
+  action: { position: 'absolute', top: 0, bottom: 0, left: 0, width: ACTION, alignItems: 'center', justifyContent: 'center' },
+  actionText: { color: '#FFFFFF', fontSize: 16, fontWeight: '600' },
   pressed: { opacity: 0.7 },
-  content: { backgroundColor: C.card },
-}));
+});

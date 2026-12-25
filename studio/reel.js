@@ -9,8 +9,8 @@ import { C, H, INNER, PAD, W, bar, easeOut, fit, font, ground, lerp, lines, mark
 const MOVE = 520; // a piece arriving
 const GOING = 230; // a piece leaving
 const APART = 40; // between one leaving and the next
-const SIDE = [C.lime, C.ink]; // the two sides
-const BAR = [C.lime, 'rgba(234,243,222,0.62)'];
+const SIDE = [C.lime, C.ink]; // the two sides: the wearer's, and the other
+const BAR = [C.lime, C.bar];
 
 export const lengthOf = (reel) => reel.ms;
 function sceneAt(reel, ms) {
@@ -23,9 +23,9 @@ export const stillMs = (reel) => { const s = reel.scenes[reel.scenes.length > 2 
 
 /* ---------- who is playing ---------- */
 
-const TOP = { y: 290, row: 78, name: 46, figure: 54, cell: 66, dot: 9, in: 38 };
-const MEET = { y: 1010, row: 170, name: 104, figure: 104, cell: 0, dot: 15, in: 62 };
-const RESULT = { y: 760, row: 180, name: 84, figure: 150, cell: 150, dot: 13, in: 54 };
+const TOP = { y: 290, row: 78, name: 46, figure: 54, cell: 66 };
+const MEET = { y: 1010, row: 170, name: 104, figure: 104, cell: 0 };
+const RESULT = { y: 760, row: 180, name: 84, figure: 150, cell: 150 };
 
 function board(ctx, reel, ms) {
   const first = reel.scenes[0];
@@ -49,23 +49,19 @@ function board(ctx, reel, ms) {
     const y = at.y + row * at.row;
     const lost = down > 0 && reel.winner != null && reel.winner !== row ? easeOut(prog(ms, base + 300, 600)) : 0;
     const wide = Math.max(down > 0 ? all.length * RESULT.cell * down : 0, up >= 1 && known.length ? known.length * TOP.cell * (1 - down) : 0);
-    const size = Math.max(30, at.name * Math.min(1, sizeFor(ctx, name, INNER - at.in - wide - 24, 104, 20, 700) / 104 * (104 / at.name)));
+    const size = Math.max(30, at.name * Math.min(1, sizeFor(ctx, name, INNER - wide - 24, 104, 20, 600) / 104 * (104 / at.name)));
+    font(ctx, size, 600);
     ctx.fillStyle = SIDE[row];
-    ctx.beginPath();
-    ctx.arc(PAD + at.dot, y - size * 0.34, at.dot, 0, Math.PI * 2);
-    ctx.fill();
-    font(ctx, size, 700);
-    ctx.fillStyle = C.ink;
     ctx.save();
     ctx.globalAlpha *= 1 - 0.34 * lost;
-    ctx.fillText(fit(ctx, name, INNER - at.in - wide + 2), PAD + at.in, y);
+    ctx.fillText(fit(ctx, name, INNER - wide + 2), PAD, y);
     ctx.restore();
     ctx.textAlign = 'center';
     const put = (set, i, n, cell, fig, o, rise = 0) => {
       if (o <= 0) return;
       ctx.save();
       ctx.globalAlpha *= o;
-      font(ctx, fig * (Math.max(...set.map((v) => String(v).length)) > 1 ? 0.76 : 1), 800);
+      font(ctx, fig * (Math.max(...set.map((v) => String(v).length)) > 1 ? 0.76 : 1), 600);
       const ahead = set[row] > set[1 - row];
       ctx.fillStyle = ahead ? SIDE[row] : C.soft;
       ctx.fillText(String(set[row]), PAD + INNER - cell * (n - i - 0.5) + (down ? 6 : 0), y + (fig - size) * 0.3 + rise);
@@ -89,11 +85,9 @@ function board(ctx, reel, ms) {
 /* ---------- the parts of a page ---------- */
 
 function eyebrow(ctx, text, y) {
-  font(ctx, 38, 700);
+  font(ctx, 42, 500);
   ctx.fillStyle = C.dim;
-  ctx.letterSpacing = '2px';
-  ctx.fillText(text.toUpperCase(), PAD, y);
-  ctx.letterSpacing = '0px';
+  ctx.fillText(text, PAD, y);
 }
 // The narrator's sentences, each as it is said, from `y` down, as large as three lines of them can be.
 const sentences = (text) => text.match(/[^.!?…]+[.!?…]+[”’]?|[^.!?…]+$/g).map((x) => x.trim());
@@ -103,7 +97,7 @@ function headline(ctx, part, ms, y, out, { most = 88, rows = 3 } = {}) {
   let set;
   do {
     size -= 4;
-    font(ctx, size, 800);
+    font(ctx, size, 700);
     set = all.map((x) => lines(ctx, x, INNER, 9));
     // two short sentences share a line where they can
     if (all.length > 1 && ctx.measureText(part.words).width <= INNER) set = [[part.words]];
@@ -119,7 +113,7 @@ function headline(ctx, part, ms, y, out, { most = 88, rows = 3 } = {}) {
       if (o > 0) {
         ctx.save();
         ctx.globalAlpha *= o;
-        font(ctx, size, 800);
+        font(ctx, size, 700);
         ctx.fillStyle = C.ink;
         ctx.fillText(l, PAD - size * 0.04, at + (1 - settle(prog(ms, start, 900))) * 40 - 14 * out);
         ctx.restore();
@@ -141,7 +135,7 @@ function figures(ctx, k, list, y, start, out = 0) {
   list.forEach((f, i) => k.piece(start + i * 110, out, () => {
     const p = settle(prog(k.at, start + i * 110, 1000));
     const x = PAD + i * wide;
-    font(ctx, 92, 800);
+    font(ctx, 92, 600);
     ctx.fillStyle = f.side == null ? C.ink : SIDE[f.side];
     ctx.fillText(counted(f.value, p), x - 3, y);
     ctx.fillStyle = C.soft;
@@ -161,7 +155,7 @@ function compared(ctx, k, rows) {
   const gap = rows.length > 3 ? 224 : few ? 370 : 280;
   const from = rows.length > 3 ? 1010 : few ? 1100 : 1040;
   // as large as leaves the two apart
-  font(ctx, 140, 800);
+  font(ctx, 140, 600);
   const size = few ? Math.min(140, ...rows.map((r) => (140 * (INNER - 90)) / (ctx.measureText(r.values[0]).width + ctx.measureText(r.values[1]).width))) : 92;
   rows.forEach((r, i) => {
     const y = from + i * gap;
@@ -171,7 +165,7 @@ function compared(ctx, k, rows) {
       font(ctx, 40, 600);
       ctx.fillStyle = C.dim;
       ctx.fillText(r.title, PAD, y - (few ? 124 : 88));
-      font(ctx, size, 800);
+      font(ctx, size, 600);
       ctx.fillStyle = SIDE[0];
       ctx.fillText(counted(r.values[0], p), PAD - 4, y + 14);
       ctx.fillStyle = SIDE[1];
@@ -184,13 +178,13 @@ function compared(ctx, k, rows) {
 }
 function shared(ctx, share, y, p) {
   const room = INNER - (share[0] && share[1] ? 10 : 0);
-  bar(ctx, PAD, y, room * share[0] * p, 16, BAR[0]);
+  bar(ctx, PAD, y, room * share[0] * p, 12, BAR[0]);
   const right = room * share[1] * p;
-  bar(ctx, PAD + INNER - right, y, right, 16, BAR[1]);
+  bar(ctx, PAD + INNER - right, y, right, 12, BAR[1]);
 }
 // Two figures with a dash, each in its side's colour, from the left; how wide it is.
 function score(ctx, pair, x, y, size, alpha = 1) {
-  font(ctx, size, 800);
+  font(ctx, size, 600);
   ctx.save();
   ctx.globalAlpha *= alpha;
   let at = x;
@@ -233,8 +227,8 @@ function along(ctx, path, end, mid, top, tall) {
   const light = ctx.createLinearGradient(0, top, 0, top + tall);
   light.addColorStop(0, 'rgba(215,242,74,0.3)');
   light.addColorStop(level, 'rgba(215,242,74,0.02)');
-  light.addColorStop(level, 'rgba(234,243,222,0.02)');
-  light.addColorStop(1, 'rgba(234,243,222,0.26)');
+  light.addColorStop(level, 'rgba(255,255,255,0.02)');
+  light.addColorStop(1, 'rgba(255,255,255,0.26)');
   const ink = ctx.createLinearGradient(0, top, 0, top + tall);
   ink.addColorStop(0, SIDE[0]);
   ink.addColorStop(Math.max(0, level - 0.012), SIDE[0]);
@@ -299,7 +293,7 @@ const PAGES = {
         font(ctx, 38, 400);
         ctx.fillStyle = C.soft;
         ctx.fillText(r.line, PAD, y + 20);
-        font(ctx, 132, 800);
+        font(ctx, 132, 600);
         const wide = ctx.measureText(`${r.score[0]}–${r.score[1]}`).width + 13;
         score(ctx, r.score, PAD + INNER - wide, y + 18, 132, r.open ? 0.66 : 1);
         shared(ctx, r.share, y + 64, p);
@@ -327,13 +321,13 @@ const PAGES = {
         font(ctx, 60, 700);
         ctx.fillStyle = C.ink;
         ctx.fillText(fit(ctx, who.name, INNER - 250), PAD, y);
-        font(ctx, 92, 800);
+        font(ctx, 92, 600);
         ctx.fillStyle = SIDE[who.side];
         ctx.textAlign = 'right';
         ctx.fillText(counted(`${who.percent}%`, p), PAD + INNER + 4, y + 6);
         ctx.textAlign = 'left';
-        bar(ctx, PAD, y + 40, INNER, 16, 'rgba(234,243,222,0.14)');
-        bar(ctx, PAD, y + 40, (INNER * who.percent * p) / 100, 16, BAR[who.side]);
+        bar(ctx, PAD, y + 40, INNER, 12, C.room);
+        bar(ctx, PAD, y + 40, (INNER * who.percent * p) / 100, 12, BAR[who.side]);
         font(ctx, 36, 400);
         ctx.fillStyle = C.soft;
         ctx.fillText(who.line, PAD, y + 104);
@@ -347,7 +341,7 @@ const PAGES = {
         const y = 1050 + i * 270;
         const start = 200 + i * 240;
         k.piece(start, 3 - i, () => {
-          font(ctx, 160, 800);
+          font(ctx, 160, 600);
           ctx.fillStyle = C.lime;
           const v = counted(r.value, settle(prog(k.at, start, 1200)));
           ctx.fillText(v, PAD - 6, y);
@@ -367,7 +361,7 @@ const PAGES = {
     draw(ctx, k) {
       const { big, unit, where, line, figures: list } = k.data;
       k.piece(200, 3, () => {
-        font(ctx, 210, 800);
+        font(ctx, 210, 600);
         ctx.fillStyle = C.ink;
         const v = counted(big, settle(prog(k.at, 260, 1100)));
         ctx.fillText(v, PAD - 8, 1050);
@@ -383,7 +377,7 @@ const PAGES = {
         const lo = Math.min(-1, ...line);
         chart(ctx, k, { line, zero: hi / (hi - lo), step: 1 / (hi - lo) }, 1200, 230, 640, 1900);
       }, 0);
-      figures(ctx, k, list, 1600, 800);
+      figures(ctx, k, list, 1600, 600);
     },
   },
   // what it was, until the silence is over; then what it became
@@ -405,14 +399,14 @@ const PAGES = {
         ctx.fillStyle = C.soft;
         lines(ctx, line, INNER, 2).forEach((l, i) => ctx.fillText(l, PAD, 1420 + i * 58));
         ctx.restore();
-        font(ctx, sizeFor(ctx, from, INNER, 340, 200), 800);
+        font(ctx, sizeFor(ctx, from, INNER, 340, 200), 600);
         ctx.fillStyle = C.ink;
         ctx.fillText(from, PAD - 14, 1310 - 30 * after);
         ctx.restore();
       }, 60);
       k.piece(turned, 0, () => {
         const size = sizeFor(ctx, to, INNER, 250, 118);
-        font(ctx, size, 800);
+        font(ctx, size, 600);
         ctx.fillStyle = SIDE[side];
         lines(ctx, to, INNER, 2).forEach((l, i, all) => ctx.fillText(l, PAD - size * 0.04, 1310 - (all.length - 1 - i) * size * 1.02));
         font(ctx, 44, 400);
@@ -432,7 +426,7 @@ const PAGES = {
       k.piece(k.lands[0], 1, () => {
         const p = n ? easeOut(prog(k.at, k.lands[n], 170)) : 1;
         const { points } = steps[n];
-        const big = steps.map((x) => { font(ctx, 300, 800); return ctx.measureText(`${x.points[0]}–${x.points[1]}`).width + 30; });
+        const big = steps.map((x) => { font(ctx, 300, 600); return ctx.measureText(`${x.points[0]}–${x.points[1]}`).width + 30; });
         const size = Math.min(300, (300 * INNER) / Math.max(...big));
         score(ctx, points, PAD - 12, 1290 + (1 - p) * 26, size, 0.25 + 0.75 * p);
       });
@@ -483,7 +477,7 @@ export function drawFrame(canvas, reel, ms) {
   const quiet = s.parts.find((p) => p.who === 'silence');
   const hush = quiet ? easeOut(prog(ms, quiet.at - 60, 380)) * (1 - easeOut(prog(ms, quiet.at + quiet.ms - 40, 240))) : 0;
   if (hush > 0) {
-    ctx.fillStyle = `rgba(3,14,9,${0.6 * hush})`;
+    ctx.fillStyle = `rgba(4,7,6,${0.6 * hush})`;
     ctx.fillRect(0, 0, W, H);
   }
   const k = {
@@ -569,7 +563,7 @@ function bookends(ctx, day, ms, ending) {
   ctx.restore();
   if (ending > 260) {
     const words = (text, size_, weight, y, start, colour) => {
-      const p = settle(prog(ending, start, 800));
+      const p = settle(prog(ending, start, 600));
       ctx.save();
       ctx.globalAlpha = easeOut(prog(ending, start, MOVE));
       ctx.textAlign = 'center';

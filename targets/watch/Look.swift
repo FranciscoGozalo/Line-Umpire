@@ -1,18 +1,30 @@
-// The look: The Tennis Broker's family, on black. Lime for what is live, deep green for a surface, white for words.
+// The look, iPhone's own on black: lime is your side, white the other. Lime also marks the one button to go on with, and the
+// ball. Controls are Liquid Glass where watchOS has it (26 on), a plain grey before.
 
 import SwiftUI
 
 extension Color {
     static let lime = Color(red: 215 / 255, green: 242 / 255, blue: 74 / 255)
-    static let limeInk = Color(red: 23 / 255, green: 52 / 255, blue: 4 / 255)
-    static let court = Color(red: 29 / 255, green: 72 / 255, blue: 53 / 255)
-    static let courtTop = Color(red: 40 / 255, green: 94 / 255, blue: 68 / 255)
-    // the scoreboard: a row, the row serving, and the button between them, plain and on a second serve
-    static let row = Color(red: 31 / 255, green: 35 / 255, blue: 33 / 255)
-    static let serving = Color(red: 31 / 255, green: 90 / 255, blue: 64 / 255)
-    static let button = Color(red: 58 / 255, green: 64 / 255, blue: 61 / 255)
-    static let second = Color(red: 70 / 255, green: 82 / 255, blue: 15 / 255)
+    static let onLime = Color(red: 15 / 255, green: 21 / 255, blue: 18 / 255)
     static let soft = Color(white: 0.68)
+    static let line = Color(white: 1, opacity: 0.18)
+    static let control = Color(white: 0.2)
+    /// Yours, and the other side's.
+    static func side(_ side: Int) -> Color { side == 0 ? .lime : .white }
+}
+
+/// What a control sits on: glass, or its stand-in before watchOS 26. tint colours it, for a state to be told at a glance.
+struct Glassy<S: Shape>: ViewModifier {
+    let shape: S
+    var tint: Color? = nil
+
+    func body(content: Content) -> some View {
+        if #available(watchOS 26.0, *) {
+            content.glassEffect(.regular.tint(tint), in: shape)
+        } else {
+            content.background(shape.fill(Color.control).overlay(shape.fill(tint ?? .clear)))
+        }
+    }
 }
 
 /// The step on: a lime capsule across the screen.
@@ -24,7 +36,7 @@ struct MainButton: View {
         Button(action: action) {
             Text(title)
                 .font(.system(size: 18, weight: .semibold))
-                .foregroundStyle(Color.limeInk)
+                .foregroundStyle(Color.onLime)
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
                 .frame(maxWidth: .infinity, minHeight: 46)

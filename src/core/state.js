@@ -16,16 +16,17 @@ export const PEOPLE_KEPT = 24;
 
 const names = (list) => (Array.isArray(list) ? list.filter((n) => typeof n === 'string' && n) : []);
 
-/* A match set up here, to be begun on the Watch: { id, at, setup, toss }. It waits there for the Watch to open, and
+/* A match set up here, to be begun on the Watch: { id, at, setup, toss, first }, first being which of a pair serves first
+   (0 or 1), or null for the Watch to ask. It waits there for the Watch to open, and
    begins by itself for ten minutes (START_FRESH, Start.swift's too); after that it is only set up there, and is let go here. */
 export const START_FRESH = 10 * 60 * 1000;
-export function startOf(setup, toss = null, now = Date.now()) {
+export function startOf(setup, toss = null, now = Date.now(), first = null) {
   const won = toss && (toss.won === 0 || toss.won === 1) ? { won: toss.won, serve: toss.serve !== false } : null;
-  return { id: new Date(now).toISOString(), at: now, setup: { ...setupOf(setup), ...(won ? { server: won.serve ? won.won : 1 - won.won } : {}) }, toss: won };
+  return { id: new Date(now).toISOString(), at: now, setup: { ...setupOf(setup), ...(won ? { server: won.serve ? won.won : 1 - won.won } : {}) }, toss: won, first: first === 0 || first === 1 ? first : null };
 }
 export function readStart(s, now = Date.now()) {
   if (!s || typeof s !== 'object' || typeof s.id !== 'string' || !(Number(s.at) > now - START_FRESH) || !s.setup) return null;
-  return startOf(s.setup, s.toss, Number(s.at));
+  return startOf(s.setup, s.toss, Number(s.at), s.first);
 }
 
 // What is called besides the score: a change of ends, who serves as a game begins, and faults.

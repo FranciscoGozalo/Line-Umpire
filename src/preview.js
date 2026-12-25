@@ -9,4 +9,5 @@ const sample = typeof asked === 'string' ? sampleFor(asked) : null;
 export const previewScreen = sample && sample.screen;
 export const previewed = sample && sample.state;
 export const previewMake = !!(sample && sample.make);
+export const previewMenu = sample && sample.menu; // the menu to open: serve, format or a name's (name00)
 export const previewInset = null;

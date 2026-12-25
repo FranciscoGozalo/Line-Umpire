@@ -1,0 +1,124 @@
+/* The line of a match, point by point: above the level line where your side was ahead, below it where it wasn't, the sets
+   marked, and the one or two things worth pointing at. A finger along it goes back to any point, under a glass lens, and the
+   words over it say how things stood there. What goes where is core/chart.js's; here it is drawn. */
+import React, { memo, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { PanResponder, Platform, StyleSheet, View } from 'react-native';
+import * as Haptics from 'expo-haptics';
+import Svg, { Circle, ClipPath, Defs, G, Path, Rect } from 'react-native-svg';
+import { flowIn, marksOf, placed, setEnds, setWords, standing } from '../core/chart';
+import { isOver, stateOf } from '../core/match';
+import { long } from '../core/stats';
+import { Glass } from './glass';
+import { Tx } from './kit';
+import { useHold } from './page';
+import { themed, useColours, useType } from './theme';
+
+const READ = 30; // the words over it
+const LENS = 44;
+const OUT = 6; // beyond its box on every side, for the ring round a point at its end
+const tick = () => { if (Platform.OS === 'ios') Haptics.selectionAsync().catch(() => {}); };
+
+const Drawn = memo(function Drawn({ stats, at, w, h, pins }) {
+  const C = useColours();
+  const id = useId().replace(/[^A-Za-z0-9]/g, '');
+  const { x, base, path } = at;
+  const area = `${path}V${base}H${x(0)}z`;
+  return (
+    <Svg width={w + 2 * OUT} height={h + 2 * OUT} viewBox={`${-OUT} ${-OUT} ${w + 2 * OUT} ${h + 2 * OUT}`} style={{ position: 'absolute', left: -OUT, top: -OUT }}>
+      <Defs>
+        <ClipPath id={`${id}a`}><Rect x={-4} y={-4} width={w + 8} height={base + 4} /></ClipPath>
+        <ClipPath id={`${id}b`}><Rect x={-4} y={base} width={w + 8} height={h - base + 4} /></ClipPath>
+      </Defs>
+      {setEnds(stats).slice(0, -1).map((n) => <Path key={n} d={`M${x(n)} 0V${h}`} stroke={C.line} strokeWidth={1} />)}
+      <G clipPath={`url(#${id}a)`}><Path d={area} fill={C.wash} /></G>
+      <G clipPath={`url(#${id}b)`}><Path d={area} fill={C.wane} /></G>
+      <Path d={`M${x(0)} ${base}H${w - 2}`} stroke={C.faint} strokeOpacity={0.55} strokeWidth={1} />
+      <G clipPath={`url(#${id}a)`}><Path d={path} fill="none" stroke={C.you} strokeWidth={2.2} strokeLinejoin="round" strokeLinecap="round" /></G>
+      <G clipPath={`url(#${id}b)`}><Path d={path} fill="none" stroke={C.soft} strokeWidth={2.2} strokeLinejoin="round" strokeLinecap="round" /></G>
+      {pins.map((p) => <Circle key={p.at} cx={p.x} cy={p.y} r={4.5} fill={C.bg} stroke={C.ink} strokeWidth={2.2} />)}
+    </Svg>
+  );
+});
+
+// w and h: the room there is for all of it, its words included
+export function Flow({ match, stats, w, h }) {
+  const T = useType();
+  const C = useColours();
+  const s = useS();
+  const hold = useHold();
+  const [on, setOn] = useState(null); // the point under the finger
+  const tall = Math.max(90, h - READ - 30);
+  const at = useMemo(() => flowIn(stats.flow, w, tall), [stats, w, tall]);
+  const winner = stateOf(match).winner;
+  const marks = useMemo(() => marksOf(stats, winner), [stats, winner]);
+  const words = useMemo(() => placed(marks, stats.flow, w, tall, setEnds(stats).slice(0, -1)), [marks, w, tall]);
+  const names = useMemo(() => setWords(match, stats, w), [match, stats, w]);
+  const now = useRef(null);
+  const off = useRef(null);
+  now.current = { at, hold, n: stats.flow.length - 1, on };
+  useEffect(() => () => clearTimeout(off.current), []);
+  const pan = useRef(null);
+  if (!pan.current) {
+    let from = 0;
+    const to = (px) => {
+      const { n, on: was } = now.current;
+      const i = Math.max(0, Math.min(n, Math.round(((px - 2) / Math.max(1, now.current.at.x(n) - 2)) * n)));
+      if (i !== was) { if (stats.marks.some((k) => (was == null ? false : (was < k.at) !== (i < k.at)))) tick(); setOn(i); }
+    };
+    const end = () => { now.current.hold(false); clearTimeout(off.current); off.current = setTimeout(() => setOn(null), 1600); };
+    pan.current = PanResponder.create({
+      onStartShouldSetPanResponder: () => true,
+      onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dx) > Math.abs(g.dy),
+      // the page may still be scrolled from here, until the finger goes along the line
+      onPanResponderTerminationRequest: (_, g) => Math.abs(g.dx) < 8,
+      onPanResponderGrant: (e) => { clearTimeout(off.current); from = e.nativeEvent.locationX; to(from); },
+      onPanResponderMove: (_, g) => { if (Math.abs(g.dx) > 8) now.current.hold(true); to(from + g.dx); },
+      onPanResponderRelease: end,
+      onPanResponderTerminate: end,
+    });
+  }
+  const said = on == null ? null : standing(match, stats, on);
+  const v = on == null ? 0 : stats.flow[on];
+  return (
+    <View
+      accessible
+      accessibilityRole="image"
+      accessibilityLabel={`Point by point: ${long(stats.minutes)}, ${stats.played} points. ${marks.map((m) => `${m.words.join(' ')} in the ${m.set}`).join('. ')}`}
+    >
+      <View style={s.read}>
+        <Tx maxFontSizeMultiplier={1.15} numberOfLines={1} style={[T.head, T.num]}>{said || 'Point by point'}</Tx>
+        <Tx maxFontSizeMultiplier={1.15} numberOfLines={1} style={[T.body, T.num, { color: C.soft }]}>{on == null ? long(stats.minutes) : v ? `${Math.abs(v)} ${v > 0 ? 'ahead' : 'behind'}` : 'Level'}</Tx>
+      </View>
+      <View style={{ width: w, height: tall }}>
+        <Drawn {...{ stats, at, w, h: tall }} pins={on == null ? words : NONE} />
+        {on == null ? words.map((p) => (
+          <View key={p.at} style={[s.mark, { left: p.left, top: p.top, width: p.width }]}>
+            {p.words.map((t) => <Tx key={t} maxFontSizeMultiplier={1} numberOfLines={1} style={[s.words, { textAlign: p.right ? 'right' : 'left' }]}>{t}</Tx>)}
+          </View>
+        )) : (
+          <View style={[s.lens, { transform: [{ translateX: at.x(on) - LENS / 2 }, { translateY: at.y(v) - LENS / 2 }] }]}>
+            <Glass style={s.glass}><View style={s.dot} /></Glass>
+          </View>
+        )}
+        {/* all of it is the finger's, so that where it is touched is always counted from the same edge */}
+        <View {...pan.current.panHandlers} style={s.touch} />
+      </View>
+      <View style={s.sets}>
+        {names.map((n) => <Tx key={n.at} maxFontSizeMultiplier={1} numberOfLines={1} style={[T.foot, s.set, n.right ? { right: 0 } : { left: n.left }]}>{n.words}</Tx>)}
+      </View>
+    </View>
+  );
+}
+const NONE = [];
+
+const useS = themed((C) => StyleSheet.create({
+  read: { flexDirection: 'row', justifyContent: 'space-between', gap: 12, height: READ },
+  mark: { position: 'absolute' },
+  words: { color: C.ink, fontSize: 14, lineHeight: 17, fontWeight: '500', letterSpacing: -0.15 },
+  lens: { position: 'absolute', left: 0, top: 0 },
+  glass: { width: LENS, height: LENS, borderRadius: LENS / 2, alignItems: 'center', justifyContent: 'center' },
+  dot: { width: 10, height: 10, borderRadius: 5, backgroundColor: C.ink },
+  touch: { position: 'absolute', left: 0, right: 0, top: -READ, bottom: -22 },
+  sets: { height: 22, marginTop: 8 },
+  set: { position: 'absolute', top: 0 },
+}));

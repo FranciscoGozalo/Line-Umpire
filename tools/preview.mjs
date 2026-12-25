@@ -3,7 +3,7 @@
      node tools/preview.mjs [--out <folder>] [--no-export] [--only <words>] [--scheme light|dark] [--scale 2]
 
    It exports the app for the web, serves dist/, and with Playwright's Chromium opens each state below at each shape,
-   with the safe areas that shape has. It writes one PNG a state and a contact sheet (sheet.html), says which words are
+   with the safe areas that shape has (--only: names, a comma between them; --shape: one shape). It writes one PNG a state and a contact sheet (sheet.html), says which words are
    wider or taller than their room, and fails if the page logged a warning or an error. */
 import { createServer } from 'node:http';
 import { execSync } from 'node:child_process';
@@ -17,6 +17,7 @@ const args = process.argv.slice(2);
 const arg = (name) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : null; };
 const out = resolve(arg('--out') || join(root, 'preview-out'));
 const only = arg('--only');
+const shapes = arg('--shape');
 const scale = Number(arg('--scale')) || 1;
 const scheme = arg('--scheme') === 'dark' ? 'dark' : 'light';
 const dist = join(root, 'dist');
@@ -24,18 +25,19 @@ const dist = join(root, 'dist');
 // points, and the safe areas each really has: top, right, bottom, left
 export const SHAPES = [
   ['iphone-upright', 393, 852, [59, 0, 34, 0]], ['iphone-sideways', 852, 393, [0, 59, 21, 59]],
-  ['duo-closed-upright', 466, 678, [0, 84, 34, 0]], ['duo-closed-sideways', 678, 466, [0, 109, 34, 25]],
+  ['duo-closed-upright', 466, 678, [0, 84, 34, 0]], ['duo-closed-sideways', 678, 466, [0, 84, 21, 0]],
   ['duo-open-upright', 669, 951, [84, 0, 34, 0]], ['duo-open-sideways', 951, 669, [0, 84, 21, 0]],
 ];
 export const STATES = [
-  ['home', 'screen=home'], ['home-new', 'screen=home&past=0'], ['home-in-play', 'screen=home&match=play'],
+  ['new', 'screen=new'], ['new-singles', 'screen=new&kind=singles'], ['new-unnamed', 'screen=new&names=0&past=0'], ['new-long', 'screen=new&names=long'],
+  ['new-serve', 'screen=new&menu=serve'], ['new-format', 'screen=new&menu=format'], ['new-name', 'screen=new&menu=name10'], ['new-in-play', 'screen=new&match=play'],
   ['board', 'screen=board&match=play'], ['board-called', 'screen=board&match=called'], ['board-advantage', 'screen=board&match=deuce'],
-  ['board-doubles', 'screen=board&match=doubles'], ['board-long', 'screen=board&match=long'], ['board-tiebreak', 'screen=board&match=tiebreak'],
-  ['board-rest', 'screen=board&match=rest'], ['board-sudden', 'screen=board&match=sudden'],
+  ['board-doubles', 'screen=board&match=doubles'], ['board-long', 'screen=board&match=long'], ['board-tiebreak', 'screen=board&match=tiebreak'], ['board-third', 'screen=board&match=third'],
+  ['board-rest', 'screen=board&match=rest'], ['board-sudden', 'screen=board&match=sudden'], ['board-waiting', 'screen=board&start=1'], ['board-away', 'screen=board&start=away'],
   ['board-unnamed', 'screen=board&match=unnamed'], ['board-over', 'screen=board&match=over'],
   ['matches', 'screen=matches'], ['matches-none', 'screen=matches&past=0'], ['match', 'screen=match'], ['match-doubles', 'screen=match&about=1'],
-  ['match-unnamed', 'screen=match&about=3'], ['reel', 'screen=reel'], ['reel-doubles', 'screen=reel&about=1'], ['players', 'screen=players'], ['players-none', 'screen=players&past=0'],
-  ['player', 'screen=player'], ['player-once', 'screen=player&about=Priya'], ['names', 'screen=names'], ['names-none', 'screen=names&past=0'],
+  ['match-unnamed', 'screen=match&about=3'], ['numbers', 'screen=numbers'], ['numbers-doubles', 'screen=numbers&about=1'], ['reel', 'screen=reel'], ['reel-doubles', 'screen=reel&about=1'],
+  ['player', 'screen=player'], ['player-once', 'screen=player&about=Priya'], ['voice', 'screen=voice'], ['voice-none', 'screen=voice&past=0'],
 ];
 
 if (import.meta.url === `file://${process.argv[1]}`) {
@@ -54,22 +56,27 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const wrong = [];
   const cards = [];
   for (const [shape, width, height, inset] of SHAPES) {
+    if (shapes && !shapes.split(',').includes(shape)) continue;
     const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: scale, colorScheme: scheme });
     for (const [state, query] of STATES) {
       const name = `${state}--${shape}`;
-      if (only && !name.includes(only)) continue;
+      if (only && !only.split(',').some((x) => name.includes(x))) continue;
       const page = await context.newPage();
       page.on('console', (m) => { if (['warning', 'error'].includes(m.type())) wrong.push(`${name}: ${m.text().slice(0, 200)}`); });
       page.on('pageerror', (e) => wrong.push(`${name}: ${e.message}`));
       await page.goto(`http://localhost:${server.address().port}/?${query}&inset=${inset.join(',')}`);
       // a reel's opening has arrived by then
-      await page.waitForTimeout(state.startsWith('reel') ? 3500 : 250);
+      await page.waitForTimeout(state.startsWith('reel') ? 3500 : query.includes('menu=') ? 900 : 300);
       const cut = await page.evaluate(() => {
         const found = [];
         for (const el of document.querySelectorAll('div, span')) {
           if (!el.childNodes.length || ![...el.childNodes].every((n) => n.nodeType === 3) || !el.textContent.trim()) continue;
           const r = el.getBoundingClientRect();
           if (!r.width) continue;
+          // out of sight, as a row's Delete is until it is swiped
+          let up = el.parentElement;
+          while (up) { const u = up.getBoundingClientRect(); if (getComputedStyle(up).overflowX === 'hidden' && (r.left >= u.right || r.right <= u.left)) break; up = up.parentElement; }
+          if (up) continue;
           if (el.scrollWidth > el.clientWidth + 1) found.push(`"${el.textContent}" is cut`);
           else if (r.right > innerWidth + 1 || r.left < -1) found.push(`"${el.textContent}" leaves the screen`);
         }

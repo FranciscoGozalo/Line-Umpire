@@ -37,8 +37,8 @@ export function Line({ points, label }) {
           <>
             <Svg width={w} height={TOP + TALL + 8} style={StyleSheet.absoluteFill}>
               {ticks.map((t) => <Rule key={t} x1={AXIS} x2={w} y1={y(t)} y2={y(t)} stroke={C.line} strokeWidth={1} />)}
-              <Polyline points={points.map((p, i) => `${x(i)},${y(p.value)}`).join(' ')} fill="none" stroke={C.greenInk} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
-              {points.map((p, i) => <Circle key={i} cx={x(i)} cy={y(p.value)} r={i === chosen ? 6 : 4.5} fill={C.greenInk} stroke={C.card} strokeWidth={2} />)}
+              <Polyline points={points.map((p, i) => `${x(i)},${y(p.value)}`).join(' ')} fill="none" stroke={C.you} strokeWidth={2.2} strokeLinejoin="round" strokeLinecap="round" />
+              {points.map((p, i) => <Circle key={i} cx={x(i)} cy={y(p.value)} r={i === chosen ? 6 : 4.5} fill={C.you} stroke={C.bg} strokeWidth={2} />)}
             </Svg>
             {ticks.map((t) => <Tx key={t} maxFontSizeMultiplier={1.2} style={[T.foot, T.num, s.tick, { top: y(t) - 9 }]}>{`${t}%`}</Tx>)}
             <View style={[s.said, { width: room, top: y(points[chosen].value) - 33, left: Math.max(AXIS, Math.min(w - room, x(chosen) - room / 2)), alignItems: x(chosen) + room / 2 > w ? 'flex-end' : x(chosen) - room / 2 < AXIS ? 'flex-start' : 'center' }]}>
@@ -59,7 +59,7 @@ export function Line({ points, label }) {
 const useS = themed((C) => StyleSheet.create({
   tick: { position: 'absolute', left: 0, width: AXIS - 4 },
   said: { position: 'absolute' },
-  on: { backgroundColor: C.card, paddingHorizontal: 4, borderRadius: 6, overflow: 'hidden' },
+  on: { backgroundColor: C.bg, paddingHorizontal: 4, borderRadius: 6, overflow: 'hidden' },
   touch: { position: 'absolute', top: 0, bottom: 0 },
   days: { flexDirection: 'row', justifyContent: 'space-between', paddingLeft: AXIS, marginTop: 6 },
 }));

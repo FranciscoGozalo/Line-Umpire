@@ -1,49 +1,52 @@
-/* Umpire on iPhone: one page at a time (Home, the scoreboard, Matches, a match, its reel, Players, a player, Names), over
-   the state of src/umpire.js. Back is to the page it was opened from: a match from Matches or from a player's page. */
+/* Umpire on iPhone: one page at a time (New Match, the scoreboard, Matches, a match, its numbers, its reel, a player,
+   Voice), over the state of src/umpire.js. New Match is always the first; Back is to the page a page was opened from. */
 import React, { useEffect, useRef, useState } from 'react';
-import { Animated, BackHandler, Platform, StyleSheet, View } from 'react-native';
+import { Animated, BackHandler, Easing, Platform, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { previewed, previewInset, previewScreen } from './preview';
-import { Sized } from './ui/layout';
+import { Sized } from './ui/page';
 import { useColours, useReduceMotion } from './ui/theme';
 import Board from './screens/Board';
-import Home from './screens/Home';
 import Match from './screens/Match';
 import Matches from './screens/Matches';
-import Names from './screens/Names';
+import New from './screens/New';
+import Numbers from './screens/Numbers';
 import Player from './screens/Player';
-import Players from './screens/Players';
 import Reel from './screens/Reel';
+import Voice from './screens/Voice';
 import { useUmpire } from './umpire';
 import { isOver } from './core/match';
 
-const SCREENS = { home: Home, board: Board, matches: Matches, match: Match, reel: Reel, players: Players, player: Player, names: Names };
+const SCREENS = { new: New, board: Board, matches: Matches, match: Match, numbers: Numbers, reel: Reel, player: Player, voice: Voice };
+const FIRST = [{ at: 'new' }];
 
 function Pages() {
   const C = useColours();
   const reduce = useReduceMotion();
-  const { match } = useUmpire();
-  // a match being played is what the app opens on
+  const { match, start } = useUmpire();
+  // a match being played, or on its way to the Watch, is what the app opens on
   const [pages, setPages] = useState(() => {
-    const at = previewScreen || (match && !isOver(match) ? 'board' : 'home');
-    return at === 'home' ? [{ at }] : [{ at: 'home' }, { at, id: previewed ? previewed.about : null }];
+    const at = previewScreen || (start || (match && !isOver(match)) ? 'board' : 'new');
+    return at === 'new' ? FIRST : [...FIRST, { at, id: previewed ? previewed.about : null }];
   });
   const { at, id: about } = pages[pages.length - 1];
-  const fade = useRef(new Animated.Value(1)).current;
+  const come = useRef(new Animated.Value(1)).current;
   const show = (next) => {
     setPages(next);
-    fade.setValue(0);
-    Animated.timing(fade, { toValue: 1, duration: reduce ? 120 : 220, useNativeDriver: Platform.OS !== 'web' }).start();
+    come.setValue(0);
+    Animated.timing(come, { toValue: 1, duration: reduce ? 140 : 320, easing: Easing.out(Easing.cubic), useNativeDriver: Platform.OS !== 'web' }).start();
   };
-  // id: the match a page is for, or the player's name. Home is always the first page.
-  const go = (to, id = null) => { if (SCREENS[to]) show(to === 'home' ? [{ at: 'home' }] : [...pages, { at: to, id }]); };
+  // id: the match a page is for, or the player's name; instead: it takes the place of the page it is opened from
+  const go = (to, id = null, instead = false) => { if (SCREENS[to]) show([...(instead ? pages.slice(0, -1) : pages), { at: to, id }]); };
   const back = () => { if (pages.length > 1) show(pages.slice(0, -1)); };
+  // to New Match, or to the page `to` where that is among those opened on the way
+  const home = (to) => { const i = pages.findIndex((p) => p.at === to); show(i > 0 ? pages.slice(0, i + 1) : FIRST); };
   // a match started on Apple Watch opens here
   const id = match && !isOver(match) ? match.id : null;
   const seen = useRef(id);
   useEffect(() => {
-    if (id && id !== seen.current && at === 'home') go('board');
+    if (id && id !== seen.current && at === 'new') go('board');
     seen.current = id;
   }, [id]);
   useEffect(() => {
@@ -52,10 +55,11 @@ function Pages() {
     return () => sub.remove();
   }, [pages]);
   const Screen = SCREENS[at];
+  const moved = { opacity: come, transform: [{ translateY: come.interpolate({ inputRange: [0, 1], outputRange: [reduce ? 0 : 10, 0] }) }] };
   return (
-    <View style={[s.fill, { backgroundColor: at === 'board' ? '#0B100D' : C.bg }]}>
+    <View style={[s.fill, { backgroundColor: C.bg }]}>
       <StatusBar style={C.dark ? 'light' : 'dark'} />
-      <Animated.View style={[s.fill, { opacity: previewScreen ? 1 : fade }]}><Screen key={`${pages.length} ${at}`} go={go} back={back} id={about} /></Animated.View>
+      <Animated.View style={[s.fill, previewScreen ? null : moved]}><Screen key={`${pages.length} ${at} ${about}`} go={go} back={back} home={home} id={about} /></Animated.View>
     </View>
   );
 }

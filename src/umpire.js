@@ -1,13 +1,16 @@
 /* What iPhone knows of the umpire. The score is kept on the Watch alone (targets/watch/Umpire.swift): here a match is set
    up and begun there (begin), shown as it stands and called out loud; the finished ones are kept, and names recorded.
 
-   useUmpire() answers { match, matches, people, caption, rest, sound, says, recorded, start }, and redraws with it. start
-   is a match on its way to the Watch: { id, setup, toss, open }, open false once the Watch has to be opened by hand. */
+   useUmpire() answers { match, matches, people, caption, rest, sound, says, recorded, start, setup }, and redraws with it.
+   start is a match on its way to the Watch: { id, setup, toss, first, open }, open false once the Watch has to be opened by
+   hand; setup what New Match stands at, with first, which of the serving pair goes first, or null. */
 import { useSyncExternalStore } from 'react';
 import { board, have, onHeard, openWatch, say, tell, watch } from '../modules/umpire';
 import { NAME_TAKES, takeId, words } from './core/calls';
-import { isOver, readMatch, sayAgain, voices } from './core/match';
-import { nameIds } from './core/names';
+import { tossed } from './core/calls';
+import { isOver, readMatch, sayAgain, setupOf, sideNames, spokenNames, voices, wayOf, startMatch } from './core/match';
+import { nameIds, recordingsOf } from './core/names';
+import { nextSetup } from './core/setup';
 import { readMatches, readStart, remember, saysOf, startOf, takeIn } from './core/state';
 import { fileStore } from './store';
 import { previewed } from './preview';
@@ -15,12 +18,14 @@ import { previewed } from './preview';
 const kept = fileStore('umpire.json');
 const CAPTION_MS = 3200;
 
+const asSetUp = (kept, matches) => ({ ...nextSetup(kept, matches), first: kept && (kept.first === 0 || kept.first === 1) ? kept.first : null });
+
 function first() {
   const k = previewed || kept.read();
   return {
     match: readMatch(k.match), matches: readMatches(k.matches), people: remember([], k.people), gone: Array.isArray(k.gone) ? k.gone : [],
     dropped: Array.isArray(k.dropped) ? k.dropped : [],
-    cleared: typeof k.cleared === 'string' ? k.cleared : '', sound: k.sound !== false, says: saysOf(k.says), start: previewed ? null : readStart(k.start), caption: (previewed && previewed.caption) || '', rest: (previewed && previewed.rest) || null, recorded: 0,
+    cleared: typeof k.cleared === 'string' ? k.cleared : '', sound: k.sound !== false, says: saysOf(k.says), start: previewed ? previewed.start || null : readStart(k.start), setup: asSetUp(k.setup, readMatches(k.matches)), caption: (previewed && previewed.caption) || '', rest: (previewed && previewed.rest) || null, recorded: 0,
   };
 }
 
@@ -33,8 +38,8 @@ function set(patch) {
   for (const fn of listeners) fn();
 }
 function keep() {
-  const { match, matches, people, gone, dropped, cleared, sound, says, start } = state;
-  if (!previewed) kept.write({ match, matches, people, gone, dropped, cleared, sound, says, start });
+  const { match, matches, people, gone, dropped, cleared, sound, says, start, setup } = state;
+  if (!previewed) kept.write({ match, matches, people, gone, dropped, cleared, sound, says, start, setup });
 }
 // all the Watch is to know, each time whole: only the latest reaches a Watch that was away
 function share() {
@@ -44,7 +49,7 @@ function share() {
   tell({
     people, dropped, says, board: shown && sound, sentAt: Date.now(),
     named: [...have([...new Set(names)].flatMap(recordingsFor))],
-    ...(start ? { start: { id: start.id, at: start.at, setup: start.setup, toss: start.toss } } : {}),
+    ...(start ? { start: { id: start.id, at: start.at, setup: start.setup, toss: start.toss, first: start.first } } : {}),
   });
 }
 
@@ -77,10 +82,22 @@ export function removeName(name) {
 
 /* ---------- a match set up here ---------- */
 
+// setup: as New Match has it, first among it
+export function setUp(setup) {
+  set({ setup: { ...setupOf(setup), first: setup.first === 0 || setup.first === 1 ? setup.first : null } });
+  keep();
+}
+// The coin has come down, and they have chosen: called as the Watch calls its own toss.
+export function sayToss(setup, won, serve) {
+  const match = startMatch(setup);
+  const names = spokenNames(setup);
+  if (state.sound) say(recordingsOf(tossed(won, serve, { names: sideNames(setup), said: names.map(hasName) }, wayOf(match)), names));
+}
+
 /* Begun on the Watch, which is told of it and opened if it isn't already. It has begun once it comes back as the match
    (takeIn), which is what opens the scoreboard; its first call is made here, so the sound is on from now. */
 export async function begin(setup, toss = null) {
-  const start = { ...startOf(setup, toss), open: true };
+  const start = { ...startOf(setup, toss, Date.now(), toss ? null : setup.first), open: true };
   const names = start.setup.players.flat().filter(Boolean);
   set({ start, people: remember(state.people, names), dropped: state.dropped.filter((n) => !names.includes(n)) });
   keep();

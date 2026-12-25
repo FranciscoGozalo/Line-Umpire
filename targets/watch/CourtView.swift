@@ -1,11 +1,11 @@
 // A match in play, to be read at a glance and used without looking (Francisco, 25 December 2026: "pragmatic one; it's for a
-// sport so needs to be easy to read and use on the watch"): a scoreboard of two rows, the other side's on top and yours
-// below. Each row is a button: tap whoever won the point. Between them is one more, for a serve that misses: Fault, and
+// sport so needs to be easy to read and use on the watch"): a scoreboard of two halves, the other side's on top in white
+// and yours below in lime, as on iPhone. Each half is a button: tap whoever won the point. Between them is one more, for a serve that misses: Fault, and
 // for four seconds after it Let, which takes the fault back; a double pinch does the same (Double Tap). While a change of
 // ends is timed, the time left is shown there. Undo is at the top left, where a tap meant for the score never lands.
 //
 // In doubles the server is asked for by name, once for each pair, as its first game begins (WhoServes); after that the
-// name serving is the lime one.
+// ball is beside the name serving.
 
 import SwiftUI
 import UIKit
@@ -57,11 +57,11 @@ struct CourtView: View {
         let apart: CGFloat = fit(1.5, 2.5)
         let button = fit(28, 34)
         let middle = umpire.settings.faults || umpire.rest != nil
-        let tall = max(40, (height - (middle ? button + 2 * apart : apart)) / 2)
+        let tall = max(40, (height - (middle ? button : 1) - 2 * apart) / 2)
         let long = Row.isLong(match, fit)
         return VStack(spacing: apart) {
             Row(match: match, side: 1, fit: fit, tall: tall, long: long)
-            if middle { Middle(match: match, fit: fit, tall: button, front: front).zIndex(1) }
+            if middle { Middle(match: match, fit: fit, tall: button, front: front).zIndex(1) } else { Color.line.frame(height: 1).padding(.horizontal, fit(8, 12)) }
             Row(match: match, side: 0, fit: fit, tall: tall, long: long)
         }
         .overlay { if !middle { Caption(tall: fit(28, 32), size: fit(15, 17)).padding(.horizontal, 3) } }
@@ -96,7 +96,7 @@ private struct Strip: View {
     }
 }
 
-/// One side of the scoreboard, all of it a button: who they are, its games, and its points, the largest thing there is.
+/// One half of the scoreboard, all of it a button: who they are, its games, and its points, the largest thing there is.
 private struct Row: View {
     @EnvironmentObject private var umpire: Umpire
     @Environment(\.isLuminanceReduced) private var dimmed
@@ -108,6 +108,7 @@ private struct Row: View {
     /// A name in the match is too long for its room: the points give it some of theirs, on both sides alike.
     let long: Bool
 
+    /// It has just been given the point.
     private var lit: Bool { umpire.lit == side && !dimmed }
     private var serving: Bool { !match.score.over && match.score.serverNow == side }
     private var points: String { match.score.shownPoints[side] }
@@ -117,27 +118,27 @@ private struct Row: View {
             HStack(spacing: 0) {
                 who.frame(maxWidth: .infinity, alignment: .leading)
                 Text(games.map { "\($0)" } ?? "")
-                    .font(.system(size: fit(24, 32), weight: .semibold, design: .rounded))
-                    .foregroundStyle(lit ? Color.limeInk : Color.white)
+                    .font(.system(size: fit(24, 32), weight: .semibold))
+                    .foregroundStyle(Color.side(side))
                     .frame(minWidth: fit(15, 20))
                     .padding(.horizontal, long ? fit(2, 3) : fit(3, 5))
-                // with an advantage the other side shows nothing, in the same room, so its games stay where they were
-                Text(points.isEmpty ? " " : points)
-                    .font(.system(size: (points == "Ad" ? fit(43, 58) : fit(49, 65)) * (long ? Row.less : 1), weight: .bold, design: .rounded))
-                    .foregroundStyle(lit ? Color.limeInk : Color.lime)
+                // with an advantage the other side is still at 40, fainter
+                Text(points.isEmpty ? "40" : points)
+                    .font(.system(size: size, weight: .semibold))
+                    .tracking(-size * 0.035)
+                    .foregroundStyle(Color.side(side).opacity(points.isEmpty ? 0.4 : 1))
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
                     .contentTransition(still ? .identity : .numericText())
                     .frame(width: Row.forPoints(fit) * (long ? Row.less : 1), alignment: .trailing)
             }
             .monospacedDigit()
-            .padding(.leading, side == 0 ? fit(11, 15) : fit(9, 12))
-            .padding(.trailing, side == 0 ? fit(10, 13) : fit(8, 9))
+            .padding(.leading, fit(9, 13))
+            .padding(.trailing, fit(9, 12))
             // the figures' own line is taller than they are, and a row has no room for that air
             .frame(height: tall)
             .frame(maxWidth: .infinity)
-            .background { ground }
-            .clipShape(shape)
+            .background { shape.fill(Color.side(side).opacity(lit ? 0.26 : 0)) }
             .contentShape(shape)
         }
         .buttonStyle(.plain)
@@ -146,16 +147,21 @@ private struct Row: View {
         .accessibilityHint("Gives the point to \(match.setup.labels[side]).")
     }
 
-    /// A pair's two one above the other; a side with one name, or none, as it is called. The lime name is serving.
+    private var size: CGFloat { (points == "Ad" ? fit(45, 60) : fit(52, 69)) * (long ? Row.less : 1) }
+
+    /// A pair's two one above the other; a side with one name, or none, as it is called. The ball is beside whoever serves.
     private var who: some View {
         VStack(alignment: .leading, spacing: fit(0, 1)) {
             ForEach(Array(names.enumerated()), id: \.offset) { i, name in
                 let now = serving && (names.count == 1 || match.server == i)
-                Text(name)
-                    .font(.system(size: Row.nameSize(names.count, fit), weight: now ? .bold : .semibold))
-                    .foregroundStyle(lit ? Color.limeInk : now ? Color.lime : Color.white.opacity(serving ? 0.75 : 1))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.55)
+                HStack(spacing: fit(4, 5)) {
+                    Text(name)
+                        .font(.system(size: Row.nameSize(names.count, fit), weight: .semibold))
+                        .foregroundStyle(Color.side(side).opacity(serving && !now ? 0.6 : 1))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.55)
+                    if now { Ball(size: fit(7, 8.5)) }
+                }
             }
         }
     }
@@ -168,16 +174,16 @@ private struct Row: View {
     }
 
     private static let less: CGFloat = 0.85
-    private static func forPoints(_ fit: Fit) -> CGFloat { fit(64, 80) }
+    private static func forPoints(_ fit: Fit) -> CGFloat { fit(66, 85) }
     private static func nameSize(_ count: Int, _ fit: Fit) -> CGFloat { count == 1 ? fit(16.5, 20.5) : fit(14.5, 18.5) }
 
-    /// Whether a name would have to shrink by a fifth or more to fit beside full-sized points. Measured in bold, as the
-    /// server's is, so that nothing changes size as the serve does.
+    /// Whether a name would have to shrink by a fifth or more to fit beside full-sized points. Measured with room for the
+    /// ball, so that nothing changes size as the serve does.
     static func isLong(_ match: Match, _ fit: Fit) -> Bool {
-        let room = fit.width - fit(21, 28) - fit(21, 30) - forPoints(fit)
+        let room = fit.width - fit(18, 25) - fit(21, 30) - forPoints(fit) - fit(11, 13.5)
         return [0, 1].contains { side in
             let all = names(match, side)
-            let font = UIFont.systemFont(ofSize: nameSize(all.count, fit), weight: .bold)
+            let font = UIFont.systemFont(ofSize: nameSize(all.count, fit), weight: .semibold)
             return all.contains { ($0 as NSString).size(withAttributes: [.font: font]).width * 0.8 > room }
         }
     }
@@ -187,18 +193,10 @@ private struct Row: View {
         match.score.over ? match.score.sets.last?.shown[side] : match.score.shownGames?[side]
     }
 
+    /// Your half ends with the screen, and turns its corners as it does.
     private var shape: UnevenRoundedRectangle {
-        let near = fit(8, 10), far = side == 0 ? fit(27, 36) : fit(16, 20)
-        return UnevenRoundedRectangle(topLeadingRadius: side == 0 ? near : far, bottomLeadingRadius: side == 0 ? far : near,
-                                      bottomTrailingRadius: side == 0 ? far : near, topTrailingRadius: side == 0 ? near : far, style: .continuous)
-    }
-
-    @ViewBuilder private var ground: some View {
-        if dimmed {
-            shape.strokeBorder(serving ? Color.serving : Color.row, lineWidth: 1)
-        } else {
-            shape.fill(lit ? Color.lime : serving ? Color.serving : Color.row)
-        }
+        let near = fit(16, 20), far = side == 0 ? fit(27, 36) : near
+        return UnevenRoundedRectangle(topLeadingRadius: near, bottomLeadingRadius: far, bottomTrailingRadius: far, topTrailingRadius: near, style: .continuous)
     }
 
     private var label: String {
@@ -213,7 +211,7 @@ private struct Row: View {
     }
 }
 
-/// Between the rows, for a serve that misses: Fault, then for four seconds Let (the line along it is the time left), then
+/// Between the halves, for a serve that misses: Fault, then for four seconds Let (it empties as they go), then
 /// Double Fault, which gives the point away. While a change of ends is timed it counts that down, and a tap plays on.
 private struct Middle: View {
     @EnvironmentObject private var umpire: Umpire
@@ -237,17 +235,17 @@ private struct Middle: View {
     var body: some View {
         Button { umpire.pressed() } label: {
             ZStack {
-                ground
-                words
                 switch now {
                 case .again: if let hold = umpire.hold { Shrinking(from: hold.from, until: hold.until) }
                 case .rest(let rest): Shrinking(from: rest.from, until: rest.until)
                 default: EmptyView()
                 }
+                words
             }
             .frame(maxWidth: .infinity)
             .frame(height: tall)
-            .clipShape(shape)
+            .clipShape(Capsule())
+            .modifier(Ground(now: now, dimmed: dimmed))
             .padding(.vertical, Middle.reach)
             .contentShape(Rectangle())
         }
@@ -260,25 +258,26 @@ private struct Middle: View {
         .accessibilityHint(hint)
     }
 
-    private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: fit(10, 12), style: .continuous) }
+    /// White for a moment once it is pressed; tinted with the ball's colour while a second serve is to come.
+    private struct Ground: ViewModifier {
+        let now: Now
+        let dimmed: Bool
 
-    @ViewBuilder private var ground: some View {
-        if dimmed {
-            shape.strokeBorder(Color.button, lineWidth: 1)
-        } else {
-            switch now {
-            case .pressed: shape.fill(Color.lime)
-            case .again: shape.fill(Color.black).overlay { shape.strokeBorder(Color.lime, lineWidth: 1.5) }
-            case .second, .rest: shape.fill(Color.second)
-            case .fault: shape.fill(Color.button)
+        func body(content: Content) -> some View {
+            if dimmed {
+                content.overlay { Capsule().strokeBorder(Color.line, lineWidth: 1) }
+            } else if case .pressed = now {
+                content.background(Capsule().fill(Color.white))
+            } else {
+                content.modifier(Glassy(shape: Capsule(), tint: now == .second ? Color.lime.opacity(0.3) : nil))
             }
         }
     }
 
     @ViewBuilder private var words: some View {
         switch now {
-        case .pressed(let words): word(words, Color.limeInk)
-        case .again: word("Let", Color.lime)
+        case .pressed(let words): word(words, Color.onLime)
+        case .again: word("Let", Color.white)
         case .rest(let rest): Left(rest: rest, size: fit(15.5, 18))
         case .second: word("Double Fault", Color.lime)
         case .fault: word("Fault", Color.white.opacity(dimmed ? 0.7 : 1))
@@ -336,12 +335,13 @@ private struct Left: View {
     var body: some View {
         TimelineView(.periodic(from: rest.from, by: 1)) { clock in
             let left = max(0, Int(rest.until.timeIntervalSince(clock.date).rounded()))
-            let words = left <= Score.time ? "Time" : rest.set ? "Set Break" : "Change Ends"
+            let time = left <= Score.time
+            let words = time ? "Time" : rest.set ? "Set Break" : "Change Ends"
             // with the wrist down it is drawn too seldom for seconds
             Text(dimmed ? words : "\(words)  \(left / 60):\(left % 60 < 10 ? "0" : "")\(left % 60)")
                 .font(.system(size: size, weight: .semibold))
                 .monospacedDigit()
-                .foregroundStyle(Color.lime)
+                .foregroundStyle(time ? Color.lime : Color.white)
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
                 .padding(.horizontal, 6)
@@ -349,7 +349,7 @@ private struct Left: View {
     }
 }
 
-/// How long is left, as a line along the button's foot.
+/// How long is left: the button empties from the right.
 private struct Shrinking: View {
     @Environment(\.isLuminanceReduced) private var dimmed
     let from: Date
@@ -360,9 +360,9 @@ private struct Shrinking: View {
             TimelineView(.animation(minimumInterval: 1 / 20, paused: dimmed)) { clock in
                 let left = until.timeIntervalSince(clock.date) / until.timeIntervalSince(from)
                 Rectangle()
-                    .fill(Color.lime)
-                    .frame(width: room.size.width * min(1, max(0, left)), height: 2.5)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+                    .fill(Color.white.opacity(0.2))
+                    .frame(width: room.size.width * min(1, max(0, left)))
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
         .opacity(dimmed ? 0 : 1)
@@ -371,7 +371,7 @@ private struct Shrinking: View {
     }
 }
 
-/// What has just been called, over the middle for a moment. A tap goes through it.
+/// The score as it now stands, over the middle for a moment. A tap goes through it.
 struct Caption: View {
     @EnvironmentObject private var umpire: Umpire
     @Environment(\.accessibilityReduceMotion) private var still
@@ -383,13 +383,13 @@ struct Caption: View {
             if let words = umpire.caption {
                 Text(words)
                     .font(.system(size: size, weight: .semibold))
-                    .foregroundStyle(Color.limeInk)
+                    .foregroundStyle(Color.white)
                     .lineLimit(1)
                     .minimumScaleFactor(0.5)
-                    .padding(.horizontal, 8)
+                    .padding(.horizontal, 10)
                     .frame(maxWidth: .infinity)
                     .frame(height: tall)
-                    .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(Color.lime))
+                    .background(Capsule().fill(Color.black).overlay(Capsule().fill(Color.control)))
                     .transition(still ? .opacity : .scale(scale: 0.94).combined(with: .opacity))
             }
         }
@@ -416,13 +416,13 @@ private struct WhoServes: View {
             ForEach(0..<2, id: \.self) { i in
                 Button { umpire.serves(side, i) } label: {
                     Text(match.setup.players[side][i])
-                        .font(.system(size: fit(23, 28), weight: .bold))
-                        .foregroundStyle(Color.limeInk)
+                        .font(.system(size: fit(24, 30), weight: .semibold))
+                        .foregroundStyle(Color.side(side))
                         .lineLimit(1)
                         .minimumScaleFactor(0.5)
                         .padding(.horizontal, 14)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .background(shape(i).fill(Color.lime))
+                        .modifier(Glassy(shape: shape(i)))
                         .contentShape(shape(i))
                 }
                 .buttonStyle(.plain)
@@ -432,7 +432,7 @@ private struct WhoServes: View {
     }
 
     private func shape(_ i: Int) -> UnevenRoundedRectangle {
-        let small: CGFloat = fit(12, 16), foot: CGFloat = i == 1 ? fit(27, 36) : small
+        let small: CGFloat = fit(18, 22), foot: CGFloat = i == 1 ? fit(27, 36) : small
         return UnevenRoundedRectangle(topLeadingRadius: small, bottomLeadingRadius: foot, bottomTrailingRadius: foot, topTrailingRadius: small, style: .continuous)
     }
 }

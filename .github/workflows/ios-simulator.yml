@@ -153,27 +153,35 @@ jobs:
             done
             echo "$2: photograph $TRY"
           }
-          show "screen=home&past=0" iphone-01-home 14
-          show "screen=home" iphone-02-home-last
-          show "screen=home&match=play" iphone-03-in-play
-          show "screen=board&match=called" iphone-04-scoreboard
-          show "screen=board&match=deuce" iphone-05-advantage
-          show "screen=board&match=long" iphone-06-long-names
-          show "screen=matches" iphone-07-matches
-          show "screen=match" iphone-08-match
-          show "screen=reel" iphone-09-reel 8
-          show "screen=names" iphone-10-names
-          show "screen=board&match=doubles" iphone-14-doubles
-          show "screen=board&match=rest" iphone-15-change-of-ends
-          show "screen=match&about=1" iphone-16-match-doubles
-          show "screen=players" iphone-17-players
-          show "screen=player" iphone-18-player
+          show "screen=new&names=0&past=0" iphone-01-new-first 14
+          show "screen=new" iphone-02-new
+          show "screen=new&menu=serve" iphone-03-menu-serve
+          show "screen=new&menu=format" iphone-04-menu-format
+          show "screen=new&menu=name10" iphone-05-menu-name
+          show "screen=new&match=play" iphone-06-playing
+          show "screen=board&match=called" iphone-07-scoreboard
+          show "screen=board&match=deuce" iphone-08-advantage
+          show "screen=board&match=long" iphone-09-long-names
+          show "screen=board&match=rest" iphone-10-change-of-ends
+          show "screen=board&start=away" iphone-11-waiting
+          show "screen=board&match=over" iphone-12-over
+          show "screen=matches" iphone-13-matches
+          show "screen=match" iphone-14-match
+          show "screen=match&about=1" iphone-15-match-doubles
+          show "screen=numbers" iphone-16-numbers
+          show "screen=player" iphone-17-player
+          show "screen=voice" iphone-18-voice
+          show "screen=reel" iphone-19-reel 8
           xcrun simctl ui "$DEVICE" appearance dark
-          show "screen=match" iphone-11-match-dark
-          show "screen=player" iphone-19-player-dark
+          show "screen=new" iphone-20-new-dark
+          show "screen=new&menu=format" iphone-21-menu-dark
+          show "screen=board&match=called" iphone-22-scoreboard-dark
+          show "screen=match" iphone-23-match-dark
+          show "screen=matches" iphone-24-matches-dark
+          show "screen=reel" iphone-25-reel-dark 8
           xcrun simctl ui "$DEVICE" appearance light
           # a reel really made: filmed by iOS's own recorder, with its music
-          show "screen=reel&make=1" iphone-12-making 12
+          show "screen=reel&make=1" iphone-26-making 12
           sleep 26
           DATA=$(xcrun simctl get_app_container "$DEVICE" "$BUNDLE" data)
           for TRY in 1 2 3 4 5 6; do
@@ -181,7 +189,7 @@ jobs:
             sleep 10
           done
           sleep 5
-          xcrun simctl io "$DEVICE" screenshot sim-shots/iphone-13-made.png
+          xcrun simctl io "$DEVICE" screenshot sim-shots/iphone-27-made.png
           find "$DATA/Library/Caches/reels" -name '*.mp4' -exec cp {} sim-shots/reel.mp4 \; || true
           node --input-type=module -e "import { readFileSync } from 'node:fs'; import { secondsIn } from './studio/length.js'; const b = readFileSync('sim-shots/reel.mp4'); console.log('the reel: ' + secondsIn(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)) + ' seconds');" || true
           ls -l sim-shots

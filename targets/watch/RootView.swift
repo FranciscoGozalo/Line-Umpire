@@ -45,9 +45,10 @@ struct MoreView: View {
                     guard let match = umpire.match else { return }
                     if match.setup.isPair(0) || match.setup.isPair(1) { choosing = true } else { umpire.serves(1 - match.score.turnNow.side); page = 0 }
                 }
-                Button(role: .destructive) { asking = true } label: { label("End Match", "flag.checkered") }
+                Button(role: .destructive) { asking = true } label: { label("End Match", "flag.checkered", .red) }
             }
-            .buttonBorderShape(.roundedRectangle(radius: 16))
+            .buttonBorderShape(.capsule)
+            .tint(Color.soft)
         }
         .sheet(isPresented: $choosing) { ServerView { choosing = false; page = 0 } }
         .onAppear { if umpire.shown == "server" { choosing = true } }
@@ -63,10 +64,10 @@ struct MoreView: View {
         Button(action: action) { label(title, symbol) }
     }
 
-    private func label(_ title: String, _ symbol: String) -> some View {
+    private func label(_ title: String, _ symbol: String, _ colour: Color? = nil) -> some View {
         HStack(spacing: 10) {
-            Image(systemName: symbol).frame(width: 24)
-            Text(title).lineLimit(1).minimumScaleFactor(0.7)
+            Image(systemName: symbol).frame(width: 24).foregroundStyle(colour ?? Color.soft)
+            Text(title).foregroundStyle(colour ?? Color.white).lineLimit(1).minimumScaleFactor(0.7)
             Spacer(minLength: 0)
         }
         .font(.system(size: 17, weight: .medium))
@@ -119,20 +120,18 @@ struct ResultView: View {
             VStack(spacing: 8) {
                 VStack(spacing: 2) {
                     Text(title)
-                        .font(.system(size: 22, weight: .bold))
+                        .font(.system(size: 20, weight: .semibold))
                         .multilineTextAlignment(.center)
                         .minimumScaleFactor(0.7)
                     Text(match.sets(from: match.score.winner ?? 0))
-                        .font(.system(size: 26, weight: .bold, design: .rounded))
+                        .font(.system(size: 34, weight: .semibold))
                         .monospacedDigit()
-                        .foregroundStyle(Color.lime)
+                        .foregroundStyle(Color.side(match.score.winner ?? 1))
                         .lineLimit(1)
                         .minimumScaleFactor(0.6)
                 }
                 .frame(maxWidth: .infinity)
-                .padding(.vertical, 12)
-                .padding(.horizontal, 10)
-                .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(LinearGradient(colors: [.courtTop, .court], startPoint: .top, endPoint: .bottom)))
+                .padding(.vertical, 6)
                 .accessibilityElement(children: .combine)
                 Text("Its numbers and its reel are on iPhone.")
                     .font(.system(size: 13))

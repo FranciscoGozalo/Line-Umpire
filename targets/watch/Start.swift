@@ -13,6 +13,8 @@ struct Start: Equatable {
     let at: Double
     let setup: Setup
     let toss: Toss?
+    /// Which of a pair serves first, where iPhone said; nil and it is asked here, as it always is for the other pair.
+    let first: Int?
 
     enum What { case leave, refuse, setUp, begin }
 
@@ -23,6 +25,7 @@ struct Start: Equatable {
         self.at = at
         self.setup = Setup(setup)
         toss = Toss(dict["toss"] as? [String: Any])
+        first = (dict["first"] as? NSNumber).map { $0.intValue == 1 ? 1 : 0 }
     }
 
     /// last: the one taken in before; playing: a match is in play here, which nothing from iPhone puts away.

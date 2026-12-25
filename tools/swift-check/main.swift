@@ -124,6 +124,14 @@ if takes.next("b", have.contains) != "b" || takes.next("c", have.contains) != "c
 let asked = Start(["id": "2026-12-25T10:00:00.000Z", "at": 1000.0, "setup": ["kind": "doubles", "players": [["Ana", "Ben"], ["Cat", "Dan"]], "server": 1, "format": ["sets": 1]] as [String: Any],
                    "toss": ["won": 0, "serve": false] as [String: Any]])!
 if asked.setup.names != ["Ana & Ben", "Cat & Dan"] || asked.setup.format.sets != 1 || asked.toss?.server != asked.setup.server { print("a match set up on iPhone is read as another"); exit(1) }
+// which of the pair serves first is asked here unless iPhone said
+var said = ["id": "x", "at": 1000.0, "setup": ["kind": "doubles", "players": [["Ana", "Ben"], ["Cat", "Dan"]], "server": 1] as [String: Any]] as [String: Any]
+if asked.first != nil || Start(said)?.first != nil { print("a server nobody chose"); exit(1) }
+said["first"] = 1
+if Start(said)?.first != 1 { print("the server chosen on iPhone is lost"); exit(1) }
+var opening = Match(Start(said)!.setup, toss: nil)
+opening.serves(1, 1)
+if opening.server != 1 || opening.score.serverNow != 1 { print("the server chosen on iPhone doesn't serve"); exit(1) }
 let before = "2026-12-25T09:59:59.999Z"
 let told: [(Start.What, Start.What)] = [
     (asked.what(now: 2000, last: "", playing: false), .begin), (asked.what(now: 2000, last: before, playing: false), .begin),

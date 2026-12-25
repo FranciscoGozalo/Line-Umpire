@@ -19,10 +19,10 @@ import { previewMake, previewScreen } from '../preview';
 import { hasName, useUmpire } from '../umpire';
 import { Studio } from '../ui/Studio';
 import { useAsk } from '../ui/ask';
-import { ArrowIcon, CloseIcon, TickIcon } from '../ui/icons';
-import { Group, Row, Rows, SwitchRow, Tx, useReduceMotion } from '../ui/kit';
-import { Page, useShape } from '../ui/layout';
-import { themed, useColours, useType } from '../ui/theme';
+import { CloseIcon } from '../ui/icons';
+import { Go, Row, Rows, Section, SwitchRow, Tx, useReduceMotion } from '../ui/kit';
+import { Page, useShape } from '../ui/page';
+import { themed, useType } from '../ui/theme';
 import { dayOf, stampOf } from '../when';
 
 const KEYS = 'https://platform.claude.com/settings/keys'; // where a Claude key is made
@@ -37,9 +37,9 @@ const UNSAID = {
   offline: 'The narrator couldn’t be recorded: ElevenLabs couldn’t be reached. Try again, or turn Narrator off.',
   busy_there: 'The narrator couldn’t be recorded: ElevenLabs is busy. Try again in a moment.',
   spent: 'The narrator couldn’t be recorded: your ElevenLabs account has no credits left. Turn Narrator off to make the reel without it.',
-  refused: 'The narrator couldn’t be recorded: ElevenLabs didn’t accept your key. Paste it again in Names, or turn Narrator off.',
+  refused: 'The narrator couldn’t be recorded: ElevenLabs didn’t accept your key. Paste it again in Voice, or turn Narrator off.',
   novoice: 'The narrator couldn’t be recorded: your ElevenLabs account has no voice called The Tennis Broker. Turn Narrator off to make the reel without it.',
-  none: 'The narrator needs your ElevenLabs key. Paste it in Names, or turn Narrator off.',
+  none: 'The narrator needs your ElevenLabs key. Paste it in Voice, or turn Narrator off.',
   full: 'The narrator couldn’t be saved. Free some space on this iPhone, then try again.',
 };
 // what came of asking Claude (core/brief.js)
@@ -90,10 +90,10 @@ export default function Reel({ go, back, id }) {
 
 function Build({ go, back, match, plot }) {
   const T = useType();
-  const C = useColours();
   const s = useS();
   const still = useReduceMotion();
-  const { h } = useShape();
+  const shape = useShape();
+  const { h } = shape;
   const [ask, sheet] = useAsk();
   const last = useMemo(choices, []);
   // the Watch's own figures are asked for each time: a reel never shows them because the one before did
@@ -170,63 +170,63 @@ function Build({ go, back, match, plot }) {
   const stop = () => { stopped.current = true; if (making && making.at != null) studio.current.cancel(); };
   const lines = spokenIn(reelOf(match, plot, { chosen, day: '', ...options, narrator: true })).length;
   const far = making ? (making.at != null ? making.at : making.of ? making.recording / making.of : 0) : 0;
-  const doing = making && (making.at != null ? `Making the reel… ${Math.max(0, Math.ceil(seconds * (1 - making.at)))} seconds left` : `Recording the narrator… ${making.recording} of ${making.of}`);
+  const doing = making && (making.at != null ? `${Math.max(0, Math.ceil(seconds * (1 - making.at)))} seconds left. Umpire has to stay in front.` : `${making.recording} of ${making.of}`);
+  const { kind, mid, pad } = shape;
+  // whole on its half of an open Duo, or beside its button; first in a column, with the list started under it
+  const tall = Math.round(kind === 'open' ? h - pad.t - 60 - pad.b : kind === 'low' ? h - pad.t - 60 - pad.b - 72 : kind === 'tall' ? mid - pad.t - 60 - 12 : Math.min(460, h * 0.5));
   return (
     <>
       <Page
-        title="Reel"
         onBack={() => { if (making) stop(); back(); }}
-        lede={`${seconds} seconds, made on this iPhone.`}
-        actions={{ main: making ? { title: 'Cancel', icon: CloseIcon, onPress: stop } : { title: 'Make the Reel', icon: ArrowIcon, onPress: make, disabled: words.writing } }}
-      >
-        <View style={[s.film, { height: Math.max(240, Math.min(440, h - 120)) }]}><Studio ref={studio} content={reel} still={still && !(making && making.at != null)} style={s.view} /></View>
-        {making ? (
+        bar={`${seconds} seconds`}
+        over
+        left={<View style={[s.film, { height: tall }]}><Studio ref={studio} content={reel} still={still && !(making && making.at != null)} style={s.view} /></View>}
+        foot={making ? <Go title="Cancel" icon={CloseIcon} onPress={stop} /> : <Go title="Make the Reel" onPress={make} disabled={words.writing} />}
+        right={making ? (
           <View style={s.making} accessible accessibilityRole="progressbar" accessibilityLabel={making.at != null ? 'Making the reel' : 'Recording the narrator'} accessibilityValue={{ min: 0, max: 100, now: Math.round(far * 100) }}>
+            <Tx style={T.name}>{making.at != null ? 'Making the reel…' : 'Recording the narrator…'}</Tx>
             <View style={s.track}><View style={[s.done, { width: `${far * 100}%` }]} /></View>
-            <Tx style={T.sub}>{doing}</Tx>
+            <Tx style={[T.say, T.num]}>{doing}</Tx>
           </View>
         ) : (
-          <>
-            {note ? <Tx style={T.sub} accessibilityLiveRegion="polite">{note}</Tx> : null}
-            <Group title="Sections" footer={sections.some((x) => x.id === 'body') ? 'Your Effort shows what Apple Watch measured on your wrist, and is ticked afresh for each reel.' : 'It always ends on the result.'}>
+          <View style={s.parts}>
+            {note ? <Tx style={T.say} accessibilityLiveRegion="polite">{note}</Tx> : null}
+            <Section title="In the reel" footer={sections.some((x) => x.id === 'body') ? 'Your Effort shows what Apple Watch measured on your wrist, and is ticked afresh for each reel.' : 'It always ends on the result.'}>
               <Rows>
-                {sections.map((x) => {
-                  const ticked = chosen.includes(x.id);
-                  return <Row key={x.id} title={x.title} value={`${Math.round(x.ms / 1000)} sec`} onPress={() => pick(x.id)} label={`${x.title}, ${Math.round(x.ms / 1000)} seconds`} checked={ticked} right={<View style={s.tick}>{ticked ? <TickIcon size={20} color={C.greenInk} /> : null}</View>} />;
-                })}
+                {sections.map((x) => <Row key={x.id} title={x.title} value={`${Math.round(x.ms / 1000)} sec`} onPress={() => pick(x.id)} label={`${x.title}, ${Math.round(x.ms / 1000)} seconds`} ticked={chosen.includes(x.id)} />)}
               </Rows>
-            </Group>
-            <Group title="Sound" footer={voiced ? `The narrator is recorded in The Tennis Broker voice with your ElevenLabs credits, each line once. This reel has ${lines}, with the players’ names in some.` : 'With your ElevenLabs key, The Tennis Broker reads the words on screen.'}>
+            </Section>
+            <Section title="Sound" footer={voiced ? `The narrator is recorded in The Tennis Broker voice with your ElevenLabs credits, each line once. This reel has ${lines}, with the players’ names in some.` : 'With your ElevenLabs key, The Tennis Broker reads the words on screen.'}>
               <Rows>
                 <SwitchRow title="Music" value={music} onChange={set('music', setMusic)} />
                 <SwitchRow title="The Umpire’s Calls" value={umpire} onChange={set('umpire', setUmpire)} />
-                {voiced ? <SwitchRow title="Narrator" value={narrator} onChange={set('narrator', setNarrator)} /> : <Row title="Narrator" value="Add Your Key" onPress={() => go('names')} label="Narrator, add your ElevenLabs key" />}
+                {voiced ? <SwitchRow title="Narrator" value={narrator} onChange={set('narrator', setNarrator)} /> : <Row title="Narrator" value="Add Your Key" opens onPress={() => go('voice')} label="Narrator, add your ElevenLabs key" />}
               </Rows>
-            </Group>
-            <Group title="Words" footer={words.key ? 'Written by Claude for this match. It is sent the score, never a name.' : 'These are Umpire’s own. To have Claude write them for each match, make a key on its website, copy it, then paste it here. Claude is sent the score, never a name.'}>
+            </Section>
+            <Section title="Words" footer={words.key ? 'Written by Claude for this match. It is sent the score, never a name.' : 'These are Umpire’s own. To have Claude write them for each match, make a key on its website, copy it, then paste it here. Claude is sent the score, never a name.'}>
               <Rows>
-                <Row title={words.writing ? 'Writing…' : 'Write Another'} tint disabled={words.writing} onPress={words.another} />
-                {words.key ? null : <Row title="Get a Claude Key" tint onPress={() => Linking.openURL(KEYS).catch(() => {})} label="Get a Claude key, on Claude’s website" />}
+                <Row title={words.writing ? 'Writing…' : 'Write Another'} step disabled={words.writing} onPress={words.another} />
+                {words.key ? null : <Row title="Get a Claude Key" step onPress={() => Linking.openURL(KEYS).catch(() => {})} label="Get a Claude key, on Claude’s website" />}
                 {words.key
-                  ? <Row title="Claude Key" value={words.key} onPress={() => ask({ title: 'Remove Your Claude Key?', message: 'Reels go back to Umpire’s own words. Those already written are kept.', confirm: 'Remove Key', onConfirm: words.forgetKey })} />
-                  : <Row title="Paste Your Key" tint onPress={async () => words.setKey(await pasted())} label="Paste your Claude key" />}
+                  ? <Row title="Claude Key" value={words.key} opens onPress={() => ask({ title: 'Remove Your Claude Key?', message: 'Reels go back to Umpire’s own words. Those already written are kept.', confirm: 'Remove Key', onConfirm: words.forgetKey })} />
+                  : <Row title="Paste Your Key" step onPress={async () => words.setKey(await pasted())} label="Paste your Claude key" />}
               </Rows>
-            </Group>
-            {words.state && UNWRITTEN[words.state] ? <Tx style={[T.sub, s.under]} accessibilityLiveRegion="polite">{UNWRITTEN[words.state]}</Tx> : null}
-          </>
+              {words.state && UNWRITTEN[words.state] ? <Tx style={[T.foot, s.under]} accessibilityLiveRegion="polite">{UNWRITTEN[words.state]}</Tx> : null}
+            </Section>
+          </View>
         )}
-      </Page>
+      />
       {sheet}
     </>
   );
 }
 
 const useS = themed((C) => StyleSheet.create({
-  film: { alignSelf: 'center', aspectRatio: 9 / 16, borderRadius: 18, overflow: 'hidden', backgroundColor: '#1F4D37' },
+  film: { alignSelf: 'center', aspectRatio: 9 / 16, borderRadius: 26, overflow: 'hidden', backgroundColor: '#0F1512', borderWidth: C.dark ? 1 : 0, borderColor: C.line },
   view: { flex: 1 },
-  making: { gap: 10 },
-  track: { height: 8, borderRadius: 4, backgroundColor: C.raised, overflow: 'hidden' },
-  done: { height: 8, borderRadius: 4, backgroundColor: C.green },
-  tick: { width: 24, alignItems: 'center' },
-  under: { marginHorizontal: 16, marginTop: -8 },
+  parts: { gap: 34 },
+  making: { gap: 14, paddingTop: 8 },
+  track: { height: 6, borderRadius: 3, backgroundColor: C.fill, overflow: 'hidden' },
+  done: { height: 6, borderRadius: 3, backgroundColor: C.you },
+  under: { marginTop: 10 },
 }));

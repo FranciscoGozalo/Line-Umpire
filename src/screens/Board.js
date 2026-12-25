@@ -1,69 +1,27 @@
-/* The scoreboard: iPhone out on the bench or by the net post, showing the match the Watch is keeping. It is only looked
-   at (Francisco, 24 December 2026: "The phone can be used as a tiny scoreboard instead"): two rows, as on a court's own
-   board, with nothing to tap by mistake but the way out and the sound. While it is on, with its sound, the calls come from
-   here. On its side the rows have the figures beside the names; upright, below them. In a pair, whoever serves is bright
-   and their partner isn't; under the rows is what was just called, else what the next point is. */
-import React, { useEffect, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+/* The scoreboard: iPhone out on the bench or by the net, showing the match Apple Watch is keeping (Francisco, 24 December
+   2026: "The phone can be used as a tiny scoreboard instead"). Two halves, theirs and yours, each its points as large as
+   they go; the sets and games small beside the name; between the halves what was just called, and at a change of ends the
+   time. There is nothing to tap by mistake: the way out and the sound come up for a moment when the screen is touched.
+   While it is open, with its sound on, the Watch's calls are made here.
+   Before the Watch has begun a match set up here, it waits; once one is won, it is the way to its page. */
+import React, { useEffect, useRef, useState } from 'react';
+import { AccessibilityInfo, Animated, Easing, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { stayAwake } from '../awake';
-import { boardOf, formatWords, isOver, serverOf, sideLabels, stateOf } from '../core/match';
+import { boardOf, isOver, serverOf, sideLabels, stateOf } from '../core/match';
 import { isDecider } from '../core/score';
-import { scoreboard, setSound, useUmpire } from '../umpire';
+import { previewScreen } from '../preview';
+import { callOff, scoreboard, setSound, useUmpire } from '../umpire';
+import { Ground } from '../ui/ground';
 import { CloseIcon, SpeakerIcon } from '../ui/icons';
-import { RoundButton, SIZE, Tx } from '../ui/kit';
-import { useShape } from '../ui/layout';
-import { Ball } from '../ui/score';
-import { BRAND, Scheme } from '../ui/theme';
+import { Ball, Go, Round, Tx, useReduceMotion } from '../ui/kit';
+import { Corner, useShape } from '../ui/page';
+import { CAP, FIGURES, sizeFor } from '../ui/shape';
+import { themed, useColours } from '../ui/theme';
 
-const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+const NATIVE = Platform.OS !== 'web';
+const SHOWN_MS = 2800; // the buttons, after a touch
 const said = (b, side) => (b.points[side] === 'Ad' ? 'advantage' : b.points[side] === '' ? '40' : b.points[side] === '0' && !b.tiebreak ? 'love' : b.points[side]);
-
-// serves: in doubles, which of this side's two is serving (0 or 1), or null
-function Row({ b, side, name, serves, big, wide, last }) {
-  const cell = big * 0.74;
-  const won = b.over && b.winner === side;
-  const figures = (
-    <View style={s.figures}>
-      {b.sets.map((x, i) => <Tx key={i} maxFontSizeMultiplier={1} style={[s.figure, { width: cell * 0.8, fontSize: big * 0.62, lineHeight: big * 1.1, color: b.over ? (won ? '#FFFFFF' : DIM) : DIM }]}>{x[side]}</Tx>)}
-      {b.games ? <Tx maxFontSizeMultiplier={1} style={[s.figure, { width: cell, fontSize: big * 0.86, lineHeight: big * 1.1, color: '#FFFFFF', fontWeight: '600' }]}>{b.games[side]}</Tx> : null}
-      {b.over ? null : (
-        <View style={{ width: big * 1.5 }}>
-          <Tx maxFontSizeMultiplier={1} style={[s.points, { fontSize: big, lineHeight: big * 1.1 }]}>{b.points[side]}</Tx>
-        </View>
-      )}
-    </View>
-  );
-  // a pair beside the figures has a line each, so both can be read from the court
-  const pair = wide && name.includes(' & ');
-  const size = big * (pair ? 0.33 : wide ? 0.42 : 0.3);
-  const two = serves == null ? null : name.split(' & ');
-  const text = { color: b.over && !won ? DIM : '#FFFFFF', fontWeight: '700', fontSize: size, lineHeight: size * 1.28 };
-  const fitted = { maxFontSizeMultiplier: 1, numberOfLines: 1, adjustsFontSizeToFit: true, minimumFontScale: 0.5 };
-  const as = (i) => (i === serves ? null : s.partner);
-  const ball = !b.over && b.server === side ? <Ball size={Math.round(big * 0.15)} /> : null;
-  const label = (
-    <View style={[s.name, wide && s.nameWide]}>
-      <View style={[{ width: big * 0.24 }, pair && two && { height: size * 2.56, paddingTop: size * (0.64 + 1.28 * serves) - big * 0.075 }]}>{ball}</View>
-      <View style={{ flexShrink: 1 }}>
-        {two && !pair ? <Tx {...fitted} style={text}><Tx style={as(0)}>{two[0]}</Tx>{'\u2002'}<Tx style={as(1)}>{two[1]}</Tx></Tx>
-          : (pair ? two || name.split(/(?<=&) /) : [name]).map((words, i) => <Tx key={i} {...fitted} style={[text, two && as(i)]}>{words}</Tx>)}
-      </View>
-    </View>
-  );
-  return (
-    <View
-      accessible
-      accessibilityLabel={`${name}${b.server === side && !b.over ? `, ${two ? `${two[serves]} ` : ''}serving` : ''}. ${b.over ? '' : `${said(b, side)}. `}${b.games ? `Games ${b.games[side]}. ` : ''}${b.sets.length ? `Sets ${b.sets.map((x) => x[side]).join(', ')}` : ''}`}
-      style={[wide ? s.rowWide : s.row, !last && s.rule, { paddingVertical: big * (wide ? 0.1 : 0.16) }]}
-    >
-      {label}
-      {figures}
-    </View>
-  );
-}
-
-const DIM = 'rgba(255,255,255,0.55)';
 
 // "Change of ends 1:24", drawn again each second while it lasts.
 function useRest(rest) {
@@ -77,69 +35,166 @@ function useRest(rest) {
   return left > 0 ? `${rest.set ? 'Set break' : 'Change of ends'} ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}` : null;
 }
 
-export default function Board({ go }) {
-  const { match, caption, sound, rest } = useUmpire();
-  const { w, h, inset } = useShape();
-  const live = !!match && !isOver(match);
+// The points, or the sets once it is over, in a box as tall as the figures are: new ones rise into their place. Set tight, a
+// figure would lose its last edge: each has room for it (EDGE), which to the right of the screen is taken back.
+const EDGE = 0.06;
+function Points({ words, lost, size, colour, faint, right }) {
+  const reduce = useReduceMotion();
+  const p = useRef(new Animated.Value(1)).current;
+  const was = useRef(words);
   useEffect(() => {
-    stayAwake(true);
-    scoreboard(true);
-    return () => { stayAwake(false); scoreboard(false); };
-  }, []);
-  // put away on the Watch
-  useEffect(() => { if (!match) go('home'); }, [!match]);
-  const resting = useRest(live ? rest : null);
-  if (!match) return null;
-
-  const b = boardOf(match);
-  const names = sideLabels(match.setup);
-  const wide = w > h;
-  const pad = { left: Math.max(20, inset.left + 8), right: Math.max(20, inset.right + 8), top: Math.max(14, inset.top), bottom: Math.max(14, inset.bottom) };
-  const across = w - pad.left - pad.right;
-  const down = h - pad.top - pad.bottom - SIZE.control;
-  // as large as the room lets the figures be: every set, the games and the points in a row
-  const columns = b.sets.length * 0.6 + (b.games ? 0.74 : 0) + (b.over ? 0 : 1.5);
-  const big = Math.round(wide ? clamp(Math.min(across / (columns + 1.9), down / 3.1), 56, 210) : clamp(Math.min(across / (columns + 0.1), down / 4.6), 56, 170));
-  // what has just been called stands out; what kind of match it is doesn't
-  const footSize = caption && live ? clamp(big * 0.26, 20, 38) : clamp(big * 0.17, 15, 24);
-  const state = stateOf(match);
-  const serves = live ? serverOf(match) : null;
-  const next = b.tiebreak === 'match' ? 'Match tie-break' : b.tiebreak ? 'Tie-break' : isDecider(state) ? 'Sudden-death deuce' : null;
-  const foot = !live ? 'Game, set and match' : caption || resting || next || (serves == null ? formatWords(match.setup.format) : `${match.setup.players[b.server][serves]} to serve`);
-  const row = (side) => ({ b, side, name: names[side], serves: b.server === side ? serves : null, big, wide });
+    if (was.current === words) return;
+    was.current = words;
+    p.setValue(0);
+    Animated.timing(p, { toValue: 1, duration: 420, easing: Easing.out(Easing.cubic), useNativeDriver: NATIVE }).start();
+  }, [words]);
+  const parts = words.split(' ');
   return (
-    <Scheme dark>
-      <StatusBar style="light" hidden={wide} />
-      <View style={[s.page, { paddingTop: pad.top, paddingBottom: pad.bottom, paddingLeft: pad.left, paddingRight: pad.right }]}>
-        <View style={s.bar}>
-          <RoundButton glass label="Close the Scoreboard" onPress={() => go('home')}><CloseIcon color="#FFFFFF" /></RoundButton>
-          <RoundButton glass label={sound ? 'Turn iPhone’s Calls Off' : 'Turn iPhone’s Calls On'} onPress={() => setSound(!sound)}><SpeakerIcon color={sound ? BRAND.lime : '#FFFFFF'} muted={!sound} /></RoundButton>
-        </View>
-        <View style={s.board}>
-          <Row {...row(1)} />
-          <Row {...row(0)} last />
-          <View style={{ minHeight: big * 0.5, justifyContent: 'flex-end' }}>
-            <Tx maxFontSizeMultiplier={1.2} style={[s.foot, foot === resting && s.timed, { fontSize: footSize, lineHeight: footSize * 1.3, color: caption && live ? BRAND.lime : DIM }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>{foot}</Tx>
-          </View>
-        </View>
-      </View>
-    </Scheme>
+    <Animated.View style={{ height: size * CAP, flexDirection: 'row', gap: size * (0.14 - EDGE), opacity: Animated.multiply(p, faint ? 0.28 : 1), transform: [{ translateX: right ? size * EDGE : 0 }, { translateY: p.interpolate({ inputRange: [0, 1], outputRange: [reduce ? 0 : size * 0.06, 0] }) }] }}>
+      {parts.map((t, i) => <Tx key={i} maxFontSizeMultiplier={1} style={{ color: colour, fontSize: size, lineHeight: Math.round(size), marginTop: Math.round((-size * (1 - CAP)) / 2), fontWeight: '600', letterSpacing: -size * 0.055, paddingRight: size * EDGE, fontVariant: ['tabular-nums'], opacity: lost && lost[i] ? 0.32 : 1 }}>{t}</Tx>)}
+    </Animated.View>
   );
 }
 
-const s = StyleSheet.create({
-  page: { flex: 1, backgroundColor: '#0B100D' },
-  bar: { flexDirection: 'row', justifyContent: 'space-between', height: SIZE.control },
-  board: { flex: 1, justifyContent: 'center' },
-  row: { gap: 2 },
-  rowWide: { flexDirection: 'row', alignItems: 'center' },
-  rule: { borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.16)' },
-  name: { flexDirection: 'row', alignItems: 'center' },
-  nameWide: { flex: 1, paddingRight: 12 },
-  figures: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end' },
-  figure: { fontVariant: ['tabular-nums'], textAlign: 'center', fontWeight: '500' },
-  points: { color: BRAND.lime, fontWeight: '800', fontVariant: ['tabular-nums'], textAlign: 'right', letterSpacing: -1 },
-  partner: { color: 'rgba(255,255,255,0.5)', fontWeight: '500' },
-  foot: { fontWeight: '600', textAlign: 'center' },
-  timed: { fontVariant: ['tabular-nums'] },
-});
+export default function Board({ go, home }) {
+  const C = useColours();
+  const s = useS();
+  const sh = useShape();
+  const { match, matches, caption, sound, rest, start } = useUmpire();
+  const [touched, setTouched] = useState(true);
+  const [reader, setReader] = useState(false);
+  const timer = useRef(null);
+  const live = !!match && !isOver(match);
+  const waiting = !live && start ? start : null;
+  const last = useRef(null);
+  if (match) last.current = match.id;
+
+  useEffect(() => {
+    stayAwake(true);
+    scoreboard(true);
+    AccessibilityInfo.isScreenReaderEnabled().then(setReader).catch(() => {});
+    return () => { stayAwake(false); scoreboard(false); clearTimeout(timer.current); };
+  }, []);
+  const touch = () => { setTouched(true); clearTimeout(timer.current); if (!previewScreen) timer.current = setTimeout(() => setTouched(false), SHOWN_MS); };
+  useEffect(touch, [!waiting]);
+  // put away on the Watch: on to the match's own page, if it was one worth keeping
+  useEffect(() => {
+    if (match || waiting) return;
+    if (last.current && matches.some((m) => m.id === last.current)) go('match', last.current, true); else home();
+  }, [!match, !waiting]);
+  const resting = useRest(live ? rest : null);
+  if (!match && !waiting) return null;
+
+  const setup = waiting ? waiting.setup : match.setup;
+  const b = waiting ? { points: ['0', '0'], games: null, sets: [], server: setup.server, over: false } : boardOf(match);
+  const over = !waiting && !live;
+  const serves = live ? serverOf(match) : null;
+  const labels = sideLabels(setup);
+  const next = !live ? null : b.tiebreak === 'match' ? 'Match tie-break' : b.tiebreak ? 'Tie-break' : isDecider(stateOf(match)) ? 'Sudden-death deuce' : null;
+  // once it is kept, the way to its page stands where the words were
+  const after = over && matches.some((m) => m.id === match.id) ? () => go('match', match.id, true) : null;
+  const words = after ? '' : waiting ? (waiting.open === false ? 'Open Umpire on Apple Watch to begin.' : 'Starting on Apple Watch…')
+    : over ? 'Game, set and match' : caption || resting || next || '';
+  const { kind, side: beside, pad, mid, w, h, apart, points: size, room } = sh;
+  const open = kind === 'open';
+  const large = open || kind === 'tall';
+  const nameSize = large ? 30 : 22;
+  const shown = touched || reader || !!waiting;
+  const aside = shown && !sh.column ? 54 : 0; // the buttons are at either end of the words between
+
+  // the games of each set, and of this one: smaller in a third, beside which there is still something to be said
+  const columns = over ? 0 : b.sets.length + (b.games ? 1 : 0);
+  const gz = beside ? sh.sets * (columns > 2 ? 0.7 : 1) : large ? 54 : 34;
+  const half = (side) => {
+    const colour = side ? C.ink : C.you;
+    const score = over ? b.sets.map((x) => x[side]).join(' ') : b.points[side] || '40';
+    const other = over ? null : b.points[side] === 'Ad' ? 0.82 : 1;
+    const letters = over ? b.sets.reduce((n, x) => n + String(x[side]).length, 0) + Math.max(0, b.sets.length - 1) * 0.35 : 2;
+    const fit = over ? Math.min(beside ? size : size * 0.86, room / (letters * FIGURES / 2)) : size * other;
+    const pair = setup.kind === 'doubles' && serves != null && b.server === side ? setup.players[side] : null;
+    const games = [...b.sets.map((x) => ({ v: x[side], done: true })), ...(b.games ? [{ v: b.games[side] }] : [])];
+    const nameRoom = (beside ? room : w - pad.l - pad.r - games.length * (large ? 46 : 32)) - 30;
+    const fitName = sizeFor(labels[side], nameRoom, nameSize, 15);
+    const name = (
+      <View style={s.name}>
+        <Tx maxFontSizeMultiplier={1} numberOfLines={1} style={{ color: colour, fontSize: fitName, lineHeight: Math.round(nameSize * 1.3), fontWeight: '600', letterSpacing: -0.5 }}>
+          {pair ? <><Tx style={serves === 0 ? null : s.partner}>{pair[0]}</Tx>{' & '}<Tx style={serves === 1 ? null : s.partner}>{pair[1]}</Tx></> : labels[side]}
+        </Tx>
+        {b.server === side && !over ? <Ball size={large ? 14 : 11} /> : null}
+      </View>
+    );
+    const small = over || !games.length ? null : (
+      <View style={[s.games, { gap: gz * 0.36 }]}>
+        {games.map((g, i) => <Tx key={i} maxFontSizeMultiplier={1} style={{ color: colour, opacity: g.done ? 0.42 : 1, fontSize: gz, lineHeight: Math.round(gz * 1.02), fontWeight: '600', letterSpacing: -gz * 0.03, fontVariant: ['tabular-nums'] }}>{g.v}</Tx>)}
+      </View>
+    );
+    const big = <Points words={score} lost={over ? b.sets.map((x) => x[side] < x[1 - side]) : null} size={Math.floor(fit)} colour={colour} faint={!!waiting || (!over && !b.points[side])} right={!beside} />;
+    const label = `${labels[side]}${b.server === side && !over ? `, ${pair ? `${pair[serves]} ` : ''}serving` : ''}. ${over ? '' : `${said(b, side)}. `}${b.games ? `Games ${b.games[side]}. ` : ''}${b.sets.length ? `Sets ${b.sets.map((x) => x[side]).join(', ')}` : ''}`;
+    if (beside) {
+      return (
+        <View key={side} accessible accessibilityLabel={label} style={[s.at, { left: side ? pad.l : mid + apart, width: room, top: pad.t, bottom: pad.b }]}>
+          {name}
+          <View style={s.middle}>{big}</View>
+          <View style={{ minHeight: gz }}>{small}</View>
+        </View>
+      );
+    }
+    const line = <View style={s.line}>{name}{small}</View>;
+    return (
+      <View key={side} accessible accessibilityLabel={label} style={[s.at, { left: pad.l, right: pad.r }, side ? { top: pad.t, bottom: h - mid + apart, justifyContent: 'space-between' } : { top: mid + apart, bottom: pad.b, justifyContent: 'space-between' }]}>
+        {side ? line : <View style={s.end}>{big}</View>}
+        {side ? <View style={s.end}>{big}</View> : line}
+      </View>
+    );
+  };
+
+  // what is said between them; on its side, at the foot of your half, clear of its games
+  const clear = beside && columns ? columns * gz * 0.64 + (columns - 1) * gz * 0.36 + 16 : 0;
+  const most = large ? 24 : kind === 'low' ? 16 : 19;
+  const longest = words.split(' ').reduce((a, x) => (x.length > a.length ? x : a), '');
+  const callSize = beside ? sizeFor(longest, w - pad.r - mid - apart - clear, most, 13, 0.56) : most;
+  const call = <Tx maxFontSizeMultiplier={1.2} accessibilityLiveRegion="polite" numberOfLines={beside ? 3 : 2} style={[s.call, { fontSize: callSize, lineHeight: Math.round(callSize * 1.25), textAlign: beside ? 'right' : 'center' }]}>{words}</Tx>;
+  const between = beside
+    ? <View style={[s.at, s.say, { left: mid + apart + clear, right: pad.r, bottom: pad.b, alignItems: 'flex-end' }]}>{call}</View>
+    : (
+      <View style={[s.at, s.across, { left: pad.l + aside, right: pad.r + aside, top: mid - 24 }]}>
+        {after || words.length > 22 ? null : <View style={s.rule} />}{words ? call : null}{!words || words.length > 22 ? null : <View style={s.rule} />}
+      </View>
+    );
+  const shut = waiting ? callOff : home;
+  const close = <Round icon={CloseIcon} label={waiting ? 'Call the Match Off' : 'Close the Scoreboard'} gone={!shown} onPress={shut} />;
+  const speaker = waiting ? null : <Round icon={SpeakerIcon} picture={{ muted: !sound }} gone={!shown} label={sound ? 'Turn iPhone’s Calls Off' : 'Turn iPhone’s Calls On'} onPress={() => { touch(); setSound(!sound); }} />;
+  return (
+    <Pressable style={s.fill} onPress={touch} accessible={false}>
+      <StatusBar style={C.dark ? 'light' : 'dark'} hidden={kind === 'phone' || (kind === 'low' && !sh.column)} />
+      <Ground w={w} h={h} calm />
+      {half(1)}
+      {half(0)}
+      {beside && !open ? <View style={[s.at, s.fold, { left: mid, top: '22%', bottom: '22%' }]} /> : null}
+      {between}
+      {after ? <View style={[s.at, beside ? { left: mid + apart, right: pad.r, bottom: pad.b } : { left: pad.l + 40, right: pad.r + 40, top: mid - 28 }]}><Go title="See the Match" onPress={after} /></View> : null}
+      {sh.column || beside ? <Corner shape={sh}>{[close, speaker].filter(Boolean)}</Corner> : after ? <View style={[s.at, { right: pad.r - 4, top: pad.t - 4 }]}>{close}</View> : (
+        <>
+          <View style={[s.at, { left: pad.l - 4, top: mid - 22 }]}>{close}</View>
+          <View style={[s.at, { right: pad.r - 4, top: mid - 22 }]}>{speaker}</View>
+        </>
+      )}
+    </Pressable>
+  );
+}
+
+const useS = themed((C) => StyleSheet.create({
+  fill: { flex: 1 },
+  at: { position: 'absolute' },
+  name: { flexDirection: 'row', alignItems: 'center', gap: 10, flexShrink: 1 },
+  partner: { opacity: 0.45 },
+  games: { flexDirection: 'row' },
+  middle: { flex: 1, justifyContent: 'center' },
+  line: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
+  end: { alignItems: 'flex-end' },
+  call: { color: C.ink, fontWeight: '500', letterSpacing: -0.2, flexShrink: 1, fontVariant: ['tabular-nums'] },
+  say: { justifyContent: 'flex-end' },
+  across: { height: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 14 },
+  rule: { flex: 1, height: StyleSheet.hairlineWidth, backgroundColor: C.line, minWidth: 8 },
+  fold: { width: StyleSheet.hairlineWidth, backgroundColor: C.line },
+}));

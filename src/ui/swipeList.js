@@ -1,12 +1,13 @@
 /* A list's rows, each swiped left to delete it (swipeRow.js), asked first. items: what is listed; idOf(item); row(item,
    { closeFirst, remove }) draws one, its own tap wrapped in closeFirst so that a row left open closes instead; question(item)
-   what is asked ({ title, message, confirm }), or null to delete at once; onDelete(item). */
+   what is asked ({ title, message, confirm }), or null to delete at once; onDelete(item); ruled: a line over the first
+   too. */
 import React, { useState } from 'react';
 import { useAsk } from './ask';
-import { Divider, useReduceMotion } from './kit';
+import { Rule, useReduceMotion } from './kit';
 import { SwipeRow } from './swipeRow';
 
-export function useSwipeList({ items, idOf, row, question, onDelete }) {
+export function useSwipeList({ items, idOf, row, question, onDelete, ruled = true }) {
   const reduce = useReduceMotion();
   const [open, setOpen] = useState(null);
   const [full, setFull] = useState(null);
@@ -23,7 +24,7 @@ export function useSwipeList({ items, idOf, row, question, onDelete }) {
     const id = idOf(item);
     return (
       <React.Fragment key={id}>
-        {i ? <Divider /> : null}
+        {i || ruled ? <Rule /> : null}
         <SwipeRow
           open={open === id}
           full={full === id}

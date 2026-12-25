@@ -1,11 +1,11 @@
-/* What a reel is drawn with: a canvas of 1080 by 1920, The Tennis Broker's ground in its deep green, the type, and the
-   curves everything moves on. Its reels were settled with Francisco (one page whose contents change in place; nothing cuts,
-   nothing bounces, nothing drawn that isn't the app's own), and Umpire's are of the same family. */
+/* What a reel is drawn with: a canvas of 1080 by 1920, the app's own dark ground (src/ui/theme.js) with a light at its
+   corners, the type, and the curves everything moves on. One page whose contents change in place: nothing cuts, nothing
+   bounces, nothing drawn that isn't the app's own. Lime is the wearer's side here too, and white the other's. */
 export const W = 1080;
 export const H = 1920;
 export const PAD = 96;
 export const INNER = W - PAD * 2;
-export const C = { ink: '#EAF3DE', dim: '#C0DD97', lime: '#D7F24A', soft: 'rgba(234,243,222,0.68)', flat: '#1F4D37', mid: '#97C459', rule: 'rgba(234,243,222,0.2)', bar: 'rgba(234,243,222,0.42)' };
+export const C = { ink: '#FFFFFF', dim: '#A3AEA7', lime: '#D7F24A', soft: 'rgba(255,255,255,0.64)', flat: '#0F1512', rule: 'rgba(255,255,255,0.16)', bar: 'rgba(255,255,255,0.46)', room: 'rgba(255,255,255,0.12)' };
 const FONT = '-apple-system, BlinkMacSystemFont, "SF Pro Display", Inter, "Helvetica Neue", Arial, sans-serif';
 
 export const clamp01 = (x) => Math.max(0, Math.min(1, x));
@@ -16,7 +16,11 @@ export const settle = (x) => 1 - (1 - clamp01(x)) ** 5; // an arrival: quick awa
 // away gently, a long soft landing: something going from one place to another
 export const travel = (x) => { const v = clamp01(x); return v < 0.35 ? 0.5 * (v / 0.35) ** 2.2 : 1 - 0.5 * ((1 - v) / 0.65) ** 3.4; };
 
-export const font = (ctx, size, weight = 400) => { ctx.font = `${weight} ${size}px ${FONT}`; };
+// large type is set a little tighter, as the app's is
+export const font = (ctx, size, weight = 400) => {
+  ctx.font = `${weight} ${size}px ${FONT}`;
+  ctx.letterSpacing = size >= 48 ? `${(-size * 0.034).toFixed(1)}px` : '0px';
+};
 export function fit(ctx, text, most) {
   if (ctx.measureText(text).width <= most) return text;
   let t = text;
@@ -24,7 +28,7 @@ export function fit(ctx, text, most) {
   return `${t.trimEnd()}…`;
 }
 // The size, from `most` down, at which a text fits the width.
-export function sizeFor(ctx, text, width, most, least, weight = 800) {
+export function sizeFor(ctx, text, width, most, least, weight = 600) {
   font(ctx, most, weight);
   const w = ctx.measureText(text).width;
   return Math.max(least, Math.min(most, Math.floor((most * width) / Math.max(1, w))));
@@ -73,22 +77,10 @@ export function mark(ctx, x, y, size, colour = C.lime) {
   ctx.restore();
 }
 
-/* The ground: the deep green, a little deeper at the top and the foot, a lime light from beyond the top right corner and
-   a green one from beyond the bottom left, and the app's fine court lines, gone well before the middle. Its two lights
-   drift, never quite still, along the edges they sit on. Each part is drawn once and laid down for every frame. */
+/* The ground: near black, with a lime light from beyond the top right corner, a green one from beyond the bottom left and a
+   fainter lime one beside it. They drift, never quite still, along the edges they sit on. Each part is drawn once and laid
+   down for every frame. */
 let kept = null;
-function court(ctx) {
-  const line = (colour, draw) => { ctx.strokeStyle = colour; ctx.beginPath(); draw(); ctx.stroke(); };
-  ctx.lineWidth = 0.8;
-  for (let i = 0; i < 22; i++) {
-    const amp = 16 + 10 * Math.sin(i * 0.55);
-    const ph = i * 0.42;
-    line('rgba(234,243,222,0.07)', () => {
-      for (let x = -20; x <= 413; x += 4) ctx.lineTo(x, 18 + i * 13 + amp * Math.sin(x / 62 + ph) + 8 * Math.sin(x / 23 - ph * 1.7));
-    });
-  }
-  for (let k = 0; k < 9; k++) line('rgba(234,243,222,0.085)', () => ctx.arc(433, -10, 90 + k * 34, Math.PI / 2, Math.PI));
-}
 function layer(draw, w = W, h = H) {
   const c = document.createElement('canvas');
   c.width = w;
@@ -98,52 +90,22 @@ function layer(draw, w = W, h = H) {
 }
 function parts() {
   if (kept) return kept;
-  const base = layer((g) => {
-    g.fillStyle = C.flat;
-    g.fillRect(0, 0, W, H);
-    const shade = g.createLinearGradient(0, 0, 0, H);
-    shade.addColorStop(0, 'rgba(0,0,0,0.14)');
-    shade.addColorStop(0.48, 'rgba(0,0,0,0)');
-    shade.addColorStop(1, 'rgba(0,0,0,0.22)');
-    g.fillStyle = shade;
-    g.fillRect(0, 0, W, H);
-  });
   const light = (r, rgb, a) => layer((g) => {
     const glow = g.createRadialGradient(r, r, 0, r, r, r);
-    glow.addColorStop(0, `rgba(${rgb},${a})`);
-    glow.addColorStop(0.45, `rgba(${rgb},${a * 0.34})`);
-    glow.addColorStop(1, `rgba(${rgb},0)`);
+    // many small steps, eased: a light this wide on near black shows its edges else
+    for (let i = 0; i <= 12; i++) { const x = i / 12; glow.addColorStop(x, `rgba(${rgb},${(a * (1 - x) ** 2.2).toFixed(4)})`); }
     g.fillStyle = glow;
     g.fillRect(0, 0, r * 2, r * 2);
   }, r * 2, r * 2);
-  const etched = layer((g) => {
-    const half = layer((q) => {
-      q.scale(W / 393, W / 393);
-      court(q);
-      q.setTransform(1, 0, 0, 1, 0, 0);
-      q.globalCompositeOperation = 'destination-in';
-      const fade = q.createLinearGradient(0, 0, 0, 880);
-      fade.addColorStop(0, '#000');
-      fade.addColorStop(0.27, '#000');
-      fade.addColorStop(0.64, 'rgba(0,0,0,0.42)');
-      fade.addColorStop(1, 'rgba(0,0,0,0)');
-      q.fillStyle = fade;
-      q.fillRect(0, 0, W, 880);
-    }, W, 880);
-    g.drawImage(half, 0, 0);
-    g.globalAlpha = 0.6;
-    g.translate(W, H);
-    g.rotate(Math.PI);
-    g.drawImage(half, 0, 0);
-  });
-  kept = { base, etched, top: light(760, '215,242,74', 0.3), foot: light(820, '151,196,89', 0.3) };
+  kept = { top: light(900, '215,242,74', 0.3), foot: light(980, '58,132,97', 0.62), side: light(640, '215,242,74', 0.16) };
   return kept;
 }
 export function ground(ctx, ms) {
   const p = parts();
   const d = 380 * (1 - Math.exp(-ms / 20000));
-  ctx.drawImage(p.base, 0, 0);
-  ctx.drawImage(p.top, Math.round(1010 - 760 - d), -140 - 760);
-  ctx.drawImage(p.foot, Math.round(60 - 820 + d), H + 160 - 820);
-  ctx.drawImage(p.etched, 0, 0);
+  ctx.fillStyle = C.flat;
+  ctx.fillRect(0, 0, W, H);
+  ctx.drawImage(p.top, Math.round(1060 - 900 - d), -120 - 900);
+  ctx.drawImage(p.foot, Math.round(20 - 980 + d), H + 140 - 980);
+  ctx.drawImage(p.side, Math.round(960 - 640 - d * 0.4), H + 220 - 640);
 }
