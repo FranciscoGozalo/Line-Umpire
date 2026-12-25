@@ -106,7 +106,8 @@ real umpire would"), as real umpires do it: the score itself is only ever worded
   (`SWIFTC=<path>` names one).
 - `node tools/preview.mjs` photographs every iPhone page at six shapes in a browser, and says what doesn't fit.
 - Actions › iPhone simulator builds both apps on a Mac, photographs every page of each, and has the Watch play and call a
-  match by itself. The simulators don't join the two apps, so the link between Watch and iPhone shows only on real ones.
+  match by itself; with `only` watch and `pages`, only those pages of the Watch, in about ten minutes. When GitHub has no
+  Mac free a run ends as cancelled after 15 minutes with nothing done: ask again. The simulators don't join the two apps, so the link between Watch and iPhone shows only on real ones.
 
 ## Before a build for TestFlight
 
@@ -118,6 +119,10 @@ real umpire would"), as real umpires do it: the score itself is only ever worded
   `EXPO_NO_CAPABILITY_SYNC=1 npx eas-cli build --platform ios --profile production --non-interactive --auto-submit`.
 - **1.0.0 (4)**, the first build of Umpire, was made from 6674555 and sent to TestFlight on 25 December 2026 (Francisco:
   "Yes. Do it all including changes to capture activity"). The App Store's record is still called Line Umpire.
+- **1.0.0 (5)**, made from 374fccb and in TestFlight the same day (Francisco: "Make both fixes, then send the build to
+  TestFlight"): the Watch as a scoreboard, Fault and Let, the double pinch, who serves by name, a timed change of ends,
+  Sudden-Death Deuce, Player by Player and the players' pages, and every recording with a delivery. A name too long for
+  its row takes room from the points, on both sides alike (`Row.isLong` in `CourtView.swift`).
 - It is version 1.0.0, so no update reaches the 0.x builds on TestFlight, and none of theirs reaches it.
 - What only a real iPhone and Apple Watch can show: that the score on the Watch appears on the scoreboard, and a finished
   match among iPhone's; how loud the Watch is on a court; that it speaks with the wrist down; how soon after the tap a
