@@ -75,34 +75,38 @@ struct MoreView: View {
     }
 }
 
-/// The heart rate now and the calories so far, while the match is a workout.
+/// The heart rate now, beside its heart as in Apple's Workout, and the calories so far, while the match is a workout. A
+/// little smaller on the smallest watches, where four figures of calories would not fit, and clear of the Crown's bar.
 private struct PulseView: View {
     @ObservedObject private var pulse = Pulse.shared
 
     var body: some View {
         if pulse.heart > 0 || pulse.kcal > 0 {
-            HStack(alignment: .firstTextBaseline, spacing: 0) {
-                if pulse.heart > 0 {
-                    Image(systemName: "heart.fill").font(.system(size: 14)).foregroundStyle(Color.red).padding(.trailing, 5)
-                    figure(pulse.heart, "bpm")
-                }
-                Spacer(minLength: 8)
-                if pulse.kcal > 0 { figure(pulse.kcal, "kcal") }
+            ViewThatFits(in: .horizontal) {
+                line(26)
+                line(21)
+                line(18)
             }
-            .padding(.horizontal, 6)
+            .padding(.leading, 6)
+            .padding(.trailing, 14)
             .padding(.bottom, 4)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel([pulse.heart > 0 ? "\(pulse.heart) beats a minute" : nil, pulse.kcal > 0 ? "\(pulse.kcal) kilocalories" : nil].compactMap { $0 }.joined(separator: ", "))
         }
     }
 
-    private func figure(_ value: Int, _ unit: String) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 3) {
-            Text("\(value)").font(.system(size: 26, weight: .semibold)).monospacedDigit()
-            Text(unit).font(.system(size: 13)).foregroundStyle(Color.soft)
+    private func line(_ size: CGFloat) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 0) {
+            if pulse.heart > 0 {
+                Image(systemName: "heart.fill").font(.system(size: size * 0.6)).foregroundStyle(Color.red).padding(.trailing, 5)
+                Text("\(pulse.heart)").font(.system(size: size, weight: .semibold)).monospacedDigit().fixedSize()
+            }
+            Spacer(minLength: 8)
+            if pulse.kcal > 0 {
+                Text("\(pulse.kcal)").font(.system(size: size, weight: .semibold)).monospacedDigit().fixedSize()
+                Text("kcal").font(.system(size: 13)).foregroundStyle(Color.soft).padding(.leading, 3).fixedSize()
+            }
         }
-        .lineLimit(1)
-        .minimumScaleFactor(0.7)
     }
 }
 
