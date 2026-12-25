@@ -7,7 +7,7 @@ import { Alert, AppState, Platform, StyleSheet, View } from 'react-native';
 import { watch } from '../../modules/umpire';
 import { boardOf, formatWords, isOver } from '../core/match';
 import { formatItems, formatPicked, lengthWords, nameItems, named, seats, seatWords, serveItems, serveIn, servePicked, serveWords } from '../core/setup';
-import { previewScreen } from '../preview';
+import { previewMenu, previewScreen } from '../preview';
 import { begin, setUp, useUmpire } from '../umpire';
 import { Ground } from '../ui/ground';
 import { ClockIcon, VoiceIcon, WatchIcon } from '../ui/icons';
@@ -54,7 +54,7 @@ export default function New({ go }) {
   const { match, people, setup } = useUmpire();
   const trouble = useWatch();
   const [toss, setToss] = useState(null);
-  const [coin, setCoin] = useState(false);
+  const [coin, setCoin] = useState(previewMenu === 'coin');
   const live = match && !isOver(match) ? match : null;
   const now = live ? live.setup : setup;
   const { kind, pad, w, h, mid, inset } = sh;

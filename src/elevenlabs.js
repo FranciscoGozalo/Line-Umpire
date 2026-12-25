@@ -1,4 +1,4 @@
-/* The Tennis Broker voice from ElevenLabs, asked for from this iPhone with a key of its owner's own (the Names page): what
+/* The Tennis Broker voice from ElevenLabs, asked for from this iPhone with a key of its owner's own (the Voice page): what
    records the players' names (src/names.js) and a reel's narrator (src/narrator.js). The key is kept in the Keychain
    (src/secure.js) and sent to ElevenLabs alone. No other voice is ever used: an account without The Tennis Broker records
    nothing. */

@@ -58,7 +58,7 @@ export default function Toss({ setup, onChosen, onClose }) {
         <Animated.View style={flip}><View style={[s.ball, { width: big, height: big, borderRadius: big / 2, borderColor: C.ring }]} /></Animated.View>
       </View>
       <Animated.View accessibilityLiveRegion="polite" style={[s.at, half, side ? { top: 0, bottom: pad.b + 70, justifyContent: 'center' } : { top: mid + 10 }, { opacity: come, transform: [{ translateY: come.interpolate({ inputRange: [0, 1], outputRange: [reduce ? 0 : 12, 0] }) }] }]}>
-        <Tx maxFontSizeMultiplier={1} numberOfLines={1} style={{ color: won ? C.ink : C.you, fontSize: size, lineHeight: Math.round(size * 1.22), fontWeight: '600', letterSpacing: -1.4 }}>{name}</Tx>
+        <Tx maxFontSizeMultiplier={1} numberOfLines={1} style={{ color: won ? C.ink : C.you, fontSize: size, lineHeight: Math.round(size * 1.22), fontWeight: '600', letterSpacing: -1.4, paddingRight: 3 }}>{name}</Tx>
         <Tx style={T.say}>won the toss.</Tx>
       </Animated.View>
       {down ? (

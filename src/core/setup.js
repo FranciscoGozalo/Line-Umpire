@@ -3,7 +3,7 @@
    tick by those that are on, and stays where the menu is left open for another. Plain rules, tested (test/look.test.mjs). */
 import { cleanName, setupOf } from './match.js';
 
-const NAMES_MOST = 12; // in a menu; the rest are on the Names page
+const NAMES_MOST = 12; // in a menu; the rest are on the Voice page
 const other = (side) => 1 - side;
 export const seats = (setup) => (setup.kind === 'doubles' ? [0, 1] : [0]);
 

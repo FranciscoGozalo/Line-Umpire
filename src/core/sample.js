@@ -53,7 +53,7 @@ const PAST = [
 ];
 export const pastMatches = () => PAST.map(playedOut);
 
-/* screen: new, board, matches, match, numbers, reel, player or voice; menu: the one opened on New Match (serve, format,
+/* screen: new, board, matches, match, numbers, reel, player or voice; menu: the one opened on New Match (serve, format, coin for the toss,
    name00); start: a match on its way to the Watch (1), or one it has to be opened for (away); kind and names=0: how New Match
    stands; match: play, called, deuce, sudden, doubles, long,
    unnamed, tiebreak, third, rest, over or none; make=1: the reel is made at once; past=0: no past matches; about: which past match

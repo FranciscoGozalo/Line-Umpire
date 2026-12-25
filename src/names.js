@@ -1,4 +1,4 @@
-/* The players' names in The Tennis Broker voice, recorded by ElevenLabs with the key of the Names page (src/elevenlabs.js).
+/* The players' names in The Tennis Broker voice, recorded by ElevenLabs with the key of the Voice page (src/elevenlabs.js).
 
    A name is recorded once, three times each of the two ways it is said (core/names.js), tidied and kept by the native side
    (modules/umpire keepName) and sent to Apple Watch; after that it costs nothing and needs no signal. A match never waits

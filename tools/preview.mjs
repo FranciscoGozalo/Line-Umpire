@@ -30,7 +30,7 @@ export const SHAPES = [
 ];
 export const STATES = [
   ['new', 'screen=new'], ['new-singles', 'screen=new&kind=singles'], ['new-unnamed', 'screen=new&names=0&past=0'], ['new-long', 'screen=new&names=long'],
-  ['new-serve', 'screen=new&menu=serve'], ['new-format', 'screen=new&menu=format'], ['new-name', 'screen=new&menu=name10'], ['new-in-play', 'screen=new&match=play'],
+  ['new-serve', 'screen=new&menu=serve'], ['new-format', 'screen=new&menu=format'], ['new-name', 'screen=new&menu=name10'], ['new-in-play', 'screen=new&match=play'], ['new-coin', 'screen=new&menu=coin'],
   ['board', 'screen=board&match=play'], ['board-called', 'screen=board&match=called'], ['board-advantage', 'screen=board&match=deuce'],
   ['board-doubles', 'screen=board&match=doubles'], ['board-long', 'screen=board&match=long'], ['board-tiebreak', 'screen=board&match=tiebreak'], ['board-third', 'screen=board&match=third'],
   ['board-rest', 'screen=board&match=rest'], ['board-sudden', 'screen=board&match=sudden'], ['board-waiting', 'screen=board&start=1'], ['board-away', 'screen=board&start=away'],
@@ -66,7 +66,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
       page.on('pageerror', (e) => wrong.push(`${name}: ${e.message}`));
       await page.goto(`http://localhost:${server.address().port}/?${query}&inset=${inset.join(',')}`);
       // a reel's opening has arrived by then
-      await page.waitForTimeout(state.startsWith('reel') ? 3500 : query.includes('menu=') ? 900 : 300);
+      await page.waitForTimeout(state.startsWith('reel') ? 3500 : query.includes('menu=coin') ? 2300 : query.includes('menu=') ? 900 : 300);
       const cut = await page.evaluate(() => {
         const found = [];
         for (const el of document.querySelectorAll('div, span')) {
