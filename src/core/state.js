@@ -2,10 +2,10 @@
    December 2026: "The score tracking during the match needs to exist only on the watch, not the phone"): iPhone shows
    the match as a scoreboard, keeps the finished ones and makes their reels. So a match goes one way, from the Watch:
 
-     { match, cleared, people, finished }
+     { match, cleared, people, finished, rest }
 
    match is the one being played or just won, cleared the id of the one last put away, finished a match over, sent by
-   itself so that it arrives even if iPhone was at home. iPhone tells the Watch the names it knows and whether its
+   itself so that it arrives even if iPhone was at home, and rest a change of ends being timed. iPhone tells the Watch the names it knows and whether its
    scoreboard is on, which is when the calls come from it (modules/umpire). */
 import { isOver, newer, readMatch } from './match.js';
 
@@ -29,6 +29,9 @@ export function withMatch(matches, match) {
   return [match, ...list.filter((m) => m.id !== match.id)].sort((a, b) => (a.id < b.id ? 1 : -1)).slice(0, MATCHES_KEPT);
 }
 
+// A change of ends being timed, or the longer rest between sets: { until (ms), set }; null for none.
+export const restOf = (r) => (r && typeof r === 'object' && Number(r.until) > 0 ? { until: Number(r.until), set: r.set === true } : null);
+
 export const readMatches = (list) => (Array.isArray(list) ? list.map(readMatch).filter(Boolean) : []);
 
 /* mine with what the Watch says taken in. An older copy of the match changes nothing; one no longer over, its last point
@@ -43,6 +46,9 @@ export function takeIn(mine, theirs) {
   if (typeof theirs.cleared === 'string' && theirs.cleared) out.cleared = theirs.cleared;
   if (told && told.id !== out.cleared) out.match = newer(out.match, told);
   if (out.match && out.match.id === out.cleared) out.match = null;
+  // the Watch says so for as long as it lasts, and no longer
+  if (told) out.rest = out.match && out.match.id === told.id && !isOver(told) ? restOf(theirs.rest) : null;
+  if (!out.match) out.rest = null;
   if (told) {
     if (isOver(told)) keep(told);
     else out.matches = (out.matches || []).filter((m) => m.id !== told.id || newer(m, told) === m);

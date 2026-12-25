@@ -23,10 +23,10 @@ final class Voice {
         return folder
     }()
 
-    /// A name's recordings by the name's own words, worked out the same way on the iPhone (src/names.js nameId):
+    /// A name's recordings by the name's own words, worked out the same way on the iPhone (src/core/names.js nameId; "2:" is how it was asked for):
     /// "name_1a2b3c4d", with "_on" for the one said when the sentence goes on, and "_t2" and "_t3" for its other takes.
     static func id(_ spoken: String, on: Bool) -> String {
-        "name_" + String(format: "%08x", Match.fnv(spoken.lowercased())) + (on ? "_on" : "")
+        "name_" + String(format: "%08x", Match.fnv("2:" + spoken.lowercased())) + (on ? "_on" : "")
     }
 
     private func url(_ id: String) -> URL? {

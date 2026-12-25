@@ -6,7 +6,7 @@ import { watch } from '../../modules/umpire';
 import { boardOf, formatWords, isOver } from '../core/match';
 import { useUmpire } from '../umpire';
 import { F, FeatureCard } from '../ui/feature';
-import { ArrowIcon, CallIcon, MatchIcon } from '../ui/icons';
+import { ArrowIcon, CallIcon, MatchIcon, PeopleIcon } from '../ui/icons';
 import { Group, Row, Tx } from '../ui/kit';
 import { ListedActions, Page } from '../ui/layout';
 import { ScoreRows } from '../ui/score';
@@ -25,6 +25,7 @@ export default function Home({ go }) {
   const last = !live && matches[0];
   const others = [
     { title: 'Matches', icon: MatchIcon, onPress: () => go('matches'), listed: true },
+    { title: 'Players', icon: PeopleIcon, onPress: () => go('players'), listed: true },
     { title: 'Names', icon: CallIcon, onPress: () => go('names'), listed: true },
   ];
   const main = live ? { title: 'Scoreboard', icon: ArrowIcon, onPress: () => go('board') } : last ? { title: 'Make the Reel', icon: ArrowIcon, onPress: () => go('reel', last.id) } : null;

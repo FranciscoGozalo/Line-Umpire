@@ -158,8 +158,14 @@ jobs:
           show "screen=match" iphone-08-match
           show "screen=reel" iphone-09-reel 8
           show "screen=names" iphone-10-names
+          show "screen=board&match=doubles" iphone-14-doubles
+          show "screen=board&match=rest" iphone-15-change-of-ends
+          show "screen=match&about=1" iphone-16-match-doubles
+          show "screen=players" iphone-17-players
+          show "screen=player" iphone-18-player
           xcrun simctl ui "$DEVICE" appearance dark
           show "screen=match" iphone-11-match-dark
+          show "screen=player" iphone-19-player-dark
           xcrun simctl ui "$DEVICE" appearance light
           # a reel really made: filmed by iOS's own recorder, with its music
           show "screen=reel&make=1" iphone-12-making 12

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { board, newScore, point } from '../src/core/score.js';
+import { board, isDecider, newScore, point, restAfter, turnNow } from '../src/core/score.js';
 
 const play = (won, options) => {
   let s = newScore(options);
@@ -66,4 +66,34 @@ test('best of three, one set, and a match tie-break in place of the third', () =
   assert.equal(board(done).winner, 0);
   // a match that is over takes no more
   assert.deepEqual(point(done, 1).events, []);
+});
+
+test('a rest of 90 seconds at a change of ends and two minutes after a set, none after a set’s first game or in a tie-break', () => {
+  const rest = (won, options) => { const { state, events } = point(play(won.slice(0, -1), options), Number(won.at(-1))); return restAfter(state, events); };
+  assert.equal(rest(games('0')), 0, 'the first game of a set: ends change without a rest');
+  assert.equal(rest(games('01')), 0);
+  assert.equal(rest(games('010')), 90);
+  assert.equal(rest(games('01010')), 90);
+  assert.equal(rest(games('000000')), 120, 'a set, whether or not ends change');
+  assert.equal(rest(games('0100000')), 120);
+  assert.equal(rest(games('0000000')), 0, 'the next set’s first game');
+  assert.equal(rest(`${games('010101010101')}010101`), 0, 'six points into a tie-break: ends change, and play goes on');
+  assert.equal(rest(games('000000000000')), 0, 'the match is over');
+});
+
+test('whose turn it is to serve, and which of them for a pair', () => {
+  assert.deepEqual(turnNow(play('')), { side: 0, n: 0 });
+  assert.deepEqual(turnNow(play(games('010'))), { side: 1, n: 1 });
+  assert.deepEqual(turnNow(play(games('0101'))), { side: 0, n: 2 });
+  assert.deepEqual(turnNow(play(games('010101010101'))), { side: 0, n: 6 });
+  // the tie-break's turns go on from the set's: the first serves one point, then two each
+  assert.deepEqual([0, 1, 2, 3, 4, 5, 6, 7].map((n) => { const x = turnNow(play(games('010101010101') + '01010101'.slice(0, n))); return `${x.side}${x.n}`; }), ['06', '16', '16', '07', '07', '17', '17', '08']);
+});
+
+test('a sudden-death deuce is the one point that decides its game', () => {
+  const sudden = { format: { sets: 3, final: 'set', deciding: true } };
+  assert.equal(isDecider(play('000111', sudden)), true);
+  assert.equal(isDecider(play('00011', sudden)), false);
+  assert.equal(isDecider(play('000111')), false, 'not with advantage');
+  assert.equal(isDecider(play(`${games('010101010101')}000111`, sudden)), false, 'nor in a tie-break');
 });

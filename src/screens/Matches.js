@@ -10,7 +10,7 @@ import { useSwipeList } from '../ui/swipeList';
 import { useType } from '../ui/theme';
 import { whenWords } from '../when';
 
-export default function Matches({ go }) {
+export default function Matches({ go, back }) {
   const T = useType();
   const { matches } = useUmpire();
   const items = useMemo(() => matches.map((m) => ({ id: m.id, words: resultOf(m).words, minutes: statsOf(m).minutes })), [matches]);
@@ -33,7 +33,7 @@ export default function Matches({ go }) {
   });
   return (
     <>
-      <Page title="Matches" onBack={() => go('home')}>
+      <Page title="Matches" onBack={back}>
         {items.length ? <Group footer="Kept on this iPhone. Swipe one left to delete it.">{rows}</Group>
           : <Tx style={T.sub}>Matches you finish on Apple Watch are kept here, each with its numbers and its reel.</Tx>}
       </Page>

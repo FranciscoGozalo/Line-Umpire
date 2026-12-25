@@ -1,11 +1,11 @@
 /* What iPhone knows of the umpire. The score is kept on the Watch alone (targets/watch/Umpire.swift): here the match is
    shown as it stands, the finished ones are kept, and names are recorded for the Watch to say.
 
-   useUmpire() answers { match, matches, people, caption, sound, recorded }, and redraws with it. */
+   useUmpire() answers { match, matches, people, caption, rest, sound, recorded }, and redraws with it. */
 import { useSyncExternalStore } from 'react';
 import { board, have, onHeard, say, sendNames, tell } from '../modules/umpire';
 import { NAME_TAKES, takeId, words } from './core/calls';
-import { isOver, readMatch, sayAgain, spokenNames } from './core/match';
+import { isOver, readMatch, sayAgain, voices } from './core/match';
 import { nameIds } from './core/names';
 import { readMatches, remember, takeIn } from './core/state';
 import { fileStore } from './store';
@@ -19,7 +19,7 @@ function first() {
   return {
     match: readMatch(k.match), matches: readMatches(k.matches), people: remember([], k.people), gone: Array.isArray(k.gone) ? k.gone : [],
     dropped: Array.isArray(k.dropped) ? k.dropped : [],
-    cleared: typeof k.cleared === 'string' ? k.cleared : '', sound: k.sound !== false, caption: (previewed && previewed.caption) || '', recorded: 0,
+    cleared: typeof k.cleared === 'string' ? k.cleared : '', sound: k.sound !== false, caption: (previewed && previewed.caption) || '', rest: (previewed && previewed.rest) || null, recorded: 0,
   };
 }
 
@@ -51,7 +51,7 @@ const sendAll = (names) => { const ids = names.filter(hasName).flatMap(recording
 // a name just recorded is sent to the Watch, and said from the next call
 export function namesChanged() {
   set({ recorded: state.recorded + 1 });
-  sendAll([...state.people, ...(state.match ? spokenNames(state.match.setup) : [])]);
+  sendAll([...state.people, ...(state.match ? voices(state.match.setup) : [])]);
 }
 export function addName(name) {
   if (!name) return;
@@ -105,7 +105,7 @@ onHeard((theirs) => {
   set(next);
   keep();
   const { match } = state;
-  if (match && (!before || before.id !== match.id)) sendAll(spokenNames(match.setup));
+  if (match && (!before || before.id !== match.id)) sendAll(voices(match.setup));
   if (match && !isOver(match) && match.won && (!before || before.won !== match.won)) show(match);
 });
 // the names this iPhone knows, for a Watch app opened since

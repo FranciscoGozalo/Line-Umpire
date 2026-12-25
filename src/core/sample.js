@@ -1,21 +1,23 @@
 /* Made-up matches with invented names, for photographing the app in a browser (preview.web.js) and on a simulator
    (preview.js). Asked for as an address's query: screen=board&match=deuce. */
 import { boardOf, fault, give, isOver, setupOf, startMatch } from './match.js';
+import { REST } from './score.js';
 
 const AT = Date.UTC(2026, 11, 23, 14, 5);
 
 function played(kind) {
-  const doubles = kind === 'doubles' || kind === 'long';
+  const doubles = ['doubles', 'long', 'rest', 'sudden'].includes(kind);
   const players = kind === 'long' ? [['Alexandrina', 'Bartholomew'], ['Maximiliana', 'Christopher']]
     : kind === 'unnamed' ? [['', ''], ['', '']] : doubles ? [['Morag', 'Ewan'], ['Priya', 'Callum']] : [['Morag', ''], ['Sam', '']];
-  let m = { ...startMatch(setupOf({ kind: doubles ? 'doubles' : 'singles', players, server: 0, format: { sets: 3, final: 'tiebreak' } }), AT), order: doubles ? '00' : '' };
+  let m = { ...startMatch(setupOf({ kind: doubles ? 'doubles' : 'singles', players, server: 0, format: { sets: 3, final: 'tiebreak', deciding: kind === 'sudden', timed: kind === 'rest' } }), AT), order: doubles ? '00' : '' };
   const points = (who) => { for (const p of who) m = give(m, Number(p), [true, true], {}, m.at + 28000).match; };
   const games = (who) => { for (const g of who) points(g.repeat(4)); };
   games('0101010100');
   if (kind === 'over') { games('0101010100'); return m; }
   if (kind === 'tiebreak') { games('010101010101'); points('0010101'); return m; }
   games('010');
-  points(kind === 'deuce' ? '0001110' : kind === 'called' ? '0011' : '001');
+  if (kind === 'rest') return m;
+  points(kind === 'sudden' ? '000111' : kind === 'deuce' ? '0001110' : kind === 'called' ? '0011' : '001');
   return m;
 }
 
@@ -50,8 +52,9 @@ const PAST = [
 ];
 export const pastMatches = () => PAST.map(playedOut);
 
-// screen: home, board, matches, match, reel or names; match: play, called, deuce, doubles, long, unnamed, tiebreak, over
-// or none; make=1: the reel is made at once; past=0: no past matches; about: which past match (0 the latest). null when nothing is asked.
+/* screen: home, board, matches, match, reel, players, player or names; match: play, called, deuce, sudden, doubles, long,
+   unnamed, tiebreak, rest, over or none; make=1: the reel is made at once; past=0: no past matches; about: which past match
+   (0 the latest), or whose page. null when nothing is asked. */
 export function sampleFor(query) {
   const q = {};
   for (const part of String(query || '').replace(/^\?/, '').split('&')) {
@@ -67,7 +70,8 @@ export function sampleFor(query) {
     state: {
       match: q.match && q.match !== 'none' ? played(q.match) : null,
       matches: past,
-      about: past.length ? past[Number(q.about) || 0].id : null,
+      about: q.screen === 'player' ? q.about || 'Morag' : past.length ? past[Number(q.about) || 0].id : null,
+      rest: q.match === 'rest' ? { until: Date.now() + REST.ends * 1000 - 6000, set: false } : null,
       people: q.past === '0' ? [] : ['Morag', 'Sam', 'Ewan', 'Priya', 'Fiona'],
       caption: q.match === 'called' ? 'Thirty–all' : q.match === 'deuce' ? 'Advantage Morag' : '',
     },

@@ -3,9 +3,10 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { allTakes, recordings, sayable, takeId, takes, takesOf, tossed, whoFor, words } from '../src/core/calls.js';
-import { begin, canTakeBack, changeServer, endMatch, fault, give, newer, isOver, readMatch, resultOf, sayAgain, startMatch, stateOf, takeBack } from '../src/core/match.js';
+import { answered, asks, begin, canTakeBack, endMatch, fault, formatWords, give, letServe, newer, isOver, readMatch, resultOf, sayAgain, serverOf, serves, startMatch, stateOf, takeBack, timeUp, voices } from '../src/core/match.js';
 import { nameId, nameTexts, recordingsOf } from '../src/core/names.js';
-import { readMatches, remember, takeIn, withMatch } from '../src/core/state.js';
+import { readMatches, remember, restOf, takeIn, withMatch } from '../src/core/state.js';
+import { serverNow } from '../src/core/score.js';
 import { golden, text } from '../tools/golden.mjs';
 import { COPIES, mastersHere, webList } from '../tools/voice-files.mjs';
 
@@ -94,11 +95,9 @@ test('a name with no recording: on the screen all the same, and the call goes wi
 test('every call of every match has its recordings on the list, in no other voice', () => {
   const all = recordings();
   for (const m of golden({ matches: 60, seed: 5 })) {
-    const heard = [m.start[1], ...m.steps.flatMap((s) => [s[3], s[5], s[7]])].filter(Boolean).join(' ').split(/[ +]/).filter(Boolean);
-    for (const id of heard) {
-      const plain = id.replace(/\+$/, '');
-      assert.ok(all.has(id) || plain === '@0' || plain === '@1' || plain === '@', `${id} has no recording`);
-    }
+    const heard = [m.start[1], ...m.tossed.map((t) => t[1]), ...m.steps.flatMap((s) => [...s.heard.map((h) => h.split(' = ')[1]), s.back?.[1], s.again?.[1], s.time?.[1], s.asked?.[3]])].filter(Boolean).join(' ').split(/[ +]/).filter(Boolean);
+    assert.ok(heard.length > 50);
+    for (const id of heard) assert.ok(all.has(id) || /^@[0-5]?$/.test(id), `${id} has no recording`);
   }
   for (const dir of ['src', 'modules/umpire', 'targets/watch']) {
     for (const f of readdirSync(join(root, dir), { recursive: true })) {
@@ -122,8 +121,11 @@ test('a name is known by its words, in both of its recordings', () => {
   assert.notEqual(nameId('Ana'), nameId('Anna'));
   assert.match(nameId('Zoë', true), /^name_[0-9a-f]{8}_on$/);
   const texts = nameTexts('Ana and Ben');
-  assert.deepEqual([...new Set(texts.map((t) => t.words))], ['Ana and Ben.', 'Ana and Ben,']);
   assert.equal(new Set(texts.map((t) => t.id)).size, 6, 'three takes of each');
+  // each with a delivery of its own before it, as all of the umpire's recordings were asked for
+  for (const { words: w } of texts) assert.match(w, /^\[(calm|measured|firm|brisk)\] Ana and Ben[.,]$/);
+  for (const on of [false, true]) assert.equal(new Set(texts.filter((t) => t.id.includes('_on') === on).map((t) => t.words)).size, 3, 'no two takes asked for alike');
+  assert.equal(nameId('Ana'), 'name_a5ea527d', 'the Watch looks for the same (targets/watch/Voice.swift)');
   // what iPhone's native side keeps (modules/umpire/ios/Voice.swift nameForm)
   for (const { id } of texts) assert.match(id, /^name_[0-9a-f]{8}(_on)?(_t[23])?$/);
 });
@@ -210,6 +212,92 @@ test('a match kept before faults were, or with fewer than its points, says nothi
   assert.deepEqual(readMatch(JSON.parse(JSON.stringify(played))), played);
 });
 
+const four = { kind: 'doubles', players: [['Morag', 'Ewan'], ['Priya', 'Callum']], server: 0, format: { sets: 3, final: 'set', deciding: false } };
+const all = [true, true, true, true, true, true];
+
+test('in doubles whoever serves is asked for once a pair, and then known all match', () => {
+  let m = startMatch(four, 1000);
+  assert.deepEqual([asks(m), serverOf(m)], [0, null]);
+  // nothing is said of a server nobody has named
+  assert.equal(words(begin(m, all).call), 'Best of three sets. Ready? Play.');
+  m = serves(m, 0, 1).match;
+  assert.deepEqual([asks(m), serverOf(m)], [null, 1]);
+  assert.equal(words(answered(m, all).call), 'Best of three sets. Ewan to serve. Ready? Play.');
+  const game = (side, options = { server: true }) => { let r; for (let i = 0; i < 4; i++) { r = give(m, side, all, options, m.at + 30000); m = r.match; } return words(r.call); };
+  // the other pair's turn: it has to be asked, so its name isn't in the call
+  assert.equal(game(0), 'Game, Morag & Ewan. First game. Change ends.');
+  assert.equal(asks(m), 1);
+  m = serves(m, 1, 0).match;
+  const r = answered(m, all, { server: true });
+  assert.equal(words(r.call), 'Priya to serve.');
+  assert.deepEqual(r.call[0].say, ['@4+', 'to_serve'], 'her own name, not the pair’s');
+  assert.equal(voices(four)[4], 'Priya');
+  assert.equal(game(1), 'Game, Priya & Callum. One game all, first set. Morag to serve.');
+  assert.equal(game(0), 'Game, Morag & Ewan. Morag & Ewan lead two games to one. Change ends. Callum to serve.');
+  assert.equal(game(1), 'Game, Priya & Callum. Two games all, first set. Ewan to serve.');
+  assert.deepEqual([asks(m), serverOf(m)], [null, 1]);
+  // Say Who Serves off: the same, without it
+  assert.doesNotMatch(game(0, {}), /to serve/);
+  // it was Callum's partner after all: put right, with the points as they were
+  const put = serves(m, 1, 0).match;
+  assert.deepEqual([serverOf(m), serverOf(put), put.won], [0, 0, m.won]);
+  assert.equal(serverOf(serves(m, 1, 1).match), 1);
+});
+
+test('each of a pair serves in turn into a tie-break and through it, and a new set starts as the last did', () => {
+  let m = startMatch(four, 1000);
+  m = serves(m, 0, 0).match;
+  const who = () => four.players[serverNow(stateOf(m))][serverOf(m)];
+  const point = (side) => { m = give(m, side, all, {}, m.at + 30000).match; if (asks(m) != null) m = serves(m, asks(m), 0).match; };
+  const seen = [who()];
+  for (const g of '010101010101') { for (let i = 0; i < 4; i++) point(Number(g)); if (!stateOf(m).tiebreak) seen.push(who()); }
+  assert.deepEqual(seen, ['Morag', 'Priya', 'Ewan', 'Callum', 'Morag', 'Priya', 'Ewan', 'Callum', 'Morag', 'Priya', 'Ewan', 'Callum']);
+  // the tie-break: one point, then two each, the four in the same order
+  const inTurn = [];
+  for (const p of '010101010101') { inTurn.push(four.players[serverNow(stateOf(m))][serverOf(m)]); point(Number(p)); }
+  assert.deepEqual(inTurn, ['Morag', 'Priya', 'Priya', 'Ewan', 'Ewan', 'Callum', 'Callum', 'Morag', 'Morag', 'Priya', 'Priya', 'Ewan']);
+  point(0); point(0);
+  assert.equal(stateOf(m).sets.length, 1);
+  assert.equal(who(), 'Priya', 'whoever received first in the tie-break serves first in the next set');
+});
+
+test('a fault that was a let: the serve again, and a double fault’s point given back', () => {
+  const yes = [true, true];
+  let r = letServe(fault(startMatch(setup, 1000), yes).match, { faults: true });
+  assert.deepEqual([r.match.second, r.match.won, words(r.call)], [false, '', 'Let, first service.']);
+  const twice = fault(fault(startMatch(setup, 1000), yes).match, yes).match;
+  assert.equal(twice.won, '1');
+  r = letServe(twice, { faults: true });
+  assert.deepEqual([r.match.second, r.match.won, r.match.faults, words(r.call)], [true, '', '', 'Let, second service.']);
+  assert.equal(words(letServe(twice).call), '', 'and nothing is said of it unless asked for');
+  // never of a match put away, or with nothing to take back
+  assert.equal(letServe(startMatch(setup, 1000)).match.rev, 1);
+});
+
+test('Time, with who serves next', () => {
+  let m = serves(startMatch(four, 1000), 0, 0).match;
+  for (let i = 0; i < 4; i++) m = give(m, 0, all, {}, m.at + 30000).match;
+  assert.equal(words(timeUp(m, all, { server: true }).call), 'Time.', 'not yet known');
+  m = serves(m, 1, 1).match;
+  assert.equal(words(timeUp(m, all, { server: true }).call), 'Time. Callum to serve.');
+  assert.equal(words(timeUp(m, all).call), 'Time.');
+  // iPhone's scoreboard counts it down with the Watch, for as long as the Watch says
+  const none = { match: null, matches: [], people: [], gone: [], dropped: [], cleared: '' };
+  const on = takeIn(none, { match: m, rest: { until: 5000, set: false } });
+  assert.deepEqual(on.rest, { until: 5000, set: false });
+  assert.equal(takeIn(on, { match: m }).rest, null);
+  assert.deepEqual(takeIn(on, { finished: null, people: ['Ana'] }).rest, on.rest, 'what comes by itself says nothing of it');
+  assert.equal(takeIn(on, { cleared: m.id }).rest, null);
+  assert.equal(restOf({ until: 'soon' }), null);
+});
+
+test('a sudden-death deuce, called and named', () => {
+  const sudden = { ...setup, format: { sets: 3, final: 'set', deciding: true } };
+  assert.equal(formatWords(sudden.format), 'Best of three · sudden-death deuce');
+  assert.match(run('000111', [true, true], sudden).said, /^Deuce\. Deciding point/);
+  assert.match(run('0001111', [true, true], sudden).said, /^Game, Ben\. /);
+});
+
 test('of two copies of a match the one changed more is kept', () => {
   const a = run('00').m;
   const b = give(a, 1, [true, true]).match;
@@ -218,8 +306,8 @@ test('of two copies of a match the one changed more is kept', () => {
   assert.equal(newer(null, a), a);
   const back = takeBack(b, [true, true]).match;
   assert.equal(newer(b, back), back, 'a point taken back is a change too');
-  assert.equal(changeServer(a).match.setup.server, 1);
-  assert.equal(changeServer(a).match.won, a.won);
+  const other = serves(a, 1 - stateOf(a).server, null).match;
+  assert.deepEqual([other.setup.server, other.won, other.rev], [1, a.won, a.rev + 1], 'the other side serves, and the points stay');
 });
 
 test('a finished match in a line', () => {

@@ -114,6 +114,19 @@ export function MatchIcon({ size = 24, color: given }) {
   );
 }
 
+// Whoever has played.
+export function PeopleIcon({ size = 24, color: given }) {
+  const color = useInk(given);
+  const drawn = (
+    <Icon size={size}>
+      <Circle cx={9} cy={8} r={3.4} {...line(color, 1.9)} />
+      <Path d="M2.8 19.2c.4-3.6 2.9-5.6 6.2-5.6s5.8 2 6.2 5.6z" {...line(color, 1.9)} />
+      <Path d="M15.6 5a3.2 3.2 0 0 1 0 6.1M17.6 13.9c2.1.7 3.4 2.5 3.7 5.3h-2.4" {...line(color, 1.9)} />
+    </Icon>
+  );
+  return <SF name="person.2" size={size} color={color} fill={0.86} drawn={drawn} />;
+}
+
 export function ArrowIcon({ size = 24, color: given }) {
   const color = useInk(given);
   const drawn = <Icon size={size}><Path d="M5 12h14M13 6l6 6-6 6" {...line(color, 2.6)} /></Icon>;

@@ -31,7 +31,7 @@ const WRONG = {
   full: 'The reel couldn’t be saved. Free some space on this iPhone, then try again.',
 };
 
-export default function Reel({ go, id }) {
+export default function Reel({ back, id }) {
   const T = useType();
   const s = useS();
   const still = useReduceMotion();
@@ -76,7 +76,7 @@ export default function Reel({ go, id }) {
   return (
     <Page
       title="Reel"
-      onBack={() => { if (making) studio.current.cancel(); go('match', id); }}
+      onBack={() => { if (making) studio.current.cancel(); back(); }}
       lede={`${seconds} seconds, made on this iPhone.`}
       actions={{ main: making ? { title: 'Cancel', icon: CloseIcon, onPress: () => studio.current.cancel() } : { title: 'Make the Reel', icon: ArrowIcon, onPress: make } }}
     >

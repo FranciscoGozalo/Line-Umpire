@@ -575,7 +575,7 @@ extension Umpire: WCSessionDelegate {
 
     /// A name's recording: kept under its own id.
     func session(_ session: WCSession, didReceive file: WCSessionFile) {
-        guard let id = file.metadata?["name"] as? String, id.range(of: "^name_[0-9a-f]{8}(_on)?$", options: .regularExpression) != nil else { return }
+        guard let id = file.metadata?["name"] as? String, id.range(of: "^name_[0-9a-f]{8}(_on)?(_t[23])?$", options: .regularExpression) != nil else { return }
         let to = Voice.names.appendingPathComponent(id + ".m4a")
         try? FileManager.default.removeItem(at: to)
         try? FileManager.default.moveItem(at: file.fileURL, to: to)

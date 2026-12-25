@@ -3,7 +3,7 @@ import React from 'react';
 import { Share, StyleSheet, View } from 'react-native';
 import { bodyRows } from '../core/reel';
 import { formatWords, resultOf, sideLabels } from '../core/match';
-import { long, momentsOf, rowsOf, serveRows, statsOf, storyOf } from '../core/stats';
+import { decidersRow, long, momentsOf, playersTable, rowsOf, serveRows, statsOf, storyOf } from '../core/stats';
 import { forget, useUmpire } from '../umpire';
 import { useAsk } from '../ui/ask';
 import { F, FeatureCard } from '../ui/feature';
@@ -34,7 +34,31 @@ function Compared({ title, values, share, names }) {
   );
 }
 
-export default function Match({ go, id }) {
+/* In doubles, how each of the four served, side by side: a figure under each name, the best of them in green, a line
+   between the pairs. */
+function PlayerByPlayer({ table }) {
+  const T = useType();
+  const s = useS();
+  const { names, sides, rows } = table;
+  const cell = (i) => [s.cell, i && sides[i] !== sides[i - 1] ? s.across : null];
+  return (
+    <View style={s.table}>
+      <View style={s.columns} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+        {names.map((n, i) => <View key={i} style={cell(i)}><Tx style={s.who} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} maxFontSizeMultiplier={1.4}>{n}</Tx></View>)}
+      </View>
+      {rows.map((r) => (
+        <View key={r.title} style={s.served} accessible accessibilityLabel={`${r.title}: ${names.map((n, i) => `${n} ${r.values[i] === '–' ? 'not recorded' : r.values[i]}`).join(', ')}`}>
+          <Tx style={s.what}>{r.title}</Tx>
+          <View style={s.columns}>
+            {r.values.map((v, i) => <View key={i} style={s.cell}><Tx style={[s.figure, T.num, r.best[i] && s.best]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} maxFontSizeMultiplier={1.4}>{v}</Tx></View>)}
+          </View>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+export default function Match({ go, back, id }) {
   const s = useS();
   const { matches } = useUmpire();
   const [ask, sheet] = useAsk();
@@ -44,19 +68,22 @@ export default function Match({ go, id }) {
   const names = sideLabels(match.setup);
   const { words } = resultOf(match);
   const moments = momentsOf(match, stats);
-  const serve = serveRows(stats);
+  const table = playersTable(stats);
+  const serve = table ? [] : serveRows(stats);
+  const compared = [...rowsOf(stats), decidersRow(stats)].filter(Boolean);
   const body = bodyRows(stats.body);
-  const remove = () => ask({ title: 'Delete This Match?', message: words, confirm: 'Delete', onConfirm: () => { go('matches'); forget(id); } });
+  const remove = () => ask({ title: 'Delete This Match?', message: words, confirm: 'Delete', onConfirm: () => { back(); forget(id); } });
   return (
     <>
-      <Page title={dayOf(id)} onBack={() => go('matches')} actions={{ main: { title: 'Make the Reel', icon: ArrowIcon, onPress: () => go('reel', id) } }}>
+      <Page title={dayOf(id)} onBack={back} actions={{ main: { title: 'Make the Reel', icon: ArrowIcon, onPress: () => go('reel', id) } }}>
         <FeatureCard style={s.card}>
           <ScoreRows match={match} />
           <Tx style={F.foot}>{`${storyOf(match, stats)} ${long(stats.minutes)}, ${stats.played} points.`}</Tx>
         </FeatureCard>
         <Group title={`${names[0]} and ${names[1]}`}>
-          <View style={s.list}>{rowsOf(stats).map((r) => <Compared key={r.title} {...r} names={names} />)}</View>
+          <View style={s.list}>{compared.map((r) => <Compared key={r.title} {...r} names={names} />)}</View>
         </Group>
+        {table ? <Group title="Player by Player"><PlayerByPlayer table={table} /></Group> : null}
         {serve.length ? (
           <Group title="Serve">
             <View style={s.list}>{serve.map((r) => <Compared key={r.title} {...r} names={names} />)}</View>
@@ -105,4 +132,13 @@ const useS = themed((C) => StyleSheet.create({
   bar: { height: 6, borderRadius: 3 },
   first: { backgroundColor: C.green },
   second: { backgroundColor: C.dark ? '#47564D' : '#C9D4C3' },
+  table: { paddingHorizontal: 16, paddingTop: 14, paddingBottom: 4 },
+  columns: { flexDirection: 'row' },
+  cell: { flex: 1, alignItems: 'center', paddingHorizontal: 3 },
+  across: { borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: C.faint },
+  who: { color: C.ink, fontSize: 15, lineHeight: 20, fontWeight: '600' },
+  served: { marginTop: 10, paddingTop: 9, paddingBottom: 2, gap: 2, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: C.line },
+  what: { color: C.dim, fontSize: 14, lineHeight: 18, textAlign: 'center' },
+  figure: { color: C.dim, fontSize: 19, lineHeight: 25, fontWeight: '600' },
+  best: { color: C.greenInk, fontWeight: '700' },
 }));

@@ -31,9 +31,11 @@ export const STATES = [
   ['home', 'screen=home'], ['home-new', 'screen=home&past=0'], ['home-in-play', 'screen=home&match=play'],
   ['board', 'screen=board&match=play'], ['board-called', 'screen=board&match=called'], ['board-advantage', 'screen=board&match=deuce'],
   ['board-doubles', 'screen=board&match=doubles'], ['board-long', 'screen=board&match=long'], ['board-tiebreak', 'screen=board&match=tiebreak'],
+  ['board-rest', 'screen=board&match=rest'], ['board-sudden', 'screen=board&match=sudden'],
   ['board-unnamed', 'screen=board&match=unnamed'], ['board-over', 'screen=board&match=over'],
   ['matches', 'screen=matches'], ['matches-none', 'screen=matches&past=0'], ['match', 'screen=match'], ['match-doubles', 'screen=match&about=1'],
-  ['match-unnamed', 'screen=match&about=3'], ['reel', 'screen=reel'], ['names', 'screen=names'], ['names-none', 'screen=names&past=0'],
+  ['match-unnamed', 'screen=match&about=3'], ['reel', 'screen=reel'], ['players', 'screen=players'], ['players-none', 'screen=players&past=0'],
+  ['player', 'screen=player'], ['player-once', 'screen=player&about=Priya'], ['names', 'screen=names'], ['names-none', 'screen=names&past=0'],
 ];
 
 if (import.meta.url === `file://${process.argv[1]}`) {

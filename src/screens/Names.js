@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import { StyleSheet } from 'react-native';
 import { say } from '../../modules/umpire';
-import { cleanName, spokenNames } from '../core/match';
+import { cleanName, voices } from '../core/match';
 import { nameId } from '../core/names';
 import { checkKey, forgetKey, keepKey, keyNow, recordName } from '../names';
 import { pasted } from '../paste';
@@ -28,7 +28,7 @@ const WORDS = {
 };
 const TONE = { ready: 'greenInk', novoice: 'warn', refused: 'dangerInk', bad: 'warn', offline: 'warn', silent: 'warn' };
 
-export default function Names({ go }) {
+export default function Names({ back }) {
   const C = useColours();
   const T = useType();
   const { match, people } = useUmpire();
@@ -38,8 +38,8 @@ export default function Names({ go }) {
 
   useEffect(() => { if (!previewScreen) keyNow().then(setKey).catch(() => {}); }, []);
 
-  // the sides of the match first (a pair is one name: "Ana and Ben"), then everyone else
-  const list = [...new Set([...(match ? spokenNames(match.setup) : []), ...people].filter(Boolean))];
+  // everyone in the match first, a pair by both names together ("Ana and Ben") and each by their own, then everyone else
+  const list = [...new Set([...(match ? voices(match.setup) : []), ...people].filter(Boolean))];
   const add = () => { addName(cleanName(typed)); setTyped(''); };
   async function paste() {
     setKey((k) => ({ ...k, state: 'busy' }));
@@ -75,7 +75,7 @@ export default function Names({ go }) {
   return (
     <Page
       title="Names"
-      onBack={() => go('home')}
+      onBack={back}
       lede="Names added here are offered on Apple Watch. Each is recorded once in The Tennis Broker voice, then called with no signal."
       actions={{ main: key.key ? null : { title: 'Paste Key', icon: KeyIcon, onPress: paste, disabled: key.state === 'busy' } }}
     >

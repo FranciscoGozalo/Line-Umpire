@@ -131,6 +131,27 @@ const SCENES = {
   serve: {
     out: 6,
     draw(ctx, k) {
+      // in doubles, the four and the points each won on serve, the best first
+      const { servers } = k.content;
+      if (servers.length) {
+        k.piece(0, 5, () => eyebrow(ctx, 'Points won on serve', 560));
+        servers.forEach((who, i) => k.piece(180 + i * 260, 4 - i, () => {
+          const p = settle(prog(k.at, 300 + i * 260, 1100));
+          const y = 740 + i * 230;
+          const best = who.percent === servers[0].percent;
+          font(ctx, 60, 700);
+          ctx.fillStyle = C.ink;
+          ctx.fillText(fit(ctx, who.name, INNER - 260), PAD, y);
+          font(ctx, 92, 800);
+          ctx.fillStyle = best ? C.lime : C.ink;
+          ctx.textAlign = 'right';
+          ctx.fillText(counted(`${who.percent}%`, p), PAD + INNER + 4, y + 6);
+          ctx.textAlign = 'left';
+          bar(ctx, PAD, y + 48, INNER, 16, 'rgba(234,243,222,0.16)');
+          bar(ctx, PAD, y + 48, (INNER * who.percent * p) / 100, 16, best ? C.lime : C.bar);
+        }));
+        return;
+      }
       k.piece(0, 5, () => eyebrow(ctx, 'Serve', 500));
       compared(ctx, k, k.content.serve, { from: 710, gap: 275, under: 60, apart: 300 });
     },
