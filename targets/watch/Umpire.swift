@@ -586,7 +586,7 @@ extension Umpire: WCSessionDelegate {
 enum Sample {
     static func asked() -> String? {
         let words = UserDefaults.standard.string(forKey: "umpireShow") ?? ""
-        return ["start", "toss", "tossed", "players", "format", "options", "faults", "match", "called", "fault", "let", "second", "double", "advantage", "sudden", "rest", "time", "tiebreak", "serves", "doubles", "names", "plain", "more", "server", "over"].contains(words) ? words : nil
+        return ["start", "toss", "tossed", "players", "format", "deuce", "options", "faults", "match", "long", "called", "fault", "let", "second", "double", "advantage", "sudden", "rest", "time", "tiebreak", "serves", "doubles", "names", "plain", "more", "server", "over"].contains(words) ? words : nil
     }
 
     /// A real match, played by itself on the simulator with the iPhone app beside it (-umpirePlay 0f011f0, f the button between them): each
@@ -608,10 +608,10 @@ enum Sample {
     static func set(_ what: String, _ umpire: Umpire) {
         let four = ["serves", "doubles", "names", "tiebreak", "server", "rest"].contains(what)
         var setup = Setup()
-        setup.players = what == "names" ? [["Alexandra", "Christopher"], ["Maximiliano", "Bo"]] : four ? [["Morag", "Ewan"], ["Priya", "Callum"]] : [["Morag", ""], ["Sam", ""]]
+        setup.players = what == "names" ? [["Alexandra", "Christopher"], ["Maximiliano", "Bo"]] : four ? [["Morag", "Ewan"], ["Priya", "Callum"]] : what == "long" ? [["Christopher", ""], ["Alexandra", ""]] : [["Morag", ""], ["Sam", ""]]
         setup.doubles = four
         setup.format.timed = true
-        setup.format.deciding = what == "sudden" || what == "format"
+        setup.format.deciding = ["sudden", "format", "deuce"].contains(what)
         var m = Match(setup)
         let all = [Bool](repeating: true, count: 6)
         // games to love, then the points of the game in play; in doubles Morag and Priya serve first
@@ -624,7 +624,7 @@ enum Sample {
         func held(_ double: Bool) { hold = Hold(from: Date().addingTimeInterval(-1), until: Date().addingTimeInterval(600), double: double, before: m.score, call: []) }
         func resting(_ left: TimeInterval) { rest = Rest(from: Date().addingTimeInterval(left - 90), until: Date().addingTimeInterval(left), set: false) }
         switch what {
-        case "match", "more", "plain": games(first + "010"); points("001")
+        case "match", "long", "more", "plain": games(first + "010"); points("001")
         case "server", "doubles": games(first + "010"); points("001")
         case "names": games(first + "010"); points("001")
         case "called": games(first + "010"); points("0011"); caption = "Thirty–all"
@@ -640,7 +640,7 @@ enum Sample {
         case "over": games(first + "0101010100")
         default: break
         }
-        let none = ["start", "players", "format", "options", "faults", "toss", "tossed"].contains(what)
+        let none = ["start", "players", "format", "deuce", "options", "faults", "toss", "tossed"].contains(what)
         if what == "over" { m.measured(Measured(kcal: 486, heart: 139, peak: 172, metres: 3420)) }
         umpire.sample(none ? nil : m, setup: setup, toss: nil, people: ["Morag", "Sam", "Ewan", "Priya", "Callum"], caption: caption, lit: lit, faults: what != "plain", hold: hold, rest: rest)
     }

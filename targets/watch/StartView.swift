@@ -52,7 +52,7 @@ struct StartView: View {
                 }
             }
         }
-        .onAppear { if let shown = umpire.shown, ["players", "format", "options", "faults", "toss", "tossed"].contains(shown) { path = [shown == "tossed" ? "toss" : shown == "faults" ? "options" : shown] } }
+        .onAppear { if let shown = umpire.shown, ["players", "format", "options", "faults", "deuce", "toss", "tossed"].contains(shown) { path = [["tossed": "toss", "faults": "options", "deuce": "format"][shown] ?? shown] } }
     }
 
     private func row(_ title: String, _ symbol: String, _ page: String) -> some View {
@@ -121,6 +121,13 @@ struct FormatView: View {
     @EnvironmentObject private var umpire: Umpire
 
     var body: some View {
+        ScrollViewReader { page in
+            list.onAppear { if umpire.shown == "deuce" { page.scrollTo("deuce", anchor: .top) } }
+        }
+        .navigationTitle("Format")
+    }
+
+    private var list: some View {
         List {
             Picker("Sets", selection: $umpire.setup.format.sets) {
                 Text("Best of Three").tag(3)
@@ -129,12 +136,12 @@ struct FormatView: View {
             if umpire.setup.format.sets == 3 {
                 Toggle(isOn: $umpire.setup.format.finalTiebreak) { words("Match Tie-Break", "First to ten, in place of a final set.") }
             }
-            Toggle(isOn: $umpire.setup.format.deciding) { words("Sudden-Death Deuce", "At deuce, the next point wins the game.") }
+            Toggle(isOn: $umpire.setup.format.deciding) { words("Sudden-Death\nDeuce", "At deuce, the next point wins the game.") }
+                .id("deuce")
             Toggle(isOn: $umpire.setup.format.timed) {
                 words("Timed Change of Ends", "90 seconds, two minutes between sets. The umpire says “Time” with 30 seconds to go.")
             }
         }
-        .navigationTitle("Format")
     }
 }
 

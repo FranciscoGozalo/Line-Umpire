@@ -8,11 +8,13 @@
 // name serving is the lime one.
 
 import SwiftUI
+import UIKit
 
 /// Sizes by the Watch's own width: from the smallest there is, 158 points inside its margins, to a 46 mm one.
 private struct Fit {
     let t: CGFloat
-    init(_ width: CGFloat) { t = min(1.1, max(0, (width - 158) / 40)) }
+    let width: CGFloat
+    init(_ width: CGFloat) { self.width = width; t = min(1.1, max(0, (width - 158) / 40)) }
     func callAsFunction(_ small: CGFloat, _ large: CGFloat) -> CGFloat { small + (large - small) * t }
 }
 
@@ -56,10 +58,11 @@ struct CourtView: View {
         let button = fit(28, 34)
         let middle = umpire.settings.faults || umpire.rest != nil
         let tall = max(40, (height - (middle ? button + 2 * apart : apart)) / 2)
+        let long = Row.isLong(match, fit)
         return VStack(spacing: apart) {
-            Row(match: match, side: 1, fit: fit, tall: tall)
+            Row(match: match, side: 1, fit: fit, tall: tall, long: long)
             if middle { Middle(match: match, fit: fit, tall: button, front: front).zIndex(1) }
-            Row(match: match, side: 0, fit: fit, tall: tall)
+            Row(match: match, side: 0, fit: fit, tall: tall, long: long)
         }
         .overlay { if !middle { Caption(tall: fit(28, 32), size: fit(15, 17)).padding(.horizontal, 3) } }
     }
@@ -102,6 +105,8 @@ private struct Row: View {
     let side: Int
     let fit: Fit
     let tall: CGFloat
+    /// A name in the match is too long for its room: the points give it some of theirs, on both sides alike.
+    let long: Bool
 
     private var lit: Bool { umpire.lit == side && !dimmed }
     private var serving: Bool { !match.score.over && match.score.serverNow == side }
@@ -115,15 +120,15 @@ private struct Row: View {
                     .font(.system(size: fit(24, 32), weight: .semibold, design: .rounded))
                     .foregroundStyle(lit ? Color.limeInk : Color.white)
                     .frame(minWidth: fit(15, 20))
-                    .padding(.horizontal, fit(3, 5))
+                    .padding(.horizontal, long ? fit(2, 3) : fit(3, 5))
                 // with an advantage the other side shows nothing, in the same room, so its games stay where they were
                 Text(points.isEmpty ? " " : points)
-                    .font(.system(size: points == "Ad" ? fit(43, 58) : fit(49, 65), weight: .bold, design: .rounded))
+                    .font(.system(size: (points == "Ad" ? fit(43, 58) : fit(49, 65)) * (long ? Row.less : 1), weight: .bold, design: .rounded))
                     .foregroundStyle(lit ? Color.limeInk : Color.lime)
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
                     .contentTransition(still ? .identity : .numericText())
-                    .frame(width: fit(64, 80), alignment: .trailing)
+                    .frame(width: Row.forPoints(fit) * (long ? Row.less : 1), alignment: .trailing)
             }
             .monospacedDigit()
             .padding(.leading, side == 0 ? fit(11, 15) : fit(9, 12))
@@ -147,7 +152,7 @@ private struct Row: View {
             ForEach(Array(names.enumerated()), id: \.offset) { i, name in
                 let now = serving && (names.count == 1 || match.server == i)
                 Text(name)
-                    .font(.system(size: names.count == 1 ? fit(16.5, 20.5) : fit(14.5, 18.5), weight: now ? .bold : .semibold))
+                    .font(.system(size: Row.nameSize(names.count, fit), weight: now ? .bold : .semibold))
                     .foregroundStyle(lit ? Color.limeInk : now ? Color.lime : Color.white.opacity(serving ? 0.75 : 1))
                     .lineLimit(1)
                     .minimumScaleFactor(0.55)
@@ -155,9 +160,26 @@ private struct Row: View {
         }
     }
 
-    private var names: [String] {
+    private var names: [String] { Row.names(match, side) }
+
+    private static func names(_ match: Match, _ side: Int) -> [String] {
         let two = match.setup.doubles ? match.setup.players[side].filter { !$0.isEmpty } : []
         return two.count == 2 ? two : [match.setup.labels[side]]
+    }
+
+    private static let less: CGFloat = 0.85
+    private static func forPoints(_ fit: Fit) -> CGFloat { fit(64, 80) }
+    private static func nameSize(_ count: Int, _ fit: Fit) -> CGFloat { count == 1 ? fit(16.5, 20.5) : fit(14.5, 18.5) }
+
+    /// Whether a name would have to shrink by a fifth or more to fit beside full-sized points. Measured in bold, as the
+    /// server's is, so that nothing changes size as the serve does.
+    static func isLong(_ match: Match, _ fit: Fit) -> Bool {
+        let room = fit.width - fit(21, 28) - fit(21, 30) - forPoints(fit)
+        return [0, 1].contains { side in
+            let all = names(match, side)
+            let font = UIFont.systemFont(ofSize: nameSize(all.count, fit), weight: .bold)
+            return all.contains { ($0 as NSString).size(withAttributes: [.font: font]).width * 0.8 > room }
+        }
     }
 
     /// This set's games; in a match tie-break none, and with the match over the last set's.
