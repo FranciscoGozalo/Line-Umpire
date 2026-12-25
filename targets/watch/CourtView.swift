@@ -15,12 +15,13 @@ struct CourtView: View {
                 let small = room.size.height < 170
                 let tall: CGFloat = small ? 24 : 26, apart: CGFloat = net && small ? 3 : 4
                 let half = (room.size.height - (net ? tall + 2 * apart : apart)) / 2
-                // everything on a side is sized by the room there is, from 76 points down to the smallest Watch's 62
-                let size = net ? min(1, max(0.8, half / 76)) : 1
+                // everything on a side is sized by the room there is, down to the smallest Watch's 62 points beside the net
+                let tight = net || half < 92
+                let size = tight ? min(1, max(0.8, half / 76)) : 1
                 VStack(spacing: apart) {
-                    Half(match: match, side: 1, size: size, net: net)
+                    Half(match: match, side: 1, size: size, net: net, tight: tight)
                     if net { Net(match: match, tall: tall).zIndex(1) }
-                    Half(match: match, side: 0, size: size, net: net)
+                    Half(match: match, side: 0, size: size, net: net, tight: tight)
                 }
                 .overlay { if !net { Caption(tall: 28, round: 14).padding(.horizontal, 3).offset(y: 10) } }
             }
@@ -49,6 +50,7 @@ private struct Half: View {
     let side: Int
     let size: CGFloat
     let net: Bool
+    let tight: Bool
 
     var body: some View {
         let score = match.score
@@ -101,11 +103,11 @@ private struct Half: View {
                         .contentTransition(still ? .identity : .numericText())
                 }
                 .monospacedDigit()
-                // the figures' own line is much taller than they are: beside the net there is no room for that air
+                // the figures' own line is much taller than they are: on a small side there is no room for that air
                 .fixedSize(horizontal: false, vertical: true)
-                .padding(.vertical, net ? -10 * size : 0)
+                .padding(.vertical, tight ? -10 * size : 0)
                 // clear of the screen's own round corners
-                .padding(.horizontal, net && side == 0 ? 5 * size : 0)
+                .padding(.horizontal, side == 0 ? 5 * size : 0)
             }
             .padding(.horizontal, 13 * size)
             .padding(.vertical, 6 * size)

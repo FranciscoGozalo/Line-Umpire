@@ -13,6 +13,10 @@ on:
         description: "Which of GitHub's Macs: macos-latest, or macos-26-intel when none of those is free (it builds the apps, but takes over two hours to photograph them; macos-15's Xcode is too old for the iPhone app)"
         required: false
         default: macos-latest
+      only:
+        description: "watch: the Watch app alone, built and photographed at its largest and smallest (about ten minutes, for a change to its pages); anything else: everything"
+        required: false
+        default: everything
 
 jobs:
   simulator:
@@ -65,8 +69,31 @@ jobs:
             build | (xcbeautify --quiet 2>/dev/null || tail -n 300)
           ls -R build-watch/Release-watchsimulator/UmpireWatch.app | sed -n 1,60p
 
+      - name: Photograph the Watch app alone
+        if: inputs.only == 'watch'
+        run: |
+          W=com.franciscogozalo.lineumpire.watchkitapp
+          mkdir -p sim-shots
+          shoot() {
+            read RUNTIME KIND < <(node tools/simulator.cjs watchOS "$2")
+            SIM=$(xcrun simctl create "Umpire $1" "$KIND" "$RUNTIME")
+            xcrun simctl boot "$SIM" || true
+            xcrun simctl bootstatus "$SIM" -b
+            xcrun simctl install "$SIM" build-watch/Release-watchsimulator/UmpireWatch.app
+            for PAGE in match fault second called advantage doubles tiebreak plain; do
+              xcrun simctl terminate "$SIM" "$W" 2>/dev/null || true
+              xcrun simctl launch "$SIM" "$W" -umpireShow "$PAGE"
+              sleep 4
+              xcrun simctl io "$SIM" screenshot "sim-shots/watch-$1-$PAGE.png"
+            done
+          }
+          shoot large 'Series.*4[56]mm'
+          shoot small '4[012]mm'
+          echo "the Watch app alone" > sim-shots/log.txt
+
       # The iPhone app, with the Watch app inside it as it ships (each target for its own simulator: so no -sdk here).
       - name: Build for the simulator
+        if: inputs.only != 'watch'
         run: |
           WORKSPACE=$(ls -d ios/*.xcworkspace | head -1)
           SCHEME=$(basename "$WORKSPACE" .xcworkspace)
@@ -90,22 +117,13 @@ jobs:
           done
 
       - name: Photograph the iPhone app
+        if: inputs.only != 'watch'
         run: |
           APP=$(ls -d build/Build/Products/Release-iphonesimulator/*.app | head -1)
           # The iPhone and the Watch are made and paired before either starts: paired later, neither sees the other's app.
-          xcrun simctl list -j runtimes > runtimes.json
-          xcrun simctl list -j devicetypes > devicetypes.json
-          cat > pick.js <<'PICK'
-          const fs = require('fs');
-          const [os, re] = process.argv.slice(2);
-          const newest = JSON.parse(fs.readFileSync('runtimes.json')).runtimes.filter((x) => x.name.startsWith(os + ' ') && x.isAvailable !== false)
-            .sort((a, b) => String(a.version).localeCompare(String(b.version), undefined, { numeric: true })).pop();
-          const can = newest.supportedDeviceTypes && newest.supportedDeviceTypes.length ? newest.supportedDeviceTypes : JSON.parse(fs.readFileSync('devicetypes.json')).devicetypes;
-          console.log(newest.identifier, can.filter((x) => new RegExp(re).test(x.name)).pop().identifier);
-          PICK
-          read RUNTIME KIND < <(node pick.js iOS '^iPhone.*Pro$')
+          read RUNTIME KIND < <(node tools/simulator.cjs iOS '^iPhone.*Pro$')
           DEVICE=$(xcrun simctl create "Umpire iPhone" "$KIND" "$RUNTIME")
-          read RUNTIME KIND < <(node pick.js watchOS 'Series.*4[56]mm')
+          read RUNTIME KIND < <(node tools/simulator.cjs watchOS 'Series.*4[56]mm')
           WATCH=$(xcrun simctl create "Umpire Watch" "$KIND" "$RUNTIME")
           xcrun simctl pair "$WATCH" "$DEVICE"
           xcrun simctl boot "$WATCH" || true
@@ -163,6 +181,7 @@ jobs:
       # A simulator that can't be made or paired doesn't fail the run (the builds above are what must pass); what
       # happened is in sim-shots/log.txt.
       - name: Photograph the Watch app, and play a match on it
+        if: inputs.only != 'watch'
         continue-on-error: true
         run: |
           set -x
@@ -197,7 +216,7 @@ jobs:
             echo "--- iPhone"; xcrun simctl spawn "$IPHONE_SIM" log show --last 6m --style compact --predicate 'process == "Umpire" AND eventMessage CONTAINS "[Umpire]"'; } > sim-shots/log.txt 2>&1 || true
           cat sim-shots/log.txt
           xcrun simctl shutdown "$WATCH" || true
-          read RUNTIME KIND < <(node pick.js watchOS '4[012]mm')
+          read RUNTIME KIND < <(node tools/simulator.cjs watchOS '4[012]mm')
           SMALL=$(xcrun simctl create "Umpire Small" "$KIND" "$RUNTIME")
           xcrun simctl boot "$SMALL" || true
           xcrun simctl bootstatus "$SMALL" -b
@@ -207,6 +226,7 @@ jobs:
       # Signed for this Mac alone, so that it has its Health entitlement: a match as a workout, as far as Health's question,
       # which only a person can answer. The run doesn't depend on it.
       - name: Ask Health on the Watch
+        if: inputs.only != 'watch'
         continue-on-error: true
         run: |
           set -x
