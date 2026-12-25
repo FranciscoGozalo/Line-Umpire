@@ -3,7 +3,7 @@
    where there is a key to record with, then films it on this iPhone in the time it takes to play, and hands it to iOS's share
    sheet. The film itself is sent nowhere until then. */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Share, StyleSheet, View } from 'react-native';
+import { Linking, Share, StyleSheet, View } from 'react-native';
 import { bytes, have } from '../../modules/umpire';
 import { sayable, takes } from '../core/calls';
 import { spokenNames } from '../core/match';
@@ -25,6 +25,7 @@ import { Page, useShape } from '../ui/layout';
 import { themed, useColours, useType } from '../ui/theme';
 import { dayOf, stampOf } from '../when';
 
+const KEYS = 'https://platform.claude.com/settings/keys'; // where a Claude key is made
 const there = (id) => have([id]).size === 1;
 const WRONG = {
   away: 'Umpire has to stay in front while the reel is made. Try again.',
@@ -45,7 +46,9 @@ const UNSAID = {
 const UNWRITTEN = {
   bad: 'What was copied isn’t a Claude key. Copy the key itself, then try again.',
   refused: 'Claude didn’t accept the key. Remove it, then paste it again.',
-  busy: 'Claude is busy, or the account has no credit left. Try again later.',
+  spent: 'Your Claude account has no credit. Add some on Claude’s website, then tap Write Another.',
+  busy: 'Claude is busy. Try again in a moment.',
+  failed: 'Something went wrong at Claude. Try again later.',
   offline: 'Claude couldn’t be reached. Try again in a moment.',
   unusable: 'Nothing Claude wrote was right for this match. Try again.',
 };
@@ -200,12 +203,13 @@ function Build({ go, back, match, plot }) {
                 {voiced ? <SwitchRow title="Narrator" value={narrator} onChange={set('narrator', setNarrator)} /> : <Row title="Narrator" value="Add Your Key" onPress={() => go('names')} label="Narrator, add your ElevenLabs key" />}
               </Rows>
             </Group>
-            <Group title="Words" footer={words.key ? 'Written by Claude for this match. It is sent the score, never a name.' : 'These are Umpire’s own. With a Claude key they are written for each match, from its score and never a name.'}>
+            <Group title="Words" footer={words.key ? 'Written by Claude for this match. It is sent the score, never a name.' : 'These are Umpire’s own. To have Claude write them for each match, make a key on its website, copy it, then paste it here. Claude is sent the score, never a name.'}>
               <Rows>
                 <Row title={words.writing ? 'Writing…' : 'Write Another'} tint disabled={words.writing} onPress={words.another} />
+                {words.key ? null : <Row title="Get a Claude Key" tint onPress={() => Linking.openURL(KEYS).catch(() => {})} label="Get a Claude key, on Claude’s website" />}
                 {words.key
                   ? <Row title="Claude Key" value={words.key} onPress={() => ask({ title: 'Remove Your Claude Key?', message: 'Reels go back to Umpire’s own words. Those already written are kept.', confirm: 'Remove Key', onConfirm: words.forgetKey })} />
-                  : <Row title="Claude Key" value="Paste Key" onPress={async () => words.setKey(await pasted())} label="Paste a Claude key" />}
+                  : <Row title="Paste Your Key" tint onPress={async () => words.setKey(await pasted())} label="Paste your Claude key" />}
               </Rows>
             </Group>
             {words.state && UNWRITTEN[words.state] ? <Tx style={[T.sub, s.under]} accessibilityLiveRegion="polite">{UNWRITTEN[words.state]}</Tx> : null}

@@ -205,7 +205,12 @@ test('Claude is asked, checked, asked again with what was wrong, and otherwise l
   assert.equal((await run(answer(good(), 'schema_enforcement_failed'), answer(good()))).state, 'ready');
   assert.equal((await run({ ok: false, status: 401 })).state, 'refused');
   assert.equal((await run({ ok: false, status: 429 })).state, 'busy');
-  assert.equal((await run({ ok: false, status: 529 })).state, 'offline');
+  assert.equal((await run({ ok: false, status: 529 })).state, 'busy');
+  // an account with no credit is told so, whichever way Claude says it
+  assert.equal((await run({ ok: false, status: 402 })).state, 'spent');
+  assert.equal((await run({ ok: false, status: 400, text: async () => '{"type":"error","error":{"type":"invalid_request_error","message":"Your credit balance is too low to access the Anthropic API."}}' })).state, 'spent');
+  assert.equal((await run({ ok: false, status: 400, text: async () => '{}' })).state, 'failed');
+  assert.equal((await run({ ok: false, status: 500 })).state, 'failed');
   assert.equal((await run(new Error('no network'))).state, 'offline');
 });
 

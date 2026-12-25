@@ -80,13 +80,14 @@ highlights", not a report). One reel, in place of the plain one and the trailer 
   isn't made without it: the page says why, and Narrator can be turned off. With no key its words are only on the screen, and
   no other voice ever reads them.
 - **Its words** are written for the match. `src/core/story.js` `plotOf` finds the story in the points (The Escape, The Comeback,
-  Fine Margins, The Wall and six more) and the facts that bear it out; with a Claude key of one's own (kept in the Keychain,
-  pasted on the reel's page) `src/core/brief.js` asks Claude for a line for every page the match could have, once, as the page
+  Fine Margins, The Wall and six more) and the facts that bear it out; with a Claude key of one's own (Get a Claude Key
+  opens the page it is made on; pasted on the reel's page, kept in the Keychain, never in the app or this repository) `src/core/brief.js` asks Claude for a line for every page the match could have, once, as the page
   opens, so ticking another later asks nothing more. It is sent the score's facts with {A} and {B} for the players: no name and
   nothing the Watch measured. Each match, and each Write Another, starts from somewhere else, and is shown what was said before.
   `checked` reads what comes back: every number one of the facts it rests on, nothing a score can't know, nothing unkind, the
   ending kept for the umpire's last call. What fails goes back with what is wrong, twice at most. With no key or no connection
-  the lines are the app's own (`src/core/lines.js`), under the same check. A request Claude declines is answered by another of
+  the lines are the app's own (`src/core/lines.js`), under the same check, and the page
+  says why (an account with no credit among them: `troubleOf`). A request Claude declines is answered by another of
   its models (`fallbacks`).
 
 Before the App Store, both keys have to become a service of ours, with its line in the Privacy Policy. `npm run studio` after a

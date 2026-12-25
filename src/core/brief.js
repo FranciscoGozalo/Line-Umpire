@@ -137,15 +137,21 @@ export async function linesBy(ask, plot, slots, telling = {}) {
   return { state: 'unusable', problems };
 }
 
-/* The same from Claude itself, with the person's own key. No answer is 'refused' (the key), 'busy' (too many asked for, or
-   the account has run out) or 'offline'. fetch: the app's own, with its time limit. */
+/* What an answer that isn't one means: 'refused' (the key), 'spent' (the account has no credit: a 402, or a 400 that says
+   so), 'busy' (too many asked for) or 'failed' (anything else). */
+export const troubleOf = (status, text = '') => {
+  if (status === 402 || (status === 400 && /credit balance/i.test(text))) return 'spent';
+  if (status === 401 || status === 403) return 'refused';
+  return status === 429 || status === 529 ? 'busy' : 'failed';
+};
+
+/* The same from Claude itself, with the person's own key: troubleOf's when it can't answer, 'offline' when it couldn't be
+   reached. fetch: the app's own, with its time limit. */
 export const writeLines = (plot, slots, { key, fetch, ...telling }) => linesBy(async (messages) => {
   try {
     const { url, headers, body } = requestFor(messages, slots, key);
     const res = await fetch(url, { method: 'POST', headers, body: JSON.stringify(body) });
-    if (res.status === 401 || res.status === 403) return { state: 'refused' };
-    if (res.status === 402 || res.status === 429) return { state: 'busy' };
-    if (!res.ok) return { state: 'offline' };
+    if (!res.ok) return { state: troubleOf(res.status, res.text ? await res.text() : '') };
     const answer = await res.json();
     return { script: scriptIn(answer), said: answer.content };
   } catch (e) {
