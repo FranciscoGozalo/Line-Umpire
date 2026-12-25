@@ -93,6 +93,8 @@ real umpire would"), as real umpires do it: the score itself is only ever worded
   with no build queued, by `EXPO_NO_CAPABILITY_SYNC=1 npx eas-cli credentials:configure-build -p ios -e production` in a
   terminal that can answer (yes to each question). A build is then
   `EXPO_NO_CAPABILITY_SYNC=1 npx eas-cli build --platform ios --profile production --non-interactive --auto-submit`.
+- **1.0.0 (4)**, the first build of Umpire, was made from 6674555 and sent to TestFlight on 25 December 2026 (Francisco:
+  "Yes. Do it all including changes to capture activity"). The App Store's record is still called Line Umpire.
 - It is version 1.0.0, so no update reaches the 0.x builds on TestFlight, and none of theirs reaches it.
 - What only a real iPhone and Apple Watch can show: that the score on the Watch appears on the scoreboard, and a finished
   match among iPhone's; how loud the Watch is on a court; that it speaks with the wrist down; how soon after the tap a
