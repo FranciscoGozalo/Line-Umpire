@@ -60,8 +60,8 @@ is the same app (`com.franciscogozalo.lineumpire`).
 - **A match as a workout** (`targets/watch/Workout.swift`): a tennis workout in Fitness, with the heart rate, calories
   and distance kept with the match. It pauses after 15 minutes without a tap and ends after an hour, so a match nobody
   ended isn't hours of tennis; it is taken up again by the next tap, or after the app has stopped. There is only ever
-  one workout on a Watch, so it gives way to another app's. It is also what lets the umpire speak with the wrist down,
-  which needs `audio` in `UIBackgroundModes` beside `workout-processing` in `WKBackgroundModes`.
+  one workout on a Watch, so it gives way to another app's. It is also what keeps the match going with the wrist down,
+  with `workout-processing` in `WKBackgroundModes`.
 - **The rules are written twice**, in Swift (`targets/watch/Score.swift`, `Calls.swift`, `Match.swift`) and in JavaScript
   (`src/core/score.js`, `calls.js`, `match.js`), and held together by `test/golden.json`: 24 whole matches with every
   scoreboard, sentence and recording. Change one and the other fails (`npm run golden` writes it again).
