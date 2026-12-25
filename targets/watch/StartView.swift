@@ -187,9 +187,19 @@ struct OptionsView: View {
     }
 }
 
+/// A title that says where it breaks has each of its lines shrink to fit, rather than break again on a small Watch.
 private func words(_ title: String, _ detail: String) -> some View {
-    VStack(alignment: .leading, spacing: 1) {
-        Text(title)
+    let lines = title.components(separatedBy: "\n")
+    return VStack(alignment: .leading, spacing: 1) {
+        if lines.count == 1 {
+            Text(title)
+        } else {
+            VStack(alignment: .leading, spacing: 0) {
+                ForEach(lines, id: \.self) { Text($0).lineLimit(1).minimumScaleFactor(0.7) }
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(lines.joined(separator: " "))
+        }
         Text(detail).font(.system(size: 12)).foregroundStyle(Color.soft)
     }
 }
