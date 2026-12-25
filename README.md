@@ -79,6 +79,17 @@ numbers. Matches and Players are behind one small button, Settings behind the ot
   score, its line so far and its numbers under it; the one that is over; a player. Recent matches are on the first page, each with
   its line drawn small, and Matches opens on how many were played and won. Every small word on the card is held to 4.5:1 with its
   lights at their strongest (`test/look.test.mjs`). The scoreboard stays bare: two scores, as large as they go.
+- **Your groups in The Tennis Broker** (the same day: "Can it connect to tennis broker groups to access players list, etc?", and
+  of the two ways offered, "Go for option 2"): signed in, in Settings or from Who's Playing? itself, with the passkey of the
+  account made there (`modules/umpire/ios/Passkey.swift`), Umpire is sent the names of the players in the groups it runs or
+  plays in (`src/broker.js`), and Who's Playing? chooses whose list it shows. They are kept on this iPhone, so they are there
+  with no signal. Whoever is picked is kept as any player is, by first name, with an initial only where two would be the same
+  (`src/core/groups.js`), and recorded the way The Tennis Broker says to say them. Nothing is sent back: no match, no score,
+  nothing Apple Watch measured. The site says that Umpire may use its passkeys, so a build of Umpire works only with it live.
+- **What Apple Watch measured** (the same day: "I don't see any of the health data capture by the watch?", as it was at the foot of
+  Every Number alone): calories, heart rate and distance are on the match's own page (`src/ui/effort.js`), on the Watch under
+  the court during a match and on its result; where nothing was measured, what to turn on. Theirs alone: never on the
+  scoreboard, never sent anywhere, in a reel only if chosen there.
 - **Settings** (the same day: "ElevenLabs Key and Claude should sit behind a settings button"; `src/screens/Settings.js`): what is
   called besides the score, the players' names (`Names.js`), and the two keys, each checked as it is pasted, at no cost, and saying
   whether it works. The reel's page only says where they are.
@@ -206,7 +217,11 @@ real umpire would"), as real umpires do it: the score itself is only ever worded
   Playing? with its list of players. There is no 6: its number was taken by a start that stopped before a build was made,
   as the App Store Connect key in the environment (`EXPO_ASC_KEY_P8`) has no BEGIN and END lines, which the file
   `EXPO_ASC_API_KEY_PATH` names has to have. Updates for it are made from here on, while the native side stays the same.
-- What only a real iPhone and Apple Watch can show: that the score on the Watch appears on the scoreboard, and a finished
+- **1.2.0** needs a build of its own: a passkey sheet, an associated domain (`webcredentials:the-tennis-broker.netlify.app`, which
+  the App ID already allows) and changes on the Watch. Until it is made, updates for 1.1.0 (7) are made from dba45ec, not from
+  the head of the branch.
+- What only a real iPhone and Apple Watch can show: that the passkey sheet offers The Tennis Broker's, and signs in; the heart
+  rate and calories under the court while a match is played, and on its result; that the score on the Watch appears on the scoreboard, and a finished
   match among iPhone's; that Start on iPhone opens Umpire on the Watch and begins the match there, with the Watch asleep, open,
   and out of reach; that a player added on either is on both; that Health's question is asked once, on iPhone, for both; that
   the score goes on with the wrist down; how soon after the tap a
