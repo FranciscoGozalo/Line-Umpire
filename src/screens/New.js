@@ -70,7 +70,7 @@ export default function New({ go }) {
   const names = (side) => (
     <View style={s.names}>
       {lines(side).map(({ i, name, words }) => {
-        const text = <Tx maxFontSizeMultiplier={1} numberOfLines={1} style={[s.name, { fontSize: size, lineHeight: Math.round(size * 1.22), color: name ? (side ? C.ink : C.you) : C.faint }]}>{words}</Tx>;
+        const text = <Tx maxFontSizeMultiplier={1} numberOfLines={1} style={[s.name, { fontSize: size, lineHeight: Math.round(size * 1.22), color: name || live ? (side ? C.ink : C.you) : C.faint }]}>{words}</Tx>; // grey: somebody to choose
         return live ? <View key={i}>{text}</View>
           : <Pressable key={i} accessibilityRole="button" accessibilityLabel={name ? `${name}, ${side ? 'the other side' : 'your side'}` : words} accessibilityHint="Chooses who is playing." onPress={() => choose(`${side}${i}`)} style={({ pressed }) => ({ opacity: pressed ? 0.5 : 1 })}>{text}</Pressable>;
       })}
@@ -108,7 +108,7 @@ export default function New({ go }) {
         <View style={[s.at, { left: pad.l, top: pad.t }]}>{title}</View>
         <View style={[s.at, s.middle, { left: pad.l, width: room, top: 0, bottom: 30 }]}>{names(1)}</View>
         <View style={[s.at, s.middle, { left: mid + 36, width: room, top: 0, bottom: 30 }]}>{names(0)}</View>
-        <View style={[s.at, { left: pad.l, width: mid - pad.l - 34, bottom: pad.b + 3 }]}>{chooses(false)}</View>
+        <View style={[s.at, { left: pad.l, width: mid - pad.l - 34, bottom: pad.b, height: 56, justifyContent: 'center' }]}>{chooses(false)}</View>
         <View style={[s.at, { left: mid + 36, right: pad.r, bottom: pad.b }]}>{button}</View>
       </>
     );

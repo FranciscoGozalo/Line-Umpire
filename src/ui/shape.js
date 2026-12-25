@@ -14,6 +14,13 @@
    points the size of the points on the scoreboard, as large as their room lets two figures be */
 const WIDE = 60; // a side safe area as deep as the Duo's column
 
+/* Where iOS draws in a Duo's column, or in its band along the top: the island, the time, then the battery's ring with Wi-Fi
+   and signal in it. Measured on Francisco's screenshots of 25 December 2026, with an activity in the island, which moves the
+   rest along; iOS tells no app of it, so the room is always kept. mid: from the screen's edge to the middle of all three;
+   end: how far along they reach, the blur under the ring included. On a closed Duo on its side iOS shows no status there. */
+export const STATUS = { closed: { mid: 48, end: 242 }, open: { mid: 48, end: 205 } };
+const CLEAR = 16; // between the status and the page's own buttons
+
 export function shapeFor(w, h, inset) {
   const i = { top: 0, right: 0, bottom: 0, left: 0, ...inset };
   const sideways = w > h;
@@ -23,7 +30,7 @@ export function shapeFor(w, h, inset) {
   const at = i.right >= i.left ? 'right' : 'left';
   // an iPhone on its side has the same room kept at both ends; a Duo has its column at one
   const column = most >= WIDE && Math.abs(i.left - i.right) > 30 && kind !== 'tall'
-    ? { side: at, in: kind === 'open' ? 38 : 48, top: kind === 'closed' ? 238 : kind === 'open' ? 182 : 190 } : null;
+    ? { side: at, in: STATUS.closed.mid, top: STATUS[kind] ? STATUS[kind].end + CLEAR : 190 } : null;
   const margin = kind === 'open' ? 40 : kind === 'tall' ? 44 : w - i.left - i.right < 380 ? 20 : 24;
   const foot = i.bottom > 0 ? i.bottom : 16;
   const pad = {

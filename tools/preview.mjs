@@ -28,10 +28,18 @@ export const SHAPES = [
   ['duo-closed-upright', 466, 678, [0, 84, 34, 0]], ['duo-closed-sideways', 678, 466, [0, 84, 21, 0]],
   ['duo-open-upright', 669, 951, [84, 0, 34, 0]], ['duo-open-sideways', 951, 669, [0, 84, 21, 0]],
 ];
+// What iOS draws over a Duo's page, where it was measured (src/ui/shape.js STATUS): island, time, ring; each { x, y, w, h }.
+const STATUS_ON = {
+  'duo-closed-upright': [[399.5, 28.5, 37, 115], [398, 170, 40, 13], [395, 192, 46, 50]],
+  'duo-open-sideways': [[884.5, 26.5, 37, 79], [882, 132.5, 41, 13], [880, 155, 46, 50]],
+  'duo-open-upright': [[579, 28.5, 67, 39], [473.5, 42, 42, 13], [523, 26, 46, 46]],
+};
+const drawStatus = (boxes) => { for (const [i, [x, y, w, h]] of boxes.entries()) { const d = document.createElement('div'); d.style.cssText = `position:fixed;z-index:9;pointer-events:none;left:${x}px;top:${y}px;width:${w}px;height:${h}px;border-radius:${i === 1 ? 3 : 23}px;${i === 2 ? 'border:4px solid #888;box-sizing:border-box' : `background:${i ? '#888' : '#000'}`}`; document.body.append(d); } };
+
 export const STATES = [
   ['new', 'screen=new'], ['new-singles', 'screen=new&kind=singles'], ['new-unnamed', 'screen=new&names=0&past=0'], ['new-long', 'screen=new&names=long'],
   ['new-serve', 'screen=new&menu=serve'], ['new-format', 'screen=new&menu=format'], ['who', 'screen=who&about=10'], ['who-first', 'screen=who&names=0&past=0'], ['who-singles', 'screen=who&kind=singles'], ['who-long', 'screen=who&names=long'], ['players', 'screen=matches&menu=players'], ['players-none', 'screen=matches&menu=players&past=0'], ['new-in-play', 'screen=new&match=play'], ['new-coin', 'screen=new&menu=coin'],
-  ['board', 'screen=board&match=play'], ['board-called', 'screen=board&match=called'], ['board-advantage', 'screen=board&match=deuce'],
+  ['playing', 'screen=new&match=play'], ['playing-unnamed', 'screen=new&match=unnamed'], ['board', 'screen=board&match=play'], ['board-called', 'screen=board&match=called'], ['board-advantage', 'screen=board&match=deuce'],
   ['board-doubles', 'screen=board&match=doubles'], ['board-long', 'screen=board&match=long'], ['board-tiebreak', 'screen=board&match=tiebreak'], ['board-third', 'screen=board&match=third'],
   ['board-rest', 'screen=board&match=rest'], ['board-sudden', 'screen=board&match=sudden'], ['board-waiting', 'screen=board&start=1'], ['board-away', 'screen=board&start=away'],
   ['board-unnamed', 'screen=board&match=unnamed'], ['board-over', 'screen=board&match=over'],
@@ -83,6 +91,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
         return found;
       });
       for (const c of cut) wrong.push(`${name}: ${c}`);
+      if (STATUS_ON[shape]) await page.evaluate(drawStatus, STATUS_ON[shape]);
       await page.screenshot({ path: join(out, `${name}.png`) });
       cards.push(`<figure><img src="${name}.png" width="${Math.round(width / 2)}"><figcaption>${name}</figcaption></figure>`);
       await page.close();

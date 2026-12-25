@@ -10,7 +10,7 @@ import { pastMatches, sampleFor } from '../src/core/sample.js';
 import { formatItems, formatPicked, emptySeat, lengthWords, named, nextSetup, nobody, seat, seatOf, seatsOf, serveIn, serveItems, servePicked, serveWords } from '../src/core/setup.js';
 import { readStart, startOf } from '../src/core/state.js';
 import { statsOf } from '../src/core/stats.js';
-import { CAP, FIGURES, LINE, shapeFor, sizeFor } from '../src/ui/shape.js';
+import { CAP, FIGURES, LINE, shapeFor, sizeFor, STATUS } from '../src/ui/shape.js';
 import { SHAPES } from '../tools/preview.mjs';
 
 const inset = ([top, right, bottom, left]) => ({ top, right, bottom, left });
@@ -176,4 +176,16 @@ test('no words are set in a line shorter than the font’s own', () => {
     for (const [, by] of code.matchAll(/lineHeight: Math\.round\(\w+(?: \* ([\w.]+))?\)/g)) { seen++; assert.ok(by === 'LINE' || Number(by) >= LINE, `${f}: ${by}`); }
   }
   assert.ok(seen > 20, String(seen));
+});
+
+// Francisco's Duo, 25 December 2026: the page's round buttons ran into the battery's ring, closed and open on its side.
+test('the page’s buttons in a Duo’s column stand on the status’s line, clear of it', () => {
+  for (const [name, s] of all) {
+    if (!s.column) continue;
+    assert.equal(s.column.in, 48, name);
+    const status = STATUS[s.kind];
+    if (status) assert.ok(s.column.top >= status.end + 10, `${name}: ${s.column.top}`);
+    assert.ok(s.column.top + 2 * 54 < s.h - s.inset.bottom, `${name}: room for two`);
+  }
+  assert.equal(all.filter(([, s]) => s.column).length, 3);
 });
