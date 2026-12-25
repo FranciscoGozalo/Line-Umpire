@@ -2,10 +2,12 @@
    only, as it is handed to the page that draws. */
 import { announce, whoFor } from './calls.js';
 import { boardOf, isOver, sideLabels, sideNames, stateOf, wayOf } from './match.js';
-import { long, momentsOf, rowsOf, statsOf, storyOf } from './stats.js';
+import { long, momentsOf, rowsOf, serveRows, statsOf, storyOf } from './stats.js';
 
 // The music there is, in seconds: a reel is exactly one of these long, so that it ends on the music's last chord.
-export const MUSIC = [25, 30];
+export const MUSIC = [25, 30, 40];
+const END = 3600; // what the last page needs
+const GIVE = 900; // what its scenes can do without between them
 
 // The figures the Watch measured, for whoever wore it; [] when there are none.
 export function bodyRows(body) {
@@ -33,13 +35,17 @@ export function reelOf(match, { day = '', effort = false } = {}) {
   const lo = Math.min(0, ...line);
   const moments = momentsOf(match, stats);
   const body = effort ? bodyRows(stats.body) : [];
-  const total = MUSIC[body.length ? 1 : 0] * 1000;
+  const ordered = (rows) => rows.map((r) => ({ title: r.title, values: order(r.values), share: order(r.share) }));
+  const serve = ordered(serveRows(stats));
   const scenes = [{ id: 'result', ms: 4600 }, { id: 'flow', ms: 6000 }, { id: 'numbers', ms: 5400 }];
+  if (serve.length) scenes.push({ id: 'serve', ms: 5600 });
   if (moments.length) scenes.push({ id: 'moments', ms: moments.length > 1 ? 5400 : 4200 });
   if (body.length) scenes.push({ id: 'body', ms: 4800 });
-  // the last page has what is left, and no less than it needs: whatever is short is shared out between the rest
-  const spare = total - scenes.reduce((n, s) => n + s.ms, 0) - 3600;
-  scenes.forEach((s) => { s.ms += Math.round(spare / scenes.length); });
+  // the shortest music that leaves each scene time to be read; what is over, or short, is shared out between them
+  const needs = scenes.reduce((n, s) => n + s.ms, END);
+  const total = (MUSIC.find((n) => n * 1000 >= needs - GIVE) || MUSIC[MUSIC.length - 1]) * 1000;
+  const spare = total - needs;
+  scenes.forEach((s) => { s.ms += Math.floor(spare / scenes.length); });
   scenes.push({ id: 'end', ms: total - scenes.reduce((n, s) => n + s.ms, 0) });
   return {
     names: order(labels), won, sets, day,
@@ -47,8 +53,8 @@ export function reelOf(match, { day = '', effort = false } = {}) {
     foot: `${long(stats.minutes)} · ${stats.played} points`,
     story: storyOf(match, stats),
     flow: { line, zero: hi / (hi - lo), step: 1 / (hi - lo), marks: stats.marks.map((m) => ({ at: m.at, words: order(m.games).join('–') })) },
-    rows: rowsOf(stats).map((r) => ({ title: r.title, values: order(r.values), share: order(r.share) })),
-    moments, body, scenes,
+    rows: ordered(rowsOf(stats)),
+    serve, moments, body, scenes,
   };
 }
 

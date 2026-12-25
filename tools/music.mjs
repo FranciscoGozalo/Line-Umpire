@@ -7,7 +7,9 @@ import { join } from 'node:path';
 import { MUSIC } from '../src/core/reel.js';
 
 const dir = join(new URL('..', import.meta.url).pathname, 'modules/umpire/ios/music');
-const from = (seconds) => `https://the-tennis-broker.netlify.app/.netlify/functions/reel-music?seconds=${seconds}&v=v3-${seconds}`;
+// each by the name of the take The Tennis Broker's app has built in: its 40 seconds is an earlier one
+const take = (seconds) => `${seconds === 40 ? 'v2' : 'v3'}-${seconds}`;
+const from = (seconds) => `https://the-tennis-broker.netlify.app/.netlify/functions/reel-music?seconds=${seconds}&v=${take(seconds)}`;
 
 mkdirSync(dir, { recursive: true });
 for (const seconds of MUSIC) {

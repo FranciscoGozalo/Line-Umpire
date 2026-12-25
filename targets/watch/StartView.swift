@@ -52,7 +52,7 @@ struct StartView: View {
                 }
             }
         }
-        .onAppear { if let shown = umpire.shown, ["players", "options", "toss", "tossed"].contains(shown) { path = [shown == "tossed" ? "toss" : shown] } }
+        .onAppear { if let shown = umpire.shown, ["players", "options", "faults", "toss", "tossed"].contains(shown) { path = [shown == "tossed" ? "toss" : shown == "faults" ? "options" : shown] } }
     }
 
     private func row(_ title: String, _ symbol: String, _ page: String) -> some View {
@@ -139,16 +139,33 @@ struct OptionsView: View {
     @EnvironmentObject private var umpire: Umpire
 
     var body: some View {
+        ScrollViewReader { page in
+            list.onAppear { if umpire.shown == "faults" { page.scrollTo("faults", anchor: .top) } }
+        }
+        .navigationTitle("Options")
+    }
+
+    private var list: some View {
         List {
             Toggle(isOn: Binding(get: { umpire.settings.calls }, set: { on in umpire.change { $0.calls = on } })) {
                 words("Call the Score", "From iPhone while its scoreboard is on, otherwise from Apple Watch.")
             }
             Toggle("Call Change of Ends", isOn: Binding(get: { umpire.settings.ends }, set: { on in umpire.change { $0.ends = on } }))
+            Toggle(isOn: Binding(get: { umpire.settings.faults }, set: { on in umpire.change { $0.faults = on } })) {
+                words("Record Faults", "The net becomes a button. Tap it when a serve misses.")
+            }
+            .id("faults")
+            if umpire.settings.faults {
+                Toggle(isOn: Binding(get: { umpire.settings.callFaults }, set: { on in umpire.change { $0.callFaults = on } })) {
+                    words("Call Faults", "Says “Fault” out loud.")
+                }
+            }
             Toggle(isOn: Binding(get: { umpire.settings.workout }, set: { on in umpire.change { $0.workout = on } })) {
-                words("Match as a Workout", "Keeps the score on screen, adds the match to Fitness, and gives its reel your heart rate and calories.")
+                words("Match as a Workout", Workout.shared.refused && umpire.settings.workout
+                    ? "Umpire can’t add workouts. On iPhone, open Settings, Privacy & Security, Health, then Umpire."
+                    : "Keeps the score on screen, lets the umpire speak with your wrist down, and adds the match to Fitness.")
             }
         }
-        .navigationTitle("Options")
     }
 }
 

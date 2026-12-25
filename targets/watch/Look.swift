@@ -7,6 +7,7 @@ extension Color {
     static let limeInk = Color(red: 23 / 255, green: 52 / 255, blue: 4 / 255)
     static let court = Color(red: 29 / 255, green: 72 / 255, blue: 53 / 255)
     static let courtTop = Color(red: 40 / 255, green: 94 / 255, blue: 68 / 255)
+    static let net = Color(red: 16 / 255, green: 22 / 255, blue: 19 / 255)
     static let soft = Color(white: 0.68)
 }
 

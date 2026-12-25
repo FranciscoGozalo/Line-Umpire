@@ -169,7 +169,7 @@ jobs:
           W=com.franciscogozalo.lineumpire.watchkitapp
           WATCHAPP="$IPHONE_APP/Watch/UmpireWatch.app"
           pages() {
-            for PAGE in start toss tossed players options match called advantage doubles tiebreak more over; do
+            for PAGE in start toss tossed players options faults match fault second called advantage doubles tiebreak plain more over; do
               xcrun simctl terminate "$1" "$W" 2>/dev/null || true
               xcrun simctl launch "$1" "$W" -umpireShow "$PAGE"
               sleep 4
@@ -186,7 +186,7 @@ jobs:
           xcrun simctl terminate "$IPHONE_SIM" "$B" || true
           xcrun simctl launch "$IPHONE_SIM" "$B"
           sleep 8
-          xcrun simctl launch "$WATCH" "$W" -umpirePlay 00110100
+          xcrun simctl launch "$WATCH" "$W" -umpirePlay 0f011ff0f1
           sleep 17
           xcrun simctl io "$WATCH" screenshot sim-shots/live-watch.png
           xcrun simctl io "$IPHONE_SIM" screenshot sim-shots/live-iphone.png
@@ -203,6 +203,28 @@ jobs:
           xcrun simctl bootstatus "$SMALL" -b
           xcrun simctl install "$SMALL" "$WATCHAPP"
           pages "$SMALL" small
+
+      # Signed for this Mac alone, so that it has its Health entitlement: a match as a workout, as far as Health's question,
+      # which only a person can answer. The run doesn't depend on it.
+      - name: Ask Health on the Watch
+        continue-on-error: true
+        run: |
+          set -x
+          W=com.franciscogozalo.lineumpire.watchkitapp
+          PROJECT=$(ls -d ios/*.xcodeproj | head -1)
+          xcodebuild -project "$PROJECT" -target UmpireWatch -configuration Release -sdk watchsimulator \
+            SYMROOT="$PWD/build-signed" CODE_SIGN_IDENTITY="-" CODE_SIGNING_REQUIRED=NO AD_HOC_CODE_SIGNING_ALLOWED=YES \
+            ONLY_ACTIVE_ARCH=YES ARCHS="$(uname -m)" COMPILER_INDEX_STORE_ENABLE=NO build | tail -n 15
+          APP=build-signed/Release-watchsimulator/UmpireWatch.app
+          codesign -d --entitlements - "$APP" || true
+          xcrun simctl boot "$WATCH" || true
+          xcrun simctl bootstatus "$WATCH" -b
+          xcrun simctl uninstall "$WATCH" "$W" || true
+          xcrun simctl install "$WATCH" "$APP"
+          xcrun simctl launch "$WATCH" "$W" -umpirePlay 0f01 -umpireWorkout YES
+          sleep 12
+          xcrun simctl io "$WATCH" screenshot sim-shots/watch-health.png
+          xcrun simctl spawn "$WATCH" log show --last 1m --style compact --predicate 'process == "UmpireWatch" AND eventMessage CONTAINS "[Umpire]"' | tee sim-shots/health.txt
 
       - uses: actions/upload-artifact@v4
         if: always()

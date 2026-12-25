@@ -12,6 +12,10 @@
 	<string>Umpire shows your heart rate, calories and distance for the match, on iPhone and in its reel if you choose.</string>
 	<key>NSHealthUpdateUsageDescription</key>
 	<string>Umpire adds your match to Fitness as a tennis workout, which also keeps the score on screen while you play.</string>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>audio</string>
+	</array>
 	<key>WKApplication</key>
 	<true/>
 	<key>WKBackgroundModes</key>

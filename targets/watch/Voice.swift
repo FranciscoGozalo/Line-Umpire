@@ -12,6 +12,10 @@ final class Voice {
     private static let pause = 0.28
     private var players: [AVAudioPlayer] = []
     private var after: DispatchWorkItem? = nil
+    private var until = Date.distantPast
+
+    /// How much of what is being said is still to come, in seconds.
+    var left: TimeInterval { max(0, until.timeIntervalSinceNow) }
 
     static let names: URL = {
         let folder = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("names", isDirectory: true)
@@ -63,6 +67,7 @@ final class Voice {
             try? session.setActive(false, options: .notifyOthersOnDeactivation)
         }
         after = done
+        until = Date().addingTimeInterval(at + 0.3)
         DispatchQueue.main.asyncAfter(deadline: .now() + at + 0.3, execute: done)
         return true
     }
@@ -70,6 +75,7 @@ final class Voice {
     func stop() {
         after?.cancel()
         after = nil
+        until = .distantPast
         for player in players { player.stop() }
         players = []
     }

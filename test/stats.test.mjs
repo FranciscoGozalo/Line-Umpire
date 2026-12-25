@@ -3,10 +3,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { boardOf, endMatch, give, resultOf, startMatch, stateOf } from '../src/core/match.js';
+import { boardOf, endMatch, fault, give, resultOf, startMatch, stateOf } from '../src/core/match.js';
 import { bodyRows, MUSIC, openingCall, reelOf } from '../src/core/reel.js';
 import { playedOut, sampleFor } from '../src/core/sample.js';
-import { momentsOf, rowsOf, statsOf, storyOf } from '../src/core/stats.js';
+import { momentsOf, rowsOf, serveRows, statsOf, storyOf } from '../src/core/stats.js';
 import { words } from '../src/core/calls.js';
 import { page, written } from '../studio/build.mjs';
 import { secondsIn } from '../studio/length.js';
@@ -54,34 +54,62 @@ test('the story is about both who played, and speaks of a side with no name as i
   assert.equal(storyOf(stopped, statsOf(stopped)), 'As it stood.');
 });
 
+// taps as they are made: 0 and 1 a side, f the net
+const tapped = (taps, s = setup) => { let m = startMatch(s, 0); for (const t of taps) m = (t === 'f' ? fault(m, [true, true], {}, m.at + 9000) : give(m, Number(t), [true, true], {}, m.at + 9000)).match; return m; };
+
+test('how each side served, from the net', () => {
+  // Ana: 0, second serve lost, double fault, 0, second serve won, 0 (Ana's game); Ben: 1, double fault, 1, 1, 1
+  const s = statsOf(tapped('0' + 'f1' + 'ff' + '0' + 'f0' + '0' + '1' + 'ff' + '1' + '1' + '1'));
+  assert.deepEqual(s.games, [1, 1]);
+  assert.deepEqual(s.first, { won: [3, 4], of: [3, 4] });
+  assert.deepEqual(s.second, { won: [1, 0], of: [3, 1] });
+  assert.deepEqual(s.doubles, [1, 1]);
+  assert.deepEqual(serveRows(s).map((r) => [r.title, ...r.values]), [
+    ['First Serves In', '50%', '80%'], ['Won on First Serve', '100%', '100%'], ['Won on Second Serve', '33%', '0%'], ['Double Faults', '1', '1'],
+  ]);
+  // nobody tapped the net: nothing is said, rather than every first serve in
+  assert.deepEqual(serveRows(statsOf(play(games('01')))), []);
+  // only Ana's were tapped, so Ben's aren't known
+  const one = serveRows(statsOf(tapped('0f00' + '0' + games('1'))));
+  assert.deepEqual(one.map((r) => r.values[1]), ['–', '–', '–', '–']);
+  assert.deepEqual(one.map((r) => r.values[0]), ['75%', '100%', '100%', '0']);
+  for (const r of one) assert.deepEqual(r.share, [0.5, 0.5]);
+});
+
 test('every reel: whole seconds of music, both sides, and nothing about anyone’s body unless asked', () => {
   let several = 0;
+  const seen = {};
   for (let seed = 1; seed <= 300; seed++) {
     const body = seed % 2 ? { kcal: 400, heart: 130, peak: 161, metres: 2900 } : null;
-    const m = playedOut({ ...two, seed, edge: (seed % 5) / 50, final: seed % 3 ? 'set' : 'tiebreak', body });
+    const faults = seed % 4 !== 3;
+    const m = playedOut({ ...two, seed, edge: (seed % 5) / 50, final: seed % 3 ? 'set' : 'tiebreak', body, faults });
     const stats = statsOf(m);
     const won = boardOf(m).winner;
     for (const effort of [false, true]) {
       const r = reelOf(m, { day: 'Sunday', effort });
       const total = r.scenes.reduce((n, x) => n + x.ms, 0);
       assert.ok(MUSIC.includes(total / 1000), `${seed}: ${total}`);
-      assert.ok(r.scenes.every((x) => x.ms >= 3600), `${seed}: ${JSON.stringify(r.scenes)}`);
+      assert.ok(r.scenes.every((x) => x.ms >= (x.id === 'moments' ? 4000 : 3600)), `${seed}: ${JSON.stringify(r.scenes)}`);
+      seen[total / 1000] = (seen[total / 1000] || 0) + 1;
       assert.equal(r.body.length > 0, effort && !!body);
       assert.equal(JSON.stringify(r).includes('kcal'), effort && !!body);
+      assert.deepEqual([r.serve.length, r.scenes.some((x) => x.id === 'serve')], faults ? [4, true] : [0, false]);
       assert.equal(r.names[0], won ? 'Ben' : 'Ana', 'the winner first');
       const sets = r.sets.filter(([a, b]) => a > b).length;
       assert.ok(sets > r.sets.length - sets);
       assert.ok(r.flow.zero >= 0 && r.flow.zero <= 1);
       for (const v of r.flow.line) assert.ok(r.flow.zero - v * r.flow.step >= -1e-9 && r.flow.zero - v * r.flow.step <= 1 + 1e-9);
-      for (const row of r.rows) assert.ok(Math.abs(row.share[0] + row.share[1] - 1) < 1e-9 && !row.values.some((v) => /NaN|null/.test(v)));
+      for (const row of [...r.rows, ...r.serve]) assert.ok(Math.abs(row.share[0] + row.share[1] - 1) < 1e-9 && !row.values.some((v) => /NaN|null/.test(v)));
       assert.ok(r.moments.length <= 2);
       if (r.moments.length === 2) several++;
     }
     assert.equal(stats.points[0] + stats.points[1], m.won.length);
     assert.equal(stats.serve.of[0] + stats.serve.of[1], m.won.length);
+    if (faults) assert.deepEqual([0, 1].map((x) => stats.first.of[x] + stats.second.of[x]), stats.serve.of);
     assert.match(words(openingCall(m, [true, true])), /^Game, set( and|,) match, (Ana|Ben)\. /);
   }
   assert.ok(several > 50);
+  for (const seconds of MUSIC) assert.ok(seen[seconds] > 20, `reels of each length: ${JSON.stringify(seen)}`);
   assert.equal(reelOf(play('0')), null, 'a match being played has none');
   assert.equal(reelOf(endMatch(play(games('010') + '01')).match).title, 'As it stood');
   assert.deepEqual(bodyRows({ kcal: 0, heart: 0, peak: 0, metres: 40 }), []);

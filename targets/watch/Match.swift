@@ -67,6 +67,13 @@ struct Toss: Equatable {
 struct Measured: Equatable {
     var kcal = 0, heart = 0, peak = 0, metres = 0
     var isEmpty: Bool { kcal == 0 && heart == 0 && metres == 0 }
+
+    /// Two workouts of one match, as it was left and taken up again: the calories say how much of it each was.
+    func and(_ more: Measured) -> Measured {
+        let mine = heart > 0 ? max(kcal, 1) : 0, theirs = more.heart > 0 ? max(more.kcal, 1) : 0
+        let beats = mine + theirs == 0 ? 0 : Int((Double(heart * mine + more.heart * theirs) / Double(mine + theirs)).rounded())
+        return Measured(kcal: kcal + more.kcal, heart: beats, peak: max(peak, more.peak), metres: metres + more.metres)
+    }
 }
 
 struct Match: Equatable {
@@ -77,6 +84,10 @@ struct Match: Equatable {
     private(set) var won: String
     /// When each point was given, in seconds from the start; empty when it isn't known for all of them.
     private(set) var when: [Int]
+    /// How many serves missed before each point, "0102…", a 2 being a double fault; empty when it isn't known for all.
+    private(set) var faults = ""
+    /// The point now being played is on a second serve.
+    private(set) var second = false
     var toss: Toss? = nil
     private(set) var body: Measured? = nil
     var ended: Double? = nil
@@ -120,6 +131,9 @@ struct Match: Equatable {
         self.won = won
         let times = (dict["when"] as? [NSNumber] ?? []).map { max(0, $0.intValue) }
         when = times.count == won.count ? times : []
+        let missed = dict["faults"] as? String ?? ""
+        faults = missed.count == won.count && missed.allSatisfy { "012".contains($0) } ? missed : ""
+        second = (dict["second"] as? NSNumber)?.boolValue ?? false
         if let t = dict["toss"] as? [String: Any], let side = (t["won"] as? NSNumber)?.intValue, side == 0 || side == 1 {
             toss = Toss(won: side, serve: (t["serve"] as? NSNumber)?.boolValue ?? true)
         }
@@ -134,7 +148,7 @@ struct Match: Equatable {
 
     /// For keeping and for sending: plain values, nothing null.
     var plain: [String: Any] {
-        var out: [String: Any] = ["v": 2, "id": id, "rev": rev, "at": at, "setup": setup.plain, "won": won, "when": when]
+        var out: [String: Any] = ["v": 2, "id": id, "rev": rev, "at": at, "setup": setup.plain, "won": won, "when": when, "faults": faults, "second": second]
         if let toss { out["toss"] = ["won": toss.won, "serve": toss.serve] as [String: Any] }
         if let body { out["body"] = ["kcal": body.kcal, "heart": body.heart, "peak": body.peak, "metres": body.metres] }
         if let ended { out["ended"] = ended }
@@ -142,7 +156,7 @@ struct Match: Equatable {
     }
 
     var isOver: Bool { score.over || ended != nil }
-    var canTakeBack: Bool { ended == nil && !won.isEmpty }
+    var canTakeBack: Bool { ended == nil && (second || !won.isEmpty) }
     func who(_ recorded: [Bool]) -> Who { Who(setup.names, recorded: recorded) }
 
     private var begins: Int { Int(Match.fnv(id) % 2) }
@@ -159,11 +173,13 @@ struct Match: Equatable {
         return max(0, Int(((time - began.timeIntervalSince1970 * 1000) / 1000).rounded()))
     }
 
-    /// What was measured, kept with the match once its workout has ended.
+    /// What was measured, kept with the match once its workout has ended, and added to what an earlier one measured.
     mutating func measured(_ body: Measured, at time: Double = Match.now()) {
         guard !body.isEmpty else { return }
-        self.body = body
-        changed(time)
+        self.body = self.body?.and(body) ?? body
+        rev += 1
+        // a match over is as long as it was played, however long its workout took to be saved
+        if !isOver { at = time }
     }
 
     private mutating func changed(_ time: Double) {
@@ -172,19 +188,40 @@ struct Match: Equatable {
     }
 
     /// Each of these answers with what the umpire says of it ([] for nothing).
-    mutating func give(_ side: Int, _ recorded: [Bool], ends: Bool = true, at time: Double = Match.now()) -> [Line] {
+    /// The point goes to a side, on whichever serve the net says it is; missed is 2 for a double fault. faults: whether
+    /// the umpire says "Fault."
+    mutating func give(_ side: Int, _ recorded: [Bool], ends: Bool = true, faults say: Bool = false, missed: Int? = nil, at time: Double = Match.now()) -> [Line] {
         guard !isOver, side == 0 || side == 1 else { return [] }
+        let missed = missed ?? (second ? 1 : 0)
         let events = score.point(side)
         when = when.count == won.count ? when + [since(time)] : []
+        faults = faults.count == won.count ? faults + "\(missed)" : ""
+        second = false
         won.append(side == 1 ? "1" : "0")
         changed(time)
-        return Calls.announce(score, events, who(recorded), ends: ends, way: way)
+        return (missed == 2 && say ? Calls.faulted() : []) + Calls.announce(score, events, who(recorded), ends: ends, way: way)
     }
 
+    /// A serve missed: the first makes it a second serve, the second gives the point to whoever is receiving.
+    mutating func fault(_ recorded: [Bool], ends: Bool = true, faults say: Bool = false, at time: Double = Match.now()) -> [Line] {
+        guard !isOver else { return [] }
+        if second { return give(1 - score.serverNow, recorded, ends: ends, faults: say, missed: 2, at: time) }
+        second = true
+        changed(time)
+        return say ? Calls.faulted() : []
+    }
+
+    /// The last tap taken back: a serve missed, with nothing said, or a point, and with it the serve it was played on.
     mutating func takeBack(_ recorded: [Bool], at time: Double = Match.now()) -> [Line] {
         guard canTakeBack else { return [] }
+        if second {
+            second = false
+            changed(time)
+            return []
+        }
         won.removeLast()
         if !when.isEmpty { when.removeLast() }
+        if !faults.isEmpty { second = faults.removeLast() != "0" }
         score = Match.play(setup, won)
         changed(time)
         return Calls.correction(score, who(recorded), way: begins + rev)

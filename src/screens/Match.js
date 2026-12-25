@@ -3,7 +3,7 @@ import React from 'react';
 import { Share, StyleSheet, View } from 'react-native';
 import { bodyRows } from '../core/reel';
 import { formatWords, resultOf, sideLabels } from '../core/match';
-import { long, momentsOf, rowsOf, statsOf, storyOf } from '../core/stats';
+import { long, momentsOf, rowsOf, serveRows, statsOf, storyOf } from '../core/stats';
 import { forget, useUmpire } from '../umpire';
 import { useAsk } from '../ui/ask';
 import { F, FeatureCard } from '../ui/feature';
@@ -18,8 +18,9 @@ import { dayOf, whenWords } from '../when';
 function Compared({ title, values, share, names }) {
   const T = useType();
   const s = useS();
+  const said = values.map((v) => (v === '–' ? 'not recorded' : v));
   return (
-    <View style={s.compared} accessible accessibilityLabel={`${title}: ${names[0]} ${values[0]}, ${names[1]} ${values[1]}`}>
+    <View style={s.compared} accessible accessibilityLabel={`${title}: ${names[0]} ${said[0]}, ${names[1]} ${said[1]}`}>
       <View style={s.line}>
         <Tx style={[s.value, T.num]}>{values[0]}</Tx>
         <Tx style={s.title} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{title}</Tx>
@@ -43,6 +44,7 @@ export default function Match({ go, id }) {
   const names = sideLabels(match.setup);
   const { words } = resultOf(match);
   const moments = momentsOf(match, stats);
+  const serve = serveRows(stats);
   const body = bodyRows(stats.body);
   const remove = () => ask({ title: 'Delete This Match?', message: words, confirm: 'Delete', onConfirm: () => { go('matches'); forget(id); } });
   return (
@@ -55,6 +57,11 @@ export default function Match({ go, id }) {
         <Group title={`${names[0]} and ${names[1]}`}>
           <View style={s.list}>{rowsOf(stats).map((r) => <Compared key={r.title} {...r} names={names} />)}</View>
         </Group>
+        {serve.length ? (
+          <Group title="Serve">
+            <View style={s.list}>{serve.map((r) => <Compared key={r.title} {...r} names={names} />)}</View>
+          </Group>
+        ) : null}
         {moments.length ? (
           <Group title="Moments">
             {moments.map((m, i) => (

@@ -163,6 +163,9 @@ enum Calls {
         return [Line(words: "\(who.names[won]) won the toss and \(does).", say: who.said[won] ? ["@\(won)+", id] : [])]
     }
 
+    /// A serve that misses: said only for those who ask for it.
+    static func faulted() -> [Line] { [Line("Fault.", "fault")] }
+
     /// Say It Again: the score as it stands, or a finished match's result.
     static func say(_ s: Score, _ who: Who, way: Int = 0) -> [Line] {
         if s.over, let w = s.winner { return announce(s, [.match(w)], who, way: way) }

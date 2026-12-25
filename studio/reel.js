@@ -123,40 +123,16 @@ const SCENES = {
   numbers: {
     out: 5,
     draw(ctx, k) {
-      const { rows, names } = k.content;
+      const { rows } = k.content;
       k.piece(0, 4, () => eyebrow(ctx, 'The numbers', 560));
-      const gap = 350;
-      const from = 800 + (3 - rows.length) * 100;
-      rows.forEach((r, i) => {
-        const y = from + i * gap;
-        const start = 180 + i * 420;
-        k.piece(start, 3 - i, () => {
-          const p = settle(prog(k.at, start + 120, 1100));
-          font(ctx, 40, 600);
-          ctx.fillStyle = C.dim;
-          ctx.fillText(r.title, PAD, y - 84);
-          font(ctx, 92, 800);
-          ctx.fillStyle = C.lime;
-          ctx.fillText(counted(r.values[0], p), PAD - 4, y + 26);
-          ctx.fillStyle = C.ink;
-          ctx.textAlign = 'right';
-          ctx.fillText(counted(r.values[1], p), PAD + INNER + 4, y + 26);
-          ctx.textAlign = 'left';
-          const space = 10;
-          const room = INNER - space;
-          bar(ctx, PAD, y + 70, room * r.share[0] * p, 16, C.lime);
-          const right = room * r.share[1] * p;
-          bar(ctx, PAD + INNER - right, y + 70, right, 16, C.bar);
-          if (i === 0) {
-            font(ctx, 36, 400);
-            ctx.fillStyle = C.soft;
-            ctx.fillText(fit(ctx, names[0], INNER / 2 - 20), PAD, y + 134);
-            ctx.textAlign = 'right';
-            ctx.fillText(fit(ctx, names[1], INNER / 2 - 20), PAD + INNER, y + 134);
-            ctx.textAlign = 'left';
-          }
-        });
-      });
+      compared(ctx, k, rows, { from: 800 + (3 - rows.length) * 100, gap: 350, apart: 420 });
+    },
+  },
+  serve: {
+    out: 6,
+    draw(ctx, k) {
+      k.piece(0, 5, () => eyebrow(ctx, 'Serve', 500));
+      compared(ctx, k, k.content.serve, { from: 710, gap: 275, under: 60, apart: 300 });
     },
   },
   moments: {
@@ -272,6 +248,39 @@ const easeInOut = (x) => (x < 0.5 ? 2 * x * x : 1 - (-2 * x + 2) ** 2 / 2);
 function counted(text, p) {
   if (p >= 1) return text;
   return String(text).replace(/^\d+(\.\d)?/, (n) => (n.includes('.') ? (Number(n) * p).toFixed(1) : String(Math.round(Number(n) * p))));
+}
+/* Figures for both sides, a row each: its title, the two of them, and a bar shared between them; the first has the names
+   under it (under: the room they need before the next). apart: between one row coming and the next. */
+function compared(ctx, k, rows, { from, gap, under = 0, apart }) {
+  const { names } = k.content;
+  rows.forEach((r, i) => {
+    const y = from + i * gap + (i ? under : 0);
+    const start = 180 + i * apart;
+    k.piece(start, rows.length - i, () => {
+      const p = settle(prog(k.at, start + 120, 1100));
+      font(ctx, 40, 600);
+      ctx.fillStyle = C.dim;
+      ctx.fillText(r.title, PAD, y - 84);
+      font(ctx, 92, 800);
+      ctx.fillStyle = C.lime;
+      ctx.fillText(counted(r.values[0], p), PAD - 4, y + 26);
+      ctx.fillStyle = C.ink;
+      ctx.textAlign = 'right';
+      ctx.fillText(counted(r.values[1], p), PAD + INNER + 4, y + 26);
+      ctx.textAlign = 'left';
+      const room = INNER - 10;
+      bar(ctx, PAD, y + 70, room * r.share[0] * p, 16, C.lime);
+      const right = room * r.share[1] * p;
+      bar(ctx, PAD + INNER - right, y + 70, right, 16, C.bar);
+      if (i) return;
+      font(ctx, 36, 400);
+      ctx.fillStyle = C.soft;
+      ctx.fillText(fit(ctx, names[0], INNER / 2 - 20), PAD, y + 134);
+      ctx.textAlign = 'right';
+      ctx.fillText(fit(ctx, names[1], INNER / 2 - 20), PAD + INNER, y + 134);
+      ctx.textAlign = 'left';
+    });
+  });
 }
 function eyebrow(ctx, text, y) {
   font(ctx, 38, 700);

@@ -173,6 +173,10 @@ export function opening(state, who, way = 0) {
   return out;
 }
 
+// A serve that misses. Said only for those who ask for it (Francisco, 24 December 2026: "There's no need for the umpire to
+// say fault (should be optional)"); a second is followed by the score it makes.
+export const faulted = () => [line('Fault.', 'fault')];
+
 // Say It Again: the score as it stands, the games too between games. After a match, its result.
 export function say(state, who, way = 0) {
   if (state.over) return announce(state, [{ type: 'match', winner: state.winner }], who, { way });
@@ -260,6 +264,7 @@ export function recordings() {
   add('ends_b', 'Change ends, please.');
   add('correction', 'Correction.');
   add('correction_is', 'Correction. The score is,');
+  add('fault', 'Fault.');
   add('to_serve', 'to serve.');
   add('best_of_three', 'Best of three sets.');
   add('one_set', 'One set.');
@@ -277,7 +282,7 @@ export function recordings() {
 export function takesOf(id) {
   if (id === 'score_love_all') return 1;
   if (id === 'score_deuce_deciding' || id === 'score_deuce_choice') return 2;
-  if (id.startsWith('score_') || id === 'advantage' || id === 'game_to') return 5;
+  if (id.startsWith('score_') || id === 'advantage' || id === 'game_to' || id === 'fault') return 5;
   if (id === 'game' || id.startsWith('advantage_')) return 4;
   if (id.startsWith('tb_') || id.startsWith('result_') || id.startsWith('toss_')) return 1;
   if (id === 'ends' || id === 'correction' || id === 'play' || id.startsWith('in_set_')) return 3;

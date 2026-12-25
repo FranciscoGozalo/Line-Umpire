@@ -15,7 +15,7 @@ import { ArrowIcon, CloseIcon } from '../ui/icons';
 import { Divider, Group, SwitchRow, Tx, useReduceMotion } from '../ui/kit';
 import { Page, useShape } from '../ui/layout';
 import { themed, useType } from '../ui/theme';
-import { dayOf } from '../when';
+import { dayOf, stampOf } from '../when';
 
 const there = (id) => have([id]).size === 1;
 // the umpire's own call of the result, as recordings and in words
@@ -63,7 +63,7 @@ export default function Reel({ go, id }) {
     try {
       const track = music ? await bytes(`music_${MUSIC.find((n) => n >= seconds) || MUSIC[0]}`) : null;
       const voice = call ? await Promise.all(said.ids.map((sentence) => Promise.all(sentence.map(async (r) => ({ data: await bytes(r) }))))) : [];
-      const made = await studio.current.make({ music: track, call: voice, onProgress: setAt });
+      const made = await studio.current.make({ name: `Umpire ${stampOf(match.id)}`, music: track, call: voice, onProgress: setAt });
       if (made.silent) setNote('The sound couldn’t be played, so this reel has none.');
       Share.share({ url: made.uri }).catch(() => {});
     } catch (e) {

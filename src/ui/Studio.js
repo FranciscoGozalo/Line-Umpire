@@ -5,18 +5,21 @@ import { Directory, File, Paths } from 'expo-file-system';
 import { WebView } from 'react-native-webview';
 import html from '../studio/page';
 
-// the film being shared and the one before it: older ones go as the next is made
+/* A folder for the next film, so that it can have its match's name however often it is made. The film being shared stays,
+   as it may still be read; those before it go. */
 function room() {
-  const dir = new Directory(Paths.cache, 'reels');
-  if (!dir.exists) dir.create({ intermediates: true });
-  const files = dir.list().filter((f) => f instanceof File).sort((a, b) => (a.name < b.name ? 1 : -1));
-  for (const f of files.slice(1)) { try { f.delete(); } catch (e) { /* being read */ } }
+  const all = new Directory(Paths.cache, 'reels');
+  if (!all.exists) all.create({ intermediates: true });
+  const before = all.list().sort((a, b) => (a.name < b.name ? 1 : -1));
+  for (const f of before.slice(1)) { try { f.delete(); } catch (e) { /* being read */ } }
+  const dir = new Directory(all, String(Date.now()));
+  dir.create();
   return dir;
 }
 
 const OPENING = 30000; // how long a reel asked for early waits for its page
 
-/* Through its ref: make({ music, call, onProgress }) → { uri, silent }, and cancel(). Asked for before the page has
+/* Through its ref: make({ name, music, call, onProgress }) → { uri, silent }, and cancel(). name: the file's. Asked for before the page has
    opened, a reel waits for it and is then made. content: what the reel says (src/core/reel.js); still: one picture of it. */
 export const Studio = forwardRef(function Studio({ content, still, style }, ref) {
   const web = useRef(null);
@@ -42,9 +45,9 @@ export const Studio = forwardRef(function Studio({ content, still, style }, ref)
   useEffect(show, [content, still]);
   useEffect(() => () => fail('cancelled'), []);
   useImperativeHandle(ref, () => ({
-    make: ({ music, call, onProgress }) => new Promise((ok, no) => {
+    make: ({ name, music, call, onProgress }) => new Promise((ok, no) => {
       if (job.current) { no(new Error('stopped')); return; }
-      job.current = { ok, no, onProgress, file: null, ask: `studio.make(${JSON.stringify({ music, call })})`, wait: null };
+      job.current = { ok, no, name, onProgress, file: null, ask: `studio.make(${JSON.stringify({ music, call })})`, wait: null };
       if (ready.current) begin(); else job.current.wait = setTimeout(() => fail('stopped'), OPENING);
     }),
     cancel: () => { if (job.current && job.current.ask) fail('cancelled'); else run('studio.cancel()'); },
@@ -60,7 +63,7 @@ export const Studio = forwardRef(function Studio({ content, still, style }, ref)
     try {
       if (m.type === 'piece') {
         if (!j.file) {
-          j.file = new File(room(), `Umpire ${Date.now()}.mp4`);
+          j.file = new File(room(), `${j.name}.mp4`);
           j.file.create();
         }
         j.file.writeSync(m.data, { encoding: 'base64', append: true });

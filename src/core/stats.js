@@ -11,6 +11,9 @@ const LONG = 10; // points in a game that make it a long one
      minutes, played (points), points
      serve      { won, of } for each side's own service points
      breaks     { won, of } for each side's break points
+     first      { won, of } for each side's points on its first serve, and second on its second, double faults among them
+     doubles    each side's double faults
+     tapped     whether any fault was tapped for each side: without one, nothing is said of how it served
      games      games won
      flow       after each point, how many points side 0 is ahead by (starting at 0)
      marks      where each set ended: { at: the point's number, games }
@@ -25,7 +28,7 @@ export function statsOf(match) {
   if (!match || !match.won) return null;
   const timed = match.when && match.when.length === match.won.length ? match.when : null;
   const pair = () => ({ won: [0, 0], of: [0, 0] });
-  const out = { played: match.won.length, points: [0, 0], games: [0, 0], serve: pair(), breaks: pair(), flow: [0], marks: [], run: { side: 0, points: 0 }, game: null, saved: 0, back: null, ahead: null, sets: [], body: match.body || null };
+  const out = { played: match.won.length, points: [0, 0], games: [0, 0], serve: pair(), breaks: pair(), flow: [0], marks: [], run: { side: 0, points: 0 }, game: null, saved: 0, back: null, ahead: null, sets: [], first: pair(), second: pair(), doubles: [0, 0], tapped: [false, false], body: match.body || null };
   let s = newScore({ server: match.setup.server, format: match.setup.format });
   let run = 0;
   let deuces = 0;
@@ -45,6 +48,14 @@ export function statsOf(match) {
     }
     out.serve.of[b.server]++;
     if (side === b.server) out.serve.won[side]++;
+    if (match.faults) {
+      const missed = Number(match.faults[i]);
+      const on = missed ? out.second : out.first;
+      on.of[b.server]++;
+      if (side === b.server) on.won[side]++;
+      else if (missed === 2) out.doubles[b.server]++;
+      if (missed) out.tapped[b.server] = true;
+    }
     out.points[side]++;
     run = i && match.won[i - 1] === ch ? run + 1 : 1;
     if (run > out.run.points) out.run = { side, points: run };
@@ -106,6 +117,24 @@ export function rowsOf(stats) {
   if (serve.every((x) => x != null)) rows.push({ title: 'Points Won on Serve', values: serve.map((x) => `${x}%`), share: share(serve) });
   if (stats.breaks.of[0] + stats.breaks.of[1]) rows.push({ title: 'Break Points Won', values: [0, 1].map((x) => (stats.breaks.of[x] ? `${stats.breaks.won[x]} of ${stats.breaks.of[x]}` : '0')), share: share(stats.breaks.won) });
   return rows;
+}
+
+/* How each side served, from the faults tapped: rows as rowsOf's, [] when none was. A side with none tapped has a dash for
+   each, never every first serve in: whoever scores may have tapped only their own. */
+export function serveRows(stats) {
+  const { first, second, doubles, tapped } = stats;
+  if (!tapped[0] && !tapped[1]) return [];
+  const row = (title, figures, unit = '') => {
+    const [a, b] = figures.map((x, side) => (tapped[side] ? x : null));
+    return { title, values: [a, b].map((x) => (x == null ? '–' : `${x}${unit}`)), share: a == null || b == null || a + b === 0 ? [0.5, 0.5] : [a / (a + b), b / (a + b)] };
+  };
+  const each = (won, of) => [0, 1].map((x) => percent(won[x], of[x]));
+  return [
+    row('First Serves In', each(first.of, [0, 1].map((x) => first.of[x] + second.of[x])), '%'),
+    row('Won on First Serve', each(first.won, first.of), '%'),
+    row('Won on Second Serve', each(second.won, second.of), '%'),
+    row('Double Faults', doubles),
+  ];
 }
 
 // a side with no name, inside a sentence

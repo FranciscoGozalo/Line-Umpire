@@ -1,27 +1,42 @@
 // A match is a tennis workout, if you say so: while it runs, Umpire stays in front on the Watch and may speak with the
-// wrist down, which watchOS allows an app during a workout, and the match is added to Fitness when it ends. What the
-// Watch measured of its wearer meanwhile (calories, heart rate, distance) is kept with the match, for its page on iPhone
-// and, only if they choose it there, its reel. Nothing else is read from Health.
+// wrist down, which watchOS allows an app during a workout (and only with its audio background mode: Info.plist), and the
+// match is added to Fitness when it ends. What the Watch measured of its wearer meanwhile (calories, heart rate,
+// distance) is kept with the match, for its page on iPhone and, only if they choose it there, its reel. Nothing else is
+// read from Health.
+//
+// A match nobody ended isn't hours of tennis: with no tap for a quarter of an hour the workout pauses, and after an hour
+// it ends. The next tap takes it up again.
 
 import Foundation
 import HealthKit
 
 final class Workout: NSObject, HKWorkoutSessionDelegate {
     static let shared = Workout()
+    static let pauses: TimeInterval = 15 * 60
+    static let ends: TimeInterval = 60 * 60
 
     private let store = HKHealthStore()
     private var session: HKWorkoutSession? = nil
     private var builder: HKLiveWorkoutBuilder? = nil
+    // those told to stop, until Health has them: what was measured goes to whoever asked
+    private var closing: [ObjectIdentifier: (HKWorkoutSession, HKLiveWorkoutBuilder, ((Measured?) -> Void)?)] = [:]
+    private var idle: [DispatchWorkItem] = []
+    // another app's workout took this one's place: it isn't taken back until the next match
+    private var gaveWay = false
 
     private static let energy = HKQuantityType(.activeEnergyBurned)
     private static let heart = HKQuantityType(.heartRate)
     private static let distance = HKQuantityType(.distanceWalkingRunning)
 
     var running: Bool { session != nil }
+    /// Whether adding workouts has been refused, in the question asked before the first.
+    var refused: Bool { HKHealthStore.isHealthDataAvailable() && store.authorizationStatus(for: HKObjectType.workoutType()) == .sharingDenied }
 
     func start() {
         guard HKHealthStore.isHealthDataAvailable(), session == nil else { return }
-        store.requestAuthorization(toShare: [HKObjectType.workoutType()], read: [Workout.energy, Workout.heart, Workout.distance]) { [weak self] _, _ in
+        gaveWay = false
+        store.requestAuthorization(toShare: [HKObjectType.workoutType()], read: [Workout.energy, Workout.heart, Workout.distance]) { [weak self] _, error in
+            if let error { NSLog("[Umpire] Health: %@", String(describing: error)) }
             DispatchQueue.main.async { self?.begin() }
         }
     }
@@ -32,42 +47,107 @@ final class Workout: NSObject, HKWorkoutSessionDelegate {
         what.activityType = .tennis
         what.locationType = .unknown
         guard let made = try? HKWorkoutSession(healthStore: store, configuration: what) else { return }
+        let live = take(made)
+        let now = Date()
+        made.startActivity(with: now)
+        live.beginCollection(withStart: now) { _, error in
+            if let error { NSLog("[Umpire] the workout isn't collecting: %@", String(describing: error)) }
+        }
+        tapped()
+    }
+
+    /// The session, and what it collects: set again on one watchOS gives back, too.
+    @discardableResult private func take(_ made: HKWorkoutSession) -> HKLiveWorkoutBuilder {
         let live = made.associatedWorkoutBuilder()
-        live.dataSource = HKLiveWorkoutDataSource(healthStore: store, workoutConfiguration: what)
+        live.dataSource = HKLiveWorkoutDataSource(healthStore: store, workoutConfiguration: made.workoutConfiguration)
         live.dataSource?.enableCollection(for: Workout.distance, predicate: nil)
         made.delegate = self
         session = made
         builder = live
-        let now = Date()
-        made.startActivity(with: now)
-        live.beginCollection(withStart: now) { _, _ in }
+        return live
+    }
+
+    /// The app opens with a match in play: the workout that was running is given back by watchOS if the app stopped by
+    /// itself, and started afresh if there is none.
+    func recover() {
+        guard HKHealthStore.isHealthDataAvailable(), session == nil else { return }
+        store.recoverActiveWorkoutSession { [weak self] found, _ in
+            DispatchQueue.main.async {
+                guard let self, self.session == nil else { return }
+                guard let found else { self.start(); return }
+                self.take(found)
+                if Umpire.shared.wantsWorkout { self.tapped() } else { Umpire.shared.left() }
+            }
+        }
+    }
+
+    /// Something was tapped in the match: it is being played, so its workout goes on, or is taken up again.
+    func tapped() {
+        idle.forEach { $0.cancel() }
+        idle = []
+        guard let session else {
+            if !gaveWay && !refused { start() }
+            return
+        }
+        if session.state == .paused { session.resume() }
+        let rest = DispatchWorkItem { [weak self] in self?.session?.pause() }
+        let over = DispatchWorkItem { Umpire.shared.left() }
+        idle = [rest, over]
+        DispatchQueue.main.asyncAfter(deadline: .now() + Workout.pauses, execute: rest)
+        DispatchQueue.main.asyncAfter(deadline: .now() + Workout.ends, execute: over)
     }
 
     /// The match is over, or left: the workout ends and is kept in Fitness. then: what was measured, nil when there was no
-    /// workout or nothing may be read.
+    /// workout or nothing may be read. The order is Apple's: stopped, its collection ended, saved, and only then let go.
     func stop(then: ((Measured?) -> Void)? = nil) {
+        idle.forEach { $0.cancel() }
+        idle = []
         guard let session, let builder else { then?(nil); return }
         self.session = nil
         self.builder = nil
-        session.end()
-        builder.endCollection(withEnd: Date()) { _, _ in
+        closing[ObjectIdentifier(session)] = (session, builder, then)
+        session.stopActivity(with: Date())
+        // should the news that it has stopped never come
+        DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak self] in self?.close(session) }
+    }
+
+    private func close(_ stopped: HKWorkoutSession) {
+        guard let (session, builder, then) = closing.removeValue(forKey: ObjectIdentifier(stopped)) else { return }
+        builder.endCollection(withEnd: Date()) { _, error in
+            if let error { NSLog("[Umpire] the workout's end: %@", String(describing: error)) }
             func sum(_ type: HKQuantityType, _ unit: HKUnit) -> Int { Int((builder.statistics(for: type)?.sumQuantity()?.doubleValue(for: unit) ?? 0).rounded()) }
             let beats = HKUnit.count().unitDivided(by: .minute())
             let heart = builder.statistics(for: Workout.heart)
             let body = Measured(kcal: sum(Workout.energy, .kilocalorie()),
-                            heart: Int((heart?.averageQuantity()?.doubleValue(for: beats) ?? 0).rounded()),
-                            peak: Int((heart?.maximumQuantity()?.doubleValue(for: beats) ?? 0).rounded()),
-                            metres: sum(Workout.distance, .meter()))
-            builder.finishWorkout { _, _ in }
+                                heart: Int((heart?.averageQuantity()?.doubleValue(for: beats) ?? 0).rounded()),
+                                peak: Int((heart?.maximumQuantity()?.doubleValue(for: beats) ?? 0).rounded()),
+                                metres: sum(Workout.distance, .meter()))
+            NSLog("[Umpire] measured %d kcal, %d bpm, %d m", body.kcal, body.heart, body.metres)
             DispatchQueue.main.async { then?(body.isEmpty ? nil : body) }
+            builder.finishWorkout { made, error in
+                if made == nil { NSLog("[Umpire] the workout wasn't saved: %@", String(describing: error)) }
+                session.end()
+            }
         }
     }
 
-    func workoutSession(_ workoutSession: HKWorkoutSession, didChangeTo toState: HKWorkoutSessionState, from fromState: HKWorkoutSessionState, date: Date) {}
+    func workoutSession(_ workoutSession: HKWorkoutSession, didChangeTo toState: HKWorkoutSessionState, from fromState: HKWorkoutSessionState, date: Date) {
+        guard toState == .stopped || toState == .ended else { return }
+        DispatchQueue.main.async { self.gone(workoutSession) }
+    }
+
+    /// Another app's workout began, as there is only ever one, or this one couldn't go on: what there is of it is saved.
     func workoutSession(_ workoutSession: HKWorkoutSession, didFailWithError error: Error) {
+        NSLog("[Umpire] the workout stopped: %@", String(describing: error))
         DispatchQueue.main.async {
-            self.session = nil
-            self.builder = nil
+            if (error as? HKError)?.code == .errorAnotherWorkoutSessionStarted { self.gaveWay = true }
+            self.gone(workoutSession)
         }
+    }
+
+    private func gone(_ stopped: HKWorkoutSession) {
+        // not told to from here
+        if session === stopped { Umpire.shared.left() }
+        close(stopped)
     }
 }

@@ -1,6 +1,6 @@
 /* Made-up matches with invented names, for photographing the app in a browser (preview.web.js) and on a simulator
    (preview.js). Asked for as an address's query: screen=board&match=deuce. */
-import { boardOf, give, isOver, setupOf, startMatch } from './match.js';
+import { boardOf, fault, give, isOver, setupOf, startMatch } from './match.js';
 
 const AT = Date.UTC(2026, 11, 23, 14, 5);
 
@@ -20,16 +20,24 @@ function played(kind) {
 }
 
 /* A match over, as the Watch would have kept it, played out from a seed: whoever serves wins about three points in five,
-   side 0 a little more often (edge), a point every half minute or so and longer at the change of ends. */
-export function playedOut({ at, players, seed, edge = 0, final = 'set', body = null }) {
+   side 0 a little more often (edge), a point every half minute or so and longer at the change of ends. faults: whether
+   the net was tapped for the serves that missed. */
+export function playedOut({ at, players, seed, edge = 0, final = 'set', body = null, faults = true }) {
   let r = seed;
   const chance = () => { r = (Math.imul(r, 1103515245) + 12345) >>> 0; return ((r >>> 8) % 100000) / 100000; };
+  // the serves have a chance of their own, so a match is the same with them as without
+  let n = seed * 7 + 1;
+  const net = () => { n = (Math.imul(n, 1103515245) + 12345) >>> 0; return ((n >>> 8) % 100000) / 100000; };
   let m = startMatch(setupOf({ kind: players[0][1] ? 'doubles' : 'singles', players, server: 0, format: { sets: 3, final } }), Date.parse(at));
   while (!isOver(m)) {
     const server = boardOf(m).server;
     const hold = 0.6 + (server ? -edge : edge);
     const side = chance() < hold ? server : 1 - server;
-    m = give(m, side, [true, true], {}, m.at + Math.round(18000 + chance() * 16000 + (m.won.length % 13 === 12 ? 70000 : 0))).match;
+    const then = m.at + Math.round(18000 + chance() * 16000 + (m.won.length % 13 === 12 ? 70000 : 0));
+    const lost = side !== server;
+    const missed = !faults || net() > (lost ? 0.5 : server ? 0.38 : 0.3) ? 0 : lost && net() < (server ? 0.3 : 0.17) ? 2 : 1;
+    for (let i = 0; i < missed; i++) m = fault(m, [true, true], {}, then).match;
+    if (missed < 2) m = give(m, side, [true, true], {}, then).match;
   }
   return { ...m, body };
 }
@@ -37,7 +45,7 @@ const PAST = [
   { at: '2026-12-20T10:32:00.000Z', players: [['Morag', ''], ['Sam', '']], seed: 43, edge: 0.02, final: 'tiebreak', body: { kcal: 486, heart: 139, peak: 172, metres: 3420 } },
   { at: '2026-12-16T18:05:00.000Z', players: [['Morag', 'Ewan'], ['Priya', 'Callum']], seed: 6, edge: 0.02 },
   { at: '2026-12-13T11:10:00.000Z', players: [['Morag', ''], ['Fiona', '']], seed: 40, edge: 0.02 },
-  { at: '2026-12-09T18:00:00.000Z', players: [['', ''], ['', '']], seed: 9, edge: 0.02 },
+  { at: '2026-12-09T18:00:00.000Z', players: [['', ''], ['', '']], seed: 9, edge: 0.02, faults: false },
 ];
 export const pastMatches = () => PAST.map(playedOut);
 

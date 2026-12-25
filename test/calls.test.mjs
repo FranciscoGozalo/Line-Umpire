@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { allTakes, recordings, sayable, takeId, takes, takesOf, tossed, whoFor, words } from '../src/core/calls.js';
-import { begin, changeServer, endMatch, give, newer, isOver, readMatch, resultOf, sayAgain, startMatch, stateOf, takeBack } from '../src/core/match.js';
+import { begin, canTakeBack, changeServer, endMatch, fault, give, newer, isOver, readMatch, resultOf, sayAgain, startMatch, stateOf, takeBack } from '../src/core/match.js';
 import { nameId, nameTexts, recordingsOf } from '../src/core/names.js';
 import { readMatches, remember, takeIn, withMatch } from '../src/core/state.js';
 import { golden, text } from '../tools/golden.mjs';
@@ -149,6 +149,65 @@ test('a match is kept as who won each point, and read back whole', () => {
   assert.equal(takeBack(m, [true, true]).match.when.length, 18);
   assert.equal(readMatch({ id: 'x', won: '012' }), null);
   assert.equal(readMatch(null), null);
+});
+
+test('a serve that misses: the net once is a second serve, twice gives the point away', () => {
+  const yes = [true, true];
+  let m = startMatch(setup, 1000);
+  let r = fault(m, yes);
+  assert.equal(words(r.call), '', 'nothing is said of a fault unless asked for');
+  assert.deepEqual([r.match.second, r.match.won, r.match.faults, r.match.rev], [true, '', '', 2]);
+  // a point begun on it is the point's, and the next begins on a first serve
+  m = give(r.match, 0, yes).match;
+  assert.deepEqual([m.second, m.won, m.faults], [false, '0', '1']);
+  m = give(m, 0, yes).match;
+  // twice: to whoever is receiving, called as any point is
+  r = fault(fault(m, yes).match, yes);
+  assert.deepEqual([r.match.second, r.match.won, r.match.faults], [false, '001', '102']);
+  assert.equal(words(r.call), 'Thirty–fifteen.');
+  assert.equal(r.match.when.length, 3);
+  // said out loud for those who ask
+  assert.equal(words(fault(m, yes, { faults: true }).call), 'Fault.');
+  assert.equal(words(fault(fault(m, yes, { faults: true }).match, yes, { faults: true }).call), 'Fault. Thirty–fifteen.');
+  assert.equal(words(give(fault(m, yes, { faults: true }).match, 0, yes, { faults: true }).call), 'Forty–love.');
+});
+
+test('Undo takes back the last tap alone, a fault or a point', () => {
+  const yes = [true, true];
+  const m = fault(startMatch(setup, 1000), yes).match;
+  assert.ok(canTakeBack(m), 'a fault before the first point');
+  let r = takeBack(m, yes);
+  assert.deepEqual([r.match.second, words(r.call), canTakeBack(r.match)], [false, '', false]);
+  // a double fault taken back is a second serve again, and then a first
+  r = takeBack(fault(m, yes).match, yes);
+  assert.deepEqual([r.match.second, r.match.won, r.match.faults], [true, '', '']);
+  assert.match(words(r.call), /^Correction\. /);
+  assert.equal(takeBack(r.match, yes).match.second, false);
+  // a point on a first serve goes back to a first serve
+  assert.equal(takeBack(give(startMatch(setup, 1000), 1, yes).match, yes).match.second, false);
+});
+
+test('a double fault can lose the match, and one over takes no more', () => {
+  const yes = [true, true];
+  // Ben serves at love–forty, match point to Ana
+  const { m } = run(`${games('0000000000' + '0')}000`);
+  assert.equal(isOver(m), false);
+  const over = fault(fault(m, yes).match, yes);
+  assert.ok(isOver(over.match));
+  assert.match(words(over.call), /^Game, set( and|,) match, Ana\. /);
+  assert.equal(fault(over.match, yes).match, over.match);
+});
+
+test('a match kept before faults were, or with fewer than its points, says nothing of them', () => {
+  const { m } = run('0011');
+  const { faults, second, ...old } = m;
+  const back = readMatch(old);
+  assert.deepEqual([back.faults, back.second], ['', false]);
+  assert.equal(give(back, 0, [true, true]).match.faults, '', 'not known for all of them, so not kept for some');
+  assert.equal(readMatch({ ...m, faults: '01' }).faults, '');
+  assert.equal(readMatch({ ...m, faults: '0129' }).faults, '');
+  const played = fault(run('01').m, [true, true]).match;
+  assert.deepEqual(readMatch(JSON.parse(JSON.stringify(played))), played);
 });
 
 test('of two copies of a match the one changed more is kept', () => {

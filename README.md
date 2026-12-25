@@ -23,8 +23,19 @@ is the same app (`com.franciscogozalo.lineumpire`).
 - **A match goes one way**, from the Watch to iPhone (`src/core/state.js`): as it stands now, of which only the latest
   matters, and once it is over by itself, queued by watchOS until iPhone has it, so a match played with iPhone at home is
   there afterwards. iPhone sends the names it knows, their recordings, and whether its scoreboard is on.
+- **The net is a button, for a serve that misses** (Francisco, 24 December 2026: faults recorded with "little to no
+  intrusive… an additional tap before the point moves", "just record the data", the umpire's "Fault" optional). One tap on
+  the net before the point makes it a second serve, with nothing said and the ball turned to "2nd"; two are a double
+  fault, which gives the point away by itself. Tap only when a serve misses: forgotten, the score is right all the same.
+  A match keeps how many missed before each point (`faults`, beside `won`), and Undo takes back one tap at a time.
+  Options › Record Faults takes the button away; Call Faults, off to begin with, has the umpire say "Fault."
 - **Who speaks.** iPhone while its scoreboard is on, being louder and nearer a Bluetooth speaker; else the Watch. If iPhone
   hasn't answered in 0.9 seconds the Watch makes the call, and goes on making them until the scoreboard says it is back.
+- **A match as a workout** (`targets/watch/Workout.swift`): a tennis workout in Fitness, with the heart rate, calories
+  and distance kept with the match. It pauses after 15 minutes without a tap and ends after an hour, so a match nobody
+  ended isn't hours of tennis; it is taken up again by the next tap, or after the app has stopped. There is only ever
+  one workout on a Watch, so it gives way to another app's. It is also what lets the umpire speak with the wrist down,
+  which needs `audio` in `UIBackgroundModes` beside `workout-processing` in `WKBackgroundModes`.
 - **The rules are written twice**, in Swift (`targets/watch/Score.swift`, `Calls.swift`, `Match.swift`) and in JavaScript
   (`src/core/score.js`, `calls.js`, `match.js`), and held together by `test/golden.json`: 24 whole matches with every
   scoreboard, sentence and recording. Change one and the other fails (`npm run golden` writes it again).
@@ -32,11 +43,13 @@ is the same app (`com.franciscogozalo.lineumpire`).
 ## The reel
 
 Made on iPhone from a finished match (`src/core/reel.js` says what it says, `studio/` draws and films it in a web view:
-`npm run studio` after a change there): the result, how the match went point by point, the numbers, what stood out, and,
-only when asked for, what the Watch measured of whoever wore it. It is about the match and both who played it. It moves as
-The Tennis Broker's reels do: one page, its scoreboard on screen throughout, nothing that cuts or bounces. It lasts 25 or
-30 seconds, as long as its music, which is The Tennis Broker's own and is fetched before a build (`npm run music`; EAS
-runs it) rather than kept here. `node tools/film.mjs` films one here, from an invented match.
+`npm run studio` after a change there): the result, how the match went point by point, the numbers, how each side served
+(where faults were tapped; a side with none tapped has a dash, never every first serve in), what stood out, and, only when
+asked for, what the Watch measured of whoever wore it. It is about the match and both who played it. It moves as The Tennis
+Broker's reels do: one page, its scoreboard on screen throughout, nothing that cuts or bounces. It lasts 25, 30 or 40
+seconds, the shortest that gives each page time to be read, as long as its music, which is The Tennis Broker's own and is
+fetched before a build (`npm run music`; EAS runs it) rather than kept here. `node tools/film.mjs` films one here, from an
+invented match.
 
 ## The voice
 
@@ -56,8 +69,8 @@ real umpire would"), as real umpires do it: the score itself is only ever worded
 
 - **Nothing is ever said in another voice.** A sentence without all its recordings is left unsaid; a side whose name
   isn't recorded is called without it ("Advantage, server.").
-- **Every one is recorded:** 415 recordings of 226 lines, on 24 December 2026 (Francisco's yes that day), in The Tennis
-  Broker's male voice alone. `node tools/voice-files.mjs --missing` lists any that a change of words leaves to record. Two
+- **Every one is recorded:** 420 recordings of 227 lines, on 24 December 2026 (Francisco's yes that day), in The Tennis
+  Broker's male voice alone; "Fault." is five of Line Umpire's own, in the same voice, levelled as the rest are. `node tools/voice-files.mjs --missing` lists any that a change of words leaves to record. Two
   things learnt making them: asked for the same way, takes come out alike, so each has a delivery of its own (calm, firm,
   measured, brisk…); and a dash between rising numbers is read as a range ("fifteen to forty"), so those were asked for
   with a comma. Each was listened back to by a speech recogniser before it was kept.
