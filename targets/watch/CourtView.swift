@@ -104,9 +104,10 @@ private struct Half: View {
                 // the figures' own line is much taller than they are: beside the net there is no room for that air
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.vertical, net ? -10 * size : 0)
+                // clear of the screen's own round corners
+                .padding(.horizontal, net && side == 0 ? 5 * size : 0)
             }
-            .padding(.leading, 13 * size)
-            .padding(.trailing, 13 * size)
+            .padding(.horizontal, 13 * size)
             .padding(.vertical, 6 * size)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(ground(lit))

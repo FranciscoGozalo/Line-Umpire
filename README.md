@@ -87,8 +87,15 @@ real umpire would"), as real umpires do it: the score itself is only ever worded
 
 ## Before a build for TestFlight
 
-- The Watch app's App ID (`com.franciscogozalo.lineumpire.watchkitapp`) needs HealthKit, for the workout.
+- **Signing** (done on 25 December 2026): HealthKit is on for the Watch app's App ID
+  (`com.franciscogozalo.lineumpire.watchkitapp`), and EAS holds an App Store profile for each app, the Watch's with
+  HealthKit in it. Turning a capability on or off makes the App ID's profiles invalid: they are made again on their own,
+  with no build queued, by `EXPO_NO_CAPABILITY_SYNC=1 npx eas-cli credentials:configure-build -p ios -e production` in a
+  terminal that can answer (yes to each question). A build is then
+  `EXPO_NO_CAPABILITY_SYNC=1 npx eas-cli build --platform ios --profile production --non-interactive --auto-submit`.
 - It is version 1.0.0, so no update reaches the 0.x builds on TestFlight, and none of theirs reaches it.
 - What only a real iPhone and Apple Watch can show: that the score on the Watch appears on the scoreboard, and a finished
-  match among iPhone's; how loud the Watch is on a court; whether it speaks with the wrist down; how soon after the tap a
-  call starts from iPhone, and through a Bluetooth speaker; that a reel is filmed with its sound; what the Watch measures.
+  match among iPhone's; how loud the Watch is on a court; that it speaks with the wrist down; how soon after the tap a
+  call starts from iPhone, and through a Bluetooth speaker; that a reel is filmed with its sound; Health's question at the
+  first match, the workout in Fitness and what the Watch measured on the match's page; and whether the net is easy to hit
+  between points.
