@@ -195,7 +195,8 @@ private func words(_ title: String, _ detail: String) -> some View {
             Text(title)
         } else {
             VStack(alignment: .leading, spacing: 0) {
-                ForEach(lines, id: \.self) { Text($0).lineLimit(1).minimumScaleFactor(0.7) }
+                // only for want of width: a list’s row, asked how tall it is, would shrink them for want of height too
+                ForEach(lines, id: \.self) { Text($0).lineLimit(1).minimumScaleFactor(0.7).fixedSize(horizontal: false, vertical: true) }
             }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(lines.joined(separator: " "))
