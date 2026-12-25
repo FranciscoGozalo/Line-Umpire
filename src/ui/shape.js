@@ -62,6 +62,11 @@ export const CAP = 0.74;
    taller; in a shorter one they ride up out of the middle, by a tenth of their size at 1 (seen on 25 December 2026). */
 export const LINE = 1.2;
 
+/* How wide a name is, by the size it is set in, letter by letter: a semibold San Francisco's, a little generous. */
+const LETTER = { m: 0.88, w: 0.82, M: 0.92, W: 1, i: 0.28, j: 0.29, l: 0.28, I: 0.31, f: 0.38, t: 0.39, r: 0.41, ' ': 0.27, '&': 0.72 };
+export const widthOf = (words) => Array.from(words).reduce((n, c) => n + (LETTER[c] || (c === c.toLowerCase() ? 0.59 : 0.71)), 0);
+export const fitted = (words, room, most, least = 13) => Math.max(least, Math.min(most, Math.floor(room / Math.max(0.5, widthOf(words)))));
+
 /* The size words are set in to fit a width on one line, `most` at most and `least` at least: worked out from how many
    letters there are, so that it is the same before they are drawn as after. */
 export const sizeFor = (words, room, most, least = 20, each = 0.545) => Math.max(least, Math.min(most, Math.floor(room / Math.max(1, words.length * each))));

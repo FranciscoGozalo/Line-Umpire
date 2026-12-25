@@ -4,7 +4,7 @@ import React from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 import { cleanName } from '../core/match';
 import { PlusIcon } from './icons';
-import { Round } from './kit';
+import { Round, SIDE } from './kit';
 import { useColours, useType } from './theme';
 
 export const narrowed = (list, typed, nameOf = (x) => x) => { const t = cleanName(typed).toLowerCase(); return t ? list.filter((x) => nameOf(x).toLowerCase().includes(t)) : list; };
@@ -43,6 +43,6 @@ export function AddPlayer({ typed, setTyped, onAdd }) {
 }
 
 const s = StyleSheet.create({
-  field: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 60 },
+  field: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 60, paddingLeft: SIDE, paddingRight: 8 },
   input: { flex: 1, minHeight: 48, paddingVertical: 8 },
 });

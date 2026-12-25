@@ -12,4 +12,5 @@ if (os === 'iOS') {
   console.error(`${newest.name}: ${can.map((x) => x.name).filter((x) => /iPhone/.test(x)).join(', ')}`);
   found.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
 }
+if (!found.length) { console.error(`None is named ${name}.`); process.exit(1); }
 console.log(newest.identifier, found.pop().identifier);

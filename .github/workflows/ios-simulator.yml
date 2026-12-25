@@ -21,6 +21,10 @@ on:
         description: "With watch or iphone: only these pages (match names long…; new-first who scoreboard making…), for a change to a few; none: all of them"
         required: false
         default: ""
+      device:
+        description: "Which iPhone, by its name, the newest that matches: ^iPhone Duo$ where the Mac has one (the log lists those it has)"
+        required: false
+        default: "^iPhone.*Pro$"
 
 jobs:
   simulator:
@@ -126,10 +130,11 @@ jobs:
         env:
           ONLY: ${{ inputs.only }}
           PAGES: ${{ inputs.pages }}
+          NAMED: ${{ inputs.device }}
         run: |
           APP=$(ls -d build/Build/Products/Release-iphonesimulator/*.app | head -1)
           # The iPhone and the Watch are made and paired before either starts: paired later, neither sees the other's app.
-          read RUNTIME KIND < <(node tools/simulator.cjs iOS '^iPhone.*Pro$')
+          read RUNTIME KIND < <(node tools/simulator.cjs iOS "$NAMED")
           DEVICE=$(xcrun simctl create "Umpire iPhone" "$KIND" "$RUNTIME")
           if [ "$ONLY" != iphone ]; then
             read RUNTIME KIND < <(node tools/simulator.cjs watchOS 'Series.*4[56]mm')
@@ -168,6 +173,7 @@ jobs:
           show "screen=who&about=10" iphone-05-who
           show "screen=matches&menu=players" iphone-05-players
           show "screen=new&match=play" iphone-06-playing
+          show "screen=new&names=again" iphone-06-again
           show "screen=board&match=called" iphone-07-scoreboard
           show "screen=board&match=deuce" iphone-08-advantage
           show "screen=board&match=long" iphone-09-long-names
@@ -179,10 +185,13 @@ jobs:
           show "screen=match&about=1" iphone-15-match-doubles
           show "screen=numbers" iphone-16-numbers
           show "screen=player" iphone-17-player
-          show "screen=voice" iphone-18-voice
+          show "screen=settings" iphone-18-settings
+          show "screen=settings&keys=1" iphone-18-settings-keys
+          show "screen=names&keys=1" iphone-18-names
           show "screen=reel" iphone-19-reel 8
           xcrun simctl ui "$DEVICE" appearance dark
           show "screen=new" iphone-20-new-dark
+          show "screen=new&match=play" iphone-20-playing-dark
           show "screen=new&menu=format" iphone-21-menu-dark
           show "screen=board&match=called" iphone-22-scoreboard-dark
           show "screen=match" iphone-23-match-dark

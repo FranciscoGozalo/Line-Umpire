@@ -2,11 +2,13 @@
    float; the rows of a page are plain and are pressed whole. The least there is to press is 44 points. */
 import React, { useEffect, useRef } from 'react';
 import { Animated, Platform, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+import { Panel } from './card';
 import { Glass, liquidGlass } from './glass';
 import { Chevron, TickIcon } from './icons';
 import { themed, useColours, useType } from './theme';
 
 export { useReduceMotion } from './theme';
+export const SIDE = 18; // from a panel's edge to its words
 
 // Words grow with Larger Text by up to two fifths, which every row has room for.
 export function Tx({ style, children, ...rest }) {
@@ -80,25 +82,54 @@ export function Section({ title, footer, children, style }) {
   );
 }
 
-export function Rule() {
+// inset: between rows, from where their words start
+export function Rule({ inset }) {
   const C = useColours();
-  return <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: C.line }} />;
+  return <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: C.line, marginLeft: inset ? SIDE : 0 }} />;
 }
-// Rows with a hairline over each.
+// Rows on their panel, a hairline between them.
 export function Rows({ children }) {
-  return React.Children.toArray(children).filter(Boolean).map((child, i) => <React.Fragment key={child.key || i}><Rule />{child}</React.Fragment>);
+  const all = React.Children.toArray(children).filter(Boolean);
+  return all.length ? <Panel>{all.map((child, i) => <React.Fragment key={child.key || i}>{i ? <Rule inset /> : null}{child}</React.Fragment>)}</Panel> : null;
+}
+// A player's initial, in their side's colour once they are on one: 0 yours, 1 the other's.
+export function Disc({ name, side = null, size = 36 }) {
+  const C = useColours();
+  const letter = Math.round(size * 0.44);
+  const on = side === 0 ? [C.you, C.dark ? C.onLime : '#FFFFFF'] : side === 1 ? [C.ink, C.dark ? C.onLime : '#FFFFFF'] : [C.fill, C.ink];
+  return (
+    <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: on[0], alignItems: 'center', justifyContent: 'center' }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      <Tx maxFontSizeMultiplier={1} style={{ color: on[1], fontSize: letter, lineHeight: Math.round(letter * 1.27), fontWeight: '600' }}>{Array.from(name)[0].toUpperCase()}</Tx>
+    </View>
+  );
+}
+// Figures side by side, each over what it is: [[figure, words], …].
+export function Figures({ of }) {
+  const T = useType();
+  const C = useColours();
+  return (
+    <View style={s.figures} accessible accessibilityLabel={of.map(([v, words]) => `${words}: ${v}`).join(', ')}>
+      {of.map(([v, words], i) => (
+        <View key={words} style={[s.figure, i > 0 && { borderLeftWidth: StyleSheet.hairlineWidth, borderColor: C.line, paddingLeft: 16 }]}>
+          <Tx {...oneLine(0.6)} maxFontSizeMultiplier={1.2} style={[T.num, s.big, { color: i === 1 ? C.you : C.ink }]}>{v}</Tx>
+          <Tx {...oneLine(0.7)} maxFontSizeMultiplier={1.2} style={T.foot}>{words}</Tx>
+        </View>
+      ))}
+    </View>
+  );
 }
 
 /* A row: its name, something under it, and at its end a value, a tick, or a chevron where it opens something. ticked: one
    of a list to tick; actions and onAction are VoiceOver's (a row that is swiped has Delete there too). */
-export function Row({ title, detail, value, right, onPress, opens, danger, step, ticked, disabled, label, actions, onAction, big }) {
+export function Row({ title, detail, value, right, onPress, opens, danger, step, ticked, disabled, label, actions, onAction, left, picked }) {
   const C = useColours();
   const T = useType();
   const ink = danger ? C.danger : step ? C.you : C.ink;
   const inside = (
     <>
+      {left || null}
       <View style={s.words}>
-        <Tx style={[big ? T.name : T.body, { color: ink }, step && s.step]}>{title}</Tx>
+        <Tx style={[T.body, { color: ink }, (step || picked) && s.step]}>{title}</Tx>
         {detail ? <Tx style={T.soft}>{detail}</Tx> : null}
       </View>
       {value != null ? <Tx style={[T.body, T.num, s.value, { color: C.soft }]}>{value}</Tx> : null}
@@ -117,7 +148,7 @@ export function Row({ title, detail, value, right, onPress, opens, danger, step,
       onAccessibilityAction={actions && onAction ? (e) => onAction(e.nativeEvent.actionName) : undefined}
       disabled={disabled}
       onPress={onPress}
-      style={({ pressed }) => [s.row, { opacity: disabled ? 0.4 : pressed ? 0.5 : 1 }]}
+      style={({ pressed }) => [s.row, picked && { backgroundColor: C.fill }, { opacity: disabled ? 0.4 : pressed ? 0.5 : 1 }]}
     >
       {inside}
     </Pressable>
@@ -135,17 +166,18 @@ export function SwitchRow({ title, detail, value, onChange }) {
   );
 }
 
-/* A figure for both sides, yours first and in your colour, with the bar they share. tight: where there is little room across. */
+/* A figure for both sides, yours first and in your colour, with the bar they share. tight: where there is little room across, what it is stands over it. */
 export function Compared({ title, values, share, names, tight }) {
   const T = useType();
   const b = useB();
   const said = values.map((v) => (v === '–' ? 'not recorded' : v));
   return (
     <View style={b.box} accessible accessibilityLabel={`${title}: ${names[0]} ${said[0]}, ${names[1]} ${said[1]}`}>
+      {tight ? <Tx {...oneLine(0.75)} maxFontSizeMultiplier={1.2} style={[T.foot, b.over]}>{title}</Tx> : null}
       <View style={b.line}>
-        <Tx numberOfLines={1} maxFontSizeMultiplier={1.2} style={[b.value, tight && b.tight, T.num, b.you]}>{values[0]}</Tx>
-        <Tx {...oneLine(0.75)} maxFontSizeMultiplier={1.2} style={[T.soft, tight && b.less]}>{title}</Tx>
-        <Tx numberOfLines={1} maxFontSizeMultiplier={1.2} style={[b.value, tight && b.tight, T.num, b.right]}>{values[1]}</Tx>
+        <Tx numberOfLines={1} maxFontSizeMultiplier={1.2} style={[b.value, T.num, b.you]}>{values[0]}</Tx>
+        {tight ? null : <Tx {...oneLine(0.75)} maxFontSizeMultiplier={1.2} style={T.soft}>{title}</Tx>}
+        <Tx numberOfLines={1} maxFontSizeMultiplier={1.2} style={[b.value, T.num, b.right]}>{values[1]}</Tx>
       </View>
       <View style={b.bars}>
         <View style={[b.bar, b.first, { flex: Math.max(0.001, share[0]) }]} />
@@ -155,13 +187,12 @@ export function Compared({ title, values, share, names, tight }) {
   );
 }
 const useB = themed((C) => StyleSheet.create({
-  box: { paddingTop: 13, paddingBottom: 14, gap: 9 },
+  box: { paddingHorizontal: SIDE, paddingTop: 13, paddingBottom: 14, gap: 9 },
   line: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
   value: { flex: 1, color: C.ink, fontSize: 23, lineHeight: 28, fontWeight: '600', letterSpacing: -0.5 },
   you: { color: C.you },
   right: { textAlign: 'right' },
-  tight: { fontSize: 19 },
-  less: { fontSize: 13 },
+  over: { textAlign: 'center', marginBottom: -7 },
   bars: { flexDirection: 'row', gap: 3 },
   bar: { height: 4, borderRadius: 2 },
   first: { backgroundColor: C.you },
@@ -175,12 +206,15 @@ export function Ball({ size = 12, style }) {
 }
 
 const s = StyleSheet.create({
+  figures: { flexDirection: 'row', gap: 16 },
+  figure: { flex: 1, gap: 2 },
+  big: { fontSize: 27, lineHeight: 33, fontWeight: '600', letterSpacing: -0.8 },
   round: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   choice: { flexDirection: 'row', height: 48, borderRadius: 24, padding: 4 },
   one: { flex: 1, borderRadius: 20, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 14 },
-  sectionTitle: { marginBottom: 9, fontWeight: '500' },
-  sectionFoot: { marginTop: 9 },
-  row: { minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 11 },
+  sectionTitle: { marginBottom: 9, marginLeft: SIDE, fontWeight: '500' },
+  sectionFoot: { marginTop: 9, marginHorizontal: SIDE },
+  row: { minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 11, paddingHorizontal: SIDE },
   words: { flex: 1, gap: 3 },
   step: { fontWeight: '500' },
   value: { flexShrink: 1, maxWidth: '62%', textAlign: 'right' },

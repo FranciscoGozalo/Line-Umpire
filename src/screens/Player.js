@@ -5,14 +5,38 @@ import { StyleSheet, View } from 'react-native';
 import { resultOf } from '../core/match';
 import { playerOf } from '../core/players';
 import { useUmpire } from '../umpire';
-import { Row, Rows, Section, Tx } from '../ui/kit';
+import { Card } from '../ui/card';
+import { Disc, Row, Rows, Section, Tx } from '../ui/kit';
 import { Line } from '../ui/line';
 import { Page } from '../ui/page';
-import { useType } from '../ui/theme';
+import { useColours, useType } from '../ui/theme';
 import { dayOf } from '../when';
 
 const LINE_MOST = 12; // matches on the chart, the latest
 export const wonWords = ({ played, won }) => (played ? `Won ${won} of ${played}` : 'No matches yet');
+
+function About({ p, line, whole }) {
+  const T = useType();
+  const C = useColours();
+  return (
+    <>
+      <View style={s.about}>
+        <View style={s.words}>
+          {whole ? <Tx style={T.name} accessibilityRole="header">{p.name}</Tx> : null}
+          <Tx style={T.soft}>{p.played === 1 ? 'Match won' : 'Matches won'}</Tx>
+          <Tx maxFontSizeMultiplier={1.2} style={[s.won, T.num, { color: C.ink }]}><Tx style={{ color: C.you }}>{p.won}</Tx>{` of ${p.played}`}</Tx>
+        </View>
+        <Disc name={p.name} side={0} size={58} />
+      </View>
+      {line.length > 1 ? (
+        <View style={s.served}>
+          <Tx style={T.soft}>Points won on serve</Tx>
+          <Line points={line.map((x) => ({ label: dayOf(x.id), value: x.percent }))} label={`Points won on serve, match by match: ${line.map((x) => `${dayOf(x.id)} ${x.percent}%`).join(', ')}`} />
+        </View>
+      ) : null}
+    </>
+  );
+}
 
 // part: 'serve' or 'rest'; whole: all of them under each other, with the name over them (beside the list on an open Duo)
 export function PlayerParts({ name, go, part, whole }) {
@@ -22,17 +46,7 @@ export function PlayerParts({ name, go, part, whole }) {
   if (!p) return part === 'rest' ? null : <View>{whole ? <Tx style={T.title} accessibilityRole="header">{name}</Tx> : null}<Tx style={T.say}>No matches yet.</Tx></View>;
   const line = p.line.slice(-LINE_MOST);
   const some = p.line.length < p.played;
-  const serve = (
-    <View style={s.parts}>
-      <View>
-        {whole ? <Tx style={T.title} accessibilityRole="header">{p.name}</Tx> : null}
-        <Tx style={T.say}>{`${wonWords(p)} ${p.played === 1 ? 'match' : 'matches'}.`}</Tx>
-      </View>
-      {line.length > 1 ? (
-        <Section title="Points won on serve"><Line points={line.map((x) => ({ label: dayOf(x.id), value: x.percent }))} label={`Points won on serve, match by match: ${line.map((x) => `${dayOf(x.id)} ${x.percent}%`).join(', ')}`} /></Section>
-      ) : null}
-    </View>
-  );
+  const serve = <Card><About {...{ p, line, whole }} /></Card>;
   const rest = (
     <View style={s.parts}>
       {p.rows.length ? (
@@ -40,13 +54,13 @@ export function PlayerParts({ name, go, part, whole }) {
           <Rows>{p.rows.map((r) => <Row key={r.title} title={r.title} detail={r.last && r.last !== '–' ? `Last match ${r.last}` : null} value={r.value} label={`${r.title}: ${r.value}${r.last && r.last !== '–' ? `. Last match ${r.last}` : ''}`} />)}</Rows>
         </Section>
       ) : null}
-      {p.partners.length ? <Section title="Partners"><Rows>{p.partners.map((x) => <Row key={x.name.toLowerCase()} title={x.name} value={wonWords(x)} />)}</Rows></Section> : null}
+      {p.partners.length ? <Section title="Partners"><Rows>{p.partners.map((x) => <Row key={x.name.toLowerCase()} left={<Disc name={x.name} />} title={x.name} value={wonWords(x)} />)}</Rows></Section> : null}
       <Section title="Matches">
         <Rows>{p.matches.map((m) => { const { words } = resultOf(m); return <Row key={m.id} title={words} detail={dayOf(m.id)} label={`${words}. ${dayOf(m.id)}`} opens onPress={() => go('match', m.id)} />; })}</Rows>
       </Section>
     </View>
   );
-  return whole ? <View style={s.parts}>{serve}{rest}</View> : part === 'serve' ? serve : rest;
+  return whole ? <View style={[s.parts, { gap: 26 }]}>{serve}{rest}</View> : part === 'serve' ? serve : rest;
 }
 
 export default function Player({ go, back, id }) {
@@ -55,4 +69,10 @@ export default function Player({ go, back, id }) {
   return <Page title={p ? p.name : id} onBack={back} left={<PlayerParts name={id} go={go} part="serve" />} right={p ? <PlayerParts name={id} go={go} part="rest" /> : null} />;
 }
 
-const s = StyleSheet.create({ parts: { gap: 32 } });
+const s = StyleSheet.create({
+  parts: { gap: 28 },
+  about: { flexDirection: 'row', alignItems: 'center', gap: 16 },
+  words: { flex: 1, gap: 2 },
+  won: { fontSize: 38, lineHeight: 46, fontWeight: '600', letterSpacing: -1.2 },
+  served: { marginTop: 18, gap: 4 },
+});

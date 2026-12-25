@@ -40,7 +40,7 @@ is the same app (`com.franciscogozalo.lineumpire`).
 - **Who serves, by name.** In doubles each pair is asked once, as its first game begins, which of the two serves; they
   serve in turn after that (`order` in a match), and Change Server puts it right at any time without touching the points.
   The ball is beside the server's name on the Watch and the scoreboard, and the umpire says "Priya to serve." as each game
-  begins (Voice › Who Serves, on iPhone). It is what gives each player serving numbers of their own.
+  begins (Settings › Who Serves, on iPhone). It is what gives each player serving numbers of their own.
 - **A timed change of ends** (Francisco: "the timing for changes add as an option at match setup"; Format › Timed Change of
   Ends, off to begin with): 90 seconds, two minutes after a set, and "Time." with 30 to go, as officials time them (ITF
   Duties and Procedures for Officials); none after a set's first game or in a tie-break. The middle button counts it down,
@@ -71,7 +71,19 @@ is the same app (`com.franciscogozalo.lineumpire`).
 Three screens, one after another, and nothing before them (Francisco, 25 December 2026, of the third design shown: "That looks
 great"; "polished, clean, minimalist where it counts, meaningful where it needs to"): **New Match**, whose names, server and
 format are changed where they stand; **the scoreboard**; and **the match**, told in a sentence, its points as one line, then its
-numbers. Matches and Players, a player, the voice and the reel's page are behind two small buttons.
+numbers. Matches and Players are behind one small button, Settings behind the other.
+
+- **The match stands on a green card, the rest on panels** (Francisco, once 1.1.0 (7) was on an iPhone: "The app interface looks
+  barebones"; `src/ui/card.js`, `matchup.js`, `result.js`). One deep green card to a page, lit from its top corners as The Tennis
+  Broker's are, for what the page is about: the match being set up, with the two sides' head to head; the one being played, its
+  score, its line so far and its numbers under it; the one that is over; a player. Recent matches are on the first page, each with
+  its line drawn small, and Matches opens on how many were played and won. Every small word on the card is held to 4.5:1 with its
+  lights at their strongest (`test/look.test.mjs`). The scoreboard stays bare: two scores, as large as they go.
+- **Settings** (the same day: "ElevenLabs Key and Claude should sit behind a settings button"; `src/screens/Settings.js`): what is
+  called besides the score, the players' names (`Names.js`), and the two keys, each checked as it is pasted, at no cost, and saying
+  whether it works. The reel's page only says where they are.
+- **iPhone Duo's status** is kept clear of (`src/ui/shape.js` `STATUS`, measured on Francisco's screenshots): the page's small
+  buttons stand on its line, under the battery's ring, with an activity in the Dynamic Island or without.
 
 - **Who's Playing?** is asked as a match is set up (Francisco, the same evening: "Players name shouldn't be a menu, it should ask for
   players when setting a match and store them as players (like the tennis broker)"; `src/screens/Who.js`): the seats, and every
@@ -112,7 +124,7 @@ highlights", not a report). One reel, in place of the plain one and the trailer 
   (`studio/film.js` `playings`). The music is The Tennis Broker's own, fetched before a build (`npm run music`; EAS runs it)
   rather than kept here. 1.0.0 (5) was built with three of the tracks (25, 30 and 40 seconds) and uses those.
 - **The narrator** is The Tennis Broker, recorded by ElevenLabs as the reel is made ("The narrator should be sent to elevenlabs to
-  generate on the fly like the reels in the tennis broker app"), with the key of the Voice page and each line's delivery
+  generate on the fly like the reels in the tennis broker app"), with the key kept in Settings and each line's delivery
   (`src/narrator.js`, `src/elevenlabs.js`, `src/core/narrator.js`): two lines at a time, each kept by its words, so the same reel
   again costs nothing and one more page only its own line. About 300 to 400 characters a reel. If it can't be recorded, the reel
   isn't made without it: the page says why, and Narrator can be turned off. With no key its words are only on the screen, and
@@ -158,7 +170,7 @@ real umpire would"), as real umpires do it: the score itself is only ever worded
   between rising numbers is read as a range ("fifteen to forty"), so those were asked for with a comma; `[measured]` can
   break a short score in two ("Six. Love."), where `[firm]` or `[clearly]` keeps it whole. Each was listened back to by a
   speech recogniser, and its pitch, pauses and length measured, before it was kept.
-- **Names** are recorded from iPhone with an ElevenLabs key of one's own (Voice, kept in the Keychain), each take with its
+- **Names** are recorded from iPhone with an ElevenLabs key of one's own (Settings › Players' Names; the key is kept in the Keychain), each take with its
   delivery too (`src/core/names.js`). In doubles that is each player's own name, for who serves, and the pair's together
   ("Ana and Ben"), for the score. A name recorded by 1.0.0 (4), before the deliveries, is to be recorded again. For the
   App Store that has to become a service of ours, with its line in the Privacy Policy.

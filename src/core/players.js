@@ -9,9 +9,9 @@ import { percent, servedRows, statsOf } from './stats.js';
 
 const same = (name) => name.toLowerCase();
 
-// a match's numbers are worked out once, however many of its players are looked at
+// a match's numbers are worked out once, however many pages show them
 const known = new WeakMap();
-const statsFor = (match) => {
+export const statsFor = (match) => {
   if (!known.has(match)) known.set(match, statsOf(match));
   return known.get(match);
 };
@@ -106,3 +106,27 @@ export function playerOf(matches, name) {
     partners: [...partners.values()].sort((a, b) => b.played - a.played || b.won - a.won),
   };
 }
+
+/* How the two sides of a match have done against each other before it: { played, won: [yours, theirs] }, whichever side each
+   was on then; null where a side has nobody named. In doubles it is these two pairs, whoever is written first. */
+export function rivalryOf(matches, setup, but = null) {
+  const side = (s, i) => (s.kind === 'doubles' ? s.players[i] : [s.players[i][0]]).map(same).sort().join('|');
+  const each = setup.kind === 'doubles' ? [0, 1] : [0];
+  if ([0, 1].some((i) => each.some((k) => !setup.players[i][k]))) return null;
+  const [a, b] = [side(setup, 0), side(setup, 1)];
+  const won = [0, 0];
+  let played = 0;
+  for (const m of matches) {
+    if (m.id === but || m.setup.kind !== setup.kind) continue;
+    const [x, y] = [side(m.setup, 0), side(m.setup, 1)];
+    const turned = x === b && y === a;
+    if (!turned && !(x === a && y === b)) continue;
+    played++;
+    const w = stateOf(m).winner;
+    if (w === 0 || w === 1) won[turned ? 1 - w : w]++;
+  }
+  return { played, won };
+}
+
+// All the matches together: how many, how many of them your side won, and the minutes on court.
+export const tallyOf = (matches) => matches.reduce((t, m) => ({ played: t.played + 1, won: t.won + (stateOf(m).winner === 0 ? 1 : 0), minutes: t.minutes + ((statsFor(m) || {}).minutes || 0) }), { played: 0, won: 0, minutes: 0 });

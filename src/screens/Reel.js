@@ -3,7 +3,7 @@
    where there is a key to record with, then films it on this iPhone in the time it takes to play, and hands it to iOS's share
    sheet. The film itself is sent nowhere until then. */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Linking, Share, StyleSheet, View } from 'react-native';
+import { Share, StyleSheet, View } from 'react-native';
 import { bytes, have } from '../../modules/umpire';
 import { sayable, takes } from '../core/calls';
 import { spokenNames } from '../core/match';
@@ -14,18 +14,15 @@ import { deliveryOf, plotOf } from '../core/story';
 import { stayAwake } from '../awake';
 import { keyNow } from '../elevenlabs';
 import { choices, choose, recordedFor, recordingOf, recordLine, tidy, useNarrator } from '../narrator';
-import { pasted } from '../paste';
-import { previewMake, previewScreen } from '../preview';
+import { previewKeys, previewMake, previewScreen } from '../preview';
 import { hasName, useUmpire } from '../umpire';
 import { Studio } from '../ui/Studio';
-import { useAsk } from '../ui/ask';
 import { CloseIcon } from '../ui/icons';
 import { Go, Row, Rows, Section, SwitchRow, Tx, useReduceMotion } from '../ui/kit';
 import { Page, useShape } from '../ui/page';
 import { themed, useType } from '../ui/theme';
 import { dayOf, stampOf } from '../when';
 
-const KEYS = 'https://platform.claude.com/settings/keys'; // where a Claude key is made
 const there = (id) => have([id]).size === 1;
 const WRONG = {
   away: 'Umpire has to stay in front while the reel is made. Try again.',
@@ -37,15 +34,14 @@ const UNSAID = {
   offline: 'The narrator couldn’t be recorded: ElevenLabs couldn’t be reached. Try again, or turn Narrator off.',
   busy_there: 'The narrator couldn’t be recorded: ElevenLabs is busy. Try again in a moment.',
   spent: 'The narrator couldn’t be recorded: your ElevenLabs account has no credits left. Turn Narrator off to make the reel without it.',
-  refused: 'The narrator couldn’t be recorded: ElevenLabs didn’t accept your key. Paste it again in Voice, or turn Narrator off.',
+  refused: 'The narrator couldn’t be recorded: ElevenLabs didn’t accept your key. Paste it again in Settings, or turn Narrator off.',
   novoice: 'The narrator couldn’t be recorded: your ElevenLabs account has no voice called The Tennis Broker. Turn Narrator off to make the reel without it.',
-  none: 'The narrator needs your ElevenLabs key. Paste it in Voice, or turn Narrator off.',
+  none: 'The narrator needs your ElevenLabs key. Add it in Settings, or turn Narrator off.',
   full: 'The narrator couldn’t be saved. Free some space on this iPhone, then try again.',
 };
 // what came of asking Claude (core/brief.js)
 const UNWRITTEN = {
-  bad: 'What was copied isn’t a Claude key. Copy the key itself, then try again.',
-  refused: 'Claude didn’t accept the key. Remove it, then paste it again.',
+  refused: 'Claude didn’t accept your key. Paste it again in Settings.',
   spent: 'Your Claude account has no credit. Add some on Claude’s website, then tap Write Another.',
   busy: 'Claude is busy. Try again in a moment.',
   failed: 'Something went wrong at Claude. Try again later.',
@@ -94,14 +90,13 @@ function Build({ go, back, match, plot }) {
   const still = useReduceMotion();
   const shape = useShape();
   const { h } = shape;
-  const [ask, sheet] = useAsk();
   const last = useMemo(choices, []);
   // the Watch's own figures are asked for each time: a reel never shows them because the one before did
   const [chosen, setChosen] = useState(() => (Array.isArray(last.chosen) ? last.chosen : USUAL));
   const [music, setMusic] = useState(last.music !== false);
   const [umpire, setUmpire] = useState(last.umpire !== false);
   const [narrator, setNarrator] = useState(last.narrator !== false);
-  const [voiced, setVoiced] = useState(false); // there is an ElevenLabs key
+  const [voiced, setVoiced] = useState(previewKeys); // there is an ElevenLabs key
   const [making, setMaking] = useState(null); // { recording: done, of } or { at: 0 to 1 }
   const [note, setNote] = useState('');
   const [heard, setHeard] = useState(0); // lines recorded since the page opened
@@ -196,27 +191,23 @@ function Build({ go, back, match, plot }) {
                 {sections.map((x) => <Row key={x.id} title={x.title} value={`${Math.round(x.ms / 1000)} sec`} onPress={() => pick(x.id)} label={`${x.title}, ${Math.round(x.ms / 1000)} seconds`} ticked={chosen.includes(x.id)} />)}
               </Rows>
             </Section>
-            <Section title="Sound" footer={voiced ? `The narrator is recorded in The Tennis Broker voice with your ElevenLabs credits, each line once. This reel has ${lines}, with the players’ names in some.` : 'With your ElevenLabs key, The Tennis Broker reads the words on screen.'}>
+            <Section title="Sound" footer={voiced ? `The narrator is recorded in The Tennis Broker voice with your ElevenLabs credits, each line once. This reel has ${lines}, with the players’ names in some.` : 'The narrator is The Tennis Broker, reading the words on screen. It needs an ElevenLabs key.'}>
               <Rows>
                 <SwitchRow title="Music" value={music} onChange={set('music', setMusic)} />
                 <SwitchRow title="The Umpire’s Calls" value={umpire} onChange={set('umpire', setUmpire)} />
-                {voiced ? <SwitchRow title="Narrator" value={narrator} onChange={set('narrator', setNarrator)} /> : <Row title="Narrator" value="Add Your Key" opens onPress={() => go('voice')} label="Narrator, add your ElevenLabs key" />}
+                {voiced ? <SwitchRow title="Narrator" value={narrator} onChange={set('narrator', setNarrator)} /> : <Row title="Narrator" value="Set Up in Settings" opens onPress={() => go('settings')} label="Narrator, set up in Settings" />}
               </Rows>
             </Section>
-            <Section title="Words" footer={words.key ? 'Written by Claude for this match. It is sent the score, never a name.' : 'These are Umpire’s own. To have Claude write them for each match, make a key on its website, copy it, then paste it here. Claude is sent the score, never a name.'}>
+            <Section title="Words" footer={words.key ? 'Written by Claude for this match. It is sent the score, never a name.' : 'These are Umpire’s own. With a key, Claude writes them for each match.'}>
               <Rows>
                 <Row title={words.writing ? 'Writing…' : 'Write Another'} step disabled={words.writing} onPress={words.another} />
-                {words.key ? null : <Row title="Get a Claude Key" step onPress={() => Linking.openURL(KEYS).catch(() => {})} label="Get a Claude key, on Claude’s website" />}
-                {words.key
-                  ? <Row title="Claude Key" value={words.key} opens onPress={() => ask({ title: 'Remove Your Claude Key?', message: 'Reels go back to Umpire’s own words. Those already written are kept.', confirm: 'Remove Key', onConfirm: words.forgetKey })} />
-                  : <Row title="Paste Your Key" step onPress={async () => words.setKey(await pasted())} label="Paste your Claude key" />}
+                {words.key ? null : <Row title="Written by Claude" value="Set Up in Settings" opens onPress={() => go('settings')} label="Written by Claude, set up in Settings" />}
               </Rows>
               {words.state && UNWRITTEN[words.state] ? <Tx style={[T.foot, s.under]} accessibilityLiveRegion="polite">{UNWRITTEN[words.state]}</Tx> : null}
             </Section>
           </View>
         )}
       />
-      {sheet}
     </>
   );
 }

@@ -141,7 +141,7 @@ export function SwipeRow({ children, open, full, gone, onSwipe, onDelete, onGone
 
 const s = StyleSheet.create({
   row: { overflow: 'hidden' },
-  red: { backgroundColor: '#C4372B', borderRadius: 14 },
+  red: { backgroundColor: '#C4372B' },
   action: { position: 'absolute', top: 0, bottom: 0, left: 0, width: ACTION, alignItems: 'center', justifyContent: 'center' },
   actionText: { color: '#FFFFFF', fontSize: 16, fontWeight: '600' },
   pressed: { opacity: 0.7 },

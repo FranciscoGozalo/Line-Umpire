@@ -155,6 +155,8 @@ export function statsOf(match) {
 
 export const percent = (won, of) => (of ? Math.round((won / of) * 100) : null);
 export const long = (minutes) => (minutes >= 60 ? `${Math.floor(minutes / 60)} h ${minutes % 60} min` : `${minutes} min`);
+// a longer time, to the nearest half hour once it is hours: "4½ h"
+export const hours = (minutes) => { if (minutes < 60) return `${minutes} min`; const n = Math.round(minutes / 30) / 2; return `${Math.floor(n)}${n % 1 ? '½' : ''} h`; };
 const setWords = (match, i) => (match.setup.format.sets === 1 ? 'set' : ['first set', 'second set', 'final set'][i]);
 
 /* The rows two sides are compared in: { title, values: [as shown], share: [0 to 1 of the row's bar] }. */
@@ -184,6 +186,14 @@ export function serveRows(stats) {
     row('Won on Second Serve', each(second.won, second.of), '%'),
     row('Double Faults', doubles),
   ];
+}
+
+/* The rows that tell a match, the most telling first: points and break points, how each side served, then the rest. */
+export function tellingOf(stats) {
+  const rows = rowsOf(stats);
+  const serve = serveRows(stats);
+  const onServe = (r) => r.title === 'Points Won on Serve';
+  return [...rows.filter((r) => !onServe(r)), ...(serve.length ? [serve[3], ...serve.slice(0, 3)] : []), ...rows.filter(onServe)];
 }
 
 /* How many sudden-death deuces each side won, a row as rowsOf's, or null where there was none. */

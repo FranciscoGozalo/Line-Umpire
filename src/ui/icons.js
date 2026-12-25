@@ -92,12 +92,21 @@ export function ClockIcon({ size = 24, color: given }) {
   return <SF name="clock" size={size} color={color} fill={0.78} drawn={drawn} />;
 }
 
-// The umpire's voice: what it calls, and the names it knows.
-export function VoiceIcon({ size = 24, color: given }) {
+// Settings.
+export function GearIcon({ size = 24, color: given }) {
   const color = useInk(given);
-  const drawn = <Icon size={size}><Path d="M4 10.5v3M8 7.5v9M12 4.5v15M16 8v8M20 10.5v3" {...line(color, 2.1)} /></Icon>;
-  return <SF name="waveform" size={size} color={color} fill={0.8} drawn={drawn} />;
+  const drawn = <Icon size={size}><Path d={GEAR} {...line(color, 1.9)} /><Circle cx={12} cy={12} r={3.1} {...line(color, 1.9)} /></Icon>;
+  return <SF name="gearshape" size={size} color={color} fill={0.82} drawn={drawn} />;
 }
+const GEAR = (() => {
+  const at = (r, a) => `${(12 + r * Math.cos(a)).toFixed(2)} ${(12 + r * Math.sin(a)).toFixed(2)}`;
+  const out = [];
+  for (let i = 0; i < 8; i++) {
+    const a = (i * Math.PI) / 4;
+    out.push(`${i ? 'L' : 'M'}${at(7, a - 0.27)}`, `L${at(9.2, a - 0.17)}`, `L${at(9.2, a + 0.17)}`, `L${at(7, a + 0.27)}`);
+  }
+  return `${out.join('')}Z`;
+})();
 
 export function PlayIcon({ size = 24, color: given }) {
   const color = useInk(given);

@@ -45,7 +45,7 @@ export const STATES = [
   ['board-unnamed', 'screen=board&match=unnamed'], ['board-over', 'screen=board&match=over'],
   ['matches', 'screen=matches'], ['matches-none', 'screen=matches&past=0'], ['match', 'screen=match'], ['match-doubles', 'screen=match&about=1'],
   ['match-unnamed', 'screen=match&about=3'], ['numbers', 'screen=numbers'], ['numbers-doubles', 'screen=numbers&about=1'], ['reel', 'screen=reel'], ['reel-doubles', 'screen=reel&about=1'],
-  ['player', 'screen=player'], ['player-once', 'screen=player&about=Priya'], ['voice', 'screen=voice'], ['voice-none', 'screen=voice&past=0'],
+  ['player', 'screen=player'], ['player-once', 'screen=player&about=Priya'], ['settings', 'screen=settings'], ['settings-keys', 'screen=settings&keys=1'], ['names', 'screen=names&keys=1'], ['names-none', 'screen=names&past=0'], ['reel-keys', 'screen=reel&keys=1'], ['playing-first', 'screen=new&match=first'], ['new-first', 'screen=new&names=0'], ['new-again', 'screen=new&names=again'],
 ];
 
 if (import.meta.url === `file://${process.argv[1]}`) {
@@ -78,14 +78,19 @@ if (import.meta.url === `file://${process.argv[1]}`) {
       const cut = await page.evaluate(() => {
         const found = [];
         for (const el of document.querySelectorAll('div, span')) {
-          if (!el.childNodes.length || ![...el.childNodes].every((n) => n.nodeType === 3) || !el.textContent.trim()) continue;
+          // words, or a line of words with others inside it, as a set's score is
+          if (!el.childNodes.length || !el.textContent.trim() || !([...el.childNodes].every((n) => n.nodeType === 3) || getComputedStyle(el).textOverflow === 'ellipsis')) continue;
           const r = el.getBoundingClientRect();
           if (!r.width) continue;
           // out of sight, as a row's Delete is until it is swiped
           let up = el.parentElement;
           while (up) { const u = up.getBoundingClientRect(); if (getComputedStyle(up).overflowX === 'hidden' && (r.left >= u.right || r.right <= u.left)) break; up = up.parentElement; }
           if (up) continue;
-          if (el.scrollWidth > el.clientWidth + 1) found.push(`"${el.textContent}" is cut`);
+          // its words' own width where iOS would put an ellipsis, a part of a point over included
+          const only = getComputedStyle(el).textOverflow === 'ellipsis';
+          let over = el.scrollWidth > el.clientWidth + 1;
+          if (only && !over && getComputedStyle(el).whiteSpace.includes('nowrap')) { const range = document.createRange(); range.selectNodeContents(el); over = range.getBoundingClientRect().width > r.width + 0.2; }
+          if (over) found.push(`"${el.textContent}" is cut`);
           else if (r.right > innerWidth + 1 || r.left < -1) found.push(`"${el.textContent}" leaves the screen`);
         }
         return found;

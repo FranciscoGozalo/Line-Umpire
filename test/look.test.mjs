@@ -5,12 +5,12 @@ import { readdirSync, readFileSync } from 'node:fs';
 import test from 'node:test';
 import { flowIn, marksOf, placed, setEnds, setWords, standing } from '../src/core/chart.js';
 import { boardOf, setupOf, stateOf } from '../src/core/match.js';
-import { rosterOf } from '../src/core/players.js';
+import { rivalryOf, rosterOf, tallyOf } from '../src/core/players.js';
 import { pastMatches, sampleFor } from '../src/core/sample.js';
 import { formatItems, formatPicked, emptySeat, lengthWords, named, nextSetup, nobody, seat, seatOf, seatsOf, serveIn, serveItems, servePicked, serveWords } from '../src/core/setup.js';
 import { readStart, startOf } from '../src/core/state.js';
-import { statsOf } from '../src/core/stats.js';
-import { CAP, FIGURES, LINE, shapeFor, sizeFor, STATUS } from '../src/ui/shape.js';
+import { hours, statsOf } from '../src/core/stats.js';
+import { CAP, FIGURES, fitted, LINE, shapeFor, sizeFor, STATUS, widthOf } from '../src/ui/shape.js';
 import { SHAPES } from '../tools/preview.mjs';
 
 const inset = ([top, right, bottom, left]) => ({ top, right, bottom, left });
@@ -188,4 +188,47 @@ test('the page’s buttons in a Duo’s column stand on the status’s line, cle
     assert.ok(s.column.top + 2 * 54 < s.h - s.inset.bottom, `${name}: room for two`);
   }
   assert.equal(all.filter(([, s]) => s.column).length, 3);
+});
+
+// WCAG's contrast of a colour laid on another: 'rgba(…)' or '#…' over [r, g, b].
+const parse = (c) => (c[0] === '#' ? [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)).concat(1) : c.match(/[\d.]+/g).map(Number));
+const over = (c, ground) => { const [r, g, b, a = 1] = parse(c); return [r, g, b].map((v, i) => v * a + ground[i] * (1 - a)); };
+const light = (c) => { const [r, g, b] = c.map((v) => { const x = v / 255; return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+const contrast = (a, b) => { const [x, y] = [light(a), light(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
+
+test('every small word on the green card reads, its lights at their strongest', () => {
+  const code = readFileSync('src/ui/theme.js', 'utf8');
+  const card = code.slice(code.indexOf('export const CARD'), code.indexOf('for (const C of'));
+  const [, top, foot, right, , leftColour, left] = card.match(/top: '(#\w+)', foot: '(#\w+)', lamps: \[\[LIME, ([\d.]+)\], \[('(#\w+)'), ([\d.]+)\]\]/).map((x) => x.replace(/'/g, ''));
+  const lime = [215, 242, 74];
+  // where a lamp is brightest, at the card's top; both at once is more than there ever is
+  const lit = [parse(foot).slice(0, 3), over(`rgba(${lime.join(', ')}, ${right})`, parse(top).slice(0, 3)), over(`rgba(${parse(leftColour).slice(0, 3).join(', ')}, ${left})`, parse(top).slice(0, 3))];
+  for (const ground of lit) {
+    assert.ok(contrast(over(card.match(/soft: '([^']+)'/)[1], ground), ground) >= 4.5, `soft ${contrast(over(card.match(/soft: '([^']+)'/)[1], ground), ground).toFixed(2)}`);
+    assert.ok(contrast(lime, ground) >= 4.5, 'lime');
+    assert.ok(contrast(over(card.match(/faint: '([^']+)'/)[1], ground), ground) >= 3, 'faint, which is only ever large');
+  }
+});
+
+test('a name takes no more room than it is thought to', () => {
+  for (const [name, room] of [['Morag', 92], ['Opponent', 92], ['Bartholomew', 252], ['Maximiliana', 252], ['Sam', 300]]) {
+    const size = fitted(name, room, 60);
+    assert.ok(size * widthOf(name) <= room + 0.01 && size >= 13, `${name}: ${size}`);
+  }
+});
+
+test('two sides over the matches between them, whichever side each was on', () => {
+  const past = pastMatches();
+  const singles = (a, b) => setupOf({ kind: 'singles', players: [[a, ''], [b, '']] });
+  assert.deepEqual(rivalryOf(past, singles('Morag', 'Sam')), { played: 1, won: [1, 0] });
+  assert.deepEqual(rivalryOf(past, singles('sam', 'MORAG')), { played: 1, won: [0, 1] });
+  assert.deepEqual(rivalryOf(past, singles('Morag', 'Priya')), { played: 0, won: [0, 0] });
+  assert.equal(rivalryOf(past, singles('Morag', '')), null);
+  assert.deepEqual(rivalryOf(past, setupOf({ kind: 'doubles', players: [['Callum', 'Priya'], ['Morag', 'Ewan']] })), { played: 1, won: [1, 0] });
+  assert.equal(rivalryOf(past, setupOf({ kind: 'doubles', players: [['Callum', ''], ['Morag', 'Ewan']] })), null);
+  assert.deepEqual(rivalryOf(past, singles('Morag', 'Sam'), past[0].id), { played: 0, won: [0, 0] });
+  const all = tallyOf(past);
+  assert.deepEqual([all.played, all.won], [4, 3]);
+  assert.equal(all.minutes, past.reduce((n, m) => n + statsOf(m).minutes, 0));
+  assert.deepEqual([45, 60, 95, 280].map(hours), ['45 min', '1 h', '1½ h', '4½ h']);
 });

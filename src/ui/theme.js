@@ -4,11 +4,13 @@
 
    - One colour means one thing: your side. The Tennis Broker's green on light, its lime on dark; the other side is plain
      ink, and everything else ink or grey. Lime is besides that the page's one main button, and the ball of whoever serves.
-   - A page is words and figures on a plain, warm ground with a little light at its corners: no cards, hairlines between rows.
+   - A page's ground is plain and warm, with a little light at its corners. What the page is about stands on it in a deep green
+     card, lit as The Tennis Broker's are, and the rest on plain panels, a hairline between rows (card.js; Francisco, once it
+     was on an iPhone: "The app interface looks barebones"). The scoreboard alone is bare: two scores, as large as they go.
    - What can be pressed floats over it, in Apple's Liquid Glass (glass.js, menu.ios.js). The score never does.
 
    useColours() is the palette for the iPhone's appearance; themed(make) a screen's own styles, made once for each. */
-import { useEffect, useState } from 'react';
+import { createContext, useContext, useEffect, useState } from 'react';
 import { AccessibilityInfo, Platform, StyleSheet, useColorScheme } from 'react-native';
 
 const LIME = '#D7F24A';
@@ -26,6 +28,8 @@ const LIGHT = {
   wane: 'rgba(15, 21, 18, 0.07)', // and where you weren't
   ring: '#24744F', // round the ball, which light wouldn't show
   lights: [[LIME, 0.42], ['#2F6B4F', 0.2], [LIME, 0.34]],
+  panel: 'rgba(255, 255, 255, 0.74)',
+  edge: 'rgba(255, 255, 255, 0.95)',
   danger: '#AE2E22',
   glass: ['rgba(255, 255, 255, 0.78)', 'rgba(255, 255, 255, 0.98)', 'rgba(15, 21, 18, 0.13)'],
 };
@@ -42,14 +46,30 @@ const DARK = {
   wane: 'rgba(255, 255, 255, 0.08)',
   ring: LIME,
   lights: [[LIME, 0.2], ['#2F6B4F', 0.5], [LIME, 0.2]],
+  panel: 'rgba(255, 255, 255, 0.065)',
+  edge: 'rgba(255, 255, 255, 0.09)',
   danger: '#FF7A6E',
   glass: ['rgba(255, 255, 255, 0.13)', 'rgba(255, 255, 255, 0.22)', 'rgba(0, 0, 0, 0.4)'],
 };
-for (const C of [LIGHT, DARK]) { C.lime = LIME; C.onLime = '#0F1512'; }
-export const PALETTES = { light: LIGHT, dark: DARK };
+// on the deep green card (card.js), the same in light and dark: every small word at 4.5:1 or better, its lights included
+export const CARD = { top: '#255A45', foot: '#1A4331', lamps: [[LIME, 0.14], ['#5FA37F', 0.28]] };
+const ON_CARD = {
+  ...DARK,
+  bg: '#225340',
+  soft: 'rgba(255, 255, 255, 0.86)',
+  faint: 'rgba(255, 255, 255, 0.6)',
+  line: 'rgba(255, 255, 255, 0.2)',
+  fill: 'rgba(255, 255, 255, 0.13)',
+  wash: 'rgba(215, 242, 74, 0.3)',
+  wane: 'rgba(255, 255, 255, 0.11)',
+};
+for (const C of [LIGHT, DARK, ON_CARD]) { C.lime = LIME; C.onLime = '#0F1512'; }
+export const PALETTES = { light: LIGHT, dark: DARK, card: ON_CARD };
 
 export const useScheme = () => (useColorScheme() === 'dark' ? 'dark' : 'light');
-export const useColours = () => PALETTES[useScheme()];
+export const Tone = createContext(null); // 'card' for what stands on one
+function useTone() { const scheme = useScheme(); return useContext(Tone) || scheme; }
+export const useColours = () => PALETTES[useTone()];
 
 function typeFor(C) {
   return StyleSheet.create({
@@ -63,13 +83,13 @@ function typeFor(C) {
     num: { fontVariant: ['tabular-nums'] },
   });
 }
-const TYPE = { light: typeFor(LIGHT), dark: typeFor(DARK) };
-export const useType = () => TYPE[useScheme()];
+const TYPE = { light: typeFor(LIGHT), dark: typeFor(DARK), card: typeFor(ON_CARD) };
+export const useType = () => TYPE[useTone()];
 
 export function themed(make) {
   const made = {};
   return function useStyles() {
-    const scheme = useScheme();
+    const scheme = useTone();
     if (!made[scheme]) made[scheme] = make(PALETTES[scheme], TYPE[scheme]);
     return made[scheme];
   };

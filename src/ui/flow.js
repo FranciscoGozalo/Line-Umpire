@@ -13,6 +13,28 @@ import { Tx } from './kit';
 import { useHold } from './page';
 import { themed, useColours, useType } from './theme';
 
+/* The same line, small and alone, beside a match in a list: its shape, for the eye to know it by. */
+export const Spark = memo(function Spark({ stats, w = 84, h = 26 }) {
+  const C = useColours();
+  const id = useId().replace(/[^A-Za-z0-9]/g, '');
+  const { base, path } = useMemo(() => flowIn(stats.flow, w, h, 1.5), [stats, w, h]);
+  const half = (key, y, tall, colour) => (
+    <React.Fragment key={key}>
+      <Defs><ClipPath id={`${id}${key}`}><Rect x={-2} y={y} width={w + 4} height={tall} /></ClipPath></Defs>
+      <G clipPath={`url(#${id}${key})`}><Path d={path} fill="none" stroke={colour} strokeWidth={1.6} strokeLinejoin="round" strokeLinecap="round" /></G>
+    </React.Fragment>
+  );
+  return (
+    <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      <Svg width={w} height={h}>
+        <Path d={`M2 ${base}H${w - 2}`} stroke={C.line} strokeWidth={1} />
+        {half('a', -2, base + 2, C.you)}
+        {half('b', base, h - base + 2, C.faint)}
+      </Svg>
+    </View>
+  );
+});
+
 const READ = 30; // the words over it
 const LENS = 44;
 const OUT = 6; // beyond its box on every side, for the ring round a point at its end

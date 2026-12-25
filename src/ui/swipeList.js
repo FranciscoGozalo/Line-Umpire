@@ -25,7 +25,7 @@ export function useSwipeList({ items, idOf, row, question, onDelete, word, ruled
     const id = idOf(item);
     return (
       <React.Fragment key={id}>
-        {i || ruled ? <Rule /> : null}
+        {i || ruled ? <Rule inset /> : null}
         <SwipeRow
           open={open === id}
           full={full === id}

@@ -7,12 +7,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Directory, File, Paths } from 'expo-file-system';
 import { fetch } from 'expo/fetch';
-import { writeLines } from './core/brief';
+import { MODELS, writeLines } from './core/brief';
 import { ownLines } from './core/lines';
 import { keyFrom, keyShown, mp3Seconds, wordsHash } from './core/phrases';
 import { checked } from './core/story';
 import { speech } from './elevenlabs';
-import { previewScreen } from './preview';
+import { previewKeys, previewScreen } from './preview';
 import { getSecret, setSecret } from './secure';
 import { fileStore } from './store';
 
@@ -70,19 +70,35 @@ export function tidy() {
 
 const KEY = 'claude';
 const WAIT = 90000;
-export const claudeKey = async () => { const key = await getSecret(KEY); return key ? keyShown(key) : null; };
-// The key as shown, or null when what was pasted isn't one of Anthropic's.
+const WORKS = 'claudeWorks'; // whether it has been accepted since it was pasted
+// { key (as shown: sk-…9c1e, or null), state: 'none' | 'unchecked' | 'ready' | 'refused' | 'offline' | 'bad' }, as elevenlabs.js
+export async function claudeKey() {
+  const key = await getSecret(KEY);
+  return key ? { key: keyShown(key), state: (await getSecret(WORKS)) ? 'ready' : 'unchecked' } : { key: null, state: 'none' };
+}
+// Asks which models it may use, which costs nothing.
+export async function checkClaudeKey() {
+  const key = await getSecret(KEY);
+  if (!key) return { key: null, state: 'none' };
+  let state = 'offline';
+  try {
+    const res = await patient(MODELS.url, { headers: MODELS.headers(key) }, 20000);
+    state = res.ok ? 'ready' : res.status === 401 || res.status === 403 ? 'refused' : 'offline';
+  } catch (e) { /* no signal */ }
+  await setSecret(WORKS, state === 'ready' ? 'yes' : null);
+  return { key: keyShown(key), state };
+}
 export async function keepClaudeKey(text) {
   const key = keyFrom(text);
-  if (!key || !key.startsWith('sk-ant-')) return null;
+  if (!key || !key.startsWith('sk-ant-')) return { key: null, state: 'bad' };
   await setSecret(KEY, key);
-  return keyShown(key);
+  return checkClaudeKey();
 }
-export const forgetClaudeKey = () => setSecret(KEY, null);
+export async function forgetClaudeKey() { await setSecret(KEY, null); await setSecret(WORKS, null); }
 
-async function patient(url, init) {
+async function patient(url, init, wait = WAIT) {
   const ctl = new AbortController();
-  const timer = setTimeout(() => ctl.abort(), WAIT);
+  const timer = setTimeout(() => ctl.abort(), wait);
   try { return await fetch(url, { ...init, signal: ctl.signal }); } finally { clearTimeout(timer); }
 }
 
@@ -97,12 +113,12 @@ const asking = new Map(); // what is being written now, by match, whichever page
 
 /* A match's lines, for every page it could have (slots):
      { lines, writing (Claude is at it), state (what the last asking came back with, null when nothing is wrong),
-       key (Claude's, as shown, or null), another() (Write Another), setKey(text) → whether it was one, forgetKey() } */
+       key (Claude's, as shown, or null: Settings keeps it), another() (Write Another) } */
 export function useNarrator(plot, slots) {
   const [telling, setTelling] = useState(() => tellings().find((t) => t.id === plot.id) || { id: plot.id, turn: 0, lines: null });
   const [writing, setWriting] = useState(false);
   const [state, setState] = useState(null);
-  const [key, setKey] = useState(null);
+  const [key, setKey] = useState(previewKeys ? 'sk-…9c1e' : null);
   const open = useRef(true);
   const say = (one) => { remember(one); if (open.current) setTelling(one); };
 
@@ -123,7 +139,7 @@ export function useNarrator(plot, slots) {
   }
   useEffect(() => {
     if (previewScreen) return undefined;
-    claudeKey().then((k) => {
+    claudeKey().then(({ key: k }) => {
       if (!open.current) return;
       setKey(k);
       if (k && !telling.lines) write(telling.turn);
@@ -139,13 +155,6 @@ export function useNarrator(plot, slots) {
   return {
     lines, writing, state, key,
     another: () => (key ? write(telling.turn + 1) : say({ id: plot.id, turn: telling.turn + 1, lines: null })),
-    setKey: async (text) => {
-      const k = await keepClaudeKey(text);
-      if (!k) { setState('bad'); return; }
-      setKey(k);
-      write(telling.turn);
-    },
-    forgetKey: async () => { await forgetClaudeKey(); setKey(null); setState(null); },
   };
 }
 

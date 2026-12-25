@@ -7,17 +7,42 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { rosterOf } from '../core/players';
 import { emptySeat, seat, seatOf, seatsOf, seatWords } from '../core/setup';
 import { addPlayer, removePlayer, setUp, useUmpire } from '../umpire';
-import { Choice, Go, Row, Rule, Section, Tx } from '../ui/kit';
+import { Card, Panel } from '../ui/card';
+import { Choice, Disc, Go, Row, Rule, Section, Tx } from '../ui/kit';
 import { Page, useShape, Wide } from '../ui/page';
 import { AddPlayer, narrowed, REMOVE } from '../ui/players';
 import { sizeFor } from '../ui/shape';
 import { useSwipeList } from '../ui/swipeList';
 import { themed, useColours, useType } from '../ui/theme';
 
-// id: the seat tapped on New Match, side then place ("10")
-export default function Who({ back, id }) {
+// The seats of the match, theirs over yours: a tap chooses the one to fill.
+function Seats({ all, at, setup, onPick, w }) {
   const T = useType();
   const C = useColours();
+  const s = useS();
+  const line = (side, w) => (
+    <View style={s.line}>
+      {all.filter((x) => x.side === side).map(({ i }, _, both) => {
+        const name = setup.players[side][i];
+        const on = at.side === side && at.i === i;
+        const colour = side ? C.ink : C.you;
+        const words = seatWords(setup, side, i);
+        const size = sizeFor(name || 'Choose', (w - (both.length - 1) * 16) / both.length, 28, 15, 0.62);
+        return (
+          <Pressable key={i} accessibilityRole="button" accessibilityLabel={name ? `${words}, ${name}` : `${words}, nobody yet`} accessibilityState={{ selected: on }} onPress={() => onPick({ side, i, own: true })} style={({ pressed }) => [s.seat, { opacity: pressed ? 0.5 : 1 }]}>
+            <Tx maxFontSizeMultiplier={1.2} style={T.foot}>{words}</Tx>
+            <Tx maxFontSizeMultiplier={1} numberOfLines={1} style={[s.name, { fontSize: size, color: name ? colour : C.faint }]}>{name || 'Choose'}</Tx>
+            <View style={[s.bar, on && { backgroundColor: colour }]} />
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+  return <>{line(1, w)}<View style={s.gap}><Rule /></View>{line(0, w)}</>;
+}
+
+// id: the seat tapped on New Match, side then place ("10")
+export default function Who({ back, id }) {
   const s = useS();
   const { kind: shape, h } = useShape();
   const { setup, people, matches } = useUmpire();
@@ -40,27 +65,9 @@ export default function Who({ back, id }) {
     word: 'Remove',
     row: ({ name }, { closeFirst, remove }) => {
       const in_ = seatOf(setup, name);
-      return <Row title={name} value={in_ ? seatWords(setup, in_.side, in_.i) : null} ticked={!!in_} onPress={closeFirst(() => { tap(name); setTyped(''); })} actions={[{ name: 'delete', label: 'Remove' }]} onAction={remove} />;
+      return <Row title={name} left={<Disc name={name} side={in_ ? in_.side : null} />} value={in_ ? seatWords(setup, in_.side, in_.i) : null} ticked={!!in_} onPress={closeFirst(() => { tap(name); setTyped(''); })} actions={[{ name: 'delete', label: 'Remove' }]} onAction={remove} />;
     },
   });
-  const line = (side, w) => (
-    <View style={s.line}>
-      {all.filter((x) => x.side === side).map(({ i }, _, both) => {
-        const name = setup.players[side][i];
-        const on = at.side === side && at.i === i;
-        const colour = side ? C.ink : C.you;
-        const words = seatWords(setup, side, i);
-        const size = sizeFor(name || 'Choose', (w - (both.length - 1) * 16) / both.length, 28, 15, 0.62);
-        return (
-          <Pressable key={i} accessibilityRole="button" accessibilityLabel={name ? `${words}, ${name}` : `${words}, nobody yet`} accessibilityState={{ selected: on }} onPress={() => setPicked({ side, i, own: true })} style={({ pressed }) => [s.seat, { opacity: pressed ? 0.5 : 1 }]}>
-            <Tx maxFontSizeMultiplier={1.2} style={T.foot}>{words}</Tx>
-            <Tx maxFontSizeMultiplier={1} numberOfLines={1} style={[s.name, { fontSize: size, color: name ? colour : C.faint }]}>{name || 'Choose'}</Tx>
-            <View style={[s.bar, on && { backgroundColor: colour }]} />
-          </Pressable>
-        );
-      })}
-    </View>
-  );
   return (
     <>
       <Page
@@ -69,14 +76,12 @@ export default function Who({ back, id }) {
         left={(
           <View style={s.parts}>
             <Choice label="Singles or doubles" value={setup.kind} onChange={kind} options={[['singles', 'Singles'], ['doubles', 'Doubles']]} />
-            <Wide>{(w) => <>{line(1, w)}<Rule />{line(0, w)}</>}</Wide>
+            <Card style={s.card}><Wide>{(w) => <Seats {...{ all, at, setup, w }} onPick={setPicked} />}</Wide></Card>
           </View>
         )}
         right={(
           <Section title="Players" footer={roster.length ? null : 'Everyone you add is kept here for your next match.'}>
-            <Rule />
-            <AddPlayer typed={typed} setTyped={setTyped} onAdd={add} />
-            {rows}
+            <Panel><AddPlayer typed={typed} setTyped={setTyped} onAdd={add} />{rows}</Panel>
           </Section>
         )}
         // on an iPhone on its side it would lie over the seats: Back does the same
@@ -88,7 +93,9 @@ export default function Who({ back, id }) {
 }
 
 const useS = themed(() => StyleSheet.create({
-  parts: { gap: 14 },
+  parts: { gap: 18 },
+  card: { paddingTop: 10, paddingBottom: 18 },
+  gap: { marginTop: 16, marginBottom: 6 },
   line: { flexDirection: 'row', gap: 16 },
   seat: { flex: 1, paddingTop: 10 },
   name: { lineHeight: 36, fontWeight: '600', letterSpacing: -0.7, paddingRight: 2 },

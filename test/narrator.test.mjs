@@ -18,7 +18,7 @@ const FAKES = {
     export class File { constructor(...p) { this.path = p.map((x) => x.path || x).join('/'); } get exists() { return files().has(this.path); } get size() { return files().get(this.path).data.length; }
       get modificationTime() { return files().get(this.path).at; } create() { if (globalThis.phone.full) throw new Error('no space'); files().set(this.path, { data: new Uint8Array(), at: ++globalThis.phone.now }); }
       delete() { files().delete(this.path); } writeSync(d) { files().get(this.path).data = d; } base64Sync() { return Buffer.from(files().get(this.path).data).toString('base64'); } textSync() { return ''; } }`,
-  './preview': 'export const previewScreen = null;',
+  './preview': 'export const previewScreen = null, previewKeys = false;',
   './secure': 'const s = () => globalThis.phone.secrets; export const getSecret = async (n) => s().get(n) || null; export const setSecret = async (n, v) => { if (v) s().set(n, v); else s().delete(n); return true; };',
 };
 const made = await build({
@@ -94,12 +94,25 @@ test('the oldest recordings go once there are too many', async () => {
 });
 
 test('a Claude key is one of Anthropic’s, and is shown without giving it away', async () => {
-  const { claudeKey, forgetClaudeKey, keepClaudeKey } = await import(file);
+  const { checkClaudeKey, claudeKey, forgetClaudeKey, keepClaudeKey } = await import(file);
   phone();
-  assert.equal(await keepClaudeKey(KEY), null, 'not ElevenLabs’');
   const key = `sk-ant-api03-${'b2'.repeat(30)}`;
-  assert.equal(await keepClaudeKey(key), 'sk-…b2b2');
-  assert.equal(await claudeKey(), 'sk-…b2b2');
+  const asked = globalThis.phone.fetch;
+  const answer = (status) => { globalThis.phone.fetch = async (url, init) => { assert.ok(url.startsWith('https://api.anthropic.com/v1/models')); assert.equal(init.headers['x-api-key'], key); return { ok: status === 200, status }; }; };
+  const shown = 'sk-…b2b2';
+  assert.equal((await keepClaudeKey(KEY)).state, 'bad', 'not ElevenLabs’');
+  assert.deepEqual(await claudeKey(), { key: null, state: 'none' });
+  answer(200);
+  assert.deepEqual(await keepClaudeKey(key), { key: shown, state: 'ready' });
+  assert.deepEqual(await claudeKey(), { key: shown, state: 'ready' });
+  answer(401);
+  assert.deepEqual(await checkClaudeKey(), { key: shown, state: 'refused' });
+  assert.deepEqual(await claudeKey(), { key: shown, state: 'unchecked' });
+  assert.equal((await keepClaudeKey('not a key')).state, 'bad');
+  assert.equal((await claudeKey()).key, shown, 'the one there stays');
+  globalThis.phone.fetch = async () => { throw new Error('no signal'); };
+  assert.equal((await checkClaudeKey()).state, 'offline');
   await forgetClaudeKey();
-  assert.equal(await claudeKey(), null);
+  assert.deepEqual(await claudeKey(), { key: null, state: 'none' });
+  globalThis.phone.fetch = asked;
 });

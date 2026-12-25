@@ -4,6 +4,7 @@
      title      large, at the head of the page         bar     a few words between the buttons at the top, soft
      onBack     the way back, top left                 actions the page's small buttons, at the top, or in the Duo's column
      left right its two halves, one after the other in a column; only left, and it has the whole width
+     near       its second half stands close under the first in a column, as one thing
      over       on an open Duo upright: left above the fold and right below it, instead of one long column
      foot       its main button: under the right half on an open Duo, under the left one where it is low, else at the foot
      footLeft   something at the foot of the left half (else at the foot)
@@ -86,7 +87,7 @@ function Pane({ box, pad, top, foot, back, children, still }) {
   );
 }
 
-export function Page({ title, bar, onBack, actions, left, right, over, foot, footLeft }) {
+export function Page({ title, bar, onBack, actions, left, right, over, near, foot, footLeft }) {
   const sh = useShape();
   const T = useType();
   const { w, h, pad, mid, kind } = sh;
@@ -116,7 +117,7 @@ export function Page({ title, bar, onBack, actions, left, right, over, foot, foo
       </>
     );
   } else {
-    panes = <Pane key="l" box={{ left: 0, top: 0, width: w, height: h }} pad={inside} top={top} foot={!!(foot || footLeft)} back={!!onBack}>{head}{left}{right ? <View style={s.next}>{right}</View> : null}</Pane>;
+    panes = <Pane key="l" box={{ left: 0, top: 0, width: w, height: h }} pad={inside} top={top} foot={!!(foot || footLeft)} back={!!onBack}>{head}{left}{right ? <View style={near ? s.near : s.next}>{right}</View> : null}</Pane>;
   }
   if (!two && (foot || footLeft)) {
     const wide = Math.min(w - pad.l - pad.r, 380);
@@ -163,5 +164,6 @@ const s = StyleSheet.create({
   bottom: { position: 'absolute', left: 0, right: 0, bottom: 0 },
   title: { marginBottom: 14 },
   next: { marginTop: 32 },
+  near: { marginTop: 18 },
   bar: { height: 44, justifyContent: 'center' },
 });

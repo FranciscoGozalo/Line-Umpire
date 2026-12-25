@@ -7,20 +7,21 @@ import { bodyRows } from '../core/reel';
 import { decidersRow, long, momentsOf, playersTable, rowsOf, serveRows, statsOf } from '../core/stats';
 import { forget, useUmpire } from '../umpire';
 import { useAsk } from '../ui/ask';
-import { Compared, oneLine, Row, Rows, Rule, Section, Tx } from '../ui/kit';
+import { Panel } from '../ui/card';
+import { Compared, oneLine, Row, Rows, Rule, Section, SIDE, Tx } from '../ui/kit';
 import { Page, useShape } from '../ui/page';
 import { themed, useType } from '../ui/theme';
 import { whenWords } from '../when';
 
 /* In doubles, how each of the four served, side by side: a figure under each name, the best of them in full. Your two are in
    your colour. */
-function PlayerByPlayer({ table }) {
+function PlayerByPlayer({ table, tight }) {
   const T = useType();
   const s = useS();
   const { names, sides, rows } = table;
   const fit = { ...oneLine(0.6), maxFontSizeMultiplier: 1.2 };
   return (
-    <View>
+    <Panel style={s.table}>
       <View style={s.columns} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
         {names.map((n, i) => <View key={i} style={s.cell}><Tx style={[T.head, s.who, !sides[i] && s.you]} {...fit}>{n}</Tx></View>)}
       </View>
@@ -29,19 +30,18 @@ function PlayerByPlayer({ table }) {
           <Rule />
           <View style={s.served}>
             <Tx style={[T.foot, s.what]}>{r.title}</Tx>
-            <View style={s.columns}>{r.values.map((v, i) => <View key={i} style={s.cell}><Tx style={[s.figure, T.num, r.best[i] && (sides[i] ? s.best : s.you)]} {...fit}>{v}</Tx></View>)}</View>
+            <View style={s.columns}>{r.values.map((v, i) => <View key={i} style={s.cell}><Tx style={[s.figure, tight && s.less, T.num, r.best[i] && (sides[i] ? s.best : s.you)]} {...fit}>{v}</Tx></View>)}</View>
           </View>
         </View>
       ))}
-    </View>
+    </Panel>
   );
 }
 
 export default function Numbers({ back, home, id }) {
   const s = useS();
   const { matches } = useUmpire();
-  const { kind, w } = useShape();
-  const tight = kind === 'low' && w < 760;
+  const tight = useShape().kind === 'low';
   const [ask, sheet] = useAsk();
   const match = matches.find((m) => m.id === id);
   if (!match) return null;
@@ -60,17 +60,17 @@ export default function Numbers({ back, home, id }) {
         title="Every Number"
         onBack={back}
         left={(
-          <View>
+          <Panel>
             <View style={s.names}>
               <Tx style={[T.head, s.you, s.side]} numberOfLines={2}>{names[0]}</Tx>
               <Tx style={[T.head, s.side, s.right]} numberOfLines={2}>{names[1]}</Tx>
             </View>
-            {compared.map((r) => <React.Fragment key={r.title}><Rule /><Compared {...r} names={names} tight={tight} /></React.Fragment>)}
-          </View>
+            {compared.map((r) => <React.Fragment key={r.title}><Rule inset /><Compared {...r} names={names} tight={tight} /></React.Fragment>)}
+          </Panel>
         )}
         right={(
           <View style={s.parts}>
-            {table ? <PlayerByPlayer table={table} /> : null}
+            {table ? <PlayerByPlayer table={table} tight={tight} /> : null}
             {moments.length ? <Section title="Moments"><Rows>{moments.map((m) => <Row key={m.label} title={m.label} detail={m.line} value={m.big} />)}</Rows></Section> : null}
             {body.length ? <Section title="From Apple Watch" footer="Seen by you alone, unless you put it in the reel."><Rows>{body.map((r) => <Row key={r.line} title={r.line} value={`${r.value} ${r.unit}`} />)}</Rows></Section> : null}
             <Section footer={`${whenWords(id)} · ${long(stats.minutes)} · ${formatWords(match.setup.format)}`}><Rows><Row title="Delete Match" danger onPress={remove} /></Rows></Section>
@@ -83,16 +83,18 @@ export default function Numbers({ back, home, id }) {
 }
 
 const useS = themed((C) => StyleSheet.create({
-  names: { flexDirection: 'row', justifyContent: 'space-between', gap: 16, paddingBottom: 12 },
+  names: { flexDirection: 'row', justifyContent: 'space-between', gap: 16, paddingHorizontal: SIDE, paddingTop: 15, paddingBottom: 13 },
   side: { flex: 1 },
   right: { textAlign: 'right' },
   you: { color: C.you },
-  parts: { gap: 34 },
+  parts: { gap: 30 },
+  table: { paddingTop: 15, paddingHorizontal: 8 },
   columns: { flexDirection: 'row' },
   cell: { flex: 1, alignItems: 'center', paddingHorizontal: 3 },
   who: { marginBottom: 12 },
   served: { paddingTop: 11, paddingBottom: 12, gap: 4 },
   what: { textAlign: 'center' },
   figure: { color: C.soft, fontSize: 21, lineHeight: 26, fontWeight: '600', letterSpacing: -0.4 },
+  less: { fontSize: 17, lineHeight: 22 },
   best: { color: C.ink },
 }));

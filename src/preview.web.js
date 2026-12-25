@@ -7,5 +7,6 @@ export const previewScreen = sample && sample.screen;
 export const previewed = sample && sample.state;
 export const previewMake = !!(sample && sample.make);
 export const previewMenu = sample && sample.menu;
+export const previewKeys = !!(sample && sample.keys);
 const inset = ((sample && sample.inset) || '').split(',').map(Number);
 export const previewInset = inset.length === 4 && inset.every(Number.isFinite) ? { top: inset[0], right: inset[1], bottom: inset[2], left: inset[3] } : null;

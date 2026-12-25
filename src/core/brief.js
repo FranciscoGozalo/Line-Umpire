@@ -100,6 +100,8 @@ export function askFor(plot, slots, { turn = 0, before = [] } = {}) {
 }
 const again = (problems) => `That can’t be used yet:\n${problems.map((p) => `- ${p}`).join('\n')}\n\nWrite every line again, with those put right and the rest as good or better.`;
 
+// Which models a key may use: asked to see whether the key works, and costs nothing.
+export const MODELS = { url: 'https://api.anthropic.com/v1/models?limit=1', headers: (key) => ({ 'x-api-key': key, 'anthropic-version': VERSION }) };
 // The request for a conversation so far.
 export function requestFor(messages, slots, key) {
   return {

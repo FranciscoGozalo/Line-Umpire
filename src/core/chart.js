@@ -7,11 +7,11 @@ const LEAST = 4; // points ahead or behind worth saying
 
 /* { x(i), y(v), base, path }: i the point's number (0 before the first), v how far ahead; base the level line; path the line
    itself, for an SVG. It takes all the height there is, each side as much of it as it was ahead. */
-export function flowIn(flow, w, h) {
+export function flowIn(flow, w, h, edge = EDGE) {
   const hi = Math.max(2, ...flow);
   const lo = Math.max(2, ...flow.map((v) => -v));
-  const each = (h - 2 * EDGE) / (hi + lo);
-  const base = EDGE + hi * each;
+  const each = (h - 2 * edge) / (hi + lo);
+  const base = edge + hi * each;
   const x = (i) => 2 + (i / Math.max(1, flow.length - 1)) * (w - 4);
   const y = (v) => base - v * each;
   return { x, y, base, path: flow.map((v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)} ${y(v).toFixed(1)}`).join('') };
