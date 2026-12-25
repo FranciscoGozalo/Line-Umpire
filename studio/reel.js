@@ -209,7 +209,7 @@ const SCENES = {
 /* ---------- how it went ---------- */
 
 // Who leads, point by point, is all teeth: each is drawn as the middle of the few around it, the ends as they are.
-function curve(line) {
+export function curve(line) {
   const reach = line.length > 60 ? 3 : line.length > 30 ? 2 : 1;
   return line.map((v, i) => {
     const r = Math.min(reach, i, line.length - 1 - i);
@@ -219,7 +219,7 @@ function curve(line) {
   });
 }
 // The line as far as it has been played, a soft light between it and level, and a ball at its end.
-function along(ctx, path, end, mid, top, tall) {
+export function along(ctx, path, end, mid, top, tall) {
   const i = Math.floor(end);
   const part = end - i;
   const seen = path.slice(0, i + 1);
@@ -318,7 +318,8 @@ function headline(ctx, text, y) {
 
 /* ---------- a frame ---------- */
 
-export function drawFrame(canvas, content, ms) {
+// The canvas, ready for a frame, with the ground on it.
+export function blank(canvas, ms) {
   if (canvas.width !== W) canvas.width = W;
   if (canvas.height !== H) canvas.height = H;
   const ctx = canvas.getContext('2d');
@@ -327,7 +328,11 @@ export function drawFrame(canvas, content, ms) {
   ctx.textAlign = 'left';
   ctx.textBaseline = 'alphabetic';
   ground(ctx, ms);
+  return ctx;
+}
 
+export function drawFrame(canvas, content, ms) {
+  const ctx = blank(canvas, ms);
   const total = lengthOf(content);
   const s = sceneAt(content, Math.min(ms, total - 1));
   const scene = SCENES[s.id];
@@ -362,7 +367,13 @@ export function drawFrame(canvas, content, ms) {
   }
   scene.draw(ctx, k);
 
-  // the header, there from the start; at the end its mark goes to the middle and becomes the last page's
+  bookends(ctx, content.day, ms, ending);
+  return canvas;
+}
+
+/* The header, there from the start; at the end its mark goes to the middle and becomes the last page's. ending: ms since
+   the last page's start. */
+export function bookends(ctx, day, ms, ending) {
   const said = easeOut(prog(ms, 60, 520)) * (1 - prog(ending, -620, 240));
   if (said > 0) {
     ctx.save();
@@ -373,7 +384,7 @@ export function drawFrame(canvas, content, ms) {
     font(ctx, 34, 400);
     ctx.fillStyle = C.dim;
     ctx.textAlign = 'right';
-    ctx.fillText(content.day, PAD + INNER, 160);
+    ctx.fillText(day, PAD + INNER, 160);
     ctx.textAlign = 'left';
     ctx.restore();
   }
@@ -397,5 +408,4 @@ export function drawFrame(canvas, content, ms) {
     words('Umpire', 128, 800, 1060, 280, C.ink);
     words('Keeps the score. Calls it out loud.', 46, 400, 1144, 440, C.dim);
   }
-  return canvas;
 }

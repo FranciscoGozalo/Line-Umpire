@@ -1,10 +1,11 @@
 /* The page that draws and films a match's reel, in a web view on iPhone (src/ui/Studio.js). The app asks:
      studio.show(content, still)  the reel playing over and over (still: one picture of it, for Reduce Motion)
-     studio.make({ music, call }) films it, telling how far along it is, then hands the film back in pieces
+     studio.make({ music, call, cues }) films it, telling how far along it is, then hands the film back in pieces
      studio.cancel()
    and it answers with messages: { type: 'ready' | 'progress' | 'piece' | 'done' | 'error' }. */
 import { film, canFilm } from './film.js';
-import { drawFrame, lengthOf, stillMs } from './reel.js';
+import * as reel from './reel.js';
+import * as trailer from './trailer.js';
 
 const canvas = document.getElementById('view');
 const tell = (m) => {
@@ -12,6 +13,11 @@ const tell = (m) => {
   if (window.ReactNativeWebView) window.ReactNativeWebView.postMessage(words);
   else window.parent.postMessage(words, '*');
 };
+
+// A match's reel, or its trailer.
+const drawFrame = (to, what, ms) => (what.kind === 'trailer' ? trailer.drawTrailer(to, what, ms) : reel.drawFrame(to, what, ms));
+const lengthOf = (what) => (what.kind === 'trailer' ? trailer : reel).lengthOf(what);
+const stillMs = (what) => (what.kind === 'trailer' ? trailer : reel).stillMs(what);
 
 let content = null;
 let still = false;
@@ -50,7 +56,7 @@ window.studio = {
     from = 0;
     drawn = null;
   },
-  async make({ music, call }) {
+  async make({ music, call, cues }) {
     if (making || !content) return;
     if (!canFilm()) { tell({ type: 'error', why: 'unsupported' }); return; }
     making = true;
@@ -58,7 +64,7 @@ window.studio = {
     let last = 0;
     try {
       const made = await film({
-        canvas, ms: lengthOf(content), music, call,
+        canvas, ms: lengthOf(content), music, call, cues,
         draw: (ms) => drawFrame(canvas, content, ms),
         onProgress: (p) => { if (p - last > 0.01 || p === 1) { last = p; tell({ type: 'progress', p }); } },
         cancelled: () => stop,

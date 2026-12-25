@@ -68,6 +68,27 @@ seconds, the shortest that gives each page time to be read, as long as its music
 fetched before a build (`npm run music`; EAS runs it) rather than kept here. `node tools/film.mjs` films one here, from an
 invented match.
 
+### Its trailer
+
+A reel narrated like a film trailer rather than reported (not in the app's screens yet). It is a framework, so every
+match gets one of its own:
+
+1. `src/core/trailer.js` `plotOf` finds the story in the finished match (The Escape, The Comeback, Fine Margins, The Wall
+   and six more), the facts that bear it out, and the calls the umpire made that tell it.
+2. `src/core/trailerBrief.js` asks Claude for a script: a few narrator lines cut against those calls, with at most one
+   silence. It is sent the story, the facts and the calls with {A} and {B} for the players: no name and nothing the Watch
+   measured. Each match, and each telling of one, starts from somewhere else, and it is shown the openings and endings it
+   must not repeat.
+3. `checked` reads what comes back: every number has to be one of the facts it rests on, nothing a score can't know,
+   nothing unkind, the ending kept for the umpire's last call. What fails goes back with what is wrong, twice at most.
+4. With no connection or no key, `src/core/trailerWords.js` tells the same story in the app's own words, under the same check.
+5. `cutOf` times it to the voice and the music; `studio/trailer.js` draws it and `studio/film.js` mixes it: the music under
+   both voices, and gone in the silence.
+
+Claude is asked straight from iPhone with a person's own key, so before the App Store this needs a small server of ours to
+hold one, or theirs to be asked for as ElevenLabs' is. A request Claude declines is answered by another of its models
+(`fallbacks`). The narrator's lines have no recordings yet (`deliveryOf` says how each is to be asked for).
+
 ## The voice
 
 Every sentence is made of recordings (`recordings()` in `src/core/calls.js`), so a call starts at once and needs no
