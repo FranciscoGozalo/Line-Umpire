@@ -255,7 +255,8 @@ export function plotOf(match, { matches = [], said = [false, false] } = {}) {
    (odds.js), and the point in it that did.
      { kind, side: whose moment it was, set: 0 to 2 or 'match', at: how many points had been played, games: the games then, from:
        the score then, to: what it became, next: the games it made it, else: those it would have, won: the set as it ended there }
-   Every score is that side's own first, but a game's points, which are the server's first as the umpire calls them.
+   Every score is that side's own first, but a game's points, which are the server's first as the umpire calls them: `mine` is which
+   of the two in `from` is theirs, 0 or 1.
      'saved'  a match point saved, the last of `count`     'held'  a break point saved     'broke'  the other side's serve broken
      'tie'    a tie-break, from where it looked worst       'back'  a set won from well behind   'games'  `count` in a row, from level or behind
    The start of a match is none of these: Francisco, 26 December 2026, of "3 games in a row" from 0–0: "The turning point section
@@ -267,12 +268,12 @@ function turnIn({ match, stats, states, a, over, saved, back, run }) {
   if (saved.length) {
     const at = saved[saved.length - 1];
     const s = states[at];
-    return { kind: 'saved', side: a, set: setAt(s), tie: !!s.tiebreak && !s.tiebreak.match, at, games: s.tiebreak ? null : own(s.games, a), from: s.tiebreak ? own(s.points, a) : shown(s, s.server), count: saved.length };
+    return { kind: 'saved', side: a, set: setAt(s), tie: !!s.tiebreak && !s.tiebreak.match, at, games: s.tiebreak ? null : own(s.games, a), from: s.tiebreak ? own(s.points, a) : shown(s, s.server), mine: s.tiebreak || s.server === a ? 0 : 1, count: saved.length };
   }
-  if (back && (back.from[1] - back.from[0] >= 3 || back.from[1] >= 4)) return { kind: 'back', side: a, set: back.set, from: back.from, to: back.to };
+  if (back && (back.from[1] - back.from[0] >= 3 || back.from[1] >= 4)) return { kind: 'back', side: a, set: back.set, from: back.from, mine: 0, to: back.to };
   if (over && run && run.games >= 4) {
     const from = own(run.from, a);
-    if (from[0] <= from[1] && from[0] + from[1] >= 3) return { kind: 'games', side: a, set: run.set, from, count: run.games };
+    if (from[0] <= from[1] && from[0] + from[1] >= 3) return { kind: 'games', side: a, set: run.set, from, mine: 0, count: run.games };
   }
   const chance = (i, side) => { const c = chanceOf(states[i]); return side ? 1 - c : c; };
   let best = null;
@@ -302,7 +303,7 @@ function turnIn({ match, stats, states, a, over, saved, back, run }) {
   const before = own(g.before, g.side);
   return {
     kind, side: g.side, set: setAt(s), tie: g.tiebreak === 'set', at, games: g.tiebreak ? null : before,
-    from: g.tiebreak ? own(s.points, g.side) : shown(s, s.server), decider: isDecider(s),
+    from: g.tiebreak ? own(s.points, g.side) : shown(s, s.server), mine: kind === 'broke' ? 1 : 0, decider: isDecider(s),
     ...(g.tiebreak ? { to: own(won.tiebreak, g.side) } : { next: [before[0] + 1, before[1]], else: [before[0], before[1] + 1] }),
     won: won && own(won.match ? won.tiebreak : won.games, g.side),
   };

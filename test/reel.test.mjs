@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { statsOf } from '../src/core/stats.js';
-import { playedOut } from '../src/core/sample.js';
+import { pastMatches, playedOut } from '../src/core/sample.js';
 import { endMatch, give, resultOf, setupOf, startMatch } from '../src/core/match.js';
 import { ARCS, checked, deliveryOf, named, numbersIn, plotOf, titleOf } from '../src/core/story.js';
 import { MODEL, askFor, askedPlainly, readPasted, requestFor, scriptFrom, tellable, writeStory } from '../src/core/brief.js';
@@ -15,7 +15,10 @@ import { ownTelling } from '../src/core/telling.js';
 import { written } from '../tools/pretend-claude.mjs';
 import { MUSIC, SECTIONS, USUAL, bodyRows, cuesOf, inPages, reelOf, saidIn, sectionsOf, slotsFor, slotsOf, ticked } from '../src/core/reel.js';
 import { narrated, spokenIn, wavSeconds } from '../src/core/narrator.js';
+import { soundSeconds } from '../src/core/sound.js';
 import { gapAt, levels, playings } from '../studio/film.js';
+import { drawFrame } from '../studio/reel.js';
+import { crossing, wordsOn } from './support/page.mjs';
 
 const FOUR = [['Priya', 'Lewis'], ['Callum', 'Rhona']];
 const ALL = SECTIONS.map((x) => x.id);
@@ -475,10 +478,10 @@ test('the narrator is recorded as the reel is made: what is said and nothing els
 test('what is heard: each at its moment, and only what is asked for', () => {
   const lines = own(escape, plot);
   const cues = (options) => cuesOf(reelOf(escape, plot, { lines, ...options }), (p) => [p.who]);
-  const who = (all) => all.reduce((x, c) => ({ ...x, [c.hush ? 'hush' : c.data[0]]: (x[c.hush ? 'hush' : c.data[0]] || 0) + 1 }), {});
-  assert.deepEqual(who(cues({})), { narrator: SLOTS.length, umpire: 4, hush: 1 });
-  assert.deepEqual(who(cues({ narrator: false })), { umpire: 4, hush: 1 });
-  assert.deepEqual(who(cues({ umpire: false })), { narrator: SLOTS.length, hush: 1 });
+  const who = (all) => all.reduce((x, c) => ({ ...x, [c.data[0]]: (x[c.data[0]] || 0) + 1 }), {});
+  assert.deepEqual(who(cues({})), { narrator: SLOTS.length, umpire: 4 });
+  assert.deepEqual(who(cues({ narrator: false })), { umpire: 4 });
+  assert.deepEqual(who(cues({ umpire: false })), { narrator: SLOTS.length });
   // the narrator's words are on the screen either way
   const shown = reelOf(escape, plot, { lines, narrator: false });
   assert.equal(shown.scenes.flatMap((s) => s.parts).filter((p) => p.who === 'narrator' && p.words).length, SLOTS.length);
@@ -490,16 +493,16 @@ test('what is heard: each at its moment, and only what is asked for', () => {
   assert.ok(old.ms > 60000 && old.ms < 95000, String(old.ms));
 });
 
-test('the music gives way to a voice and is gone in the silence, and a short track is joined to itself', () => {
+test('the music gives way to a voice, and a short track is joined to itself under one', () => {
   const level = (points, t) => { const i = points.findIndex(([x]) => x > t); if (i < 0) return points.at(-1)[1]; const [a, b] = [points[i - 1], points[i]]; return a[1] + ((b[1] - a[1]) * (t - a[0])) / (b[0] - a[0]); };
-  const p = levels([[1, 3, 0.22], [3.4, 5, 0.22], [5.2, 6.3, 0.03], [6.5, 7, 0.22]]);
+  const p = levels([[1, 3, 0.22], [3.4, 5, 0.22], [6.5, 7, 0.22]]);
   p.reduce((x, y) => { assert.ok(y[0] >= x[0]); return y; });
   assert.equal(level(p, 0), 0.63);
   for (const t of [1, 2.9, 3.2, 4.9]) assert.ok(Math.abs(level(p, t) - 0.22) < 1e-9, `${t}: ${level(p, t)}`);
-  assert.ok(level(p, 5.7) < 0.031);
+  assert.ok(level(p, 5.8) > 0.6, 'and comes up again where there is long enough to hear it');
   assert.equal(level(p, 12), 0.63);
   assert.equal(playings(40, 40.1).length, 1);
-  for (const [spans, where] of [[[], null], [[[3, 9, 0.22], [20, 24, 0.22], [30, 33, 0.22]], [20, 24]], [[[20, 24, 0.22], [35, 36.1, 0.03]], [35, 36.1]], [[[41, 44, 0.03]], null]]) {
+  for (const [spans, where] of [[[], null], [[[3, 9, 0.22], [20, 24, 0.22], [30, 33, 0.22]], [20, 24]], [[[41, 44, 0.22]], null]]) {
     const [one, two] = playings(55, 40, spans);
     assert.equal(two.at + 40, 55, 'its last chord is the reel’s');
     assert.ok(two.from >= two.at && one.to <= 40 && one.to > two.from, 'both are playing where one gives way');
@@ -513,7 +516,6 @@ test('the music gives way to a voice and is gone in the silence, and a short tra
   assert.equal(gapAt(12, playings(25, 25), 25), 12);
   assert.equal(gapAt(16, playings(15, 25), 15), 6, 'a longer one is part of the way in');
   assert.equal(gapAt(3, playings(15, 25), 15), null, 'before the reel begins');
-  assert.equal(gapAt(12, playings(25, 25), 25, [[11.8, 13, 0.03]]), null, 'the reel is silent there itself');
 });
 
 test('a recording’s length is read from the recording', () => {
@@ -523,6 +525,12 @@ test('a recording’s length is read from the recording', () => {
   assert.ok(Math.abs(wavSeconds(file.toString('base64')) - size / rate) < 1e-6);
   assert.equal(wavSeconds(''), 0);
   assert.equal(wavSeconds('SUQzBAAAAAAA'), 0, 'an MP3 isn’t one');
+  // iPhone's copies are M4A: as long as what they were made from, or a reel's calls would be timed by guesswork
+  for (const id of ['match', 'game', 'score_fifteen_love', 'fault', 'time']) {
+    const [master, copy] = [`../assets/voice/${id}.wav`, `../modules/umpire/ios/voice/${id}.m4a`].map((at) => soundSeconds(readFileSync(new URL(at, import.meta.url)).toString('base64')));
+    assert.ok(master > 0.2 && Math.abs(master - copy) < 0.06, `${id}: ${master} and ${copy}`);
+  }
+  for (const none of ['', null, 'SUQzBAAAAAAA']) assert.equal(soundSeconds(none), 0);
 });
 
 test('the turning point is called at the score it shows', () => {
@@ -540,4 +548,54 @@ test('the turning point is called at the score it shows', () => {
     for (const x of score) assert.ok(call.words.toLowerCase().includes(WORD[x]), `${seed}: ${turn.data.from} called ${call.words}`);
   }
   assert.ok(many > 5);
+});
+
+test('the turning point waits for nothing: its score is there from the start, is called, and becomes what it made of it', () => {
+  let seen = 0;
+  for (const { seed, m } of [...kinds, { seed: 'easy', m: easy }]) {
+    const p = plotFor(m);
+    if (!p.turn) continue;
+    seen++;
+    const lines = own(m, p);
+    for (const umpire of [true, false]) {
+      const s = reelOf(m, p, { chosen: ALL, lines, umpire }).scenes.find((x) => x.id === 'turn');
+      const parts = s.parts.map((x) => ({ ...x, at: x.at - s.at }));
+      const [come, won] = s.lands;
+      assert.ok(come < 800, `${seed}: the score comes ${come} ms in`);
+      const ends = parts.map((x) => x.at + x.ms);
+      parts.slice(1).forEach((x, i) => assert.ok(x.at - ends[i] <= 560, `${seed}: ${x.at - ends[i]} ms with nobody speaking`));
+      const after = parts.find((x) => x.slot === 'turned');
+      if (after) assert.ok(after.at - won >= 300 && after.at - won <= 500, `${seed}: what it became comes with the line that says so`);
+      // whoever won the point is the one whose figure stays
+      const { pair, mine, from, side } = s.data;
+      assert.equal(pair.join('–'), from);
+      assert.equal(side, p.turn.side);
+      if (p.turn.kind === 'broke') assert.equal(mine, 1, 'the server’s figure is first');
+      if (p.turn.kind === 'held') assert.equal(mine, 0);
+    }
+  }
+  assert.ok(seen > 5, String(seen));
+});
+
+// Francisco's own reel, 26 December 2026: a name went up through "Set by Set", and "Broken." came over the 40–40 it took the place of
+test('no words ever cross others, on any page or between two', () => {
+  const before = [globalThis.document, globalThis.Path2D];
+  globalThis.document = { createElement: () => wordsOn().canvas };
+  globalThis.Path2D = class {};
+  const long = 'Six games won. Easily? In four of them the other side was a point away! Done.';
+  const page = wordsOn();
+  const crossed = new Set();
+  for (const match of [...pastMatches(), easy]) {
+    const p = plotFor(match);
+    for (const chosen of [ALL, USUAL, ...['sets', 'flow', 'turn', 'last', 'players'].map((x) => ['meet', x]), ['turn'], []]) {
+      const lines = own(match, p, chosen).map((l) => (chosen === ALL ? { ...l, line: long } : l));
+      const reel = reelOf(match, p, { chosen, day: 'Sun 20 Dec', lines, behind: 'still' });
+      const look = (ms) => { drawFrame(page.canvas, reel, ms); for (const [a, b] of crossing(page.take())) crossed.add(`${reel.scenes.filter((x) => x.at <= ms).pop()?.id}: ${a.text} × ${b.text}`); };
+      // every moment as pages change and at what lands on them, and a look in between
+      const busy = reel.scenes.flatMap((x) => [x.at, ...(x.id === 'turn' ? x.lands.map((l) => x.at + l) : [])]);
+      for (let ms = 0; ms < reel.ms; ms += busy.some((t) => ms > t - 500 && ms < t + 1000) ? 60 : 500) look(ms);
+    }
+  }
+  [globalThis.document, globalThis.Path2D] = before;
+  assert.deepEqual([...crossed], []);
 });

@@ -155,13 +155,16 @@ export function Row({ title, detail, value, right, onPress, opens, danger, step,
   );
 }
 
+// From iOS 26 a switch is 28 points tall, drawn at the top of the 34 React Native gives it: held to its own height, it stands level
+// with its words.
+const SWITCH = Platform.OS === 'ios' && parseInt(Platform.Version, 10) >= 26 ? { height: 28 } : null;
 export function SwitchRow({ title, detail, value, onChange }) {
   const C = useColours();
   const T = useType();
   return (
     <View style={s.row}>
       <View style={s.words}><Tx style={T.body}>{title}</Tx>{detail ? <Tx style={T.soft}>{detail}</Tx> : null}</View>
-      <Switch accessibilityLabel={title} value={value} onValueChange={onChange} trackColor={{ false: C.fill, true: C.dark ? '#7F9422' : C.you }} ios_backgroundColor={C.fill} {...(Platform.OS === 'ios' ? null : { thumbColor: '#FFFFFF', activeThumbColor: '#FFFFFF' })} />
+      <View style={SWITCH}><Switch accessibilityLabel={title} value={value} onValueChange={onChange} trackColor={{ false: C.fill, true: C.dark ? '#7F9422' : C.you }} ios_backgroundColor={C.fill} {...(Platform.OS === 'ios' ? null : { thumbColor: '#FFFFFF', activeThumbColor: '#FFFFFF' })} /></View>
     </View>
   );
 }

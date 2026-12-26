@@ -11,15 +11,16 @@ import { BEHIND, behindOf, colourOf, lookOf, USUAL_HUE } from '../core/looks';
 import { sideLabels, spokenNames } from '../core/match';
 import { statsFor } from '../core/players';
 import { recordingsOf } from '../core/names';
-import { narrated, spokenIn, wavSeconds } from '../core/narrator';
+import { narrated, spokenIn } from '../core/narrator';
 import { cuesOf, MUSIC, reelOf, sectionsOf, ticked } from '../core/reel';
 import { OWN, songStyle, songToStart } from '../core/songs';
+import { soundSeconds } from '../core/sound';
 import { deliveryOf, named, plotOf } from '../core/story';
 import { styleOf } from '../core/styles';
 import { stayAwake } from '../awake';
 import { keyNow } from '../elevenlabs';
 import { choices, choose, forgetLines, recordedFor, recordingOf, recordLine, tidy, useStory } from '../narrator';
-import { previewKeys, previewMade, previewMake, previewPane, previewScreen } from '../preview';
+import { previewHearing, previewKeys, previewMade, previewMake, previewPane, previewScreen } from '../preview';
 import { composeSong, composing, keepSong, keptSongs, songById, songData, songFor } from '../songs';
 import { hasName, useUmpire } from '../umpire';
 import { Studio } from '../ui/Studio';
@@ -60,7 +61,7 @@ function useCalls(match, plot) {
     Promise.all(plot.calls.map(async (c) => {
       if (!sayable([c], there).length) return [c.id, { seconds: null, data: [] }];
       const data = await Promise.all(recordingsOf([c], names)[0].map((id) => bytes(pick(id))));
-      return [c.id, { seconds: data.reduce((n, d) => n + wavSeconds(d), 0) || null, data: data.filter(Boolean) }];
+      return [c.id, { seconds: data.reduce((n, d) => n + soundSeconds(d), 0) || null, data: data.filter(Boolean) }];
     })).then((all) => { if (open) setCalls(new Map(all)); });
     return () => { open = false; };
   }, [plot]);
@@ -103,7 +104,7 @@ function Build({ go, back, match, plot }) {
   const [narrator, setNarrator] = useState(last.narrator !== false);
   const [voiced, setVoiced] = useState(previewKeys); // there is an ElevenLabs key
   const [pane, setPane] = useState(previewPane); // 'story', 'narrator' or 'music', open in the place of the rows
-  const [hearing, setHearing] = useState(null); // the song playing by itself
+  const [hearing, setHearing] = useState(previewHearing ? { id: previewHearing, ms: 30000 } : null); // the song playing by itself, { id, ms }
   const [making, setMaking] = useState(null); // { story: true }, { recording: done, of }, { song: its title } or { at: 0 to 1 }
   const [made, setMade] = useState(null); // { uri, film (the reel it is of), gap, song (composed for it) }
   const [note, setNote] = useState('');
@@ -154,10 +155,11 @@ function Build({ go, back, match, plot }) {
   const songs = useSongs({
     music, setMusic: (v) => { hush(); set('music', setMusic)(v); }, voiced, ...about, seconds: reel.ms / 1000, hearing, go,
     hear: async (id) => {
-      if (hearing === id) { hush(); return; }
-      const data = id === OWN.id ? await bytes(`music_${reel.music}`) : songData(songOf(id));
+      if (hearing && hearing.id === id) { hush(); return; }
+      const own = id === OWN.id;
+      const data = own ? await bytes(`music_${reel.music}`) : songData(songOf(id));
       if (!data) return;
-      setHearing(id);
+      setHearing({ id, ms: (own ? reel.music : songOf(id).seconds) * 1000 });
       studio.current.hear(data);
     },
   });

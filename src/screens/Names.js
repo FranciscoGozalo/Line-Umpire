@@ -2,18 +2,19 @@
    then said with no signal. Until then the umpire calls the score without it. */
 import React, { useEffect, useState } from 'react';
 import { View } from 'react-native';
-import { say } from '../../modules/umpire';
 import { saidAs } from '../core/groups';
 import { voices } from '../core/match';
 import { nameId } from '../core/names';
 import { keyNow } from '../elevenlabs';
+import { hear, stopHearing, useHearing } from '../hearing';
 import { recordName } from '../names';
 import { previewKeys, previewScreen } from '../preview';
 import { hasName, useUmpire } from '../umpire';
-import { PlayIcon } from '../ui/icons';
+import { HearDisc } from '../ui/hear';
 import { Disc, Row, Rows, Section, Tx } from '../ui/kit';
 import { Page } from '../ui/page';
 import { useColours, useType } from '../ui/theme';
+import { tick } from '../ui/touch';
 
 const STOPPED = {
   none: 'Add your ElevenLabs key in Settings to record names.',
@@ -33,6 +34,8 @@ export default function Names({ back }) {
   const [voiced, setVoiced] = useState(previewKeys);
   const [making, setMaking] = useState(null);
   const [stopped, setStopped] = useState(null);
+  const hearing = useHearing();
+  useEffect(() => stopHearing, []);
   useEffect(() => { if (!previewScreen) keyNow().then((k) => setVoiced(!!k.key)).catch(() => {}); }, []);
 
   // everyone in the match first, a pair by both names together ("Ana and Ben") and each by their own, then everyone else
@@ -57,14 +60,15 @@ export default function Names({ back }) {
               <Rows>
                 {list.map((name) => {
                   const there = hasName(name);
+                  const on = hearing && hearing.id === name ? hearing : null;
                   return (
                     <Row
                       key={name}
                       title={name}
                       left={<Disc name={name} />}
-                      label={there ? `Hear ${name}` : voiced ? `Record ${name}` : name}
-                      right={there ? <PlayIcon size={22} color={C.you} /> : making === name ? <Tx style={T.soft}>Recording…</Tx> : voiced ? <Tx style={[T.body, { color: C.you, fontWeight: '500' }]}>Record</Tx> : null}
-                      onPress={there ? () => say([[nameId(name)]]) : voiced ? () => record(name) : null}
+                      label={there ? `${on ? 'Stop' : 'Hear'} ${name}` : voiced ? `Record ${name}` : name}
+                      right={there ? <HearDisc of={on} /> : making === name ? <Tx style={T.soft}>Recording…</Tx> : voiced ? <Tx style={[T.body, { color: C.you, fontWeight: '500' }]}>Record</Tx> : null}
+                      onPress={there ? () => { tick(); hear(name, [[nameId(name)]]); } : voiced ? () => record(name) : null}
                     />
                   );
                 })}

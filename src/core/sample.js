@@ -99,6 +99,9 @@ export function sampleFor(query) {
     choices: { colour: q.colour, behind: q.behind, style: q.style, music: q.music },
     menu: q.menu || null,
     keys: q.keys === '1',
+    update: q.update || null,
+    hearing: q.hearing || null,
+    named: q.named ? q.named.split(',') : [],
     inset: q.inset,
     state: {
       match: now,

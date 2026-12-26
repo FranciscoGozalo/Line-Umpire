@@ -34,6 +34,7 @@ function forget(song) {
    while it is being composed, it is the same one: whoever paid for a song and left the page finds it there. */
 const now = new Map();
 export const composing = (match, style) => now.has(`${match} ${style}`);
+export const composingAny = () => now.size > 0;
 export function composeSong(style, seconds, about) {
   const at = `${about.match} ${style}`;
   if (!now.has(at)) now.set(at, make(style, seconds, about).finally(() => now.delete(at)));

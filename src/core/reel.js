@@ -180,11 +180,12 @@ const PAGES = {
       ].filter(Boolean),
     };
   },
-  // the one moment it turned on (story.js): what it was, and after the silence what it became
+  // the one moment it turned on (story.js): what it was, and once the point is won what it became. pair: the two figures of what it was,
+  // mine: which of them is whoever won it's
   turn: ({ plot, names, match }) => {
     const { turn } = plot;
     if (!turn) return null;
-    const { kind, side, from, count, set, decider, games, next, won } = turn;
+    const { kind, side, from, mine, count, set, decider, games, next, won } = turn;
     const who = names[side];
     const [We, are, lead] = { You: ['You', 'are', 'lead'], Us: ['We', 'are', 'lead'], Them: ['They', 'are', 'lead'] }[who] || (plot.sides[side === plot.a ? 'A' : 'B'].many ? [who, 'are', 'lead'] : [who, 'is', 'leads']);
     const whose = { You: 'your', Us: 'our', Them: 'their' };
@@ -197,12 +198,12 @@ const PAGES = {
       const now = won ? `${upper(setIn(match, set))}, ${won.join('–')}.` : x > y ? `${We} ${lead} ${x}–${y}.` : x === y ? `Level at ${x}–${y}.` : `${We} ${are} back to ${x}–${y}.`;
       return `${now} It could have been ${turn.else.join('–')}.`;
     };
-    if (kind === 'saved') return { label: count > 1 ? `Match point. The last of ${count}` : 'Match point', from: from.join('–'), line: `Against ${who === 'Us' ? 'us' : who === 'You' ? 'you' : who === 'Them' ? 'them' : who}, ${games ? `at ${games.join('–')} ${place}` : place}`, to: 'Saved.', then: who, side };
-    if (kind === 'held' || kind === 'broke') return { label: decider ? 'Sudden-death deuce' : 'Break point', from: from.join('–'), line: `On ${of(names[kind === 'held' ? side : 1 - side])} serve, at ${games.join('–')} ${place}`, to: kind === 'held' ? 'Saved.' : 'Broken.', then: after(), side };
-    if (kind === 'games') return { label: 'The score', from: from.join('–'), line: `${who}, ${place}`, to: `${count} games in a row`, then: who, side };
+    if (kind === 'saved') return { label: count > 1 ? `Match point. The last of ${count}` : 'Match point', from: from.join('–'), pair: from, mine, line: `Against ${who === 'Us' ? 'us' : who === 'You' ? 'you' : who === 'Them' ? 'them' : who}, ${games ? `at ${games.join('–')} ${place}` : place}`, to: 'Saved.', then: who, side };
+    if (kind === 'held' || kind === 'broke') return { label: decider ? 'Sudden-death deuce' : 'Break point', from: from.join('–'), pair: from, mine, line: `On ${of(names[kind === 'held' ? side : 1 - side])} serve, at ${games.join('–')} ${place}`, to: kind === 'held' ? 'Saved.' : 'Broken.', then: after(), side };
+    if (kind === 'games') return { label: 'The score', from: from.join('–'), pair: from, mine, line: `${who}, ${place}`, to: `${count} games in a row`, then: who, side };
     // a set or a tie-break from where it looked worst
     const [x, y] = from;
-    return { label: 'The score', from: from.join('–'), line: `${who}, ${x < y ? 'behind ' : ''}${place}`, to: turn.to.join('–'), then: who, side };
+    return { label: 'The score', from: from.join('–'), pair: from, mine, line: `${who}, ${x < y ? 'behind ' : ''}${place}`, to: turn.to.join('–'), then: who, side };
   },
   last: ({ match, stats }) => {
     const s = stateOf(match);
@@ -232,7 +233,7 @@ function pagesOf(match, plot, ids, names = sideLabels(match.setup)) {
   return [...pages, { ...RESULT, data: resultPage(match) }].map((x) => ({ ...x, title: titleOf(x, plot) }));
 }
 
-/* The narrator's lines a section needs: the turning point has one before its silence and one after, and the result's comes
+/* The narrator's lines a section needs: the turning point has one before the point is played and one after, and the result's comes
    after the umpire's last call. */
 const SLOTS = { turn: ['turn', 'turned'], result: ['after'] };
 export const slotsOf = (ids) => [...inOrder(ids), RESULT].flatMap((s) => SLOTS[s.id] || [s.id]);
@@ -253,7 +254,7 @@ export function inPages(match, plot, chosen, { umpire = true } = {}) {
     if (id === 'sets') return data.rows.map((r) => `${r.title} ${labels[0]} ${r.score[0]}, ${labels[1]} ${r.score[1]} (${r.line})`).join('; ');
     if (id === 'players') return data.players.map((p, i) => `${plot.sides[key(p.side)].players[i % 2] ? `{${key(p.side)}${(i % 2) + 1}}` : labels[p.side]} won ${p.percent}% of points on serve${p.line ? ` (${p.line})` : ''}`).join('; ');
     if (id === 'longest') return `${data.big} points, ${data.where.replace(/^At/, 'at')}. ${data.figures.map(figure).join(', ')}`;
-    if (id === 'turn') return `“${data.label}: ${data.from}. ${data.line}.” Then the umpire’s call, silence, and “${data.to} ${data.then}”`;
+    if (id === 'turn') return `“${data.label}: ${data.from}. ${data.line}.” Then the umpire’s call, and once the point is played “${data.to} ${data.then}”`;
     if (id === 'last') return `${data.line.replace(/^At/, 'at')}, the score point by point: ${data.steps.map((x) => x.points.join('–')).join(', ')}, and then the last point is played on the next page`;
     if (id === 'result') return `${data.title}. ${data.sets.map((x) => `${labels[0]} ${x[0]}, ${labels[1]} ${x[1]}`).join('; ')}. ${data.figures.map(figure).join(', ')}`;
     if (id === 'flow') return `a line of who was ahead, point by point. ${data.figures.map(figure).join(', ')}`;
@@ -270,7 +271,8 @@ const END = 3600; // the last page
 const LEAD = 320; // from a page coming to its first words
 const TAIL = 460; // from its last to the next
 const APART = 300; // between two voices
-const SILENCE = 1100;
+const SCORE = 420; // from the turning point's page to the score it turned on
+const WON = 440; // from that point being won to what it made of it
 const HOLD = 900; // the result by itself, before the last line
 const LANDS = 620; // between one row and the next, with no call to land it on
 const GIVE = 150; // what each page can do without, to fit a shorter track
@@ -281,7 +283,7 @@ const wordsIn = (t) => String(t).split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test
 export const saidIn = (line) => Math.round(420 + wordsIn(line) * 370 + (String(line).match(/[.…!?](?=\s)/g) || []).length * 340);
 const calledIn = (text) => Math.round(500 + wordsIn(text) * 330);
 
-/* A page's own time: { parts: [{ who: 'narrator' | 'umpire' | 'silence', at (from the page's start), ms, … }], lands: when each
+/* A page's own time: { parts: [{ who: 'narrator' | 'umpire', at (from the page's start), ms, … }], lands: when each
    of the things on it that wait for their moment comes, ms: how long it needs }. spoken: whether its line is said, or only
    shown. */
 function timed(page, { said, calls, seconds, spoken }) {
@@ -289,23 +291,26 @@ function timed(page, { said, calls, seconds, spoken }) {
   let at = LEAD;
   const put = (part, gap = APART) => { parts.push({ ...part, at }); at += part.ms + gap; };
   const length = (part, guess) => { const real = seconds(part); return real ? Math.round(real * 1000) : guess; };
-  const tell = (slot) => {
+  const tell = (slot, gap = APART) => {
     const l = said.get(slot);
     if (!l) return;
     const part = { who: 'narrator', slot, line: l.line, words: l.words, tone: l.tone, spoken };
-    put({ ...part, ms: spoken ? length(part, saidIn(l.words)) : 900 }, spoken ? APART : 100);
+    put({ ...part, ms: spoken ? length(part, saidIn(l.words)) : 900 }, spoken ? gap : 100);
   };
   const call = (c, gap) => { const part = { who: 'umpire', call: c.id, words: c.words, say: c.say, set: c.set }; put({ ...part, ms: length(part, calledIn(c.words)) }, gap); };
   const heard = calls.filter((c) => c.page === page.id);
   let lands = [];
   if (page.id === 'turn') {
-    tell('turn');
-    lands.push(Math.max(LEAD, at - (parts.length ? 900 : 0)));
-    heard.forEach((c) => call(c, 160));
-    put({ who: 'silence', ms: SILENCE }, 120);
-    lands.push(at - 60);
+    // the score is there from the start, the umpire calls it, and the point is won: no waiting anywhere (Francisco, 26 December 2026,
+    // of the lights going down for a silence: "a weird pause and animation")
+    lands.push(LEAD + SCORE);
+    tell('turn', 100);
+    heard.forEach((c) => call(c, 100));
+    at = Math.max(at, lands[0] + 1100);
+    lands.push(at);
+    at += WON;
     tell('turned');
-    at = Math.max(at, lands[1] + 1500);
+    at = Math.max(at, lands[1] + 1900);
   } else if (page.id === 'result') {
     heard.forEach((c) => call(c, HOLD));
     if (!heard.length) at += HOLD;
@@ -397,7 +402,7 @@ export function reelOf(match, plot, { chosen = USUAL, day = '', tracks = MUSIC, 
   return { names: sideLabels(match.setup), day, title, winner: stateOf(match).winner, ms, music, end: ms - END, scenes, ...(look ? { look } : null), ...(behind ? { behind } : null) };
 }
 
-/* What is heard with it, for the studio to mix (studio/film.js): each part's recordings at its moment, and the silence.
+/* What is heard with it, for the studio to mix (studio/film.js): each part's recordings at its moment.
    recording(part): what plays for it, one after another, or nothing where nobody has recorded it. */
 export const cuesOf = (reel, recording) => reel.scenes.flatMap((s) => s.parts).filter((p) => p.spoken !== false)
-  .map((p) => ({ at: p.at / 1000, ms: p.ms, hush: p.who === 'silence', data: p.who === 'silence' ? [] : recording(p) || [] }));
+  .map((p) => ({ at: p.at / 1000, ms: p.ms, data: recording(p) || [] }));

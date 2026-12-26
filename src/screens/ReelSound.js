@@ -5,14 +5,15 @@
      Teller      the narrator: the styles, and whether it is read aloud
      useSongs()  the music: the app's own track, the styles composed for this match, and the songs kept. → { list, asked (over the page) } */
 import React, { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { OWN, SONGS, songStyle } from '../core/songs';
 import { saidOf } from '../core/stream';
 import { STYLES } from '../core/styles';
 import { copy, pasted } from '../paste';
 import { composing, composeSong, keepSong, keptSongs, removeSong, songFor } from '../songs';
 import { Panel } from '../ui/card';
-import { PlayIcon, StopIcon, TickIcon } from '../ui/icons';
+import { Hear } from '../ui/hear';
+import { TickIcon } from '../ui/icons';
 import { Row, Rows, Section, SwitchRow, Tx } from '../ui/kit';
 import { useSwipeList } from '../ui/swipeList';
 import { useColours, useType } from '../ui/theme';
@@ -86,7 +87,7 @@ function Elsewhere({ story }) {
     setNote(got.state !== 'ready' ? PASTED[got.state] : got.left ? `${got.left === 1 ? '1 line wasn’t' : `${got.left} lines weren’t`} true to this match, so ${got.left === 1 ? 'its page shows' : 'their pages show'} only the figures.` : '');
   };
   return (
-    <Section title="Your Own AI" footer="No key needed. Paste the prompt into Claude, ChatGPT or any other AI, then copy its whole answer and paste it here. It has the score, never a name.">
+    <Section title="Your own AI" footer="No key needed. Paste the prompt into Claude, ChatGPT or any other AI, then copy its whole answer and paste it here. It has the score, never a name.">
       <Rows>
         <Row title={toFix ? 'Copy What to Fix' : 'Copy the Prompt'} step value={copied === now ? 'Copied' : null} onPress={() => { if (copy(story.prompt())) { setCopied(now); setNote(''); } else setNote('It couldn’t be copied. Try again.'); }} />
         <Row title="Paste the Answer" step onPress={take} />
@@ -137,26 +138,16 @@ export function Teller({ style, setStyle, narrator, setNarrator, voiced, go }) {
   );
 }
 
-// A song to hear, at the end of its row: played, then stopped.
-function Hear({ on, onPress, title }) {
-  const C = useColours();
-  const Picture = on ? StopIcon : PlayIcon;
-  return (
-    <Pressable onPress={onPress} hitSlop={8} accessibilityRole="button" accessibilityLabel={on ? 'Stop' : `Hear ${title}`} style={({ pressed }) => [s.hear, { backgroundColor: C.fill, opacity: pressed ? 0.5 : 1 }]}>
-      <Picture size={20} color={C.you} />
-    </Pressable>
-  );
-}
-
 /* music: what the reel is set to; seconds: how long it is; match, label: the match's id, and what a song composed for it is
-   called; hearing: the one playing now; hear(which): plays it, or stops it. */
+   called; hearing: the one playing now, { id, ms }; hear(which): plays it, or stops it. */
 export function useSongs({ music, setMusic, voiced, match, label, seconds, hearing, hear, go }) {
   const T = useType();
   const [, again] = useState(0);
   const [trouble, setTrouble] = useState(null);
+  const playing = (id) => (hearing && hearing.id === id ? hearing : null);
   const more = (id, title) => ({
-    right: <Hear on={hearing === id} title={title} onPress={() => hear(id)} />,
-    actions: [{ name: 'hear', label: hearing === id ? 'Stop' : 'Hear' }],
+    right: <Hear of={playing(id)} title={title} onPress={() => hear(id)} />,
+    actions: [{ name: 'hear', label: playing(id) ? 'Stop' : 'Hear' }],
   });
   const choose = (id) => { setTrouble(null); setMusic(id); };
   const compose = async (id) => {
@@ -172,7 +163,7 @@ export function useSongs({ music, setMusic, voiced, match, label, seconds, heari
     items: keptSongs(),
     idOf: (x) => x.id,
     question: (x) => ({ title: 'Delete This Song?', message: `${songStyle(x.style).title}, composed for ${x.label}. Reels already made keep it.`, confirm: 'Delete' }),
-    onDelete: (x) => { if (hearing === `song:${x.id}`) hear(hearing); if (music === `song:${x.id}`) setMusic(OWN.id); removeSong(x.id); again((n) => n + 1); },
+    onDelete: (x) => { if (playing(`song:${x.id}`)) hear(hearing.id); if (music === `song:${x.id}`) setMusic(OWN.id); removeSong(x.id); again((n) => n + 1); },
     row: (x, { closeFirst, remove }) => {
       const id = `song:${x.id}`;
       const { title } = songStyle(x.style);
@@ -223,5 +214,4 @@ const s = StyleSheet.create({
   dot: { width: 8, height: 8, borderRadius: 4 },
   said: { flex: 1 },
   under: { marginTop: 10, marginHorizontal: 18 },
-  hear: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
 });

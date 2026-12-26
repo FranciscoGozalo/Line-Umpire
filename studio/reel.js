@@ -12,6 +12,7 @@ import { BAR, C, H, INNER, PAD, SIDE, W, bar, easeOut, fit, font, ground, lerp, 
 const MOVE = 520; // a piece arriving
 const GOING = 230; // a piece leaving
 const APART = 40; // between one leaving and the next
+const PASSED = 340; // from a page the names travel on until they are clear of its title
 
 export const lengthOf = (reel) => reel.ms;
 function sceneAt(reel, ms) {
@@ -31,7 +32,7 @@ const RESULT = { y: 760, row: 180, name: 84, figure: 150, cell: 150 };
 function board(ctx, reel, ms) {
   const first = reel.scenes[0];
   const last = reel.scenes[reel.scenes.length - 1];
-  const down = travel(prog(ms, last.at - 260, 1000));
+  const down = travel(prog(ms, last.at - 180, 1000));
   const up = first.id === 'meet' ? travel(prog(ms, first.at + first.ms - 300, 1000)) : 1;
   const at = {};
   for (const k of Object.keys(TOP)) at[k] = lerp(first === last ? RESULT[k] : lerp(MEET[k], TOP[k], up), RESULT[k], down);
@@ -183,19 +184,25 @@ function shared(ctx, share, y, p) {
   const right = room * share[1] * p;
   bar(ctx, PAD + INNER - right, y, right, 12, BAR[1]);
 }
-// Two figures with a dash, each in its side's colour, from the left; how wide it is.
-function score(ctx, pair, x, y, size, alpha = 1) {
+// Two figures with a dash, each in its side's colour, from the left; how wide it is. sides: whose each is; lit: how much of the first,
+// the dash and the second is there.
+function score(ctx, pair, x, y, size, alpha = 1, sides = [0, 1], lit = [1, 1, 1]) {
   font(ctx, size, 600);
-  ctx.save();
-  ctx.globalAlpha *= alpha;
   let at = x;
-  [[String(pair[0]), SIDE[0]], ['–', C.soft], [String(pair[1]), SIDE[1]]].forEach(([t, colour], i) => {
+  [[String(pair[0]), SIDE[sides[0]]], ['–', C.soft], [String(pair[1]), SIDE[sides[1]]]].forEach(([t, colour], i) => {
+    ctx.save();
+    ctx.globalAlpha *= alpha * lit[i];
     ctx.fillStyle = colour;
     ctx.fillText(t, at, y);
+    ctx.restore();
     at += ctx.measureText(t).width + (i < 2 ? size * 0.05 : 0);
   });
-  ctx.restore();
   return at - x;
+}
+// As large as the widest of these scores can be on one line, and no larger than a big figure.
+function scoreSize(ctx, pairs) {
+  font(ctx, 300, 600);
+  return Math.min(300, (300 * INNER) / Math.max(...pairs.map(([a, b]) => ctx.measureText(`${a}–${b}`).width + 30)));
 }
 
 /* ---------- the line of who led ---------- */
@@ -315,10 +322,10 @@ const PAGES = {
   players: {
     out: 6,
     draw(ctx, k) {
-      k.piece(120, 5, () => { font(ctx, 38, 500); ctx.fillStyle = C.soft; ctx.fillText('Points won on serve', PAD, 880); });
+      k.piece(120, 5, () => { font(ctx, 38, 500); ctx.fillStyle = C.soft; ctx.fillText('Points won on serve', PAD, 912); });
       k.data.players.forEach((who, i) => k.piece(200 + i * 200, 4 - i, () => {
         const p = settle(prog(k.at, 300 + i * 200, 1100));
-        const y = 1000 + i * 222;
+        const y = 1030 + i * 218;
         font(ctx, 60, 700);
         ctx.fillStyle = C.ink;
         ctx.fillText(fit(ctx, who.name, INNER - 250), PAD, y);
@@ -381,31 +388,30 @@ const PAGES = {
       figures(ctx, k, list, 1600, 600);
     },
   },
-  // what it was, until the silence is over; then what it became
+  // the score it turned on; then the point is won: whoever lost it goes from the score, the other follows, and what it made of it comes
   turn: {
     out: 3,
     draw(ctx, k) {
-      const { label, from, line, to, then, side } = k.data;
-      const [come, turned] = k.lands;
-      const after = easeOut(prog(k.at, turned, 460));
-      k.piece(come, 1, () => {
-        ctx.save();
-        ctx.globalAlpha *= 1 - after;
-        ctx.save();
-        ctx.globalAlpha *= 1 - 0.9 * k.hush;
-        font(ctx, 46, 600);
-        ctx.fillStyle = C.dim;
-        ctx.fillText(label, PAD, 1010);
-        font(ctx, 44, 400);
-        ctx.fillStyle = C.soft;
-        lines(ctx, line, INNER, 2).forEach((l, i) => ctx.fillText(l, PAD, 1420 + i * 58));
-        ctx.restore();
-        font(ctx, sizeFor(ctx, from, INNER, 340, 200), 600);
-        ctx.fillStyle = C.ink;
-        ctx.fillText(from, PAD - 14, 1310 - 30 * after);
-        ctx.restore();
-      }, 60);
-      k.piece(turned, 0, () => {
+      const { label, pair, mine, line, to, then, side } = k.data;
+      const [come, won] = k.lands;
+      const lost = easeOut(prog(k.at, won, 240));
+      const gone = prog(k.at, won + 210, GOING);
+      if (gone < 1) {
+        k.piece(come, 1, () => {
+          ctx.save();
+          ctx.globalAlpha *= 1 - gone;
+          ctx.translate(0, -14 * gone);
+          font(ctx, 46, 500);
+          ctx.fillStyle = C.dim;
+          ctx.fillText(fit(ctx, label, INNER), PAD, 1010);
+          score(ctx, pair, PAD - 12, 1310, scoreSize(ctx, [pair]), 1, mine ? [1 - side, side] : [side, 1 - side], mine ? [1 - lost, 1 - lost, 1] : [1, 1 - lost, 1 - lost]);
+          font(ctx, 44, 400);
+          ctx.fillStyle = C.soft;
+          lines(ctx, line, INNER, 2).forEach((l, i) => ctx.fillText(l, PAD, 1420 + i * 58));
+          ctx.restore();
+        }, 60);
+      }
+      k.piece(won + 210 + GOING, 0, () => {
         const size = sizeFor(ctx, to, INNER, 250, 118);
         font(ctx, size, 600);
         ctx.fillStyle = SIDE[side];
@@ -427,9 +433,7 @@ const PAGES = {
       k.piece(k.lands[0], 1, () => {
         const p = n ? easeOut(prog(k.at, k.lands[n], 170)) : 1;
         const { points } = steps[n];
-        const big = steps.map((x) => { font(ctx, 300, 600); return ctx.measureText(`${x.points[0]}–${x.points[1]}`).width + 30; });
-        const size = Math.min(300, (300 * INNER) / Math.max(...big));
-        score(ctx, points, PAD - 12, 1290 + (1 - p) * 26, size, 0.25 + 0.75 * p);
+        score(ctx, points, PAD - 12, 1290 + (1 - p) * 26, scoreSize(ctx, steps.map((x) => x.points)), 0.25 + 0.75 * p);
       });
       // a mark for each point, in the colour of whoever won it, on their side of the line
       k.piece(k.lands[0], 0, () => {
@@ -448,7 +452,7 @@ const PAGES = {
       }, 0);
     },
   },
-  result: { out: 2, draw(ctx, k) { figures(ctx, k, k.data.figures, 1560, 900); } },
+  result: { out: 2, draw(ctx, k) { figures(ctx, k, k.data.figures, 1610, 900); } },
 };
 
 /* ---------- a frame ---------- */
@@ -485,16 +489,10 @@ export function drawFrame(canvas, reel, ms) {
   const ending = ms - reel.end; // since the last page's start
   const stays = 1 - prog(ending, -520, 380);
   const at = ms - s.at;
-  const goes = s.ms - ((page.out + 1) * APART + GOING);
-  // how far a silence has taken hold, 0 to 1
-  const quiet = s.parts.find((p) => p.who === 'silence');
-  const hush = quiet ? easeOut(prog(ms, quiet.at - 60, 380)) * (1 - easeOut(prog(ms, quiet.at + quiet.ms - 40, 240))) : 0;
-  if (hush > 0) {
-    ctx.fillStyle = `rgba(4,7,6,${0.6 * hush})`;
-    ctx.fillRect(0, 0, W, H);
-  }
+  // the first page's words are gone before the names come up through them
+  const goes = s.ms - ((page.out + 1) * APART + GOING) - (s.id === 'meet' ? 120 : 0);
   const k = {
-    data: s.data, lands: s.lands, names: reel.names, at, hush,
+    data: s.data, lands: s.lands, names: reel.names, at,
     piece(start, out, draw, rise = 40) {
       if (at < start) return;
       const o = 1 - prog(at, goes + out * APART, GOING);
@@ -510,11 +508,10 @@ export function drawFrame(canvas, reel, ms) {
     ctx.save();
     ctx.globalAlpha = stays;
     ctx.translate(0, -14 * (1 - stays));
-    ctx.save();
-    ctx.globalAlpha *= 1 - 0.9 * hush;
     board(ctx, reel, ms);
     const top = s.id === 'result' ? 540 : 500;
-    k.piece(0, page.out, () => eyebrow(ctx, s.id === 'result' ? s.data.title : s.title, top));
+    const passing = s.id === 'result' || (reel.scenes[0].id === 'meet' && s === reel.scenes[1]);
+    k.piece(passing ? PASSED : 0, page.out, () => eyebrow(ctx, s.id === 'result' ? s.data.title : s.title, top));
     // the narrator: the page's headline, or two of them, one after the other
     const told = s.parts.filter((p) => p.who === 'narrator');
     told.forEach((p, i) => {
@@ -531,12 +528,11 @@ export function drawFrame(canvas, reel, ms) {
       }
       headline(ctx, p, ms, s.id === 'result' ? 1262 : 610, out, s.id === 'result' ? { rows: 2 } : {});
     });
-    ctx.restore();
     page.draw(ctx, k);
     // what the umpire calls, at the foot
     for (const p of s.parts) {
       if (p.who !== 'umpire') continue;
-      const o = easeOut(prog(ms, p.at, 300)) * (1 - prog(ms, Math.min(p.at + p.ms + 700, s.at + s.ms - 260), 260)) * (1 - 0.9 * hush);
+      const o = easeOut(prog(ms, p.at, 300)) * (1 - prog(ms, Math.min(p.at + p.ms + 700, s.at + s.ms - 260), 260));
       if (o <= 0) continue;
       ctx.save();
       ctx.globalAlpha *= o;

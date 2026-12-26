@@ -1,20 +1,25 @@
 /* Settings, behind the first page's gear: what the umpire calls besides the score, the players' names it can say (Names.js),
    the account of The Tennis Broker whose groups can be picked from (src/broker.js), and the two keys, each with what it is for and whether it works (Francisco, 25 December 2026: "ElevenLabs Key and Claude
-   should sit behind a settings button"). Both are kept in this iPhone's Keychain. */
+   should sit behind a settings button"). Both are kept in this iPhone's Keychain.
+   Last, the version, which opens onto the update running and Check for Updates (src/updates.js). */
 import React, { useEffect, useState } from 'react';
-import { Linking, StyleSheet, View } from 'react-native';
-import Constants from 'expo-constants';
+import { AccessibilityInfo, Linking, StyleSheet, View } from 'react-native';
 import { refresh, signIn, signOut, TROUBLE as BROKER, useBroker } from '../broker';
+import { sampleOf } from '../core/match';
 import { checkKey, forgetKey, keepKey, keyNow } from '../elevenlabs';
-import { checkClaudeKey, claudeKey, forgetClaudeKey, keepClaudeKey } from '../narrator';
+import { hear, stopHearing, useHearing } from '../hearing';
+import { checkClaudeKey, claudeKey, forgetClaudeKey, keepClaudeKey, writingAny } from '../narrator';
 import { pasted } from '../paste';
-import { previewKeys, previewScreen } from '../preview';
-import { hasName, sample, setSays, useUmpire } from '../umpire';
+import { previewKeys, previewScreen, previewUpdate } from '../preview';
+import { composingAny } from '../songs';
+import { hasName, setSays, useUmpire } from '../umpire';
+import { useUpdate, VERSION } from '../updates';
 import { useAsk } from '../ui/ask';
-import { PlayIcon } from '../ui/icons';
+import { HearDisc } from '../ui/hear';
 import { Row, Rows, Section, SwitchRow, Tx } from '../ui/kit';
 import { Page } from '../ui/page';
 import { useColours, useType } from '../ui/theme';
+import { tick } from '../ui/touch';
 
 const TROUBLE = {
   refused: (who) => `${who} didn’t accept this key. Copy it again, then paste it here.`,
@@ -73,21 +78,54 @@ function Broker({ ask }) {
     <Section title="The Tennis Broker" footer="Who’s playing can be picked from the groups you run or play in. Umpire gets their players’ names, and sends nothing back.">
       <Rows>
         {signedIn ? <Row title={name || 'Signed In'} value={many} /> : <Row title={busy ? 'Signing In…' : 'Sign In'} step disabled={!!busy} onPress={signIn} label="Sign in to The Tennis Broker" />}
-        {signedIn ? <Row title="Sign Out" step onPress={out} /> : null}
+        {signedIn ? <Row title="Sign Out" danger onPress={out} /> : null}
       </Rows>
       {trouble ? <Tx style={[T.foot, s.trouble, { color: C.danger }]} accessibilityLiveRegion="polite">{BROKER[trouble]}</Tx> : null}
     </Section>
   );
 }
 
-export default function Settings({ go, back }) {
+/* The version. Touched, it shows which update is running and has Check for Updates, until it is touched again. */
+const CHECKING = { checking: 'Checking…', coming: 'Downloading…' };
+const UNCHECKED = {
+  offline: 'Umpire couldn’t check. See that this iPhone is online, then try again.',
+  none: 'This version doesn’t take updates.',
+  stuck: 'Umpire couldn’t restart. Close it, then open it again, and the update is there.',
+};
+function Version() {
   const C = useColours();
+  const T = useType();
+  const [open, setOpen] = useState(!!previewUpdate);
+  const { version, since, state, far, check, restart } = useUpdate();
+  const ready = state === 'ready';
+  const busy = CHECKING[state];
+  // what restarting would lose, and has been paid for
+  const doing = ready && (composingAny() ? 'a song is being composed' : writingAny() ? 'a story is being written' : null);
+  const foot = doing ? `Restart once it’s done: ${doing}. Or it’s installed the next time you open Umpire.` : ready ? 'Or it’s installed the next time you open Umpire.' : 'Updates arrive by themselves, and are installed the next time you open Umpire.';
+  const trouble = UNCHECKED[state];
+  const said = ready ? 'Update ready' : state === 'latest' ? 'Umpire is up to date' : trouble || '';
+  useEffect(() => { if (open && said) AccessibilityInfo.announceForAccessibility(said); }, [said]);
+  return (
+    <Section title="About" footer={open && !trouble ? foot : null}>
+      <Rows>
+        <Row title="Version" detail={open && since ? `Updated ${since}` : null} value={open ? version : ready ? 'Update Ready' : VERSION} onPress={() => { tick(); setOpen(!open); }} label={`Version ${VERSION}${open && since ? `, updated ${since}` : ready ? ', update ready' : ''}`} />
+        {!open ? null : ready ? <Row title="Restart to Update" step disabled={!!doing} onPress={restart} />
+          : <Row title={busy || 'Check for Updates'} step disabled={!!busy} value={far ? `${Math.round(far * 100)}%` : state === 'latest' ? 'Up to Date' : null} onPress={check} />}
+      </Rows>
+      {open && trouble ? <Tx style={[T.foot, s.trouble, state === 'offline' && { color: C.danger }]}>{trouble}</Tx> : null}
+    </Section>
+  );
+}
+
+export default function Settings({ go, back }) {
   const T = useType();
   const { people, says } = useUmpire();
   const [ask, sheet] = useAsk();
   const voice = useKey({ now: keyNow, keep: keepKey, check: checkKey, forget: forgetKey }, { key: 'sk_…4f2a', state: 'ready' });
   const claude = useKey({ now: claudeKey, keep: keepClaudeKey, check: checkClaudeKey, forget: forgetClaudeKey }, { key: 'sk-…9c1e', state: 'ready' });
   const known = people.filter(hasName).length;
+  const hearing = useHearing();
+  useEffect(() => stopHearing, []);
   return (
     <>
       <Page
@@ -100,7 +138,7 @@ export default function Settings({ go, back }) {
                 <SwitchRow title="Change of Ends" value={says.ends} onChange={(ends) => setSays({ ends })} />
                 <SwitchRow title="Who Serves" value={says.server} onChange={(server) => setSays({ server })} />
                 <SwitchRow title="Faults" value={says.faults} onChange={(faults) => setSays({ faults })} />
-                <Row title="Hear the Umpire" right={<PlayIcon size={22} color={C.you} />} onPress={sample} label="Hear the umpire" />
+                <Row title="Hear the Umpire" right={<HearDisc of={hearing} />} onPress={() => { tick(); hear('umpire', sampleOf(says, people.find(hasName)).recordings); }} label={hearing ? 'Stop the umpire' : 'Hear the umpire'} />
               </Rows>
             </Section>
             <Section footer="The score is called with a player’s name once it’s recorded in The Tennis Broker voice.">
@@ -112,8 +150,11 @@ export default function Settings({ go, back }) {
         right={(
           <View style={s.parts}>
             <KeyPart who="ElevenLabs" of={voice} ask={ask} from="https://elevenlabs.io/app/developers/api-keys" what="Records the players’ names, and a reel’s narrator, in The Tennis Broker voice." kept="What’s already recorded stays on this iPhone." />
-            <KeyPart who="Claude" of={claude} ask={ask} from="https://platform.claude.com/settings/keys" what="Writes each reel’s story. It’s sent the score, never a name. It uses Claude API credit, which is separate from a Claude plan." kept="Reels go back to Umpire’s own telling. The stories already written are kept." />
-            <Tx style={[T.foot, s.end]}>{`Each key stays on this iPhone, and is only ever sent to its own service.\n\nUmpire ${(Constants.expoConfig || {}).version || ''}`}</Tx>
+            <View style={s.keys}>
+              <KeyPart who="Claude" of={claude} ask={ask} from="https://platform.claude.com/settings/keys" what="Writes each reel’s story. It’s sent the score, never a name. It uses Claude API credit, which is separate from a Claude plan." kept="Reels go back to Umpire’s own telling. The stories already written are kept." />
+              <Tx style={[T.foot, s.end]}>Each key stays on this iPhone, and is only ever sent to its own service.</Tx>
+            </View>
+            <Version />
           </View>
         )}
       />
@@ -122,4 +163,4 @@ export default function Settings({ go, back }) {
   );
 }
 
-const s = StyleSheet.create({ parts: { gap: 30 }, trouble: { marginTop: 8, marginHorizontal: 18 }, end: { marginHorizontal: 18 } });
+const s = StyleSheet.create({ parts: { gap: 30 }, keys: { gap: 9 }, trouble: { marginTop: 8, marginHorizontal: 18 }, end: { marginHorizontal: 18 } });

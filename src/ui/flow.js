@@ -2,8 +2,7 @@
    marked, and the one or two things worth pointing at. A finger along it goes back to any point, under a glass lens, and the
    words over it say how things stood there. What goes where is core/chart.js's; here it is drawn. */
 import React, { memo, useEffect, useId, useMemo, useRef, useState } from 'react';
-import { PanResponder, Platform, StyleSheet, View } from 'react-native';
-import * as Haptics from 'expo-haptics';
+import { PanResponder, StyleSheet, View } from 'react-native';
 import Svg, { Circle, ClipPath, Defs, G, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 import { flowIn, marksOf, placed, setEnds, setWords, standing } from '../core/chart';
 import { isOver, stateOf } from '../core/match';
@@ -12,6 +11,7 @@ import { Glass } from './glass';
 import { Tx } from './kit';
 import { useHold } from './page';
 import { themed, useColours, useType } from './theme';
+import { tick } from './touch';
 
 /* The same line, small and alone, beside a match in a list: its shape, for the eye to know it by. */
 export const Spark = memo(function Spark({ stats, w = 84, h = 26 }) {
@@ -38,7 +38,6 @@ export const Spark = memo(function Spark({ stats, w = 84, h = 26 }) {
 const READ = 30; // the words over it
 const LENS = 44;
 const OUT = 6; // beyond its box on every side, for the ring round a point at its end
-const tick = () => { if (Platform.OS === 'ios') Haptics.selectionAsync().catch(() => {}); };
 
 const Drawn = memo(function Drawn({ stats, at, w, h, pins }) {
   const C = useColours();

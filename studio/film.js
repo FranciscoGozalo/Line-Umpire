@@ -6,7 +6,6 @@ import { secondsIn } from './length.js';
 const TYPES = ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4;codecs=avc1,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm'];
 const MUSIC = 0.63;
 const UNDER = 0.22; // the music while someone speaks
-const HUSH = 0.03; // and in a silence
 const DOWN = 0.3; // seconds it takes to give way, and to come back
 const BACK = 0.5;
 const BETWEEN = 1.1; // it comes up again between two voices only where there is this long to hear it
@@ -28,19 +27,19 @@ export function levels(spans) {
     put(from, low);
     put(to, low);
     now = low;
-    if (!next || next[0] - to > BETWEEN) { put(to + (low === HUSH ? 0.12 : BACK), MUSIC); now = MUSIC; }
+    if (!next || next[0] - to > BETWEEN) { put(to + BACK, MUSIC); now = MUSIC; }
   });
   return points;
 }
 /* When a track is played, for a reel of this length: once; or where it is shorter than the reel twice over, or where it is longer
-   from part of the way in, so that its last chord is always the reel's last. Of two, one gives way to the other in a silence, or
-   else under a voice, where it isn't heard to.
+   from part of the way in, so that its last chord is always the reel's last. Of two, one gives way to the other
+   under a voice, where it isn't heard to.
    [{ at (when it starts: before the reel does, where it is longer), from, to (when it is heard; null: from its start, to its end) }] */
 export function playings(length, long, spans = []) {
   if (long > length + 0.3) return [{ at: length - long, from: 0, to: null }];
   if (long >= length - 0.4) return [{ at: 0, from: null, to: null }];
   const second = Math.max(0, length - long);
-  const there = spans.map(([a, b, low]) => ({ a: Math.max(a, second), b: Math.min(b, long), low })).filter((x) => x.b - x.a >= JOIN).sort((x, y) => x.low - y.low || y.b - y.a - (x.b - x.a))[0];
+  const there = spans.map(([a, b]) => ({ a: Math.max(a, second), b: Math.min(b, long) })).filter((x) => x.b - x.a >= JOIN).sort((x, y) => y.b - y.a - (x.b - x.a))[0];
   const join = there ? (there.a + there.b - JOIN) / 2 : (second + Math.min(long, length)) / 2 - JOIN / 2;
   return [{ at: 0, from: null, to: join + JOIN }, { at: second, from: join, to: null }];
 }
@@ -71,13 +70,11 @@ function halves(buffer) {
   const n = Math.round(buffer.sampleRate / 2);
   return Array.from({ length: Math.floor(s.length / n) }, (_, k) => { let sum = 0; for (let j = k * n; j < (k + 1) * n; j += 3) sum += s[j] * s[j]; return Math.sqrt(sum / Math.ceil(n / 3)); });
 }
-/* When a track's own silence (core/songs.js silenceIn, from its start) is heard in the reel, or null where it isn't, or falls inside
-   one the reel has anyway. */
-export function gapAt(silence, plays, length, spans = []) {
+// When a track's own silence (core/songs.js silenceIn, from its start) is heard in the reel, or null where it isn't.
+export function gapAt(silence, plays, length) {
   if (silence == null) return null;
   const heard = plays.find((p) => { const t = p.at + silence; return t >= Math.max(0, p.from || 0) && t < (p.to == null ? length : p.to); });
-  const t = heard && heard.at + silence;
-  return heard && !spans.some(([from, to, down]) => down <= HUSH && t >= from - 0.5 && t < to) ? t : null;
+  return heard ? heard.at + silence : null;
 }
 // What brings a recording to the loudness of the rest: by its louder half, so that its pauses don't count.
 function toVoice(buffer) {
@@ -96,7 +93,7 @@ function toVoice(buffer) {
 }
 
 /* music: a track in base64, or null. cues: what is heard (src/core/reel.js cuesOf), each at its own moment: { at (seconds),
-   ms, data: its recordings, one after another ([] for a line nobody has recorded), hush: true for a silence }. gap: where the
+   ms, data: its recordings, one after another ([] for a line nobody has recorded) }. gap: where the
    track itself falls silent, or null. */
 export async function mix(length, music, cues = []) {
   const c = await sound();
@@ -112,8 +109,7 @@ export async function mix(length, music, cues = []) {
       parts.push({ buffer, at: end, gain: toVoice(buffer) });
       end += buffer.duration;
     }
-    if (cue.hush) spans.push([cue.at, cue.at + cue.ms / 1000, HUSH]);
-    else if (end > cue.at) spans.push([cue.at, end, UNDER]);
+    if (end > cue.at) spans.push([cue.at, end, UNDER]);
   }
   if (!track && !parts.length) return null;
   const to = c.createMediaStreamDestination();
@@ -146,7 +142,7 @@ export async function mix(length, music, cues = []) {
       put(p.buffer, now + p.at, voice);
     }
   };
-  return { gap: track ? gapAt(silenceIn(halves(track)), playings(length, track.duration, spans), length, spans) : null, stream: to.stream, start, stop: () => playing.forEach((x) => { try { x.stop(); } catch (e) { /* over */ } }) };
+  return { gap: track ? gapAt(silenceIn(halves(track)), playings(length, track.duration, spans), length) : null, stream: to.stream, start, stop: () => playing.forEach((x) => { try { x.stop(); } catch (e) { /* over */ } }) };
 }
 
 /* Films draw(ms) from 0 to ms. Resolves to { blob, ext, silent, gap }: silent when a sound was asked for and couldn't be

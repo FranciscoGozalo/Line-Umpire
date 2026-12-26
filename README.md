@@ -141,7 +141,7 @@ highlights", not a report). One reel, in place of the plain one and the trailer 
   umpire calls at its foot. Who is playing is on screen throughout, each side in its own colour, in the match's own order; the
   winner isn't put first, and where the ending is worth keeping the last set is shown as it stood until the end.
 - **As long as its music**: 15 to 60 seconds, the shortest that gives each page its time, ending on the last chord. With so much
-  ticked that a minute isn't enough, it is as long as it needs, and its track is joined to itself in the turning point's silence
+  ticked that a minute isn't enough, it is as long as it needs, and its track is joined to itself under a voice
   (`studio/film.js` `playings`). The music is The Tennis Broker's own, fetched before a build (`npm run music`; EAS runs it)
   rather than kept here. 1.0.0 (5) was built with three of the tracks (25, 30 and 40 seconds) and uses those.
 - **The narrator** is The Tennis Broker, recorded by ElevenLabs as the reel is made ("The narrator should be sent to elevenlabs to

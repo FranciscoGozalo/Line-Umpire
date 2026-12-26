@@ -15,7 +15,7 @@ import { nameIds, recordingsOf } from './core/names';
 import { nextSetup, without } from './core/setup';
 import { readMatches, readStart, remember, saysOf, startOf, takeIn } from './core/state';
 import { fileStore } from './store';
-import { previewed } from './preview';
+import { previewed, previewNamed } from './preview';
 
 const kept = fileStore('umpire.json');
 const CAPTION_MS = 3200;
@@ -61,7 +61,7 @@ export function useUmpire() {
 
 /* ---------- names ---------- */
 
-export const hasName = (spoken) => !!spoken && have(nameIds(spoken)).size === 2;
+export const hasName = (spoken) => !!spoken && (previewNamed.includes(spoken) || have(nameIds(spoken)).size === 2);
 // every take there is of a name's two recordings
 const recordingsFor = (spoken) => nameIds(spoken).flatMap((id) => Array.from({ length: NAME_TAKES }, (_, n) => takeId(id, n + 1)));
 
@@ -164,9 +164,6 @@ export function forget(id) {
   set({ matches: state.matches.filter((m) => m.id !== id), gone: [...state.gone, id].slice(-60) });
   keep();
 }
-
-// "Fifteen–love." for Hear the Voice
-export const sample = () => say([['score_fifteen_love']]);
 
 onHeard((theirs) => {
   const { match: before, start: was } = state;

@@ -57,6 +57,7 @@ function PlayerByPlayer({ table, tight }) {
 
 export default function Numbers({ back, home, id }) {
   const s = useS();
+  const T = useType();
   const { matches } = useUmpire();
   const tight = useShape().kind === 'low';
   const [ask, sheet] = useAsk();
@@ -70,7 +71,6 @@ export default function Numbers({ back, home, id }) {
   const [pressure, bySet] = [pressureRows(stats), bySetRows(stats, match)];
   const { words } = resultOf(match);
   const remove = () => ask({ title: 'Delete This Match?', message: words, confirm: 'Delete', onConfirm: () => { home('matches'); forget(id); } });
-  const T = useType();
   return (
     <>
       <Page
@@ -85,8 +85,8 @@ export default function Numbers({ back, home, id }) {
         right={(
           <View style={s.parts}>
             {table ? <PlayerByPlayer table={table} tight={tight} /> : null}
-            {pressure.length ? <Section title="Serving Under Pressure" footer="On break points and at deuce. Double Faults is how many of them came then."><Sides names={names} rows={pressure} tight={tight} /></Section> : null}
-            {bySet.length ? <Section title="First Serves In, Set by Set"><Sides names={names} rows={bySet} tight={tight} /></Section> : null}
+            {pressure.length ? <Section title="Serving under pressure" footer="On break points and at deuce. Double Faults is how many of them came then."><Sides names={names} rows={pressure} tight={tight} /></Section> : null}
+            {bySet.length ? <Section title="First serves in, set by set"><Sides names={names} rows={bySet} tight={tight} /></Section> : null}
             {moments.length ? <Section title="Moments"><Rows>{moments.map((m) => <Row key={m.label} title={m.label} detail={m.line} value={m.big} />)}</Rows></Section> : null}
             <Effort body={stats.body} match={match} stats={stats} footer="Seen by you alone, unless you put it in the reel." />
             <Section footer={`${whenWords(id)} · ${long(stats.minutes)} · ${formatWords(match.setup.format)}`}><Rows><Row title="Delete Match" danger onPress={remove} /></Rows></Section>

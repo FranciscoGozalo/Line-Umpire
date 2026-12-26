@@ -25,7 +25,7 @@
    targets/watch/Match.swift, and what is played here is what it is held to (test/golden.json). */
 import { FORMAT, board, newScore, point, turnNow } from './score.js';
 import { announce, correction, faulted, opening, replayed, say, time, toServe, whoFor } from './calls.js';
-import { fnv } from './names.js';
+import { fnv, recordingsOf } from './names.js';
 
 const NAME_MOST = 20;
 export const SETUP = { kind: 'singles', players: [['', ''], ['', '']], server: 0, format: { ...FORMAT } };
@@ -214,6 +214,20 @@ export function letServe(match, options = {}, now = Date.now()) {
   const again = !match.second;
   const patch = again ? { ...without(match), second: true } : { second: false };
   return { match: changed(match, patch, now), call: options.faults ? replayed(again) : [] };
+}
+
+/* What Hear the Umpire says: the end of a game, as it is called with what is switched on in Settings (state.js saysOf). name: a
+   player whose name is recorded, who serves next; '' for none. → { call, recordings (each sentence's) } */
+export function sampleOf(says, name = '') {
+  const now = Date.now();
+  const setup = setupOf({ players: [['', ''], [name, '']] });
+  const said = voices(setup).map((v) => !!v && v === name);
+  const options = { ends: says.ends, server: says.server, faults: says.faults };
+  let last = { match: startMatch(setup, now) };
+  for (let n = 0; n < 3; n++) last = give(last.match, 0, said, options, now);
+  const missed = fault(last.match, said, options, now);
+  const call = [...last.call, ...missed.call, ...give(missed.match, 0, said, options, now).call].filter((l) => l.say.length);
+  return { call, recordings: recordingsOf(call, voices(setup)) };
 }
 
 /* The last tap taken back: a serve missed, with nothing said, or a point, and with it the serve it was played on. */

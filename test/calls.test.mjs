@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { allTakes, recordings, sayable, takeId, takes, takesOf, tossed, whoFor, words } from '../src/core/calls.js';
-import { answered, asks, begin, canTakeBack, endMatch, fault, formatWords, give, letServe, newer, isOver, readMatch, resultOf, sayAgain, serverOf, serves, startMatch, stateOf, takeBack, timeUp, voices } from '../src/core/match.js';
+import { answered, asks, begin, canTakeBack, endMatch, fault, formatWords, give, letServe, newer, isOver, readMatch, resultOf, sampleOf, sayAgain, serverOf, serves, startMatch, stateOf, takeBack, timeUp, voices } from '../src/core/match.js';
 import { nameId, nameTexts, recordingsOf } from '../src/core/names.js';
 import { START_FRESH, readMatches, readStart, remember, restOf, saysOf, startOf, takeIn, withMatch } from '../src/core/state.js';
 import { serverNow } from '../src/core/score.js';
@@ -396,4 +396,21 @@ test('a match set up on iPhone is on its way until the Watch has it', () => {
 test('what is called besides the score', () => {
   assert.deepEqual(saysOf(null), { ends: true, server: true, faults: false });
   assert.deepEqual(saysOf({ ends: false, server: false, faults: true }), { ends: false, server: false, faults: true });
+});
+
+test('Hear the Umpire says the end of a game with what is switched on, and nothing else', () => {
+  const have = (id) => existsSync(join(root, 'assets/voice', `${id}.wav`));
+  const said = (on, name) => { const { call, recordings: ids } = sampleOf({ ends: false, server: false, faults: false, ...on }, name); return [words(call), ids]; };
+  const [plain, ids] = said({});
+  assert.match(plain, /^Forty–love\. Game\. /);
+  assert.doesNotMatch(plain, /Fault|ends|serve/i);
+  assert.equal(ids.length, plain.split('. ').length, 'a list of recordings for each sentence');
+  assert.match(said({ faults: true })[0], /^Forty–love\. Fault\. /);
+  assert.match(said({ ends: true })[0], /ends/i);
+  // who serves is said by name, where one is recorded
+  assert.doesNotMatch(said({ server: true })[0], /serve/);
+  const [named, theirs] = said({ server: true }, 'Morag');
+  assert.match(named, /Morag to serve\.$/);
+  assert.deepEqual(theirs[theirs.length - 1], [nameId('Morag', true), 'to_serve']);
+  for (let n = 0; n < 40; n++) for (const id of said({ ends: true, server: true, faults: true }, 'Morag')[1].flat()) assert.ok(id.startsWith('name_') || have(id), id);
 });

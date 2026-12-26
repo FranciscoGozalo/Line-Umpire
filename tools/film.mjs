@@ -38,7 +38,7 @@ const chosen = asked === 'all' ? SECTIONS.map((x) => x.id) : asked ? asked.split
 const { lines, title } = ownTelling(match, plot, chosen, { turn: Number(arg('--turn', 0)), style: arg('--style', undefined) });
 const told = arg('--narrator', '');
 const files = (part) => (part.who === 'umpire' ? part.say.map((id) => join(root, `assets/voice/${id}.wav`)) : [join(told, `${part.slot}.mp3`)]).filter(existsSync);
-const seconds = (part) => (part.who === 'silence' ? 0 : files(part).reduce((n, f) => n + long(f), 0)) || null;
+const seconds = (part) => files(part).reduce((n, f) => n + long(f), 0) || null;
 const content = reelOf(match, plot, { chosen, lines, title, day, narrator: !!told, seconds, look: lookOf(arg('--colour', 'lime'), Number(arg('--hue', 300))), behind: arg('--behind', null) });
 const { ms } = content;
 const FPS = 30;
@@ -82,7 +82,7 @@ if (still) {
   for (const cue of cuesOf(content, files)) {
     let end = cue.at;
     for (const f of cue.data) { voices.push([f, end]); end += long(f); }
-    if (cue.hush) spans.push([cue.at, cue.at + cue.ms / 1000, 0.03]); else if (end > cue.at) spans.push([cue.at, end, 0.22]);
+    if (end > cue.at) spans.push([cue.at, end, 0.22]);
   }
   let sound = [];
   if (existsSync(track)) {

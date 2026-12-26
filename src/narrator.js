@@ -120,6 +120,7 @@ const same = (a, b) => a.id === b.id && a.style === b.style && a.pages === b.pag
 const remember = (one) => { if (!previewScreen) kept.write({ tellings: undefined, stories: [one, ...stories().filter((x) => !same(x, one))].slice(0, KEPT) }); };
 // What is being written now, whichever page is open: { done (a promise), steps (core/stream.js), heard (when Claude last sent anything), on (who is told) }.
 const asking = new Map();
+export const writingAny = () => asking.size > 0;
 const QUIET = 90000; // Claude sends something about once a second while it thinks: this long without is a connection that has gone
 
 /* A match's story over the pages ticked, in a style. claude: whether Claude is to write it, where there is a key.

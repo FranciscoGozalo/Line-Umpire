@@ -35,7 +35,7 @@ The lines:
 - Each one picks up where the last left off: answers it, doubts it, or pays it off. Speak as people do when they tell a story: "but", "so", "and then", "still", "they", "that was". What you raise early has to come back: the last line lands on the first.
 - Say who, and say what happened. Most lines should be ones that only this match could have. Never write a line that would fit any match ("What a match", "This is it", "Now those are numbers", "Where is this going?"): on the page it is a caption with nothing in it.
 - The figures are on the screen, so don't read the table out. Say what they mean. A score, or a count that makes the point, is welcome when the story needs it: "Six chances to break, and none of them taken."
-- "turn" and "turned" are one moment in two halves. "turn" says who had what in their hands, and what it would have meant. Then the umpire is heard, then silence. "turned" is a few words: what happened.
+- "turn" and "turned" are one moment in two halves. "turn" says who had what in their hands, and what it would have meant. Then the umpire is heard, and the point is played. "turned" is a few words: what happened.
 - "after" comes once the umpire has called the result. It closes the story you opened.
 - No line over ${LIMITS.line} words, and no more than ${wordsFor(lines)} in all ${lines} of them. Some should be very short.
 
@@ -79,7 +79,7 @@ function whoPlays(plot) {
     return `${role}: write {${x}}, ${s.many ? 'a pair, so it takes a plural verb (“{' + x + '} were”)' : 'one player, so it takes a singular verb (“{' + x + '} was”)'}${each.length ? `; on their own, ${each.join(' and ')}` : ''}.`;
   }).join('\n');
 }
-const SAYS = { turn: ' (before the umpire’s call and the silence)', turned: ' (after the silence)', after: ' (once the umpire has called the result)' };
+const SAYS = { turn: ' (before the umpire’s call)', turned: ' (once the point is won)', after: ' (once the umpire has called the result)' };
 
 /* What there is to tell a reel from: { slots (reel.js slotsFor), pages, games, known (every number in it) }. */
 export function tellable(match, plot, chosen, { umpire = true } = {}) {
