@@ -261,7 +261,7 @@ real umpire would"), as real umpires do it: the score itself is only ever worded
 
 - **Nothing is ever said in another voice.** A sentence without all its recordings is left unsaid; a side whose name
   isn't recorded is called without it ("Advantage, server.").
-- **Every one is recorded, and every one with a delivery:** 433 recordings of 230 lines, in The Tennis Broker's male voice
+- **Every one is recorded, and every one with a delivery:** 469 recordings of 253 lines, in The Tennis Broker's male voice
   alone. What is asked of ElevenLabs (Eleven v4) always starts with one, as The Tennis Broker's own calls do: `[firm]
   Fifteen–love.`, `[calm] [unhurried] Change ends, please.` (Francisco, 25 December 2026: "Ensure all recordings use
   "emotion" tags like the tennis broker text does"; the 230 made without one the day before were made again). A tag is
