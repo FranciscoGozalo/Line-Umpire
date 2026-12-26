@@ -198,6 +198,8 @@ jobs:
           show "screen=settings&keys=1" iphone-18-settings-keys
           show "screen=settings&keys=1&broker=1" iphone-18-settings-in
           show "screen=names&keys=1" iphone-18-names
+          show "screen=names&keys=1&named=Morag,Sam,Priya&hearing=Sam" iphone-18-names-hearing
+          show "screen=settings&hearing=umpire" iphone-18-settings-hearing
           show "screen=reel" iphone-19-reel 8
           show "screen=reel&keys=1&colour=any&style=wild" iphone-19-reel-any 8
           show "screen=reel&keys=1&pane=narrator&style=live&colour=pride" iphone-19-reel-narrator 8
