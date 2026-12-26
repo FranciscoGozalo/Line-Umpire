@@ -19,6 +19,7 @@ import Problem from './screens/Problem';
 import Reel from './screens/Reel';
 import Settings from './screens/Settings';
 import Who from './screens/Who';
+import { useNamesRecorded } from './names';
 import { useUmpire } from './umpire';
 import { isOver } from './core/match';
 
@@ -49,6 +50,7 @@ function Pages() {
     return at === 'new' ? FIRST : [...FIRST, { at, id: previewed ? previewed.about : null }];
   });
   const { at, id: about } = pages[pages.length - 1];
+  useNamesRecorded(at);
   const come = useRef(new Animated.Value(1)).current;
   const show = (next) => {
     setPages(next);

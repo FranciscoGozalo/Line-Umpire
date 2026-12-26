@@ -50,12 +50,71 @@ class Walk {
   async says(what) { const now = await this.now(); await this.page.evaluate((x) => window.umpireHeard(x), { by: 'watch', people: [], sentAt: now, ...what }); }
   async finished(match) { await this.page.evaluate((x) => window.umpireHeard(x), { by: 'watch', finished: match }); }
   told() { return this.page.evaluate(() => window.umpireTold); }
-  async tap(label) { await this.page.getByRole('button', { name: label, exact: true }).last().click({ timeout: 4000 }); }
+  async tap(label) { await this.page.getByRole('button', { name: label, exact: typeof label === 'string' }).last().click({ timeout: 4000 }); }
   async sees(what) {
     const it = typeof what === 'string' ? this.page.getByRole('header', { name: what, exact: true }).or(this.page.getByRole('heading', { name: what, exact: true })) : this.page.getByRole('button', { name: what.button, exact: true });
     try { await it.first().waitFor({ state: 'visible', timeout: 4000 }); } catch (e) { throw new Error(`doesn't show ${JSON.stringify(what)}, but: ${(await this.page.innerText('body')).replace(/\s+/g, ' ').slice(0, 160) || 'an empty page'}`); }
   }
   later(ms) { return this.page.clock.fastForward(ms); }
+  /* The app with a key pasted in Settings and an ElevenLabs played by this script (how: 'spent', an account with no credits; 'slow', a second and a half for each), and what
+     is played listened to: this.heard, a recording's id or the name it says; this.asked, the words ElevenLabs was sent. */
+  async voice(how) {
+    this.heard = [];
+    this.asked = [];
+    await this.page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+    await this.page.route('https://api.elevenlabs.io/**', async (route) => {
+      const headers = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };
+      if (route.request().method() === 'OPTIONS') { await route.fulfill({ status: 204, headers }); return; }
+      if (/\/voices$/.test(route.request().url())) { await route.fulfill({ headers, json: { voices: [{ voice_id: 'one', name: 'The Tennis Broker' }] } }); return; }
+      if (how === 'spent') { await route.fulfill({ status: 401, headers, json: { detail: { status: 'quota_exceeded' } } }); return; }
+      const { text } = route.request().postDataJSON();
+      this.asked.push(text);
+      await new Promise((ok) => { setTimeout(ok, how === 'slow' ? 1500 : 250); });
+      await route.fulfill({ headers, contentType: 'audio/mpeg', body: text });
+    });
+    await this.page.exposeFunction('umpirePlays', (id) => { this.heard.push(id); });
+    await this.page.addInitScript(() => {
+      window.Audio = function Sound(src) {
+        const plays = async () => {
+          const said = src.startsWith('blob:') ? (await (await fetch(src)).text()).replace(/^\[.*?\] |[.,]$/g, '') : src.split('/').pop().split('.')[0];
+          window.umpirePlays(said);
+          setTimeout(() => this.onended && this.onended(), 40);
+        };
+        this.play = async () => { plays(); };
+        this.pause = () => {};
+      };
+    });
+    await this.open();
+    await this.page.evaluate(() => navigator.clipboard.writeText('sk_a_key_for_the_walks_0001'));
+    await this.tap('Settings');
+    await this.tap('Paste your ElevenLabs key');
+    await this.page.getByText('sk_', { exact: false }).first().waitFor({ timeout: 4000 });
+    await this.tap('Back');
+  }
+  async players(names, kind) {
+    await this.tap('Choose Players');
+    if (kind) await this.page.getByText(kind, { exact: true }).last().click({ timeout: 4000 });
+    for (const name of names) {
+      await this.page.getByRole('textbox').first().fill(name);
+      await this.page.keyboard.press('Enter');
+    }
+    await this.tap('Done');
+  }
+  async toss() {
+    await this.tap(/first$/);
+    await this.page.getByText('Toss a Coin', { exact: true }).last().click({ timeout: 4000 });
+  }
+  // whoever the page says has won it
+  async won() {
+    await this.page.getByText('won the toss.', { exact: true }).waitFor({ timeout: 4000 });
+    return this.page.evaluate(() => [...document.querySelectorAll('*')].find((x) => !x.children.length && x.textContent === 'won the toss.').parentElement.firstElementChild.textContent);
+  }
+  async hears(yes, what) {
+    for (let i = 0; i < 80 && !yes(this.heard); i++) await new Promise((ok) => { setTimeout(ok, 100); });
+    if (!yes(this.heard)) throw new Error(`doesn't hear ${what}, but: ${this.heard.join(' + ') || 'nothing'}`);
+  }
+  // until ElevenLabs is asked for nothing more
+  async quiet() { for (let n = -1; n !== this.asked.length;) { n = this.asked.length; await new Promise((ok) => { setTimeout(ok, 1200); }); } }
 }
 const BOARD = { button: 'Close the Scoreboard' };
 
@@ -170,6 +229,53 @@ const WALKS = {
     await w.sees('Something Went Wrong');
     await w.tap('Go to New Match');
     await w.sees('New Match');
+  },
+  // Francisco, 26 December 2026: "The toss should announce the players; right now it says goes to you or goes to your opponent"
+  'a toss as soon as who is playing is chosen': async (w) => {
+    await w.voice();
+    await w.players(['Morag', 'Sam']);
+    await w.toss();
+    const won = await w.won();
+    await w.hears((x) => x.some((id) => /^toss_/.test(id)) && x.includes(won), `${won} named`);
+    if (w.heard.some((id) => /you|opponent/.test(id))) throw new Error(`said ${w.heard.join(' + ')}`);
+    await w.tap('Serve');
+    await w.hears((x) => x.some((id) => /^(pick|toss)_serve/.test(id)), 'what they chose');
+  },
+  // the coin on its way before the name is there: it is heard to its end, and then whoever won is
+  'a toss before the names are recorded': async (w) => {
+    await w.page.emulateMedia({ reducedMotion: 'no-preference' });
+    await w.voice('slow');
+    await w.players(['Morag', 'Sam']);
+    await w.toss();
+    const won = await w.won();
+    await w.hears((x) => x.includes(won), `${won} named`);
+    if (!/^coin/.test(w.heard[0]) || w.heard.length !== 3 || w.heard.some((id) => /you|opponent/.test(id))) throw new Error(`heard ${w.heard.join(' + ')}`);
+  },
+  'a toss in doubles names both of a pair': async (w) => {
+    await w.voice();
+    await w.players(['Morag', 'Sam', 'Isla', 'Callum'], 'Doubles');
+    await w.toss();
+    const won = (await w.won()).replace(' & ', ' and ');
+    await w.hears((x) => x.some((id) => /^toss_/.test(id)) && x.includes(won), `${won} named`);
+    await w.quiet();
+    // four players and two pairs, six recordings each, none twice
+    if (w.asked.length !== 36 || new Set(w.asked).size !== 36) throw new Error(`${w.asked.length} recordings asked for, ${new Set(w.asked).size} of them different`);
+  },
+  'a name that can’t be recorded is said to be': async (w) => {
+    await w.voice('spent');
+    await w.players(['Morag', 'Sam']);
+    await w.page.getByText('Your ElevenLabs account has no credits left.').waitFor({ timeout: 4000 });
+    await w.toss();
+    await w.hears((x) => x.some((id) => /^toss_(you|to_you|opponent|to_opponent)/.test(id)), 'whoever won, without a name');
+    await w.tap('Serve');
+    await w.tap(/^The umpire can’t say/);
+    await w.sees('Players’ Names');
+  },
+  'names with no key': async (w) => {
+    await w.open();
+    await w.players(['Morag', 'Sam']);
+    await w.tap(/^The umpire can’t say/);
+    await w.sees('Settings');
   },
   // every page there is has a button that leaves it
   'the way out of every page': async (w) => {

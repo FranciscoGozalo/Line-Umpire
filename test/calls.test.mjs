@@ -4,7 +4,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { TOSS_WAYS, allTakes, recordings, sayable, soundTakes, takeId, takes, takesOf, tossWon, tossed, whoFor, words } from '../src/core/calls.js';
 import { answered, asks, begin, canTakeBack, endMatch, fault, formatWords, give, letServe, newer, isOver, readMatch, resultOf, sampleOf, sayAgain, serverOf, serves, startMatch, stateOf, takeBack, timeUp, voices } from '../src/core/match.js';
-import { nameId, nameTexts, recordingsOf } from '../src/core/names.js';
+import { nameId, nameIds, nameTexts, nextOf, recordingsOf } from '../src/core/names.js';
 import { LEFT, START_FRESH, leftIn, letGo, letGoIfLeft, readEnded, readMatches, readStart, remember, restOf, saysOf, startOf, takeIn, withMatch } from '../src/core/state.js';
 import { serverNow } from '../src/core/score.js';
 import { golden, text } from '../tools/golden.mjs';
@@ -109,6 +109,19 @@ test('every call of every match has its recordings on the list, in no other voic
       assert.ok(!/AVSpeech|expo-speech|speechSynthesis/.test(code), `${dir}/${f} speaks in another voice`);
     }
   }
+});
+
+test('whoever is playing is recorded once each before anyone is again, and nothing twice', () => {
+  const there = new Set(nameTexts('Ben').slice(0, 1).map((t) => t.id));
+  const have = (ids) => new Set(ids.filter((id) => there.has(id)));
+  const list = ['Ana', 'Ben'].map((spoken) => ({ spoken, said: spoken }));
+  const asked = [];
+  for (let n = nextOf(list, have); n; n = nextOf(list, have)) { asked.push([n.spoken, n.texts.length]); n.texts.forEach((t) => { assert.ok(!there.has(t.id)); there.add(t.id); }); }
+  assert.deepEqual(asked, [['Ana', 2], ['Ben', 1], ['Ana', 4], ['Ben', 4]]);
+  // one that never comes is given up, and doesn't hold up the rest
+  const given = nameIds('Ana')[0];
+  assert.deepEqual(nextOf(list, () => new Set(), (id) => id === given).texts.map((t) => t.id), [nameIds('Ana')[1]]);
+  assert.equal(nextOf([], have), null);
 });
 
 test('whoever wins the toss is always named, a new way each time', () => {

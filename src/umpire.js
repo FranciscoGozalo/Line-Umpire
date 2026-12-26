@@ -129,18 +129,21 @@ const nextTake = takes(here);
 let tosses = Math.floor(Math.random() * TOSS_WAYS);
 const whoTossed = (setup) => whoFor(sideNames(setup), spokenNames(setup).map(hasName));
 const toSay = (call, setup) => recordingsOf(sayable(call, here), spokenNames(setup)).map((ids) => ids.map(nextTake));
-// Answers whether whoever won is named aloud. coin: heard first, in step with the one on the screen.
-export function callToss(setup, won, coin) {
-  if (!state.sound) return false;
-  tosses += 1;
-  const call = toSay(tossWon(won, whoTossed(setup), tosses, setup.kind === 'doubles'), setup);
+// Whether whoever won can be called as they are named: their name is recorded, or none was given.
+export const canName = (setup, won) => !sideNames(setup)[won] || hasName(spokenNames(setup)[won]);
+/* Answers whether whoever won is called. coin: heard first, in step with the one on the screen. wait: the coin alone, for a name
+   still being recorded. */
+export function callToss(setup, won, coin, wait) {
+  if (!state.sound || state.start) return false;
+  if (!wait) tosses += 1;
+  const call = wait ? [] : toSay(tossWon(won, whoTossed(setup), tosses, setup.kind === 'doubles'), setup);
   const all = [...(coin && here('coin') ? [[nextTake('coin')]] : []), ...call];
   if (all.length) say(all);
   return call.length > 0;
 }
 // They have chosen. called: whoever won has been named already.
 export function sayToss(setup, won, serve, called) {
-  if (!state.sound) return;
+  if (!state.sound || state.start) return; // a match begun has calls of its own
   const call = toSay(tossed(won, serve, whoTossed(setup), tosses, called), setup);
   if (call.length) say(call);
 }

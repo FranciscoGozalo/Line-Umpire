@@ -1,5 +1,5 @@
 /* The umpire in a browser, for looking at the app and hearing it there: the same recordings, played one after another.
-   No name's recording, and no Apple Watch but what tools/walk.mjs plays: window.umpireHeard(what it says), and what it was told
+   A name's recording only until the page is closed, and no Apple Watch but what tools/walk.mjs plays: window.umpireHeard(what it says), and what it was told
    last in window.umpireTold. */
 import { CLIPS } from './clips.web';
 
@@ -43,7 +43,7 @@ export async function bytes(id) {
     return window.btoa(out);
   } catch (e) { return null; }
 }
-export const keepName = async () => false;
+export const keepName = async (id, uri) => { CLIPS[id] = uri; return true; };
 export const openWatch = async () => false;
 export const passkey = async () => ({ state: 'cancelled' });
 export const weatherHere = true;

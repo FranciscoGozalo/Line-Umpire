@@ -270,7 +270,10 @@ real umpire would"), as real umpires do it: the score itself is only ever worded
   between rising numbers is read as a range ("fifteen to forty"), so those were asked for with a comma; `[measured]` can
   break a short score in two ("Six. Love."), where `[firm]` or `[clearly]` keeps it whole. Each was listened back to by a
   speech recogniser, and its pitch, pauses and length measured, before it was kept.
-- **Names** are recorded from iPhone with an ElevenLabs key of one's own (Settings › Players' Names; the key is kept in the Keychain), each take with its
+- **Names** are recorded from iPhone with an ElevenLabs key of one's own (the key is kept in the Keychain), by themselves for whoever is
+  chosen to play, everyone once before the other takes (`src/names.js`; Francisco, 26 December 2026: "The toss should announce the
+  players; right now it says goes to you or goes to your opponent"), or in Settings › Players' Names. The toss waits a moment for one
+  still on its way, and New Match says what stopped one. Each take has its
   delivery too (`src/core/names.js`). In doubles that is each player's own name, for who serves, and the pair's together
   ("Ana and Ben"), for the score. A name recorded by 1.0.0 (4), before the deliveries, is to be recorded again. For the
   App Store that has to become a service of ours, with its line in the Privacy Policy.

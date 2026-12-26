@@ -5,8 +5,9 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Platform, StyleSheet, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { DIP, END, LAND, NAMED, ONE, TWO, flick, lettersOf } from '../core/coin';
-import { sideLabels } from '../core/match';
-import { callToss, hushToss, sayToss } from '../umpire';
+import { sideLabels, spokenNames } from '../core/match';
+import { nameReady } from '../names';
+import { callToss, canName, hushToss, sayToss } from '../umpire';
 import { Coin } from '../ui/coin';
 import { Ground } from '../ui/ground';
 import { CloseIcon } from '../ui/icons';
@@ -21,6 +22,8 @@ const feel = (play) => { if (Platform.OS === 'ios') play().catch(() => {}); };
 // what is felt, and when: off the thumb, each time it meets the floor, and whoever won
 const FELT = [[DIP, () => impactAsync(Hit.Light)], [LAND, () => impactAsync(Hit.Rigid)], [LAND + ONE, () => impactAsync(Hit.Light)], [LAND + ONE + TWO, () => impactAsync(Hit.Soft)]];
 const CALLED_MS = 3900; // from the flick until whoever won has been named
+const SAID_MS = 1800; // and from the call alone
+const PATIENCE = 6000; // for a name still being recorded, once the coin has settled
 
 export default function Toss({ setup, onChosen, onClose }) {
   const T = useType();
@@ -34,15 +37,25 @@ export default function Toss({ setup, onChosen, onClose }) {
   const [frame, setFrame] = useState(() => flick(0, 0, 0));
   const [down, setDown] = useState(false);
   const come = useRef(new Animated.Value(0)).current;
-  const call = useRef({ at: 0, said: false, chosen: false }).current;
+  const call = useRef({ free: 0, by: 0, chosen: false }).current; // free: when the coin will have been heard; by: when whoever won will have been named, once they are being
   useEffect(() => {
     let asked = 0;
     let was = 0;
     let t = 0;
     let felt = 0;
     let named = false;
+    let gone = false;
+    const say = (coin, ms) => { if (callToss(setup, won, coin)) call.by = Date.now() + ms; };
+    // the coin as it goes up and whoever won in one, or the coin alone while their name is still to come
+    const begin = (coin) => {
+      call.free = Date.now() + (coin ? CALLED_MS - SAID_MS : 0);
+      if (canName(setup, won)) say(coin, coin ? CALLED_MS : SAID_MS);
+      else if (coin) callToss(setup, won, true, true);
+    };
     const name = () => {
       named = true;
+      const late = () => { if (!gone && !call.chosen && !call.by) say(false, SAID_MS); };
+      if (!call.by) nameReady(spokenNames(setup)[won], PATIENCE).then(() => setTimeout(late, Math.max(0, call.free - Date.now())));
       setDown(true);
       feel(() => notificationAsync(Kind.Success));
       Animated.timing(come, { toValue: 1, duration: still.current ? 200 : 420, easing: Easing.out(Easing.cubic), useNativeDriver: NATIVE }).start();
@@ -53,13 +66,13 @@ export default function Toss({ setup, onChosen, onClose }) {
       // with Reduce Motion, which is known a moment after the page opens, the coin is simply there
       if (still.current) {
         if (t < 0.25) { asked = requestAnimationFrame(step); return; }
-        if (!call.at) Object.assign(call, { at: Date.now(), said: callToss(setup, won, false) });
+        if (!call.free) begin(false);
         setFrame(flick(END, from, won));
         if (!named) name();
         return;
       }
       if (t < 0.1) { asked = requestAnimationFrame(step); return; }
-      if (!call.at) Object.assign(call, { at: Date.now(), said: callToss(setup, won, true) });
+      if (!call.free) begin(true);
       const at = t - 0.1;
       while (felt < FELT.length && at >= FELT[felt][0]) feel(FELT[felt++][1]);
       const o = flick(at, from, won);
@@ -68,7 +81,7 @@ export default function Toss({ setup, onChosen, onClose }) {
       if (!o.still) asked = requestAnimationFrame(step);
     };
     asked = requestAnimationFrame(step);
-    return () => { cancelAnimationFrame(asked); if (!call.chosen) hushToss(); };
+    return () => { gone = true; cancelAnimationFrame(asked); if (!call.chosen) hushToss(); };
   }, []);
   const names = sideLabels(setup);
   const name = { You: 'You', Us: 'We', Them: 'They' }[names[won]] || names[won];
@@ -84,7 +97,8 @@ export default function Toss({ setup, onChosen, onClose }) {
   const choose = (serve) => {
     call.chosen = true;
     // chosen before whoever won was named: the whole of it is told in one
-    sayToss(setup, won, serve, call.said && Date.now() - call.at > CALLED_MS);
+    if (call.by) sayToss(setup, won, serve, Date.now() > call.by);
+    else nameReady(spokenNames(setup)[won], PATIENCE / 2).then((ok) => (ok ? sayToss(setup, won, serve, false) : callToss(setup, won, false)));
     onChosen(won, serve);
   };
   return (

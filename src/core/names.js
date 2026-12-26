@@ -22,6 +22,19 @@ const HOW = { end: ['calm', 'measured', 'firm'], on: ['measured', 'brisk', 'calm
 export const nameTexts = (spoken, said = spoken) => [[nameId(spoken), '.', HOW.end], [nameId(spoken, true), ',', HOW.on]]
   .flatMap(([id, mark, how]) => how.map((h, n) => ({ id: n ? `${id}_t${n + 1}` : id, words: `[${h}] ${said}${mark}` })));
 
+/* What to record next for whoever is playing (list: { spoken, said }): { spoken, texts }, or null once there is nothing left.
+   Each is first recorded once, both ways, in their order, so that everyone can soon be said; then the other takes. have(ids):
+   those there are; given(id): whether one has been given up. */
+export function nextOf(list, have, given = () => false) {
+  const left = list.map(({ spoken, said }) => {
+    const texts = nameTexts(spoken, said);
+    const there = have(texts.map((t) => t.id));
+    return { spoken, texts: texts.filter((t) => !there.has(t.id) && !given(t.id)) };
+  });
+  const once = left.map(({ spoken, texts }) => ({ spoken, texts: texts.filter((t) => nameIds(spoken).includes(t.id)) }));
+  return [...once, ...left].find((x) => x.texts.length) || null;
+}
+
 /* The recordings of a call's sentences (calls.js sayable has already left out those that can't be said): '@0' to '@5+'
    become the match's names (match.js voices). */
 export const recordingsOf = (call, spoken) => call.map((l) => l.say.map((id) => (id.startsWith('@') ? nameId(spoken[Number(id[1])], id.endsWith('+')) : id)));

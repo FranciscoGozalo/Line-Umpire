@@ -6,12 +6,13 @@
 import React, { useEffect, useState } from 'react';
 import { AppState, StyleSheet, View } from 'react-native';
 import { watch } from '../../modules/umpire';
-import { formatWords, isOver, sideLabels } from '../core/match';
+import { formatWords, isOver, sideLabels, voices } from '../core/match';
 import { statsFor } from '../core/players';
 import { formatItems, formatPicked, lengthWords, nobody, serveItems, serveIn, servePicked, serveWords } from '../core/setup';
 import { momentsOf, tellingOf } from '../core/stats';
+import { STOPPED, useStopped } from '../names';
 import { previewMenu, previewScreen } from '../preview';
-import { begin, setUp, useUmpire } from '../umpire';
+import { begin, hasName, setUp, useUmpire } from '../umpire';
 import { Panel } from '../ui/card';
 import { useEnd } from '../ui/end';
 import { ClockIcon, GearIcon, SpeakerIcon, WatchIcon } from '../ui/icons';
@@ -79,6 +80,8 @@ export default function New({ go }) {
   const sh = useShape();
   const { match, matches, setup } = useUmpire();
   const trouble = useWatch();
+  const stopped = useStopped();
+  const unsaid = stopped ? [...setup.players.flat(), ...voices(setup)].find((n) => n && !hasName(n)) : null;
   const [toss, setToss] = useState(null);
   const [coin, setCoin] = useState(previewMenu === 'coin');
   const live = match && !isOver(match) ? match : null;
@@ -113,6 +116,7 @@ export default function New({ go }) {
     <View style={s.parts}>
       {trouble ? <Rows><Row left={<View style={s.icon}><WatchIcon size={26} /></View>} title={trouble} /></Rows> : null}
       {chooses}
+      {unsaid ? <Rows><Row left={<View style={s.icon}><SpeakerIcon size={26} /></View>} title={`The umpire can’t say ${unsaid}`} detail={STOPPED[stopped]} opens onPress={() => go(['none', 'refused'].includes(stopped) ? 'settings' : 'names')} /></Rows> : null}
       {last.length ? <Section title={last.length > 1 ? 'Recent matches' : 'Last match'}><Panel>{last.map((m, i) => <React.Fragment key={m.id}>{i ? <Rule inset /> : null}<Result match={m} tight={right < 300} onPress={() => go('match', m.id)} /></React.Fragment>)}</Panel></Section> : <Welcome />}
     </View>
   );
