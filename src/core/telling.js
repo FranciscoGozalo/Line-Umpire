@@ -56,6 +56,26 @@ const PAGES = {
     const easy = k.arc === 'deceptive' ? ' It sounds easy.' : '';
     return [f(1, done.length === 1 ? `${k.A} took the set, ${score(done[0].own)}.${easy}` : `Two sets, and ${k.a} took both.${easy}`)];
   },
+  scene: ({ plot: { scene } }) => {
+    const { part, weather: w, indoors, minutes } = scene;
+    const that = part ? `that ${part}` : 'that day';
+    const long = `${inWords(minutes)} ${minutes === 1 ? 'minute' : 'minutes'}`;
+    const there = (line) => f(null, line);
+    if (!w) return [there(indoors ? `Indoors, ${that}, for ${long}.` : `It took them ${long} ${that}.`), there(`${cap(long)}, one ${part || 'day'}${indoors ? ', indoors' : ''}.`)];
+    const is = (x) => w.is.includes(x);
+    const deg = w.temp >= 0 && w.temp <= 100 ? `${inWords(w.temp)} ${w.temp === 1 ? 'degree' : 'degrees'}` : null;
+    return [
+      is('snow') && there(`There was snow about ${that}. They played anyway.`),
+      is('rain') && there(`There was rain about ${that}. They played anyway.`),
+      is('thunder') && there(`There was thunder about ${that}. They played anyway.`),
+      is('heat') && there(`It was hot out there ${that}. They played on for ${long}.`),
+      is('cold') && there(`It was cold out there ${that}. ${deg ? `${cap(deg)}, for ${long}.` : `They stayed out for ${long}.`}`),
+      is('fog') && there(`There was fog about ${that}. They could see enough to keep score.`),
+      is('wind') && there(`There was a wind blowing ${that}, for all ${long} of it.`),
+      is('sun') && !is('rain') && !is('snow') && there(`The sun was out ${that}, and so were they, for ${long}.`),
+      there(`They were out there for ${long} ${that}${deg ? `, in ${deg}` : ''}.`),
+    ];
+  },
   flow: ({ stats, ...k }) => {
     const { most, changes } = stats.lead;
     const top = Math.max(...most);

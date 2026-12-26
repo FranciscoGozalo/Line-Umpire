@@ -1,5 +1,6 @@
 /* Made-up matches with invented names, for photographing the app in a browser (preview.web.js) and on a simulator
    (preview.js). Asked for as an address's query: screen=board&match=deuce. */
+import { hoursOf, placeFrom, readHours } from './conditions.js';
 import { boardOf, fault, give, isOver, setupOf, startMatch } from './match.js';
 import { REST } from './score.js';
 
@@ -63,11 +64,20 @@ const PAST = [
 ];
 export const pastMatches = () => PAST.map(playedOut);
 
+// Where a match was, and in what: in (indoors), or a kind of weather, its degrees and wind, and dark after it ("rain,9,22,dark").
+export function sampleConditions(match, minutes, how) {
+  if (!how) return { place: null };
+  if (how === 'in') return { place: { indoors: true } };
+  const [kind, c = 12, kmh = 14, dark] = how.split(',');
+  const { from, to } = hoursOf(match, minutes);
+  return { place: placeFrom({ name: 'Riverside Courts', line: 'Glasgow, Scotland', lat: 55.87, lon: -4.29 }), hours: readHours(Array.from({ length: (to - from) / 3600000 }, (_, i) => ({ at: from + i * 3600000, c: Number(c), kind, kmh: Number(kmh), day: !dark }))) };
+}
+
 /* screen: new, board, matches, match, numbers, reel, player, settings, names or who; keys=1: both keys are there; menu: the one opened on New Match (serve or
    format; coin: the toss; players, on Matches, its other list); start: a match on its way to the Watch (1), or one it has
    to be opened for (away); kind and names=0: how New Match stands; match: play, called, deuce, sudden, doubles, long,
    unnamed, tiebreak, third, rest, over or none; make=1: the reel is made at once; made=1: as it is once made;
-   pane: story, narrator or music, open; story=1: as Claude had written it; writer: where a stand-in for Claude is (tools/pretend-claude.mjs); colour, style and music: what it is set to; body=0: nothing measured; past=0: no past matches; about: which
+   pane: story, narrator, music or place, open; place: in, or its weather (rain,9,22,dark); story=1: as Claude had written it; writer: where a stand-in for Claude is (tools/pretend-claude.mjs); colour, style and music: what it is set to; body=0: nothing measured; past=0: no past matches; about: which
    past match (0 the latest), whose page, or the seat being filled (10); broker: signed in to The Tennis Broker, its first
    group chosen (1), its second (2), or its groups there but none chosen (0), long for long names, or a trouble's name;
    null when nothing is asked. */
@@ -102,6 +112,8 @@ export function sampleFor(query) {
     keys: q.keys === '1',
     update: q.update || null,
     hearing: q.hearing || null,
+    // where it was played and in what: place=in, or a kind of weather with its degrees (rain,9,14 and wind; ,dark after it)
+    place: q.place || null,
     named: q.named ? q.named.split(',') : [],
     inset: q.inset,
     state: {

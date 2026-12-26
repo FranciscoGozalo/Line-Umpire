@@ -20,6 +20,13 @@ is the same app (`com.franciscogozalo.lineumpire`).
 - **iPhone** (`src`, Expo and React Native) shows the match as a scoreboard to read from the court, with nothing on it that
   changes the score; keeps the finished matches, 300 of them, with their numbers (`src/core/stats.js`), in doubles player by
   player; has a page for each player over all of theirs (`src/core/players.js`); makes the reels; and records names. `modules/umpire` is its native side: the voice, and the link with the Watch.
+- **The toss is a silver coin** (Francisco, 26 December 2026: "I like the idea of this one, but skip the hand", "Use the players
+  Initials", "Try a silver coin both sides"), flat as the rest of the app is, with a side's initial on each face: flicked up,
+  turning over and landing, the same on iPhone (`src/ui/coin.js`) and on the Watch (`targets/watch/TossView.swift`), one set of
+  rules for how it moves (`src/core/coin.js` and `Coin.swift`, held together by `test/coin.json`). On iPhone it is heard, and the
+  umpire says who won it, in one of many ways ("Add fx sound and audio that announces the winner. Variations so it doesn't
+  become repetitive"): the coin's sounds are made by `tools/coin.py`, the words are recordings like any other. A toss on the
+  Watch is felt there, and iPhone names who won it while its scoreboard is on.
 - **A match goes one way**, from the Watch to iPhone (`src/core/state.js`): as it stands now, of which only the latest
   matters, and once it is over by itself, queued by watchOS until iPhone has it, so a match played with iPhone at home is
   there afterwards. iPhone sends the names it knows, their recordings, and whether its scoreboard is on.
@@ -144,13 +151,21 @@ Made on iPhone from a finished match, and built by whoever makes it (Francisco, 
 information. See like the tennis broker where you can pick sections to build your own reel"; the narrator "more like trailer
 highlights", not a report). One reel, in place of the plain one and the trailer there were before:
 
-- **Sections to tick** (`src/core/reel.js` `SECTIONS`; `src/screens/Reel.js`): The Match-Up, Set by Set, How It Went, The
+- **Sections to tick** (`src/core/reel.js` `SECTIONS`; `src/screens/Reel.js`): The Match-Up, The Conditions, Set by Set, How It Went, The
   Numbers, On Serve, Player by Player, Under Pressure, In a Row, Your Effort, The Longest Game, The Turning Point and The Last
   Game, always ending on the result. Only those a match has something for are listed, each with its seconds. What was ticked is
   kept for the next reel, but for Your Effort: what the Watch measured is asked for each time.
 - **Each is a page made one way** (`studio/reel.js`): its title, the narrator's line as its headline, its figures, and what the
   umpire calls at its foot. Who is playing is on screen throughout, each side in its own colour, in the match's own order; the
   winner isn't put first, and where the ending is worth keeping the last set is shown as it stood until the end.
+- **The Conditions** (Francisco, 26 December 2026: "add the weather as part of the reel. With the prompt writing something about
+  it (if played outdoors); time of day and duration too"): when it was, how long it took and, outdoors, the weather, on a page
+  and in the story (`src/core/conditions.js`). Where it was played is typed on the reel's page and found in Apple Maps, or is
+  Indoors; it is kept on this iPhone, to about a kilometre, and stands for the matches after it. Nobody's location is asked
+  for, and the place is never sent to an AI: only the weather and the time are. The weather is Apple Weather's for the hours of
+  the match, also for one played long ago (`src/weather.js`, `modules/umpire/ios/Conditions.swift`, from build 11), with
+  Apple's mark wherever it shows. No line may say anything of it, or of the time of day, that isn't so (`untrue`), and Claude is
+  told that nobody measured what it did to a point. Without a place, or before build 11, the page has the time and the length alone.
 - **As long as its music**: 15 to 60 seconds, the shortest that gives each page its time, ending on the last chord. With so much
   ticked that a minute isn't enough, it is as long as it needs, and its track is joined to itself under a voice
   (`studio/film.js` `playings`). The music is The Tennis Broker's own, fetched before a build (`npm run music`; EAS runs it)
@@ -277,6 +292,10 @@ real umpire would"), as real umpires do it: the score itself is only ever worded
   with no build queued, by `EXPO_NO_CAPABILITY_SYNC=1 npx eas-cli credentials:configure-build -p ios -e production` in a
   terminal that can answer (yes to each question). A build is then
   `EXPO_NO_CAPABILITY_SYNC=1 npx eas-cli build --platform ios --profile production --non-interactive --auto-submit`.
+- **WeatherKit** has to be turned on for the iPhone app's App ID (`com.franciscogozalo.lineumpire`) by hand, on Apple's developer
+  site, under Capabilities and under App Services: App Store Connect's API can't (tried on 26 December 2026: it lists it, and
+  refuses it as a value). Then the profile is made again, as above. With the entitlement in `app.json` and no WeatherKit there a
+  build fails to sign; with App Services alone off it builds, and Apple refuses every question.
 - **1.0.0 (4)**, the first build of Umpire, was made from 6674555 and sent to TestFlight on 25 December 2026 (Francisco:
   "Yes. Do it all including changes to capture activity"). The App Store's record is still called Line Umpire.
 - **1.0.0 (5)**, made from 374fccb and in TestFlight the same day (Francisco: "Make both fixes, then send the build to

@@ -11,6 +11,7 @@
 
    The sides keep the match's own order all through, and each its own colour: with whoever won on top it would give the ending
    away. Where the story has one to keep (story.js, secret), the last set is shown as it stood before it was over. */
+import { degreesOf } from './conditions.js';
 import { board as boardIn, newScore, point } from './score.js';
 import { formatWords, sideLabels, stateOf } from './match.js';
 import { named } from './story.js';
@@ -23,6 +24,7 @@ export const MUSIC = [15, 20, 25, 30, 40, 50, 60];
 // The sections in the order they are seen. ms: how long a page needs to be read with nothing said.
 export const SECTIONS = [
   { id: 'meet', title: 'The Match-Up', ms: 3400 },
+  { id: 'scene', title: 'The Conditions', ms: 3800 },
   { id: 'sets', title: 'Set by Set', ms: 4200 },
   { id: 'flow', title: 'How It Went', ms: 4600 },
   { id: 'numbers', title: 'The Numbers', ms: 4200 },
@@ -35,12 +37,13 @@ export const SECTIONS = [
   { id: 'turn', title: 'The Turning Point', ms: 4600 },
   { id: 'last', title: 'The Last Game', ms: 4600 },
 ];
-export const USUAL = ['meet', 'sets', 'flow', 'numbers', 'turn'];
+export const USUAL = ['meet', 'scene', 'sets', 'flow', 'numbers', 'turn'];
 /* The sections ticked as a match's reel is opened: those of the last one (kept: { chosen, serve }), and On Serve wherever
-   faults were tapped, unless it has been unticked on such a match before. */
+   faults were tapped, and The Conditions, unless they have been unticked before. */
 export function ticked(kept, stats) {
   const chosen = Array.isArray(kept.chosen) ? kept.chosen : USUAL;
-  return stats.tapped.some(Boolean) && kept.serve !== false && !chosen.includes('serve') ? [...chosen, 'serve'] : chosen;
+  const more = [kept.scene !== false && 'scene', stats.tapped.some(Boolean) && kept.serve !== false && 'serve'];
+  return [...chosen, ...more.filter((x) => x && !chosen.includes(x))];
 }
 const RESULT = { id: 'result', title: 'The Result', ms: 3600 };
 const LONG = 8; // points in a game that make it one to show
@@ -89,6 +92,16 @@ const PAGES = {
     format: formatWords(match.setup.format).split(' · ').join(', '),
     figures: plot.past ? [{ value: String(plot.past.met), line: plot.past.met === 1 ? 'Match before' : 'Matches before' }, ...each(names, plot.past.won, 'won')] : [],
   }),
+  // when it was, how long it took, and the weather where it was played outdoors (conditions.js). credit: Apple's mark goes with its weather
+  scene: ({ plot, stats }) => {
+    const { scene } = plot;
+    if (!scene) return null;
+    const { weather: w, part, time, indoors, minutes } = scene;
+    const lasted = { value: String(minutes), line: minutes === 1 ? 'Minute' : 'Minutes' };
+    const upper = part ? part.charAt(0).toUpperCase() + part.slice(1) : '';
+    if (w) return { sky: w.sky, big: degreesOf(w.temp), words: w.title, then: w.later ? `${w.later.title}, ${degreesOf(w.later.temp)} by the end` : null, figures: [time ? { value: time, line: upper || 'First point' } : null, lasted, { value: String(w.wind), line: `${w.unit} wind` }].filter(Boolean), credit: true };
+    return { sky: null, big: time || String(minutes), words: [upper, indoors ? 'Indoors' : ''].filter(Boolean).join(' · ') || 'First point', figures: [...(time ? [lasted] : []), { value: String(stats.played), line: 'Points' }], credit: false };
+  },
   // each set's score, how long it took, and how often serve was broken in it
   sets: ({ match, stats, plot }) => {
     const s = stateOf(match);
@@ -258,6 +271,7 @@ export function inPages(match, plot, chosen, { umpire = true } = {}) {
     if (id === 'last') return `${data.line.replace(/^At/, 'at')}, the score point by point: ${data.steps.map((x) => x.points.join('–')).join(', ')}, and then the last point is played on the next page`;
     if (id === 'result') return `${data.title}. ${data.sets.map((x) => `${labels[0]} ${x[0]}, ${labels[1]} ${x[1]}`).join('; ')}. ${data.figures.map(figure).join(', ')}`;
     if (id === 'flow') return `a line of who was ahead, point by point. ${data.figures.map(figure).join(', ')}`;
+    if (id === 'scene') return `${data.big}${data.words ? `, ${data.words}` : ''}${data.then ? ` (${data.then})` : ''}. ${data.figures.map(figure).join(', ')}`;
     if (data.rows) return data.rows.map((r) => `${r.title}: ${labels[0]} ${r.values[0]}, ${labels[1]} ${r.values[1]}`).join('; ');
     return [data.format, ...data.figures.map(figure)].filter(Boolean).join('. ');
   };

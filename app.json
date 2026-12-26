@@ -26,7 +26,8 @@
         "usesNonExemptEncryption": false
       },
       "entitlements": {
-        "com.apple.developer.healthkit": true
+        "com.apple.developer.healthkit": true,
+        "com.apple.developer.weatherkit": true
       },
       "infoPlist": {
         "NSHealthShareUsageDescription": "Umpire shows your heart rate, calories and distance for the match, on iPhone and in its reel if you choose.",

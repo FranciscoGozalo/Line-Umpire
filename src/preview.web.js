@@ -16,5 +16,6 @@ export const previewKeys = !!(sample && sample.keys);
 export const previewUpdate = (sample && sample.update) || null; // how Check for Updates stands (updates.js)
 export const previewNamed = (sample && sample.named) || []; // whose names are recorded
 export const previewHearing = (sample && sample.hearing) || null; // what is being heard, as if it were
+export const previewPlace = (sample && sample.place) || null; // where the match was played, and in what (weather.js)
 const inset = ((sample && sample.inset) || '').split(',').map(Number);
 export const previewInset = inset.length === 4 && inset.every(Number.isFinite) ? { top: inset[0], right: inset[1], bottom: inset[2], left: inset[3] } : null;

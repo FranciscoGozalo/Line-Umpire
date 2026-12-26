@@ -1,12 +1,12 @@
 /* A past match's reel as a film, drawn by the app's own studio/ in Chromium, frame by frame, with its sound: to look at
    without an iPhone.
 
-     node tools/film.mjs [--match 0] [--sections meet,sets,turn | --sections all] [--turn 0] [--style trailer] [--colour lime] [--hue 300] [--narrator <folder>]
+     node tools/film.mjs [--match 0] [--sections meet,sets,turn | --sections all] [--turn 0] [--style trailer] [--colour lime] [--hue 300] [--narrator <folder>] [--place rain,9,22]
                          [--still 2000,6000] --out reel.mp4
 
    --match is one of the sample matches (src/core/sample.js); --sections those ticked (src/core/reel.js), the usual ones
    without it; --turn how many times Write Another was tapped. --narrator is a folder of the lines recorded, each by its slot
-   (meet.mp3, turned.mp3…); without it they are only on the screen. --still writes pictures of those moments instead (ms).
+   (meet.mp3, turned.mp3…); without it they are only on the screen. --place is where it was and in what (src/core/sample.js sampleConditions). --still writes pictures of those moments instead (ms).
    The music is npm run music's; the umpire's calls are the app's own recordings. */
 import { execFileSync, spawn } from 'node:child_process';
 import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
@@ -18,7 +18,9 @@ import { spokenNames } from '../src/core/match.js';
 import { ownTelling } from '../src/core/telling.js';
 import { lookOf } from '../src/core/looks.js';
 import { cuesOf, reelOf, SECTIONS, USUAL } from '../src/core/reel.js';
-import { pastMatches } from '../src/core/sample.js';
+import { sceneOf } from '../src/core/conditions.js';
+import { pastMatches, sampleConditions } from '../src/core/sample.js';
+import { statsOf } from '../src/core/stats.js';
 import { plotOf } from '../src/core/story.js';
 import { levels, playings } from '../studio/film.js';
 
@@ -32,7 +34,9 @@ const match = past[Number(arg('--match', 0))];
 const day = new Date(match.id).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
 const long = (f) => Number(execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', f], { encoding: 'utf8' }));
 
-const plot = plotOf(match, { matches: past, said: spokenNames(match.setup).map(() => false) });
+const { minutes } = statsOf(match);
+const scene = sceneOf(match, minutes, { ...sampleConditions(match, minutes, arg('--place', '')), units: { mph: true }, time: new Date(match.id).toLocaleTimeString(arg('--region', 'en-GB'), { hour: 'numeric', minute: '2-digit' }) });
+const plot = plotOf(match, { matches: past, said: spokenNames(match.setup).map(() => false), scene });
 const asked = arg('--sections', '');
 const chosen = asked === 'all' ? SECTIONS.map((x) => x.id) : asked ? asked.split(',') : USUAL;
 const { lines, title } = ownTelling(match, plot, chosen, { turn: Number(arg('--turn', 0)), style: arg('--style', undefined) });

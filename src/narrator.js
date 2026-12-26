@@ -10,6 +10,7 @@ import { Directory, File, Paths } from 'expo-file-system';
 import { fetch } from 'expo/fetch';
 import { MODELS, askFor, askedPlainly, readPasted, tellable, writeStory } from './core/brief';
 import { keyFrom, keyShown, mp3Seconds, wordsHash } from './core/phrases';
+import { sceneKey } from './core/conditions';
 import { checked } from './core/story';
 import { stepped } from './core/stream';
 import { ownTelling } from './core/telling';
@@ -138,7 +139,8 @@ const QUIET = 90000; // Claude sends something about once a second while it thin
      drop()         lets a pasted story go */
 export function useStory({ match, plot, chosen, umpire, style, claude }) {
   const tell = useMemo(() => tellable(match, plot, chosen, { umpire }), [match, plot, chosen, umpire]);
-  const which = { id: plot.id, style, pages: tell.slots.join(' ') };
+  // one written of a match in the rain isn't one of it indoors
+  const which = { id: plot.id, style, pages: [tell.slots.join(' '), sceneKey(plot.scene)].filter(Boolean).join(' | ') };
   const at = `${which.id} ${which.style} ${which.pages}`;
   const [had, setHad] = useState({}); // as they come, by `at`
   const [turn, setTurn] = useState(0); // of the app's own
@@ -217,7 +219,7 @@ export function useStory({ match, plot, chosen, umpire, style, claude }) {
     ...(theirs || own), theirs: !!theirs || previewTold, due: wanted && !theirs && !previewTold, writing: writing && writing.at === at ? writing : null, state: trouble[at] || null, key,
     write, another: () => (wanted ? write() : setTurn((n) => n + 1)),
     pasted: !!(theirs && found.pasted), toFix: !!fixes[at], paste, drop, at,
-    prompt: () => fixes[at] || askedPlainly(askFor(plot, tell, telling()), tell.slots, style),
+    prompt: () => fixes[at] || askedPlainly(askFor(plot, tell, telling()), tell.slots, style, plot.scene),
   };
 }
 

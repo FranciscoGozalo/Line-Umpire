@@ -17,6 +17,11 @@ export const keepName = (id, uri) => Native.keepName(id, uri).catch(() => false)
 export const openWatch = () => Native.openWatch().catch(() => false);
 // iPhone's own sheet for a passkey of the site: { state: 'ready' | 'cancelled' | 'failed', … } (ios/Passkey.swift)
 export const passkey = (site, challenge) => Native.passkey(site, challenge).catch(() => ({ state: 'failed' }));
+// Places by name and the weather there (ios/Conditions.swift), from build 11: { name, line, lat, lon } and { at, c, kind, kmh, day }. null where Apple couldn't be reached
+export const weatherHere = typeof Native.weather === 'function';
+export const places = (words) => Native.places(words).catch(() => null);
+export const weather = ({ lat, lon }, { from, to }) => Native.weather(lat, lon, from, to).catch(() => null);
+export const units = () => { try { return Native.units(); } catch (e) { return {}; } };
 export const tell = (state) => Native.tell(state);
 export const watch = () => Native.watch();
 

@@ -204,6 +204,7 @@ jobs:
           show "screen=reel&keys=1&colour=any&style=wild" iphone-19-reel-any 8
           show "screen=reel&keys=1&pane=narrator&style=live&colour=pride" iphone-19-reel-narrator 8
           show "screen=reel&keys=1&pane=music&music=clay&colour=rose" iphone-19-reel-music 8
+          show "screen=reel&pane=place&place=drizzle,9,22" iphone-19-reel-place 8
           xcrun simctl ui "$DEVICE" appearance dark
           show "screen=new" iphone-20-new-dark
           show "screen=new&match=play" iphone-20-playing-dark
@@ -214,7 +215,7 @@ jobs:
           show "screen=reel" iphone-25-reel-dark 8
           xcrun simctl ui "$DEVICE" appearance light
           # a reel really made: filmed by iOS's own recorder, with its music
-          show "screen=reel&make=1" iphone-26-making 12
+          show "screen=reel&make=1&place=partlyCloudy,9,22" iphone-26-making 12
           if wanted iphone-26-making; then
           sleep 26
           DATA=$(xcrun simctl get_app_container "$DEVICE" "$BUNDLE" data)

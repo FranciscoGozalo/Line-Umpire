@@ -4,10 +4,15 @@ export function dayOf(id) {
   if (Number.isNaN(d.getTime())) return '';
   return d.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
 }
+// When it began, by this iPhone's clock: { time: "19:30" or "7:30 PM", hour: 19 }.
+export function beganAt(id) {
+  const d = new Date(id);
+  return Number.isNaN(d.getTime()) ? { time: '' } : { time: d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }).replace(/\u202f/g, ' '), hour: d.getHours() };
+}
 export function whenWords(id) {
   const d = new Date(id);
   if (Number.isNaN(d.getTime())) return '';
-  return `${dayOf(id)}, ${d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}`;
+  return `${dayOf(id)}, ${beganAt(id).time}`;
 }
 // For a file's name, in the order files sort in: "2026-12-20 10.32", by this iPhone's clock.
 export function stampOf(id) {

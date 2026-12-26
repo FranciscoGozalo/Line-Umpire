@@ -6,7 +6,11 @@
    again at the result, small at the top between; each side has its own colour there and in every figure after. */
 import { bend, curve } from '../src/core/chart.js';
 import { BADGE, CREDIT } from './badge.js';
+import { sky } from './sky.js';
 import { BAR, C, H, INNER, PAD, SIDE, W, bar, easeOut, fit, font, ground, lerp, lines, look, mark, prog, settle, sizeFor, travel, wear } from './draw.js';
+
+// Apple's mark is a letter in its own type; anywhere else its name is written out
+const APPLE_WEATHER = typeof navigator !== 'undefined' && /iPhone|iPad|Macintosh/.test(navigator.userAgent) ? '\uF8FF Weather' : 'Apple Weather';
 
 const MOVE = 520; // a piece arriving
 const GOING = 230; // a piece leaving
@@ -134,10 +138,11 @@ function counted(text, p) {
 function figures(ctx, k, list, y, start, out = 0) {
   if (!list.length) return;
   const wide = INNER / list.length;
+  const most = Math.min(...list.map((f) => sizeFor(ctx, f.value, wide - 52, 92, 54, 600))); // one size for all
   list.forEach((f, i) => k.piece(start + i * 110, out, () => {
     const p = settle(prog(k.at, start + i * 110, 1000));
     const x = PAD + i * wide;
-    font(ctx, 92, 600);
+    font(ctx, most, 600);
     ctx.fillStyle = f.side == null ? C.ink : SIDE[f.side];
     ctx.fillText(counted(f.value, p), x - 3, y);
     ctx.fillStyle = C.soft;
@@ -286,6 +291,32 @@ const PAGES = {
       const { format, figures: list } = k.data;
       k.piece(760, 1, () => { font(ctx, 42, 400); ctx.fillStyle = C.soft; ctx.fillText(format, PAD, 1290); });
       figures(ctx, k, list, 1540, 1000);
+    },
+  },
+  // the weather, its picture beside it; without any, when it was
+  scene: {
+    out: 5,
+    draw(ctx, k) {
+      const { sky: picture, big, words, then, figures: list, credit } = k.data;
+      k.piece(200, 4, () => {
+        const size = sizeFor(ctx, big, picture ? INNER - 330 : INNER, 300, 120);
+        font(ctx, size, 600);
+        ctx.fillStyle = C.ink;
+        ctx.fillText(picture ? counted(big, settle(prog(k.at, 260, 1000))) : big, PAD - size * 0.04, 1130);
+      }, 60);
+      if (picture) k.piece(360, 4, () => sky(ctx, picture, PAD + INNER - 130, 1026, 260, k.at), 60);
+      k.piece(420, 3, () => {
+        font(ctx, 60, 700);
+        ctx.fillStyle = C.dim;
+        ctx.fillText(fit(ctx, words, INNER), PAD, 1230);
+        if (!then) return;
+        font(ctx, 42, 400);
+        ctx.fillStyle = C.soft;
+        ctx.fillText(fit(ctx, then, INNER), PAD, 1296);
+      });
+      figures(ctx, k, list, 1520, 640, 1);
+      // whose weather it is, as Apple asks wherever it is shown
+      if (credit) k.piece(900, 0, () => { font(ctx, 34, 500); ctx.fillStyle = C.soft; ctx.fillText(APPLE_WEATHER, PAD, 1700); }, 0);
     },
   },
   sets: {

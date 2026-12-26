@@ -20,7 +20,15 @@ export const MODEL = 'claude-opus-5-6';
 const VERSION = '2026-10-21';
 const FALLBACK = 'server-side-fallback-2026-07-01';
 
-const rulesFor = (style, lines) => `You tell the story of a real tennis match between friends, in a reel of about a minute that one of them will share. The reel is a row of pages. Each page shows some of the match's figures, and over it a narrator says one line, which is also the page's headline. Between the lines you hear recordings of what the umpire called during that match.
+// what may be said of when and where it was played, by what is known of it (conditions.js)
+const settingFor = (scene) => {
+  const { weather, part, indoors } = scene || {};
+  if (weather) return `You are told the weather, by the hour, and the time of day. Let them in: this match happened somewhere, and one good touch early on puts the listener there. If it earns it, come back to it at the end. Say only what you were given of it, and never that it did anything to a point, a game or a player: nobody measured that.`;
+  if (part) return `You are told the time of day${indoors ? ', and that it was indoors' : ''}: one touch of it, early on, puts the listener there. Say nothing about the weather.`;
+  return 'Say nothing about the weather, and give no time of day.';
+};
+
+const rulesFor = (style, lines, scene) => `You tell the story of a real tennis match between friends, in a reel of about a minute that one of them will share. The reel is a row of pages. Each page shows some of the match's figures, and over it a narrator says one line, which is also the page's headline. Between the lines you hear recordings of what the umpire called during that match.
 
 Someone who wasn't there should be able to close their eyes, hear your lines one after another, and know what happened and why it was worth telling. That is the test. A row of good lines that don't need each other fails it.
 
@@ -52,7 +60,7 @@ Each needs the one before it, the count that opens the story closes it, and noth
 It is told in a style: ${style.title}. ${style.write}
 The style is how it is said. The story comes first, and in any style it must still be possible to follow what happened.
 
-It has to be true. All you know is the score and, where they are given, the faults, aces and winners counted, so say nothing about how any other point was won, or about weather, crowds, moods or effort, and nothing that implies them. Every number you say must be one you were given, written in words. Before you say that one thing came during, after or because of another, find it in the games: two figures on two pages needn’t have anything to do with each other. Be generous to whoever lost: they are friends, and they will hear it. British English. Say "they", never he or she. Give no time of day.
+It has to be true. All you know is the score and, where they are given, the faults, aces and winners counted, so say nothing about how any other point was won, or about crowds, moods or effort, and nothing that implies them. ${settingFor(scene)} Every number you say must be one you were given, written in words. Before you say that one thing came during, after or because of another, find it in the games: two figures on two pages needn’t have anything to do with each other. Be generous to whoever lost: they are friends, and they will hear it. British English. Say "they", never he or she. Never say “night”.
 
 \`tone\` is how a line is said, within the style: ${TONES.join(', ')}.`;
 
@@ -114,17 +122,17 @@ const again = (first, { lines }, problems) => `${first}\n\nYou have already writ
 
 // Which models a key may use: asked to see whether the key works, and costs nothing.
 export const MODELS = { url: 'https://api.anthropic.com/v1/models?limit=1', headers: (key) => ({ 'x-api-key': key, 'anthropic-version': VERSION }) };
-export function requestFor(content, slots, key, style) {
+export function requestFor(content, slots, key, style, scene) {
   return {
     url: 'https://api.anthropic.com/v1/messages',
     headers: { 'content-type': 'application/json', 'x-api-key': key, 'anthropic-version': VERSION, 'anthropic-beta': FALLBACK },
-    body: { model: MODEL, max_tokens: 20000, stream: true, system: rulesFor(styleOf(style), slots.length), output_config: { effort: 'high', format: { type: 'json_schema', schema: schemaFor(slots) } }, fallbacks: 'default', messages: [{ role: 'user', content }] },
+    body: { model: MODEL, max_tokens: 20000, stream: true, system: rulesFor(styleOf(style), slots.length, scene), output_config: { effort: 'high', format: { type: 'json_schema', schema: schemaFor(slots) } }, fallbacks: 'default', messages: [{ role: 'user', content }] },
   };
 }
 /* The same for somewhere that takes only what is said, as text: any AI's own app, to be copied there and its answer pasted back
    (Francisco, 26 December 2026: "allow the app to copy the prompt you would send to claude api and let the user use his own AI,
    claude or otherwise and paste back the output"). The shape of the answer comes last, where it is least likely to be lost. */
-export const askedPlainly = (content, slots, style) => `${rulesFor(styleOf(style), slots.length)}
+export const askedPlainly = (content, slots, style, scene) => `${rulesFor(styleOf(style), slots.length, scene)}
 
 ${content}
 
@@ -190,7 +198,7 @@ export function readPasted(copied, plot, tell, telling = {}) {
   const read = checked(script, plot, tell.slots, tell.known);
   const lines = read.ok ? read.lines : without(read, tell.slots);
   const left = lines ? tell.slots.length - lines.length : 0; // how many go without
-  const fix = lines && !left ? null : askedPlainly(again(askFor(plot, tell, telling), read, read.problems), tell.slots, telling.style);
+  const fix = lines && !left ? null : askedPlainly(again(askFor(plot, tell, telling), read, read.problems), tell.slots, telling.style, plot.scene);
   return lines ? { state: 'ready', lines, title: titleOf(script.title, plot), left, fix } : { state: 'unusable', fix };
 }
 
@@ -215,7 +223,7 @@ export const writeStory = (plot, tell, { key, post, onStep = () => {}, ...tellin
     let open = false;
     step({ at: 'connecting' });
     try {
-      const { url, headers, body } = requestFor(content, tell.slots, key, telling.style);
+      const { url, headers, body } = requestFor(content, tell.slots, key, telling.style, plot.scene);
       const coming = listen(tell.slots.length, step);
       const res = await post(url, headers, JSON.stringify(body), { onOpen: (status) => { open = status === 200; if (open) step({ at: 'reading' }); }, onText: (text) => { if (open) coming.take(text); } });
       first = false;

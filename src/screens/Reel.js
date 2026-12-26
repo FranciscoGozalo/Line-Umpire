@@ -10,6 +10,7 @@ import { sayable, takes } from '../core/calls';
 import { colourOf, lookOf, USUAL_HUE } from '../core/looks';
 import { sideLabels, spokenNames } from '../core/match';
 import { statsFor } from '../core/players';
+import { statsOf } from '../core/stats';
 import { recordingsOf } from '../core/names';
 import { narrated, spokenIn } from '../core/narrator';
 import { cuesOf, MUSIC, reelOf, sectionsOf, ticked } from '../core/reel';
@@ -30,7 +31,9 @@ import { CloseIcon, ShareIcon } from '../ui/icons';
 import { Go, Row, Rows, Section, SwitchRow, Tx, useReduceMotion } from '../ui/kit';
 import { Page, useShape } from '../ui/page';
 import { themed, useType } from '../ui/theme';
+import { useConditions } from '../weather';
 import { dayOf, stampOf } from '../when';
+import { Place, placeSaid } from './ReelPlace';
 import { Log, Story, Teller, UNSUNG, UNWRITTEN, useSongs } from './ReelSound';
 
 const there = (id) => have([id]).size === 1;
@@ -78,15 +81,20 @@ function useTracks() {
 }
 
 export default function Reel({ go, back, id }) {
+  const match = useUmpire().matches.find((m) => m.id === id);
+  return match ? <Of key={id} {...{ go, back, match }} /> : null;
+}
+function Of({ go, back, match }) {
   const { matches, recorded } = useUmpire();
-  const match = matches.find((m) => m.id === id);
-  const plot = useMemo(() => (match ? plotOf(match, { matches, said: spokenNames(match.setup).slice(0, 2).map(hasName) }) : null), [match, recorded]);
-  return plot ? <Build key={plot.id} {...{ go, back, match, plot }} /> : null;
+  const minutes = useMemo(() => statsOf(match).minutes, [match]);
+  const where = useConditions(match, minutes);
+  const plot = useMemo(() => plotOf(match, { matches, said: spokenNames(match.setup).slice(0, 2).map(hasName), scene: where.scene }), [match, recorded, where.scene]);
+  return plot ? <Build {...{ go, back, match, plot, where }} /> : null;
 }
 
 const mmss = (n) => `${Math.floor(n / 60)}:${String(Math.floor(n % 60)).padStart(2, '0')}`;
 
-function Build({ go, back, match, plot }) {
+function Build({ go, back, match, plot, where }) {
   const T = useType();
   const s = useS();
   const still = useReduceMotion();
@@ -102,7 +110,7 @@ function Build({ go, back, match, plot }) {
   const [umpire, setUmpire] = useState(last.umpire !== false);
   const [narrator, setNarrator] = useState(last.narrator !== false);
   const [voiced, setVoiced] = useState(previewKeys); // there is an ElevenLabs key
-  const [pane, setPane] = useState(previewPane); // 'story', 'narrator' or 'music', open in the place of the rows
+  const [pane, setPane] = useState(previewPane); // 'story', 'narrator', 'music' or 'place', open in the place of the rows
   const [hearing, setHearing] = useState(previewHearing ? { id: previewHearing, ms: 30000 } : null); // the song playing by itself, { id, ms }
   const [making, setMaking] = useState(null); // { story: true }, { recording: done, of }, { song: its title } or { at: 0 to 1 }
   const [made, setMade] = useState(null); // { uri, film (the reel it is of), gap, song (composed for it) }
@@ -147,7 +155,7 @@ function Build({ go, back, match, plot }) {
   const pick = (x) => {
     const next = chosen.includes(x) ? chosen.filter((y) => y !== x) : [...chosen, x];
     setChosen(next);
-    choose({ chosen: next.filter((y) => y !== 'body'), ...(x === 'serve' ? { serve: next.includes(x) } : null) });
+    choose({ chosen: next.filter((y) => y !== 'body'), ...(x === 'serve' || x === 'scene' ? { [x]: next.includes(x) } : null) });
   };
   const set = (what, to) => (v) => { to(v); choose({ [what]: v }); };
   const hush = () => { if (hearing) { setHearing(null); studio.current.hear(null); } };
@@ -242,6 +250,11 @@ function Build({ go, back, match, plot }) {
           <SwitchRow title="The Umpire’s Calls" value={umpire} onChange={set('umpire', setUmpire)} />
         </Rows>
       </Section>
+      {where.can ? (
+        <Section title="The match" footer={where.place ? null : 'Say where it was, and the reel has its weather.'}>
+          <Rows><Row title="Where" value={placeSaid(where)} opens onPress={() => setPane('place')} label={`Where it was played, ${placeSaid(where)}`} /></Rows>
+        </Section>
+      ) : null}
       <Section title="In the reel" footer={sections.some((x) => x.id === 'body') ? 'Your Effort shows what Apple Watch measured on your wrist, and is ticked afresh for each reel.' : 'It always ends on the result.'}>
         <Rows>
           {sections.map((x) => <Row key={x.id} title={x.title} value={`${Math.round(x.ms / 1000)} sec`} onPress={() => pick(x.id)} label={`${x.title}, ${Math.round(x.ms / 1000)} seconds`} ticked={chosen.includes(x.id)} />)}
@@ -284,9 +297,11 @@ function Build({ go, back, match, plot }) {
     );
   } else if (pane) {
     foot = <Go title="Done" onPress={close} />;
-    right = pane === 'music' ? songs.list : pane === 'story' ? <Story {...{ story: { ...story, lines: story.lines.map((l) => ({ ...l, words: named(l.line, plot) })) }, claude, go }} setClaude={set('claude', setClaude)} />
+    right = pane === 'music' ? songs.list : pane === 'place' ? <Place where={where} /> : pane === 'story' ? <Story {...{ story: { ...story, lines: story.lines.map((l) => ({ ...l, words: named(l.line, plot) })) }, claude, go }} setClaude={set('claude', setClaude)} />
       : <Teller {...{ style, narrator, voiced, go }} setStyle={set('style', setStyle)} setNarrator={set('narrator', setNarrator)} />;
   }
+  // a place is typed: where the page is one column the film gives way to it, or the keyboard would lie over what is found
+  const alone = pane === 'place' && !making && !made && !shape.side;
   return (
     <>
       <Page
@@ -294,9 +309,9 @@ function Build({ go, back, match, plot }) {
         bar={`${seconds} seconds`}
         over
         within={making ? 'making' : made ? 'made' : pane}
-        left={<View style={[s.film, { height: tall }]}><Studio ref={studio} content={film} still={still && !(making && making.at != null)} label={made ? 'Your reel' : null} onHeard={() => setHearing(null)} style={s.view} /></View>}
+        left={<><View style={[s.film, { height: tall }, alone && s.away]}><Studio ref={studio} content={film} still={still && !(making && making.at != null)} label={made ? 'Your reel' : null} onHeard={() => setHearing(null)} style={s.view} /></View>{alone ? right : null}</>}
         foot={foot}
-        right={right}
+        right={alone ? null : right}
       />
       {songs.asked}
     </>
@@ -319,6 +334,7 @@ function Working({ still, style }) {
 
 const useS = themed((C) => StyleSheet.create({
   film: { alignSelf: 'center', aspectRatio: 9 / 16, borderRadius: 26, overflow: 'hidden', backgroundColor: '#0F1512', borderWidth: C.dark ? 1 : 0, borderColor: C.line },
+  away: { display: 'none' },
   view: { flex: 1 },
   parts: { gap: 30 },
   ready: { gap: 8 },

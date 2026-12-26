@@ -16,6 +16,7 @@ import { announce, opening, say, whoFor } from './calls.js';
 import { isOver, isPair, sideNames, stateOf, wayOf } from './match.js';
 import { fnv } from './names.js';
 import { chanceOf } from './odds.js';
+import { factsIn, untrue } from './conditions.js';
 import { board, isDecider, newScore, point } from './score.js';
 import { long, statsOf } from './stats.js';
 import { styleOf } from './styles.js';
@@ -116,8 +117,9 @@ function pastOf(match, matches, winner) {
      changes, slowest, dropped   how often the lead changed, how many minutes the longest game took, and whether anyone lost
               a service game
    minutes, points, lost (how many of their last matches in a row {A} had lost to {B}), gap (points between them)
-   matches: the others iPhone keeps, for how the same sides have met before. said: whether each side's name is recorded. */
-export function plotOf(match, { matches = [], said = [false, false] } = {}) {
+   matches: the others iPhone keeps, for how the same sides have met before. said: whether each side's name is recorded. scene:
+   when it was played and in what weather (conditions.js), or null, and is `scene` in the plot too. */
+export function plotOf(match, { matches = [], said = [false, false], scene = null } = {}) {
   const stats = statsOf(match);
   if (!stats || !isOver(match)) return null;
   const { states, events, games } = replay(match);
@@ -144,6 +146,7 @@ export function plotOf(match, { matches = [], said = [false, false] } = {}) {
   const fact = (id, text, numbers) => facts.push({ id, text: Cap(text), numbers: [...new Set(numbers.filter((x) => Number.isFinite(x)))] });
   const { minutes, played, points, serve, breaks } = stats;
   fact('length', `it lasted ${minutes} minutes${minutes > 60 ? ` (${long(minutes)})` : ''}`, [minutes, Math.floor(minutes / 60), minutes % 60]);
+  factsIn(scene).forEach((f) => fact(f.id, f.text, f.numbers));
   fact('points', `${played} points were played`, [played]);
   const apart = Math.abs(points[0] - points[1]);
   fact('margin', apart ? `${A} won ${pts(points[a])} and ${B} won ${points[b]}: ${pts(apart)} between them` : `both sides won ${pts(points[a])}: not one between them`, [points[a], points[b], apart, ...(apart ? [] : [1])]);
@@ -244,7 +247,7 @@ export function plotOf(match, { matches = [], said = [false, false] } = {}) {
     : 'control';
 
   return {
-    id: match.id, a, sets: won.map((x) => ({ side: x.side, own: [x.g[x.side], x.g[other(x.side)]], tiebreak: x.match || x.tiebreak })), arc, title: ARCS[arc].title, secret: ARCS[arc].secret, over, sides, minutes, points: played, facts,
+    id: match.id, a, sets: won.map((x) => ({ side: x.side, own: [x.g[x.side], x.g[other(x.side)]], tiebreak: x.match || x.tiebreak })), arc, scene, title: ARCS[arc].title, secret: ARCS[arc].secret, over, sides, minutes, points: played, facts,
     calls: callsOf(match, { states, events, games, a, said, saved, back, run, theirs, over, stats, turn }),
     gap: apart, doubles, lost: past ? past.lost : 0, past: past && { met: past.met, won: past.won }, turn,
     changes: stats.lead.changes, slowest: stats.game ? Math.round(stats.game.seconds / 60) : 0, dropped: stats.held.won.some((x, i) => x < stats.held.of[i]),
@@ -429,9 +432,9 @@ export function numbersIn(line) {
 // What a line can't have in it. The first of them, whatever else is right about it; the rest are asked to be put right.
 const NEVER = [
   [/\b(aces?|forehands?|backhands?|volleys?|smash(es)?|lobs?|drop shots?|rall(y|ies)|down the line|cross-?court|net cord|baseline|passing shots?|shots?|footwork)\b/i, 'says how a point was played, which the score doesn’t show'],
-  [/\b(crowds?|spectators?|sun(shine)?|rain|wind|heat|cold|sweat|tired|exhausted|legs|lungs|injur\w+|nerves?|nervous|hearts?|tears|smil\w+|scream\w*|shout\w*|roar\w*)\b/i, 'says something nobody measured'],
+  [/\b(crowds?|spectators?|sweat|tired|exhausted|legs|lungs|injur\w+|nerves?|nervous|hearts?|tears|smil\w+|scream\w*|shout\w*|roar\w*)\b/i, 'says something nobody measured'],
   [/\b(he|she|him|her|his|hers|himself|herself)\b/i, 'says he or she: use the names, or “they”'],
-  [/\b(night|tonight|evening|morning|afternoon|dawn|dusk)\b/i, 'gives a time of day'],
+  [/\b(night|nights|tonight|midnight|dawn|dusk)\b/i, 'gives a time of day'],
   [/\b(crush\w*|destroy\w*|humiliat\w*|thrash\w*|demolish\w*|embarrass\w*|chok(e|ed|ing)|bottled|hopeless|pathetic|useless|no match for|outclass\w*|no answers?)\b/i, 'is unkind to whoever lost'],
   [/[[\]<>*_#]|https?:/, 'has marks that can’t be read out'],
 ];
@@ -468,6 +471,8 @@ export function checked(script, plot, slots, known) {
     spoken += n;
     if (n > LIMITS.line) say(`${n} words are too many for one line: ${LIMITS.line} at most`, n > LIMITS.most);
     for (const [test, why] of NEVER) { const m = x.line.match(test); if (m) say(`“${m[0]}” ${why}`, true); }
+    const wrongly = untrue(x.line, plot.scene);
+    if (wrongly) say(`“${wrongly.said}” ${wrongly.why}`, true);
     for (const [test, why] of STOCK) { const m = x.line.match(test); if (m) say(`“${m[0]}” ${why}`); }
     const unknown = (x.line.match(/\{[^}]*\}?/g) || []).filter((p) => !placeholders(plot).includes(p));
     if (unknown.length) say(`${unknown[0]} isn’t one of the names you were given`, true);
@@ -483,7 +488,7 @@ export function checked(script, plot, slots, known) {
   return { ok: !problems.length, lines: all, problems, wrong: [...wrong] };
 }
 // A story's own name, as it is shown at the result: the kind of story's, where it was given none that fits.
-export const titleOf = (title, plot) => { const t = tidied(title).replace(/[.!]+$/, ''); return t && words(t) <= 5 && t.length <= 32 && ![...NEVER, ...STOCK].some(([test]) => test.test(t)) && !/[{}]/.test(t) ? t : plot.title; };
+export const titleOf = (title, plot) => { const t = tidied(title).replace(/[.!]+$/, ''); return t && words(t) <= 5 && t.length <= 32 && !untrue(t, plot.scene) && ![...NEVER, ...STOCK].some(([test]) => test.test(t)) && !/[{}]/.test(t) ? t : plot.title; };
 
 // The names a line may use.
 export function placeholders(plot) {
