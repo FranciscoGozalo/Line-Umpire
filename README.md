@@ -151,21 +151,23 @@ Made on iPhone from a finished match, and built by whoever makes it (Francisco, 
 information. See like the tennis broker where you can pick sections to build your own reel"; the narrator "more like trailer
 highlights", not a report). One reel, in place of the plain one and the trailer there were before:
 
-- **Sections to tick** (`src/core/reel.js` `SECTIONS`; `src/screens/Reel.js`): The Match-Up, The Conditions, Set by Set, How It Went, The
+- **Sections to tick** (`src/core/reel.js` `SECTIONS`; `src/screens/Reel.js`): The Match-Up, Set by Set, How It Went, The
   Numbers, On Serve, Player by Player, Under Pressure, In a Row, Your Effort, The Longest Game, The Turning Point and The Last
   Game, always ending on the result. Only those a match has something for are listed, each with its seconds. What was ticked is
   kept for the next reel, but for Your Effort: what the Watch measured is asked for each time.
 - **Each is a page made one way** (`studio/reel.js`): its title, the narrator's line as its headline, its figures, and what the
   umpire calls at its foot. Who is playing is on screen throughout, each side in its own colour, in the match's own order; the
   winner isn't put first, and where the ending is worth keeping the last set is shown as it stood until the end.
-- **The Conditions** (Francisco, 26 December 2026: "add the weather as part of the reel. With the prompt writing something about
-  it (if played outdoors); time of day and duration too"): when it was, how long it took and, outdoors, the weather, on a page
-  and in the story (`src/core/conditions.js`). Where it was played is typed on the reel's page and found in Apple Maps, or is
+- **The weather, the time and how long it took** (Francisco, 26 December 2026: "add the weather as part of the reel. With the
+  prompt writing something about it (if played outdoors); time of day and duration too"; then, of a page of its own, "The weather
+  should be more minimal like on the tennis broker app"): the weather is one small line on the opening, a symbol, the words and
+  Apple's logo with Weather ("Apple weather requires the apple logo": drawn, `src/core/skies.js`, so it is there in any type); the
+  time stands beside the day at the top, and how long it took on the last page. The story has all three, and lets the weather
+  in early (`src/core/conditions.js`). Where it was played is typed on the reel's page and found in Apple Maps, or is
   Indoors; it is kept on this iPhone, to about a kilometre, and stands for the matches after it. Nobody's location is asked
   for, and the place is never sent to an AI: only the weather and the time are. The weather is Apple Weather's for the hours of
-  the match, also for one played long ago (`src/weather.js`, `modules/umpire/ios/Conditions.swift`, from build 11), with
-  Apple's mark wherever it shows. No line may say anything of it, or of the time of day, that isn't so (`untrue`), and Claude is
-  told that nobody measured what it did to a point. Without a place, or before build 11, the page has the time and the length alone.
+  the match, also for one played long ago (`src/weather.js`, `modules/umpire/ios/Conditions.swift`, from build 11). No line may
+  say anything of it, or of the time of day, that isn't so (`untrue`), and Claude is told that nobody measured what it did to a point.
 - **As long as its music**: 15 to 60 seconds, the shortest that gives each page its time, ending on the last chord. With so much
   ticked that a minute isn't enough, it is as long as it needs, and its track is joined to itself under a voice
   (`studio/film.js` `playings`). The music is The Tennis Broker's own, fetched before a build (`npm run music`; EAS runs it)

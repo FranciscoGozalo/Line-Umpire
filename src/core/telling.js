@@ -11,11 +11,12 @@ import { sideNames } from './match.js';
 import { cap, inWords, score, times } from './saying.js';
 import { statsOf } from './stats.js';
 import { inPages } from './reel.js';
-import { seedOf } from './story.js';
+import { LIMITS, seedOf } from './story.js';
 import { USUAL_STYLE } from './styles.js';
 
 /* How each style opens (two ways), says that this is where it turned, and closes: on a match that turned, one with little in it,
-   one that went one way, and one never finished. both: "Morag and Sam"; versus: "Morag against Sam"; how: "one set". */
+   one that went one way, and one never finished. both: "Morag and Sam"; versus: "Morag against Sam"; how: "one set", and "on a wet evening" where
+   that is known. */
 const STYLED = {
   trailer: {
     open: [(k) => `${cap(k.both)}. ${cap(k.how)} to settle it.`, (k) => `${cap(k.how)}. ${cap(k.versus)}.`],
@@ -44,6 +45,14 @@ const STYLED = {
 };
 const GROUPS = { escape: 'turned', comeback: 'turned', turnaround: 'turned', rematch: 'turned', decider: 'close', margins: 'close', deceptive: 'close', wall: 'clear', runaway: 'clear', control: 'clear', unfinished: 'open' };
 
+// where it was outdoors and the weather was anything to speak of: "on a wet evening"
+const AIR = [['snow', 'snowy'], ['thunder', 'stormy'], ['rain', 'wet'], ['heat', 'hot'], ['cold', 'cold'], ['fog', 'foggy'], ['wind', 'windy'], ['sun', 'sunny']];
+function onA(scene) {
+  const is = (scene && scene.weather && scene.weather.is) || [];
+  const found = AIR.find(([x]) => is.includes(x) && !(x === 'sun' && is.includes('cloud'))); // some sun and some cloud is neither
+  return found ? ` on a ${found[1]} ${scene.part || 'day'}` : '';
+}
+
 const f = (lean, line, tone) => ({ lean, line, tone: tone || (lean < 0 ? 'building' : 'plain') });
 
 /* What each page shows, the most telling first: true of this match, and nothing in it of who won where that is kept back. */
@@ -55,26 +64,6 @@ const PAGES = {
     if (k.secret) return [done.length === 2 ? f(0, `${cap(k.who(done[0].side))} took the first set, ${score(done[0].own)}. That was only half of it.`) : done[0].tiebreak ? f(0, 'It went all the way to a tie-break.') : f(0, 'It took the whole set to settle.')];
     const easy = k.arc === 'deceptive' ? ' It sounds easy.' : '';
     return [f(1, done.length === 1 ? `${k.A} took the set, ${score(done[0].own)}.${easy}` : `Two sets, and ${k.a} took both.${easy}`)];
-  },
-  scene: ({ plot: { scene } }) => {
-    const { part, weather: w, indoors, minutes } = scene;
-    const that = part ? `that ${part}` : 'that day';
-    const long = `${inWords(minutes)} ${minutes === 1 ? 'minute' : 'minutes'}`;
-    const there = (line) => f(null, line);
-    if (!w) return [there(indoors ? `Indoors, ${that}, for ${long}.` : `It took them ${long} ${that}.`), there(`${cap(long)}, one ${part || 'day'}${indoors ? ', indoors' : ''}.`)];
-    const is = (x) => w.is.includes(x);
-    const deg = w.temp >= 0 && w.temp <= 100 ? `${inWords(w.temp)} ${w.temp === 1 ? 'degree' : 'degrees'}` : null;
-    return [
-      is('snow') && there(`There was snow about ${that}. They played anyway.`),
-      is('rain') && there(`There was rain about ${that}. They played anyway.`),
-      is('thunder') && there(`There was thunder about ${that}. They played anyway.`),
-      is('heat') && there(`It was hot out there ${that}. They played on for ${long}.`),
-      is('cold') && there(`It was cold out there ${that}. ${deg ? `${cap(deg)}, for ${long}.` : `They stayed out for ${long}.`}`),
-      is('fog') && there(`There was fog about ${that}. They could see enough to keep score.`),
-      is('wind') && there(`There was a wind blowing ${that}, for all ${long} of it.`),
-      is('sun') && !is('rain') && !is('snow') && there(`The sun was out ${that}, and so were they, for ${long}.`),
-      there(`They were out there for ${long} ${that}${deg ? `, in ${deg}` : ''}.`),
-    ];
   },
   flow: ({ stats, ...k }) => {
     const { most, changes } = stats.lead;
@@ -231,7 +220,9 @@ export function ownTelling(match, plot, chosen, { turn = 0, style = USUAL_STYLE 
   let same = 0;
   const lines = slots.map((slot, i) => {
     if (slot === 'meet') {
-      const line = plot.lost >= 2 ? `${k.B} had won the last ${inWords(plot.lost)} between them. This was the next one.` : styled.open[from % 2](k);
+      const open = styled.open[from % 2];
+      const aired = open({ ...k, how: `${k.how}${onA(plot.scene)}` }); // where there is room for it
+      const line = plot.lost >= 2 ? `${k.B} had won the last ${inWords(plot.lost)} between them. This was the next one.` : aired.split(' ').length <= LIMITS.line ? aired : open(k);
       return { slot, line, tone: 'plain' };
     }
     // the most telling thing there is; Write Another moves on to the next, on every other page in turn

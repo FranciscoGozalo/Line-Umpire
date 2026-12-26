@@ -35,7 +35,8 @@ const day = new Date(match.id).toLocaleDateString('en-GB', { weekday: 'short', d
 const long = (f) => Number(execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', f], { encoding: 'utf8' }));
 
 const { minutes } = statsOf(match);
-const scene = sceneOf(match, minutes, { ...sampleConditions(match, minutes, arg('--place', '')), units: { mph: true }, time: new Date(match.id).toLocaleTimeString(arg('--region', 'en-GB'), { hour: 'numeric', minute: '2-digit' }) });
+const time = new Date(match.id).toLocaleTimeString(arg('--region', 'en-GB'), { hour: 'numeric', minute: '2-digit' });
+const scene = sceneOf(match, minutes, { ...sampleConditions(match, minutes, arg('--place', '')), units: { mph: true }, time });
 const plot = plotOf(match, { matches: past, said: spokenNames(match.setup).map(() => false), scene });
 const asked = arg('--sections', '');
 const chosen = asked === 'all' ? SECTIONS.map((x) => x.id) : asked ? asked.split(',') : USUAL;
@@ -43,7 +44,7 @@ const { lines, title } = ownTelling(match, plot, chosen, { turn: Number(arg('--t
 const told = arg('--narrator', '');
 const files = (part) => (part.who === 'umpire' ? part.say.map((id) => join(root, `assets/voice/${id}.wav`)) : [join(told, `${part.slot}.mp3`)]).filter(existsSync);
 const seconds = (part) => files(part).reduce((n, f) => n + long(f), 0) || null;
-const content = reelOf(match, plot, { chosen, lines, title, day, narrator: !!told, seconds, look: lookOf(arg('--colour', 'lime'), Number(arg('--hue', 300))) });
+const content = reelOf(match, plot, { chosen, lines, title, day: `${day}, ${time}`, narrator: !!told, seconds, look: lookOf(arg('--colour', 'lime'), Number(arg('--hue', 300))) });
 const { ms } = content;
 const FPS = 30;
 const PAGES = 3;

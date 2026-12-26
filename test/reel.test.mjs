@@ -42,9 +42,8 @@ const own = (m, p, chosen = ALL, options) => ownTelling(m, p, chosen, options).l
 // {A} won in three from a match point down.
 const escape = play(702, { edge: 0.01, body: BODY });
 const plot = plotFor(escape);
-const PAGES = USUAL.filter((x) => x !== 'scene'); // which test/conditions.test.mjs has
-const SLOTS = slotsOf(PAGES);
-const TELL = tellable(escape, plot, PAGES);
+const SLOTS = slotsOf(USUAL);
+const TELL = tellable(escape, plot, USUAL);
 const n = (slot, line) => ({ slot, line, tone: 'still' });
 const good = () => [
   n('meet', 'Seventy-one minutes, and one point nobody has stopped talking about.'), n('sets', '{B} took the first set. {A} took the second.'), n('flow', 'By then there were two points in it.'),
@@ -157,7 +156,7 @@ test('whatever is ticked, a reel is as long as its music and nothing in it runs 
         const seconds = (part) => (part.who === 'narrator' ? (saidIn(part.words) * slow) / 1000 : null);
         const r = reelOf(m, p, { chosen, lines, seconds });
         const what = `${seed}, ${chosen.join(' ')}, ${slow}`;
-        assert.ok(MUSIC.includes(r.ms / 1000) || (r.ms > 60000 && r.ms <= (chosen === ALL ? 120000 : 95000) && r.ms % 1000 === 0), `${what}: ${r.ms}`);
+        assert.ok(MUSIC.includes(r.ms / 1000) || (r.ms > 60000 && r.ms <= (chosen === ALL ? 120000 : 90000) && r.ms % 1000 === 0), `${what}: ${r.ms}`);
         if (chosen === USUAL && slow === 1) assert.ok(r.ms <= 65000, `${what}: ${r.ms}`);
         assert.equal(r.music, Math.min(60, r.ms / 1000));
         lengths.add(r.music);
@@ -215,13 +214,13 @@ test('the sections are those a match has something for, and the figures are its 
   assert.deepEqual(page('serve').rows.map((x) => x.title), ['First Serves In', 'Won on First Serve', 'Faults', 'Double Faults']);
 });
 
-test('The Conditions are ticked by themselves, and On Serve where faults were tapped, until they are unticked', () => {
+test('On Serve is ticked by itself where faults were tapped, until it is unticked there', () => {
   const [yes, no] = [play(702), play(702, { faults: false })].map(statsOf);
   assert.deepEqual(ticked({}, yes), [...USUAL, 'serve']);
   assert.deepEqual(ticked({}, no), USUAL);
-  assert.deepEqual(ticked({ chosen: ['meet'] }, yes), ['meet', 'scene', 'serve']);
-  assert.deepEqual(ticked({ chosen: ['meet'], serve: false, scene: false }, yes), ['meet']);
-  assert.deepEqual(ticked({ chosen: ['serve', 'meet', 'scene'] }, yes), ['serve', 'meet', 'scene']);
+  assert.deepEqual(ticked({ chosen: ['meet'] }, yes), ['meet', 'serve']);
+  assert.deepEqual(ticked({ chosen: ['meet'], serve: false }, yes), ['meet']);
+  assert.deepEqual(ticked({ chosen: ['serve', 'meet'] }, yes), ['serve', 'meet']);
 });
 
 test('what gives the ending away is kept until it', () => {
@@ -303,7 +302,7 @@ test('Claude is given the whole match and the pages ticked, with no name in it a
   const games = gamesIn(escape, ['{A}', '{B}']);
   assert.equal(games.length, 20 + 1);
   for (const g of games) assert.ok(asked.includes(g), g);
-  assert.deepEqual(tell.pages.map((p) => p.id), ['meet', 'scene', 'sets', 'flow', 'numbers', 'pressure', 'body', 'turn', 'result']);
+  assert.deepEqual(tell.pages.map((p) => p.id), ['meet', 'sets', 'flow', 'numbers', 'pressure', 'body', 'turn', 'result']);
   for (const p of tell.pages) assert.ok(asked.includes(p.shows), p.id);
   assert.ok(!asked.includes('The Longest Game'));
   const shown = reelOf(escape, plot, { chosen, lines: own(escape, plot, chosen) });
@@ -451,16 +450,16 @@ test('the narrator is recorded as the reel is made: what is said and nothing els
   const seen = [];
   const got = await narrated(job(d, USUAL, { onProgress: (done, of) => seen.push([done, of]) }));
   assert.equal(got.state, 'ready');
-  assert.equal(d.asked.length, slotsOf(USUAL).length, 'the lines of the pages ticked');
+  assert.equal(d.asked.length, SLOTS.length, 'the lines of the pages ticked');
   assert.ok(d.asked.every((t) => /^\[.+\] /.test(t)), 'each with its delivery');
   assert.ok(!d.asked.some((t) => /[{}]/.test(t)), 'a side by its name');
   assert.equal(d.most, 2, 'two at a time');
-  assert.deepEqual([seen[0], seen.at(-1)], [[0, slotsOf(USUAL).length], [slotsOf(USUAL).length, slotsOf(USUAL).length]]);
+  assert.deepEqual([seen[0], seen.at(-1)], [[0, SLOTS.length], [SLOTS.length, SLOTS.length]]);
   // the same again costs nothing, and one more page only its own line
   assert.equal((await narrated(job(d, USUAL))).state, 'ready');
-  assert.equal(d.asked.length, slotsOf(USUAL).length);
+  assert.equal(d.asked.length, SLOTS.length);
   await narrated(job(d, [...USUAL, 'runs']));
-  assert.equal(d.asked.length, slotsOf(USUAL).length + 1);
+  assert.equal(d.asked.length, SLOTS.length + 1);
   // slower than was thought, with everything ticked: every page is still spoken, and the reel is as long as that takes
   const slow = desk({ long: 1.5 });
   const all = await narrated(job(slow, ALL));
@@ -470,9 +469,9 @@ test('the narrator is recorded as the reel is made: what is said and nothing els
   const off = desk({ fail: (k) => (k === 4 ? 'offline' : null) });
   assert.deepEqual(await narrated(job(off, USUAL)), { state: 'offline' });
   const kept = off.made.size;
-  assert.ok(kept >= 3 && kept < slotsOf(USUAL).length, String(kept));
+  assert.ok(kept >= 3 && kept < SLOTS.length, String(kept));
   assert.equal((await narrated(job(off, USUAL))).state, 'ready');
-  assert.equal(off.made.size, slotsOf(USUAL).length);
+  assert.equal(off.made.size, SLOTS.length);
   assert.equal((await narrated(job(desk({ fail: () => 'spent' }), USUAL))).state, 'spent');
   assert.equal((await narrated(job(desk(), USUAL, { cancelled: () => true }))).state, 'cancelled');
 });
@@ -481,12 +480,12 @@ test('what is heard: each at its moment, and only what is asked for', () => {
   const lines = own(escape, plot);
   const cues = (options) => cuesOf(reelOf(escape, plot, { lines, ...options }), (p) => [p.who]);
   const who = (all) => all.reduce((x, c) => ({ ...x, [c.data[0]]: (x[c.data[0]] || 0) + 1 }), {});
-  assert.deepEqual(who(cues({})), { narrator: slotsOf(USUAL).length, umpire: 4 });
+  assert.deepEqual(who(cues({})), { narrator: SLOTS.length, umpire: 4 });
   assert.deepEqual(who(cues({ narrator: false })), { umpire: 4 });
-  assert.deepEqual(who(cues({ umpire: false })), { narrator: slotsOf(USUAL).length });
+  assert.deepEqual(who(cues({ umpire: false })), { narrator: SLOTS.length });
   // the narrator's words are on the screen either way
   const shown = reelOf(escape, plot, { lines, narrator: false });
-  assert.equal(shown.scenes.flatMap((s) => s.parts).filter((p) => p.who === 'narrator' && p.words).length, slotsOf(USUAL).length);
+  assert.equal(shown.scenes.flatMap((s) => s.parts).filter((p) => p.who === 'narrator' && p.words).length, SLOTS.length);
   const long = (narrator) => sectionsOf(escape, plot, { lines, narrator }).reduce((x, y) => x + y.ms, 0);
   assert.ok(long(false) < long(true), 'and it is quicker with nobody saying them');
   // built into 1.0.0 (5) are three tracks: a longer reel still ends on one's last chord

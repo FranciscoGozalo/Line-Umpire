@@ -32,7 +32,7 @@ import { Go, Row, Rows, Section, SwitchRow, Tx, useReduceMotion } from '../ui/ki
 import { Page, useShape } from '../ui/page';
 import { themed, useType } from '../ui/theme';
 import { useConditions } from '../weather';
-import { dayOf, stampOf } from '../when';
+import { beganAt, dayOf, stampOf } from '../when';
 import { Place, placeSaid } from './ReelPlace';
 import { Log, Story, Teller, UNSUNG, UNWRITTEN, useSongs } from './ReelSound';
 
@@ -92,6 +92,7 @@ function Of({ go, back, match }) {
   return plot ? <Build {...{ go, back, match, plot, where }} /> : null;
 }
 
+const headOf = (id) => [dayOf(id), beganAt(id).time].filter(Boolean).join(', '); // the reel's header
 const mmss = (n) => `${Math.floor(n / 60)}:${String(Math.floor(n % 60)).padStart(2, '0')}`;
 
 function Build({ go, back, match, plot, where }) {
@@ -130,7 +131,7 @@ function Build({ go, back, match, plot, where }) {
     lines: story.lines, title: story.title, umpire, narrator: speaks, tracks, look,
     seconds: (part) => (part.who === 'umpire' ? (calls.get(part.call) || {}).seconds : part.who === 'narrator' ? recordedFor(textOf(part)) : null),
   };
-  const reelNow = (told) => reelOf(match, plot, { chosen, day: dayOf(match.id), ...options, ...told });
+  const reelNow = (told) => reelOf(match, plot, { chosen, day: headOf(match.id), ...options, ...told });
   const on = [story.lines, umpire, speaks, tracks, calls, chosen, heard, look];
   const reel = useMemo(() => reelNow(), on);
   const sections = useMemo(() => sectionsOf(match, plot, options).filter((x) => x.there), on);
@@ -155,7 +156,7 @@ function Build({ go, back, match, plot, where }) {
   const pick = (x) => {
     const next = chosen.includes(x) ? chosen.filter((y) => y !== x) : [...chosen, x];
     setChosen(next);
-    choose({ chosen: next.filter((y) => y !== 'body'), ...(x === 'serve' || x === 'scene' ? { [x]: next.includes(x) } : null) });
+    choose({ chosen: next.filter((y) => y !== 'body'), ...(x === 'serve' ? { serve: next.includes(x) } : null) });
   };
   const set = (what, to) => (v) => { to(v); choose({ [what]: v }); };
   const hush = () => { if (hearing) { setHearing(null); studio.current.hear(null); } };

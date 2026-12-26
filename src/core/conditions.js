@@ -27,10 +27,10 @@ const KINDS = {
   rain: ['Rain', 'rain', 'rain', ['rain', 'cloud']],
   heavyRain: ['Heavy Rain', 'heavy rain', 'rain', ['rain', 'cloud']],
   sunShowers: ['Sun and Showers', 'sun and showers', 'rain', ['sun', 'rain', 'cloud']],
-  isolatedThunderstorms: ['Thundery Showers', 'thundery showers', 'rain', ['thunder', 'rain', 'cloud']],
-  scatteredThunderstorms: ['Thundery Showers', 'thundery showers', 'rain', ['thunder', 'rain', 'cloud']],
-  thunderstorms: ['Thunderstorms', 'thunderstorms', 'rain', ['thunder', 'rain', 'cloud']],
-  strongStorms: ['Thunderstorms', 'thunderstorms', 'rain', ['thunder', 'rain', 'cloud', 'wind']],
+  isolatedThunderstorms: ['Thundery Showers', 'thundery showers', 'storm', ['thunder', 'rain', 'cloud']],
+  scatteredThunderstorms: ['Thundery Showers', 'thundery showers', 'storm', ['thunder', 'rain', 'cloud']],
+  thunderstorms: ['Thunderstorms', 'thunderstorms', 'storm', ['thunder', 'rain', 'cloud']],
+  strongStorms: ['Thunderstorms', 'thunderstorms', 'storm', ['thunder', 'rain', 'cloud', 'wind']],
   tropicalStorm: ['Heavy Rain and Wind', 'heavy rain and wind', 'rain', ['rain', 'cloud', 'wind']],
   hurricane: ['Heavy Rain and Wind', 'heavy rain and wind', 'rain', ['rain', 'cloud', 'wind']],
   hail: ['Hail', 'hail', 'snow', ['snow', 'cloud']],
@@ -83,6 +83,10 @@ export function readHours(list) {
 // with a minus, not a hyphen
 export const degreesOf = (n) => `${n < 0 ? '−' : ''}${Math.abs(n)}°`;
 
+/* What the reel's opening shows of it, small under the format: the weather in one line, as The Tennis Broker shows a session's
+   (Francisco, 26 December 2026: "more minimal like on the tennis broker app"): { icon, text: "9°, drizzle" }, or null. */
+export const airOf = (scene) => { const w = scene && scene.weather; return w ? { icon: w.sky, text: `${degreesOf(w.temp)}, ${w.title.toLowerCase()}` } : null; };
+
 // Before five in the morning there is no name for it that the reel would use.
 export const partOf = (hour) => (hour < 5 ? null : hour < 12 ? 'morning' : hour < 17 ? 'afternoon' : 'evening');
 
@@ -122,12 +126,12 @@ export function factsIn(scene) {
 }
 
 const SAID = [
-  ['rain', /\b(rain\w*|drizzl\w*|showers?|downpour|puddles?|umbrellas?|soak\w*|drench\w*)\b/i],
+  ['rain', /\b(rain\w*|wet|drizzl\w*|showers?|downpour|puddles?|umbrellas?|soak\w*|drench\w*)\b/i],
   ['sun', /\b(sun|suns|sunny|sunshine|sunlit|sunlight|sunburn\w*|blue sk(y|ies))\b/i],
   ['wind', /\b(winds?|windy|breez\w*|gust\w*|gales?|blustery)\b/i],
   ['snow', /\b(snow\w*|sleet|hail(stones?)?|blizzard)\b/i],
   ['fog', /\b(fog\w*|mist|misty|haz[ey])\b/i],
-  ['thunder', /\b(thunder\w*|lightning|storms)\b/i],
+  ['thunder', /\b(thunder\w*|lightning|storms|stormy)\b/i],
   ['cold', /\b(cold|colder|freezing|frozen|frost\w*|icy|chill\w*|shiver\w*|bitter)\b/i],
   ['heat', /\b(heat|heatwave|hot|sweltering|baking|scorching)\b/i],
   ['cloud', /\b(clouds?|cloudy|overcast|gr[ae]y (sky|skies|morning|afternoon|evening|day))\b/i],

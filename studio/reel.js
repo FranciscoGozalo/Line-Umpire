@@ -6,11 +6,8 @@
    again at the result, small at the top between; each side has its own colour there and in every figure after. */
 import { bend, curve } from '../src/core/chart.js';
 import { BADGE, CREDIT } from './badge.js';
-import { sky } from './sky.js';
+import { APPLE, SKIES } from '../src/core/skies.js';
 import { BAR, C, H, INNER, PAD, SIDE, W, bar, easeOut, fit, font, ground, lerp, lines, look, mark, prog, settle, sizeFor, travel, wear } from './draw.js';
-
-// Apple's mark is a letter in its own type; anywhere else its name is written out
-const APPLE_WEATHER = typeof navigator !== 'undefined' && /iPhone|iPad|Macintosh/.test(navigator.userAgent) ? '\uF8FF Weather' : 'Apple Weather';
 
 const MOVE = 520; // a piece arriving
 const GOING = 230; // a piece leaving
@@ -280,6 +277,20 @@ function chart(ctx, k, { line, zero, step, marks = [] }, top, tall, start, long)
   if (end > 0) along(ctx, curve(line).map((v, i) => [x(i), mid - v * step * tall]), end, mid, top, tall);
 }
 
+// The weather in a line, as The Tennis Broker has it: a small symbol, the words, and Apple's mark after them, as Apple asks wherever it shows.
+function air(ctx, { icon, text }, y) {
+  const at = (x, top, scale, draw) => { ctx.save(); ctx.translate(x, top); ctx.scale(scale, scale); draw(); ctx.restore(); };
+  at(PAD - 3, y - 39, 2, () => { ctx.lineWidth = 1.8; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = C.soft; ctx.stroke(new Path2D(SKIES[icon])); });
+  const x = PAD + 60;
+  ctx.fillText(text, x, y);
+  const [left, top, wide, high] = APPLE.box;
+  const tall = 36; // the logo's, a little over the capitals beside it
+  const mark = x + ctx.measureText(text).width + 36;
+  at(mark, y - 32, tall / high, () => { ctx.translate(-left, -top); ctx.fill(new Path2D(APPLE.path)); });
+  font(ctx, 42, 500);
+  ctx.fillText('Weather', mark + (tall * wide) / high + 7, y);
+}
+
 /* ---------- the pages ---------- */
 
 /* Each draws with k.piece(start, out, draw): something that comes at `start` (ms into the page), rising into place, and goes in
@@ -288,35 +299,14 @@ const PAGES = {
   meet: {
     out: 3,
     draw(ctx, k) {
-      const { format, figures: list } = k.data;
-      k.piece(760, 1, () => { font(ctx, 42, 400); ctx.fillStyle = C.soft; ctx.fillText(format, PAD, 1290); });
-      figures(ctx, k, list, 1540, 1000);
-    },
-  },
-  // the weather, its picture beside it; without any, when it was
-  scene: {
-    out: 5,
-    draw(ctx, k) {
-      const { sky: picture, big, words, then, figures: list, credit } = k.data;
-      k.piece(200, 4, () => {
-        const size = sizeFor(ctx, big, picture ? INNER - 330 : INNER, 300, 120);
-        font(ctx, size, 600);
-        ctx.fillStyle = C.ink;
-        ctx.fillText(picture ? counted(big, settle(prog(k.at, 260, 1000))) : big, PAD - size * 0.04, 1130);
-      }, 60);
-      if (picture) k.piece(360, 4, () => sky(ctx, picture, PAD + INNER - 130, 1026, 260, k.at), 60);
-      k.piece(420, 3, () => {
-        font(ctx, 60, 700);
-        ctx.fillStyle = C.dim;
-        ctx.fillText(fit(ctx, words, INNER), PAD, 1230);
-        if (!then) return;
+      const { format, weather, figures: list } = k.data;
+      k.piece(760, 1, () => {
         font(ctx, 42, 400);
         ctx.fillStyle = C.soft;
-        ctx.fillText(fit(ctx, then, INNER), PAD, 1296);
+        ctx.fillText(format, PAD, 1290);
+        if (weather) air(ctx, weather, 1360);
       });
-      figures(ctx, k, list, 1520, 640, 1);
-      // whose weather it is, as Apple asks wherever it is shown
-      if (credit) k.piece(900, 0, () => { font(ctx, 34, 500); ctx.fillStyle = C.soft; ctx.fillText(APPLE_WEATHER, PAD, 1700); }, 0);
+      figures(ctx, k, list, weather ? 1580 : 1540, 1000);
     },
   },
   sets: {

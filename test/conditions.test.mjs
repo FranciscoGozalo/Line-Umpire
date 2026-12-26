@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { factsIn, hoursOf, partOf, placeFrom, placeKey, readHours, sceneKey, sceneOf, untrue } from '../src/core/conditions.js';
 import { askFor, askedPlainly, requestFor, tellable } from '../src/core/brief.js';
-import { inPages, reelOf, sectionsOf, slotsFor } from '../src/core/reel.js';
+import { inPages, reelOf, sectionsOf } from '../src/core/reel.js';
+import { SKIES } from '../src/core/skies.js';
 import { pastMatches } from '../src/core/sample.js';
 import { statsOf } from '../src/core/stats.js';
 import { checked, plotOf } from '../src/core/story.js';
@@ -64,12 +65,12 @@ test('the story is asked for with the conditions, and is held to them', () => {
   const m = matches[0];
   const s = scene(m, { hours: hours(m, ['rain', 9, 22], ['rain', 9, 22], ['rain', 9, 22]) });
   const plot = plotOf(m, { matches, scene: s });
-  const chosen = ['meet', 'scene', 'sets', 'turn'];
+  const chosen = ['meet', 'sets', 'turn'];
   const tell = tellable(m, plot, chosen);
   const content = askFor(plot, tell);
   assert.match(content, /it was played outdoors, in rain, at 9 degrees/i);
   assert.match(content, /played in the evening, and began at 7:30pm/i);
-  assert.ok(tell.slots.includes('scene') && tell.known.has(9) && tell.known.has(22) && tell.known.has(7));
+  assert.ok(tell.known.has(9) && tell.known.has(22) && tell.known.has(7));
   // the place's name is on this iPhone alone
   const whole = askedPlainly(content, tell.slots, 'trailer', plot.scene);
   assert.ok(!/Riverside|Glasgow|55\.87|4\.29/.test(whole + JSON.stringify(requestFor(content, tell.slots, 'k', 'trailer', plot.scene))));
@@ -78,34 +79,40 @@ test('the story is asked for with the conditions, and is held to them', () => {
   assert.match(askedPlainly('x', tell.slots, 'trailer', plain.scene), /that it was indoors/);
   assert.match(askedPlainly('x', tell.slots, 'trailer', null), /no time of day/);
   const line = (slot, words) => ({ lines: [{ slot, line: words, tone: 'plain' }] });
-  assert.ok(!checked(line('scene', 'It rained all evening. Nobody went home.'), plot, tell.slots, tell.known).wrong.length);
-  assert.deepEqual(checked(line('scene', 'It rained all evening. Nobody went home.'), plain, tell.slots, tell.known).wrong, ['scene']);
-  assert.deepEqual(checked(line('scene', 'What a night for it.'), plot, tell.slots, tell.known).wrong, ['scene']);
+  assert.ok(!checked(line('meet', 'It rained all evening. Nobody went home.'), plot, tell.slots, tell.known).wrong.length);
+  assert.deepEqual(checked(line('meet', 'It rained all evening. Nobody went home.'), plain, tell.slots, tell.known).wrong, ['meet']);
+  assert.deepEqual(checked(line('meet', 'What a night for it.'), plot, tell.slots, tell.known).wrong, ['meet']);
   assert.notEqual(sceneKey(plot.scene), sceneKey(plain.scene));
 });
 
-test('the page of the conditions is there for every match, with Apple’s mark only beside its weather', () => {
+test('the weather is one line on the reel’s opening, and in the telling where it was anything to speak of', () => {
+  const heard = new Set();
   for (const m of matches) {
     const places = [['rain', 9, 22], ['clear', 27, 5], ['cloudy', 12, 5], ['clear', 2, 5, false], ['foggy', 9, 2], ['snow', 0, 10], ['windy', 14, 40], ['frigid', -4, 3], ['thunderstorms', 18, 20], null, 'indoors'];
     for (const kind of places) {
       const s = scene(m, kind === 'indoors' ? { place: { indoors: true } } : kind ? { hours: hours(m, kind, kind, kind, kind) } : {});
       const plot = plotOf(m, { matches, scene: s });
       const all = sectionsOf(m, plot).filter((x) => x.there).map((x) => x.id);
-      assert.ok(all.includes('scene'));
-      const page = reelOf(m, plot, { chosen: all }).scenes.find((x) => x.id === 'scene');
-      assert.equal(page.data.credit, Array.isArray(kind));
-      assert.ok(page.data.big && page.data.words && page.data.figures.length >= 2, JSON.stringify(page.data));
+      const { weather } = reelOf(m, plot, { chosen: all }).scenes.find((x) => x.id === 'meet').data;
+      assert.equal(!!weather, Array.isArray(kind));
+      if (weather) {
+        assert.ok(SKIES[weather.icon] && /^−?\d+°, [a-z ]+$/.test(weather.text), JSON.stringify(weather));
+        assert.ok(inPages(m, plot, all)[0].shows.includes(weather.text));
+      }
       const tell = tellable(m, plot, all);
       // the app's own telling is true too, in every style and every way of it
       for (const { id: style } of STYLES) {
         for (let turn = 0; turn < 4; turn++) {
-          const read = checked(ownTelling(m, plot, all, { turn, style }), plot, tell.slots, tell.known);
-          assert.deepEqual(read.problems.filter((p) => !/words in all/.test(p)), [], `${m.id} ${kind} ${style} ${turn}`);
+          const { lines } = ownTelling(m, plot, all, { turn, style });
+          assert.deepEqual(checked({ lines }, plot, tell.slots, tell.known).problems, [], `${m.id} ${kind} ${style} ${turn}`);
+          const on = lines[0].line.match(/ on a (\w+) evening/);
+          if (on) heard.add(on[1]);
+          assert.ok(!on || Array.isArray(kind));
+          assert.ok(!/sunny/.test(lines[0].line) || !plot.scene.weather.is.includes('cloud'));
         }
       }
-      assert.ok(inPages(m, plot, all).find((x) => x.id === 'scene').shows.length > 8);
-      assert.ok(slotsFor(m, plot, all).includes('scene'));
     }
   }
+  assert.deepEqual([...heard].sort(), ['cold', 'foggy', 'hot', 'snowy', 'stormy', 'wet', 'windy']);
   assert.ok(factsIn(null).length === 0);
 });
