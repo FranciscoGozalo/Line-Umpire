@@ -46,6 +46,8 @@ export function golden({ matches = 24, seed = 11 } = {}) {
     // serves that miss, tapped in three matches of four, and called out loud in some: chance of its own, so that the
     // matches are the same with them as without
     const net = random(seed * 1000 + 500 + i);
+    // how some points were won, held for in one match of two, and a heart rate in three of four
+    const held = random(seed * 1000 + 700 + i);
     const loud = i % 5 === 1 || i % 5 === 2;
     // who serves, said as each game begins, in two matches of three
     const names = i % 3 !== 2;
@@ -79,14 +81,17 @@ export function golden({ matches = 24, seed = 11 } = {}) {
       let taps = 'f'.repeat(missed) + (missed === 2 ? '' : side);
       if (missed && net() < 0.2) taps = taps.replace('f', 'flf');
       if (missed === 2 && net() < 0.3) taps += 'lf';
+      const shot = i % 2 && held() < 0.4 ? (held() < 0.5 ? 2 : 1) : 0;
+      const beat = i % 4 === 3 ? 0 : n % 11 ? 95 + ((n * 7) % 80) : 0;
+      const told = { ...how, shot, pulse: beat };
       let r;
       const heard = [];
       for (const tap of taps) {
-        r = tap === 'f' ? fault(m, recorded, how, then) : tap === 'l' ? letServe(m, how, then) : give(m, side, recorded, how, then);
+        r = tap === 'f' ? fault(m, recorded, told, then) : tap === 'l' ? letServe(m, how, then) : give(m, side, recorded, told, then);
         m = r.match;
         heard.push(said(r.call).join(' = '));
       }
-      const step = { taps, heard, shown: shown(m) };
+      const step = { taps, ...(shot ? { shot } : null), ...(beat ? { beat } : null), heard, shown: shown(m) };
       if (n % 9 === 0) Object.assign(step, { back: said(takeBack(m, recorded).call), again: said(sayAgain(m, recorded).call), time: said(timeUp(m, recorded, how).call) });
       const asked = answer();
       if (asked) step.asked = asked;
@@ -98,7 +103,7 @@ export function golden({ matches = 24, seed = 11 } = {}) {
       }
       steps.push(step);
     }
-    out.push({ id: m.id, at, setup: began, toss: m.toss, tossed: toss, recorded, ends, loud, names, first, start, steps, order: m.order, won: m.won, when: m.when, faults: m.faults, result: resultOf(m).words });
+    out.push({ id: m.id, at, setup: began, toss: m.toss, tossed: toss, recorded, ends, loud, names, first, start, steps, order: m.order, won: m.won, when: m.when, faults: m.faults, shots: m.shots, pulse: m.pulse, result: resultOf(m).words });
   }
   return out;
 }

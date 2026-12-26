@@ -46,6 +46,21 @@ export function through(points) {
   }).join('');
 }
 
+/* The wearer's heart rate from the first point to the last (stats.js pulse), as the same curve: { x(at), path, ticks: [{ beat, y }],
+   top: { x, y }, its highest }. The scale is in twenties, two of them at least. played: the points of the match. */
+export function heartIn({ line }, played, w, h, left = 34) {
+  const near = curve(line.map((p) => p.beat));
+  const beats = line.map((p) => p.beat);
+  const lo = Math.floor(Math.min(...beats) / 20) * 20;
+  const hi = Math.max(lo + 40, Math.ceil(Math.max(...beats) / 20) * 20);
+  const x = (at) => left + 6 + (at / Math.max(1, played - 1)) * (w - left - 12);
+  const y = (beat) => 8 + (h - 16) * (1 - (beat - lo) / (hi - lo));
+  const points = line.map((p, i) => [x(p.at), y(near[i])]);
+  const top = near.indexOf(Math.max(...near));
+  const step = hi - lo > 80 ? 40 : 20;
+  return { x, path: drawn(points), ticks: Array.from({ length: Math.floor((hi - lo) / step) + 1 }, (_, i) => ({ beat: lo + i * step, y: y(lo + i * step) })), top: { x: points[top][0], y: points[top][1] }, end: { x: points[points.length - 1][0], y: points[points.length - 1][1] } };
+}
+
 const EDGE = 8;
 const LEAST = 4; // points ahead or behind worth saying
 

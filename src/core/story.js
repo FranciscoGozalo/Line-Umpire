@@ -211,6 +211,14 @@ export function plotOf(match, { matches = [], said = [false, false] } = {}) {
     const share = [a, b].map((side) => Math.round((serve.won[side] / serve.of[side]) * 100));
     fact('serve', `on serve ${A} won ${share[0]}% of points and ${B} won ${share[1]}%`, share);
   }
+  if (stats.tapped[0] && stats.tapped[1]) {
+    const { missed, doubles: twice } = stats;
+    fact('faults', `faults: ${A} missed ${missed[a]} serves, with ${twice[a]} double ${twice[a] === 1 ? 'fault' : 'faults'}; ${B} missed ${missed[b]}, with ${twice[b]}`, [...missed, ...twice]);
+  }
+  if (stats.shots) {
+    const { aces, winners } = stats.shots;
+    fact('shots', `won outright: ${A} hit ${aces[a]} ${aces[a] === 1 ? 'ace' : 'aces'} and ${winners[a]} other ${winners[a] === 1 ? 'winner' : 'winners'}, ${B} ${aces[b]} and ${winners[b]}`, [...aces, ...winners]);
+  }
   const past = pastOf(match, matches, a);
   if (past && over) {
     fact('past', `these sides have met ${past.met} ${past.met === 1 ? 'time' : 'times'} before on this iPhone: ${A} won ${past.won[a]} and ${B} won ${past.won[b]}${past.lost > 1 ? `; ${B} had won the last ${past.lost}` : ''}. With this one ${A} ${sides.A.many ? 'have' : 'has'} won ${past.won[a] + 1}`, [past.met, past.met + 1, past.won[a] + 1, past.won[a], past.won[b], past.lost, ...(past.won[a] && past.won[b] ? [] : [1])]);

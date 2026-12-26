@@ -54,6 +54,7 @@ export function PlayerParts({ name, go, part, whole }) {
           <Rows>{p.rows.map((r) => <Row key={r.title} title={r.title} detail={r.last && r.last !== '–' ? `Last match ${r.last}` : null} value={r.value} label={`${r.title}: ${r.value}${r.last && r.last !== '–' ? `. Last match ${r.last}` : ''}`} />)}</Rows>
         </Section>
       ) : null}
+      {p.opponents.length ? <Section title="Head to Head"><Rows>{p.opponents.map((x) => <Row key={x.name.toLowerCase()} left={<Disc name={x.name} />} title={x.name} detail={`Last ${x.last.words}`} value={wonWords(x)} label={`Against ${x.name}: ${wonWords(x)}. Last ${x.last.words}, ${dayOf(x.last.id)}`} />)}</Rows></Section> : null}
       {p.partners.length ? <Section title="Partners"><Rows>{p.partners.map((x) => <Row key={x.name.toLowerCase()} left={<Disc name={x.name} />} title={x.name} value={wonWords(x)} />)}</Rows></Section> : null}
       <Section title="Matches">
         <Rows>{p.matches.map((m) => { const { words } = resultOf(m); return <Row key={m.id} title={words} detail={dayOf(m.id)} label={`${words}. ${dayOf(m.id)}`} opens onPress={() => go('match', m.id)} />; })}</Rows>

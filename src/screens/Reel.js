@@ -9,9 +9,10 @@ import { bytes, have } from '../../modules/umpire';
 import { sayable, takes } from '../core/calls';
 import { BEHIND, behindOf, colourOf, lookOf, USUAL_HUE } from '../core/looks';
 import { sideLabels, spokenNames } from '../core/match';
+import { statsFor } from '../core/players';
 import { recordingsOf } from '../core/names';
 import { narrated, spokenIn, wavSeconds } from '../core/narrator';
-import { cuesOf, MUSIC, reelOf, sectionsOf, USUAL } from '../core/reel';
+import { cuesOf, MUSIC, reelOf, sectionsOf, ticked } from '../core/reel';
 import { OWN, songStyle, songToStart } from '../core/songs';
 import { deliveryOf, named, plotOf } from '../core/story';
 import { styleOf } from '../core/styles';
@@ -92,7 +93,7 @@ function Build({ go, back, match, plot }) {
   const { h } = shape;
   const last = useMemo(choices, []);
   // the Watch's own figures are asked for each time: a reel never shows them because the one before did
-  const [chosen, setChosen] = useState(() => (Array.isArray(last.chosen) ? last.chosen : USUAL));
+  const [chosen, setChosen] = useState(() => ticked(last, statsFor(match)));
   const [paint, setPaint] = useState({ colour: colourOf(last.colour), hue: Number.isFinite(last.hue) ? last.hue : USUAL_HUE });
   const [behind, setBehind] = useState(() => behindOf(last.behind));
   const [style, setStyle] = useState(() => styleOf(last.style).id);
@@ -146,7 +147,7 @@ function Build({ go, back, match, plot }) {
   const pick = (x) => {
     const next = chosen.includes(x) ? chosen.filter((y) => y !== x) : [...chosen, x];
     setChosen(next);
-    choose({ chosen: next.filter((y) => y !== 'body') });
+    choose({ chosen: next.filter((y) => y !== 'body'), ...(x === 'serve' ? { serve: next.includes(x) } : null) });
   };
   const set = (what, to) => (v) => { to(v); choose({ [what]: v }); };
   const hush = () => { if (hearing) { setHearing(null); studio.current.hear(null); } };

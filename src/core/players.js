@@ -4,7 +4,7 @@
 
    In singles a side's figures are its player's own; in doubles they are only where it was said who served
    (match.js serverOf), and a match without that still counts among those played and won. */
-import { stateOf } from './match.js';
+import { resultOf, stateOf } from './match.js';
 import { percent, servedRows, statsOf } from './stats.js';
 
 const same = (name) => name.toLowerCase();
@@ -30,13 +30,13 @@ function servedIn(match, { side, i }) {
   const faults = !!match.faults && s.tapped[side];
   if (match.setup.kind === 'doubles') {
     const own = s.players.find((p) => p.side === side && p.i === i);
-    return own && own.serve.of ? { ...own, faults } : null;
+    return own && own.serve.of ? { ...own, faults, aces: s.shots && own.aces } : null;
   }
   const at = ({ won, of }) => ({ won: won[side], of: of[side] });
-  return s.serve.of[side] ? { serve: at(s.serve), first: at(s.first), second: at(s.second), doubles: s.doubles[side], held: at(s.held), faults } : null;
+  return s.serve.of[side] ? { serve: at(s.serve), first: at(s.first), second: at(s.second), missed: s.missed[side], doubles: s.doubles[side], aces: s.shots && s.shots.aces[side], held: at(s.held), faults } : null;
 }
 
-const none = () => ({ serve: { won: 0, of: 0 }, first: { won: 0, of: 0 }, second: { won: 0, of: 0 }, held: { won: 0, of: 0 }, doubles: 0, faults: false });
+const none = () => ({ serve: { won: 0, of: 0 }, first: { won: 0, of: 0 }, second: { won: 0, of: 0 }, held: { won: 0, of: 0 }, missed: 0, doubles: 0, aces: null, faults: false });
 /* Several matches' serving put together. Those whose faults nobody tapped say nothing of first and second serves, so they
    are left out of those and kept in the rest. */
 function together(all) {
@@ -45,10 +45,12 @@ function together(all) {
   for (const s of all) {
     add(out.serve, s.serve);
     add(out.held, s.held);
+    if (s.aces != null) out.aces = (out.aces || 0) + s.aces;
     if (!s.faults) continue;
     out.faults = true;
     add(out.first, s.first);
     add(out.second, s.second);
+    out.missed += s.missed;
     out.doubles += s.doubles;
   }
   return out;
@@ -83,12 +85,16 @@ export function rosterOf(people, matches) {
 /* One of them: { name, played, won, matches: theirs, the latest first,
      line      points won on serve in each match it is known for, the first played first: [{ id, percent }]
      rows      servedRows over all of them, each with last: the same figure in their latest match, or null with only one
-     partners  [{ name, played, won }], whoever they have played with most first }; null for nobody. */
+     partners  [{ name, played, won }], whoever they have played with most first
+     opponents the same against each, with last: their latest match together, { id, words: its sets, theirs first } };
+   null for nobody. */
 export function playerOf(matches, name) {
   const key = same(name || '');
   const theirs = matches.map((m) => ({ m, at: placeOf(m, key) })).filter((x) => x.at);
   if (!key || !theirs.length) return null;
   const partners = new Map();
+  const opponents = new Map();
+  const most = (map) => [...map.values()].sort((a, b) => b.played - a.played || b.won - a.won);
   const count = (map, who, won) => { const p = map.get(same(who)) || { name: who, played: 0, won: 0 }; p.played++; if (won) p.won++; map.set(same(who), p); };
   let won = 0;
   for (const { m, at } of theirs) {
@@ -96,6 +102,12 @@ export function playerOf(matches, name) {
     if (mine) won++;
     const other = m.setup.kind === 'doubles' && m.setup.players[at.side][1 - at.i];
     if (other) count(partners, other, mine);
+    for (const who of m.setup.players[1 - at.side].slice(0, m.setup.kind === 'doubles' ? 2 : 1)) {
+      if (!who) continue;
+      count(opponents, who, mine);
+      const p = opponents.get(same(who));
+      if (!p.last) p.last = { id: m.id, words: resultOf(m).sets.map((g) => `${g[at.side]}–${g[1 - at.side]}`).join(' ') };
+    }
   }
   const served = theirs.map(({ m, at }) => ({ id: m.id, s: servedIn(m, at) })).filter((x) => x.s);
   const last = served.length > 1 ? servedRows(served[0].s) : null;
@@ -103,7 +115,7 @@ export function playerOf(matches, name) {
     name: theirs[0].m.setup.players[theirs[0].at.side][theirs[0].at.i], played: theirs.length, won, matches: theirs.map((x) => x.m),
     line: served.map(({ id, s }) => ({ id, percent: percent(s.serve.won, s.serve.of) })).reverse(),
     rows: served.length ? servedRows(together(served.map((x) => x.s))).map((r, k) => ({ ...r, last: last ? last[k].value : null })).filter((r) => r.value !== '–') : [],
-    partners: [...partners.values()].sort((a, b) => b.played - a.played || b.won - a.won),
+    partners: most(partners), opponents: most(opponents),
   };
 }
 

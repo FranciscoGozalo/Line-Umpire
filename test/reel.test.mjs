@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { statsOf } from '../src/core/stats.js';
 import { playedOut } from '../src/core/sample.js';
 import { endMatch, give, resultOf, setupOf, startMatch } from '../src/core/match.js';
 import { ARCS, checked, deliveryOf, named, numbersIn, plotOf, titleOf } from '../src/core/story.js';
@@ -12,7 +13,7 @@ import { newScore, point } from '../src/core/score.js';
 import { saidOf, stepped } from '../src/core/stream.js';
 import { ownTelling } from '../src/core/telling.js';
 import { written } from '../tools/pretend-claude.mjs';
-import { MUSIC, SECTIONS, USUAL, bodyRows, cuesOf, inPages, reelOf, saidIn, sectionsOf, slotsFor, slotsOf } from '../src/core/reel.js';
+import { MUSIC, SECTIONS, USUAL, bodyRows, cuesOf, inPages, reelOf, saidIn, sectionsOf, slotsFor, slotsOf, ticked } from '../src/core/reel.js';
 import { narrated, spokenIn, wavSeconds } from '../src/core/narrator.js';
 import { gapAt, levels, playings } from '../studio/film.js';
 
@@ -20,7 +21,7 @@ const FOUR = [['Priya', 'Lewis'], ['Callum', 'Rhona']];
 const ALL = SECTIONS.map((x) => x.id);
 const BODY = { kcal: 486, heart: 139, peak: 172, metres: 3420 };
 const at = (day) => `2026-12-${String(day).padStart(2, '0')}T10:30:00.000Z`;
-const play = (seed, { players = FOUR, day = 20, final = 'tiebreak', edge = 0, body = null, faults = true } = {}) => playedOut({ at: at(day), players, seed, edge, final, order: '00', body, faults });
+const play = (seed, { players = FOUR, day = 20, final = 'tiebreak', edge = 0, body = null, faults = true, shots = false } = {}) => playedOut({ at: at(day), players, seed, edge, final, order: '00', body, faults, shots });
 const stop = (m, n) => endMatch({ ...m, won: m.won.slice(0, n), when: m.when.slice(0, n), faults: (m.faults || []).slice(0, n) }, Date.parse(m.id) + m.when[n - 1] * 1000).match;
 const plotFor = (m, matches = []) => plotOf(m, { matches, said: [true, true] });
 
@@ -196,6 +197,26 @@ test('the sections are those a match has something for, and the figures are its 
   assert.equal(reelOf(stop(escape, 60), plotFor(stop(escape, 60))).winner, null);
   assert.equal(plotOf(startMatch(escape.setup, Date.parse(at(20)))), null, 'a match with nothing in it has none');
   assert.deepEqual(bodyRows({ kcal: 0, heart: 0, peak: 0, metres: 40 }), []);
+  assert.deepEqual(bodyRows(null), []);
+  // at match point, once one was won, in place of the distance
+  const rows = (over) => bodyRows(BODY, { end: 164 }, over).map((x) => x.value);
+  assert.deepEqual([rows(true), rows(false)], [['486', '139', '164'], ['486', '139', '3.4']]);
+  // what was held for: aces with the serves, and all that was won outright among the numbers; four rows at most
+  const hit = play(702, { edge: 0.01, shots: true });
+  const [numbers, serve] = ['numbers', 'serve'].map((id) => reelOf(hit, plotFor(hit), { chosen: ALL }).scenes.find((s) => s.id === id).data.rows);
+  const { aces, winners } = statsOf(hit).shots;
+  assert.deepEqual(numbers.find((x) => x.title === 'Aces and Winners').values, aces.map((n, i) => String(n + winners[i])));
+  assert.deepEqual(serve.map((x) => x.title), ['Aces', 'First Serves In', 'Faults', 'Double Faults']);
+  assert.deepEqual(page('serve').rows.map((x) => x.title), ['First Serves In', 'Won on First Serve', 'Faults', 'Double Faults']);
+});
+
+test('On Serve is ticked by itself where faults were tapped, until it is unticked there', () => {
+  const [yes, no] = [play(702), play(702, { faults: false })].map(statsOf);
+  assert.deepEqual(ticked({}, yes), [...USUAL, 'serve']);
+  assert.deepEqual(ticked({}, no), USUAL);
+  assert.deepEqual(ticked({ chosen: ['meet'] }, yes), ['meet', 'serve']);
+  assert.deepEqual(ticked({ chosen: ['meet'], serve: false }, yes), ['meet']);
+  assert.deepEqual(ticked({ chosen: ['serve', 'meet'] }, yes), ['serve', 'meet']);
 });
 
 test('what gives the ending away is kept until it', () => {
@@ -262,6 +283,10 @@ test('Claude is given the whole match and the pages ticked, with no name in it a
   const sent = JSON.stringify(body);
   for (const name of ['Priya', 'Lewis', 'Callum', 'Rhona', '486', '139', '172', '3420', '3.4 km', 'a-key']) assert.ok(!sent.includes(name), name);
   assert.equal(url, 'https://api.anthropic.com/v1/messages');
+  // a heart rate kept point by point changes nothing of what is asked
+  const beating = { ...escape, pulse: [...escape.won].map((_, i) => 111 + (i % 60)) };
+  assert.ok(statsOf(beating).pulse);
+  assert.equal(askFor(plotOf(beating), tellable(beating, plotOf(beating), chosen)), askFor(plotOf(escape), tellable(escape, plotOf(escape), chosen)));
   assert.equal(headers['x-api-key'], 'a-key');
   assert.equal(body.model, MODEL);
   assert.equal(body.fallbacks, 'default');

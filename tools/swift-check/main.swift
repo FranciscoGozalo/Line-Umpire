@@ -59,11 +59,12 @@ for (i, one) in list.enumerated() {
         // "f1": Fault, then side 1; "ff": Fault twice, so the point is the other side's by itself; "l": a let, straight after one
         let taps = Array(step["taps"] as! String), heard = step["heard"] as! [String]
         var missed = 0
+        let shot = (step["shot"] as? NSNumber).flatMap { Shot(rawValue: $0.intValue) }, heart = (step["beat"] as? NSNumber)?.intValue ?? 0
         for (k, tap) in taps.enumerated() {
             let call: [Line]
             if tap == "f" {
                 missed += 1
-                call = m.fault(recorded, ends: ends, faults: loud, server: names, at: time)
+                call = m.fault(recorded, ends: ends, faults: loud, server: names, heart: heart, at: time)
                 if missed == 1 {
                     if !m.second || !m.canTakeBack { fail("\(at): no second serve after a fault") }
                     var back = m
@@ -73,9 +74,9 @@ for (i, one) in list.enumerated() {
             } else if tap == "l" {
                 missed -= 1
                 call = m.letServe(faults: loud, at: time)
-                if m.second != (missed == 1) || m.faults.count != m.won.count { fail("\(at): a let is on the wrong serve") }
+                if m.second != (missed == 1) || m.faults.count != m.won.count || m.shots.count != m.won.count || m.pulse.count != m.won.count { fail("\(at): a let is on the wrong serve") }
             } else {
-                call = m.give(Int(String(tap))!, recorded, ends: ends, faults: loud, server: names, at: time)
+                call = m.give(Int(String(tap))!, recorded, ends: ends, faults: loud, server: names, shot: shot, heart: heart, at: time)
             }
             check("tap \(k + 1), \(tap)", [said(call).joined(separator: " = ")], [heard[k]], at)
         }
@@ -83,7 +84,7 @@ for (i, one) in list.enumerated() {
         if let taken = step["back"] as? [String] {
             var back = m
             check("a point taken back", said(back.takeBack(recorded)), taken, at)
-            if back.second != (missed > 0) || back.faults.count != back.won.count { fail("\(at): a point taken back is on the wrong serve") }
+            if back.second != (missed > 0) || back.faults.count != back.won.count || back.shots != String(m.shots.dropLast()) || back.pulse != Array(m.pulse.dropLast()) { fail("\(at): a point taken back is on the wrong serve") }
             check("said again", said(m.said(recorded)), step["again"] as! [String], at)
             check("Time", said(m.time(recorded, server: names)), step["time"] as! [String], at)
         }
@@ -96,6 +97,8 @@ for (i, one) in list.enumerated() {
     }
     check("who won each point", [m.won], [one["won"] as! String], "match \(i)")
     check("the faults", [m.faults], [one["faults"] as! String], "match \(i)")
+    check("how each was won", [m.shots], [one["shots"] as! String], "match \(i)")
+    check("the heart rate at each", m.pulse.map { "\($0)" }, (one["pulse"] as! [NSNumber]).map { "\($0)" }, "match \(i)")
     check("who serves first", [m.order], [one["order"] as! String], "match \(i)")
     check("when each was given", m.when.map { "\($0)" }, (one["when"] as! [NSNumber]).map { "\($0)" }, "match \(i)")
     check("the result", [m.result], [one["result"] as! String], "match \(i)")

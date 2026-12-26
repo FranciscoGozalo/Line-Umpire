@@ -4,6 +4,7 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Panel } from './card';
+import { Heart } from './heart';
 import { Figures, Rule, Section, SIDE, Tx } from './kit';
 import { usePaneWidth } from './page';
 import { useType } from './theme';
@@ -18,16 +19,18 @@ export const effortOf = (body) => [
   body.metres >= 100 ? [(body.metres / 1000).toFixed(1), 'km'] : null,
 ].filter(Boolean);
 
-export function Effort({ body, footer }) {
+// match and stats: with the heart rate through the match too, where the Watch kept it (Every Number)
+export function Effort({ body, footer, match, stats }) {
   const T = useType();
   const of = body ? effortOf(body) : [];
   const narrow = usePaneWidth(true, true) < 300;
-  const lines = of.length > 3 && narrow ? [of.slice(0, 2), of.slice(2)] : [of];
+  const lines = of.length > 3 && narrow ? [of.slice(0, 2), of.slice(2)] : of.length ? [of] : [];
+  const heart = match && stats.pulse;
   return (
-    <Section title={TITLE} footer={of.length ? footer : null}>
-      <Panel>{of.length ? lines.map((line, i) => <React.Fragment key={line[0][1]}>{i ? <Rule inset /> : null}<View style={s.of}><Figures of={line} close /></View></React.Fragment>) : <Tx style={[T.soft, s.missed]}>{MISSED}</Tx>}</Panel>
+    <Section title={TITLE} footer={of.length || heart ? footer : null}>
+      <Panel>{of.length || heart ? lines.map((line, i) => <React.Fragment key={line[0][1]}>{i ? <Rule inset /> : null}<View style={s.of}><Figures of={line} close /></View></React.Fragment>) : <Tx style={[T.soft, s.missed]}>{MISSED}</Tx>}{heart ? <>{lines.length ? <Rule inset /> : null}<View style={s.heart}><Heart match={match} stats={stats} /></View></> : null}</Panel>
     </Section>
   );
 }
 
-const s = StyleSheet.create({ of: { paddingHorizontal: SIDE, paddingVertical: 14 }, missed: { paddingHorizontal: SIDE, paddingVertical: 15 } });
+const s = StyleSheet.create({ of: { paddingHorizontal: SIDE, paddingVertical: 14 }, heart: { paddingHorizontal: SIDE, paddingTop: 12, paddingBottom: 15 }, missed: { paddingHorizontal: SIDE, paddingVertical: 15 } });

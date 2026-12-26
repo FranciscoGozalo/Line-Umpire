@@ -61,6 +61,7 @@ export function Telling({ match, stats, most = 3, tight, onAll }) {
   return (
     <Panel>
       {tellingOf(stats).slice(0, most).map((r) => <React.Fragment key={r.title}><Compared {...r} names={names} tight={tight} /><Rule inset /></React.Fragment>)}
+      {stats.tapped.some(Boolean) ? null : <><Row title="Faults" value="None recorded" /><Rule inset /></>}
       <Row title="Every Number" step opens onPress={onAll} />
     </Panel>
   );
@@ -78,8 +79,8 @@ export default function Match({ go, back, id }) {
   const open = kind === 'open';
   // measured, or never yet: what to turn on is said on the latest match alone
   const effort = !!stats.body || (match === matches[0] && !matches.some((m) => m.body));
-  const under = effort ? 128 : 0;
-  const most = open ? Math.max(3, Math.min(6, Math.floor((h - pad.t - pad.b - 150 - under) / 69))) : over ? Math.max(3, Math.min(4, Math.floor((h - mid - pad.b - 140 - under) / 69))) : 3;
+  const under = (effort ? 128 : 0) + (stats.tapped.some(Boolean) ? 0 : 50);
+  const most = open ? Math.max(3, Math.min(6, Math.floor((h - pad.t - pad.b - 150 - under) / 69))) : over ? Math.max(3, Math.min(4, Math.floor((h - mid - pad.b - 140 - under) / 69))) : stats.tapped.some(Boolean) ? 4 : 3;
   return (
     <Page
       onBack={back}

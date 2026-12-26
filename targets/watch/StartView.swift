@@ -180,6 +180,9 @@ struct OptionsView: View {
                     }
                 }
             }
+            Toggle(isOn: Binding(get: { umpire.settings.shots }, set: { on in umpire.change { $0.shots = on } })) {
+                words("Aces and Winners", "Touch and hold whoever won the point until it says Ace or Winner, then let go.")
+            }
             Toggle(isOn: Binding(get: { umpire.settings.workout }, set: { on in umpire.change { $0.workout = on } })) {
                 words("Match as a Workout", Workout.shared.refused && umpire.settings.workout
                     ? "Umpire can’t add workouts. On iPhone, open Settings, Privacy & Security, Health, then Umpire."

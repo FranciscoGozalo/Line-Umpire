@@ -25,8 +25,9 @@ function played(kind) {
 
 /* A match over, as the Watch would have kept it, played out from a seed: whoever serves wins about three points in five,
    side 0 a little more often (edge), a point every half minute or so and longer at the change of ends. faults: whether
-   Fault was tapped for the serves that missed. order: who of each pair served first, once it had been asked. */
-export function playedOut({ at, players, seed, edge = 0, final = 'set', body = null, faults = true, order = '' }) {
+   Fault was tapped for the serves that missed. shots and pulse: whether aces and winners were held for, and the wearer's
+   heart rate kept. order: who of each pair served first, once it had been asked. */
+export function playedOut({ at, players, seed, edge = 0, final = 'set', body = null, faults = true, shots = false, pulse = false, order = '' }) {
   let r = seed;
   const chance = () => { r = (Math.imul(r, 1103515245) + 12345) >>> 0; return ((r >>> 8) % 100000) / 100000; };
   // the serves have a chance of their own, so a match is the same with them as without
@@ -34,6 +35,10 @@ export function playedOut({ at, players, seed, edge = 0, final = 'set', body = n
   const net = () => { n = (Math.imul(n, 1103515245) + 12345) >>> 0; return ((n >>> 8) % 100000) / 100000; };
   let m = startMatch(setupOf({ kind: players[0][1] ? 'doubles' : 'singles', players, server: 0, format: { sets: 3, final } }), Date.parse(at));
   m.order = order;
+  // chances of their own again
+  let k = seed * 13 + 5;
+  const hit = () => { k = (Math.imul(k, 1103515245) + 12345) >>> 0; return ((k >>> 8) % 100000) / 100000; };
+  let beat = 104;
   while (!isOver(m)) {
     const server = boardOf(m).server;
     const hold = 0.6 + (server ? -edge : edge);
@@ -41,14 +46,18 @@ export function playedOut({ at, players, seed, edge = 0, final = 'set', body = n
     const then = m.at + Math.round(18000 + chance() * 16000 + (m.won.length % 13 === 12 ? 70000 : 0));
     const lost = side !== server;
     const missed = !faults || net() > (lost ? 0.5 : server ? 0.38 : 0.3) ? 0 : lost && net() < (server ? 0.3 : 0.17) ? 2 : 1;
-    for (let i = 0; i < missed; i++) m = fault(m, [true, true], {}, then).match;
-    if (missed < 2) m = give(m, side, [true, true], {}, then).match;
+    const how = {};
+    if (shots) { const x = hit(); how.shot = side === server && !missed && x < 0.09 ? 2 : x < 0.3 ? 1 : 0; }
+    // it climbs with the match, falls at the change of ends, and is never still
+    if (pulse) { beat += (130 + Math.min(24, m.won.length / 5) - beat) * 0.18 + (hit() - 0.5) * 14 - (m.won.length % 13 === 12 ? 13 : 0); how.pulse = Math.round(beat); }
+    for (let i = 0; i < missed; i++) m = fault(m, [true, true], how, then).match;
+    if (missed < 2) m = give(m, side, [true, true], how, then).match;
   }
   return { ...m, body };
 }
 const PAST = [
-  { at: '2026-12-20T10:32:00.000Z', players: [['Morag', ''], ['Sam', '']], seed: 43, edge: 0.02, final: 'tiebreak', body: { kcal: 486, heart: 139, peak: 172, metres: 3420 } },
-  { at: '2026-12-16T18:05:00.000Z', players: [['Morag', 'Ewan'], ['Priya', 'Callum']], seed: 6, edge: 0.02, order: '00' },
+  { at: '2026-12-20T10:32:00.000Z', players: [['Morag', ''], ['Sam', '']], seed: 43, edge: 0.02, final: 'tiebreak', shots: true, pulse: true, body: { kcal: 486, heart: 139, peak: 172, metres: 3420 } },
+  { at: '2026-12-16T18:05:00.000Z', players: [['Morag', 'Ewan'], ['Priya', 'Callum']], seed: 6, edge: 0.02, shots: true, order: '00' },
   { at: '2026-12-13T11:10:00.000Z', players: [['Morag', ''], ['Fiona', '']], seed: 40, edge: 0.02 },
   { at: '2026-12-09T18:00:00.000Z', players: [['', ''], ['', '']], seed: 9, edge: 0.02, faults: false },
 ];
@@ -79,7 +88,7 @@ export function sampleFor(query) {
   }
   if (!q.screen) return null;
   const now = q.match && q.match !== 'none' ? played(q.match) : null;
-  const past = [...(now && isOver(now) ? [now] : []), ...(q.past === '0' ? [] : pastMatches().map((m) => (q.body === '0' ? { ...m, body: null } : m)))];
+  const past = [...(now && isOver(now) ? [now] : []), ...(q.past === '0' ? [] : pastMatches().map((m) => (q.body === '0' ? { ...m, body: null, pulse: [] } : m)))];
   return {
     screen: q.screen,
     make: q.make === '1',

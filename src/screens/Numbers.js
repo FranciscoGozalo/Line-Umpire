@@ -3,7 +3,7 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
 import { formatWords, resultOf, sideLabels } from '../core/match';
-import { decidersRow, long, momentsOf, playersTable, rowsOf, serveRows, statsOf } from '../core/stats';
+import { bySetRows, decidersRow, long, momentsOf, playersTable, pressureRows, rowsOf, serveRows, statsOf } from '../core/stats';
 import { forget, useUmpire } from '../umpire';
 import { useAsk } from '../ui/ask';
 import { Panel } from '../ui/card';
@@ -12,6 +12,23 @@ import { Compared, oneLine, Row, Rows, Rule, Section, SIDE, Tx } from '../ui/kit
 import { Page, useShape } from '../ui/page';
 import { themed, useType } from '../ui/theme';
 import { whenWords } from '../when';
+
+const MISSED = 'No faults recorded. When a serve misses, tap Fault on Apple Watch before giving the point.';
+
+// Rows of the two sides, their names over them.
+function Sides({ names, rows, tight }) {
+  const T = useType();
+  const s = useS();
+  return (
+    <Panel>
+      <View style={s.names}>
+        <Tx style={[T.head, s.you, s.side]} numberOfLines={2}>{names[0]}</Tx>
+        <Tx style={[T.head, s.side, s.right]} numberOfLines={2}>{names[1]}</Tx>
+      </View>
+      {rows.map((r) => <React.Fragment key={r.title}><Rule inset /><Compared {...r} names={names} tight={tight} /></React.Fragment>)}
+    </Panel>
+  );
+}
 
 /* In doubles, how each of the four served, side by side: a figure under each name, the best of them in full. Your two are in
    your colour. */
@@ -50,6 +67,7 @@ export default function Numbers({ back, home, id }) {
   const moments = momentsOf(match, stats);
   const table = playersTable(stats);
   const compared = [...rowsOf(stats), ...(table ? [] : serveRows(stats)), decidersRow(stats)].filter(Boolean);
+  const [pressure, bySet] = [pressureRows(stats), bySetRows(stats, match)];
   const { words } = resultOf(match);
   const remove = () => ask({ title: 'Delete This Match?', message: words, confirm: 'Delete', onConfirm: () => { home('matches'); forget(id); } });
   const T = useType();
@@ -59,19 +77,18 @@ export default function Numbers({ back, home, id }) {
         title="Every Number"
         onBack={back}
         left={(
-          <Panel>
-            <View style={s.names}>
-              <Tx style={[T.head, s.you, s.side]} numberOfLines={2}>{names[0]}</Tx>
-              <Tx style={[T.head, s.side, s.right]} numberOfLines={2}>{names[1]}</Tx>
-            </View>
-            {compared.map((r) => <React.Fragment key={r.title}><Rule inset /><Compared {...r} names={names} tight={tight} /></React.Fragment>)}
-          </Panel>
+          <View style={s.near}>
+            <Sides names={names} rows={compared} tight={tight} />
+            {stats.tapped.some(Boolean) ? null : <Panel><Tx style={[T.soft, s.missed]}>{MISSED}</Tx></Panel>}
+          </View>
         )}
         right={(
           <View style={s.parts}>
             {table ? <PlayerByPlayer table={table} tight={tight} /> : null}
+            {pressure.length ? <Section title="Serving Under Pressure" footer="On break points and at deuce. Double Faults is how many of them came then."><Sides names={names} rows={pressure} tight={tight} /></Section> : null}
+            {bySet.length ? <Section title="First Serves In, Set by Set"><Sides names={names} rows={bySet} tight={tight} /></Section> : null}
             {moments.length ? <Section title="Moments"><Rows>{moments.map((m) => <Row key={m.label} title={m.label} detail={m.line} value={m.big} />)}</Rows></Section> : null}
-            <Effort body={stats.body} footer="Seen by you alone, unless you put it in the reel." />
+            <Effort body={stats.body} match={match} stats={stats} footer="Seen by you alone, unless you put it in the reel." />
             <Section footer={`${whenWords(id)} · ${long(stats.minutes)} · ${formatWords(match.setup.format)}`}><Rows><Row title="Delete Match" danger onPress={remove} /></Rows></Section>
           </View>
         )}
@@ -87,6 +104,8 @@ const useS = themed((C) => StyleSheet.create({
   right: { textAlign: 'right' },
   you: { color: C.you },
   parts: { gap: 30 },
+  near: { gap: 18 },
+  missed: { paddingHorizontal: SIDE, paddingVertical: 15 },
   table: { paddingTop: 15, paddingHorizontal: 8 },
   columns: { flexDirection: 'row' },
   cell: { flex: 1, alignItems: 'center', paddingHorizontal: 3 },

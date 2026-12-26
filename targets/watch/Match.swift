@@ -91,6 +91,12 @@ struct Measured: Equatable {
     }
 }
 
+/// How a point was won, said by holding the winner's half rather than tapping it.
+enum Shot: Int {
+    case winner = 1, ace = 2
+    var words: String { self == .ace ? "Ace" : "Winner" }
+}
+
 struct Match: Equatable {
     var id: String
     var rev = 1
@@ -101,6 +107,11 @@ struct Match: Equatable {
     private(set) var when: [Int]
     /// How many serves missed before each point, "0102…", a 2 being a double fault; empty when it isn't known for all.
     private(set) var faults = ""
+    /// How each point was won, where the winner's half was held for it: "0201…", a Shot's number each, 0 with nothing said;
+    /// empty when it isn't known for all.
+    private(set) var shots = ""
+    /// The wearer's heart rate as each point was given, 0 where none had been measured; empty when it isn't known for all.
+    private(set) var pulse: [Int] = []
     /// The point now being played is on a second serve.
     private(set) var second = false
     /// In doubles, which of each pair serves first, set by set: "01" is side 0's first player and side 1's second, "-" one
@@ -153,6 +164,10 @@ struct Match: Equatable {
         when = times.count == won.count ? times : []
         let missed = dict["faults"] as? String ?? ""
         faults = missed.count == won.count && missed.allSatisfy { "012".contains($0) } ? missed : ""
+        let held = dict["shots"] as? String ?? ""
+        shots = held.count == won.count && held.allSatisfy { "012".contains($0) } ? held : ""
+        let beats = (dict["pulse"] as? [NSNumber] ?? []).map { Match.beat($0.intValue) }
+        pulse = beats.count == won.count ? beats : []
         second = (dict["second"] as? NSNumber)?.boolValue ?? false
         let said = dict["order"] as? String ?? ""
         order = said.count % 2 == 0 && said.count <= 6 && said.allSatisfy { "01-".contains($0) } ? said : ""
@@ -168,7 +183,7 @@ struct Match: Equatable {
 
     /// For keeping and for sending: plain values, nothing null.
     var plain: [String: Any] {
-        var out: [String: Any] = ["v": 2, "id": id, "rev": rev, "at": at, "setup": setup.plain, "won": won, "when": when, "faults": faults, "second": second, "order": order]
+        var out: [String: Any] = ["v": 2, "id": id, "rev": rev, "at": at, "setup": setup.plain, "won": won, "when": when, "faults": faults, "shots": shots, "pulse": pulse, "second": second, "order": order]
         if let toss { out["toss"] = ["won": toss.won, "serve": toss.serve] as [String: Any] }
         if let body { out["body"] = ["kcal": body.kcal, "heart": body.heart, "peak": body.peak, "metres": body.metres] }
         if let ended { out["ended"] = ended }
@@ -256,6 +271,19 @@ struct Match: Equatable {
         if !isOver { at = time }
     }
 
+    /// What can be a heart rate; 0 for anything else.
+    private static func beat(_ n: Int) -> Int { (30...240).contains(n) ? n : 0 }
+
+    /// Everything kept of the last point, gone with it.
+    private mutating func dropLast() {
+        won.removeLast()
+        if !when.isEmpty { when.removeLast() }
+        if !faults.isEmpty { faults.removeLast() }
+        if !shots.isEmpty { shots.removeLast() }
+        if !pulse.isEmpty { pulse.removeLast() }
+        score = Match.play(setup, won)
+    }
+
     private mutating func changed(_ time: Double) {
         rev += 1
         at = time
@@ -263,13 +291,18 @@ struct Match: Equatable {
 
     /// Each of these answers with what the umpire says of it ([] for nothing).
     /// The point goes to a side, on whichever serve Fault says it is; missed is 2 for a double fault. faults: whether
-    /// the umpire says "Fault."; server: whether it says who serves as a game begins.
-    mutating func give(_ side: Int, _ recorded: [Bool], ends: Bool = true, faults say: Bool = false, server names: Bool = false, missed: Int? = nil, at time: Double = Match.now()) -> [Line] {
+    /// the umpire says "Fault."; server: whether it says who serves as a game begins; shot: how it was won, where that was
+    /// held for; heart: the wearer's heart rate.
+    mutating func give(_ side: Int, _ recorded: [Bool], ends: Bool = true, faults say: Bool = false, server names: Bool = false, missed: Int? = nil, shot: Shot? = nil, heart: Int = 0, at time: Double = Match.now()) -> [Line] {
         guard !isOver, side == 0 || side == 1 else { return [] }
+        // only whoever serves can hit an ace
+        let shot = shot == .ace && score.serverNow != side ? .winner : shot
         let missed = missed ?? (second ? 1 : 0)
         let events = score.point(side)
         when = when.count == won.count ? when + [since(time)] : []
         faults = faults.count == won.count ? faults + "\(missed)" : ""
+        shots = shots.count == won.count ? shots + "\(shot?.rawValue ?? 0)" : ""
+        pulse = pulse.count == won.count ? pulse + [Match.beat(heart)] : []
         second = false
         won.append(side == 1 ? "1" : "0")
         changed(time)
@@ -278,9 +311,9 @@ struct Match: Equatable {
     }
 
     /// A serve missed: the first makes it a second serve, the second gives the point to whoever is receiving.
-    mutating func fault(_ recorded: [Bool], ends: Bool = true, faults say: Bool = false, server names: Bool = false, at time: Double = Match.now()) -> [Line] {
+    mutating func fault(_ recorded: [Bool], ends: Bool = true, faults say: Bool = false, server names: Bool = false, heart: Int = 0, at time: Double = Match.now()) -> [Line] {
         guard !isOver else { return [] }
-        if second { return give(1 - score.serverNow, recorded, ends: ends, faults: say, server: names, missed: 2, at: time) }
+        if second { return give(1 - score.serverNow, recorded, ends: ends, faults: say, server: names, missed: 2, heart: heart, at: time) }
         second = true
         changed(time)
         return say ? Calls.faulted() : []
@@ -291,12 +324,7 @@ struct Match: Equatable {
     mutating func letServe(faults say: Bool = false, at time: Double = Match.now()) -> [Line] {
         guard ended == nil, second || !won.isEmpty else { return [] }
         let again = !second
-        if again {
-            won.removeLast()
-            if !when.isEmpty { when.removeLast() }
-            if !faults.isEmpty { faults.removeLast() }
-            score = Match.play(setup, won)
-        }
+        if again { dropLast() }
         second = again
         rest = 0
         changed(time)
@@ -312,10 +340,8 @@ struct Match: Equatable {
             return []
         }
         rest = 0
-        won.removeLast()
-        if !when.isEmpty { when.removeLast() }
-        if !faults.isEmpty { second = faults.removeLast() != "0" }
-        score = Match.play(setup, won)
+        second = !faults.isEmpty && faults.last != "0"
+        dropLast()
         changed(time)
         return Calls.correction(score, who(recorded), way: begins + rev)
     }

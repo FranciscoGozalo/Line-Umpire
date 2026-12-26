@@ -3,10 +3,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { boardOf, endMatch, fault, give, resultOf, startMatch, stateOf } from '../src/core/match.js';
+import { boardOf, endMatch, fault, give, letServe, readMatch, resultOf, startMatch, stateOf, takeBack } from '../src/core/match.js';
 import { playedOut, sampleFor } from '../src/core/sample.js';
 import { playerOf, playersOf } from '../src/core/players.js';
-import { decidersRow, momentsOf, playersTable, rowsOf, serveRows, statsOf, storyOf } from '../src/core/stats.js';
+import { heartIn } from '../src/core/chart.js';
+import { bySetRows, decidersRow, heartWords, momentsOf, playersTable, pressureRows, rowsOf, serveRows, statsOf, storyOf } from '../src/core/stats.js';
 import { words } from '../src/core/calls.js';
 import { page, written } from '../studio/build.mjs';
 import { secondsIn } from '../studio/length.js';
@@ -65,14 +66,14 @@ test('how each side served, from the faults tapped', () => {
   assert.deepEqual(s.second, { won: [1, 0], of: [3, 1] });
   assert.deepEqual(s.doubles, [1, 1]);
   assert.deepEqual(serveRows(s).map((r) => [r.title, ...r.values]), [
-    ['First Serves In', '50%', '80%'], ['Won on First Serve', '100%', '100%'], ['Won on Second Serve', '33%', '0%'], ['Double Faults', '1', '1'],
+    ['First Serves In', '50%', '80%'], ['Won on First Serve', '100%', '100%'], ['Won on Second Serve', '33%', '0%'], ['Faults', '4', '2'], ['Double Faults', '1', '1'],
   ]);
   // nobody tapped Fault: nothing is said, rather than every first serve in
   assert.deepEqual(serveRows(statsOf(play(games('01')))), []);
   // only Ana's were tapped, so Ben's aren't known
   const one = serveRows(statsOf(tapped('0f00' + '0' + games('1'))));
-  assert.deepEqual(one.map((r) => r.values[1]), ['–', '–', '–', '–']);
-  assert.deepEqual(one.map((r) => r.values[0]), ['75%', '100%', '100%', '0']);
+  assert.deepEqual(one.map((r) => r.values[1]), ['–', '–', '–', '–', '–']);
+  assert.deepEqual(one.map((r) => r.values[0]), ['75%', '100%', '100%', '1', '0']);
   for (const r of one) assert.deepEqual(r.share, [0.5, 0.5]);
 });
 
@@ -87,21 +88,84 @@ test('in doubles each of the four has figures of their own, and they add up to t
       const [a, b] = s.players.filter((p) => p.side === side);
       for (const k of ['serve', 'first', 'second', 'held']) for (const w of ['won', 'of']) assert.equal(a[k][w] + b[k][w], s[k][w][side], `${seed}: ${k} ${w}`);
       assert.equal(a.doubles + b.doubles, s.doubles[side]);
+      assert.equal(a.missed + b.missed, s.missed[side]);
       assert.ok(Math.abs(a.held.of - b.held.of) <= s.sets.length, 'they serve in turn');
     }
     const t = playersTable(s);
-    assert.deepEqual(t.rows.map((r) => r.title), ['First Serves In', 'Won on First Serve', 'Won on Second Serve', 'Double Faults', 'Service Games Held', 'Points Won on Serve']);
+    assert.deepEqual(t.rows.map((r) => r.title), ['First Serves In', 'Won on First Serve', 'Won on Second Serve', 'Faults', 'Double Faults', 'Service Games Held', 'Points Won on Serve']);
     for (const r of t.rows) { assert.equal(r.values.length, 4); assert.ok(!r.values.some((v) => /NaN|null/.test(v))); assert.ok(r.best.filter(Boolean).length < 4); }
     // the fewest double faults are the best
-    const faults = t.rows[3]; const least = Math.min(...faults.values.map(Number));
+    const faults = t.rows[4]; const least = Math.min(...faults.values.map(Number));
     faults.best.forEach((b, i) => { if (b) assert.equal(Number(faults.values[i]), least); });
   }
   // nobody said who served: the pairs' figures, as before
   const unsaid = statsOf(playedOut({ ...pairs, seed: 6 }));
   assert.equal(playersTable(unsaid), null);
-  assert.equal(serveRows(unsaid).length, 4);
+  assert.equal(serveRows(unsaid).length, 5);
   // no fault tapped: only what is known without them
   assert.deepEqual(playersTable(statsOf(playedOut({ ...pairs, seed: 6, order: '00', faults: false }))).rows.map((r) => r.title), ['Service Games Held', 'Points Won on Serve']);
+});
+
+test('how each side served when it mattered, and set by set', () => {
+  // at deuce and on Ben's break points Ana misses; at every other time not once
+  const s = statsOf(tapped('0' + '0' + '1' + '1' + '1' + 'f0' + 'f0' + '1' + 'f1' + 'ff' + games('0') + games('0101')));
+  assert.deepEqual([s.big.first[0], s.big.second[0], s.big.doubles[0]], [0, 4, 1]);
+  assert.deepEqual(pressureRows(s).map((r) => [r.title, ...r.values]), [['First Serves In', '0%', '–'], ['In the Rest of the Match', '100%', '–'], ['Double Faults', '1 of 1', '–']]);
+  assert.deepEqual(pressureRows(statsOf(play('0001110' + '1' + '00'))), [], 'no fault tapped');
+  assert.deepEqual(pressureRows(statsOf(tapped('f000' + '0'))), [], 'nothing mattered yet');
+  for (let seed = 1; seed <= 60; seed++) {
+    const m = playedOut({ ...pairs, seed, final: seed % 3 ? 'set' : 'tiebreak' });
+    const x = statsOf(m);
+    for (const side of [0, 1]) for (const k of ['first', 'second']) assert.equal(x.bySet.reduce((n, y) => n + y[k][side], 0), x[k].of[side], `${seed}`);
+    const rows = bySetRows(x, m);
+    assert.equal(rows.length, x.sets.length);
+    assert.equal(rows[rows.length - 1].title, x.sets.length < 3 ? 'Second Set' : seed % 3 ? 'Final Set' : 'Match Tie-Break');
+    for (const r of [...rows, ...pressureRows(x)]) assert.ok(!r.values.some((v) => /NaN|null|undefined/.test(v)));
+  }
+  assert.deepEqual(bySetRows(statsOf(play(games('01'))), play(games('01'))), []);
+});
+
+test('aces and winners, as they were held for', () => {
+  const at = Date.UTC(2026, 11, 20);
+  let m = startMatch(setup, at);
+  const hit = (side, shot) => { m = give(m, side, [true, true], { shot }).match; };
+  // Ana serves: an ace, a winner of each, and what the server alone can hit isn't an ace of Ben's
+  hit(0, 2); hit(0, 1); hit(1, 1); hit(1, 2); hit(0, 0);
+  assert.equal(m.shots, '21110');
+  m = fault(m, [true, true]).match; m = fault(m, [true, true], { shot: 2 }).match;
+  assert.equal(m.shots, '211100', 'a double fault is nobody’s shot');
+  assert.equal(letServe(m).match.shots, '21110');
+  assert.equal(takeBack(m, [true, true]).match.shots, '21110');
+  const s = statsOf(m);
+  assert.deepEqual(s.shots, { aces: [1, 0], winners: [1, 2] });
+  assert.deepEqual(rowsOf(s).slice(-2).map((r) => [r.title, ...r.values]), [['Aces', '1', '0'], ['Winners', '1', '2']]);
+  assert.equal(statsOf(play(games('01'))).shots, null, 'nothing is said where nothing was');
+  assert.equal(readMatch({ ...m, shots: '21' }).shots, '');
+  assert.equal(readMatch(JSON.parse(JSON.stringify(m))).shots, m.shots);
+  // in doubles an ace is whoever's serve it was
+  const d = statsOf(playedOut({ ...pairs, seed: 6, order: '00', shots: true }));
+  for (const side of [0, 1]) assert.equal(d.players.filter((p) => p.side === side).reduce((n, p) => n + p.aces, 0), d.shots.aces[side]);
+  assert.ok(playersTable(d).rows.some((r) => r.title === 'Aces'));
+});
+
+test('the heart rate through a match', () => {
+  const m = playedOut({ at: '2026-12-20T10:32:00.000Z', players: [['Morag', ''], ['Sam', '']], seed: 43, final: 'tiebreak', pulse: true });
+  const s = statsOf(m);
+  assert.equal(m.pulse.length, m.won.length);
+  assert.equal(s.pulse.line.length, m.won.length);
+  assert.equal(s.pulse.top.beat, Math.max(...m.pulse));
+  assert.equal(s.pulse.end, m.pulse[m.pulse.length - 1]);
+  assert.match(heartWords(m, s, true), /^Highest (at \d–\d in the (first|second) set|in the .*tie-break): \d+\. At match point: \d+\.$/);
+  assert.ok(!heartWords(m, s, false).includes('match point'));
+  // a point taken back takes its own with it; what can't be a heart rate isn't one; too few make no line
+  assert.deepEqual(takeBack({ ...m, ended: null }, [true, true]).match.pulse, m.pulse.slice(0, -1));
+  assert.deepEqual(readMatch({ ...m, won: '01', when: [], pulse: [999, 120] }).pulse, [0, 120]);
+  assert.deepEqual(readMatch({ ...m, pulse: [120] }).pulse, []);
+  assert.equal(statsOf({ ...m, pulse: m.pulse.map((b, i) => (i < 8 ? b : 0)) }).pulse, null);
+  for (const w of [260, 340, 560]) {
+    const h = heartIn(s.pulse, s.played, w, 116);
+    assert.ok(!/NaN/.test(h.path) && h.end.x <= w && h.top.y >= 8 && h.ticks.length >= 3 && h.ticks.every((t) => t.y >= 7.9 && t.y <= 108.1));
+  }
 });
 
 test('the sudden-death deuces, who won them', () => {
@@ -129,6 +193,12 @@ test('a player over their matches', () => {
   const wins = matches.map((m, i) => (stateOf(m).winner === [0, 0, 0, 1][i] ? 1 : 0));
   assert.equal(p.won, wins.reduce((a, b) => a + b));
   assert.deepEqual(p.partners, [{ name: 'Ewan', played: 2, won: wins[1] + wins[2] }]);
+  // against each of the other side, whoever they were beside
+  assert.deepEqual(p.opponents.map((x) => x.name).sort(), ['Callum', 'Fiona', 'Isla', 'Priya', 'Sam', 'Tom']);
+  const sam = p.opponents.find((x) => x.name === 'Sam');
+  assert.deepEqual([sam.played, sam.won, sam.last.id], [1, wins[0], day(20)]);
+  assert.equal(p.opponents.find((x) => x.name === 'Fiona').last.words, resultOf(matches[3]).sets.map((g) => `${g[1]}–${g[0]}`).join(' '), 'their own games first');
+  assert.equal(playerOf([single(21, 'sam', 'Morag', 3), ...matches], 'Morag').opponents[0].played, 2, 'whoever is met most first, whatever the side and the capitals');
   // first and second serves only from the matches where faults were tapped
   const [s1, s2, s4] = [matches[0], matches[1], matches[3]].map(statsOf);
   const own = s2.players[0];

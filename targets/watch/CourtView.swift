@@ -2,7 +2,7 @@
 // sport so needs to be easy to read and use on the watch"): a scoreboard of two halves, the other side's on top in white
 // and yours below in lime, as on iPhone. Each half is a button: tap whoever won the point. Between them is one more, for a serve that misses: Fault, and
 // for four seconds after it Let, which takes the fault back; a double pinch does the same (Double Tap). While a change of
-// ends is timed, the time left is shown there. Undo is at the top left, where a tap meant for the score never lands.
+// ends is timed, the time left is shown there. Held down rather than tapped, a half says how the point was won (Held). Undo is at the top left, where a tap meant for the score never lands.
 //
 // In doubles the server is asked for by name, once for each pair, as its first game begins (WhoServes); after that the
 // ball is beside the name serving.
@@ -108,6 +108,8 @@ private struct Row: View {
     /// A name in the match is too long for its room: the points give it some of theirs, on both sides alike.
     let long: Bool
 
+    /// It is held down, and this is what letting go will say of the point.
+    private var held: Shot? { umpire.held?.side == side ? umpire.held?.shot : nil }
     /// It has just been given the point.
     private var lit: Bool { umpire.lit == side && !dimmed }
     private var serving: Bool { !match.score.over && match.score.serverNow == side }
@@ -138,12 +140,29 @@ private struct Row: View {
             // the figures' own line is taller than they are, and a row has no room for that air
             .frame(height: tall)
             .frame(maxWidth: .infinity)
-            .background { shape.fill(Color.side(side).opacity(lit ? 0.26 : 0)) }
+            .opacity(held == nil ? 1 : 0)
+            .background { shape.fill(Color.side(side).opacity(held != nil ? 1 : lit ? 0.26 : 0)) }
+            // all of it, as a finger is over most of it
+            .overlay {
+                if let held {
+                    Text(held.words)
+                        .font(.system(size: fit(36, 46), weight: .semibold))
+                        .foregroundStyle(Color.onLime)
+                        .lineLimit(1)
+                }
+            }
             .contentShape(shape)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(Holding { umpire.press(side, $0) })
         .animation(still ? nil : .easeOut(duration: 0.2), value: umpire.lit)
+        .animation(still ? nil : .easeOut(duration: 0.12), value: held)
         .accessibilityLabel(label)
+        .accessibilityActions {
+            if umpire.settings.shots && !match.isOver {
+                if serving { Button("Ace") { umpire.point(side, .ace) } }
+                Button("Winner") { umpire.point(side, .winner) }
+            }
+        }
         .accessibilityHint("Gives the point to \(match.setup.labels[side]).")
     }
 
@@ -208,6 +227,17 @@ private struct Row: View {
         parts.append(points == "Ad" ? "advantage" : points.isEmpty ? "40" : points == "0" && match.score.tiebreak == nil ? "love" : points)
         if let games { parts.append("\(games) \(games == 1 ? "game" : "games")") }
         return parts.joined(separator: ", ")
+    }
+}
+
+/// A button that also says when a finger is down on it, and when it has gone, lifted or slid away.
+private struct Holding: ButtonStyle {
+    let pressed: (Bool) -> Void
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .opacity(configuration.isPressed ? 0.75 : 1)
+            .onChange(of: configuration.isPressed) { _, down in pressed(down) }
     }
 }
 

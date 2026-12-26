@@ -14,7 +14,7 @@
 import { board as boardIn, newScore, point } from './score.js';
 import { formatWords, sideLabels, stateOf } from './match.js';
 import { named } from './story.js';
-import { percent, statsOf } from './stats.js';
+import { percent, pressureRows, statsOf } from './stats.js';
 
 // The music there is, in seconds: a reel is exactly one of these long, so that it ends on the music's last chord. One with
 // more ticked than the longest has room for is as long as it needs, and its track is joined to itself (studio/film.js playings).
@@ -36,18 +36,27 @@ export const SECTIONS = [
   { id: 'last', title: 'The Last Game', ms: 4600 },
 ];
 export const USUAL = ['meet', 'sets', 'flow', 'numbers', 'turn'];
+/* The sections ticked as a match's reel is opened: those of the last one (kept: { chosen, serve }), and On Serve wherever
+   faults were tapped, unless it has been unticked on such a match before. */
+export function ticked(kept, stats) {
+  const chosen = Array.isArray(kept.chosen) ? kept.chosen : USUAL;
+  return stats.tapped.some(Boolean) && kept.serve !== false && !chosen.includes('serve') ? [...chosen, 'serve'] : chosen;
+}
 const RESULT = { id: 'result', title: 'The Result', ms: 3600 };
 const LONG = 8; // points in a game that make it one to show
 
 /* ---------- what each page shows ---------- */
 
 // The figures the Watch measured, for whoever wore it; [] when there are none.
-export function bodyRows(body) {
-  if (!body) return [];
+// pulse: their heart rate point by point (stats.js); over: whether the match was won, its last point then a match point.
+export function bodyRows(body, pulse = null, over = false) {
+  const { kcal = 0, heart = 0, peak = 0, metres = 0 } = body || {};
+  const last = over && pulse && pulse.end ? { value: String(pulse.end), unit: 'bpm', line: 'Heart rate at match point' } : null;
   return [
-    body.kcal ? { value: String(body.kcal), unit: 'kcal', line: 'Active calories' } : null,
-    body.heart ? { value: String(body.heart), unit: 'bpm', line: body.peak ? `Average heart rate, ${body.peak} at its highest` : 'Average heart rate' } : null,
-    body.metres >= 100 ? { value: (body.metres / 1000).toFixed(1), unit: 'km', line: 'On the move' } : null,
+    kcal ? { value: String(kcal), unit: 'kcal', line: 'Active calories' } : null,
+    heart ? { value: String(heart), unit: 'bpm', line: peak ? `Average heart rate, ${peak} at its highest` : 'Average heart rate' } : null,
+    last,
+    !last && metres >= 100 ? { value: (metres / 1000).toFixed(1), unit: 'km', line: 'On the move' } : null,
   ].filter(Boolean);
 }
 
@@ -59,6 +68,8 @@ const shareOf = ([a, b]) => (a + b > 0 ? [a / (a + b), b / (a + b)] : [0.5, 0.5]
 const rowOf = (title, values) => ({ title, values: values.map(String), share: shareOf(values) });
 const outOf = (title, won, of) => ({ title, values: [0, 1].map((x) => (of[x] ? `${won[x]} of ${of[x]}` : '–')), share: shareOf(won) });
 const inPercent = (title, won, of) => { const v = [0, 1].map((x) => percent(won[x], of[x])); return { title, values: v.map((x) => (x == null ? '–' : `${x}%`)), share: shareOf(v.map((x) => x || 0)) }; };
+// a row as it is known: a dash for a side whose faults nobody tapped
+const knownTo = (tapped, r) => ({ ...r, values: r.values.map((v, x) => (tapped[x] ? v : '–')), share: tapped[0] && tapped[1] ? r.share : [0.5, 0.5] });
 // a side's own figure: whose it is, and what under that
 const each = (names, values, what) => values.map((value, i) => ({ value: String(value), line: names[i], what, side: i }));
 
@@ -113,18 +124,20 @@ const PAGES = {
   },
   numbers: ({ stats }) => ({
     rows: [
-      rowOf('Points Won', stats.points), inPercent('Points Won on Serve', stats.serve.won, stats.serve.of),
+      rowOf('Points Won', stats.points),
+      stats.shots ? rowOf('Aces and Winners', stats.shots.winners.map((n, x) => n + stats.shots.aces[x])) : inPercent('Points Won on Serve', stats.serve.won, stats.serve.of),
       stats.breaks.of[0] + stats.breaks.of[1] ? outOf('Break Points Won', stats.breaks.won, stats.breaks.of) : null,
       stats.held.of[0] && stats.held.of[1] ? outOf('Service Games Held', stats.held.won, stats.held.of) : null,
     ].filter(Boolean),
   }),
   // only where faults were tapped; a side with none tapped has a dash, never every first serve in
   serve: ({ stats }) => {
-    const { first, second, doubles, tapped } = stats;
+    const { first, second, doubles, missed, shots, tapped } = stats;
     if (!tapped[0] && !tapped[1]) return null;
-    const known = (r) => ({ ...r, values: r.values.map((v, x) => (tapped[x] ? v : '–')), share: tapped[0] && tapped[1] ? r.share : [0.5, 0.5] });
     const all = [0, 1].map((x) => first.of[x] + second.of[x]);
-    return { rows: [inPercent('First Serves In', first.of, all), inPercent('Won on First Serve', first.won, first.of), inPercent('Won on Second Serve', second.won, second.of), rowOf('Double Faults', doubles)].map(known) };
+    // four of them are what a page has room for
+    const aces = shots && shots.aces[0] + shots.aces[1] ? rowOf('Aces', shots.aces) : null;
+    return { rows: [aces, ...[inPercent('First Serves In', first.of, all), aces ? null : inPercent('Won on First Serve', first.won, first.of), rowOf('Faults', missed), rowOf('Double Faults', doubles)].filter(Boolean).map((r) => knownTo(tapped, r))].filter(Boolean) };
   },
   // in doubles, how each of the four served; only where it was said who did
   players: ({ stats }) => {
@@ -140,16 +153,18 @@ const PAGES = {
   },
   pressure: ({ stats }) => {
     const { breaks, deuce, deciders } = stats;
+    const [serve] = pressureRows(stats);
     const faced = [breaks.of[1], breaks.of[0]];
     const rows = [
       faced[0] + faced[1] ? outOf('Break Points Saved', [faced[0] - breaks.won[1], faced[1] - breaks.won[0]], faced) : null,
       deuce[0] + deuce[1] ? rowOf('Deuce Games Won', deuce) : null,
       deciders[0] + deciders[1] ? rowOf('Sudden-Death Deuces Won', deciders) : null,
+      serve ? { ...serve, title: 'First Serves In, When It Mattered' } : null,
     ].filter(Boolean);
     return rows.length > 1 ? { rows } : null;
   },
   runs: ({ stats }) => ({ rows: [rowOf('Most Points in a Row', stats.runs.points), stats.runs.games[0] + stats.runs.games[1] ? rowOf('Most Games in a Row', stats.runs.games) : null].filter(Boolean) }),
-  body: ({ stats }) => { const rows = bodyRows(stats.body); return rows.length ? { rows } : null; },
+  body: ({ stats, match }) => { const rows = bodyRows(stats.body, stats.pulse, stateOf(match).over); return rows.length ? { rows } : null; },
   longest: ({ stats, names, match }) => {
     const g = stats.list.filter((x) => !x.tiebreak).sort((x, y) => y.to - y.from - (x.to - x.from))[0];
     if (!g || g.to - g.from < LONG) return null;
