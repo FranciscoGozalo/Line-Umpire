@@ -321,6 +321,9 @@ real umpire would"), as real umpires do it: the score itself is only ever worded
   with no build queued, by `EXPO_NO_CAPABILITY_SYNC=1 npx eas-cli credentials:configure-build -p ios -e production` in a
   terminal that can answer (yes to each question). A build is then
   `EXPO_NO_CAPABILITY_SYNC=1 npx eas-cli build --platform ios --profile production --non-interactive --auto-submit`.
+- **The button on the Watch's face** is an app of its own to Apple (`com.franciscogozalo.lineumpire.watchkitapp.face`, made on 26
+  December 2026), with a profile of its own, and no capability. `targets/watch-face/Info.plist` holds its version, as the Watch's
+  does, but EAS gives both the build's own.
 - **WeatherKit** has to be turned on for the iPhone app's App ID (`com.franciscogozalo.lineumpire`) by hand, on Apple's developer
   site, under Capabilities and under App Services: App Store Connect's API can't (tried on 26 December 2026: it lists it, and
   refuses it as a value). Then the profile is made again, as above. With the entitlement in `app.json` and no WeatherKit there a
