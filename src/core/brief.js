@@ -52,7 +52,7 @@ Each needs the one before it, the count that opens the story closes it, and noth
 It is told in a style: ${style.title}. ${style.write}
 The style is how it is said. The story comes first, and in any style it must still be possible to follow what happened.
 
-It has to be true. All you know is the score, so say nothing about shots, weather, crowds, moods or effort, and nothing that implies them. Every number you say must be one you were given, written in words. Before you say that one thing came during, after or because of another, find it in the games: two figures on two pages needn’t have anything to do with each other. Be generous to whoever lost: they are friends, and they will hear it. British English. Say "they", never he or she. Give no time of day.
+It has to be true. All you know is the score and, where they are given, the faults, aces and winners counted, so say nothing about how any other point was won, or about weather, crowds, moods or effort, and nothing that implies them. Every number you say must be one you were given, written in words. Before you say that one thing came during, after or because of another, find it in the games: two figures on two pages needn’t have anything to do with each other. Be generous to whoever lost: they are friends, and they will hear it. British English. Say "they", never he or she. Give no time of day.
 
 \`tone\` is how a line is said, within the style: ${TONES.join(', ')}.`;
 
