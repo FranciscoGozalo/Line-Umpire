@@ -27,7 +27,7 @@ const TROUBLE = {
   novoice: () => 'This key works, but its account has no voice called The Tennis Broker.',
   bad: (who) => `What was copied isn’t ${who === 'Claude' ? 'a Claude' : 'an ElevenLabs'} key. Copy the key itself, then paste it again.`,
 };
-const STANDS = { busy: 'Checking…', ready: 'Ready', unchecked: 'Not Checked' };
+const STANDS = { busy: 'Checking…', ready: 'Ready', unchecked: 'Not checked' };
 
 /* One of the two: { key (as shown), state } and what can be done about it. shown: how it stands before the first look. */
 function useKey({ now, keep, check, forget }, shown) {
@@ -108,7 +108,7 @@ function Version() {
   return (
     <Section title="About" footer={open && !trouble ? foot : null}>
       <Rows>
-        <Row title="Version" detail={open && since ? `Updated ${since}` : null} value={open ? version : ready ? 'Update Ready' : VERSION} onPress={() => { tick(); setOpen(!open); }} label={`Version ${VERSION}${open && since ? `, updated ${since}` : ready ? ', update ready' : ''}`} />
+        <Row title="Version" detail={open && since ? `Updated ${since}` : null} value={open ? version : ready ? 'Update ready' : VERSION} onPress={() => { tick(); setOpen(!open); }} label={`Version ${VERSION}${open && since ? `, updated ${since}` : ready ? ', update ready' : ''}`} />
         {!open ? null : ready ? <Row title="Restart to Update" step disabled={!!doing} onPress={restart} />
           : <Row title={busy || 'Check for Updates'} step disabled={!!busy} value={far ? `${Math.round(far * 100)}%` : state === 'latest' ? 'Up to Date' : null} onPress={check} />}
       </Rows>
@@ -142,7 +142,7 @@ export default function Settings({ go, back }) {
               </Rows>
             </Section>
             <Section footer="The score is called with a player’s name once it’s recorded in The Tennis Broker voice.">
-              <Rows><Row title="Players’ Names" value={people.length ? `${known} of ${people.length} recorded` : 'None Yet'} opens onPress={() => go('names')} /></Rows>
+              <Rows><Row title="Players’ Names" value={people.length ? `${known} of ${people.length} recorded` : 'None yet'} opens onPress={() => go('names')} /></Rows>
             </Section>
             <Broker ask={ask} />
           </View>

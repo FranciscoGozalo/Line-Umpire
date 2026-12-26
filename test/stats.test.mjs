@@ -41,7 +41,7 @@ test('a comeback, the longest game and match points saved', () => {
   const saved = play(`${games('111111')}${games('11111')}${'111'}0${'00'}00${games('000000')}0000${games('000000')}`);
   assert.equal(stateOf(saved).winner, 0);
   assert.equal(statsOf(saved).saved, 3);
-  assert.equal(momentsOf(saved, statsOf(saved))[0].label, 'Match points saved');
+  assert.equal(momentsOf(saved, statsOf(saved))[0].label, 'Match Points Saved');
   assert.equal(storyOf(saved, statsOf(saved)), 'Ana came from a set down.');
 });
 

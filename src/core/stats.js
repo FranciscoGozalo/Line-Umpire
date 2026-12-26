@@ -356,9 +356,9 @@ export function momentsOf(match, stats) {
   }
   if (stats.game && stats.game.points >= LONG) {
     const { points, set, score } = stats.game;
-    out.push({ label: 'Longest game', big: `${points} points`, line: `At ${Math.max(...score)}–${Math.min(...score)} in the ${setWords(match, set)}` });
+    out.push({ label: 'Longest Game', big: `${points} points`, line: `At ${Math.max(...score)}–${Math.min(...score)} in the ${setWords(match, set)}` });
   }
-  if (stats.run.points >= HARD) out.push({ label: 'Longest run', big: `${stats.run.points} in a row`, line: `Points won by ${within(names[stats.run.side])}` });
-  if (stats.saved) out.unshift({ label: 'Match points saved', big: String(stats.saved), line: `By ${within(names[stateOf(match).winner])}` });
+  if (stats.run.points >= HARD) out.push({ label: 'Longest Run', big: `${stats.run.points} in a row`, line: `Points won by ${within(names[stats.run.side])}` });
+  if (stats.saved) out.unshift({ label: 'Match Points Saved', big: String(stats.saved), line: `By ${within(names[stateOf(match).winner])}` });
   return out.slice(0, 2);
 }
