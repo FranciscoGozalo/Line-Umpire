@@ -4,13 +4,14 @@
      Story       the whole telling, to be read before any of it is recorded, and who wrote it
      Teller      the narrator: the styles, and whether it is read aloud
      useSongs()  the music: the app's own track, the styles composed for this match, and the songs kept. → { list, asked (over the page) } */
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { OWN, SONGS, songStyle } from '../core/songs';
+import { saidOf } from '../core/stream';
 import { STYLES } from '../core/styles';
 import { composing, composeSong, keepSong, keptSongs, removeSong, songFor } from '../songs';
 import { Panel } from '../ui/card';
-import { PlayIcon, StopIcon } from '../ui/icons';
+import { PlayIcon, StopIcon, TickIcon } from '../ui/icons';
 import { Row, Rows, Section, SwitchRow, Tx } from '../ui/kit';
 import { useSwipeList } from '../ui/swipeList';
 import { useColours, useType } from '../ui/theme';
@@ -23,6 +24,7 @@ export const UNWRITTEN = {
   busy: `The story couldn’t be written: Claude is busy. Try again in a moment, ${OTHERWISE}`,
   failed: `The story couldn’t be written: something went wrong at Claude. Try again later, ${OTHERWISE}`,
   offline: `The story couldn’t be written: Claude couldn’t be reached. Try again, ${OTHERWISE}`,
+  lost: `The story couldn’t be written: the connection to Claude was lost partway. Try again, ${OTHERWISE}`,
   unusable: `The story Claude wrote wasn’t true to this match. Try again, ${OTHERWISE}`,
 };
 // what stopped a song (elevenlabs.js compose), and what to do about it
@@ -38,6 +40,33 @@ export const UNSUNG = {
   full: 'The song couldn’t be saved. Free some space on this iPhone, then try again.',
 };
 
+/* How far Claude is with a story, a line for each thing that has happened (core/stream.js), the last of them still going on, with
+   how long it has been. Where nothing has been heard for a while it says so. */
+const SILENT = 15; // seconds: Claude sends something about once in one
+export function Log({ steps, heard }) {
+  const T = useType();
+  const C = useColours();
+  const [now, setNow] = useState(Date.now);
+  const [since, setSince] = useState(Date.now);
+  const last = steps[steps.length - 1];
+  useEffect(() => { setSince(Date.now()); setNow(Date.now()); }, [last.at]);
+  useEffect(() => { const each = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(each); }, []);
+  const quiet = last.at !== 'connecting' && now - heard() > SILENT * 1000;
+  const long = Math.max(0, Math.round((now - since) / 1000));
+  return (
+    <View style={s.log} accessible accessibilityLabel={`${saidOf(last)}${quiet ? '. Waiting to hear from Claude' : ''}`} accessibilityLiveRegion="polite">
+      {steps.slice(0, -1).map((step, i) => (
+        <View key={i} style={s.step}><View style={s.mark}><TickIcon size={16} color={C.you} /></View><Tx style={[T.say, s.said]}>{saidOf(step, true)}</Tx></View>
+      ))}
+      <View style={s.step}>
+        <View style={s.mark}><View style={[s.dot, { backgroundColor: quiet ? C.faint : C.you }]} /></View>
+        <Tx style={[T.say, s.said, { color: C.ink }]}>{quiet ? 'Waiting to hear from Claude…' : `${saidOf(last)}…`}</Tx>
+        <Tx style={[T.say, T.num]}>{`${Math.floor(long / 60)}:${String(long % 60).padStart(2, '0')}`}</Tx>
+      </View>
+    </View>
+  );
+}
+
 /* story: narrator.js useStory's. Read as it will be heard, one line running into the next. */
 export function Story({ story, claude, setClaude, go }) {
   const T = useType();
@@ -47,13 +76,14 @@ export function Story({ story, claude, setClaude, go }) {
       : key ? 'This is Umpire’s own telling.' : 'This is Umpire’s own telling. With a key, Claude writes a story for each reel.';
   return (
     <View style={s.parts}>
-      <Section title={title} footer={by}>
+      <Section title={title} footer={writing ? null : by}>
         <Panel><Tx style={[T.body, s.telling, writing && s.waiting]}>{lines.map((l) => l.words).join(' ')}</Tx></Panel>
+        {writing ? <View style={s.under}><Log {...writing} /></View> : null}
         {state && !writing ? <Tx style={[T.foot, s.under]} accessibilityLiveRegion="polite">{UNWRITTEN[state] || UNWRITTEN.failed}</Tx> : null}
       </Section>
       <Section>
         <Rows>
-          <Row title={writing ? 'Writing…' : due ? 'Write It Now' : 'Write Another'} step disabled={writing} onPress={story.another} />
+          <Row title={writing ? 'Writing…' : due ? 'Write It Now' : 'Write Another'} step disabled={!!writing} onPress={story.another} />
           {key ? <SwitchRow title="Written by Claude" value={claude} onChange={setClaude} /> : <Row title="Written by Claude" value="Set Up in Settings" opens onPress={() => go('settings')} label="Written by Claude, set up in Settings" />}
         </Rows>
       </Section>
@@ -156,6 +186,11 @@ const s = StyleSheet.create({
   parts: { gap: 30 },
   telling: { paddingVertical: 14, paddingHorizontal: 18, lineHeight: 26 },
   waiting: { opacity: 0.45 },
+  log: { gap: 8, alignSelf: 'stretch' },
+  step: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
+  mark: { width: 18, height: 26, alignItems: 'center', justifyContent: 'center' },
+  dot: { width: 8, height: 8, borderRadius: 4 },
+  said: { flex: 1 },
   under: { marginTop: 10, marginHorizontal: 18 },
   hear: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
 });

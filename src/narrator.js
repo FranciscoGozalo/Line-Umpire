@@ -11,10 +11,11 @@ import { fetch } from 'expo/fetch';
 import { MODELS, tellable, writeStory } from './core/brief';
 import { keyFrom, keyShown, mp3Seconds, wordsHash } from './core/phrases';
 import { checked } from './core/story';
+import { stepped } from './core/stream';
 import { ownTelling } from './core/telling';
 import { speech } from './elevenlabs';
 import { patiently } from './patient';
-import { previewChoices, previewKeys, previewScreen, previewTold } from './preview';
+import { previewChoices, previewKeys, previewScreen, previewTold, previewWriter } from './preview';
 import { getSecret, setSecret } from './secure';
 import { fileStore } from './store';
 
@@ -117,13 +118,15 @@ const KEPT = 60;
 const stories = () => (!previewScreen && Array.isArray(kept.read().stories) ? kept.read().stories : []);
 const same = (a, b) => a.id === b.id && a.style === b.style && a.pages === b.pages;
 const remember = (one) => { if (!previewScreen) kept.write({ tellings: undefined, stories: [one, ...stories().filter((x) => !same(x, one))].slice(0, KEPT) }); };
-const asking = new Map(); // what is being written now, whichever page is open
+// What is being written now, whichever page is open: { done (a promise), steps (core/stream.js), heard (when Claude last sent anything), on (who is told) }.
+const asking = new Map();
+const QUIET = 90000; // Claude sends something about once a second while it thinks: this long without is a connection that has gone
 
 /* A match's story over the pages ticked, in a style. claude: whether Claude is to write it, where there is a key.
      lines, title   the story as it stands: Claude's for these very pages, or the app's own until there is one
      theirs         whether it is Claude's
      due            whether Claude has still to write it, which making the reel does
-     writing        Claude is at it
+     writing        Claude is at it: { steps, heard() } (core/stream.js; when it last sent anything), or null
      state          what the last asking came back with (core/brief.js), null when nothing is wrong
      key            Claude's, as shown, or null: Settings keeps it
      write()        has it written now, afresh where it already is: → 'ready' with the story, or { state }
@@ -134,7 +137,7 @@ export function useStory({ match, plot, chosen, umpire, style, claude }) {
   const at = `${which.id} ${which.style} ${which.pages}`;
   const [had, setHad] = useState({}); // as they come, by `at`
   const [turn, setTurn] = useState(0); // of the app's own
-  const [writing, setWriting] = useState(null); // the one being written
+  const [writing, setWriting] = useState(null); // the one being written: { at, steps, heard }
   const [trouble, setTrouble] = useState({});
   const [key, setKey] = useState(previewKeys ? 'sk-…9c1e' : null);
   const open = useRef(true);
@@ -153,24 +156,38 @@ export function useStory({ match, plot, chosen, umpire, style, claude }) {
   }, [found, tell]);
 
   async function write() {
-    setWriting(at);
     setTrouble((all) => ({ ...all, [at]: null }));
-    if (!asking.has(at)) {
+    let job = asking.get(at);
+    if (!job) {
       const before = stories().filter((x) => !same(x, which) || found).map((x) => x.lines.map((l) => l.line));
       // noted before anything is waited for, so that it is only ever asked for once
-      asking.set(at, getSecret(KEY).then((k) => writeStory(plot, tell, { key: k, post: patiently, turn: found ? found.turn + 1 : 0, before, style })).finally(() => asking.delete(at)));
+      job = { steps: [{ at: 'connecting' }], heard: Date.now(), on: new Set() };
+      asking.set(at, job);
+      const post = (url, headers, body, { onOpen, onText }) => {
+        job.heard = Date.now();
+        return patiently(previewWriter || url, headers, body, { wait: QUIET, onOpen, onText: (text) => { job.heard = Date.now(); onText(text); } });
+      };
+      const onStep = (step) => {
+        const steps = stepped(job.steps, step);
+        if (steps !== job.steps) { job.steps = steps; job.on.forEach((f) => f()); }
+      };
+      job.done = getSecret(KEY).then((k) => writeStory(plot, tell, { key: k, post, onStep, turn: found ? found.turn + 1 : 0, before, style })).finally(() => asking.delete(at));
     }
-    const got = await asking.get(at);
+    const show = () => { if (open.current) setWriting({ at, steps: job.steps, heard: () => job.heard }); };
+    job.on.add(show);
+    show();
+    const got = await job.done;
+    job.on.delete(show);
     if (got.state === 'ready') {
       const one = { ...which, turn: found ? found.turn + 1 : 0, lines: got.lines, title: got.title };
       remember(one);
       if (open.current) setHad((all) => ({ ...all, [at]: one }));
     } else if (open.current) setTrouble((all) => ({ ...all, [at]: got.state }));
-    if (open.current) setWriting((now) => (now === at ? null : now));
+    if (open.current) setWriting((now) => (now && now.at === at ? null : now));
     return got;
   }
   return {
-    ...(theirs || own), theirs: !!theirs || previewTold, due: wanted && !theirs && !previewTold, writing: writing === at, state: trouble[at] || null, key,
+    ...(theirs || own), theirs: !!theirs || previewTold, due: wanted && !theirs && !previewTold, writing: writing && writing.at === at ? writing : null, state: trouble[at] || null, key,
     write, another: () => (wanted ? write() : setTurn((n) => n + 1)),
   };
 }

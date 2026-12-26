@@ -12,6 +12,7 @@
 import { gamesIn } from './log.js';
 import { sideLabels } from './match.js';
 import { inPages } from './reel.js';
+import { listen } from './stream.js';
 import { styleOf } from './styles.js';
 import { ARCS, LIMITS, TONES, checked, numbersIn, placeholders, seedOf, titleOf, wordsFor } from './story.js';
 
@@ -117,7 +118,7 @@ export function requestFor(content, slots, key, style) {
   return {
     url: 'https://api.anthropic.com/v1/messages',
     headers: { 'content-type': 'application/json', 'x-api-key': key, 'anthropic-version': VERSION, 'anthropic-beta': FALLBACK },
-    body: { model: MODEL, max_tokens: 20000, system: rulesFor(styleOf(style), slots.length), output_config: { effort: 'high', format: { type: 'json_schema', schema: schemaFor(slots) } }, fallbacks: 'default', messages: [{ role: 'user', content }] },
+    body: { model: MODEL, max_tokens: 20000, stream: true, system: rulesFor(styleOf(style), slots.length), output_config: { effort: 'high', format: { type: 'json_schema', schema: schemaFor(slots) } }, fallbacks: 'default', messages: [{ role: 'user', content }] },
   };
 }
 // The same for somewhere that takes only what is said, as text.
@@ -140,8 +141,8 @@ function without(read, slots) {
 
 /* Asks for the story and checks it: { state: 'ready', lines, title, story }, or { state, problems } where state is what asking
    came back with, or 'unusable' (nothing in its tries would do). ask(content) answers { script }, or { state } when there was no
-   answer to be had. */
-export async function storyBy(ask, plot, tell, telling = {}) {
+   answer to be had. onStep: told how far it is (stream.js). */
+export async function storyBy(ask, plot, tell, { onStep = () => {}, ...telling } = {}) {
   const first = askFor(plot, tell, telling);
   let content = first;
   let read = null;
@@ -149,13 +150,14 @@ export async function storyBy(ask, plot, tell, telling = {}) {
   for (let n = 0; n < TRIES; n++) {
     const { state, script } = await ask(content);
     if (state) return { state, problems };
-    if (!script) { problems = ['There was no story in the answer.']; continue; }
+    if (!script) { problems = ['There was no story in the answer.']; if (n < TRIES - 1) onStep({ at: 'again', n: 0 }); continue; }
     read = checked(script, plot, tell.slots, tell.known);
     const done = (lines) => ({ state: 'ready', lines, title: titleOf(script.title, plot), story: String(script.story || ''), problems: read.problems });
     if (read.ok) return done(read.lines);
     problems = read.problems;
     if (n === TRIES - 1) { const left = without(read, tell.slots); if (left) return done(left); }
     content = again(first, read, problems);
+    if (n < TRIES - 1) onStep({ at: 'again', n: Math.max(1, new Set(problems.map((p) => p.split(':')[0])).size) });
   }
   return { state: 'unusable', problems };
 }
@@ -168,15 +170,30 @@ export const troubleOf = (status, said = '') => {
   return status === 429 || status === 529 ? 'busy' : 'failed';
 };
 
-/* The same from Claude itself, with the person's own key: troubleOf's when it can't answer, 'offline' when it couldn't be
-   reached. post(url, headers, body) answers { status, text }, and waits as long as that takes (src/patient.js). */
-export const writeStory = (plot, tell, { key, post, ...telling }) => storyBy(async (content) => {
-  try {
-    const { url, headers, body } = requestFor(content, tell.slots, key, telling.style);
-    const res = await post(url, headers, JSON.stringify(body));
-    if (res.status !== 200) return { state: troubleOf(res.status, res.text) };
-    return { script: scriptIn(JSON.parse(res.text)) };
-  } catch (e) {
-    return { state: 'offline' };
-  }
-}, plot, tell, telling);
+// The same of an answer that broke off: the kind of error it did so with.
+const brokeOff = (type) => ({ overloaded_error: 'busy', rate_limit_error: 'busy', billing_error: 'spent', authentication_error: 'refused', permission_error: 'refused' }[type] || 'failed');
+
+/* The same from Claude itself, with the person's own key: troubleOf's when it can't answer, 'offline' when it couldn't be reached,
+   'lost' when the connection went after it had begun. post(url, headers, body, { onOpen(status), onText(all of it so far) })
+   answers { status, text }, and waits as long as that takes (src/patient.js). */
+export const writeStory = (plot, tell, { key, post, onStep = () => {}, ...telling }) => {
+  let first = true; // tried again, it is one step until it is writing: connecting and reading have been said
+  return storyBy(async (content) => {
+    const step = first ? onStep : (s) => { if (s.at === 'lines') onStep(s); };
+    let open = false;
+    step({ at: 'connecting' });
+    try {
+      const { url, headers, body } = requestFor(content, tell.slots, key, telling.style);
+      const coming = listen(tell.slots.length, step);
+      const res = await post(url, headers, JSON.stringify(body), { onOpen: (status) => { open = status === 200; if (open) step({ at: 'reading' }); }, onText: (text) => { if (open) coming.take(text); } });
+      first = false;
+      if (res.status !== 200) return { state: troubleOf(res.status, res.text) };
+      // read whole, whatever was made of it on the way
+      const whole = listen(tell.slots.length);
+      whole.take(`${res.text}\n`);
+      return whole.trouble ? { state: brokeOff(whole.trouble) } : { script: scriptIn(whole.answer()) };
+    } catch (e) {
+      return { state: open ? 'lost' : 'offline' };
+    }
+  }, plot, tell, { ...telling, onStep });
+};

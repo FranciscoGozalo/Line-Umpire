@@ -9,7 +9,9 @@ import { MODEL, askFor, askedPlainly, requestFor, tellable, writeStory } from '.
 import { gamesIn } from '../src/core/log.js';
 import { chanceOf } from '../src/core/odds.js';
 import { newScore, point } from '../src/core/score.js';
+import { saidOf, stepped } from '../src/core/stream.js';
 import { ownTelling } from '../src/core/telling.js';
+import { written } from '../tools/pretend-claude.mjs';
 import { MUSIC, SECTIONS, USUAL, bodyRows, cuesOf, inPages, reelOf, saidIn, sectionsOf, slotsFor, slotsOf } from '../src/core/reel.js';
 import { narrated, spokenIn, wavSeconds } from '../src/core/narrator.js';
 import { gapAt, levels, playings } from '../studio/film.js';
@@ -287,8 +289,44 @@ test('Claude is given the whole match and the pages ticked, with no name in it a
   for (const { m, plot: p } of kinds) assert.doesNotMatch(JSON.stringify([inPages(m, p, ALL), tellable(m, p, ALL).games]), /Priya|Lewis|Callum|Rhona/);
 });
 
+// An answer as the Messages API streams it: thinking, with a sign of life or two, and then what it says, a few letters at a time.
+const streamed = (said, stop_reason = 'end_turn') => [
+  { type: 'message_start', message: { id: 'm' } }, { type: 'content_block_start', index: 0, content_block: { type: 'thinking', thinking: '', signature: '' } },
+  { type: 'content_block_delta', index: 0, delta: { type: 'thinking_delta', thinking: '' } }, { type: 'ping' }, { type: 'content_block_delta', index: 0, delta: { type: 'signature_delta', signature: 's' } }, { type: 'content_block_stop', index: 0 },
+  { type: 'content_block_start', index: 1, content_block: { type: 'text', text: '' } }, ...said.match(/[\s\S]{1,7}/g).map((text) => ({ type: 'content_block_delta', index: 1, delta: { type: 'text_delta', text } })),
+  { type: 'content_block_stop', index: 1 }, { type: 'message_delta', delta: { stop_reason }, usage: {} }, { type: 'message_stop' },
+].map(written).join('');
+
+test('whoever waits is told what has happened, as it happens, and nothing else', async () => {
+  const story = (lines) => streamed(JSON.stringify({ story: 'It says "lines": and "plan": in here, and it’s neither.', title: 'One Point Left', plan: SLOTS.map((slot) => ({ slot, adds: 'More.' })), lines }));
+  const bad = good(); bad[3] = n('numbers', 'Ninety-seven minutes of tennis.');
+  const answers = [story(bad), story(good())];
+  let steps = [];
+  const seen = [];
+  const said = () => steps.map((s, i) => saidOf(s, i < steps.length - 1));
+  const got = await writeStory(plot, TELL, {
+    key: 'k',
+    onStep: (s) => { steps = stepped(steps, s); if (seen.at(-1) !== said().at(-1)) seen.push(said().at(-1)); },
+    // a piece at a time, cut wherever it falls
+    post: async (url, headers, body, { onOpen, onText }) => { assert.equal(JSON.parse(body).stream, true); const text = answers.shift(); onOpen(200); for (let i = 0; i < text.length; i += 301) onText(text.slice(0, i)); return { status: 200, text }; },
+  });
+  assert.equal(got.state, 'ready');
+  const writing = SLOTS.map((_, i) => `Writing line ${i + 1} of ${SLOTS.length}`);
+  assert.deepEqual(seen.slice(0, 4), ['Connecting to Claude', 'Reading the match, game by game', 'Finding its story', 'Planning the pages']);
+  assert.deepEqual(seen.slice(4, 4 + SLOTS.length), writing, 'each line as it is begun');
+  assert.deepEqual(seen.slice(4 + SLOTS.length), ['Putting 1 line right', ...writing], 'connected and read already, it says neither again');
+  assert.deepEqual(said().slice(0, -1), ['Connected to Claude', 'Read the match', 'Found its story', 'Planned the pages', `Wrote ${SLOTS.length} lines`, 'Asked for 1 line to be put right']);
+  // nothing is claimed that hasn't happened
+  const tellOf = async (post) => { let all = []; const { state } = await writeStory(plot, TELL, { key: 'k', post, onStep: (s) => { all = stepped(all, s); } }); return [state, ...all.map((s) => s.at)]; };
+  assert.deepEqual(await tellOf(async () => { throw new Error('no network'); }), ['offline', 'connecting']);
+  assert.deepEqual(await tellOf(async (u, h, b, { onOpen }) => { onOpen(401); return { status: 401, text: '{}' }; }), ['refused', 'connecting']);
+  assert.deepEqual(await tellOf(async (u, h, b, { onOpen, onText }) => { onOpen(200); onText(story(good()).slice(0, 900)); throw new Error('gone'); }), ['lost', 'connecting', 'reading', 'story']);
+  const broke = (type) => `${written({ type: 'message_start', message: {} })}${written({ type: 'error', error: { type, message: 'no' } })}`;
+  for (const [type, state] of [['overloaded_error', 'busy'], ['billing_error', 'spent'], ['api_error', 'failed']]) assert.equal((await tellOf(async () => ({ status: 200, text: broke(type) })))[0], state);
+});
+
 test('Claude is asked, checked, asked again with what was wrong, and otherwise left out', async () => {
-  const answer = (lines, stop_reason = 'end_turn', title = 'One Point Left') => ({ status: 200, text: JSON.stringify({ stop_reason, content: [{ type: 'thinking', thinking: '', signature: 's' }, { type: 'text', text: JSON.stringify({ story: 'A story.', title, plan: [], lines }) }] }) });
+  const answer = (lines, stop_reason = 'end_turn', title = 'One Point Left') => ({ status: 200, text: streamed(JSON.stringify({ story: 'A story.', title, plan: [], lines }), stop_reason) });
   const with_ = (at_, line) => { const l = good(); l[at_] = n(l[at_].slot, line); return l; };
   const bad = with_(3, 'Ninety-seven minutes of tennis.');
   const run = async (...answers) => {

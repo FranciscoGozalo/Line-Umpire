@@ -221,6 +221,13 @@ jobs:
           find "$DATA/Library/Caches/reels" -name '*.mp4' -exec cp {} sim-shots/reel.mp4 \; || true
           node --input-type=module -e "import { readFileSync } from 'node:fs'; import { secondsIn } from './studio/length.js'; const b = readFileSync('sim-shots/reel.mp4'); console.log('the reel: ' + secondsIn(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)) + ' seconds');" || true
           fi
+          # a story written by a stand-in for Claude, a piece at a time: what is said of it comes as it does
+          if wanted iphone-29-writing; then
+          node tools/pretend-claude.mjs --think 22 > sim-shots/pretend.txt 2>&1 &
+          show "screen=reel&make=1&keys=1&writer=http://localhost:8099" iphone-29-writing 6
+          for N in 1 2 3 4 5 6 7 8 9 10 11 12 13 14; do sleep 5; xcrun simctl io "$DEVICE" screenshot "sim-shots/iphone-29-writing-$N.png"; done
+          cat sim-shots/pretend.txt
+          fi
           ls -l sim-shots
           echo "IPHONE_SIM=$DEVICE" >> "$GITHUB_ENV"
           echo "WATCH=$WATCH" >> "$GITHUB_ENV"

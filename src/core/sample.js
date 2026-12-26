@@ -58,7 +58,7 @@ export const pastMatches = () => PAST.map(playedOut);
    format; coin: the toss; players, on Matches, its other list); start: a match on its way to the Watch (1), or one it has
    to be opened for (away); kind and names=0: how New Match stands; match: play, called, deuce, sudden, doubles, long,
    unnamed, tiebreak, third, rest, over or none; make=1: the reel is made at once; made=1: as it is once made;
-   pane: story, narrator or music, open; story=1: as Claude had written it; colour, style and music: what it is set to; body=0: nothing measured; past=0: no past matches; about: which
+   pane: story, narrator or music, open; story=1: as Claude had written it; writer: where a stand-in for Claude is (tools/pretend-claude.mjs); colour, style and music: what it is set to; body=0: nothing measured; past=0: no past matches; about: which
    past match (0 the latest), whose page, or the seat being filled (10); broker: signed in to The Tennis Broker, its first
    group chosen (1), its second (2), or its groups there but none chosen (0), long for long names, or a trouble's name;
    null when nothing is asked. */
@@ -86,6 +86,7 @@ export function sampleFor(query) {
     made: q.made === '1',
     pane: q.pane || null,
     told: q.story === '1',
+    writer: q.writer || null,
     choices: { colour: q.colour, style: q.style, music: q.music },
     menu: q.menu || null,
     keys: q.keys === '1',

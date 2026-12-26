@@ -29,7 +29,7 @@ import { Go, Row, Rows, Section, SwitchRow, Tx, useReduceMotion } from '../ui/ki
 import { Page, useShape } from '../ui/page';
 import { themed, useType } from '../ui/theme';
 import { dayOf, stampOf } from '../when';
-import { Story, Teller, UNSUNG, UNWRITTEN, useSongs } from './ReelSound';
+import { Log, Story, Teller, UNSUNG, UNWRITTEN, useSongs } from './ReelSound';
 
 const there = (id) => have([id]).size === 1;
 const WRONG = {
@@ -247,15 +247,18 @@ function Build({ go, back, match, plot }) {
     </View>
   );
   if (making) {
-    const far = making.at != null ? making.at : making.of ? making.recording / making.of : null;
-    const slow = making.song || making.story; // nothing says how far along it is
+    const log = making.story ? story.writing : null; // what Claude is at, as it happens
+    const line = log && log.steps[log.steps.length - 1].at === 'lines' ? log.steps[log.steps.length - 1] : null;
+    const far = line ? line.n / line.of : making.at != null ? making.at : making.of ? making.recording / making.of : null;
+    const slow = making.song || (making.story && !line); // nothing says how far along it is
     const what = making.at != null ? 'Making the reel' : making.story ? 'Writing the story' : making.song ? `Composing ${making.song}` : 'Recording the narrator';
     foot = <Go title="Cancel" icon={CloseIcon} onPress={stop} />;
     right = (
-      <View style={s.making} accessible accessibilityRole="progressbar" accessibilityLabel={what} accessibilityValue={slow ? undefined : { min: 0, max: 100, now: Math.round(far * 100) }}>
+      <View style={s.making} accessible={!log} accessibilityRole="progressbar" accessibilityLabel={what} accessibilityValue={slow ? undefined : { min: 0, max: 100, now: Math.round(far * 100) }}>
         <Tx style={T.name}>{`${what}…`}</Tx>
         <View style={s.track}>{slow ? <Working still={still} style={s.done} /> : <View style={[s.done, { width: `${far * 100}%` }]} />}</View>
-        <Tx style={[T.say, T.num]}>{making.at != null ? `${Math.max(0, Math.ceil(seconds * (1 - making.at)))} seconds left. Umpire has to stay in front.` : slow ? `It takes a minute${making.song ? ' or two' : ' or so'}. Umpire has to stay in front.` : `${making.recording} of ${making.of}`}</Tx>
+        {log ? <Log {...log} /> : null}
+        <Tx style={[T.say, T.num]}>{making.at != null ? `${Math.max(0, Math.ceil(seconds * (1 - making.at)))} seconds left. Umpire has to stay in front.` : making.story ? 'Umpire has to stay in front.' : slow ? 'It takes a minute or two. Umpire has to stay in front.' : `${making.recording} of ${making.of}`}</Tx>
       </View>
     );
   } else if (made) {
