@@ -52,7 +52,7 @@ export function stepped(steps, step) {
 // What is said of a step while it is going on, and once it is done.
 const WORDS = {
   connecting: ['Connecting to Claude', 'Connected to Claude'],
-  reading: ['Reading the match, game by game', 'Read the match'],
+  reading: ['Reading the match', 'Read the match'],
   story: ['Finding its story', 'Found its story'],
   plan: ['Planning the pages', 'Planned the pages'],
   lines: ({ n, of }) => [`Writing line ${n} of ${of}`, `Wrote ${n} ${n === 1 ? 'line' : 'lines'}`],

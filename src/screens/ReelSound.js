@@ -40,8 +40,8 @@ export const UNSUNG = {
   full: 'The song couldn’t be saved. Free some space on this iPhone, then try again.',
 };
 
-/* How far Claude is with a story, a line for each thing that has happened (core/stream.js), the last of them still going on, with
-   how long it has been. Where nothing has been heard for a while it says so. */
+/* How far Claude is with a story, a line for each thing that has happened (core/stream.js), the newest first so that it is always
+   in sight: the one still going on, with how long it has been, then those that are done. Where nothing has been heard for a while it says so. */
 const SILENT = 15; // seconds: Claude sends something about once in one
 export function Log({ steps, heard }) {
   const T = useType();
@@ -55,14 +55,14 @@ export function Log({ steps, heard }) {
   const long = Math.max(0, Math.round((now - since) / 1000));
   return (
     <View style={s.log} accessible accessibilityLabel={`${saidOf(last)}${quiet ? '. Waiting to hear from Claude' : ''}`} accessibilityLiveRegion="polite">
-      {steps.slice(0, -1).map((step, i) => (
-        <View key={i} style={s.step}><View style={s.mark}><TickIcon size={16} color={C.you} /></View><Tx style={[T.say, s.said]}>{saidOf(step, true)}</Tx></View>
-      ))}
       <View style={s.step}>
         <View style={s.mark}><View style={[s.dot, { backgroundColor: quiet ? C.faint : C.you }]} /></View>
         <Tx style={[T.say, s.said, { color: C.ink }]}>{quiet ? 'Waiting to hear from Claude…' : `${saidOf(last)}…`}</Tx>
         <Tx style={[T.say, T.num]}>{`${Math.floor(long / 60)}:${String(long % 60).padStart(2, '0')}`}</Tx>
       </View>
+      {steps.slice(0, -1).reverse().map((step, i) => (
+        <View key={i} style={s.step}><View style={s.mark}><TickIcon size={16} color={C.you} /></View><Tx style={[T.say, s.said]}>{saidOf(step, true)}</Tx></View>
+      ))}
     </View>
   );
 }

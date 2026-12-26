@@ -312,7 +312,7 @@ test('whoever waits is told what has happened, as it happens, and nothing else',
   });
   assert.equal(got.state, 'ready');
   const writing = SLOTS.map((_, i) => `Writing line ${i + 1} of ${SLOTS.length}`);
-  assert.deepEqual(seen.slice(0, 4), ['Connecting to Claude', 'Reading the match, game by game', 'Finding its story', 'Planning the pages']);
+  assert.deepEqual(seen.slice(0, 4), ['Connecting to Claude', 'Reading the match', 'Finding its story', 'Planning the pages']);
   assert.deepEqual(seen.slice(4, 4 + SLOTS.length), writing, 'each line as it is begun');
   assert.deepEqual(seen.slice(4 + SLOTS.length), ['Putting 1 line right', ...writing], 'connected and read already, it says neither again');
   assert.deepEqual(said().slice(0, -1), ['Connected to Claude', 'Read the match', 'Found its story', 'Planned the pages', `Wrote ${SLOTS.length} lines`, 'Asked for 1 line to be put right']);
