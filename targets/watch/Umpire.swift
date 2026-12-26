@@ -640,7 +640,8 @@ enum Sample {
         return ["start", "toss", "tossed", "players", "format", "deuce", "options", "faults", "match", "long", "called", "ace", "winner", "won", "fault", "let", "second", "double", "advantage", "sudden", "rest", "time", "tiebreak", "serves", "doubles", "names", "plain", "more", "server", "over"].contains(words) ? words : nil
     }
 
-    /// A real match, played by itself on the simulator with the iPhone app beside it (-umpirePlay 0f011f0, f the button between them): each
+    /// A real match, played by itself on the simulator with the iPhone app beside it (-umpirePlay 0f011f0, f the button between them, a
+    /// your half held until it first says something, w for longer, b the other half held): each
     /// tap is done as a finger's is, so the score, the calls and the link with iPhone are the app's own.
     static func play(_ umpire: Umpire) {
         guard let won = UserDefaults.standard.string(forKey: "umpirePlay"), !won.isEmpty else { return }
@@ -650,8 +651,17 @@ enum Sample {
             let workout = UserDefaults.standard.bool(forKey: "umpireWorkout")
             umpire.change { $0.workout = workout }
             umpire.start()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 3 * Double(won.count + 1)) {
+                NSLog("[Umpire] played %@: won %@, shots %@", won, umpire.match?.won ?? "", umpire.match?.shots ?? "")
+            }
             for (n, tap) in won.enumerated() {
-                DispatchQueue.main.asyncAfter(deadline: .now() + 3 * Double(n + 1)) { if tap == "f" { umpire.pressed() } else { umpire.point(tap == "1" ? 1 : 0) } }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 3 * Double(n + 1)) {
+                    let side = tap == "1" || tap == "b" ? 1 : 0
+                    guard let long: TimeInterval = ["a": 0.9, "b": 0.9, "w": 1.7][tap] else { return tap == "f" ? umpire.pressed() : umpire.point(side) }
+                    umpire.press(side, true)
+                    // as a finger lifting has it: the button's tap, then that nothing is on it
+                    DispatchQueue.main.asyncAfter(deadline: .now() + long) { umpire.point(side); umpire.press(side, false) }
+                }
             }
         }
     }

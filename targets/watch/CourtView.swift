@@ -153,7 +153,7 @@ private struct Row: View {
             }
             .contentShape(shape)
         }
-        .buttonStyle(Holding { umpire.press(side, $0) })
+        .buttonStyle(Holding(dims: held == nil) { umpire.press(side, $0) })
         .animation(still ? nil : .easeOut(duration: 0.2), value: umpire.lit)
         .animation(still ? nil : .easeOut(duration: 0.12), value: held)
         .accessibilityLabel(label)
@@ -232,11 +232,12 @@ private struct Row: View {
 
 /// A button that also says when a finger is down on it, and when it has gone, lifted or slid away.
 private struct Holding: ButtonStyle {
+    let dims: Bool
     let pressed: (Bool) -> Void
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .opacity(configuration.isPressed ? 0.75 : 1)
+            .opacity(configuration.isPressed && dims ? 0.75 : 1)
             .onChange(of: configuration.isPressed) { _, down in pressed(down) }
     }
 }

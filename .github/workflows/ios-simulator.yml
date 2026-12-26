@@ -98,8 +98,15 @@ jobs:
             done
           }
           shoot large 'Series.*46mm'
+          # a match played on it with halves held down: an ace, a tap, a winner by each side, an ace, a tap, and then the other
+          # side's serve, where the same hold on the first half is a winner and on the second an ace
+          xcrun simctl terminate "$SIM" "$W" 2>/dev/null || true
+          xcrun simctl launch "$SIM" "$W" -umpirePlay a1wba0ab
+          sleep 40
+          xcrun simctl io "$SIM" screenshot sim-shots/watch-held.png
+          xcrun simctl spawn "$SIM" log show --last 2m --style compact --predicate 'process == "UmpireWatch" AND eventMessage CONTAINS "[Umpire]"' | tee sim-shots/log.txt
+          grep -q "won 01010001, shots 20112012" sim-shots/log.txt
           shoot small '4[012]mm'
-          echo "the Watch app alone" > sim-shots/log.txt
 
       # The iPhone app, with the Watch app inside it as it ships (each target for its own simulator: so no -sdk here).
       - name: Build for the simulator
