@@ -238,6 +238,8 @@ real umpire would"), as real umpires do it: the score itself is only ever worded
 - **1.2.0 (8)** is in TestFlight since 26 December 2026, made from 9afb2ec, with The Tennis Broker's side live since the evening
   before: a passkey sheet, an associated domain (`webcredentials:the-tennis-broker.netlify.app`) and the Watch's heart rate and
   calories. Changes in JavaScript alone can follow as updates made from the head of this branch; 1.1.0 (7) gets no more.
+  Its first update, the same day (12109127, from 8decdcf): the reel watched with its sound, its colours, the six styles and the
+  songs. No line has been recorded in the new styles yet, nor a song composed.
 - What only a real iPhone and Apple Watch can show: that the passkey sheet offers The Tennis Broker's, and signs in; the heart
   rate and calories under the court while a match is played, and on its result; that the score on the Watch appears on the scoreboard, and a finished
   match among iPhone's; that Start on iPhone opens Umpire on the Watch and begins the match there, with the Watch asleep, open,
