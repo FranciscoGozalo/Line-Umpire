@@ -4,7 +4,6 @@
 
      court   the court, its lines and its net, from one place and then another as the pages turn
      rally   the ball struck from end to end, as the umpire sees it, with its light after it
-     lights  floodlights on their masts, near ones and far ones, going by
 
    Words are read against all of it: however the light falls, the smallest of them keep 4.5 to 1 (strengths; test/looks.test.mjs). */
 import { contrast } from '../src/core/looks.js';
@@ -204,27 +203,7 @@ function rally(t, { hits }, near, deep, white) {
   for (let i = 18; i >= 0; i--) glow(ballAt(t - i * 0.036, hits), 0.95 - i * 0.03, i ? 0.32 * (1 - i / 19) : 1, false);
 }
 
-// Floodlights far out of focus: [across, down, how large, how near (nearer goes by faster), whose light, how bright]
-const LAMPS = Array.from({ length: 15 }, (_, i) => { const close = 0.3 + 0.7 * vary(i + 1); return [vary(i + 20), vary(i + 50), 0.07 + 0.15 * close, close, i % 3, 0.35 + 0.5 * vary(i + 80)]; });
-function lights(t0, { turns }, near, deep, white) {
-  const t = turns.reduce((sum, at) => sum + 1.6 * smooth((t0 - at + 0.35) / 1.4), t0);
-  near.fill(0);
-  white.fill(0);
-  for (let r = 0, i = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++, i++) deep[i] = 0.45 * bell(((c / COLS - 0.5) * 0.5) ** 2 + (r / COLS - TALL) ** 2, 0.7);
-  LAMPS.forEach(([x, y, rad, close, whose, bright], n) => {
-    const at = (((x + t * 0.055 * close) % 1) + 1) % 1;
-    const [lx, ly] = [at * (1.3 + 2 * rad) - rad - 0.15, (y * 1.25 - 0.1) * TALL + 0.05 * Math.sin(t * 0.3 + n)];
-    const much = bright * (0.8 + 0.2 * Math.sin(t * 0.7 + n * 2.1));
-    const on = [near, deep, white][whose];
-    for (let r = Math.max(0, Math.floor((ly - rad * 1.25) * COLS)); r < Math.min(ROWS, (ly + rad * 1.25) * COLS + 1); r++) for (let c = Math.max(0, Math.floor((lx - rad * 1.25) * COLS)); c < Math.min(COLS, (lx + rad * 1.25) * COLS + 1); c++) {
-      const d = Math.hypot((c + 0.5) / COLS - lx, (r + 0.5) / COLS - ly) / rad;
-      const v = much * (1 - smooth((d - 0.72) / 0.5)) * (0.72 + 0.28 * Math.min(1, d * d));
-      const i = r * COLS + c;
-      if (v > 0) on[i] = 1 - (1 - on[i]) * (1 - v);
-    }
-  });
-}
-const KINDS = { court: overCourt, rally, lights };
+const KINDS = { court: overCourt, rally };
 export const moves = (kind) => !!KINDS[kind];
 
 /* How much falls on every cell of [the accent's light, the deeper one, the lines'], each 0 to 1. The accent's covers the lines', and theirs

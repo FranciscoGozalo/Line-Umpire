@@ -50,7 +50,7 @@ test('any colour is the hue asked for, as a screen can show it', () => {
 });
 
 test('what moves behind the reel is light enough to be seen, and never so light that a word is lost', () => {
-  assert.deepEqual([behindOf(undefined), behindOf('silk'), behindOf('still'), moves('still')], ['court', 'court', 'still', false]);
+  assert.deepEqual([behindOf(undefined), behindOf('silk'), behindOf('lights'), behindOf('still'), moves('still')], ['court', 'court', 'court', 'still', false]);
   const turns = [0, 5.2, 11, 17.4, 24, 31];
   const when = { turns, hits: strokes(turns, 34.6) };
   // a stroke as every page turns, and none hurried
