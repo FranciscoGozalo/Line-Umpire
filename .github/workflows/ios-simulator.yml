@@ -255,21 +255,32 @@ jobs:
           echo "WATCH=$WATCH" >> "$GITHUB_ENV"
           echo "IPHONE_APP=$APP" >> "$GITHUB_ENV"
 
-      # The Watch asks for a call every five seconds, as it does in a match (Link.swift pretend): with iPhone in the hand, with
-      # another app in front, and behind the lock. Beside it the same with nothing to call, when iOS stops the app as it does any
-      # other, so that the first can be told from a simulator that stops nothing.
+      # A match told of as the Watch tells it, a point and its call every five seconds (Link.swift pretend): with iPhone in the hand, with
+      # another app in front, and behind the lock. The app is opened twice, as it opens on the scoreboard of a match in play. Beside it
+      # the same with calls that aren't wanted. A simulator may let an app run on where an iPhone would stop it: what iOS says of why
+      # it runs (runningboardd) is kept with the calls.
       - name: Call the score with iPhone away and locked
         if: inputs.only != 'watch'
         run: |
           B=com.franciscogozalo.lineumpire
           asked() { xcrun simctl spawn "$IPHONE_SIM" log show --start "$1" --style compact --predicate 'process == "Umpire" AND eventMessage CONTAINS "[Umpire]"' | grep -v "^Timestamp" || true; }
+          why() { echo "- why it runs:"; xcrun simctl spawn "$IPHONE_SIM" log show --start "$1" --style compact --predicate 'process == "runningboardd" AND eventMessage CONTAINS "lineumpire" AND (eventMessage CONTAINS[c] "audio" OR eventMessage CONTAINS[c] "media" OR eventMessage CONTAINS[c] "suspend")' | cut -c1-300 | head -40 || true; }
           now() { date "+%Y-%m-%d %H:%M:%S"; }
           open -a Simulator --args -CurrentDeviceUDID "$IPHONE_SIM" || true
           away() {
             xcrun simctl terminate "$IPHONE_SIM" "$B" 2>/dev/null || true
             BEGAN=$(now)
-            xcrun simctl launch "$IPHONE_SIM" "$B" -umpireShow "$2" -umpireAsk 5
+            if [ -n "$2" ]; then
+              xcrun simctl launch "$IPHONE_SIM" "$B" -umpireShow "$2" -umpireAsk 5
+            else
+              xcrun simctl launch "$IPHONE_SIM" "$B" -umpireAsk 5
+              sleep 16
+              xcrun simctl terminate "$IPHONE_SIM" "$B"
+              BEGAN=$(now)
+              xcrun simctl launch "$IPHONE_SIM" "$B" -umpireAsk 5
+            fi
             sleep 22
+            xcrun simctl io "$IPHONE_SIM" screenshot "sim-shots/hand-$1.png"
             LEFT=$(now)
             xcrun simctl launch "$IPHONE_SIM" com.apple.Preferences
             sleep 50
@@ -277,12 +288,12 @@ jobs:
             LOCKED=$(now)
             osascript -e 'tell application "Simulator" to activate' -e 'delay 1' -e 'tell application "System Events" to keystroke "l" using command down' || echo "the simulator was not locked"
             sleep 50
-            xcrun simctl io "$IPHONE_SIM" screenshot "sim-shots/locked-$1.png"
-            { echo "--- $1: in the hand from $BEGAN, another app in front from $LEFT, locked from $LOCKED"; asked "$BEGAN"; } | tee "sim-shots/calls-$1.txt"
+            xcrun simctl io "$IPHONE_SIM" screenshot "sim-shots/locked-$1.png" || true
+            { echo "--- $1: in the hand from $BEGAN, another app in front from $LEFT, locked from $LOCKED"; asked "$BEGAN"; why "$BEGAN"; } | tee "sim-shots/calls-$1.txt"
             osascript -e 'tell application "System Events" to keystroke "h" using {command down, shift down}' || true
             sleep 2
           }
-          away called "screen=board&match=called"
+          away called ""
           away nothing "screen=new"
           SAID=$(grep "asked by the Watch" sim-shots/calls-called.txt | grep "locked or away" | grep -c ": said" || true)
           echo "said with iPhone away or locked: $SAID"

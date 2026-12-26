@@ -66,16 +66,29 @@ final class Link: NSObject, WCSessionDelegate {
   }
 
   #if targetEnvironment(simulator)
-  /// No simulator's Watch reaches its iPhone: here one asks as the Watch does, every so many seconds (-umpireAsk 5).
+  /// No simulator's Watch reaches its iPhone. Here one plays a match and tells of it as the Watch does (Umpire.swift tell), all of how
+  /// things stand each time and the call with it: a point every so many seconds (-umpireAsk 5), the same match however often the app
+  /// is opened, a game to one side and a game to the other.
   private func pretend() {
-    let every = UserDefaults.standard.double(forKey: "umpireAsk")
+    let kept = UserDefaults.standard
+    let every = kept.double(forKey: "umpireAsk")
     guard every > 0 else { return }
     let calls = [[["score_fifteen_love"]], [["score_thirty_love"]], [["score_forty_love"]], [["game"], ["first_1"], ["ends"]]]
-    var n = 0
+    let now = { (Date().timeIntervalSince1970 * 1000).rounded() }
+    let began = kept.object(forKey: "umpirePretended") as? Double ?? now()
+    kept.set(began, forKey: "umpirePretended")
+    let form = ISO8601DateFormatter()
+    form.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+    let id = form.string(from: Date(timeIntervalSince1970: began / 1000))
     Timer.scheduledTimer(withTimeInterval: every, repeats: true) { [weak self] _ in
-      let call = calls[n % calls.count]
-      n += 1
-      DispatchQueue.global().async { self?.heard(["say": call], reply: { _ in }) }
+      let n = kept.integer(forKey: "umpirePretendedPoints") + 1
+      kept.set(n, forKey: "umpirePretendedPoints")
+      let match: [String: Any] = [
+        "v": 2, "id": id, "rev": n, "at": now(), "won": (0..<n).map { $0 / 4 % 2 == 0 ? "0" : "1" }.joined(), "when": (0..<n).map { $0 * 5 },
+        "setup": ["kind": "singles", "players": [["Morag"], ["Sam"]], "server": 0, "format": ["sets": 3, "games": 6, "final": "set"]] as [String: Any],
+      ]
+      let told: [String: Any] = ["by": "watch", "people": ["Morag", "Sam"], "sentAt": now(), "id": UUID().uuidString, "match": match, "say": calls[(n - 1) % 4]]
+      DispatchQueue.global().async { self?.heard(told, reply: { _ in }) }
     }
   }
   #endif
