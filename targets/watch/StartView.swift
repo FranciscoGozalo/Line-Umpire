@@ -15,7 +15,7 @@ struct StartView: View {
                         name(1)
                         Color.line.frame(height: 1)
                         name(0)
-                        Text(umpire.setup.formatWords)
+                        Text(format)
                             .font(.system(size: 13))
                             .foregroundStyle(Color.soft)
                             .lineLimit(2)
@@ -24,7 +24,7 @@ struct StartView: View {
                     .padding(.horizontal, 6)
                     .padding(.bottom, 4)
                     .accessibilityElement(children: .ignore)
-                    .accessibilityLabel("\(umpire.setup.labels[0]) against \(umpire.setup.labels[1]). \(umpire.setup.labels[umpire.setup.server]) to serve. \(umpire.setup.formatWords)")
+                    .accessibilityLabel("\(umpire.setup.labels[0]) against \(umpire.setup.labels[1]). \(umpire.setup.labels[umpire.setup.server]) to serve. \(format)")
                     MainButton(title: "Start Match") { umpire.start() }
                     row("Coin Toss", "circle.lefthalf.filled", "toss")
                     row("Players", "person.2.fill", "players")
@@ -47,8 +47,10 @@ struct StartView: View {
                 }
             }
         }
-        .onAppear { if let shown = umpire.shown, ["players", "format", "options", "faults", "deuce", "toss", "tossing", "tossed"].contains(shown) { path = [["tossed": "toss", "tossing": "toss", "faults": "options", "deuce": "format"][shown] ?? shown] } }
+        .onAppear { if let shown = umpire.shown, ["players", "format", "options", "faults", "deuce", "warmup", "toss", "tossing", "tossed"].contains(shown) { path = [["tossed": "toss", "tossing": "toss", "faults": "options", "deuce": "format", "warmup": "format"][shown] ?? shown] } }
     }
+
+    private var format: String { umpire.setup.formatWords + (umpire.setup.format.warm ? " · warm-up" : "") }
 
     private func name(_ side: Int) -> some View {
         HStack(spacing: 6) {
@@ -134,25 +136,35 @@ struct FormatView: View {
 
     var body: some View {
         ScrollViewReader { page in
-            list.onAppear { if umpire.shown == "deuce" { page.scrollTo("deuce", anchor: .top) } }
+            list.onAppear { if let shown = umpire.shown, ["deuce", "warmup"].contains(shown) { page.scrollTo(shown, anchor: .top) } }
         }
         .navigationTitle("Format")
     }
 
     private var list: some View {
         List {
-            Picker("Sets", selection: $umpire.setup.format.sets) {
-                Text("Best of Three").tag(3)
-                Text("One Set").tag(1)
+            let length = umpire.setup.format.length
+            Picker("Length", selection: $umpire.setup.format.length) {
+                Text("Best of Three").tag(Format.Length.three)
+                Text("One Set").tag(Format.Length.one)
+                Text("Pro Set to 8").tag(Format.Length.pro)
+                Text("Match Tie-Break to 10").tag(Format.Length.tiebreak)
             }
-            if umpire.setup.format.sets == 3 {
+            if length == .three || length == .one {
+                Toggle(isOn: $umpire.setup.format.short) { words("Short Sets", "First to four games, with a tie-break at four all.") }
+            }
+            if length == .three {
                 Toggle(isOn: $umpire.setup.format.finalTiebreak) { words("Match Tie-Break", "First to ten, in place of a final set.") }
             }
-            Toggle(isOn: $umpire.setup.format.deciding) { words("Sudden-Death\nDeuce", "At deuce, the next point wins the game.") }
-                .id("deuce")
-            Toggle(isOn: $umpire.setup.format.timed) {
-                words("Timed Change of Ends", "90 seconds, two minutes between sets. A tap on the wrist with 30 seconds to go.")
+            if length != .tiebreak {
+                Toggle(isOn: $umpire.setup.format.deciding) { words("Sudden-Death\nDeuce", "At deuce, the next point wins the game.") }
+                    .id("deuce")
+                Toggle(isOn: $umpire.setup.format.timed) {
+                    words("Timed Change of Ends", "90 seconds, two minutes between sets. A tap on the wrist with 30 seconds to go.")
+                }
             }
+            Toggle(isOn: $umpire.setup.format.warm) { words("Warm-Up", "Five minutes on the clock, then Time.") }
+                .id("warmup")
         }
     }
 }

@@ -1,7 +1,7 @@
 /* What a match was made of, worked out from who won each point and when (match.js): the numbers on iPhone's match page
    and in its reel. Sides are 0 and 1 throughout; a figure for both is [side 0's, side 1's]. */
 import { board, isDecider, newScore, point } from './score.js';
-import { isPair, serverOf, sideLabels, stateOf } from './match.js';
+import { isPair, serverOf, sideLabels, startOfPlay, stateOf, wholeOf } from './match.js';
 
 const other = (side) => 1 - side;
 const HARD = 6; // points in a row worth a mention
@@ -168,7 +168,7 @@ export function statsOf(match) {
   out.players = each.flatMap((pair) => pair || []);
   if (![...out.shots.aces, ...out.shots.winners].some(Boolean)) out.shots = null;
   out.pulse = pulseOf(match, places);
-  out.minutes = Math.max(1, Math.round((timed ? at(out.played) : (match.at - Date.parse(match.id)) / 1000) / 60));
+  out.minutes = Math.max(1, Math.round((timed ? at(out.played) : (match.at - startOfPlay(match)) / 1000) / 60));
   return out;
 }
 
@@ -176,7 +176,7 @@ export function statsOf(match) {
    the Watch's own. over: the match was won, so its last point was a match point. */
 export function heartWords(match, stats, over) {
   const { top, end } = stats.pulse;
-  const where = top.tiebreak && match.setup.format.final === 'tiebreak' && top.set === 2 ? 'in the match tie-break' : top.tiebreak ? `in the ${setWords(match, top.set)}’s tie-break` : `at ${top.games.join('–')} in the ${setWords(match, top.set)}`;
+  const where = top.tiebreak && (match.setup.format.games === 0 || (match.setup.format.final === 'tiebreak' && top.set === 2)) ? 'in the match tie-break' : top.tiebreak ? `in the ${setWords(match, top.set)}’s tie-break` : `at ${top.games.join('–')} in the ${setWords(match, top.set)}`;
   return `At its highest ${where}.${over && end ? ` ${end} at match point.` : ''}`;
 }
 const ENOUGH = 12; // points with a heart rate that make a line of it
@@ -191,7 +191,7 @@ export const percent = (won, of) => (of ? Math.round((won / of) * 100) : null);
 export const long = (minutes) => (minutes >= 60 ? `${Math.floor(minutes / 60)} h ${minutes % 60} min` : `${minutes} min`);
 // a longer time, to the nearest half hour once it is hours: "4½ h"
 export const hours = (minutes) => { if (minutes < 60) return `${minutes} min`; const n = Math.round(minutes / 30) / 2; return `${Math.floor(n)}${n % 1 ? '½' : ''} h`; };
-const setWords = (match, i) => (match.setup.format.sets === 1 ? 'set' : ['first set', 'second set', 'final set'][i]);
+const setWords = (match, i) => (match.setup.format.sets === 1 ? wholeOf(match.setup.format) : ['first set', 'second set', 'final set'][i]);
 
 /* The rows two sides are compared in: { title, values: [as shown], share: [0 to 1 of the row's bar] }. */
 export function rowsOf(stats) {
@@ -319,7 +319,7 @@ export function storyOf(match, stats) {
   const sets = s.sets.map((x) => (x.match ? x.tiebreak : x.games)).map((g) => (g[w] > g[other(w)] ? w : other(w)));
   const last = s.sets[s.sets.length - 1];
   if (stats.points[w] < stats.points[other(w)]) return `${own} won it with fewer points.`;
-  if (sets.length === 1) return last.games[0] + last.games[1] === 13 ? 'It took a tie-break.' : stats.ahead === 1 ? `${own} led from start to finish.` : `${own} ${severalIn(name) ? 'take' : 'takes'} the set.`;
+  if (sets.length === 1) return last.tiebreak && !last.match ? 'It took a tie-break.' : stats.ahead === 1 ? `${own} led from start to finish.` : `${own} ${severalIn(name) ? 'take' : 'takes'} the ${wholeOf(match.setup.format)}.`;
   if (sets[0] !== w) return `${own} came from a set down.`;
   if (sets.length === 3) return last.match ? 'It went to a match tie-break.' : 'It went to a final set.';
   const led = stats.ahead === 1 && !(stats.back && stats.back.side === w);
@@ -336,9 +336,8 @@ export function taleOf(match, stats) {
   const w = s.winner;
   const last = s.sets[s.sets.length - 1];
   const sets = s.sets.map((x) => (x.match ? x.tiebreak : x.games)).map((g) => (g[w] > g[other(w)] ? w : other(w)));
-  const tiebreak = !!last.match || last.games[0] + last.games[1] === 13;
   const how = sets[0] !== w ? 'From a set down' : sets.length === 3 ? (last.match ? 'In a match tie-break' : 'In a final set')
-    : sets.length === 1 ? (tiebreak ? 'In a tie-break' : 'In one set') : 'In straight sets';
+    : sets.length === 1 ? (last.match ? 'In a match tie-break' : last.tiebreak ? 'In a tie-break' : 'In one set') : 'In straight sets';
   const more = stats.saved ? `with ${counted(stats.saved, 'match point')} saved`
     : stats.points[w] < stats.points[other(w)] ? 'with fewer points won'
       : stats.back && stats.back.side === w ? `after trailing ${stats.back.from[0]}–${stats.back.from[1]}${sets.length > 1 ? ` in the ${setWords(match, stats.back.set)}` : ''}`

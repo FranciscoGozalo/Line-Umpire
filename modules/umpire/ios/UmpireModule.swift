@@ -53,11 +53,10 @@ public class UmpireModule: Module {
       Voice.shared.stop()
     }.runOnQueue(.main)
 
-    // The scoreboard is on, with its sound: the Watch's calls are made here, and a Bluetooth speaker is kept from going
-    // to sleep between them.
-    AsyncFunction("board") { (on: Bool) in
-      Link.shared.board = on
-      Voice.shared.keepAwake(on)
+    // The Watch's calls are made here, or aren't. awake: there is a match to call, so that iPhone, locked or not, and a
+    // Bluetooth speaker are kept from going to sleep between them.
+    AsyncFunction("calls") { (on: Bool, awake: Bool) in
+      Link.shared.call(on, awake: awake)
     }.runOnQueue(.main)
 
     // A recording's own bytes, or the music for a reel of so many seconds ("music_25"), for the page that films a reel.

@@ -32,7 +32,7 @@ export async function say(call) {
   }
   return true;
 }
-export const board = () => {};
+export const calls = (on, awake) => { if (typeof window !== 'undefined') window.umpireCalls = { on: !!on, awake: !!awake }; };
 export async function bytes(id) {
   const src = id.startsWith('music_') ? MUSIC[id] : CLIPS[id];
   if (!src) return null;

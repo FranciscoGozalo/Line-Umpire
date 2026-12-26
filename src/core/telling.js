@@ -61,9 +61,9 @@ const PAGES = {
     const done = k.sets;
     if (!k.over) return [done.length ? f(0, `They had played ${inWords(done.length)} ${done.length === 1 ? 'set' : 'sets'} when it stopped.`) : f(0, 'They never got to the end of the set.')];
     if (done.length === 3) return [f(0, `${cap(k.who(done[0].side))} took the first set. ${cap(k.who(done[1].side))} took the second.`)];
-    if (k.secret) return [done.length === 2 ? f(0, `${cap(k.who(done[0].side))} took the first set, ${score(done[0].own)}. That was only half of it.`) : done[0].tiebreak ? f(0, 'It went all the way to a tie-break.') : f(0, 'It took the whole set to settle.')];
+    if (k.secret) return [done.length === 2 ? f(0, `${cap(k.who(done[0].side))} took the first set, ${score(done[0].own)}. That was only half of it.`) : done[0].match ? f(0, 'First to ten, and nothing else to count.') : done[0].tiebreak ? f(0, 'It went all the way to a tie-break.') : f(0, 'It took the whole set to settle.')];
     const easy = k.arc === 'deceptive' ? ' It sounds easy.' : '';
-    return [f(1, done.length === 1 ? `${k.A} took the set, ${score(done[0].own)}.${easy}` : `Two sets, and ${k.a} took both.${easy}`)];
+    return [f(1, done.length === 1 ? `${k.A} took the ${done[0].match ? 'tie-break' : 'set'}, ${score(done[0].own)}.${easy}` : `Two sets, and ${k.a} took both.${easy}`)];
   },
   flow: ({ stats, ...k }) => {
     const { most, changes } = stats.lead;
@@ -183,7 +183,7 @@ const PAGES = {
       margins: () => (k.gap ? `There ${k.gap === 1 ? 'was' : 'were'} ${inWords(k.gap)} ${k.gap === 1 ? 'point' : 'points'} in it.` : 'The same number of points, and one winner.'),
       wall: () => `${k.A} never lost a service game.`,
       runaway: () => `${k.A} won it in ${inWords(plot.minutes)} ${plot.minutes === 1 ? 'minute' : 'minutes'}.`,
-      control: () => (sets.length === 1 ? `${k.A} won it in one set.` : `${k.A} won it in straight sets.`),
+      control: () => (sets.length === 1 && sets[0].match ? `${k.A} won the tie-break, and that was that.` : sets.length === 1 ? `${k.A} won it in one set.` : `${k.A} won it in straight sets.`),
       unfinished: () => 'Nobody won. Not yet.',
     }[plot.arc]();
     return [f(null, `${line} ${k.style.close[GROUPS[plot.arc]]}`, plot.arc === 'unfinished' ? 'wry' : 'warm')];
@@ -191,6 +191,8 @@ const PAGES = {
 };
 const NTH = [, , 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth'];
 const small = (line) => (line.startsWith('{') ? line : line.charAt(0).toLowerCase() + line.slice(1));
+
+const howLong = ({ sets, games }) => (sets === 3 ? `the best of three ${games === 4 ? 'short ' : ''}sets` : { 0: 'a match tie-break', 4: 'one short set', 8: 'a pro set' }[games] || 'one set');
 
 /* The telling: { lines: one for each of the pages' slots (reel.js slotsFor), title }. turn: how many have been asked for before;
    style: how it is told. */
@@ -211,7 +213,7 @@ export function ownTelling(match, plot, chosen, { turn = 0, style = USUAL_STYLE 
     named,
     both: named ? `${who(0)} ${plot.doubles ? 'against' : 'and'} ${who(1)}` : plot.doubles ? 'two pairs' : 'two friends',
     versus: named ? `${who(0)} against ${who(1)}` : plot.doubles ? 'one pair against another' : 'one friend against another',
-    how: match.setup.format.sets === 1 ? 'one set' : 'the best of three sets',
+    how: howLong(match.setup.format),
     sets: plot.sets,
   };
   const from = seedOf(plot) + turn;

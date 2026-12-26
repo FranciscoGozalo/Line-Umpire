@@ -97,3 +97,41 @@ test('a sudden-death deuce is the one point that decides its game', () => {
   assert.equal(isDecider(play('000111')), false, 'not with advantage');
   assert.equal(isDecider(play(`${games('010101010101')}000111`, sudden)), false, 'nor in a tie-break');
 });
+
+test('short sets, to four games: two clear, and a tie-break at four all', () => {
+  const short = { format: { sets: 3, games: 4, final: 'tiebreak' } };
+  assert.deepEqual(board(play(games('0000'), short)).sets, [[4, 0]]);
+  assert.deepEqual(board(play(games('010100'), short)).sets, [[4, 2]]);
+  const three = play(games('0101010'), short);
+  assert.deepEqual(board(three).games, [4, 3], 'four–three is one game short of two clear');
+  assert.deepEqual(board(play(games('01010100'), short)).sets, [[5, 3]]);
+  const all = play(games('01010101'), short);
+  assert.equal(board(all).tiebreak, 'set');
+  assert.deepEqual(turnNow(all), { side: 0, n: 4 }, 'and the serve goes on from the set’s');
+  assert.deepEqual(board(play(`${games('01010101')}0000000`, short)).sets, [[5, 4]]);
+  // one set all, and the last is a match tie-break
+  assert.equal(board(play(games('00001111'), short)).tiebreak, 'match');
+});
+
+test('a pro set, to eight games, and nothing after it', () => {
+  const pro = { format: { sets: 1, games: 8 } };
+  assert.equal(board(play(games('0000000'), pro)).over, false);
+  const love = board(play(games('00000000'), pro));
+  assert.deepEqual([love.over, love.winner, love.sets], [true, 0, [[8, 0]]]);
+  assert.equal(board(play(games('0101010101010100'), pro)).over, true, 'nine–seven');
+  const all = play(games('0101010101010101'), pro);
+  assert.equal(board(all).tiebreak, 'set', 'eight all');
+  assert.equal(board(play(`${games('0101010101010101')}1111111`, pro)).winner, 1);
+});
+
+test('a match tie-break on its own: ten points, two clear, with the serve and the ends as in any other', () => {
+  const alone = { format: { sets: 1, games: 0 } };
+  const s = play('', alone);
+  assert.deepEqual([board(s).tiebreak, board(s).games, board(s).points], ['match', null, ['0', '0']]);
+  assert.deepEqual([0, 1, 2, 3, 4].map((n) => turnNow(play('01010'.slice(0, n), alone)).side), [0, 1, 1, 0, 0]);
+  assert.equal(point(play('01010', alone), 1).events.some((e) => e.type === 'ends'), true, 'after six points');
+  assert.equal(board(play('000000000', alone)).over, false);
+  const won = play('0000000000', alone);
+  assert.deepEqual([board(won).over, board(won).sets, board(won).winner], [true, [[10, 0]], 0]);
+  assert.equal(board(play('0101010101010101010', alone)).over, false, 'ten–nine');
+});

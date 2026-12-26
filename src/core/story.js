@@ -123,8 +123,9 @@ export function plotOf(match, { matches = [], said = [false, false], scene = nul
   const stats = statsOf(match);
   if (!stats || !isOver(match)) return null;
   const { states, events, games } = replay(match);
-  if (games.length < 2) return null;
   const end = states[states.length - 1];
+  // a match tie-break on its own is one game, and a match
+  if (games.length < 2 && !end.over) return null;
   const over = end.over;
   const a = over ? end.winner : 0;
   const b = other(a);
@@ -154,13 +155,16 @@ export function plotOf(match, { matches = [], said = [false, false], scene = nul
   const won = end.sets.map((x) => { const g = x.match ? x.tiebreak : x.games; return { g, match: x.match, side: g[0] > g[1] ? 0 : 1, tiebreak: !x.match && !!x.tiebreak }; });
   won.forEach((x, i) => {
     const which = match.setup.format.sets === 1 ? 'the set' : `the ${SETS[i]}`;
-    const what = x.match ? `the match tie-break, played instead of a final set, first to 10 points` : which;
-    fact(`set${i + 1}`, `${n(x.side)} won ${what}, ${score(x.g, x.side)}${x.tiebreak ? ', on a tie-break' : ''}`, [...x.g, 1, i + 1, ...(x.match ? [10] : x.tiebreak ? [12] : [])]);
+    const what = x.match ? `the match tie-break, ${won.length > 1 ? 'played instead of a final set' : 'which was all of the match'}, first to 10 points` : which;
+    fact(`set${i + 1}`, `${n(x.side)} won ${what}, ${score(x.g, x.side)}${x.tiebreak ? ', on a tie-break' : ''}`, [...x.g, 1, i + 1, ...(x.match ? [10] : x.tiebreak ? [2 * match.setup.format.games] : [])]);
   });
   const lostFirst = over && won.length > 1 && won[0].side === b;
   const sets = end.sets.filter((x) => !x.match);
   const ties = sets.filter((x) => x.tiebreak).length;
-  if (over) fact('shape', `it went to ${sets.length} ${sets.length === 1 ? 'set' : 'sets'}${end.sets.length > sets.length ? ' and a match tie-break' : ''}${ties ? `; ${ties} ${ties === 1 ? 'was' : 'were'} on a tie-break` : ''}`, [sets.length, ties].filter(Boolean));
+  const { games: to } = match.setup.format;
+  if (to === 8) fact('format', 'it was a pro set: one set, to 8 games', [1, 8]);
+  if (to === 4) fact('format', `${match.setup.format.sets === 1 ? 'it was a short set' : 'the sets were short ones'}, to 4 games`, [4]);
+  if (over && sets.length) fact('shape', `it went to ${sets.length} ${sets.length === 1 ? 'set' : 'sets'}${end.sets.length > sets.length ? ' and a match tie-break' : ''}${ties ? `; ${ties} ${ties === 1 ? 'was' : 'were'} on a tie-break` : ''}`, [sets.length, ties].filter(Boolean));
   if (lostFirst) fact('setdown', `${A} lost the first set and still won the match`, [1]);
 
   // the points on which it would have been over

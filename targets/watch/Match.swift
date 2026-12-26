@@ -32,9 +32,10 @@ struct Setup: Equatable {
     var labels: [String] { [names[0].isEmpty ? (doubles ? "Us" : "You") : names[0], names[1].isEmpty ? "Them" : names[1]] }
 
     var formatWords: String {
-        var out = [format.sets == 1 ? "One set" : "Best of three"]
+        var out = [format.sets != 1 ? (format.games == 4 ? "Best of three short sets" : "Best of three")
+            : format.games == 0 ? "Match tie-break" : format.games == 4 ? "One short set" : format.games == 8 ? "Pro set" : "One set"]
         if format.finalTiebreak && format.sets != 1 { out.append("match tie-break") }
-        if format.deciding { out.append("sudden-death deuce") }
+        if format.deciding && format.games > 0 { out.append("sudden-death deuce") }
         return out.joined(separator: " · ")
     }
 
@@ -50,14 +51,17 @@ struct Setup: Equatable {
         server = (dict["server"] as? NSNumber)?.intValue == 1 ? 1 : 0
         let f = dict["format"] as? [String: Any] ?? [:]
         format.sets = (f["sets"] as? NSNumber)?.intValue == 1 ? 1 : 3
+        if let games = (f["games"] as? NSNumber)?.intValue, games == 4 || (format.sets == 1 && (games == 8 || games == 0)) { format.games = games }
         format.finalTiebreak = format.sets != 1 && f["final"] as? String == "tiebreak"
-        format.deciding = (f["deciding"] as? NSNumber)?.boolValue ?? false
-        format.timed = (f["timed"] as? NSNumber)?.boolValue ?? false
+        // a match tie-break on its own has no deuce, and nobody sits down in it
+        format.deciding = format.games > 0 && (f["deciding"] as? NSNumber)?.boolValue ?? false
+        format.timed = format.games > 0 && (f["timed"] as? NSNumber)?.boolValue ?? false
+        format.warm = (f["warm"] as? NSNumber)?.boolValue ?? false
     }
 
     var plain: [String: Any] {
         ["kind": doubles ? "doubles" : "singles", "players": players, "server": server,
-         "format": ["sets": format.sets, "final": format.finalTiebreak ? "tiebreak" : "set", "deciding": format.deciding, "timed": format.timed] as [String: Any]]
+         "format": ["sets": format.sets, "games": format.games, "final": format.finalTiebreak ? "tiebreak" : "set", "deciding": format.deciding, "timed": format.timed, "warm": format.warm] as [String: Any]]
     }
 }
 
@@ -101,9 +105,11 @@ struct Match: Equatable {
     var id: String
     var rev = 1
     var at: Double
+    /// After a warm-up, when play began (ms): how long the match was, and when each point came, is counted from there.
+    private(set) var from: Double? = nil
     var setup: Setup
     private(set) var won: String
-    /// When each point was given, in seconds from the start; empty when it isn't known for all of them.
+    /// When each point was given, in seconds from the start of play; empty when it isn't known for all of them.
     private(set) var when: [Int]
     /// How many serves missed before each point, "0102…", a 2 being a double fault; empty when it isn't known for all.
     private(set) var faults = ""
@@ -158,6 +164,7 @@ struct Match: Equatable {
         self.id = id
         rev = max(1, (dict["rev"] as? NSNumber)?.intValue ?? 1)
         at = (dict["at"] as? NSNumber)?.doubleValue ?? 0
+        if let play = (dict["from"] as? NSNumber)?.doubleValue, play > 0 { from = play }
         self.setup = Setup(setup)
         self.won = won
         let times = (dict["when"] as? [NSNumber] ?? []).map { max(0, $0.intValue) }
@@ -187,6 +194,7 @@ struct Match: Equatable {
         if let toss { out["toss"] = ["won": toss.won, "serve": toss.serve] as [String: Any] }
         if let body { out["body"] = ["kcal": body.kcal, "heart": body.heart, "peak": body.peak, "metres": body.metres] }
         if let ended { out["ended"] = ended }
+        if let from { out["from"] = from }
         return out
     }
 
@@ -254,8 +262,16 @@ struct Match: Equatable {
         won.isEmpty ? opening(recorded) : [server ? serving(recorded) : nil].compactMap { $0 }
     }
 
-    /// Seconds from the start.
+    /// The warm-up is over: play begins now.
+    mutating func plays(at time: Double = Match.now()) {
+        guard won.isEmpty else { return }
+        from = time
+        changed(time)
+    }
+
+    /// Seconds from the start of play.
     private func since(_ time: Double) -> Int {
+        if let from { return max(0, Int(((time - from) / 1000).rounded())) }
         let f = ISO8601DateFormatter()
         f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
         guard let began = f.date(from: id) else { return 0 }

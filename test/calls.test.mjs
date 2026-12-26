@@ -99,7 +99,7 @@ test('every call of every match has its recordings on the list, in no other voic
   const all = recordings();
   for (const m of golden({ matches: 60, seed: 5 })) {
     const heard = [m.start[1], ...m.tossed.map((t) => t[1]), ...m.steps.flatMap((s) => [...s.heard.map((h) => h.split(' = ')[1]), s.back?.[1], s.again?.[1], s.time?.[1], s.asked?.[3]])].filter(Boolean).join(' ').split(/[ +]/).filter(Boolean);
-    assert.ok(heard.length > 50);
+    assert.ok(heard.length > (m.setup.format.games === 0 ? 12 : 50));
     for (const id of heard) assert.ok(all.has(id) || /^@[0-5]?$/.test(id), `${id} has no recording`);
   }
   for (const dir of ['src', 'modules/umpire', 'targets/watch']) {

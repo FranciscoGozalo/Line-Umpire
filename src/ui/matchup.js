@@ -85,20 +85,20 @@ function Side({ side, lines, size, choose, apart }) {
 
 /* In play: each side's sets, its games and its points, and the ball by whoever serves; and in the height `line`, where there is
    room for it, the match point by point so far; short: neither that nor what kind of match it is. */
-export function Playing({ match, w, onPress, tall, line, short }) {
+export function Playing({ match, warm, w, onPress, tall, line, short }) {
   const { setup } = match;
   const b = boardOf(match);
   const state = stateOf(match);
   const stats = statsFor(match);
   const names = sideLabels(setup);
-  const now = b.tiebreak === 'match' ? 'Match tie-break' : b.tiebreak ? 'Tie-break' : isDecider(state) ? 'Sudden-death deuce'
-    : setup.format.sets === 1 ? 'One set' : `${['First', 'Second', 'Final'][state.sets.length] || 'Final'} set`;
+  const now = warm ? 'Warm-up' : b.tiebreak === 'match' ? 'Match tie-break' : b.tiebreak ? 'Tie-break' : isDecider(state) ? 'Sudden-death deuce'
+    : setup.format.sets === 1 ? formatWords(setup.format).split(' · ')[0] : `${['First', 'Second', 'Final'][state.sets.length] || 'Final'} set`;
   const points = (side) => b.points[side] || '40';
   const sets = (side) => [...b.sets.map((x) => x[side]), ...(b.games ? [b.games[side]] : [])];
   return (
     <Card style={[s.card, { minHeight: tall }]}>
       <Pressable accessibilityRole="button" accessibilityLabel={`${now}. ${names[0]} ${sets(0).join(' ')}, ${points(0)}. ${names[1]} ${sets(1).join(' ')}, ${points(1)}`} accessibilityHint="Opens the scoreboard." onPress={onPress} style={({ pressed }) => [s.sides, { opacity: pressed ? 0.6 : 1 }]}>
-        <Head left={now} right={line && stats ? formatWords(setup.format).split(' · ')[0] : stats ? long(stats.minutes) : null} />
+        <Head left={now} right={line && stats && setup.format.sets === 3 ? formatWords(setup.format).split(' · ')[0] : stats ? long(stats.minutes) : null} />
         {[1, 0].map((side) => (
           <React.Fragment key={side}>
             {side ? null : <Rule />}

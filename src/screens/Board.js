@@ -3,7 +3,8 @@
    they go; the sets and games small beside the name; between the halves what was just called, and at a change of ends the
    time. There is nothing to tap by mistake: the way out, the sound, a speaker to connect while there is none, and End Match,
    which asks first, come up for a moment when the screen is touched.
-   While it is open, with its sound on, the Watch's calls are made here.
+   Opened, with its sound on, it has the Watch's calls made here until the match is over, whatever is done with iPhone (umpire.js
+   calling).
    Before the Watch has begun a match set up here, it waits; once one is won, it is the way to its page. */
 import React, { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Animated, Easing, Platform, Pressable, StyleSheet, View } from 'react-native';
@@ -27,7 +28,7 @@ const SHOWN_MS = 2800; // the buttons, after a touch
 // (what is called keeps its hyphens whole where it takes two lines: a word joiner after each)
 const said = (b, side) => (b.points[side] === 'Ad' ? 'advantage' : b.points[side] === '' ? '40' : b.points[side] === '0' && !b.tiebreak ? 'love' : b.points[side]);
 
-// "Change of ends 1:24", drawn again each second while it lasts.
+// "Change of ends 1:24" or "Warm-up 4:32", drawn again each second while it lasts; a warm-up over is "Time" until play begins.
 function useRest(rest) {
   const left = rest ? Math.ceil((rest.until - Date.now()) / 1000) : 0;
   const [, tick] = useState(0);
@@ -36,7 +37,8 @@ function useRest(rest) {
     const next = setTimeout(() => tick((n) => n + 1), Math.max(50, rest.until - Date.now() - (left - 1) * 1000));
     return () => clearTimeout(next);
   });
-  return left > 0 ? `${rest.set ? 'Set break' : 'Change of ends'} ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}` : null;
+  if (left <= 0) return rest && rest.warm ? 'Time' : null;
+  return `${rest.warm ? 'Warm-up' : rest.set ? 'Set break' : 'Change of ends'} ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
 }
 
 // The points, or the sets once it is over, in a box as tall as the figures are: new ones rise into their place. Set tight, a
@@ -64,7 +66,7 @@ export default function Board({ go, home }) {
   const C = useColours();
   const s = useS();
   const sh = useShape();
-  const { match, matches, caption, sound, rest, start } = useUmpire();
+  const { match, matches, caption, sound, rest, warm, start } = useUmpire();
   const [touched, setTouched] = useState(true);
   const [reader, setReader] = useState(false);
   const timer = useRef(null);
@@ -90,7 +92,7 @@ export default function Board({ go, home }) {
     if (match || waiting) return;
     if (last.current && matches.some((m) => m.id === last.current)) go('match', last.current, true); else home();
   }, [!match, !waiting]);
-  const resting = useRest(live ? rest : null);
+  const resting = useRest(!live ? null : warm ? { until: warm.until, warm: true } : rest);
   if (!match && !waiting) return null;
 
   const setup = waiting ? waiting.setup : match.setup;
@@ -136,7 +138,7 @@ export default function Board({ go, home }) {
         {games.map((g, i) => <Tx key={i} maxFontSizeMultiplier={1} style={{ color: colour, opacity: g.done ? 0.42 : 1, fontSize: gz, lineHeight: Math.round(gz * LINE), marginVertical: Math.round(gz * (1.02 - LINE) / 2), fontWeight: '600', letterSpacing: -gz * 0.03, fontVariant: ['tabular-nums'] }}>{g.v}</Tx>)}
       </View>
     );
-    const big = <Points words={score} lost={over ? b.sets.map((x) => x[side] < x[1 - side]) : null} size={Math.floor(fit)} colour={colour} faint={!!waiting || (!over && !b.points[side])} right={!beside} />;
+    const big = <Points words={score} lost={over ? b.sets.map((x) => x[side] < x[1 - side]) : null} size={Math.floor(fit)} colour={colour} faint={!!waiting || (live && !!warm) || (!over && !b.points[side])} right={!beside} />;
     const label = `${labels[side]}${b.server === side && !over ? `, ${pair ? `${pair[serves]} ` : ''}serving` : ''}. ${over ? '' : `${said(b, side)}. `}${b.games ? `Games ${b.games[side]}. ` : ''}${b.sets.length ? `Sets ${b.sets.map((x) => x[side]).join(', ')}` : ''}`;
     if (beside) {
       return (

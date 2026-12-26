@@ -1,7 +1,7 @@
 /* The reminder to connect a speaker (Francisco, 26 December 2026: "add a bluetooth button on the app to remind the user to connect
    to a speaker"): the umpire speaks from this iPhone, which is hard to hear across a court. Pressed, it opens iPhone's own list of
    speakers. On New Match it stays, with the speaker's name once there is one; on the scoreboard it is there only until there is.
-   A build before 12 has neither the list nor a word of what is connected, and no button. */
+   A build before 1.3.0 has neither the list nor a word of what is connected, and no button. */
 import React, { useEffect, useState } from 'react';
 import { AppState, StyleSheet, View } from 'react-native';
 import { onSpeaker, speaker } from '../../modules/umpire';

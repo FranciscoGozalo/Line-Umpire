@@ -83,6 +83,15 @@ function standing(s, who, love, way = 0) {
   return line(`${cap(SCORE[mine])}–${SCORE[theirs]}.`, `score_${SCORE[mine]}_${SCORE[theirs]}`);
 }
 
+/* The games of a pro set past where a set to six ends: "Seven–four, Ana.", as a tie-break's points are called, which is how it is
+   recorded. Without her name it is said in full where it is recorded so, "Seven games to five."; to love, it can only be whoever has
+   just won the game. */
+function beyond(who, lead, hi, lo) {
+  const full = hi === GAMES || (hi === GAMES + 1 && lo >= GAMES - 1);
+  const plain = full ? [`${cap(number(hi))} games to ${loveOr(lo)}.`, `games_${hi}_${lo}`] : [`${cap(number(hi))}–${number(lo)}.`, `tb_${hi}_${lo}`];
+  return about(who, lead, lo ? [`${cap(number(hi))}–${number(lo)}, ${who.names[lead]}.`, `tb_${hi}_${lo}`, `@${lead}`] : plain, plain);
+}
+
 /* The games after a game: "First game.", "Three games all.", "Ana leads three games to two."; on the second wording the
    set is named too ("Three games all, first set."), and the first game goes to whoever won it ("Ana leads one game to
    love."). */
@@ -100,9 +109,11 @@ function gamesLine(s, who, way = 0) {
   const tail = more ? `, ${IN_SET[n]}.` : '.';
   const on = more ? '_on' : '';
   const rest = more ? [`in_set_${n + 1}`] : [];
+  if (a === b && a > GAMES) return line(`${cap(number(a))}–all.`, `tb_all_${a}`);
   if (a === b) return line(`${cap(number(a))} ${a === 1 ? 'game' : 'games'} all${tail}`, `games_all_${a}${on}`, ...rest);
   const hi = s.games[lead];
   const lo = s.games[other(lead)];
+  if (hi > GAMES || (hi === GAMES && lo < GAMES - 1)) return beyond(who, lead, hi, lo);
   const words = `${number(hi)} games to ${loveOr(lo)}${tail}`;
   return about(who, lead, [`${leads(who.names[lead])} ${words}`, `@${lead}+`, `leads_${hi}_${lo}${on}`, ...rest], [cap(words), `games_${hi}_${lo}${on}`, ...rest]);
 }
@@ -114,12 +125,19 @@ function setsLine(s, who) {
   return about(who, lead, [`${leads(who.names[lead])} one set to love.`, `@${lead}+`, 'leads_set'], ['One set to love.', 'sets_1_0']);
 }
 
-// A finished set as the winner's result has it: "six–four", or a match tie-break's "ten–seven".
+/* A finished set as the winner's result has it: "six–four", or a match tie-break's "ten–seven". A set to four or to eight has scores
+   that one to six never does. Won, they are said with the same words from a tie-break or a game; lost, the lower first ("three–five"),
+   they aren't recorded: id is null. */
 function result(set, winner) {
   const g = set.match ? set.tiebreak : set.games;
   const [x, y] = [g[winner], g[other(winner)]];
   const say = set.match ? number : loveOr;
-  return { words: `${say(x)}–${say(y)}`, id: `result_${x}_${y}` };
+  const words = `${say(x)}–${say(y)}`;
+  const most = Math.max(x, y);
+  if (set.match || most === GAMES || most === GAMES + 1) return { words, id: `result_${x}_${y}` };
+  if (x < y) return { words, id: null };
+  if (y) return { words, id: `tb_${x}_${y}` };
+  return x < GAMES ? { words: `${number(x)} games to love`, id: `games_${x}_0` } : { words: `${number(x)}–${number(0)}`, id: `tb_${x}_0` };
 }
 
 /* Who is being called: names, a side's name as it is written ('' for none), and said, whether the umpire can say it
@@ -142,7 +160,8 @@ export function announce(state, events, who, { ends = true, way = 0, server = nu
     const [words, id] = second(way) ? ['Game, set, match', 'match_b'] : ['Game, set and match', 'match'];
     out.push(about(who, w, [`${words}, ${who.names[w]}.`, id, `@${w}`], [`${words}.`, id]));
     const results = state.sets.map((x) => result(x, w));
-    out.push(line(`${cap(results.map((r) => r.words).join(', '))}.`, ...results.map((r) => r.id)));
+    // where a set lost can't be said, the last of them is: the one that has just been won
+    out.push(line(`${cap(results.map((r) => r.words).join(', '))}.`, ...(results.every((r) => r.id) ? results : results.slice(-1)).map((r) => r.id)));
     return out;
   }
   if (set) {
@@ -207,7 +226,7 @@ export function tossed(won, serve, who, way = 0, called = false) {
 // Before the first point: "Best of three sets. Ana to serve. Play." server: toServe's.
 export function opening(state, server, way = 0) {
   return [
-    state.format.sets === 1 ? line('One set.', 'one_set') : line('Best of three sets.', 'best_of_three'),
+    state.format.games === 0 ? line('Match tie-break. First to ten.', 'tiebreak_match') : state.format.sets === 1 ? line('One set.', 'one_set') : line('Best of three sets.', 'best_of_three'),
     server,
     second(way) ? line('Ready? Play.', 'play_b') : line('Play.', 'play'),
   ].filter(Boolean);

@@ -56,24 +56,33 @@ export function seat(setup, name, at) {
 }
 export const named = (setup, side, i, name) => setupOf({ ...setup, players: setup.players.map((pair, x) => (x === side ? pair.map((n, k) => (k === i ? cleanName(name) : n)) : pair)) });
 
-export const lengthWords = (setup) => (setup.format.sets === 1 ? 'One Set' : 'Best of Three');
+/* How long it is, one of four (Francisco, 26 December 2026, of a court booked for an hour): with sets, they can be short ones too. */
+const LENGTHS = [['three', 'Best of Three'], ['one', 'One Set'], ['pro', 'Pro Set to 8'], ['tiebreak', 'Match Tie-Break to 10']];
+const lengthOf = ({ sets, games }) => (sets === 3 ? 'three' : games === 0 ? 'tiebreak' : games === 8 ? 'pro' : 'one');
+const short = (f) => f.games === 4;
+export const lengthWords = ({ format: f }) => ({ three: short(f) ? 'Short Sets' : 'Best of Three', one: short(f) ? 'One Short Set' : 'One Set', pro: 'Pro Set', tiebreak: 'Match Tie-Break' }[lengthOf(f)]);
 export function formatItems(setup) {
   const f = setup.format;
+  const length = lengthOf(f);
+  const sets = length === 'three' || length === 'one';
   return [
     { id: 'singles', name: 'Singles', section: 0, on: setup.kind !== 'doubles' },
     { id: 'doubles', name: 'Doubles', section: 0, on: setup.kind === 'doubles' },
-    { id: 'one', name: 'One Set', section: 1, on: f.sets === 1, stays: true },
-    { id: 'three', name: 'Best of Three', section: 1, on: f.sets === 3, stays: true },
-    ...(f.sets === 3 ? [{ id: 'final', name: 'Match Tie-Break', section: 2, on: f.final === 'tiebreak', stays: true }] : []),
-    { id: 'deciding', name: 'Sudden-Death Deuce', section: 2, on: f.deciding, stays: true },
-    { id: 'timed', name: 'Timed Change of Ends', section: 2, on: f.timed, stays: true },
+    ...LENGTHS.map(([id, name]) => ({ id, name, section: 1, on: length === id, stays: true })),
+    ...(sets ? [{ id: 'short', name: 'Short Sets to 4', section: 2, on: short(f), stays: true }] : []),
+    ...(length === 'three' ? [{ id: 'final', name: 'Tie-Break at One Set All', section: 2, on: f.final === 'tiebreak', stays: true }] : []),
+    ...(length === 'tiebreak' ? [] : [{ id: 'deciding', name: 'Sudden-Death Deuce', section: 2, on: f.deciding, stays: true }, { id: 'timed', name: 'Timed Change of Ends', section: 2, on: f.timed, stays: true }]),
+    { id: 'warm', name: 'Five-Minute Warm-Up', section: 3, on: f.warm, stays: true },
   ];
 }
 export function formatPicked(setup, id) {
   const f = setup.format;
   if (id === 'singles' || id === 'doubles') return setupOf({ ...setup, kind: id });
-  const patch = { one: { sets: 1 }, three: { sets: 3 }, final: { final: f.final === 'tiebreak' ? 'set' : 'tiebreak' }, deciding: { deciding: !f.deciding }, timed: { timed: !f.timed } }[id];
-  // the last set is kept as it was chosen while One Set is looked at
+  const games = short(f) ? 4 : 6;
+  const patch = {
+    one: { sets: 1, games }, three: { sets: 3, games }, pro: { sets: 1, games: 8 }, tiebreak: { sets: 1, games: 0 }, short: { games: short(f) ? 6 : 4 },
+    final: { final: f.final === 'tiebreak' ? 'set' : 'tiebreak' }, deciding: { deciding: !f.deciding }, timed: { timed: !f.timed }, warm: { warm: !f.warm },
+  }[id];
   return patch ? { ...setup, format: { ...f, ...patch } } : setup;
 }
 

@@ -30,7 +30,10 @@ const shown = (m) => {
   return [b.points.join('/'), b.games ? b.games.join('-') : '', b.sets.map((x) => x.join('-')).join(' '), b.server, b.tiebreak || '', b.over ? b.winner : -1, serverOf(m) ?? '-', asks(m) ?? '-', turnNow(stateOf(m)).n, isDecider(stateOf(m)) ? 'decider' : '', m.won ? last(m) : 0].join('|');
 };
 
-export function golden({ matches = 24, seed = 11 } = {}) {
+// after the first two dozen, of sets to six: a match tie-break on its own, a pro set, and short sets, one and three
+const LENGTHS = [{ sets: 1, games: 0 }, { sets: 1, games: 8 }, { sets: 1, games: 4 }, { sets: 3, games: 4 }];
+
+export function golden({ matches = 40, seed = 11 } = {}) {
   const out = [];
   for (let i = 0; i < matches; i++) {
     const rnd = random(seed * 1000 + i);
@@ -39,7 +42,7 @@ export function golden({ matches = 24, seed = 11 } = {}) {
       kind: players[0][1] ? 'doubles' : 'singles',
       players,
       server: i % 2,
-      format: { sets: i % 4 === 3 ? 1 : 3, final: i % 3 === 1 ? 'tiebreak' : 'set', deciding: i % 5 === 2 || i % 7 === 3, timed: i % 2 === 0 },
+      format: { sets: i % 4 === 3 ? 1 : 3, final: i % 3 === 1 ? 'tiebreak' : 'set', deciding: i % 5 === 2 || i % 7 === 3, timed: i % 2 === 0, ...(i < 24 ? null : LENGTHS[i % 4]) },
     };
     // whether each name is recorded, and how evenly the two sides are matched: close ones reach tie-breaks
     const recorded = [i % 6 !== 4, i % 7 !== 5, true, i % 7 !== 2, true, true];
@@ -132,7 +135,7 @@ export const text = (list) => `[\n${list.map((m) => JSON.stringify(m)).join(',\n
 if (import.meta.url === `file://${process.argv[1]}`) {
   const arg = (name) => { const i = process.argv.indexOf(name); return i > 0 ? process.argv[i + 1] : null; };
   const file = arg('--out') || new URL('../test/golden.json', import.meta.url).pathname;
-  const list = golden({ matches: Number(arg('--matches')) || 24, seed: Number(arg('--seed')) || 11 });
+  const list = golden({ matches: Number(arg('--matches')) || 40, seed: Number(arg('--seed')) || 11 });
   writeFileSync(file, text(list));
   if (!arg('--out')) writeFileSync(new URL('../test/coin.json', import.meta.url).pathname, goldenCoin());
   console.log(`${list.length} matches, ${list.reduce((n, m) => n + m.steps.length, 0)} points: ${file}`);

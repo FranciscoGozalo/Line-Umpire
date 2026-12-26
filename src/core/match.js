@@ -2,12 +2,13 @@
    and it is worked out again from them (score.js): taking a point back is dropping the last one, and a match reads
    back exactly wherever it is sent.
 
-     { v: 2, id, rev, at, setup, won, when, faults, shots, pulse, second, order, toss, body, ended }
+     { v: 2, id, rev, at, from, setup, won, when, faults, shots, pulse, second, order, toss, body, ended }
        id      when it began (an ISO time): what tells one match from another
+       from    null, or after a warm-up when play began (ms): how long it was, and when each point came, is counted from there
        rev     how many times it has been changed: of two copies of one match, the higher is the newer
        at      when it was last changed (ms)
        won     who won each point, in order: '0110…'
-       when    when each was given, in seconds from the start: [31, 58, …]
+       when    when each was given, in seconds from the start of play: [31, 58, …]
        faults  how many serves missed before each: '0102…', a 2 being a double fault; '' when it isn't known for all of them
        shots   how each was won, where whoever scores held the winner's half rather than tapping it: '0201…', 1 a winner and
                2 an ace, 0 with nothing said; '' when it isn't known for all of them
@@ -34,7 +35,10 @@ export const cleanName = (name) => String(name == null ? '' : name).replace(/\s+
 
 export function formatOf(f) {
   const x = f && typeof f === 'object' ? f : {};
-  return { sets: x.sets === 1 ? 1 : 3, final: x.final === 'tiebreak' && x.sets !== 1 ? 'tiebreak' : 'set', deciding: x.deciding === true, timed: x.timed === true };
+  const sets = x.sets === 1 ? 1 : 3;
+  const games = x.games === 4 || (sets === 1 && (x.games === 8 || x.games === 0)) ? x.games : 6;
+  // a match tie-break on its own has no deuce, and nobody sits down in it
+  return { sets, games, final: x.final === 'tiebreak' && sets === 3 ? 'tiebreak' : 'set', deciding: x.deciding === true && games > 0, timed: x.timed === true && games > 0, warm: x.warm === true };
 }
 
 // A setup with everything in it, whatever was kept before.
@@ -67,11 +71,14 @@ export const sideLabels = (setup) => sideNames(setup).map((n, i) => n || (i === 
 
 export function formatWords(format) {
   const f = formatOf(format);
-  const out = [f.sets === 1 ? 'One set' : 'Best of three'];
+  const out = [f.sets === 3 ? (f.games === 4 ? 'Best of three short sets' : 'Best of three') : { 0: 'Match tie-break', 4: 'One short set', 6: 'One set', 8: 'Pro set' }[f.games]];
   if (f.final === 'tiebreak') out.push('match tie-break');
   if (f.deciding) out.push('sudden-death deuce');
   return out.join(' · ');
 }
+
+// What a match without sets to tell apart is made of: "the set", or "the match tie-break".
+export const wholeOf = (format) => (format.games === 0 ? 'match tie-break' : 'set');
 
 const count = (v) => (Number.isFinite(Number(v)) && Number(v) > 0 ? Math.round(Number(v)) : 0);
 const faultsOf = (m) => (typeof m.faults === 'string' && m.faults.length === m.won.length && /^[012]*$/.test(m.faults) ? m.faults : '');
@@ -86,8 +93,13 @@ export function bodyOf(b) {
 }
 
 export function startMatch(setup, now = Date.now(), toss = null) {
-  return { v: 2, id: new Date(now).toISOString(), rev: 1, at: now, setup: setupOf(setup), won: '', when: [], faults: '', shots: '', pulse: [], second: false, order: '', toss: tossOf(toss), body: null, ended: null };
+  return { v: 2, id: new Date(now).toISOString(), rev: 1, at: now, from: null, setup: setupOf(setup), won: '', when: [], faults: '', shots: '', pulse: [], second: false, order: '', toss: tossOf(toss), body: null, ended: null };
 }
+
+// When its play began (ms).
+export const startOfPlay = (match) => match.from || Date.parse(match.id);
+// The warm-up is over: play begins now.
+export const playBegins = (match, now = Date.now()) => (match.won ? match : { ...match, rev: match.rev + 1, at: now, from: now });
 
 // A match as it was kept or sent, or null if it isn't one.
 export function readMatch(m) {
@@ -95,7 +107,7 @@ export function readMatch(m) {
   const when = Array.isArray(m.when) && m.when.length === m.won.length ? m.when.map((t) => Math.max(0, Math.round(Number(t) || 0))) : [];
   const pulse = Array.isArray(m.pulse) && m.pulse.length === m.won.length ? m.pulse.map(beatOf) : [];
   return {
-    v: 2, id: m.id, rev: Number(m.rev) > 0 ? Math.floor(m.rev) : 1, at: Number(m.at) || 0,
+    v: 2, id: m.id, rev: Number(m.rev) > 0 ? Math.floor(m.rev) : 1, at: Number(m.at) || 0, from: Number(m.from) > 0 ? Number(m.from) : null,
     setup: setupOf(m.setup), won: m.won, when, faults: faultsOf(m), shots: shotsOf(m), pulse, second: m.second === true, order: orderOf(m.order), toss: tossOf(m.toss), body: bodyOf(m.body), ended: Number(m.ended) > 0 ? Number(m.ended) : null,
   };
 }
@@ -185,7 +197,7 @@ export function give(match, side, said, options = {}, now = Date.now(), missed =
   const before = stateOf(match);
   if (isOver(match) || (side !== 0 && side !== 1)) return { match, call: [] };
   const { state, events } = point(before, side);
-  const when = match.when.length === match.won.length ? match.when.concat(Math.max(0, Math.round((now - Date.parse(match.id)) / 1000))) : [];
+  const when = match.when.length === match.won.length ? match.when.concat(Math.max(0, Math.round((now - startOfPlay(match)) / 1000))) : [];
   const faults = match.faults.length === match.won.length ? match.faults + missed : '';
   const shot = options.shot === 2 && board(before).server !== side ? 1 : options.shot === 1 || options.shot === 2 ? options.shot : 0;
   const shots = match.shots.length === match.won.length ? match.shots + shot : '';
@@ -277,7 +289,7 @@ export function resultOf(match) {
   const from = (side) => sets.map((g) => `${g[side]}–${g[1 - side]}`).join(' ');
   return {
     id: match.id, at: match.at, names: sideLabels(match.setup), winner: s.winner, sets,
-    minutes: Math.max(1, Math.round((match.at - Date.parse(match.id)) / 60000)),
+    minutes: Math.max(1, Math.round((match.at - startOfPlay(match)) / 60000)),
     words: resultWords(sideNames(match.setup), sideLabels(match.setup), s.winner, from),
   };
 }

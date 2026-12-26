@@ -59,6 +59,8 @@ function quiet(asked) {
 }
 player.addEventListener('ended', quiet);
 player.addEventListener('error', quiet);
+// iPhone may go on calling a match behind the lock (modules/umpire/ios/Voice.swift); a song or a film may not.
+document.addEventListener('visibilitychange', () => { if (document.hidden) { quiet(); screen.pause(); } });
 
 const PIECE = 600000; // characters of base64, a multiple of four
 async function hand({ blob, ext, silent, gap }) {

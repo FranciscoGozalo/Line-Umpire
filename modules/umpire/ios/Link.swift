@@ -2,9 +2,10 @@
 //
 // The Watch keeps the score. What it says goes to the JavaScript ("onHeard"), or waits for it (take): how the match
 // stands, of which only the latest matters, and each finished match by itself, which is kept here until the JavaScript has
-// it. The Watch is told the names iPhone knows, whether its scoreboard is on, and a match set up here to be begun there
-// (send). While the scoreboard is on, the Watch asks for each call to be made here (say): it is played before anything else
-// and without the JavaScript. The Watch itself never makes a sound.
+// it. The Watch is told the names iPhone knows, whether it makes the calls, and a match set up here to be begun there
+// (send). While a match is called here, the Watch asks for each call (say): it is played before anything else and without the
+// JavaScript, whether iPhone is in the hand, locked, or has another app in front. If iOS stopped the app meanwhile, what the
+// Watch asks for starts it again behind the lock, so whether it is to call is kept here too. The Watch itself never makes a sound.
 
 import ExpoModulesCore
 import HealthKit
@@ -20,11 +21,70 @@ final class Link: NSObject, WCSessionDelegate {
   private var observing = false
   private var waiting: [[String: Any]] = []
   private var last: [String: Any]? = nil
-  // the scoreboard is on: calls are made here. Read and set on the main thread.
-  var board = false
   private static let finished = "umpireFinished"
 
+  // MARK: Whether calls are made here
+
+  private static let calls = "umpireCalls", quit = "umpireQuit"
+  /// The match is called here (src/umpire.js calling). Read and set on the main thread.
+  private(set) var calling = UserDefaults.standard.bool(forKey: Link.calls)
+
+  /// awake: there is a match to call, so iPhone and its speaker are kept from sleeping between its calls.
+  func call(_ on: Bool, awake: Bool) {
+    let kept = UserDefaults.standard
+    // swiped away, the app is silent until somebody opens it again, whatever starts it meanwhile
+    if UIApplication.shared.applicationState != .background { kept.removeObject(forKey: Link.quit) }
+    let on = on && !kept.bool(forKey: Link.quit)
+    calling = on
+    kept.set(on, forKey: Link.calls)
+    Voice.shared.keepAwake(on && awake)
+  }
+
+  private func watchForQuitting() {
+    NotificationCenter.default.addObserver(forName: UIApplication.willTerminateNotification, object: nil, queue: .main) { [weak self] _ in
+      UserDefaults.standard.set(true, forKey: Link.quit)
+      UserDefaults.standard.set(false, forKey: Link.calls)
+      guard let self else { return }
+      self.calling = false
+      // the Watch is told, by iOS once the app has gone
+      self.lock.lock()
+      var state = self.last
+      self.lock.unlock()
+      state?["board"] = false
+      if let state { self.push(state) }
+    }
+  }
+
+  /// A call the Watch has asked for. Answers whether it is being said.
+  func say(_ call: [[String]]) -> Bool {
+    let app = UIApplication.shared.applicationState
+    let was = Voice.shared.state
+    let said = calling && Voice.shared.play(call)
+    NSLog("[Umpire] asked by the Watch to say %@: %@ (iPhone %@, %@)", call.map { $0.joined(separator: "+") }.joined(separator: ", "), said ? "said" : "not said",
+          app == .active ? "in front" : app == .inactive ? "half away" : "locked or away", was)
+    return said
+  }
+
+  #if targetEnvironment(simulator)
+  /// No simulator's Watch reaches its iPhone: here one asks as the Watch does, every so many seconds (-umpireAsk 5).
+  private func pretend() {
+    let every = UserDefaults.standard.double(forKey: "umpireAsk")
+    guard every > 0 else { return }
+    let calls = [[["score_fifteen_love"]], [["score_thirty_love"]], [["score_forty_love"]], [["game"], ["first_1"], ["ends"]]]
+    var n = 0
+    Timer.scheduledTimer(withTimeInterval: every, repeats: true) { [weak self] _ in
+      let call = calls[n % calls.count]
+      n += 1
+      DispatchQueue.global().async { self?.heard(["say": call], reply: { _ in }) }
+    }
+  }
+  #endif
+
   func activate() {
+    watchForQuitting()
+    #if targetEnvironment(simulator)
+    pretend()
+    #endif
     guard WCSession.isSupported() else { return }
     let session = WCSession.default
     session.delegate = self
@@ -116,12 +176,7 @@ final class Link: NSObject, WCSessionDelegate {
     let call = rest.removeValue(forKey: "say") as? [[String]]
     if let reply {
       if let call {
-        DispatchQueue.main.async {
-          // only with the scoreboard in front: not from a pocket or a bag
-          let said = self.board && UIApplication.shared.applicationState == .active && Voice.shared.play(call)
-          NSLog("[Umpire] asked by the Watch to say %@: %@", call.map { $0.joined(separator: "+") }.joined(separator: ", "), said ? "said" : "not said")
-          reply(["said": said])
-        }
+        DispatchQueue.main.async { reply(["said": self.say(call)]) }
       } else {
         reply([:])
       }

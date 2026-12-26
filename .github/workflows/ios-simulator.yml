@@ -80,7 +80,7 @@ jobs:
       - name: Photograph the Watch app alone
         if: inputs.only == 'watch'
         env:
-          PAGES: ${{ inputs.pages || 'match fault let second double called advantage sudden rest time tiebreak serves doubles names long plain more server format deuce faults' }}
+          PAGES: ${{ inputs.pages || 'match fault let second double called advantage sudden rest time tiebreak serves doubles names long plain more server format deuce faults warm warmed warmup alone pro' }}
         run: |
           W=com.franciscogozalo.lineumpire.watchkitapp
           mkdir -p sim-shots
@@ -128,6 +128,8 @@ jobs:
           ON_PHONE=$(ls "$APP/UmpireVoice.bundle"/*.m4a | wc -l | tr -d ' ')
           echo "recordings: $WANT kept, $ON_WATCH in the Watch app, $ON_PHONE in the iPhone app"
           test 0 = "$ON_WATCH" && test "$WANT" = "$ON_PHONE"
+          # what goes on the Watch's face is inside the Watch's app
+          test -d "$WATCHAPP/PlugIns/UmpireFace.appex" || { echo "Nothing for the Watch's face"; ls -R "$WATCHAPP" | head -40; exit 1; }
           for KEY in CFBundleIdentifier CFBundleShortVersionString CFBundleVersion WKCompanionAppBundleIdentifier WKRunsIndependentlyOfCompanionApp WKBackgroundModes; do
             echo "Watch app $KEY: $(/usr/libexec/PlistBuddy -c "Print :$KEY" "$WATCHAPP/Info.plist" 2>/dev/null | tr '\n' ' ')"
           done
@@ -178,6 +180,7 @@ jobs:
           show "screen=new&menu=format" iphone-04-menu-format
           show "screen=new&speaker=JBL%20Flip%206" iphone-04-speaker
           show "screen=new&menu=speaker" iphone-04-speaker-list 12
+          show "screen=new&speaker=JBL%20Flip%206&hearing=speaker" iphone-04-speaker-heard
           xcrun simctl spawn "$DEVICE" log show --last 2m --style compact --predicate 'process == "Umpire" AND eventMessage CONTAINS "[Umpire]"' | tee sim-shots/speaker.txt || true
           show "screen=who&names=0&past=0" iphone-05-who-first
           show "screen=who&about=10" iphone-05-who
@@ -191,6 +194,8 @@ jobs:
           show "screen=board&match=deuce" iphone-08-advantage
           show "screen=board&match=long" iphone-09-long-names
           show "screen=board&match=rest" iphone-10-change-of-ends
+          show "screen=board&match=warm" iphone-10-warm-up
+          show "screen=board&match=pro" iphone-10-pro-set
           show "screen=board&start=away" iphone-11-waiting
           show "screen=board&match=over" iphone-12-over
           show "screen=matches" iphone-13-matches
@@ -247,6 +252,40 @@ jobs:
           echo "WATCH=$WATCH" >> "$GITHUB_ENV"
           echo "IPHONE_APP=$APP" >> "$GITHUB_ENV"
 
+      # The Watch asks for a call every five seconds, as it does in a match (Link.swift pretend): with iPhone in the hand, with
+      # another app in front, and behind the lock. Beside it the same with nothing to call, when iOS stops the app as it does any
+      # other, so that the first can be told from a simulator that stops nothing.
+      - name: Call the score with iPhone away and locked
+        if: inputs.only != 'watch'
+        run: |
+          B=com.franciscogozalo.lineumpire
+          asked() { xcrun simctl spawn "$IPHONE_SIM" log show --start "$1" --style compact --predicate 'process == "Umpire" AND eventMessage CONTAINS "[Umpire]"' | grep -v "^Timestamp" || true; }
+          now() { date "+%Y-%m-%d %H:%M:%S"; }
+          open -a Simulator --args -CurrentDeviceUDID "$IPHONE_SIM" || true
+          away() {
+            xcrun simctl terminate "$IPHONE_SIM" "$B" 2>/dev/null || true
+            BEGAN=$(now)
+            xcrun simctl launch "$IPHONE_SIM" "$B" -umpireShow "$2" -umpireAsk 5
+            sleep 22
+            LEFT=$(now)
+            xcrun simctl launch "$IPHONE_SIM" com.apple.Preferences
+            sleep 50
+            xcrun simctl io "$IPHONE_SIM" screenshot "sim-shots/away-$1.png"
+            LOCKED=$(now)
+            osascript -e 'tell application "Simulator" to activate' -e 'delay 1' -e 'tell application "System Events" to keystroke "l" using command down' || echo "the simulator was not locked"
+            sleep 50
+            xcrun simctl io "$IPHONE_SIM" screenshot "sim-shots/locked-$1.png"
+            { echo "--- $1: in the hand from $BEGAN, another app in front from $LEFT, locked from $LOCKED"; asked "$BEGAN"; } | tee "sim-shots/calls-$1.txt"
+            osascript -e 'tell application "System Events" to keystroke "h" using {command down, shift down}' || true
+            sleep 2
+          }
+          away called "screen=board&match=called"
+          away nothing "screen=new"
+          SAID=$(grep "asked by the Watch" sim-shots/calls-called.txt | grep "locked or away" | grep -c ": said" || true)
+          echo "said with iPhone away or locked: $SAID"
+          # a hundred seconds of it, one every five
+          test "$SAID" -ge 16
+
       # A simulator that can't be made or paired doesn't fail the run (the builds above are what must pass); what
       # happened is in sim-shots/log.txt.
       - name: Photograph the Watch app, and play a match on it
@@ -257,7 +296,7 @@ jobs:
           W=com.franciscogozalo.lineumpire.watchkitapp
           WATCHAPP="$IPHONE_APP/Watch/UmpireWatch.app"
           pages() {
-            for PAGE in start toss tossing tossed players format deuce options faults match fault let second double called advantage sudden rest time tiebreak serves doubles names long plain more server over; do
+            for PAGE in start toss tossing tossed players format deuce options faults match fault let second double called advantage sudden rest time warm warmed warmup alone pro tiebreak serves doubles names long plain more server over; do
               xcrun simctl terminate "$1" "$W" 2>/dev/null || true
               xcrun simctl launch "$1" "$W" -umpireShow "$PAGE"
               sleep 4

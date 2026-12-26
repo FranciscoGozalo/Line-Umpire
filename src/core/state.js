@@ -2,10 +2,10 @@
    December 2026: "The score tracking during the match needs to exist only on the watch, not the phone"): iPhone shows
    the match as a scoreboard, calls it, keeps the finished ones and makes their reels. So a match goes one way, from the Watch:
 
-     { match, cleared, people, finished, rest, refused }
+     { match, cleared, people, finished, rest, warm, refused }
 
    match is the one being played or just won, cleared the id of the one last put away, finished a match over, sent by
-   itself so that it arrives even if iPhone was at home, rest a change of ends being timed, and refused a match set up here that couldn't begin for another in
+   itself so that it arrives even if iPhone was at home, rest a change of ends being timed, warm the warm-up before its first point, and refused a match set up here that couldn't begin for another in
    play there. iPhone tells the Watch the names it knows, whether its scoreboard is on, which is when it calls, and a match
    set up here for the Watch to begin (startOf; Francisco, 25 December 2026: "I would like the initial setup for a match to
    be on the phone"), whose id the match then has (modules/umpire, targets/watch/Start.swift).
@@ -52,13 +52,16 @@ export function withMatch(matches, match) {
 // A change of ends being timed, or the longer rest between sets: { until (ms), set }; null for none.
 export const restOf = (r) => (r && typeof r === 'object' && Number(r.until) > 0 ? { until: Number(r.until), set: r.set === true } : null);
 
+// The warm-up before a match, until it is begun: { until (ms) }, which may be past, as nobody has tapped Start Match yet.
+export const warmOf = (w) => (w && typeof w === 'object' && Number(w.until) > 0 ? { until: Number(w.until) } : null);
+
 /* The match being played, let go of here as it stands: kept with the finished ones, if a point was played, as long as it
    was played. ended is what is remembered of it, { id, at, asked }: what the Watch tells again of how it stood before then
    doesn't bring it back, and asked, somebody here having ended it, is what tells the Watch to end it too. */
 export function letGo(mine, now, asked = false) {
   const { match } = mine;
   if (!match) return mine;
-  const out = { ...mine, match: null, rest: null };
+  const out = { ...mine, match: null, rest: null, warm: null };
   if (isOver(match)) return out;
   if (!names(mine.gone).includes(match.id)) out.matches = withMatch(mine.matches, endMatch(match, match.at).match);
   return { ...out, ended: { id: match.id, at: now, asked } };
@@ -110,8 +113,12 @@ export function takeIn(mine, theirs) {
   // begun there, or one after it; or not to be, for another match in play
   if (start && ((told && told.id >= start.id) || [theirs.finished && theirs.finished.id, theirs.cleared, theirs.refused].includes(start.id))) out.start = null;
   // the Watch says so for as long as it lasts, and no longer
-  if (told) out.rest = out.match && out.match.id === told.id && !isOver(told) ? restOf(theirs.rest) : null;
-  if (!out.match) out.rest = null;
+  if (told) {
+    const on = !!out.match && out.match.id === told.id && !isOver(told);
+    out.rest = on ? restOf(theirs.rest) : null;
+    out.warm = on && !told.won ? warmOf(theirs.warm) : null;
+  }
+  if (!out.match) { out.rest = null; out.warm = null; }
   if (told) {
     if (isOver(told)) keep(told);
     else if (here) keep(endMatch(told, told.at).match);

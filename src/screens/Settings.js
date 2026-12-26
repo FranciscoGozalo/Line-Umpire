@@ -143,7 +143,7 @@ export default function Settings({ go, back }) {
         onBack={back}
         left={(
           <View style={s.parts}>
-            <Section title="Called, besides the score">
+            <Section title="Called, besides the score" footer="Open a match’s scoreboard, and iPhone calls the score until it’s over, locked or with another app open. Swiping Umpire away stops it.">
               <Rows>
                 <SwitchRow title="Change of Ends" value={says.ends} onChange={(ends) => setSays({ ends })} />
                 <SwitchRow title="Who Serves" value={says.server} onChange={(server) => setSays({ server })} />

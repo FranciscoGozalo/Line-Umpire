@@ -50,6 +50,11 @@ class Walk {
   async says(what) { const now = await this.now(); await this.page.evaluate((x) => window.umpireHeard(x), { by: 'watch', people: [], sentAt: now, ...what }); }
   async finished(match) { await this.page.evaluate((x) => window.umpireHeard(x), { by: 'watch', finished: match }); }
   told() { return this.page.evaluate(() => window.umpireTold); }
+  // whether the Watch's calls are said by this iPhone, by what it has told the Watch and its own side of it alike
+  async calls(on, when) {
+    const said = await this.page.evaluate(() => ({ told: window.umpireTold.board, here: window.umpireCalls.on }));
+    if (said.told !== on || said.here !== on) throw new Error(`${on ? 'doesn’t call' : 'calls'} ${when}: ${JSON.stringify(said)}`);
+  }
   async tap(label) { await this.page.getByRole('button', { name: label, exact: typeof label === 'string' }).last().click({ timeout: 4000 }); }
   async sees(what) {
     const it = typeof what === 'string' ? this.page.getByRole('header', { name: what, exact: true }).or(this.page.getByRole('heading', { name: what, exact: true })) : this.page.getByRole('button', { name: what.button, exact: true });
@@ -119,6 +124,66 @@ class Walk {
 const BOARD = { button: 'Close the Scoreboard' };
 
 const WALKS = {
+  // iPhone locked in a bag, or showing something else: its scoreboard was opened, and that is enough
+  'called until the match is over': async (w) => {
+    await w.open();
+    await w.calls(false, 'with no match');
+    const from = await w.now() - WON * 30000;
+    await w.says({ match: played(5, from) });
+    await w.sees(BOARD);
+    await w.calls(true, 'on the scoreboard');
+    await w.tap('Close the Scoreboard');
+    await w.sees('Playing Now');
+    await w.calls(true, 'with the scoreboard closed');
+    await w.tap('Settings');
+    await w.says({ match: played(6, from) });
+    await w.calls(true, 'on another page');
+    await w.says({ match: played(WON, from) });
+    await w.calls(true, 'as it is won');
+    await w.later(100000);
+    await w.calls(true, 'for a point taken back');
+    await w.later(21000);
+    await w.calls(false, 'two minutes after it was won');
+  },
+  'a match called, or not, from its page': async (w) => {
+    await w.open();
+    await w.says({ match: played(5, await w.now() - 200000) });
+    await w.sees(BOARD);
+    await w.tap('Turn iPhone’s Calls Off');
+    await w.calls(false, 'with its sound off');
+    await w.tap('Close the Scoreboard');
+    await w.sees('Playing Now');
+    await w.page.getByRole('switch', { name: /Call the Score/ }).click({ timeout: 4000 });
+    await w.calls(true, 'once switched on again');
+    await w.page.getByRole('switch', { name: /Call the Score/ }).click({ timeout: 4000 });
+    await w.calls(false, 'once switched off');
+  },
+  'a match ended is called no more': async (w) => {
+    await w.open();
+    await w.says({ match: played(5, await w.now() - 200000) });
+    await w.sees(BOARD);
+    await w.tap('End Match');
+    await w.tap(/^End Match$/);
+    await w.sees('Morag v Sam');
+    await w.calls(false, 'once ended here');
+  },
+  'a warm-up, then the match': async (w) => {
+    await w.open();
+    const t = await w.now();
+    const match = played(0, t);
+    await w.says({ match, warm: { until: t + 300000 } });
+    await w.sees(BOARD);
+    await w.calls(true, 'for "Time."');
+    await w.page.getByText(/^Warm-?.?up [45]:\d\d$/).waitFor({ timeout: 4000 });
+    await w.tap('Close the Scoreboard');
+    await w.sees('Playing Now');
+    await w.tap('Scoreboard');
+    await w.later(301000);
+    await w.page.getByText('Time', { exact: true }).waitFor({ timeout: 4000 });
+    await w.says({ match: { ...match, rev: 2, from: t + 301000 } });
+    await w.sees(BOARD);
+    if (await w.page.getByText('Time', { exact: true }).count()) throw new Error('still says Time');
+  },
   // the match that stayed for ever
   'the Watch has no match any more': async (w) => {
     await w.open();

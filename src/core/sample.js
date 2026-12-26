@@ -3,6 +3,7 @@
 import { hoursOf, placeFrom, readHours } from './conditions.js';
 import { boardOf, fault, give, isOver, setupOf, startMatch } from './match.js';
 import { REST } from './score.js';
+import { formatPicked } from './setup.js';
 
 const AT = Date.UTC(2026, 11, 23, 14, 5);
 
@@ -10,10 +11,12 @@ function played(kind) {
   const doubles = ['doubles', 'long', 'rest', 'sudden'].includes(kind);
   const players = kind === 'third' ? [['Alexandrina', ''], ['Maximiliana', '']] : kind === 'long' ? [['Alexandrina', 'Bartholomew'], ['Maximiliana', 'Christopher']]
     : kind === 'unnamed' ? [['', ''], ['', '']] : doubles ? [['Morag', 'Ewan'], ['Priya', 'Callum']] : [['Morag', ''], ['Sam', '']];
-  let m = { ...startMatch(setupOf({ kind: doubles ? 'doubles' : 'singles', players, server: 0, format: { sets: 3, final: kind === 'third' ? 'set' : 'tiebreak', deciding: kind === 'sudden', timed: kind === 'rest' } }), AT), order: doubles ? '00' : '' };
+  let m = { ...startMatch(setupOf({ kind: doubles ? 'doubles' : 'singles', players, server: 0, format: { sets: 3, final: kind === 'third' ? 'set' : 'tiebreak', deciding: kind === 'sudden', timed: kind === 'rest', ...(kind === 'pro' ? { sets: 1, games: 8 } : kind === 'alone' ? { sets: 1, games: 0 } : null) } }), AT), order: doubles ? '00' : '' };
   const points = (who) => { for (const p of who) m = give(m, Number(p), [true, true], {}, m.at + 28000).match; };
   const games = (who) => { for (const g of who) points(g.repeat(4)); };
-  if (kind === 'first') return m;
+  if (kind === 'first' || kind === 'warm') return m;
+  if (kind === 'alone') { points('0010101'); return m; }
+  if (kind === 'pro') { games('0101010101010'); points('001'); return m; }
   games('0101010100');
   if (kind === 'over') { games('0101010100'); return m; }
   if (kind === 'tiebreak') { games('010101010101'); points('0010101'); return m; }
@@ -25,16 +28,17 @@ function played(kind) {
 }
 
 /* A match over, as the Watch would have kept it, played out from a seed: whoever serves wins about three points in five,
-   side 0 a little more often (edge), a point every half minute or so and longer at the change of ends. faults: whether
+   side 0 a little more often (edge), a point every half minute or so and longer at the change of ends. format: where it isn't the best of
+   three sets. faults: whether
    Fault was tapped for the serves that missed. shots and pulse: whether aces and winners were held for, and the wearer's
    heart rate kept. order: who of each pair served first, once it had been asked. */
-export function playedOut({ at, players, seed, edge = 0, final = 'set', body = null, faults = true, shots = false, pulse = false, order = '' }) {
+export function playedOut({ at, players, seed, edge = 0, final = 'set', format = {}, body = null, faults = true, shots = false, pulse = false, order = '' }) {
   let r = seed;
   const chance = () => { r = (Math.imul(r, 1103515245) + 12345) >>> 0; return ((r >>> 8) % 100000) / 100000; };
   // the serves have a chance of their own, so a match is the same with them as without
   let n = seed * 7 + 1;
   const net = () => { n = (Math.imul(n, 1103515245) + 12345) >>> 0; return ((n >>> 8) % 100000) / 100000; };
-  let m = startMatch(setupOf({ kind: players[0][1] ? 'doubles' : 'singles', players, server: 0, format: { sets: 3, final } }), Date.parse(at));
+  let m = startMatch(setupOf({ kind: players[0][1] ? 'doubles' : 'singles', players, server: 0, format: { sets: 3, final, ...format } }), Date.parse(at));
   m.order = order;
   // chances of their own again
   let k = seed * 13 + 5;
@@ -76,7 +80,7 @@ export function sampleConditions(match, minutes, how) {
 /* screen: new, board, matches, match, numbers, reel, player, settings, names or who; keys=1: both keys are there; menu: the one opened on New Match (serve or
    format; coin: the toss; speaker: iPhone's list of speakers; players, on Matches, its other list); start: a match on its way to the Watch (1), or one it has
    to be opened for (away); kind and names=0: how New Match stands; match: play, called, deuce, sudden, doubles, long,
-   unnamed, tiebreak, third, rest, over or none; make=1: the reel is made at once; made=1: as it is once made;
+   unnamed, tiebreak, third, rest, warm, pro, alone, over or none; length: what New Match is set to (setup.js); make=1: the reel is made at once; made=1: as it is once made;
    pane: story, narrator, music or place, open; place: in, or its weather (rain,9,22,dark); speaker: the one connected; story=1: as Claude had written it; writer: where a stand-in for Claude is (tools/pretend-claude.mjs); colour, style and music: what it is set to; body=0: nothing measured; past=0: no past matches; about: which
    past match (0 the latest), whose page, or the seat being filled (10); broker: signed in to The Tennis Broker, its first
    group chosen (1), its second (2), or its groups there but none chosen (0), long for long names, or a trouble's name;
@@ -120,10 +124,11 @@ export function sampleFor(query) {
     state: {
       match: now,
       matches: past,
-      setup: { ...setupOf({ kind: q.kind || (q.names === 'again' ? 'singles' : 'doubles'), players: q.names === '0' ? [] : q.names === 'again' ? [['Morag', ''], ['Sam', '']] : q.names === 'long' ? [['Alexandrina', 'Bartholomew'], ['Maximiliana', 'Christopher']] : [['Priya', 'Lewis'], ['Callum', 'Rhona']], server: 0, format: { sets: 3, final: 'tiebreak' } }), first: 0 },
+      setup: { ...setupOf({ kind: q.kind || (q.names === 'again' ? 'singles' : 'doubles'), players: q.names === '0' ? [] : q.names === 'again' ? [['Morag', ''], ['Sam', '']] : q.names === 'long' ? [['Alexandrina', 'Bartholomew'], ['Maximiliana', 'Christopher']] : [['Priya', 'Lewis'], ['Callum', 'Rhona']], server: 0, format: { sets: 3, final: 'tiebreak' } }), first: 0, ...(q.length ? { format: formatPicked({ format: { sets: 3 } }, q.length).format } : null) },
       start: q.start ? { id: new Date(AT).toISOString(), at: AT, setup: setupOf({ kind: 'doubles', players: [['Priya', 'Lewis'], ['Callum', 'Rhona']], server: 0 }), toss: null, first: 0, open: q.start !== 'away' } : null,
       about: q.screen === 'who' ? q.about || null : q.screen === 'player' ? q.about || 'Morag' : past.length ? past[Number(q.about) || 0].id : null,
       broker: brokerFor(q.broker),
+      warm: q.match === 'warm' ? { until: Date.now() + 272000 } : null,
       rest: q.match === 'rest' ? { until: Date.now() + REST.ends * 1000 - 6000, set: false } : null,
       people: q.past === '0' ? [] : ['Morag', 'Sam', 'Ewan', 'Priya', 'Fiona', 'Callum', 'Lewis', 'Rhona'],
       caption: q.match === 'called' ? 'Thirty–all' : q.match === 'deuce' ? 'Advantage Morag' : '',

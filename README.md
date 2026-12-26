@@ -32,7 +32,7 @@ is the same app (`com.franciscogozalo.lineumpire`).
   are on. It opens iPhone's own list of speakers (`modules/umpire/ios/Speaker.swift`, Apple's AVRoutePickerView lying unseen over
   the button the app draws, `src/ui/speaker.js`), so a Bluetooth speaker already paired is one touch away, and says the name of the
   one connected. A new one is still paired in Settings › Bluetooth first. Its picture is a loudspeaker: Bluetooth's own mark is a
-  trademark, and Apple has no symbol of it. From 1.2.0 (12); a build before it has no such button, whatever its update.
+  trademark, and Apple has no symbol of it. From 1.3.0; a build before it has no such button, whatever its update.
 - **A match goes one way**, from the Watch to iPhone (`src/core/state.js`): as it stands now, of which only the latest
   matters, and once it is over by itself, queued by watchOS until iPhone has it, so a match played with iPhone at home is
   there afterwards. iPhone sends the names it knows, their recordings, and whether its scoreboard is on.

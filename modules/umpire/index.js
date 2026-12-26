@@ -8,8 +8,8 @@ const Native = requireNativeModule('Umpire');
 export const have = (ids) => new Set(Native.have(ids));
 export const say = (call) => Native.say(call).catch(() => false);
 export const hush = () => { Native.hush().catch(() => {}); };
-// The scoreboard is on, with its sound: the Watch's calls are made here.
-export const board = (on) => { Native.board(!!on).catch(() => {}); };
+// Whether the Watch's calls are made here, locked or not; awake: there is a match to call.
+export const calls = (on, awake) => { Native.calls(!!on, !!awake).catch(() => {}); };
 // a recording's bytes, or a reel's music's ("music_25"), in base64; null when it isn't here
 export const bytes = (id) => Native.bytes(id).catch(() => null);
 export const keepName = (id, uri) => Native.keepName(id, uri).catch(() => false);
@@ -22,7 +22,7 @@ export const weatherHere = typeof Native.weather === 'function';
 export const places = (words) => Native.places(words).catch(() => null);
 export const weather = ({ lat, lon }, { from, to }) => Native.weather(lat, lon, from, to).catch(() => null);
 export const units = () => { try { return Native.units(); } catch (e) { return {}; } };
-// The speaker iPhone's sound goes to (ios/Speaker.swift), from build 12: { outside, name }, outside when it isn't iPhone's own; null in a build before
+// The speaker iPhone's sound goes to (ios/Speaker.swift), from 1.3.0: { outside, name }, outside when it isn't iPhone's own; null in a build before
 const speakers = typeof Native.speaker === 'function';
 export const speaker = () => { try { return speakers ? Native.speaker() : null; } catch (e) { return null; } };
 export function onSpeaker(fn) {

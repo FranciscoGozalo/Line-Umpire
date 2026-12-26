@@ -15,7 +15,7 @@ export function gamesIn(match, names) {
     const { side, server } = g;
     const at = Array.from({ length: g.to - g.from }, (_, i) => states[g.from + i]);
     const [x, y] = g.before;
-    const stood = g.tiebreak === 'match' ? 'one set all' : x === y ? `${x}–${y}` : `${Math.max(x, y)}–${Math.min(x, y)} to ${names[x > y ? 0 : 1]}`;
+    const stood = g.tiebreak === 'match' ? (g.set ? 'one set all' : 'the start') : x === y ? `${x}–${y}` : `${Math.max(x, y)}–${Math.min(x, y)} to ${names[x > y ? 0 : 1]}`;
     const behind = at.reduce((worst, s) => Math.max(worst, s.points[other(side)] - s.points[side]), 0);
     const down = at.find((s) => s.points[other(side)] - s.points[side] === behind);
     if (g.tiebreak) return `${n + 1}. At ${stood}, the ${g.tiebreak === 'match' ? 'match ' : ''}tie-break: ${names[side]} won it ${g.points[side]}–${g.points[other(side)]}${behind > 1 ? `, from ${down.points[side]}–${down.points[other(side)]} down` : ''}`;

@@ -6,29 +6,34 @@
 
    Sides 0 and 1 are the two players, or the two pairs in doubles. Side 0 is the side of whoever keeps the score. */
 
-export const GAMES = 6; // games to win a set, two clear; a tie-break at six all
+export const GAMES = 6; // games to win a set, two clear; a tie-break at as many all
 export const TIEBREAK_TO = 7;
 export const MATCH_TIEBREAK_TO = 10;
 
 /* The format:
      sets      3 (best of three) or 1
+     games     6, or 4 for short sets; with one set 8 too, a pro set, and 0: no games at all, a match tie-break on its own
      final     'set' (the final set is a set like the others) or 'tiebreak' (a match tie-break to ten in its place)
      deciding  true: at deuce the next point wins the game (Sudden-Death Deuce)
-     timed     true: the change of ends is timed (restAfter), which changes nothing in the score */
-export const FORMAT = { sets: 3, final: 'set', deciding: false, timed: false };
+     timed     true: the change of ends is timed (restAfter), which changes nothing in the score
+     warm      true: five minutes to warm up before it begins (WARM), which changes nothing in it either */
+export const FORMAT = { sets: 3, games: GAMES, final: 'set', deciding: false, timed: false, warm: false };
 
 const other = (side) => 1 - side;
 
+const matchTiebreak = (first, end) => ({ to: MATCH_TIEBREAK_TO, first, end, match: true });
+
 export function newScore({ server = 0, format = {} } = {}) {
+  const all = { ...FORMAT, ...format };
   return {
-    format: { ...FORMAT, ...format },
+    format: all,
     server, // who serves this game
     end: 0, // which way round the players stand: it turns at each change of ends
     points: [0, 0],
     games: [0, 0],
     sets: [], // each finished set: { games: [a, b], tiebreak: null | [a, b], match: bool }
     won: [0, 0], // sets won
-    tiebreak: null, // { to, first, end, match } while one is being played
+    tiebreak: all.games ? null : matchTiebreak(server, 0), // { to, first, end, match } while one is being played
     over: false,
     winner: null,
   };
@@ -63,7 +68,7 @@ function endSet(s, winner, events, tiebreak) {
 
 function startFinal(s, events) {
   if (s.over || !isFinal(s) || s.format.final !== 'tiebreak') return;
-  s.tiebreak = { to: MATCH_TIEBREAK_TO, first: s.server, end: s.end, match: true };
+  s.tiebreak = matchTiebreak(s.server, s.end);
   events.push({ type: 'tiebreak', match: true });
 }
 
@@ -89,10 +94,11 @@ function endGame(s, winner, events) {
   s.server = other(s.server);
   const odd = (s.games[0] + s.games[1]) % 2 === 1;
   if (odd) s.end = other(s.end);
-  if (s.games[winner] >= GAMES && s.games[winner] - s.games[other(winner)] >= 2) {
+  const { games } = s.format;
+  if (s.games[winner] >= games && s.games[winner] - s.games[other(winner)] >= 2) {
     endSet(s, winner, events, null);
     startFinal(s, events);
-  } else if (s.games[0] === GAMES && s.games[1] === GAMES) {
+  } else if (s.games[0] === games && s.games[1] === games) {
     s.tiebreak = { to: TIEBREAK_TO, first: s.server, end: s.end, match: false };
     events.push({ type: 'tiebreak', match: false });
   }
@@ -125,7 +131,7 @@ export function point(state, winner) {
 export function turnNow(s) {
   if (!s.tiebreak) return { side: s.server, n: Math.floor((s.games[0] + s.games[1]) / 2) };
   const turns = Math.floor((s.points[0] + s.points[1] + 1) / 2);
-  return { side: serverNow(s), n: (s.tiebreak.match ? 0 : GAMES) + Math.floor(turns / 2) };
+  return { side: serverNow(s), n: (s.tiebreak.match ? 0 : s.format.games) + Math.floor(turns / 2) };
 }
 
 /* The rest a point is followed by, in seconds: 90 at a change of ends, two minutes between sets. None after a set's first
@@ -133,6 +139,8 @@ export function turnNow(s) {
    (Rules of Tennis 29; ITF Duties and Procedures: "Announce "Time" after sixty (60)/ninety (90) seconds".) */
 export const REST = { ends: 90, set: 120 };
 export const TIME = 30;
+// The warm-up before a match, and after it "Time." (ITF Duties and Procedures: five minutes at most).
+export const WARM = 5 * 60;
 export function restAfter(s, events) {
   const has = (type) => events.some((e) => e.type === type);
   if (s.over || !has('game')) return 0;

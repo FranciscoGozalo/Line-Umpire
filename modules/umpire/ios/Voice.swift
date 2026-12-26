@@ -2,11 +2,17 @@
 // of the Watch's (targets/watch/Voice.swift). The score's words are built in (voice/); a name's recordings are kept in
 // Documents/names once made.
 //
-// iPhone speaks only while its scoreboard is on (Link.swift). Other sound is lowered while a call is said; between calls
-// the session starts again beside it, with a tone too low and too quiet to hear that keeps a Bluetooth speaker from going
-// to sleep and swallowing the start of the next call.
+// iPhone speaks for a match once its scoreboard has been opened (Link.swift), wherever it is by then: locked, in a bag beside
+// the speaker, or with another app in front (Francisco, 26 December 2026: "1 is critical"). Other sound is lowered while a
+// call is said; between calls the session starts again beside it, with a tone too low and too quiet to hear. That keeps a
+// Bluetooth speaker from going to sleep and swallowing the start of the next call, and the app running, as iOS lets one that
+// is playing (UIBackgroundModes, app.json), so that the next is said at once. After a quarter of an hour without a call it
+// stops, and both may sleep: the next thing the Watch asks for wakes the app again, and the tone with it.
+//
+// Every session here is one that mixes with other sound: iOS lets an app behind another, or behind the lock, start no other.
 
 import AVFoundation
+import UIKit
 
 final class Voice {
   static let shared = Voice()
@@ -17,9 +23,41 @@ final class Voice {
   private static let quiet = 15.0 * 60
   private var players: [AVAudioPlayer] = []
   private var hum: AVAudioPlayer? = nil
+  // a match is being called: between its calls the tone goes on
   private var awake = false
   private var after: DispatchWorkItem? = nil
   private var rest: DispatchWorkItem? = nil
+  // the moment between a call and the tone, when nothing plays, is still iPhone's to finish
+  private var busy = UIBackgroundTaskIdentifier.invalid
+
+  private init() {
+    let heard = NotificationCenter.default
+    let session = AVAudioSession.sharedInstance()
+    // a phone call, Siri or an alarm took the sound, and gives it back
+    heard.addObserver(forName: AVAudioSession.interruptionNotification, object: session, queue: .main) { [weak self] news in
+      let kind = (news.userInfo?[AVAudioSessionInterruptionTypeKey] as? NSNumber).flatMap { AVAudioSession.InterruptionType(rawValue: $0.uintValue) }
+      NSLog("[Umpire] iPhone’s sound was %@", kind == .ended ? "given back" : "taken")
+      if kind == .ended { self?.resume() } else { self?.stopPlayers() }
+    }
+    heard.addObserver(forName: AVAudioSession.mediaServicesWereResetNotification, object: session, queue: .main) { [weak self] _ in
+      self?.stopPlayers()
+      self?.hum = nil
+      self?.resume()
+    }
+    // a speaker that went, or came: the tone goes on through whatever there is now
+    heard.addObserver(forName: AVAudioSession.routeChangeNotification, object: session, queue: .main) { [weak self] _ in
+      guard let self, self.rest != nil, self.hum?.isPlaying == false else { return }
+      self.resume()
+    }
+    heard.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
+      if self?.hum?.isPlaying != true { self?.resume() }
+    }
+  }
+
+  /// The tone taken up again, unless a call is being said, which it follows by itself.
+  private func resume() {
+    if awake && players.isEmpty { settle() }
+  }
 
   private let built: Bundle? = {
     for bundle in [Bundle(for: UmpireModule.self), Bundle.main] {
@@ -67,7 +105,9 @@ final class Voice {
         at += player.duration
       }
     }
-    guard !made.isEmpty, begin([.duckOthers]) else { return false }
+    guard !made.isEmpty else { return false }
+    hold()
+    guard begin([.duckOthers]) else { settle(); return false }
     for (player, _) in made { player.prepareToPlay() }
     let clock = made[0].0.deviceCurrentTime + 0.03
     var started = false
@@ -84,9 +124,21 @@ final class Voice {
     settle()
   }
 
+  /// A match is being called, or no longer is. Told again what it knows, it changes nothing.
   func keepAwake(_ on: Bool) {
+    guard on != awake else { return }
     awake = on
     if players.isEmpty { settle() }
+  }
+
+  private func hold() {
+    guard busy == .invalid else { return }
+    busy = UIApplication.shared.beginBackgroundTask(withName: "A call") { [weak self] in self?.letGo() }
+  }
+  private func letGo() {
+    guard busy != .invalid else { return }
+    UIApplication.shared.endBackgroundTask(busy)
+    busy = .invalid
   }
 
   private func stopPlayers() {
@@ -115,16 +167,29 @@ final class Voice {
     rest = nil
     hum?.stop()
     try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+    defer { letGo() }
     guard awake, begin([.mixWithOthers]) else { return }
     if hum == nil {
       hum = try? AVAudioPlayer(data: Voice.tone(), fileTypeHint: AVFileType.wav.rawValue)
       hum?.numberOfLoops = -1
     }
-    hum?.play()
-    let sleep = DispatchWorkItem { [weak self] in self?.keepAwake(false) }
+    let on = hum?.play() ?? false
+    if !on { NSLog("[Umpire] the tone between calls did not start") }
+    let sleep = DispatchWorkItem { [weak self] in self?.doze() }
     rest = sleep
     DispatchQueue.main.asyncAfter(deadline: .now() + Voice.quiet, execute: sleep)
   }
+
+  /// Nothing has been called for a while: iPhone and the speaker may sleep, until the next call.
+  private func doze() {
+    rest = nil
+    guard players.isEmpty else { return }
+    hum?.stop()
+    try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+  }
+
+  /// What the voice is doing, for a line in the log.
+  var state: String { "\(players.isEmpty ? "between calls" : "calling"), the tone \(hum?.isPlaying == true ? "on" : "off")" }
 
   /// One second of a 20 Hz tone at a five-hundredth of full level, in memory: 8,000 samples a second, 16-bit.
   private static func tone() -> Data {

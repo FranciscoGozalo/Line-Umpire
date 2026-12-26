@@ -3,7 +3,7 @@
     "name": "Umpire",
     "slug": "line-umpire",
     "scheme": "umpire",
-    "version": "1.2.0",
+    "version": "1.3.0",
     "runtimeVersion": {
       "policy": "appVersion"
     },
@@ -30,6 +30,7 @@
         "com.apple.developer.weatherkit": true
       },
       "infoPlist": {
+        "UIBackgroundModes": ["audio"],
         "NSHealthShareUsageDescription": "Umpire shows your heart rate, calories and distance for the match, on iPhone and in its reel if you choose.",
         "NSHealthUpdateUsageDescription": "Umpire adds your match to Fitness as a tennis workout, which is also how it opens on Apple Watch when you start a match here."
       }

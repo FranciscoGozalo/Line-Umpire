@@ -4,11 +4,11 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import test from 'node:test';
 import { curve, flowIn, marksOf, placed, setEnds, setWords, standing, through } from '../src/core/chart.js';
-import { boardOf, setupOf, stateOf } from '../src/core/match.js';
+import { boardOf, formatOf, formatWords, give, playBegins, readMatch, resultOf, setupOf, startMatch, stateOf } from '../src/core/match.js';
 import { rivalryOf, rosterOf, tallyOf } from '../src/core/players.js';
 import { pastMatches, sampleFor } from '../src/core/sample.js';
 import { formatItems, formatPicked, emptySeat, lengthWords, named, nextSetup, nobody, seat, seatOf, seatsOf, serveIn, serveItems, servePicked, serveWords } from '../src/core/setup.js';
-import { readStart, startOf } from '../src/core/state.js';
+import { readStart, startOf, takeIn } from '../src/core/state.js';
 import { hours, statsOf } from '../src/core/stats.js';
 import { CAP, FIGURES, fitted, LINE, shapeFor, sizeFor, STATUS, widthOf } from '../src/ui/shape.js';
 import { SHAPES } from '../tools/preview.mjs';
@@ -143,6 +143,40 @@ test('the format’s menu ticks what is chosen and changes one thing at a time',
   assert.equal(formatPicked(setup, 'deciding').format.deciding, true);
   assert.equal(formatPicked(setup, 'singles').kind, 'singles');
   assert.equal(formatItems(setup).filter((x) => x.on).length, 3);
+});
+
+test('how long a match is: one of four, and with sets to play they can be short ones', () => {
+  const on = (x) => formatItems(x).filter((i) => i.on).map((i) => i.id);
+  const pick = (...ids) => ids.reduce((x, id) => setupOf(formatPicked(x, id)), setup);
+  const words = (...ids) => [lengthWords(pick(...ids)), formatWords(pick(...ids).format)];
+  assert.deepEqual(words('short'), ['Short Sets', 'Best of three short sets · match tie-break']);
+  assert.deepEqual(words('one', 'short'), ['One Short Set', 'One short set']);
+  assert.deepEqual(words('pro', 'deciding'), ['Pro Set', 'Pro set · sudden-death deuce']);
+  assert.deepEqual(words('deciding', 'tiebreak'), ['Match Tie-Break', 'Match tie-break']);
+  assert.deepEqual(on(pick('tiebreak')), ['doubles', 'tiebreak']);
+  assert.ok(!formatItems(pick('tiebreak')).some((x) => ['short', 'final', 'deciding', 'timed'].includes(x.id)), 'nothing it has no use for');
+  assert.ok(!formatItems(pick('pro')).some((x) => ['short', 'final'].includes(x.id)));
+  assert.deepEqual([pick('short', 'one').format.games, pick('short', 'pro').format.games, pick('pro', 'three').format.games], [4, 8, 6]);
+  // a match kept before there were any but sets to six, and what can’t be read
+  for (const f of [{ sets: 1 }, { sets: 3, games: 8 }, { sets: 3, games: 0 }, { sets: 1, games: 5 }]) assert.equal(formatOf(f).games, 6);
+});
+
+test('the warm-up comes before a match, and is no part of how long it was', () => {
+  const warm = setupOf(formatPicked(setup, 'warm'));
+  assert.equal(warm.format.warm, true);
+  assert.equal(formatWords(warm.format), formatWords(setup.format), 'nor of what kind it was');
+  const t = Date.UTC(2026, 11, 26, 10, 0);
+  let m = playBegins(startMatch(setupOf({ ...warm, kind: 'singles', format: { sets: 1, games: 0, warm: true } }), t), t + 300000);
+  for (let i = 1; i <= 10; i++) m = give(m, 0, [true, true], {}, t + 300000 + i * 30000).match;
+  assert.deepEqual([m.when[0], m.when.at(-1), resultOf(m).minutes, statsOf(m).minutes], [30, 300, 5, 5]);
+  assert.equal(readMatch(JSON.parse(JSON.stringify(m))).from, t + 300000);
+  assert.equal(playBegins(m, t), m, 'and once there is a point there is no going back to it');
+  // iPhone hears of it from the Watch, for as long as it lasts
+  const begun = startMatch(warm, t);
+  const mine = takeIn({ match: null, matches: [], people: [] }, { by: 'watch', match: begun, sentAt: t, warm: { until: t + 300000 } });
+  assert.deepEqual(mine.warm, { until: t + 300000 });
+  assert.equal(takeIn(mine, { by: 'watch', match: playBegins(begun, t + 100000), sentAt: t + 100000 }).warm, null);
+  assert.equal(takeIn(mine, { by: 'watch', sentAt: t + 100000 }).warm, null, 'nor without a match');
 });
 
 test('the next match starts from the last, with the other side serving', () => {

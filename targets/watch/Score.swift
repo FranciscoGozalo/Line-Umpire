@@ -7,16 +7,33 @@
 import Foundation
 
 struct Format: Equatable {
-    static let games = 6           // games to win a set, two clear; a tie-break at six all
+    static let usual = 6           // games to win a set, two clear; a tie-break at as many all
     static let tiebreakTo = 7
     static let matchTiebreakTo = 10
 
     var sets: Int = 3              // 3 (best of three) or 1
+    var games: Int = usual         // 6, or 4 for short sets; with one set 8 too, a pro set, and 0: a match tie-break on its own
     var finalTiebreak: Bool = false // a match tie-break to ten in place of the final set
     var deciding: Bool = false     // at deuce the next point wins the game (Sudden-Death Deuce)
     var timed: Bool = false        // the change of ends is timed (Score.rest), which changes nothing in the score
+    var warm: Bool = false         // five minutes to warm up before it begins (Score.warm), which changes nothing in it either
 
     var setsToWin: Int { sets == 1 ? 1 : 2 }
+
+    /// How long it is, one of four, as iPhone's menu has them (src/core/setup.js); with sets to play, they can be short ones too.
+    enum Length: Hashable { case three, one, pro, tiebreak }
+    var length: Length {
+        get { sets != 1 ? .three : games == 0 ? .tiebreak : games == 8 ? .pro : .one }
+        set {
+            let set = short ? 4 : Format.usual
+            sets = newValue == .three ? 3 : 1
+            games = newValue == .tiebreak ? 0 : newValue == .pro ? 8 : set
+        }
+    }
+    var short: Bool {
+        get { games == 4 }
+        set { games = newValue ? 4 : Format.usual }
+    }
 }
 
 enum Event: Equatable {
@@ -53,7 +70,10 @@ struct Score: Equatable {
     init(server: Int = 0, format: Format = Format()) {
         self.server = server
         self.format = format
+        if format.games == 0 { tiebreak = matchTiebreak }
     }
+
+    private var matchTiebreak: Tiebreak { Tiebreak(to: Format.matchTiebreakTo, first: server, end: end, match: true) }
 
     /// Who serves the point about to be played. In a tie-break: one point, then two each.
     var serverNow: Int {
@@ -102,10 +122,10 @@ struct Score: Equatable {
         server = 1 - server
         let odd = (games[0] + games[1]) % 2 == 1
         if odd { end = 1 - end }
-        if games[side] >= Format.games && games[side] - games[1 - side] >= 2 {
+        if games[side] >= format.games && games[side] - games[1 - side] >= 2 {
             endSet(side, nil, match: false, &events)
             startFinal(&events)
-        } else if games[0] == Format.games && games[1] == Format.games {
+        } else if games[0] == format.games && games[1] == format.games {
             tiebreak = Tiebreak(to: Format.tiebreakTo, first: server, end: end, match: false)
             events.append(.tiebreak(match: false))
         }
@@ -128,7 +148,7 @@ struct Score: Equatable {
 
     private mutating func startFinal(_ events: inout [Event]) {
         guard !over, format.sets != 1, won == [1, 1], format.finalTiebreak else { return }
-        tiebreak = Tiebreak(to: Format.matchTiebreakTo, first: server, end: end, match: true)
+        tiebreak = matchTiebreak
         events.append(.tiebreak(match: true))
     }
 
@@ -137,7 +157,7 @@ struct Score: Equatable {
     var turnNow: (side: Int, n: Int) {
         guard let tb = tiebreak else { return (server, (games[0] + games[1]) / 2) }
         let turns = (points[0] + points[1] + 1) / 2
-        return (serverNow, (tb.match ? 0 : Format.games) + turns / 2)
+        return (serverNow, (tb.match ? 0 : format.games) + turns / 2)
     }
 
     /// The rest a point is followed by, in seconds: 90 at a change of ends, two minutes between sets, and none after a
@@ -154,6 +174,8 @@ struct Score: Equatable {
     }
     /// How much of a rest is left as the umpire says "Time."
     static let time = 30
+    /// The warm-up before a match, in seconds, and after it "Time."
+    static let warm = 5 * 60
 
     /// Whether the point about to be played decides its game: deuce, where the next point wins it.
     var isDecider: Bool { !over && tiebreak == nil && format.deciding && points == [3, 3] }

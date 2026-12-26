@@ -9,6 +9,7 @@
    A place is { name, line, lat, lon }, { indoors: true }, or null where nobody has said. Its weather is Apple's own for the hours
    of the match ({ at, c, kind, kmh, day }: src/weather.js asks for it), so it is true by the hour and never by the point: it
    can't be said to have done anything to anyone. */
+import { startOfPlay } from './match.js';
 
 /* Every kind Apple has: what the page says, what is said of it, the picture, and what is true of it. */
 const KINDS = {
@@ -70,7 +71,7 @@ export const placeKey = (place) => (!place ? '' : place.indoors ? 'indoors' : `$
 
 // The hours a match was played in, for Apple to be asked about: from the start of its first to the end of its last.
 export function hoursOf(match, minutes) {
-  const from = Date.parse(match.id);
+  const from = startOfPlay(match);
   if (!Number.isFinite(from)) return null;
   return { from: Math.floor(from / HOUR) * HOUR, to: (Math.floor((from + minutes * 60000) / HOUR) + 1) * HOUR };
 }
@@ -93,7 +94,7 @@ export const partOf = (hour) => (hour < 5 ? null : hour < 12 ? 'morning' : hour 
 /* hours: readHours', where the weather has been found. units: { f: Fahrenheit, mph }, as the iPhone is set. time: when it began,
    as this iPhone writes it (src/when.js). hour: the hour it began, by this iPhone's clock. */
 export function sceneOf(match, minutes, { place = null, hours = null, units = {}, time = '', hour } = {}) {
-  const began = Date.parse(match.id);
+  const began = startOfPlay(match);
   if (!Number.isFinite(began)) return null;
   const scene = { part: partOf(hour == null ? new Date(began).getHours() : hour), time, minutes, indoors: !!(place && place.indoors), weather: null };
   if (!place || place.indoors || !hours) return scene;

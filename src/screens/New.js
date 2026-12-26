@@ -6,17 +6,19 @@
 import React, { useEffect, useState } from 'react';
 import { AppState, StyleSheet, View } from 'react-native';
 import { watch } from '../../modules/umpire';
-import { formatWords, isOver, sideLabels, voices } from '../core/match';
+import { formatWords, isOver, sampleOf, sideLabels, voices } from '../core/match';
 import { statsFor } from '../core/players';
 import { formatItems, formatPicked, lengthWords, nobody, serveItems, serveIn, servePicked, serveWords } from '../core/setup';
 import { momentsOf, tellingOf } from '../core/stats';
+import { hear, stopHearing, useHearing } from '../hearing';
 import { STOPPED, useStopped } from '../names';
 import { previewMenu, previewScreen } from '../preview';
-import { begin, hasName, setUp, useUmpire } from '../umpire';
+import { begin, callHere, calling, hasName, setUp, useUmpire } from '../umpire';
 import { Panel } from '../ui/card';
 import { useEnd } from '../ui/end';
+import { HearRound } from '../ui/hear';
 import { ClockIcon, GearIcon, SpeakerIcon, WatchIcon } from '../ui/icons';
-import { Compared, Go, Round, Row, Rows, Rule, Section, Tx } from '../ui/kit';
+import { Compared, Go, Round, Row, Rows, Rule, Section, SwitchRow, Tx } from '../ui/kit';
 import { Playing, Setting } from '../ui/matchup';
 import { MenuCapsule } from '../ui/menu';
 import { Page, usePaneWidth, useShape } from '../ui/page';
@@ -79,10 +81,12 @@ function SoFar({ match, most, tight, moments }) {
 export default function New({ go }) {
   const T = useType();
   const sh = useShape();
-  const { match, matches, setup } = useUmpire();
+  const { match, matches, people, says, setup, warm } = useUmpire();
   const trouble = useWatch();
   const stopped = useStopped();
   const heard = useSpeaker();
+  const trying = useHearing();
+  useEffect(() => stopHearing, []);
   const unsaid = stopped ? [...setup.players.flat(), ...voices(setup)].find((n) => n && !hasName(n)) : null;
   const [toss, setToss] = useState(null);
   const [coin, setCoin] = useState(previewMenu === 'coin');
@@ -101,7 +105,7 @@ export default function New({ go }) {
   const head = pad.t + 61;
   const tall = kind === 'open' ? h - head - pad.b : kind === 'tall' ? mid - head - 30 : kind === 'phone' ? 268 : 0;
   const card = live
-    ? <Playing match={live} w={left} onPress={() => go('board')} tall={kind === 'open' || kind === 'tall' ? tall : 0} line={kind === 'open' ? h - head - pad.b - 250 : kind === 'phone' ? 190 : kind === 'closed' ? 160 : 0} short={kind === 'low'} />
+    ? <Playing match={live} warm={!!warm} w={left} onPress={() => go('board')} tall={kind === 'open' || kind === 'tall' ? tall : 0} line={kind === 'open' ? h - head - pad.b - 250 : kind === 'phone' ? 190 : kind === 'closed' ? 160 : 0} short={kind === 'low'} />
     : <Setting {...{ setup, matches, choose }} w={left} most={LARGEST[kind][pairs ? 1 : 0]} apart={kind === 'tall' || kind === 'low'} tall={tall} />;
 
   const under = right < 330;
@@ -112,12 +116,22 @@ export default function New({ go }) {
         <MenuCapsule name="serve" title={serveIn(setup, setup.first, half - 52)} ball items={serveItems(setup, setup.first)} onPick={pickServe} label={`${serveWords(setup, setup.first)} first`} style={under ? null : s.half} />
         <MenuCapsule name="format" title={lengthWords(setup)} arrows items={formatItems(setup)} onPick={(id) => change(formatPicked(setup, id))} label={`The match: ${formatWords(setup.format)}`} style={under ? null : s.half} />
       </View>
-      {heard ? <SpeakerCapsule to={heard} w={right} /> : null}
+      {heard ? (
+        <View style={s.beside}>
+          <View style={s.half}><SpeakerCapsule to={heard} w={right - 60} /></View>
+          <HearRound of={trying && trying.id === 'speaker' ? trying : null} title="the umpire" onPress={() => hear('speaker', sampleOf(says, [...setup.players.flat(), ...people].find(hasName)).recordings)} />
+        </View>
+      ) : null}
     </View>
   );
   // as many of the last matches as there is room for
   const last = matches.slice(0, kind === 'open' ? 3 : kind === 'tall' ? 2 : kind === 'phone' && !pairs && h > (heard ? 900 : 780) ? 2 : 1);
-  const rest = live ? <SoFar match={live} most={kind === 'open' ? 6 : 3} tight={right < 330} moments={kind === 'open'} /> : (
+  const rest = live ? (
+    <View style={s.parts}>
+      <Rows><SwitchRow title="Call the Score" detail="With iPhone locked or another app open, too." value={calling()} onChange={callHere} /></Rows>
+      <SoFar match={live} most={kind === 'open' ? 6 : 3} tight={right < 330} moments={kind === 'open'} />
+    </View>
+  ) : (
     <View style={s.parts}>
       {trouble ? <Rows><Row left={<View style={s.icon}><WatchIcon size={26} /></View>} title={trouble} /></Rows> : null}
       {chooses}

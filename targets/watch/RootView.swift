@@ -1,4 +1,4 @@
-// The Watch app's pages: before a match, setting it up (StartView); in one, the court, and below it (turn the Digital
+// The Watch app's pages: before a match, setting it up (StartView); its warm-up, if it has one; in it, the court, and below it (turn the Digital
 // Crown, or swipe up) the few things that aren't a point (MoreView); after it, the result.
 
 import SwiftUI
@@ -15,7 +15,7 @@ struct RootView: View {
                     ResultView(match: match)
                 } else {
                     TabView(selection: $page) {
-                        CourtView(front: page == 0).tag(0)
+                        if let warm = umpire.warm { WarmView(warm: warm).tag(0) } else { CourtView(front: page == 0).tag(0) }
                         MoreView(page: $page).tag(1)
                     }
                     .tabViewStyle(.verticalPage)
@@ -24,6 +24,35 @@ struct RootView: View {
             .onAppear { page = ["more", "server"].contains(umpire.shown) ? 1 : 0 }
         } else {
             StartView()
+        }
+    }
+}
+
+/// The warm-up: what is left of its five minutes, as large as it goes, then Time; and at any moment the way on.
+struct WarmView: View {
+    @EnvironmentObject private var umpire: Umpire
+    @Environment(\.isLuminanceReduced) private var dimmed
+    let warm: Warm
+
+    var body: some View {
+        VStack(spacing: 4) {
+            Spacer(minLength: 0)
+            TimelineView(.periodic(from: warm.from, by: 1)) { clock in
+                let left = max(0, Int(warm.until.timeIntervalSince(clock.date).rounded(.up)))
+                VStack(spacing: 0) {
+                    if left > 0 { Text("Warm-Up").font(.system(size: 16, weight: .medium)).foregroundStyle(Color.soft) }
+                    // with the wrist down it may be drawn too seldom for seconds
+                    Text(left == 0 ? "Time" : dimmed ? "\((left + 59) / 60) min" : "\(left / 60):\(left % 60 < 10 ? "0" : "")\(left % 60)")
+                        .font(.system(size: 64, weight: .semibold))
+                        .monospacedDigit()
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(left == 0 ? "Time" : "Warm-up, \(left / 60) minutes \(left % 60) seconds left")
+            }
+            Spacer(minLength: 0)
+            MainButton(title: "Start Match") { umpire.play() }
         }
     }
 }
@@ -40,7 +69,7 @@ struct MoreView: View {
             VStack(spacing: 6) {
                 PulseView()
                 // from iPhone, while its scoreboard is on: the Watch itself never makes a sound
-                if umpire.board || umpire.shown != nil { row("Say It Again", "megaphone.fill") { umpire.sayAgain() } }
+                if umpire.warm == nil && (umpire.board || umpire.shown != nil) { row("Say It Again", "megaphone.fill") { umpire.sayAgain() } }
                 // in singles there is only the other one; in doubles, whoever it is by name
                 row("Change Server", "tennisball.fill") {
                     guard let match = umpire.match else { return }
