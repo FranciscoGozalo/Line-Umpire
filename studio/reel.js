@@ -74,7 +74,8 @@ function board(ctx, reel, ms) {
     ctx.textAlign = 'left';
     ctx.restore();
   });
-  const rule = easeOut(prog(ms, 420, 700)) * (first.id === 'meet' ? up : 1);
+  // drawn once the names are above it, never through one on its way
+  const rule = easeOut(prog(ms, 420, 700)) * (first.id === 'meet' ? easeOut(prog(up, 0.95, 0.05)) : 1);
   if (rule > 0) {
     ctx.save();
     ctx.globalAlpha *= rule;
@@ -394,7 +395,8 @@ const PAGES = {
     draw(ctx, k) {
       const { label, pair, mine, line, to, then, side } = k.data;
       const [come, won] = k.lands;
-      const lost = easeOut(prog(k.at, won, 240));
+      // a point is won: the other side's figure goes first. Games in a row, a set or a tie-break took longer than one point
+      const lost = k.data.point ? easeOut(prog(k.at, won, 240)) : 0;
       const gone = prog(k.at, won + 210, GOING);
       if (gone < 1) {
         k.piece(come, 1, () => {

@@ -181,7 +181,7 @@ const PAGES = {
     };
   },
   // the one moment it turned on (story.js): what it was, and once the point is won what it became. pair: the two figures of what it was,
-  // mine: which of them is whoever won it's
+  // mine: which of them is whoever won it's; point: it was one point
   turn: ({ plot, names, match }) => {
     const { turn } = plot;
     if (!turn) return null;
@@ -198,8 +198,8 @@ const PAGES = {
       const now = won ? `${upper(setIn(match, set))}, ${won.join('–')}.` : x > y ? `${We} ${lead} ${x}–${y}.` : x === y ? `Level at ${x}–${y}.` : `${We} ${are} back to ${x}–${y}.`;
       return `${now} It could have been ${turn.else.join('–')}.`;
     };
-    if (kind === 'saved') return { label: count > 1 ? `Match point. The last of ${count}` : 'Match point', from: from.join('–'), pair: from, mine, line: `Against ${who === 'Us' ? 'us' : who === 'You' ? 'you' : who === 'Them' ? 'them' : who}, ${games ? `at ${games.join('–')} ${place}` : place}`, to: 'Saved.', then: who, side };
-    if (kind === 'held' || kind === 'broke') return { label: decider ? 'Sudden-death deuce' : 'Break point', from: from.join('–'), pair: from, mine, line: `On ${of(names[kind === 'held' ? side : 1 - side])} serve, at ${games.join('–')} ${place}`, to: kind === 'held' ? 'Saved.' : 'Broken.', then: after(), side };
+    if (kind === 'saved') return { label: count > 1 ? `Match point. The last of ${count}` : 'Match point', from: from.join('–'), pair: from, mine, line: `Against ${who === 'Us' ? 'us' : who === 'You' ? 'you' : who === 'Them' ? 'them' : who}, ${games ? `at ${games.join('–')} ${place}` : place}`, to: 'Saved.', then: who, side, point: true };
+    if (kind === 'held' || kind === 'broke') return { label: decider ? 'Sudden-death deuce' : 'Break point', from: from.join('–'), pair: from, mine, line: `On ${of(names[kind === 'held' ? side : 1 - side])} serve, at ${games.join('–')} ${place}`, to: kind === 'held' ? 'Saved.' : 'Broken.', then: after(), side, point: true };
     if (kind === 'games') return { label: 'The score', from: from.join('–'), pair: from, mine, line: `${who}, ${place}`, to: `${count} games in a row`, then: who, side };
     // a set or a tie-break from where it looked worst
     const [x, y] = from;
