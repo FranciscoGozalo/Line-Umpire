@@ -299,3 +299,11 @@ real umpire would"), as real umpires do it: the score itself is only ever worded
   composed with a real key; Health's question at the
   first match, the workout in Fitness and what the Watch measured on the match's page; whether a
   row and Fault are easy to hit between points; and the double pinch, which no simulator can make.
+- What was sent to 1.2.0 (8) as updates on 26 December 2026: the reel's styles, colours and songs (12109127), its story and the
+  log (d7844207), the moving backgrounds and the story from any AI (d574cc6e), and, from ded514f, the tennis backgrounds with
+  the faults, serving under pressure and by set, and head to head (48991d32).
+- **1.2.0 (9)**, made from 84d2813 the same day (Francisco: "Do 1 to 7"): on the Watch, a half held for an ace or a winner, and the
+  heart rate at each point. The iPhone's native side is as in 8, so an update from the head of this branch reaches both;
+  on 8 nothing is recorded of aces, winners or the heart rate by point, and the pages leave them out. The match with halves
+  held that the Watch plays by itself on GitHub's Mac (`-umpirePlay a1wba0ab`) is held to its log there; a finger holding
+  a real one is still to be tried.
