@@ -21,7 +21,7 @@ const OPENING = 30000; // how long a reel asked for early waits for its page
 const ANSWERS = 3000; // and Cancel for the page to stop
 
 /* Through its ref: make({ content, name, music, cues, onProgress }) → { uri, silent, gap (where its music falls silent, or null) },
-   and cancel(). name: the file's; cues: what is heard in it (src/core/reel.js cuesOf). Asked for before the page has opened, a
+   and cancel(). picture(name) → { uri }: what is shown, where it is a picture (core/picture.js). name: the file's; cues: what is heard in it (src/core/reel.js cuesOf). Asked for before the page has opened, a
    reel waits for it and is then made. play(wait): the film just made, watched with its sound in the reel's place, until content
    changes (wait: from its own button). hear(track in base64, or null): a song by itself; onHeard() once it is over or was stopped. content: the reel shown
    playing; still: one picture of it. label: what the film is, to VoiceOver, once there is one to play. */
@@ -52,7 +52,12 @@ export const Studio = forwardRef(function Studio({ content, still, style, onHear
   useImperativeHandle(ref, () => ({
     make: ({ content: reel, name, music, cues, onProgress }) => new Promise((ok, no) => {
       if (job.current) { no(new Error('stopped')); return; }
-      job.current = { ok, no, name, onProgress, file: null, ask: `studio.make(${JSON.stringify({ content: reel, music, cues })})`, wait: null };
+      job.current = { ok, no, name: `${name}.mp4`, onProgress, file: null, ask: `studio.make(${JSON.stringify({ content: reel, music, cues })})`, wait: null };
+      if (ready.current) begin(); else job.current.wait = setTimeout(() => fail('stopped'), OPENING);
+    }),
+    picture: (name) => new Promise((ok, no) => {
+      if (job.current) { no(new Error('stopped')); return; }
+      job.current = { ok, no, name: `${name}.png`, file: null, ask: 'studio.picture()', wait: null };
       if (ready.current) begin(); else job.current.wait = setTimeout(() => fail('stopped'), OPENING);
     }),
     play: (wait) => run(`studio.play(${!!wait})`),
@@ -78,7 +83,7 @@ export const Studio = forwardRef(function Studio({ content, still, style, onHear
     try {
       if (m.type === 'piece') {
         if (!j.file) {
-          j.file = new File(room(), `${j.name}.mp4`);
+          j.file = new File(room(), j.name);
           j.file.create();
         }
         j.file.writeSync(m.data, { encoding: 'base64', append: true });

@@ -98,7 +98,7 @@ export function Playing({ match, warm, w, onPress, tall, line, short }) {
   return (
     <Card style={[s.card, { minHeight: tall }]}>
       <Pressable accessibilityRole="button" accessibilityLabel={`${now}. ${names[0]} ${sets(0).join(' ')}, ${points(0)}. ${names[1]} ${sets(1).join(' ')}, ${points(1)}`} accessibilityHint="Opens the scoreboard." onPress={onPress} style={({ pressed }) => [s.sides, { opacity: pressed ? 0.6 : 1 }]}>
-        <Head left={now} right={line && stats && setup.format.sets === 3 ? formatWords(setup.format).split(' · ')[0] : stats ? long(stats.minutes) : null} />
+        <Head left={now} right={!stats ? null : !line ? long(stats.minutes) : setup.format.sets === 3 ? formatWords(setup.format).split(' · ')[0] : null} />
         {[1, 0].map((side) => (
           <React.Fragment key={side}>
             {side ? null : <Rule />}

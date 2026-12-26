@@ -5,10 +5,12 @@
                                   pieces, and keeps it here to be watched
      studio.play(wait)            the film just made, with its sound, in the reel's place, with iPhone's own controls, until
                                   the next show (wait: not until its own button is tapped)
+     studio.picture()             what is shown, where it is a picture (picture.js), handed over in pieces as a film is
      studio.hear(track)           a song by itself, the reel starting over with it ('heard' once it is over); null stops it
      studio.cancel()
    and it answers with messages: { type: 'ready' | 'progress' | 'piece' | 'done' | 'error' | 'playing' | 'heard' }. */
 import { film, canFilm } from './film.js';
+import { drawPicture } from './picture.js';
 import { drawFrame, lengthOf, stillMs } from './reel.js';
 
 const canvas = document.getElementById('view');
@@ -30,8 +32,8 @@ let made = null; // the film just made, for the page itself to play
 function frame(now) {
   requestAnimationFrame(frame);
   if (!content || making || !screen.hidden) return;
-  if (still) {
-    if (drawn !== content) { drawFrame(canvas, content, stillMs(content)); drawn = content; }
+  if (still || content.picture) {
+    if (drawn !== content) { if (content.picture) drawPicture(canvas, content); else drawFrame(canvas, content, stillMs(content)); drawn = content; }
     return;
   }
   if (!from) from = now;
@@ -106,6 +108,10 @@ window.studio = {
     }
     making = false;
     from = 0;
+  },
+  picture() {
+    drawPicture(canvas, content);
+    canvas.toBlob((blob) => { (blob ? hand({ blob, ext: 'png' }) : Promise.reject(new Error('empty'))).catch((e) => tell({ type: 'error', why: e.message })); }, 'image/png');
   },
   play(wait) {
     if (!made) return;

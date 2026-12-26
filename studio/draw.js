@@ -125,11 +125,12 @@ function parts() {
   }, r * 2, r * 2));
   return kept;
 }
-export function ground(ctx, ms) {
+// tall: a picture's height, where it isn't a reel's
+export function ground(ctx, ms, tall = H) {
   const d = drift(ms);
   ctx.fillStyle = C.flat;
   ctx.fillRect(0, 0, W, H);
-  parts().forEach((lamp, n) => { const [r, at] = LAMPS[n]; const [x, y] = at(d); ctx.drawImage(lamp, Math.round(x - r), y - r); });
+  parts().forEach((lamp, n) => { const [r, at] = LAMPS[n]; const [x, y] = at(d); ctx.drawImage(lamp, Math.round(x - r), y - r + (n ? tall - H : 0)); });
 }
 // The ground's own colour at a place, [r, g, b]: what words there are read against (test/looks.test.mjs).
 export function groundAt(of, x, y, ms) {

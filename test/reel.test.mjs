@@ -17,7 +17,9 @@ import { MUSIC, SECTIONS, USUAL, bodyRows, cuesOf, inPages, reelOf, saidIn, sect
 import { narrated, spokenIn, wavSeconds } from '../src/core/narrator.js';
 import { soundSeconds } from '../src/core/sound.js';
 import { gapAt, levels, playings } from '../studio/film.js';
+import { drawPicture } from '../studio/picture.js';
 import { drawFrame } from '../studio/reel.js';
+import { pictureOf, saidOf as pictureSaid } from '../src/core/picture.js';
 import { crossing, wordsOn } from './support/page.mjs';
 
 const FOUR = [['Priya', 'Lewis'], ['Callum', 'Rhona']];
@@ -599,4 +601,27 @@ test('no words ever cross others, on any page or between two', () => {
   }
   [globalThis.document, globalThis.Path2D] = before;
   assert.deepEqual([...crossed], []);
+});
+
+// Francisco, 26 December 2026: "Do 1 to 6": the result as a picture
+test('a result as a picture says what happened, and none of its words cross', () => {
+  const before = [globalThis.document, globalThis.Path2D];
+  globalThis.document = { createElement: () => wordsOn().canvas };
+  globalThis.Path2D = class {};
+  const page = wordsOn();
+  try {
+    for (const match of [...pastMatches(), easy, stop(easy, 30), ...[{ sets: 1, games: 0 }, { sets: 1, games: 8 }, { sets: 3, games: 4 }].map((format, i) => playedOut({ at: at(20), players: [['Alexandrina', 'Bartholomew'], ['Priya', 'Callum']], seed: 40 + i, format, final: 'tiebreak', order: '00' }))]) {
+      const stats = statsOf(match);
+      const picture = pictureOf(match, stats, { day: 'Sun, Dec 20' });
+      assert.ok(picture.figures.length >= 2 && picture.figures.length <= 3);
+      assert.deepEqual(picture.figures[1], { value: stats.points.join('–'), line: 'Points won' });
+      assert.ok(!/undefined|null|NaN/.test(JSON.stringify(picture.figures) + pictureSaid(picture)), pictureSaid(picture));
+      assert.ok(!/heart|calorie|kcal|km/i.test(JSON.stringify(picture)), 'nothing the Watch measured');
+      page.take();
+      drawPicture(page.canvas, picture);
+      const words = page.take();
+      assert.ok(words.some((w) => w.text === picture.names[0] || w.text.endsWith('…')));
+      assert.deepEqual(crossing(words).map(([a, b]) => `${a.text} × ${b.text}`), []);
+    }
+  } finally { [globalThis.document, globalThis.Path2D] = before; }
 });

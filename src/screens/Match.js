@@ -2,7 +2,7 @@
    Then what Apple Watch measured, and the numbers that tell it, the rest of them a page away; and its reel. On an open iPhone Duo the first is one half and
    the second the other. */
 import React from 'react';
-import { Share, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { resultOf, sideLabels, stateOf } from '../core/match';
 import { statsFor } from '../core/players';
 import { taleOf, tellingOf } from '../core/stats';
@@ -85,7 +85,7 @@ export default function Match({ go, back, id }) {
     <Page
       onBack={back}
       bar={dayOf(id)}
-      actions={<Round icon={ShareIcon} label="Share the Score" onPress={() => Share.share({ message: resultOf(match).words }).catch(() => {})} />}
+      actions={<Round icon={ShareIcon} label="Share the Score" onPress={() => go('picture', id)} />}
       left={<Story match={match} stats={stats} small={low} room={room} line={!low} beside={over} h={open ? Math.max(230, h - pad.t - 60 - pad.b - 236) : over ? mid - pad.t - 60 - 148 : kind === 'closed' && effort ? 164 : 252} />}
       right={(
         <View style={styles.parts}>

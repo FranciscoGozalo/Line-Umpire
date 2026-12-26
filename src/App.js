@@ -14,6 +14,7 @@ import Matches from './screens/Matches';
 import Names from './screens/Names';
 import New from './screens/New';
 import Numbers from './screens/Numbers';
+import Picture from './screens/Picture';
 import Player from './screens/Player';
 import Problem from './screens/Problem';
 import Reel from './screens/Reel';
@@ -23,9 +24,9 @@ import { useNamesRecorded } from './names';
 import { useUmpire } from './umpire';
 import { isOver } from './core/match';
 
-const SCREENS = { new: New, board: Board, matches: Matches, match: Match, numbers: Numbers, reel: Reel, player: Player, settings: Settings, names: Names, who: Who };
+const SCREENS = { new: New, board: Board, matches: Matches, match: Match, numbers: Numbers, reel: Reel, picture: Picture, player: Player, settings: Settings, names: Names, who: Who };
 const FIRST = [{ at: 'new' }];
-const OF_A_MATCH = ['match', 'numbers', 'reel'];
+const OF_A_MATCH = ['match', 'numbers', 'reel', 'picture'];
 
 // A page that fails says so in its own place, with a way on; the rest of the app is as it was.
 class Guard extends React.Component {

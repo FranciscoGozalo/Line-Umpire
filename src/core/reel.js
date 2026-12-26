@@ -85,6 +85,14 @@ function stepsOf(match, from, most) {
   return all.slice(-most);
 }
 
+// Who led, point by point: where level is in the room there is, how far a point goes in it, and where each set ended.
+export function chartOf(stats) {
+  const line = stats.flow;
+  const hi = Math.max(1, ...line);
+  const lo = Math.min(-1, ...line);
+  return { line, zero: hi / (hi - lo), step: 1 / (hi - lo), marks: stats.marks.map((m) => m.at).filter((at) => at < line.length - 1) };
+}
+
 const PAGES = {
   meet: ({ match, plot, names }) => ({
     format: formatWords(match.setup.format).split(' · ').join(', '),
@@ -115,12 +123,9 @@ const PAGES = {
     };
   },
   flow: ({ stats, names }) => {
-    const line = stats.flow;
-    const hi = Math.max(1, ...line);
-    const lo = Math.min(-1, ...line);
     const { changes, most } = stats.lead;
     return {
-      line, zero: hi / (hi - lo), step: 1 / (hi - lo), marks: stats.marks.map((m) => m.at).filter((at) => at < line.length - 1),
+      ...chartOf(stats),
       figures: [{ value: String(changes), line: changes === 1 ? 'Change of lead' : 'Changes of lead' }, ...each(names, most.map((n) => (n ? `+${n}` : '–')), 'furthest ahead')],
     };
   },
@@ -217,7 +222,7 @@ const PAGES = {
     return { steps, line: tie === 'match' ? 'The match tie-break' : `${tie ? 'The tie-break, at' : 'At'} ${games.join('–')} in ${setIn(match, s.over ? g.set : s.sets.length)}` };
   },
 };
-const resultPage = (match) => {
+export const resultPage = (match) => {
   const s = stateOf(match);
   const stats = statsOf(match);
   const sets = boardIn(s).sets.slice();

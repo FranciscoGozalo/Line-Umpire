@@ -87,7 +87,7 @@ function board(ctx, reel, ms) {
 
 /* ---------- the parts of a page ---------- */
 
-function eyebrow(ctx, text, y) {
+export function eyebrow(ctx, text, y) {
   font(ctx, 42, 500);
   ctx.fillStyle = C.dim;
   ctx.fillText(text, PAD, y);
@@ -132,7 +132,7 @@ function counted(text, p) {
   return String(text).replace(/\d+(\.\d)?/, (n) => (n.includes('.') ? (Number(n) * p).toFixed(1) : String(Math.round(Number(n) * p))));
 }
 // Three figures or so side by side, what each is under it; a side's in its own colour.
-function figures(ctx, k, list, y, start, out = 0) {
+export function figures(ctx, k, list, y, start, out = 0) {
   if (!list.length) return;
   const wide = INNER / list.length;
   const most = Math.min(...list.map((f) => sizeFor(ctx, f.value, wide - 52, 92, 54, 600))); // one size for all
@@ -262,7 +262,7 @@ function along(ctx, path, end, mid, top, tall) {
   ctx.fill();
 }
 const easeInOut = (x) => (x < 0.5 ? 2 * x * x : 1 - (-2 * x + 2) ** 2 / 2);
-function chart(ctx, k, { line, zero, step, marks = [] }, top, tall, start, long) {
+export function chart(ctx, k, { line, zero, step, marks = [] }, top, tall, start, long) {
   const mid = top + tall * zero;
   const last = line.length - 1;
   const x = (i) => PAD + (i / last) * INNER;
@@ -480,16 +480,16 @@ const PAGES = {
 /* ---------- a frame ---------- */
 
 // The canvas, ready for a frame, with the ground on it.
-function blank(canvas, reel, ms) {
+export function blank(canvas, reel, ms, tall = H) {
   if (canvas.width !== W) canvas.width = W;
-  if (canvas.height !== H) canvas.height = H;
+  if (canvas.height !== tall) canvas.height = tall;
   const ctx = canvas.getContext('2d');
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.globalAlpha = 1;
   ctx.textAlign = 'left';
   ctx.textBaseline = 'alphabetic';
   wear(ctx, reel.look);
-  ground(ctx, ms);
+  ground(ctx, ms, tall);
   return ctx;
 }
 
@@ -581,6 +581,17 @@ function appStore(ctx, p) {
   ctx.restore();
 }
 
+// Whose it is, and the day.
+export function heading(ctx, day) {
+  font(ctx, 40, 600);
+  ctx.fillStyle = C.ink;
+  ctx.fillText('Umpire', PAD + 82, 162);
+  font(ctx, 34, 400);
+  ctx.fillStyle = C.dim;
+  ctx.textAlign = 'right';
+  ctx.fillText(day, PAD + INNER, 160);
+  ctx.textAlign = 'left';
+}
 /* The header, there from the start; at the end its mark goes to the middle and becomes the last page's. ending: ms since
    the last page's start. */
 function bookends(ctx, day, ms, ending) {
@@ -588,14 +599,7 @@ function bookends(ctx, day, ms, ending) {
   if (said > 0) {
     ctx.save();
     ctx.globalAlpha = said;
-    font(ctx, 40, 600);
-    ctx.fillStyle = C.ink;
-    ctx.fillText('Umpire', PAD + 82, 162);
-    font(ctx, 34, 400);
-    ctx.fillStyle = C.dim;
-    ctx.textAlign = 'right';
-    ctx.fillText(day, PAD + INNER, 160);
-    ctx.textAlign = 'left';
+    heading(ctx, day);
     ctx.restore();
   }
   const go = travel(prog(ending, -420, 1000));

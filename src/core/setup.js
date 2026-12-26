@@ -60,7 +60,7 @@ export const named = (setup, side, i, name) => setupOf({ ...setup, players: setu
 const LENGTHS = [['three', 'Best of Three'], ['one', 'One Set'], ['pro', 'Pro Set to 8'], ['tiebreak', 'Match Tie-Break to 10']];
 const lengthOf = ({ sets, games }) => (sets === 3 ? 'three' : games === 0 ? 'tiebreak' : games === 8 ? 'pro' : 'one');
 const short = (f) => f.games === 4;
-export const lengthWords = ({ format: f }) => ({ three: short(f) ? 'Short Sets' : 'Best of Three', one: short(f) ? 'One Short Set' : 'One Set', pro: 'Pro Set', tiebreak: 'Match Tie-Break' }[lengthOf(f)]);
+export const lengthWords = ({ format: f }) => ({ three: short(f) ? 'Short Sets' : 'Best of Three', one: short(f) ? 'One Short Set' : 'One Set', pro: 'Pro Set', tiebreak: 'Tie-Break to 10' }[lengthOf(f)]);
 export function formatItems(setup) {
   const f = setup.format;
   const length = lengthOf(f);
@@ -70,7 +70,7 @@ export function formatItems(setup) {
     { id: 'doubles', name: 'Doubles', section: 0, on: setup.kind === 'doubles' },
     ...LENGTHS.map(([id, name]) => ({ id, name, section: 1, on: length === id, stays: true })),
     ...(sets ? [{ id: 'short', name: 'Short Sets to 4', section: 2, on: short(f), stays: true }] : []),
-    ...(length === 'three' ? [{ id: 'final', name: 'Tie-Break at One Set All', section: 2, on: f.final === 'tiebreak', stays: true }] : []),
+    ...(length === 'three' ? [{ id: 'final', name: 'Tie-Break at One All', section: 2, on: f.final === 'tiebreak', stays: true }] : []),
     ...(length === 'tiebreak' ? [] : [{ id: 'deciding', name: 'Sudden-Death Deuce', section: 2, on: f.deciding, stays: true }, { id: 'timed', name: 'Timed Change of Ends', section: 2, on: f.timed, stays: true }]),
     { id: 'warm', name: 'Five-Minute Warm-Up', section: 3, on: f.warm, stays: true },
   ];

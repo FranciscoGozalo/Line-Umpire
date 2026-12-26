@@ -152,7 +152,7 @@ test('how long a match is: one of four, and with sets to play they can be short 
   assert.deepEqual(words('short'), ['Short Sets', 'Best of three short sets · match tie-break']);
   assert.deepEqual(words('one', 'short'), ['One Short Set', 'One short set']);
   assert.deepEqual(words('pro', 'deciding'), ['Pro Set', 'Pro set · sudden-death deuce']);
-  assert.deepEqual(words('deciding', 'tiebreak'), ['Match Tie-Break', 'Match tie-break']);
+  assert.deepEqual(words('deciding', 'tiebreak'), ['Tie-Break to 10', 'Match tie-break']);
   assert.deepEqual(on(pick('tiebreak')), ['doubles', 'tiebreak']);
   assert.ok(!formatItems(pick('tiebreak')).some((x) => ['short', 'final', 'deciding', 'timed'].includes(x.id)), 'nothing it has no use for');
   assert.ok(!formatItems(pick('pro')).some((x) => ['short', 'final'].includes(x.id)));

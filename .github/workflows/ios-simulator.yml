@@ -181,6 +181,9 @@ jobs:
           show "screen=new&speaker=JBL%20Flip%206" iphone-04-speaker
           show "screen=new&menu=speaker" iphone-04-speaker-list 12
           show "screen=new&speaker=JBL%20Flip%206&hearing=speaker" iphone-04-speaker-heard
+          show "screen=picture" iphone-19-picture 4
+          # it makes the picture six seconds in, and hands it to iOS's share sheet
+          show "screen=picture&about=1" iphone-19-picture-shared 14
           xcrun simctl spawn "$DEVICE" log show --last 2m --style compact --predicate 'process == "Umpire" AND eventMessage CONTAINS "[Umpire]"' | tee sim-shots/speaker.txt || true
           show "screen=who&names=0&past=0" iphone-05-who-first
           show "screen=who&about=10" iphone-05-who
