@@ -154,7 +154,7 @@ highlights", not a report). One reel, in place of the plain one and the trailer 
 - **Its music** (`src/core/songs.js`, `src/songs.js`): Home Court is in the app. Six more styles are composed by ElevenLabs for one
   reel, at its length ("they can be generated on the fly (allow the user the option to save them) for future use"), with the
   key and the credits of whoever's iPhone it is: heard on the page first, or composed as the reel is made. Kept, a song is under Your
-  Songs for any reel; not kept, it goes when the next is composed. A new reel never starts set to one that has to be paid for. A
+  Songs for any reel; not kept, it stays with its match, so one style can be tried against another, until a few have come after it. A new reel never starts set to one that has to be paid for. A
   song longer than its reel is heard from part of the way in, so that both end on its last chord, and one that falls quiet in
   the middle is said to.
 - **Once made it is watched there**, with its sound and iPhone's own controls ("once itself ready, allow me to watch it with sound

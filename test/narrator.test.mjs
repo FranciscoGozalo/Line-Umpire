@@ -146,7 +146,7 @@ function composer(answers) {
   return asked;
 }
 const SONG = (seconds) => new Uint8Array(seconds * 16000);
-test('a song is composed once with one’s own key, stays for its match, and is there for others only once it is kept', async () => {
+test('a song is composed once with one’s own key, stays with its match, and is there for others only once it is kept', async () => {
   const { keepKey, composeSong, composing, keepSong, keptSongs, removeSong, songById, songData, songFor } = await import(file);
   const p = phone();
   const about = { match: 'm1', label: 'Morag v Sam, Sun 20 Dec' };
@@ -171,19 +171,22 @@ test('a song is composed once with one’s own key, stays for its match, and is 
   assert.equal(Buffer.from(songData(one.song), 'base64').length, 47 * 16000);
   assert.deepEqual(keptSongs(), []);
 
-  // kept, it outlasts the next; not kept, it doesn't
+  // one style beside another for the same match, both there; another of the same style takes its place, but for one that is kept
+  const make = async (style, match = 'm1') => { composer([[200, SONG(30)]]); await new Promise((ok) => setTimeout(ok, 5)); return (await composeSong(style, 30, { ...about, match })).song; };
+  const park = await make('park');
+  assert.deepEqual([songs(), songFor('m1', 'clay').id, songFor('m1', 'park').id], [2, one.song.id, park.id]);
+  const again = await make('park');
+  assert.deepEqual([songs(), songById(park.id), songFor('m1', 'park').id], [2, null, again.id]);
   keepSong(one.song.id, true);
-  composer([[200, SONG(30)], [200, SONG(31)]]);
-  await new Promise((ok) => setTimeout(ok, 5));
-  const next = (await composeSong('park', 30, about)).song;
-  assert.equal(songs(), 2);
-  await new Promise((ok) => setTimeout(ok, 5));
-  await composeSong('hard', 31, { ...about, match: 'm2' });
-  assert.equal(songById(next.id), null);
-  assert.equal(songs(), 2);
+  await make('clay');
+  assert.equal(songs(), 3);
+  // and of those nobody kept, the latest few
+  for (const style of ['grass', 'hard', 'carpet', 'show', 'park']) await make(style, 'm2');
+  assert.equal(songs(), 7);
+  assert.equal(songFor('m1', 'park'), null);
   assert.deepEqual(keptSongs().map((s) => [s.style, s.label]), [['clay', about.label]]);
   removeSong(one.song.id);
-  assert.deepEqual([keptSongs().length, songs(), songData(one.song)], [0, 1, null]);
+  assert.deepEqual([keptSongs().length, songs(), songData(one.song)], [0, 6, null]);
 });
 
 test('a song that can’t be had says why, and leaves what there was', async () => {

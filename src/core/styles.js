@@ -65,7 +65,7 @@ export const STYLES = [
   {
     id: 'live', title: 'Live Commentary', line: 'Loving every single point.',
     how: {
-      plain: '[excited]', building: '[excited] [building]', still: '[measured] [excited]',
+      plain: '[excited]', building: '[excited] [dramatic]', still: '[measured] [excited]',
       struck: '[ecstatic]', warm: '[happy]', wry: '[amused] [excited]',
     },
     write: `Write live commentary by someone who can’t believe their luck:

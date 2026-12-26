@@ -1,6 +1,6 @@
 /* The songs composed on this iPhone for its reels (core/songs.js): asked of ElevenLabs with the key kept in Settings
-   (src/elevenlabs.js), and kept in Documents. One that nobody kept stays only until the next is composed, so that the reel it was
-   for can be made again with it.
+   (src/elevenlabs.js), and kept in Documents. One that nobody kept stays with its match, so that one style can be tried
+   against another, until another of its style is composed for it or a few have come after it.
 
    songs.json: { all: [{ id, style, seconds, match (the match's id it was composed for), label (who played, and when), kept }] },
    the latest first. */
@@ -10,6 +10,7 @@ import { compose as ask } from './elevenlabs';
 import { previewKeys, previewScreen } from './preview';
 import { fileStore } from './store';
 
+const SPARE = 6; // songs that stay without being kept: one of each style, for a match
 const index = fileStore('songs.json');
 const folder = () => new Directory(Paths.document, '.songs');
 const fileOf = (song) => new File(folder(), `${song.id}.mp3`);
@@ -54,9 +55,11 @@ async function make(style, seconds, { match, label }) {
     forget(song);
     return { state: 'full' };
   }
-  const was = all();
-  was.filter((s) => !s.kept).forEach(forget);
-  write([song, ...was.filter((s) => s.kept)]);
+  // of those nobody kept, the one it takes the place of goes, and any but the latest few
+  const spare = all().filter((s) => !s.kept);
+  const go = new Set(spare.filter((s, i) => (s.match === match && s.style === style) || i >= SPARE - 1));
+  go.forEach(forget);
+  write([song, ...all().filter((s) => !go.has(s))]);
   return { state: 'ready', song };
 }
 export function keepSong(id, kept) {
