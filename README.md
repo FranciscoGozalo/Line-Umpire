@@ -217,9 +217,9 @@ real umpire would"), as real umpires do it: the score itself is only ever worded
   Playing? with its list of players. There is no 6: its number was taken by a start that stopped before a build was made,
   as the App Store Connect key in the environment (`EXPO_ASC_KEY_P8`) has no BEGIN and END lines, which the file
   `EXPO_ASC_API_KEY_PATH` names has to have. Updates for it are made from here on, while the native side stays the same.
-- **1.2.0** needs a build of its own: a passkey sheet, an associated domain (`webcredentials:the-tennis-broker.netlify.app`, which
-  the App ID already allows) and changes on the Watch. Until it is made, updates for 1.1.0 (7) are made from dba45ec, not from
-  the head of the branch.
+- **1.2.0 (8)** is in TestFlight since 26 December 2026, made from 9afb2ec, with The Tennis Broker's side live since the evening
+  before: a passkey sheet, an associated domain (`webcredentials:the-tennis-broker.netlify.app`) and the Watch's heart rate and
+  calories. Changes in JavaScript alone can follow as updates made from the head of this branch; 1.1.0 (7) gets no more.
 - What only a real iPhone and Apple Watch can show: that the passkey sheet offers The Tennis Broker's, and signs in; the heart
   rate and calories under the court while a match is played, and on its result; that the score on the Watch appears on the scoreboard, and a finished
   match among iPhone's; that Start on iPhone opens Umpire on the Watch and begins the match there, with the Watch asleep, open,
