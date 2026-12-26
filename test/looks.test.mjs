@@ -1,9 +1,8 @@
 // A reel's colours (src/core/looks.js): in any of them every word can be read, and the two sides told apart.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BEHIND, COLOURS, LIME, PRIDE, anyColour, behindOf, colour, colourOf, contrast, hueOf, lookOf } from '../src/core/looks.js';
+import { COLOURS, LIME, PRIDE, anyColour, colour, colourOf, contrast, hueOf, lookOf } from '../src/core/looks.js';
 import { C, H, PAD, W, groundAt } from '../studio/draw.js';
-import { amounts, chalk, lit, moves, strengths, strokes } from '../studio/motion.js';
 
 const HUES = Array.from({ length: 24 }, (_, i) => i * 15);
 const all = [lookOf('pride'), ...COLOURS.filter((c) => c.id !== 'any').map((c) => lookOf(c.id)), ...HUES.map((h) => lookOf('any', h))];
@@ -47,38 +46,4 @@ test('any colour is the hue asked for, as a screen can show it', () => {
   }
   assert.equal(colour(1, 0, 0), '#FFFFFF');
   assert.equal(lookOf('any', 120.4), lookOf('any', 120), 'made once');
-});
-
-test('what moves behind the reel is light enough to be seen, and never so light that a word is lost', () => {
-  assert.deepEqual([behindOf(undefined), behindOf('silk'), behindOf('lights'), behindOf('still'), moves('still')], ['court', 'court', 'court', 'still', false]);
-  const turns = [0, 5.2, 11, 17.4, 24, 31];
-  const when = { turns, hits: strokes(turns, 34.6) };
-  // a stroke as every page turns, and none hurried
-  for (const at of turns) assert.ok(when.hits.includes(at));
-  when.hits.slice(1).forEach((at, i) => assert.ok(at - when.hits[i] > 1.4 && at - when.hits[i] < 3.4));
-  for (const { id } of BEHIND.filter((b) => moves(b.id))) {
-    const most = [0, 0, 0];
-    const change = [];
-    let before = null;
-    for (let t = 0; t < 34; t += 0.5) {
-      const now = amounts(id, t, when).map((x) => Float32Array.from(x));
-      now.forEach((x, n) => { for (const v of x) { assert.ok(v >= 0 && v <= 1.0001, `${id} at ${t}`); if (v > most[n]) most[n] = v; } });
-      if (before) change.push(now.reduce((sum, x, n) => sum + x.reduce((a, v, i) => a + Math.abs(v - before[n][i]), 0) / x.length, 0));
-      before = now;
-    }
-    // Court has no ball in it; what else there is, is seen
-    assert.ok(Math.min(...most.slice(id === 'court' ? 1 : 0)) > 0.4, `${id}: ${most.map((v) => v.toFixed(2))}`);
-    assert.ok(Math.min(...change) > 0.002, `${id} is never still: ${Math.min(...change).toFixed(4)}`);
-  }
-  // one of the three covers another, so the lightest a place can be is the lightest of them alone
-  for (const look of all) {
-    const flat = rgb(look.flat);
-    const [near, deep, lines] = strengths(look);
-    const spots = [...Array.from({ length: 21 }, (_, i) => [lit(look, i / 20), near]), [look.lights[1][0].split(',').map(Number), deep], [chalk(look), lines]];
-    for (const [to, a] of spots) {
-      const at = flat.map((v, i) => v + (to[i] - v) * a);
-      for (const ink of [rgb(look.dim), over(0.64, at), ...(look.stripes || [look.accent]).map(rgb)]) assert.ok(contrast(ink, at) >= 4.5, `${look.id} ${look.accent}: ${contrast(ink, at).toFixed(2)}`);
-      assert.ok(contrast(at, flat) > 1.2, `${look.id} ${look.accent} is seen: ${contrast(at, flat).toFixed(2)}`);
-    }
-  }
 });

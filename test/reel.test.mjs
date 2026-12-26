@@ -589,7 +589,7 @@ test('no words ever cross others, on any page or between two', () => {
     const p = plotFor(match);
     for (const chosen of [ALL, USUAL, ...['sets', 'flow', 'turn', 'last', 'players'].map((x) => ['meet', x]), ['turn'], []]) {
       const lines = own(match, p, chosen).map((l) => (chosen === ALL ? { ...l, line: long } : l));
-      const reel = reelOf(match, p, { chosen, day: 'Sun 20 Dec', lines, behind: 'still' });
+      const reel = reelOf(match, p, { chosen, day: 'Sun 20 Dec', lines });
       const look = (ms) => { drawFrame(page.canvas, reel, ms); for (const [a, b] of crossing(page.take())) crossed.add(`${reel.scenes.filter((x) => x.at <= ms).pop()?.id}: ${a.text} × ${b.text}`); };
       // every moment as pages change and at what lands on them, and a look in between
       const busy = reel.scenes.flatMap((x) => [x.at, ...(x.id === 'turn' ? x.lands.map((l) => x.at + l) : [])]);

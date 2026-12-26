@@ -202,12 +202,10 @@ highlights", not a report). One reel, in place of the plain one and the trailer 
 - **It ends as The Tennis Broker's reels do** (Francisco, 26 December 2026): the app's name, Apple's App Store badge (`studio/badge.js`,
   path for path as Apple supplies it) and Apple's credit line. The badge says Umpire can be downloaded there, so a reel is for
   sharing once it can be.
-- **What moves behind it** (Francisco, 26 December 2026: "just a blurred abstract animation in the background to give it motion", then "Can
-  the backgrounds be more tennis inspired?"): Court, a slow flight over a court far out of focus, from one place to another as each page
-  turns; Rally, the ball crossing the page as the umpire sees it from the chair, once as each page turns and in between, its light after
-  it; or Still, the ground as it was (`studio/motion.js`; `BEHIND` in `src/core/looks.js`). The court is
-  a real one, in metres, seen by a camera. No players and nothing drawn sharp: a whole court in the picture looked like a diagram, so the
-  camera stays down on it. However the light falls, the smallest words keep 4.5 to 1 (`test/looks.test.mjs`).
+- **Nothing moves behind it, for now** (Francisco, 26 December 2026: "remove all actual backgrounds from the app for now. And we'll think
+  about this shortly"): a reel stands on its own ground, dark with a soft light in its colour, and there is no Background to
+  choose. Court, Rally and, before them, Lights were tried the same day, far out of focus and with the words still at 4.5 to 1; how
+  they were drawn is in this repository's history (`studio/motion.js`, at f8f300c).
 - **One curve everywhere** (the same day: "The card lines are all straight whilst the reels have curves (the curves are much
   better). Shouldn't it be aligned? One visual language?"): the match's line on its card, the small one beside it in the list and a
   player's from match to match are drawn as the reel's is, with its soft light and the ball at its end (`src/core/chart.js`).
