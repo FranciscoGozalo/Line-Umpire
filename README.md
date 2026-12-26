@@ -318,3 +318,7 @@ real umpire would"), as real umpires do it: the score itself is only ever worded
   on 8 nothing is recorded of aces, winners or the heart rate by point, and the pages leave them out. The match with halves
   held that the Watch plays by itself on GitHub's Mac (`-umpirePlay a1wba0ab`) is held to its log there; a finger holding
   a real one is still to be tried.
+- What was sent to 1.2.0 (8) and (9) as updates after it, the same day: the round play and stop buttons, Check for Updates and
+  the turning point (9fe7295c, from f863eb3); then, from c21ede1, End Match on iPhone, no match held on to after it is over, a way
+  on from every page, and the reel without anything moving behind it (68c674b1). On both, a match really being played on the
+  Watch comes back on iPhone with its next point, as only the next build's Watch ends one that was ended on iPhone.
