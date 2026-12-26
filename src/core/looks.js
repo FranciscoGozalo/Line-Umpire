@@ -17,7 +17,7 @@ export const COLOURS = [
 ];
 /* What is behind the reel (Francisco, 26 December 2026: "just a blurred abstract animation in the background to give it motion"; and of
    an earlier thought, "We should have options to choose from"): studio/motion.js, or the quiet ground the pages stand on. */
-export const BEHIND = [{ id: 'silk', name: 'Silk' }, { id: 'rally', name: 'Rally' }, { id: 'lights', name: 'Lights' }, { id: 'still', name: 'Still' }];
+export const BEHIND = [{ id: 'court', name: 'Court' }, { id: 'rally', name: 'Rally' }, { id: 'lights', name: 'Lights' }, { id: 'still', name: 'Still' }];
 export const behindOf = (id) => (BEHIND.some((b) => b.id === id) ? id : BEHIND[0].id);
 /* Pride, not on offer for now (Francisco, the same day: "remove the pride colour style as an option. We'll revisit later as it
    doesn't look great just now"): back among the colours, it is all still drawn. */

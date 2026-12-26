@@ -1,7 +1,7 @@
 /* A past match's reel as a film, drawn by the app's own studio/ in Chromium, frame by frame, with its sound: to look at
    without an iPhone.
 
-     node tools/film.mjs [--match 0] [--sections meet,sets,turn | --sections all] [--turn 0] [--style trailer] [--colour lime] [--hue 300] [--behind silk|rally|lights] [--narrator <folder>]
+     node tools/film.mjs [--match 0] [--sections meet,sets,turn | --sections all] [--turn 0] [--style trailer] [--colour lime] [--hue 300] [--behind court|rally|lights] [--narrator <folder>]
                          [--still 2000,6000] --out reel.mp4
 
    --match is one of the sample matches (src/core/sample.js); --sections those ticked (src/core/reel.js), the usual ones
