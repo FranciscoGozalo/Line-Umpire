@@ -360,3 +360,5 @@ real umpire would"), as real umpires do it: the score itself is only ever worded
   the apple logo. The weather should be more minimal like on the tennis broker app"). WeatherKit was ticked by Francisco under both,
   and the profile made again with it. To be tried on real ones: the toss heard, the Watch's toss called by iPhone, and the weather
   itself, which only a real build can ask Apple for.
+- What was sent to 8 to 11 as an update after it, the same evening (6655470a, from 6808e7e): whoever is playing recorded by itself, so
+  the toss names whoever won it. To be heard on a real one with real names.
