@@ -68,7 +68,7 @@ final class Link: NSObject, WCSessionDelegate {
   #if targetEnvironment(simulator)
   /// No simulator's Watch reaches its iPhone. Here one plays a match and tells of it as the Watch does (Umpire.swift tell), all of how
   /// things stand each time and the call with it: a point every so many seconds (-umpireAsk 5), the same match however often the app
-  /// is opened, a game to one side and a game to the other.
+  /// is opened, a game to one side and a game to the other. -umpireAskAfter 30: not a word of it before then.
   private func pretend() {
     let kept = UserDefaults.standard
     let every = kept.double(forKey: "umpireAsk")
@@ -80,7 +80,9 @@ final class Link: NSObject, WCSessionDelegate {
     let form = ISO8601DateFormatter()
     form.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
     let id = form.string(from: Date(timeIntervalSince1970: began / 1000))
+    let opened = Date(), after = kept.double(forKey: "umpireAskAfter")
     Timer.scheduledTimer(withTimeInterval: every, repeats: true) { [weak self] _ in
+      guard Date().timeIntervalSince(opened) >= after else { return }
       let n = kept.integer(forKey: "umpirePretendedPoints") + 1
       kept.set(n, forKey: "umpirePretendedPoints")
       let match: [String: Any] = [

@@ -36,7 +36,9 @@ is the same app (`com.franciscogozalo.lineumpire`).
   New Match a play button says a line as loud as in a match, to set the volume by.
 - **The calls go on with iPhone locked**, or with another app in front (the same day: "1 is critical"), so that it can lie in a bag
   beside the speaker. Opening a match's scoreboard starts them, Call the Score on Playing Now turns them off and on, and they end
-  two minutes after the match does. Between calls iPhone plays a tone nobody can hear, which keeps the app running, as iOS lets
+  two minutes after the match does. One set up on iPhone is called from its start, and so is the next match begun within the hour of
+  one that was called; any other played on the Watch is never called from a pocket, though the Watch wakes the app and its scoreboard
+  opens unseen (`calledOn` in `src/core/state.js`). Between calls iPhone plays a tone nobody can hear, which keeps the app running, as iOS lets
   one that is playing sound (`UIBackgroundModes`), and a Bluetooth speaker from going to sleep; after a quarter of an hour without
   a call it stops, and the Watch's next call wakes the app. Swiped away in the App Switcher, Umpire is silent until it is opened
   again. The call never waits for the JavaScript (`Link.swift` `say`, `Voice.swift`; `calling` and `follow` in `src/umpire.js`).

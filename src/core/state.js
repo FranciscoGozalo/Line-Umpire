@@ -82,6 +82,16 @@ export function leftIn({ match, start }, now) {
   return at.length ? Math.max(0, Math.min(...at) - now) : null;
 }
 
+/* Whether the match in play is called here though nobody has opened its scoreboard: set up here (start, as it stood before the Watch
+   was heard), or begun within the hour of one that was called (calls), with iPhone still in the bag beside the speaker. */
+export const SOON = 60 * 60 * 1000;
+export function calledOn({ match, matches, calls }, start) {
+  if (!match || match.id === calls) return false;
+  if (start && match.id >= start.id) return true;
+  const last = (matches || []).find((m) => m.id === calls);
+  return !!last && match.id > last.id && match.at - last.at < SOON;
+}
+
 export const readMatches = (list) => (Array.isArray(list) ? list.map(readMatch).filter(Boolean) : []);
 
 /* mine with what the Watch says taken in. An older copy of the match changes nothing; one no longer over, its last point

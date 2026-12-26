@@ -61,6 +61,13 @@ class Walk {
     try { await it.first().waitFor({ state: 'visible', timeout: 4000 }); } catch (e) { throw new Error(`doesn't show ${JSON.stringify(what)}, but: ${(await this.page.innerText('body')).replace(/\s+/g, ' ').slice(0, 160) || 'an empty page'}`); }
   }
   later(ms) { return this.page.clock.fastForward(ms); }
+  // iPhone locked, or another app in front; and the app back in the hand
+  async away(is = true) {
+    await this.page.evaluate((hidden) => {
+      Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => (hidden ? 'hidden' : 'visible') });
+      document.dispatchEvent(new Event('visibilitychange'));
+    }, is);
+  }
   /* The app with a key pasted in Settings and an ElevenLabs played by this script (how: 'spent', an account with no credits; 'slow', a second and a half for each), and what
      is played listened to: this.heard, a recording's id or the name it says; this.asked, the words ElevenLabs was sent. */
   async voice(how) {
@@ -144,6 +151,64 @@ const WALKS = {
     await w.calls(true, 'for a point taken back');
     await w.later(21000);
     await w.calls(false, 'two minutes after it was won');
+  },
+  // the Watch wakes the app in a pocket: iPhone says nothing of a match nobody has opened here
+  'a match kept on the Watch alone': async (w) => {
+    await w.open();
+    await w.away();
+    const from = await w.now() - 200000;
+    await w.says({ match: played(4, from) });
+    await w.calls(false, 'a match nobody has opened here');
+    await w.says({ match: played(5, from) });
+    await w.calls(false, 'its next point');
+    await w.away(false);
+    await w.sees(BOARD);
+    await w.calls(true, 'once it is opened');
+    await w.away();
+    await w.says({ match: played(6, from) });
+    await w.calls(true, 'locked again');
+  },
+  // the app started by the Watch, behind the lock, and started again after iOS stopped it
+  'a match kept on the Watch alone, the app started again': async (w) => {
+    await w.page.addInitScript(() => Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' }));
+    await w.open();
+    const from = await w.now() - 200000;
+    await w.says({ match: played(4, from) });
+    await w.calls(false, 'a match nobody has opened here');
+    await w.open();
+    await w.says({ match: played(5, from) });
+    await w.calls(false, 'its next point, the app started again');
+  },
+  'set up here, and iPhone put away before it begins': async (w) => {
+    await w.open();
+    await w.tap('Choose Players');
+    await w.tap('Done');
+    await w.tap('Start on Apple Watch');
+    await w.sees({ button: 'Call the Match Off' });
+    await w.away();
+    await w.calls(true, 'as it waits for the Watch');
+    await w.later(8000);
+    await w.says({ match: played(0, await w.now()) });
+    await w.calls(true, 'begun with iPhone put away');
+  },
+  // two matches with iPhone in the bag throughout, and one another time
+  'the next match, with iPhone still in the bag': async (w) => {
+    await w.open();
+    const first = await w.now() - WON * 30000;
+    await w.says({ match: played(5, first) });
+    await w.sees(BOARD);
+    await w.away();
+    await w.says({ match: played(WON, first) });
+    await w.later(10 * 60000);
+    await w.calls(false, 'ten minutes after it was won');
+    const next = await w.now();
+    await w.says({ match: played(0, next) });
+    await w.calls(true, 'the next one');
+    await w.later(WON * 30000);
+    await w.says({ match: played(WON, next) });
+    await w.later(2 * HOUR);
+    await w.says({ match: played(0, await w.now()) });
+    await w.calls(false, 'one begun two hours later');
   },
   'a match called, or not, from its page': async (w) => {
     await w.open();

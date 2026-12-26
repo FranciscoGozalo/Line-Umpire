@@ -14,7 +14,7 @@ import { cleanName, isOver, readMatch, sayAgain, setupOf, sideNames, spokenNames
 import { keptAs, linked, readLinks } from './core/groups';
 import { nameIds, recordingsOf } from './core/names';
 import { nextSetup, without } from './core/setup';
-import { leftIn, letGo, letGoIfLeft, readEnded, readMatches, readStart, remember, saysOf, startOf, takeIn } from './core/state';
+import { calledOn, leftIn, letGo, letGoIfLeft, readEnded, readMatches, readStart, remember, saysOf, startOf, takeIn } from './core/state';
 import { fileStore } from './store';
 import { previewed, previewNamed } from './preview';
 
@@ -35,17 +35,21 @@ function first() {
 }
 
 let state = first();
-let shown = false; // the scoreboard is on the screen
+let open = false; // the scoreboard is the page the app is on
+let held = AppState.currentState === 'active'; // the app is in front, and not behind the lock or another app
+const shown = () => open && held;
 const listeners = new Set();
 const playing = () => !!state.match && !isOver(state.match);
-/* Whether the Watch's calls are made here: with the sound on, for as long as the scoreboard is open and, once it has been opened in
+/* Whether the Watch's calls are made here: with the sound on, for as long as the scoreboard is on the screen and, once it has been in
    a match, until that match is over, wherever iPhone is by then: locked in a bag beside the speaker, on another page or behind another
-   app (Francisco, 26 December 2026: "1 is critical"). A match kept on the Watch alone is never called.
-   Over, it is called a little longer: its result comes only once a double fault can't be a let any more, and an Undo is said too. */
+   app (Francisco, 26 December 2026: "1 is critical"). So too for a match set up here, from then on, and for one begun soon after a match
+   called here (state.js calledOn). Any other the Watch plays is never called from a pocket: its scoreboard opens when the Watch wakes
+   the app behind the lock, which is nobody opening it.
+   Over, a match is called a little longer: its result comes only once a double fault can't be a let any more, and an Undo is said too. */
 const LINGER_MS = 2 * 60 * 1000;
 const lingers = () => (state.match && isOver(state.match) ? state.match.at + LINGER_MS - Date.now() : 0);
 const followed = () => !!state.match && state.calls === state.match.id && (playing() || lingers() > 0);
-export const calling = () => state.sound && (shown || followed());
+export const calling = () => state.sound && (shown() || !!state.start || followed());
 
 function set(patch) {
   state = { ...state, ...patch };
@@ -201,11 +205,19 @@ export function end() {
 
 /* ---------- the scoreboard ---------- */
 
-// Whether its page is open. The match on it is called here from now until it is over (calling).
+// Whether its page is open. The match on it is called here from the moment it is seen until it is over (calling).
 export function scoreboard(on) {
-  shown = on;
-  if (on) follow();
+  open = on;
+  if (shown()) follow();
   share();
+}
+// The app comes to the front, or goes behind the lock or another app.
+function hold(on) {
+  const called = calling();
+  held = on;
+  if (shown()) follow();
+  if (called !== calling()) share();
+  else tune();
 }
 // The match in play is one that is called here.
 function follow() {
@@ -252,7 +264,7 @@ onHeard((theirs) => {
   const next = takeIn(state, theirs);
   // told of a match left long ago, as the Watch's last word is each time the app opens; shown all the same where it is why another can't begin
   set(was && theirs.refused === was.id ? next : letGoIfLeft(next, Date.now()));
-  if (shown) follow();
+  if (shown() || calledOn(state, was)) follow();
   keep();
   const { match } = state;
   // a match begun, whose names may be recorded here; a start that has been taken in; or one over that was called to its end
@@ -262,7 +274,8 @@ onHeard((theirs) => {
 });
 // the names this iPhone knows, for a Watch app opened since
 share();
-if (!previewed) {
-  lookLater();
-  AppState.addEventListener('change', (now) => { if (now === 'active') { look(); tune(); } });
-}
+if (!previewed) lookLater();
+AppState.addEventListener('change', (now) => {
+  if (now === 'active' && !previewed) look();
+  if (now === 'active' || now === 'background') hold(now === 'active');
+});

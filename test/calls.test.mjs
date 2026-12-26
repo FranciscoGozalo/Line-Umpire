@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { TOSS_WAYS, allTakes, recordings, sayable, soundTakes, takeId, takes, takesOf, tossWon, tossed, whoFor, words } from '../src/core/calls.js';
 import { answered, asks, begin, canTakeBack, endMatch, fault, formatWords, give, letServe, newer, isOver, readMatch, resultOf, sampleOf, sayAgain, serverOf, serves, startMatch, stateOf, takeBack, timeUp, voices } from '../src/core/match.js';
 import { nameId, nameIds, nameTexts, nextOf, recordingsOf } from '../src/core/names.js';
-import { LEFT, START_FRESH, leftIn, letGo, letGoIfLeft, readEnded, readMatches, readStart, remember, restOf, saysOf, startOf, takeIn, withMatch } from '../src/core/state.js';
+import { LEFT, SOON, START_FRESH, calledOn, leftIn, letGo, letGoIfLeft, readEnded, readMatches, readStart, remember, restOf, saysOf, startOf, takeIn, withMatch } from '../src/core/state.js';
 import { serverNow } from '../src/core/score.js';
 import { golden, text } from '../tools/golden.mjs';
 import { COPIES, WATCH_LIST, mastersHere, watchList, webList } from '../tools/voice-files.mjs';
@@ -519,4 +519,21 @@ test('Hear the Umpire says the end of a game with what is switched on, and nothi
   assert.match(named, /Morag to serve\.$/);
   assert.deepEqual(theirs[theirs.length - 1], [nameId('Morag', true), 'to_serve']);
   for (let n = 0; n < 40; n++) for (const id of said({ ends: true, server: true, faults: true }, 'Morag')[1].flat()) assert.ok(id.startsWith('name_') || have(id), id);
+});
+
+test('a match nobody has opened is called only if it was set up here, or follows one that was called', () => {
+  const setup = { kind: 'singles', players: [['Morag', ''], ['Sam', '']], server: 0, format: { sets: 1 } };
+  const at = Date.UTC(2026, 11, 26, 10);
+  const first = give(startMatch(setup, at), 0, [true, true], {}, at + 60000).match;
+  const over = endMatch(first, at + 120000).match;
+  const next = startMatch(setup, over.at + SOON - 1);
+  assert.equal(calledOn({ match: first, matches: [], calls: '' }, null), false, 'the Watch’s own');
+  assert.equal(calledOn({ match: first, matches: [], calls: first.id }, null), false, 'called already');
+  assert.equal(calledOn({ match: null, matches: [over], calls: over.id }, null), false);
+  assert.equal(calledOn({ match: first, matches: [], calls: '' }, startOf(setup, null, at)), true, 'set up here');
+  assert.equal(calledOn({ match: first, matches: [], calls: '' }, startOf(setup, null, at + 1000)), false, 'another, in play when one was set up');
+  assert.equal(calledOn({ match: next, matches: [over], calls: over.id }, null), true, 'the next one');
+  assert.equal(calledOn({ match: startMatch(setup, over.at + SOON), matches: [over], calls: over.id }, null), false, 'an hour later');
+  assert.equal(calledOn({ match: next, matches: [over], calls: '' }, null), false, 'after one that wasn’t called');
+  assert.equal(calledOn({ match: next, matches: [], calls: over.id }, null), false, 'after one since deleted');
 });

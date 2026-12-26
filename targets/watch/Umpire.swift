@@ -585,8 +585,9 @@ final class Umpire: NSObject, ObservableObject {
                 return takes.next(plain) { clips.has($0) }
             }
         }
-        guard board, !parts.isEmpty else { return tell() }
-        if inReach { return tell(say: parts) }
+        guard !parts.isEmpty else { return tell() }
+        if board, inReach { return tell(say: parts) }
+        // out of reach for a moment, or told only now of a match it will call: a match's first call, most often
         unsaid = (parts, Date().addingTimeInterval(4))
         tell()
     }
@@ -679,6 +680,7 @@ final class Umpire: NSObject, ObservableObject {
             self.people = Array(self.people.prefix(60))
             self.keep()
             if let ended = Ended(dict["ended"] as? [String: Any]), ended.ends(self.match) { self.endMatch(at: self.match?.at) }
+            if self.board, self.unsaid != nil { self.reached() }
             // last, so that its first call is made with all of the above
             if let start = Start(dict["start"] as? [String: Any]) { self.asked(start) }
         }
