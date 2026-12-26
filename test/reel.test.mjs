@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { playedOut } from '../src/core/sample.js';
 import { endMatch, give, resultOf, setupOf, startMatch } from '../src/core/match.js';
 import { ARCS, checked, deliveryOf, named, numbersIn, plotOf, titleOf } from '../src/core/story.js';
-import { MODEL, askFor, askedPlainly, requestFor, tellable, writeStory } from '../src/core/brief.js';
+import { MODEL, askFor, askedPlainly, readPasted, requestFor, scriptFrom, tellable, writeStory } from '../src/core/brief.js';
 import { gamesIn } from '../src/core/log.js';
 import { chanceOf } from '../src/core/odds.js';
 import { newScore, point } from '../src/core/score.js';
@@ -323,6 +323,31 @@ test('whoever waits is told what has happened, as it happens, and nothing else',
   assert.deepEqual(await tellOf(async (u, h, b, { onOpen, onText }) => { onOpen(200); onText(story(good()).slice(0, 900)); throw new Error('gone'); }), ['lost', 'connecting', 'reading', 'story']);
   const broke = (type) => `${written({ type: 'message_start', message: {} })}${written({ type: 'error', error: { type, message: 'no' } })}`;
   for (const [type, state] of [['overloaded_error', 'busy'], ['billing_error', 'spent'], ['api_error', 'failed']]) assert.equal((await tellOf(async () => ({ status: 200, text: broke(type) })))[0], state);
+});
+
+test('any AI can be given the prompt, and its answer pasted back and checked as Claude’s is', () => {
+  const asked = askedPlainly(askFor(plot, TELL), TELL.slots);
+  for (const name of ['Priya', 'Lewis', 'Callum', 'Rhona']) assert.ok(!asked.includes(name), name);
+  assert.ok(asked.includes('with nothing before or after it') && asked.includes(`one line for each of these: ${SLOTS.join(', ')}.`));
+  assert.equal(scriptFrom(asked), null, 'the prompt itself, pasted back, is no answer');
+  const said = (lines) => JSON.stringify({ story: 'A story.', title: 'One Point Left', plan: [], lines }, null, 2);
+  const read = (text) => readPasted(text, plot, TELL);
+  // as a chat hands it over: talked around, in a code block, typeset
+  const curled = said(good()).replace(/"([^"\n]*)"/g, '“$1”').replace(/ /g, '\u00a0');
+  for (const text of [said(good()), `Here’s your story about {A}!\n\n\`\`\`json\n${said(good())}\n\`\`\`\n\nWant another?`, said(good()).replace(/\}\n( *)\]/, '},\n$1]'), curled]) {
+    const got = read(text);
+    assert.deepEqual([got.state, got.left, got.fix, got.title], ['ready', 0, null, 'One Point Left'], text.slice(0, 40));
+    assert.deepEqual(got.lines.map((l) => l.line), good().map((l) => l.line));
+  }
+  for (const none of ['', null, 'Sure! What was the score?', said(good()).slice(0, 300), '{"story": "x"}']) assert.deepEqual(read(none), { state: 'unread', fix: null });
+  // one line that isn't true is left out, and can be asked for again; a story that can't do without what is wrong isn't used
+  const bad = good(); bad[3] = n('numbers', 'Ninety-seven minutes of tennis.');
+  const some = read(said(bad));
+  assert.deepEqual([some.state, some.left, some.lines.some((l) => l.slot === 'numbers')], ['ready', 1, false]);
+  assert.ok(some.fix.includes('It can’t be used yet') && some.fix.includes('Ninety-seven minutes') && some.fix.includes('game by game'), 'whole, for a new chat');
+  const none = read(said(good().slice(1)));
+  assert.equal(none.state, 'unusable');
+  assert.ok(none.fix.includes('It can’t be used yet'));
 });
 
 test('Claude is asked, checked, asked again with what was wrong, and otherwise left out', async () => {

@@ -1,7 +1,7 @@
 /* A past match's reel as a film, drawn by the app's own studio/ in Chromium, frame by frame, with its sound: to look at
    without an iPhone.
 
-     node tools/film.mjs [--match 0] [--sections meet,sets,turn | --sections all] [--turn 0] [--style trailer] [--colour lime] [--hue 300] [--narrator <folder>]
+     node tools/film.mjs [--match 0] [--sections meet,sets,turn | --sections all] [--turn 0] [--style trailer] [--colour lime] [--hue 300] [--behind silk|rally|lights] [--narrator <folder>]
                          [--still 2000,6000] --out reel.mp4
 
    --match is one of the sample matches (src/core/sample.js); --sections those ticked (src/core/reel.js), the usual ones
@@ -39,7 +39,7 @@ const { lines, title } = ownTelling(match, plot, chosen, { turn: Number(arg('--t
 const told = arg('--narrator', '');
 const files = (part) => (part.who === 'umpire' ? part.say.map((id) => join(root, `assets/voice/${id}.wav`)) : [join(told, `${part.slot}.mp3`)]).filter(existsSync);
 const seconds = (part) => (part.who === 'silence' ? 0 : files(part).reduce((n, f) => n + long(f), 0)) || null;
-const content = reelOf(match, plot, { chosen, lines, title, day, narrator: !!told, seconds, look: lookOf(arg('--colour', 'lime'), Number(arg('--hue', 300))) });
+const content = reelOf(match, plot, { chosen, lines, title, day, narrator: !!told, seconds, look: lookOf(arg('--colour', 'lime'), Number(arg('--hue', 300))), behind: arg('--behind', null) });
 const { ms } = content;
 const FPS = 30;
 const PAGES = 3;

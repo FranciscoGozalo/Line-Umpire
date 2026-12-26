@@ -8,7 +8,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Directory, File, Paths } from 'expo-file-system';
 import { fetch } from 'expo/fetch';
-import { MODELS, tellable, writeStory } from './core/brief';
+import { MODELS, askFor, askedPlainly, readPasted, tellable, writeStory } from './core/brief';
 import { keyFrom, keyShown, mp3Seconds, wordsHash } from './core/phrases';
 import { checked } from './core/story';
 import { stepped } from './core/stream';
@@ -111,7 +111,7 @@ async function patient(url, init, wait) {
 /* ---------- the story ---------- */
 
 /* reels.json: stories [{ id (the match's), style (core/styles.js), pages (the slots it was written for), turn (how many had been
-   written of it before), lines, title }], Claude's alone, the latest first. What the versions before this one kept, as `tellings`,
+   written of it before), lines, title, pasted (whether another AI's, or Claude's from its own app) }], the latest first. What the versions before this one kept, as `tellings`,
    were lines that didn't follow one another, and go. */
 const kept = fileStore('reels.json');
 const KEPT = 60;
@@ -123,14 +123,18 @@ const asking = new Map();
 const QUIET = 90000; // Claude sends something about once a second while it thinks: this long without is a connection that has gone
 
 /* A match's story over the pages ticked, in a style. claude: whether Claude is to write it, where there is a key.
-     lines, title   the story as it stands: Claude's for these very pages, or the app's own until there is one
-     theirs         whether it is Claude's
+     lines, title   the story as it stands: the one written for these very pages, or the app's own until there is one
+     theirs         whether it was written by Claude or, pasted, by the person's own AI
+     pasted         whether it was pasted, which stands whether or not Claude is to write
      due            whether Claude has still to write it, which making the reel does
      writing        Claude is at it: { steps, heard() } (core/stream.js; when it last sent anything), or null
      state          what the last asking came back with (core/brief.js), null when nothing is wrong
      key            Claude's, as shown, or null: Settings keeps it
      write()        has it written now, afresh where it already is: → 'ready' with the story, or { state }
-     another()      the app's own told another way, or Claude's written again */
+     another()      the app's own told another way, or Claude's written again
+     prompt()       what to ask an AI elsewhere, or what to ask it next where its last answer couldn't be used whole (toFix)
+     paste(text)    its answer, read and kept: → 'ready', 'unread' (no story in it) or 'unusable' (core/brief.js readPasted)
+     drop()         lets a pasted story go */
 export function useStory({ match, plot, chosen, umpire, style, claude }) {
   const tell = useMemo(() => tellable(match, plot, chosen, { umpire }), [match, plot, chosen, umpire]);
   const which = { id: plot.id, style, pages: tell.slots.join(' ') };
@@ -139,6 +143,7 @@ export function useStory({ match, plot, chosen, umpire, style, claude }) {
   const [turn, setTurn] = useState(0); // of the app's own
   const [writing, setWriting] = useState(null); // the one being written: { at, steps, heard }
   const [trouble, setTrouble] = useState({});
+  const [fixes, setFixes] = useState({}); // what to ask next of an AI elsewhere, by `at`
   const [key, setKey] = useState(previewKeys ? 'sk-…9c1e' : null);
   const open = useRef(true);
   useEffect(() => {
@@ -147,7 +152,8 @@ export function useStory({ match, plot, chosen, umpire, style, claude }) {
   }, []);
 
   const wanted = !!key && claude;
-  const found = claude ? had[at] || stories().find((x) => same(x, which)) : null; // one already written stays without its key
+  const last = at in had ? had[at] : stories().find((x) => same(x, which));
+  const found = last && (claude || last.pasted) ? last : null; // one already written stays without its key
   const own = useMemo(() => ownTelling(match, plot, chosen, { turn, style }), [match, plot, chosen, turn, style]);
   // read again as it is used: a match before it may have been deleted since, and what was said of it with it
   const theirs = useMemo(() => {
@@ -155,11 +161,31 @@ export function useStory({ match, plot, chosen, umpire, style, claude }) {
     return read && !read.wrong.length ? { lines: read.lines, title: found.title } : null;
   }, [found, tell]);
 
+  // which telling this is, and what was said in those before it, so that it is not like them
+  const telling = () => ({ turn: found ? found.turn + 1 : 0, before: stories().filter((x) => !same(x, which) || found).map((x) => x.lines.map((l) => l.line)), style });
+  const keep = (one) => {
+    remember(one);
+    if (open.current) setHad((all) => ({ ...all, [at]: one }));
+  };
+  function paste(text) {
+    const got = readPasted(text, plot, tell, telling());
+    if (got.state !== 'unread') setFixes((all) => ({ ...all, [at]: got.fix }));
+    if (got.state === 'ready') {
+      setTrouble((all) => ({ ...all, [at]: null }));
+      keep({ ...which, turn: telling().turn, lines: got.lines, title: got.title, pasted: true });
+    }
+    return got;
+  }
+  function drop() {
+    if (!previewScreen) kept.write({ stories: stories().filter((x) => !same(x, which)) });
+    setHad((all) => ({ ...all, [at]: null }));
+    setFixes((all) => ({ ...all, [at]: null }));
+  }
+
   async function write() {
     setTrouble((all) => ({ ...all, [at]: null }));
     let job = asking.get(at);
     if (!job) {
-      const before = stories().filter((x) => !same(x, which) || found).map((x) => x.lines.map((l) => l.line));
       // noted before anything is waited for, so that it is only ever asked for once
       job = { steps: [{ at: 'connecting' }], heard: Date.now(), on: new Set() };
       asking.set(at, job);
@@ -171,7 +197,7 @@ export function useStory({ match, plot, chosen, umpire, style, claude }) {
         const steps = stepped(job.steps, step);
         if (steps !== job.steps) { job.steps = steps; job.on.forEach((f) => f()); }
       };
-      job.done = getSecret(KEY).then((k) => writeStory(plot, tell, { key: k, post, onStep, turn: found ? found.turn + 1 : 0, before, style })).finally(() => asking.delete(at));
+      job.done = getSecret(KEY).then((k) => writeStory(plot, tell, { key: k, post, onStep, ...telling() })).finally(() => asking.delete(at));
     }
     const show = () => { if (open.current) setWriting({ at, steps: job.steps, heard: () => job.heard }); };
     job.on.add(show);
@@ -179,9 +205,7 @@ export function useStory({ match, plot, chosen, umpire, style, claude }) {
     const got = await job.done;
     job.on.delete(show);
     if (got.state === 'ready') {
-      const one = { ...which, turn: found ? found.turn + 1 : 0, lines: got.lines, title: got.title };
-      remember(one);
-      if (open.current) setHad((all) => ({ ...all, [at]: one }));
+      keep({ ...which, turn: found ? found.turn + 1 : 0, lines: got.lines, title: got.title });
     } else if (open.current) setTrouble((all) => ({ ...all, [at]: got.state }));
     if (open.current) setWriting((now) => (now && now.at === at ? null : now));
     return got;
@@ -189,6 +213,8 @@ export function useStory({ match, plot, chosen, umpire, style, claude }) {
   return {
     ...(theirs || own), theirs: !!theirs || previewTold, due: wanted && !theirs && !previewTold, writing: writing && writing.at === at ? writing : null, state: trouble[at] || null, key,
     write, another: () => (wanted ? write() : setTurn((n) => n + 1)),
+    pasted: !!(theirs && found.pasted), toFix: !!fixes[at], paste, drop, at,
+    prompt: () => fixes[at] || askedPlainly(askFor(plot, tell, telling()), tell.slots, style),
   };
 }
 

@@ -147,7 +147,8 @@ highlights", not a report). One reel, in place of the plain one and the trailer 
   been asked for as `[low, slow, cinematic]` and `[hushed, close, slow]`: measured, 3 to 22% of those lines was voiced, against 32
   to 49% of the umpire's calls in the same film. Each direction now stands in brackets of its own, of the kind the score was
   recorded with (`[measured] [authoritative] [slow]`), and a test refuses any that asks for a whisper.
-- **Its colours** (`src/core/looks.js`): Lime, as it was, Mint, Sky, Rose, Coral, Amber, Pride, and Any Colour, a hue. Your side
+- **Its colours** (`src/core/looks.js`): Lime, as it was, Mint, Sky, Rose, Coral, Amber and Any Colour, a hue. Pride
+  is drawn but not on offer for now (Francisco, 26 December 2026: "it doesn't look great just now"). Your side
   wears it and the ground is of its family; the other side stays white, which is why The Tennis Broker's Chalk isn't among them.
   A test holds every small word to 4.5:1 wherever it stands and however far the lights have drifted.
 - **Its music** (`src/core/songs.js`, `src/songs.js`): Home Court is in the app. Six more styles are composed by ElevenLabs for one
@@ -183,9 +184,18 @@ highlights", not a report). One reel, in place of the plain one and the trailer 
   which were sent back. The bar fills with the lines. It thinks for most of the time, with a sign of life about once a second: after
   15 seconds without one the log says Waiting to hear from Claude…, and after 90 the connection has gone and the page says so.
   `node tools/pretend-claude.mjs` stands in for Claude, with no key and nothing spent.
+- **Any AI can write it, with no key** (Francisco, 26 December 2026: "allow the app to copy the prompt you would send to claude api and
+  let the user use his own AI, claude or otherwise and paste back the output"): Story has Copy the Prompt and Paste the Answer. What is
+  copied is what Claude is sent, as one message with no name in it (`askedPlainly`); the answer is read out of whatever a chat puts
+  round it and checked as Claude's is (`readPasted`, `src/core/brief.js`). A story good but for a line is used without it, and Copy What
+  to Fix asks for it again. A Claude plan can't be signed in to from an app: Anthropic allows an API key alone, billed apart from it.
 - **It ends as The Tennis Broker's reels do** (Francisco, 26 December 2026): the app's name, Apple's App Store badge (`studio/badge.js`,
   path for path as Apple supplies it) and Apple's credit line. The badge says Umpire can be downloaded there, so a reel is for
   sharing once it can be.
+- **What moves behind it** (the same day: "just a blurred abstract animation in the background to give it motion"; "We should have options
+  to choose from"): Silk, Rally or Lights, or Still, the ground as it was (`studio/motion.js`; `BEHIND` in `src/core/looks.js`). Each is
+  light in the look's own colours, quickened as a page turns; Rally's crosses as each page does. However it falls, the smallest words
+  keep 4.5 to 1 (`test/looks.test.mjs`).
 - **One curve everywhere** (the same day: "The card lines are all straight whilst the reels have curves (the curves are much
   better). Shouldn't it be aligned? One visual language?"): the match's line on its card, the small one beside it in the list and a
   player's from match to match are drawn as the reel's is, with its soft light and the ball at its end (`src/core/chart.js`).
@@ -263,6 +273,9 @@ real umpire would"), as real umpires do it: the score itself is only ever worded
   calories. Changes in JavaScript alone can follow as updates made from the head of this branch; 1.1.0 (7) gets no more.
   Its first update, the same day (12109127, from 8decdcf): the reel watched with its sound, its colours, the six styles and the
   songs. No line has been recorded in the new styles yet, nor a song composed.
+  Then d7844207 (from 8fb6971): Claude builds the story first, and what it is at is said as it happens. Then cce4bf6d (from
+  61109d7): one curve everywhere, and the reel's ending. A story costs its key's account, not a Claude plan: about 2,500 tokens
+  asked and, thinking included, a few thousand written.
 - What only a real iPhone and Apple Watch can show: that the passkey sheet offers The Tennis Broker's, and signs in; the heart
   rate and calories under the court while a match is played, and on its result; that the score on the Watch appears on the scoreboard, and a finished
   match among iPhone's; that Start on iPhone opens Umpire on the Watch and begins the match there, with the Watch asleep, open,

@@ -1,7 +1,7 @@
 /* What a reel says and what is heard in it, chosen on the reel's own page (Reel.js) with the film still in view: its story, how it is
    told (core/styles.js), and its music (core/songs.js). Each opens in the place of the page's own rows, and closes onto them.
 
-     Story       the whole telling, to be read before any of it is recorded, and who wrote it
+     Story       the whole telling, to be read before any of it is recorded, and who wrote it: Umpire, Claude, or any AI elsewhere
      Teller      the narrator: the styles, and whether it is read aloud
      useSongs()  the music: the app's own track, the styles composed for this match, and the songs kept. → { list, asked (over the page) } */
 import React, { useEffect, useState } from 'react';
@@ -9,6 +9,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { OWN, SONGS, songStyle } from '../core/songs';
 import { saidOf } from '../core/stream';
 import { STYLES } from '../core/styles';
+import { copy, pasted } from '../paste';
 import { composing, composeSong, keepSong, keptSongs, removeSong, songFor } from '../songs';
 import { Panel } from '../ui/card';
 import { PlayIcon, StopIcon, TickIcon } from '../ui/icons';
@@ -20,7 +21,7 @@ import { useColours, useType } from '../ui/theme';
 const OTHERWISE = 'or turn Written by Claude off under Story.';
 export const UNWRITTEN = {
   refused: `The story couldn’t be written: Claude didn’t accept your key. Paste it again in Settings, ${OTHERWISE}`,
-  spent: `The story couldn’t be written: your Claude account has no credit. Add some on Claude’s website, ${OTHERWISE}`,
+  spent: `The story couldn’t be written: there’s no Claude API credit left. It’s separate from a Claude plan. Add some at platform.claude.com, under Billing, or use your own AI under Story.`,
   busy: `The story couldn’t be written: Claude is busy. Try again in a moment, ${OTHERWISE}`,
   failed: `The story couldn’t be written: something went wrong at Claude. Try again later, ${OTHERWISE}`,
   offline: `The story couldn’t be written: Claude couldn’t be reached. Try again, ${OTHERWISE}`,
@@ -67,11 +68,40 @@ export function Log({ steps, heard }) {
   );
 }
 
+/* The same from any AI's own app, with no key: what Claude would be asked is copied, and the answer pasted back. */
+const PASTED = {
+  unread: 'There’s no story in what was copied. Copy the AI’s whole answer, then paste it again.',
+  unusable: 'That story isn’t true to this match, or doesn’t fit these pages. Copy What to Fix, give it to your AI, then paste its new answer.',
+};
+function Elsewhere({ story }) {
+  const T = useType();
+  const [copied, setCopied] = useState(null); // which prompt was: the story's `at`, and whether it was what to fix
+  const [note, setNote] = useState('');
+  const { at, toFix } = story;
+  const now = `${at} ${toFix}`;
+  useEffect(() => { setNote(''); }, [at]);
+  const take = async () => {
+    const got = story.paste(await pasted());
+    if (got.state === 'ready') setCopied(null);
+    setNote(got.state !== 'ready' ? PASTED[got.state] : got.left ? `${got.left === 1 ? '1 line wasn’t' : `${got.left} lines weren’t`} true to this match, so ${got.left === 1 ? 'its page shows' : 'their pages show'} only the figures.` : '');
+  };
+  return (
+    <Section title="Your Own AI" footer="No key needed. Paste the prompt into Claude, ChatGPT or any other AI, then copy its whole answer and paste it here. It has the score, never a name.">
+      <Rows>
+        <Row title={toFix ? 'Copy What to Fix' : 'Copy the Prompt'} step value={copied === now ? 'Copied' : null} onPress={() => { if (copy(story.prompt())) { setCopied(now); setNote(''); } else setNote('It couldn’t be copied. Try again.'); }} />
+        <Row title="Paste the Answer" step onPress={take} />
+        {story.pasted ? <Row title="Remove This Story" danger onPress={() => { story.drop(); setNote(''); }} /> : null}
+      </Rows>
+      {note ? <Tx style={[T.foot, s.under]} accessibilityLiveRegion="polite">{note}</Tx> : null}
+    </Section>
+  );
+}
+
 /* story: narrator.js useStory's. Read as it will be heard, one line running into the next. */
 export function Story({ story, claude, setClaude, go }) {
   const T = useType();
   const { key, theirs, due, writing, state, title, lines } = story;
-  const by = theirs ? 'Written by Claude for these pages. Tick others and it writes a new one.'
+  const by = story.pasted ? 'Written by your own AI for these pages. Tick others and it needs a new one.' : theirs ? 'Written by Claude for these pages. Tick others and it writes a new one.'
     : due ? 'This is Umpire’s own telling. Claude writes one for this match when you make the reel, or now. It’s sent the score, never a name.'
       : key ? 'This is Umpire’s own telling.' : 'This is Umpire’s own telling. With a key, Claude writes a story for each reel.';
   return (
@@ -83,10 +113,11 @@ export function Story({ story, claude, setClaude, go }) {
       </Section>
       <Section>
         <Rows>
-          <Row title={writing ? 'Writing…' : due ? 'Write It Now' : 'Write Another'} step disabled={!!writing} onPress={story.another} />
+          {story.pasted && !(key && claude) ? null : <Row title={writing ? 'Writing…' : due ? 'Write It Now' : 'Write Another'} step disabled={!!writing} onPress={story.another} />}
           {key ? <SwitchRow title="Written by Claude" value={claude} onChange={setClaude} /> : <Row title="Written by Claude" value="Set Up in Settings" opens onPress={() => go('settings')} label="Written by Claude, set up in Settings" />}
         </Rows>
       </Section>
+      {writing ? null : <Elsewhere story={story} />}
     </View>
   );
 }

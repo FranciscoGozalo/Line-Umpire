@@ -121,8 +121,27 @@ export function requestFor(content, slots, key, style) {
     body: { model: MODEL, max_tokens: 20000, stream: true, system: rulesFor(styleOf(style), slots.length), output_config: { effort: 'high', format: { type: 'json_schema', schema: schemaFor(slots) } }, fallbacks: 'default', messages: [{ role: 'user', content }] },
   };
 }
-// The same for somewhere that takes only what is said, as text.
-export const askedPlainly = (content, slots, style) => `${rulesFor(styleOf(style), slots.length)}\n\nAnswer with only this JSON: {"story": "…", "title": "…", "plan": [{"slot": "…", "adds": "…"}], "lines": [{"slot": "…", "line": "…", "tone": "…"}]}.\n\n${content}`;
+/* The same for somewhere that takes only what is said, as text: any AI's own app, to be copied there and its answer pasted back
+   (Francisco, 26 December 2026: "allow the app to copy the prompt you would send to claude api and let the user use his own AI,
+   claude or otherwise and paste back the output"). The shape of the answer comes last, where it is least likely to be lost. */
+export const askedPlainly = (content, slots, style) => `${rulesFor(styleOf(style), slots.length)}
+
+${content}
+
+Answer with this JSON alone, in one code block, with nothing before or after it. A page's name is its \`slot\`, and there is one line for each of these: ${slots.join(', ')}. Leave {A} and {B} as they are written here.
+
+{"story": "…", "title": "…", "plan": [{"slot": "${slots[0]}", "adds": "…"}], "lines": [{"slot": "${slots[0]}", "line": "…", "tone": "…"}]}`;
+/* What is in an answer copied from there, or null (what was asked, copied back, among them): whatever is said around the JSON left out, and what a chat's own typesetting
+   does to it (curled quotes, hard spaces, a comma too many) put right. */
+export function scriptFrom(copied) {
+  const said = String(copied || '');
+  const from = said.search(/\{\s*["“”]/);
+  const json = from < 0 ? '' : said.slice(from, said.lastIndexOf('}') + 1).replace(/[\u00a0\u202f]/g, ' ');
+  for (const tidy of [(x) => x, (x) => x.replace(/,(\s*[}\]])/g, '$1'), (x) => x.replace(/[“”]/g, '"').replace(/,(\s*[}\]])/g, '$1')]) {
+    try { const script = JSON.parse(tidy(json)); return Array.isArray(script.lines) && script.title !== '…' ? script : null; } catch (e) { /* not as it stands */ }
+  }
+  return null;
+}
 
 // What is in an answer, or null where there is nothing to be had from it.
 export function scriptIn(answer) {
@@ -160,6 +179,19 @@ export async function storyBy(ask, plot, tell, { onStep = () => {}, ...telling }
     if (n < TRIES - 1) onStep({ at: 'again', n: Math.max(1, new Set(problems.map((p) => p.split(':')[0])).size) });
   }
   return { state: 'unusable', problems };
+}
+
+/* The same of an answer pasted: { state: 'ready', lines, title }, 'unread' where there is no story in it, or 'unusable'. fix:
+   what to ask next where something in it can't be used (null: nothing), as one prompt whole, so that it does in a new chat too.
+   A story good but for a line or two is used without them, as Claude's is at its last try. */
+export function readPasted(copied, plot, tell, telling = {}) {
+  const script = scriptFrom(copied);
+  if (!script) return { state: 'unread', fix: null };
+  const read = checked(script, plot, tell.slots, tell.known);
+  const lines = read.ok ? read.lines : without(read, tell.slots);
+  const left = lines ? tell.slots.length - lines.length : 0; // how many go without
+  const fix = lines && !left ? null : askedPlainly(again(askFor(plot, tell, telling), read, read.problems), tell.slots, telling.style);
+  return lines ? { state: 'ready', lines, title: titleOf(script.title, plot), left, fix } : { state: 'unusable', fix };
 }
 
 /* What an answer that isn't one means: 'refused' (the key), 'spent' (the account has no credit: a 402, or a 400 that says

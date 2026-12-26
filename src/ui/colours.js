@@ -46,6 +46,8 @@ export function Colours({ colour, hue, onChange }) {
                   {c.id === colour ? <View style={[s.ring, { borderColor: C.you }]} /> : null}
                 </Pressable>
               ))}
+              {/* a last row that is short keeps to the columns of those over it */}
+              {n && n === rows - 1 ? Array.from({ length: rows * across - COLOURS.length }, (_, i) => <View key={i} style={s.cell} />) : null}
             </View>
           ));
         }}

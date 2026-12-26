@@ -1,6 +1,6 @@
 /* The page that draws and films a match's reel, in a web view on iPhone (src/ui/Studio.js). The app asks:
      studio.show(content, still)  the reel playing over and over (still: one picture of it, for Reduce Motion), from its
-                                  start unless only its colours are new
+                                  start unless only its colours, or what is behind it, are new
      studio.make({ content, music, cues }) films a reel, telling how far along it is, then hands the film back in
                                   pieces, and keeps it here to be watched
      studio.play(wait)            the film just made, with its sound, in the reel's place, with iPhone's own controls, until
@@ -38,7 +38,7 @@ function frame(now) {
   drawFrame(canvas, content, (now - from) % (lengthOf(content) + 600));
 }
 
-const said = (c) => c && JSON.stringify({ ...c, look: null });
+const said = (c) => c && JSON.stringify({ ...c, look: null, behind: null });
 // The film put away, and the reel in its place again.
 function away() {
   if (screen.hidden) return;

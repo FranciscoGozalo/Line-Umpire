@@ -212,7 +212,7 @@ const s = StyleSheet.create({
   less: { fontSize: 24, lineHeight: 29 },
   round: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   choice: { flexDirection: 'row', height: 48, borderRadius: 24, padding: 4 },
-  one: { flex: 1, borderRadius: 20, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 14 },
+  one: { flexGrow: 1, flexShrink: 1, flexBasis: 'auto', borderRadius: 20, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 },
   sectionTitle: { marginBottom: 9, marginLeft: SIDE, fontWeight: '500' },
   sectionFoot: { marginTop: 9, marginHorizontal: SIDE },
   row: { minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 11, paddingHorizontal: SIDE },

@@ -6,6 +6,7 @@
    again at the result, small at the top between; each side has its own colour there and in every figure after. */
 import { bend, curve } from '../src/core/chart.js';
 import { BADGE, CREDIT } from './badge.js';
+import { motion, moves, strokes } from './motion.js';
 import { BAR, C, H, INNER, PAD, SIDE, W, bar, easeOut, fit, font, ground, lerp, lines, look, mark, prog, settle, sizeFor, travel, wear } from './draw.js';
 
 const MOVE = 520; // a piece arriving
@@ -452,6 +453,16 @@ const PAGES = {
 
 /* ---------- a frame ---------- */
 
+// When its pages turn, in seconds, for what moves behind them.
+const times = new WeakMap();
+function whenOf(reel) {
+  if (!times.has(reel.scenes)) {
+    const turns = [...reel.scenes.map((s) => s.at / 1000), reel.end / 1000];
+    times.set(reel.scenes, { turns, hits: strokes(turns, reel.ms / 1000) });
+  }
+  return times.get(reel.scenes);
+}
+
 // The canvas, ready for a frame, with the ground on it.
 function blank(canvas, reel, ms) {
   if (canvas.width !== W) canvas.width = W;
@@ -462,7 +473,8 @@ function blank(canvas, reel, ms) {
   ctx.textAlign = 'left';
   ctx.textBaseline = 'alphabetic';
   wear(ctx, reel.look);
-  ground(ctx, ms);
+  if (moves(reel.behind)) motion(ctx, W, H, reel.look, reel.behind, ms, whenOf(reel));
+  else ground(ctx, ms);
   return ctx;
 }
 

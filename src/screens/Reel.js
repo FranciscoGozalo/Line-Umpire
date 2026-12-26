@@ -7,7 +7,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Easing, Platform, Share, StyleSheet, View } from 'react-native';
 import { bytes, have } from '../../modules/umpire';
 import { sayable, takes } from '../core/calls';
-import { lookOf, USUAL_HUE } from '../core/looks';
+import { BEHIND, behindOf, colourOf, lookOf, USUAL_HUE } from '../core/looks';
 import { sideLabels, spokenNames } from '../core/match';
 import { recordingsOf } from '../core/names';
 import { narrated, spokenIn, wavSeconds } from '../core/narrator';
@@ -25,7 +25,7 @@ import { Studio } from '../ui/Studio';
 import { Panel } from '../ui/card';
 import { Colours } from '../ui/colours';
 import { CloseIcon, ShareIcon } from '../ui/icons';
-import { Go, Row, Rows, Section, SwitchRow, Tx, useReduceMotion } from '../ui/kit';
+import { Choice, Go, Row, Rows, Section, SwitchRow, Tx, useReduceMotion } from '../ui/kit';
 import { Page, useShape } from '../ui/page';
 import { themed, useType } from '../ui/theme';
 import { dayOf, stampOf } from '../when';
@@ -93,7 +93,8 @@ function Build({ go, back, match, plot }) {
   const last = useMemo(choices, []);
   // the Watch's own figures are asked for each time: a reel never shows them because the one before did
   const [chosen, setChosen] = useState(() => (Array.isArray(last.chosen) ? last.chosen : USUAL));
-  const [paint, setPaint] = useState({ colour: last.colour || 'lime', hue: Number.isFinite(last.hue) ? last.hue : USUAL_HUE });
+  const [paint, setPaint] = useState({ colour: colourOf(last.colour), hue: Number.isFinite(last.hue) ? last.hue : USUAL_HUE });
+  const [behind, setBehind] = useState(() => behindOf(last.behind));
   const [style, setStyle] = useState(() => styleOf(last.style).id);
   const [music, setMusic] = useState(() => (previewScreen ? last.music || OWN.id : songToStart(last.music, songFor(match.id, last.music), keptSongs()))); // core/songs.js
   const [claude, setClaude] = useState(last.claude !== false);
@@ -117,11 +118,11 @@ function Build({ go, back, match, plot }) {
   const textOf = (part) => deliveryOf(part, plot, style);
   const look = lookOf(paint.colour, paint.hue);
   const options = {
-    lines: story.lines, title: story.title, umpire, narrator: speaks, tracks, look,
+    lines: story.lines, title: story.title, umpire, narrator: speaks, tracks, look, behind,
     seconds: (part) => (part.who === 'umpire' ? (calls.get(part.call) || {}).seconds : part.who === 'narrator' ? recordedFor(textOf(part)) : null),
   };
   const reelNow = (told) => reelOf(match, plot, { chosen, day: dayOf(match.id), ...options, ...told });
-  const on = [story.lines, umpire, speaks, tracks, calls, chosen, heard, look];
+  const on = [story.lines, umpire, speaks, tracks, calls, chosen, heard, look, behind];
   const reel = useMemo(() => reelNow(), on);
   const sections = useMemo(() => sectionsOf(match, plot, options).filter((x) => x.there), on);
   const film = made ? made.film : reel;
@@ -231,9 +232,12 @@ function Build({ go, back, match, plot }) {
       <Section title="Colour" footer="Your side wears it. The other stays white.">
         <Panel><Colours {...paint} onChange={(p) => { setPaint((was) => ({ ...was, ...p })); choose(p); }} /></Panel>
       </Section>
+      <Section title="Background">
+        <Choice label="Background" value={behind} onChange={set('behind', setBehind)} options={BEHIND.map((b) => [b.id, b.name])} />
+      </Section>
       <Section title="Story and sound" footer={costs || null}>
         <Rows>
-          <Row title="Story" value={story.theirs ? 'By Claude' : story.due ? 'To Be Written' : 'Umpire’s Own'} opens onPress={() => setPane('story')} label={`Story, ${story.theirs ? 'written by Claude' : story.due ? 'to be written by Claude' : 'Umpire’s own'}`} />
+          <Row title="Story" value={story.pasted ? 'By Your AI' : story.theirs ? 'By Claude' : story.due ? 'To Be Written' : 'Umpire’s Own'} opens onPress={() => setPane('story')} label={`Story, ${story.pasted ? 'written by your own AI' : story.theirs ? 'written by Claude' : story.due ? 'to be written by Claude' : 'Umpire’s own'}`} />
           <Row title="Narrator" detail={speaks ? null : 'On screen, not read aloud'} value={styleOf(style).title} opens onPress={() => setPane('narrator')} />
           <Row title="Music" value={musicTitle} opens onPress={() => setPane('music')} />
           <SwitchRow title="The Umpire’s Calls" value={umpire} onChange={set('umpire', setUmpire)} />

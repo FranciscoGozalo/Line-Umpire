@@ -1,11 +1,12 @@
 // A reel's colours (src/core/looks.js): in any of them every word can be read, and the two sides told apart.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { COLOURS, LIME, anyColour, colour, contrast, hueOf, lookOf } from '../src/core/looks.js';
+import { BEHIND, COLOURS, LIME, PRIDE, anyColour, behindOf, colour, colourOf, contrast, hueOf, lookOf } from '../src/core/looks.js';
 import { C, H, PAD, W, groundAt } from '../studio/draw.js';
+import { amounts, lit, moves, strengths, strokes } from '../studio/motion.js';
 
 const HUES = Array.from({ length: 24 }, (_, i) => i * 15);
-const all = [...COLOURS.filter((c) => c.id !== 'any').map((c) => lookOf(c.id)), ...HUES.map((h) => lookOf('any', h))];
+const all = [lookOf('pride'), ...COLOURS.filter((c) => c.id !== 'any').map((c) => lookOf(c.id)), ...HUES.map((h) => lookOf('any', h))];
 const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
 const over = (alpha, ground) => ground.map((v) => 255 * alpha + v * (1 - alpha));
 
@@ -29,6 +30,11 @@ test('every word can be read, wherever it stands and however far the lights have
   assert.equal(H, 1920);
 });
 
+test('Pride is not on offer for now, and a reel last made in it goes back to Lime', () => {
+  assert.ok(!COLOURS.some((c) => c.id === PRIDE.id));
+  assert.deepEqual([colourOf('pride'), colourOf(undefined), colourOf('sky'), colourOf('any')], ['lime', 'lime', 'sky', 'any']);
+});
+
 test('your side is never the white of the other', () => {
   for (const look of all) for (const c of look.stripes || [look.accent]) assert.ok(Math.max(...rgb(c)) - Math.min(...rgb(c)) > 70, `${look.id} ${c}`);
 });
@@ -41,4 +47,37 @@ test('any colour is the hue asked for, as a screen can show it', () => {
   }
   assert.equal(colour(1, 0, 0), '#FFFFFF');
   assert.equal(lookOf('any', 120.4), lookOf('any', 120), 'made once');
+});
+
+test('what moves behind the reel is light enough to be seen, and never so light that a word is lost', () => {
+  assert.deepEqual([behindOf(undefined), behindOf('floodlit'), behindOf('still'), moves('still')], ['silk', 'silk', 'still', false]);
+  const turns = [0, 5.2, 11, 17.4, 24, 31];
+  const when = { turns, hits: strokes(turns, 34.6) };
+  // a stroke as every page turns, and none hurried
+  for (const at of turns) assert.ok(when.hits.includes(at));
+  when.hits.slice(1).forEach((at, i) => assert.ok(at - when.hits[i] > 1.6 && at - when.hits[i] < 3.8));
+  // the two lights share a place, wherever and whenever: so the lightest there can be is either of them alone
+  for (const { id } of BEHIND.filter((b) => moves(b.id))) {
+    const [most, change] = [[0, 0], []];
+    let before = null;
+    for (let t = 0; t < 34; t += 0.5) {
+      const at = amounts(id, t, when);
+      const now = [];
+      for (let y = 0.05; y < 1.78; y += 0.11) for (let x = 0.05; x < 1; x += 0.1) { const [a, b] = at(x, y); assert.ok(a >= 0 && b >= 0 && a + b <= 1.0001); most[0] = Math.max(most[0], a); most[1] = Math.max(most[1], b); now.push(a + b); }
+      if (before) change.push(now.reduce((sum, v, i) => sum + Math.abs(v - before[i]), 0) / now.length);
+      before = now;
+    }
+    assert.ok(Math.min(...most) > 0.4, `${id}: ${most.map((v) => v.toFixed(2))}`);
+    assert.ok(Math.min(...change) > 0.004, `${id} is never still`);
+  }
+  for (const look of all) {
+    const flat = rgb(look.flat);
+    const [near, deep] = strengths(look);
+    const spots = [...Array.from({ length: 21 }, (_, i) => [lit(look, i / 20), near]), [look.lights[1][0].split(',').map(Number), deep]];
+    for (const [to, a] of spots) {
+      const at = flat.map((v, i) => v + (to[i] - v) * a);
+      for (const ink of [rgb(look.dim), over(0.64, at), ...(look.stripes || [look.accent]).map(rgb)]) assert.ok(contrast(ink, at) >= 4.5, `${look.id} ${look.accent}: ${contrast(ink, at).toFixed(2)}`);
+      assert.ok(contrast(at, flat) > 1.2, `${look.id} ${look.accent} is seen: ${contrast(at, flat).toFixed(2)}`);
+    }
+  }
 });

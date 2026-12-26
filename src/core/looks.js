@@ -13,9 +13,16 @@ export const COLOURS = [
   { id: 'rose', name: 'Rose', hex: '#FF7DB5' },
   { id: 'coral', name: 'Coral', hex: '#FF8A78' },
   { id: 'amber', name: 'Amber', hex: '#FFB930' },
-  { id: 'pride', name: 'Pride', stripes: ['#FF6B6F', '#FFA938', '#FFE14D', '#4CE08E', '#6DB2FF', '#C495FF'] },
   { id: 'any', name: 'Any Colour' },
 ];
+/* What is behind the reel (Francisco, 26 December 2026: "just a blurred abstract animation in the background to give it motion"; and of
+   an earlier thought, "We should have options to choose from"): studio/motion.js, or the quiet ground the pages stand on. */
+export const BEHIND = [{ id: 'silk', name: 'Silk' }, { id: 'rally', name: 'Rally' }, { id: 'lights', name: 'Lights' }, { id: 'still', name: 'Still' }];
+export const behindOf = (id) => (BEHIND.some((b) => b.id === id) ? id : BEHIND[0].id);
+/* Pride, not on offer for now (Francisco, the same day: "remove the pride colour style as an option. We'll revisit later as it
+   doesn't look great just now"): back among the colours, it is all still drawn. */
+export const PRIDE = { id: 'pride', name: 'Pride', stripes: ['#FF6B6F', '#FFA938', '#FFE14D', '#4CE08E', '#6DB2FF', '#C495FF'] };
+export const colourOf = (id) => (COLOURS.some((c) => c.id === id) ? id : 'lime');
 export const USUAL_HUE = 300;
 export const LIME = {
   id: 'lime', accent: '#D7F24A', rgb: '215,242,74', stripes: null, flat: '#0F1512', dim: '#A3AEA7',
@@ -75,7 +82,7 @@ function from(id, accent) {
 }
 const made = new Map();
 export function lookOf(id, hue = USUAL_HUE) {
-  const one = COLOURS.find((c) => c.id === id);
+  const one = id === PRIDE.id ? PRIDE : COLOURS.find((c) => c.id === id);
   if (!one || id === 'lime') return LIME;
   const key = id === 'any' ? `any ${Math.round(hue)}` : id;
   if (!made.has(key)) {

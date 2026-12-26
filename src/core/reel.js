@@ -363,8 +363,8 @@ export function sectionsOf(match, plot, options = {}) {
               reel's start), ms, words, … }] }]
    chosen: the sections ticked. lines: the narrator's (story.js). title: the story's own name. umpire: whether the calls are heard. narrator: whether its
    lines are; they are shown either way. seconds(part): how long its recording lasts, where there is one. tracks: the music
-   there is. look: its colours (looks.js). */
-export function reelOf(match, plot, { chosen = USUAL, day = '', tracks = MUSIC, look, title = plot.title, ...options } = {}) {
+   there is. look: its colours (looks.js); behind: what moves behind it (BEHIND there). */
+export function reelOf(match, plot, { chosen = USUAL, day = '', tracks = MUSIC, look, behind, title = plot.title, ...options } = {}) {
   const { pages, time } = planOf(match, plot, chosen, options);
   const all = pages.map((page) => ({ page, ...time(page) }));
   const total = START + all.reduce((n, x) => n + x.ms, 0) + END;
@@ -379,7 +379,7 @@ export function reelOf(match, plot, { chosen = USUAL, day = '', tracks = MUSIC, 
     at += own + spare;
     return scene;
   });
-  return { names: sideLabels(match.setup), day, title, winner: stateOf(match).winner, ms, music, end: ms - END, scenes, ...(look ? { look } : null) };
+  return { names: sideLabels(match.setup), day, title, winner: stateOf(match).winner, ms, music, end: ms - END, scenes, ...(look ? { look } : null), ...(behind ? { behind } : null) };
 }
 
 /* What is heard with it, for the studio to mix (studio/film.js): each part's recordings at its moment, and the silence.
