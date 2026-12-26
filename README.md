@@ -274,7 +274,8 @@ real umpire would"), as real umpires do it: the score itself is only ever worded
   Its first update, the same day (12109127, from 8decdcf): the reel watched with its sound, its colours, the six styles and the
   songs. No line has been recorded in the new styles yet, nor a song composed.
   Then d7844207 (from 8fb6971): Claude builds the story first, and what it is at is said as it happens. Then cce4bf6d (from
-  61109d7): one curve everywhere, and the reel's ending. A story costs its key's account, not a Claude plan: about 2,500 tokens
+  61109d7): one curve everywhere, and the reel's ending. Then d574cc6e (from 067f9a4): what moves behind the
+  reel, a story from any AI, and Pride set aside. A story costs its key's account, not a Claude plan: about 2,500 tokens
   asked and, thinking included, a few thousand written.
 - What only a real iPhone and Apple Watch can show: that the passkey sheet offers The Tennis Broker's, and signs in; the heart
   rate and calories under the court while a match is played, and on its result; that the score on the Watch appears on the scoreboard, and a finished
