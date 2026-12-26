@@ -1,6 +1,6 @@
 /* A match's reel: it plays as it will be, with its colours, its sound and its sections to choose (Francisco, 25 December 2026: "See
-   like the tennis broker where you can pick sections to build your own reel"). Making it records the narrator and composes the
-   song first, where they are asked for and there is a key for it, then films it on this iPhone in the time it takes to play.
+   like the tennis broker where you can pick sections to build your own reel"). Making it has Claude write its
+   story, records the narrator and composes the song first, where they are asked for and there is a key for it, then films it on this iPhone in the time it takes to play.
    Then it is watched here, with its sound (26 December 2026: "once itself ready, allow me to watch it with sound on the app"),
    and handed to iOS's share sheet. The film itself is sent nowhere until then. */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
@@ -11,13 +11,13 @@ import { lookOf, USUAL_HUE } from '../core/looks';
 import { sideLabels, spokenNames } from '../core/match';
 import { recordingsOf } from '../core/names';
 import { narrated, spokenIn, wavSeconds } from '../core/narrator';
-import { allSlots, cuesOf, MUSIC, reelOf, sectionsOf, USUAL } from '../core/reel';
+import { cuesOf, MUSIC, reelOf, sectionsOf, USUAL } from '../core/reel';
 import { OWN, songStyle, songToStart } from '../core/songs';
-import { deliveryOf, plotOf } from '../core/story';
+import { deliveryOf, named, plotOf } from '../core/story';
 import { styleOf } from '../core/styles';
 import { stayAwake } from '../awake';
 import { keyNow } from '../elevenlabs';
-import { choices, choose, forgetLines, recordedFor, recordingOf, recordLine, tidy, useNarrator } from '../narrator';
+import { choices, choose, forgetLines, recordedFor, recordingOf, recordLine, tidy, useStory } from '../narrator';
 import { previewKeys, previewMade, previewMake, previewPane, previewScreen } from '../preview';
 import { composeSong, composing, keepSong, keptSongs, songById, songData, songFor } from '../songs';
 import { hasName, useUmpire } from '../umpire';
@@ -29,7 +29,7 @@ import { Go, Row, Rows, Section, SwitchRow, Tx, useReduceMotion } from '../ui/ki
 import { Page, useShape } from '../ui/page';
 import { themed, useType } from '../ui/theme';
 import { dayOf, stampOf } from '../when';
-import { Teller, UNSUNG, useSongs } from './ReelSound';
+import { Story, Teller, UNSUNG, UNWRITTEN, useSongs } from './ReelSound';
 
 const there = (id) => have([id]).size === 1;
 const WRONG = {
@@ -96,12 +96,13 @@ function Build({ go, back, match, plot }) {
   const [paint, setPaint] = useState({ colour: last.colour || 'lime', hue: Number.isFinite(last.hue) ? last.hue : USUAL_HUE });
   const [style, setStyle] = useState(() => styleOf(last.style).id);
   const [music, setMusic] = useState(() => (previewScreen ? last.music || OWN.id : songToStart(last.music, songFor(match.id, last.music), keptSongs()))); // core/songs.js
+  const [claude, setClaude] = useState(last.claude !== false);
   const [umpire, setUmpire] = useState(last.umpire !== false);
   const [narrator, setNarrator] = useState(last.narrator !== false);
   const [voiced, setVoiced] = useState(previewKeys); // there is an ElevenLabs key
-  const [pane, setPane] = useState(previewPane); // 'narrator' or 'music', open in the place of the rows
+  const [pane, setPane] = useState(previewPane); // 'story', 'narrator' or 'music', open in the place of the rows
   const [hearing, setHearing] = useState(null); // the song playing by itself
-  const [making, setMaking] = useState(null); // { recording: done, of }, { song: its title } or { at: 0 to 1 }
+  const [making, setMaking] = useState(null); // { story: true }, { recording: done, of }, { song: its title } or { at: 0 to 1 }
   const [made, setMade] = useState(null); // { uri, film (the reel it is of), gap, song (composed for it) }
   const [note, setNote] = useState('');
   const [heard, setHeard] = useState(0); // lines recorded since the page opened
@@ -110,19 +111,18 @@ function Build({ go, back, match, plot }) {
   const stopWaiting = useRef(() => {});
   const calls = useCalls(match, plot);
   const tracks = useTracks();
-  const slots = useMemo(() => allSlots(match, plot), [match, plot]);
-  const words = useNarrator(plot, slots, style, pane === 'narrator');
+  const story = useStory({ match, plot, chosen, umpire, style, claude });
 
   const speaks = narrator && voiced;
   const textOf = (part) => deliveryOf(part, plot, style);
   const look = lookOf(paint.colour, paint.hue);
   const options = {
-    lines: words.lines, umpire, narrator: speaks, tracks, look,
+    lines: story.lines, title: story.title, umpire, narrator: speaks, tracks, look,
     seconds: (part) => (part.who === 'umpire' ? (calls.get(part.call) || {}).seconds : part.who === 'narrator' ? recordedFor(textOf(part)) : null),
   };
-  const reelNow = () => reelOf(match, plot, { chosen, day: dayOf(match.id), ...options });
-  const on = [words.lines, umpire, speaks, tracks, calls, chosen, heard, look];
-  const reel = useMemo(reelNow, on);
+  const reelNow = (told) => reelOf(match, plot, { chosen, day: dayOf(match.id), ...options, ...told });
+  const on = [story.lines, umpire, speaks, tracks, calls, chosen, heard, look];
+  const reel = useMemo(() => reelNow(), on);
   const sections = useMemo(() => sectionsOf(match, plot, options).filter((x) => x.there), on);
   const film = made ? made.film : reel;
   const seconds = Math.round(film.ms / 1000);
@@ -169,9 +169,18 @@ function Build({ go, back, match, plot }) {
     stopped.current = false;
     stayAwake(true);
     try {
-      let next = reelNow();
+      // whoever stops it doesn't wait for what they stopped
+      const orStopped = (asked) => Promise.race([asked, new Promise((ok) => { stopWaiting.current = () => ok({ state: 'cancelled' }); })]);
+      let told = null; // the story as it is once it has been written: what is on the page is still the one before
+      if (story.due) {
+        setMaking({ story: true });
+        const got = await orStopped(story.write());
+        if (got.state !== 'ready') { if (got.state !== 'cancelled') setNote(UNWRITTEN[got.state] || UNWRITTEN.failed); return; }
+        told = { lines: got.lines, title: got.title };
+      }
+      let next = reelNow(told);
       if (speaks) {
-        const got = await narrated({ reelNow, textOf, there: (t) => recordedFor(t) != null, record: recordLine, onProgress: (done, of) => setMaking({ recording: done, of }), cancelled: () => stopped.current });
+        const got = await narrated({ reelNow: () => reelNow(told), textOf, there: (t) => recordedFor(t) != null, record: recordLine, onProgress: (done, of) => setMaking({ recording: done, of }), cancelled: () => stopped.current });
         setHeard((n) => n + 1);
         if (got.state !== 'ready') { if (got.state !== 'cancelled') setNote(UNSAID[got.state] || UNSAID.offline); return; }
         next = got.reel;
@@ -179,7 +188,7 @@ function Build({ go, back, match, plot }) {
       let song = songOf(music);
       if (toCompose || composing(match.id, music)) {
         setMaking({ song: musicTitle });
-        const got = await Promise.race([composeSong(music, next.ms / 1000, about), new Promise((ok) => { stopWaiting.current = () => ok({ state: 'cancelled' }); })]);
+        const got = await orStopped(composeSong(music, next.ms / 1000, about));
         if (got.state !== 'ready') { if (got.state !== 'cancelled') setNote(UNSUNG[got.state] || UNSUNG.failed); return; }
         song = got.song;
       }
@@ -206,23 +215,25 @@ function Build({ go, back, match, plot }) {
   const share = () => { if (made.uri) Share.share({ url: made.uri }).catch(() => {}); };
   const again = () => { forgetLines(spokenIn(made.film).map(textOf)); make(); };
   // what making it will spend, where it spends anything
-  const lines = speaks ? spokenIn(reel).filter((p) => recordedFor(textOf(p)) == null).length : 0;
+  const lines = speaks ? spokenIn(reel).filter((p) => story.due || recordedFor(textOf(p)) == null).length : 0;
   const spends = [lines && `${lines} ${lines === 1 ? 'line' : 'lines'} to record`, toCompose && 'a song to compose'].filter(Boolean).join(' and ');
+  const costs = [story.due && 'Claude writes the story as you make the reel.', spends && `It uses your ElevenLabs credits: ${spends}.`].filter(Boolean).join(' ');
 
   const { kind, mid, pad } = shape;
   // whole on its half of an open Duo, or beside its button; first in a column, with the list started under it, and less of it
   // while something is chosen from a long one
   const tall = Math.round(kind === 'open' ? h - pad.t - 60 - pad.b : kind === 'low' ? h - pad.t - 60 - pad.b - 72 : kind === 'tall' ? mid - pad.t - 60 - 12 : pane && !making && !made ? h * 0.36 : Math.min(460, h * 0.5));
   const said = note ? <Tx style={T.say} accessibilityLiveRegion="polite">{note}</Tx> : null;
-  let foot = <Go title="Make the Reel" onPress={make} disabled={words.writing} />;
+  let foot = <Go title="Make the Reel" onPress={make} />;
   let right = (
     <View style={s.parts}>
       {said}
       <Section title="Colour" footer="Your side wears it. The other stays white.">
         <Panel><Colours {...paint} onChange={(p) => { setPaint((was) => ({ ...was, ...p })); choose(p); }} /></Panel>
       </Section>
-      <Section title="Sound" footer={spends ? `Making it uses your ElevenLabs credits: ${spends}.` : null}>
+      <Section title="Story and sound" footer={costs || null}>
         <Rows>
+          <Row title="Story" value={story.theirs ? 'By Claude' : story.due ? 'To Be Written' : 'Umpire’s Own'} opens onPress={() => setPane('story')} label={`Story, ${story.theirs ? 'written by Claude' : story.due ? 'to be written by Claude' : 'Umpire’s own'}`} />
           <Row title="Narrator" detail={speaks ? null : 'On screen, not read aloud'} value={styleOf(style).title} opens onPress={() => setPane('narrator')} />
           <Row title="Music" value={musicTitle} opens onPress={() => setPane('music')} />
           <SwitchRow title="The Umpire’s Calls" value={umpire} onChange={set('umpire', setUmpire)} />
@@ -237,13 +248,14 @@ function Build({ go, back, match, plot }) {
   );
   if (making) {
     const far = making.at != null ? making.at : making.of ? making.recording / making.of : null;
-    const what = making.at != null ? 'Making the reel' : making.song ? `Composing ${making.song}` : 'Recording the narrator';
+    const slow = making.song || making.story; // nothing says how far along it is
+    const what = making.at != null ? 'Making the reel' : making.story ? 'Writing the story' : making.song ? `Composing ${making.song}` : 'Recording the narrator';
     foot = <Go title="Cancel" icon={CloseIcon} onPress={stop} />;
     right = (
-      <View style={s.making} accessible accessibilityRole="progressbar" accessibilityLabel={what} accessibilityValue={making.song ? undefined : { min: 0, max: 100, now: Math.round(far * 100) }}>
+      <View style={s.making} accessible accessibilityRole="progressbar" accessibilityLabel={what} accessibilityValue={slow ? undefined : { min: 0, max: 100, now: Math.round(far * 100) }}>
         <Tx style={T.name}>{`${what}…`}</Tx>
-        <View style={s.track}>{making.song ? <Working still={still} style={s.done} /> : <View style={[s.done, { width: `${far * 100}%` }]} />}</View>
-        <Tx style={[T.say, T.num]}>{making.at != null ? `${Math.max(0, Math.ceil(seconds * (1 - making.at)))} seconds left. Umpire has to stay in front.` : making.song ? 'It takes a minute or two. Umpire has to stay in front.' : `${making.recording} of ${making.of}`}</Tx>
+        <View style={s.track}>{slow ? <Working still={still} style={s.done} /> : <View style={[s.done, { width: `${far * 100}%` }]} />}</View>
+        <Tx style={[T.say, T.num]}>{making.at != null ? `${Math.max(0, Math.ceil(seconds * (1 - making.at)))} seconds left. Umpire has to stay in front.` : slow ? `It takes a minute${making.song ? ' or two' : ' or so'}. Umpire has to stay in front.` : `${making.recording} of ${making.of}`}</Tx>
       </View>
     );
   } else if (made) {
@@ -266,7 +278,8 @@ function Build({ go, back, match, plot }) {
     );
   } else if (pane) {
     foot = <Go title="Done" onPress={close} />;
-    right = pane === 'music' ? songs.list : <Teller {...{ style, narrator, voiced, words, go }} setStyle={set('style', setStyle)} setNarrator={set('narrator', setNarrator)} />;
+    right = pane === 'music' ? songs.list : pane === 'story' ? <Story {...{ story: { ...story, lines: story.lines.map((l) => ({ ...l, words: named(l.line, plot) })) }, claude, go }} setClaude={set('claude', setClaude)} />
+      : <Teller {...{ style, narrator, voiced, go }} setStyle={set('style', setStyle)} setNarrator={set('narrator', setNarrator)} />;
   }
   return (
     <>

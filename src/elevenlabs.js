@@ -5,12 +5,12 @@
 import { fetch } from 'expo/fetch';
 import { keyFrom, keyShown, pickBrokerVoice, speechRequest } from './core/phrases';
 import { songRequest, songTrouble } from './core/songs';
+import { patiently } from './patient';
 import { getSecret, setSecret } from './secure';
 
 const KEY = 'elevenlabs';
 const VOICE = 'elevenlabsVoice';
 const WAIT = 20000;
-const COMPOSING = 240000; // a song takes a minute or so, and nothing of it comes before it is whole
 
 async function request(url, init) {
   const ctl = new AbortController();
@@ -88,24 +88,15 @@ export async function speech(words) {
 }
 
 /* A song of a style (core/songs.js), so many seconds long: { state: 'ready', data (an MP3's bytes) }, or { state }: 'none' (no key),
-   songTrouble's, or 'offline'. By XMLHttpRequest, as iPhone lets a request go after a minute with nothing heard and only this one
-   can be told to wait longer. */
+   songTrouble's, or 'offline'. */
 export async function compose(style, seconds) {
   const key = await getSecret(KEY);
   if (!key) return { state: 'none' };
   const { url, body } = songRequest(style, seconds);
-  return new Promise((ok) => {
-    const req = new XMLHttpRequest();
-    req.open('POST', url);
-    req.responseType = 'arraybuffer';
-    req.timeout = COMPOSING;
-    for (const [name, value] of Object.entries({ 'xi-api-key': key, 'Content-Type': 'application/json', Accept: 'audio/mpeg' })) req.setRequestHeader(name, value);
-    req.onload = () => {
-      const data = new Uint8Array(req.response || new ArrayBuffer(0));
-      ok(req.status === 200 ? { state: 'ready', data } : { state: songTrouble(req.status, String.fromCharCode(...data.slice(0, 2000))) });
-    };
-    req.onerror = () => ok({ state: 'offline' });
-    req.ontimeout = req.onerror;
-    req.send(JSON.stringify(body));
-  });
+  try {
+    const { status, data } = await patiently(url, { 'xi-api-key': key, 'Content-Type': 'application/json', Accept: 'audio/mpeg' }, JSON.stringify(body), { bytes: true });
+    return status === 200 ? { state: 'ready', data } : { state: songTrouble(status, String.fromCharCode(...data.slice(0, 2000))) };
+  } catch (e) {
+    return { state: 'offline' };
+  }
 }

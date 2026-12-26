@@ -11,6 +11,7 @@ export const previewed = sample && sample.state;
 export const previewMake = !!(sample && sample.make);
 export const previewMade = !!(sample && sample.made);
 export const previewPane = (sample && sample.pane) || null;
+export const previewTold = !!(sample && sample.told); // the story as if Claude had written it
 export const previewChoices = (sample && sample.choices) || {}; // what the last reel was made with
 export const previewMenu = sample && sample.menu; // the menu to open: serve, format or a name's (name00)
 export const previewKeys = !!(sample && sample.keys);

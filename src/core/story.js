@@ -5,16 +5,18 @@
      plotOf      what happened, from the points alone: the kind of story it was, the facts there are to say, and the calls
                  the umpire made that tell it. No name in it and nothing the Watch measured: a side is {A} (whoever won)
                  or {B}
-     checked     whether the narrator's lines tell the truth and make a trailer: every number belongs to a fact its line
-                 names, nothing said that a scoreboard can't know, the ending kept back, few words
+     checked     whether the narrator's lines tell the truth: every number is one of the match's, nothing is said that a
+                 scoreboard can't know, the ending is kept back, and none is a line any match could have
 
    A narrator's line belongs to a page of the reel (reel.js), goes over what that page shows, and is
-   { slot: the page's, line, facts: the ids of those it rests on, tone: how it is said }. They come from Claude (brief.js),
-   or where there is no key, no signal or none that passes, from the app's own (lines.js), under the same check. */
+   { slot: the page's, line, tone: how it is said }. All of a reel's are one telling, each following the last (Francisco, 26
+   December 2026, of lines that each stood by itself: "there's no continuity whatsoever… The reel is supposed to tell a
+   story"). They are Claude's (brief.js), or the app's own (telling.js), under the same check. */
 import { announce, opening, say, whoFor } from './calls.js';
 import { isOver, isPair, sideNames, stateOf, wayOf } from './match.js';
 import { fnv } from './names.js';
-import { board, newScore, point } from './score.js';
+import { chanceOf } from './odds.js';
+import { board, isDecider, newScore, point } from './score.js';
 import { long, statsOf } from './stats.js';
 import { styleOf } from './styles.js';
 
@@ -23,8 +25,8 @@ const SETS = ['first set', 'second set', 'final set'];
 
 /* ---------- what happened ---------- */
 
-/* The kinds of story, the first that fits being the match's own. secret: whether the ending is kept for the umpire's last
-   call. how: what the telling is built on, for whoever writes it. */
+/* The kinds of story, the first that fits being the match's own. title: what it is called, where Claude gives it no name of its
+   own. secret: whether the ending is kept for the umpire's last call. how: where a telling of it could start. */
 export const ARCS = {
   unfinished: { title: 'To Be Continued', secret: false, how: 'It was stopped before anyone won. Build it as if it were heading for a finish, then leave it open. The story is that it isn’t over.' },
   escape: { title: 'The Escape', secret: true, how: 'Whoever won was a point from losing it. Everything leads to that one point. Go quiet there, then turn.' },
@@ -33,6 +35,7 @@ export const ARCS = {
   decider: { title: 'The Decider', secret: true, how: 'It went to the very end, neither side able to shake the other off. It is about how little there was between them.' },
   turnaround: { title: 'The Turnaround', secret: true, how: 'In one set {B} were well ahead and {A} came back to win it. That set is the story.' },
   margins: { title: 'Fine Margins', secret: true, how: 'Straight sets that were far closer than they sound. The score says one thing, the points another.' },
+  deceptive: { title: 'Closer Than It Looks', secret: false, how: 'The score says it was one-sided, and game by game it wasn’t: {B} was in most of them. The story is the distance between the two: what it looks like, and what it was.' },
   wall: { title: 'The Wall', secret: false, how: '{A} never lost a service game. It is about something that would not break.' },
   runaway: { title: 'The Runaway', secret: false, how: 'It was one-sided and quick. Keep it short, sure of itself and generous to {B}. It is about form, never about how badly anyone lost.' },
   control: { title: 'In Control', secret: false, how: '{A} won it without a crisis. Find the one passage of play that decided it and build to that.' },
@@ -103,7 +106,7 @@ function pastOf(match, matches, winner) {
 }
 
 /* The plot, or null for a match too short to have one (under two games):
-     id, arc, title, secret, over
+     id, arc, title, secret, over, a: the side {A} is, sets: [{ side: whoever won it, own: its score, theirs first, tiebreak }]
      sides    { A, B }: { name: as the narrator says it, or '' where none is typed, many: whether it takes a plural verb,
               call: 'you' or 'they' for a side with no name, players: { '{A1}': 'Priya', … } in doubles }
      facts    [{ id, text, numbers }]: all there is to say, each with the numbers it lets a line use
@@ -187,7 +190,13 @@ export function plotOf(match, { matches = [], said = [false, false] } = {}) {
     const mins = Math.round(g.seconds / 60);
     fact('longest', `the longest game took ${g.points} points${g.deuces ? ` and ${g.deuces} ${g.deuces === 1 ? 'deuce' : 'deuces'}` : ''}${mins > 1 ? ` over about ${mins} minutes` : ''}, at ${Math.max(...g.score)}–${Math.min(...g.score)} in the ${SETS[g.set]}; ${n(g.winner)} won it`, [g.points, g.deuces, ...(mins > 1 ? [mins] : []), ...g.score, 1]);
   }
-  if (stats.run.points >= 6) fact('run', `${n(stats.run.side)} won ${stats.run.points} points in a row`, [stats.run.points]);
+  if (stats.run.points >= 6) {
+    const { side, points: many, from } = stats.run;
+    const [first, last] = [from, from + many - 1].map((i) => stats.list.findIndex((g) => i >= g.from && i < g.to) + 1);
+    // a match stopped in the middle of a game has points in none
+    const during = !first ? '' : last > first ? `, from game ${first} into game ${last}` : last ? `, all in game ${first}` : `, from game ${first} on`;
+    fact('run', `${n(side)} won ${many} points in a row${during}`, [many]);
+  }
   if (breaks.of[a] + breaks.of[b]) {
     fact('breaks', `break points: ${A} won ${breaks.won[a]} of ${breaks.of[a]}, ${B} won ${breaks.won[b]} of ${breaks.of[b]}`, [breaks.won[a], breaks.of[a], breaks.won[b], breaks.of[b], ...(breaks.of[b] ? [] : [1])]);
   }
@@ -209,25 +218,10 @@ export function plotOf(match, { matches = [], said = [false, false] } = {}) {
   }
 
   const lostGames = won.reduce((k, x) => k + (x.match ? 0 : x.g[b]), 0);
-  /* what it turned on: { kind: 'saved', 'back', 'games' or 'points', side, set: 0 to 2 or 'match', tie: whether in that set's
-     tie-break, games: the games then (a match point in a game), from: the score then, to: and at the end of the set, count },
-     each score that side's own first */
-  const own = (pair, side) => [pair[side], pair[other(side)]];
-  const setAt = (s) => (s.tiebreak && s.tiebreak.match ? 'match' : s.sets.length);
-  const turn = (() => {
-    if (saved.length) {
-      const s = states[saved[saved.length - 1]];
-      return { kind: 'saved', side: a, set: setAt(s), tie: !!s.tiebreak && !s.tiebreak.match, games: s.tiebreak ? null : own(s.games, a), from: own(board(s).points.map((x) => x || '40'), a), count: saved.length };
-    }
-    if (back) return { kind: 'back', side: a, set: back.set, from: back.from, to: back.to };
-    const long = [run, theirs].filter((x) => x && x.games >= 3).sort((x, y) => y.games - x.games)[0];
-    if (long) { const side = long === run ? a : b; return { kind: 'games', side, set: long.set, from: own(long.from, side), count: long.games }; }
-    if (stats.run.points < 5) return null;
-    const first = match.won.indexOf(String(stats.run.side).repeat(stats.run.points));
-    const s = states[first];
-    return { kind: 'points', side: stats.run.side, set: setAt(s), tie: !!s.tiebreak && !s.tiebreak.match, from: own(s.tiebreak ? s.points : s.games, stats.run.side), count: stats.run.points };
-  })();
-  if (turn && turn.kind === 'points') fact('turn', `the longest run of points was ${turn.count}, by ${n(turn.side)}`, [turn.count]);
+  const turn = turnIn({ match, stats, states, a, over, saved, back, run });
+  const { deuce } = stats;
+  if (deuce[0] + deuce[1]) fact('deuces', `${deuce[0] + deuce[1]} of ${stats.list.length} games went to deuce: ${A} won ${deuce[a]} of them, ${B} won ${deuce[b]}`, [deuce[0] + deuce[1], stats.list.length, ...deuce]);
+  fact('lead', stats.ahead === 1 ? `${A} led from the first point to the last` : `the lead in points changed hands ${stats.lead.changes} ${stats.lead.changes === 1 ? 'time' : 'times'}; ${A} was at most ${stats.lead.most[a]} points ahead, ${B} at most ${stats.lead.most[b]}`, [1, stats.lead.changes, ...stats.lead.most]);
 
   const arc = !over ? 'unfinished'
     : saved.length ? 'escape'
@@ -236,21 +230,79 @@ export function plotOf(match, { matches = [], said = [false, false] } = {}) {
     : won.length === 3 || won[won.length - 1].tiebreak && won.length === 1 ? 'decider'
     : back && back.from[1] - back.from[0] >= 3 ? 'turnaround'
     : apart * 14 <= played || (won.some((x) => x.tiebreak) && apart * 9 <= played) ? 'margins'
+    : lostGames <= 2.5 * won.length && ((deuce[0] + deuce[1]) * 2 >= stats.list.length || breaks.of[b] >= 5) ? 'deceptive'
     : held(a) ? 'wall'
     : lostGames <= 2.5 * won.length ? 'runaway'
     : 'control';
 
   return {
-    id: match.id, arc, title: ARCS[arc].title, secret: ARCS[arc].secret, over, sides, minutes, points: played, facts,
-    calls: callsOf(match, { states, events, games, a, said, saved, back, run, theirs, over, stats }),
+    id: match.id, a, sets: won.map((x) => ({ side: x.side, own: [x.g[x.side], x.g[other(x.side)]], tiebreak: x.match || x.tiebreak })), arc, title: ARCS[arc].title, secret: ARCS[arc].secret, over, sides, minutes, points: played, facts,
+    calls: callsOf(match, { states, events, games, a, said, saved, back, run, theirs, over, stats, turn }),
     gap: apart, doubles, lost: past ? past.lost : 0, past: past && { met: past.met, won: past.won }, turn,
     changes: stats.lead.changes, slowest: stats.game ? Math.round(stats.game.seconds / 60) : 0, dropped: stats.held.won.some((x, i) => x < stats.held.of[i]),
   };
 }
 
+/* What a match turned on: the game that moved it most towards whoever won, by how likely each side was to win before and after
+   (odds.js), and the point in it that did.
+     { kind, side: whose moment it was, set: 0 to 2 or 'match', at: how many points had been played, games: the games then, from:
+       the score then, to: what it became, next: the games it made it, else: those it would have, won: the set as it ended there }
+   Every score is that side's own first, but a game's points, which are the server's first as the umpire calls them.
+     'saved'  a match point saved, the last of `count`     'held'  a break point saved     'broke'  the other side's serve broken
+     'tie'    a tie-break, from where it looked worst       'back'  a set won from well behind   'games'  `count` in a row, from level or behind
+   The start of a match is none of these: Francisco, 26 December 2026, of "3 games in a row" from 0–0: "The turning point section
+   also doesn't seem to be working properly". */
+function turnIn({ match, stats, states, a, over, saved, back, run }) {
+  const own = (pair, side) => [pair[side], pair[other(side)]];
+  const setAt = (s) => (s.tiebreak && s.tiebreak.match ? 'match' : s.sets.length);
+  const shown = (s, side) => own(board(s).points.map((x) => x || '40'), side);
+  if (saved.length) {
+    const at = saved[saved.length - 1];
+    const s = states[at];
+    return { kind: 'saved', side: a, set: setAt(s), tie: !!s.tiebreak && !s.tiebreak.match, at, games: s.tiebreak ? null : own(s.games, a), from: s.tiebreak ? own(s.points, a) : shown(s, s.server), count: saved.length };
+  }
+  if (back && (back.from[1] - back.from[0] >= 3 || back.from[1] >= 4)) return { kind: 'back', side: a, set: back.set, from: back.from, to: back.to };
+  if (over && run && run.games >= 4) {
+    const from = own(run.from, a);
+    if (from[0] <= from[1] && from[0] + from[1] >= 3) return { kind: 'games', side: a, set: run.set, from, count: run.games };
+  }
+  const chance = (i, side) => { const c = chanceOf(states[i]); return side ? 1 - c : c; };
+  let best = null;
+  stats.list.forEach((g, n) => {
+    if (over && g.side !== a) return;
+    const points = Array.from({ length: g.to - g.from }, (_, i) => g.from + i);
+    const worst = (list) => list.reduce((x, i) => (chance(i, g.side) <= chance(x, g.side) ? i : x));
+    // where a tie-break begins isn't where it turned
+    const low = worst(g.tiebreak ? points.slice(1) : points);
+    // the last game is a page of its own, unless it nearly went the other way
+    if (over && n === stats.list.length - 1 && chance(low, g.side) >= 0.5) return;
+    let at = low;
+    let kind = 'tie';
+    if (!g.tiebreak) {
+      const faced = points.filter((i) => point(states[i], other(g.side)).events.some((e) => e.type === 'game'));
+      if (g.server === g.side && !faced.length) return;
+      kind = g.server === g.side ? 'held' : 'broke';
+      at = kind === 'held' ? worst(faced) : g.to - 1;
+    }
+    const swing = chance(g.to, g.side) - chance(kind === 'held' ? at : low, g.side);
+    if (!best || swing > best.swing) best = { g, kind, at, swing };
+  });
+  if (!best) return null;
+  const { g, kind, at } = best;
+  const s = states[at];
+  const won = states[g.to].sets.length > s.sets.length ? states[g.to].sets[s.sets.length] : null;
+  const before = own(g.before, g.side);
+  return {
+    kind, side: g.side, set: setAt(s), tie: g.tiebreak === 'set', at, games: g.tiebreak ? null : before,
+    from: g.tiebreak ? own(s.points, g.side) : shown(s, s.server), decider: isDecider(s),
+    ...(g.tiebreak ? { to: own(won.tiebreak, g.side) } : { next: [before[0] + 1, before[1]], else: [before[0], before[1] + 1] }),
+    won: won && own(won.match ? won.tiebreak : won.games, g.side),
+  };
+}
+
 /* What the umpire can be heard saying: a sentence of each call that mattered, as it was called, at most ten of them, and how it began. A
    side whose name isn't recorded is called without it. */
-function callsOf(match, { states, events, games, a, said, saved, back, run, theirs, over, stats }) {
+function callsOf(match, { states, events, games, a, said, saved, back, run, theirs, over, stats, turn }) {
   const b = other(a);
   const typed = sideNames(match.setup);
   const names = [0, 1].map((side) => (typed[side] && said[side] ? (side === a ? '{A}' : '{B}') : ''));
@@ -261,7 +313,7 @@ function callsOf(match, { states, events, games, a, said, saved, back, run, thei
   const add = (kind, at, worth, when, line, last = false) => {
     if (!line || !line.say.length) return;
     // of two calls in the same words, the later one matters more
-    const same = found.findIndex((x) => x.words === line.words);
+    const same = kind === 'turn' ? -1 : found.findIndex((x) => x.words === line.words && x.kind !== 'turn');
     if (same >= 0 && found[same].at < at) found.splice(same, 1); else if (same >= 0) return;
     const s = board(states[at]);
     // the scoreboard keeps the match's own order throughout: with whoever won on top it would give the ending away
@@ -279,6 +331,7 @@ function callsOf(match, { states, events, games, a, said, saved, back, run, thei
   const nth = (n) => saved.length - 1 - n;
   saved.forEach((i, n) => add('matchpoint', i, 90 - nth(n), `just before a match point for ${side(b)}`, now(i)));
   saved.forEach((i, n) => { if (i + 1 < states.length - 1) add('saved', i + 1, 40 - nth(n), 'just after it was saved', now(i + 1)); });
+  if (turn && turn.kind !== 'saved' && turn.at) add('turn', turn.at, 92, 'at the turning point', now(turn.at));
   games.forEach((g) => {
     if (g.at === states.length - 1) return;
     const set = events[g.at - 1].find((e) => e.type === 'set');
@@ -329,7 +382,9 @@ export function named(line, plot) {
 
 /* ---------- the check ---------- */
 
-export const LIMITS = { line: 14, each: 9 }; // words in a line at most, and in each of them on average
+export const LIMITS = { line: 16, most: 22 }; // words: in a line at most, and what a page has no room for
+// How many are said in all, at most, over so many lines: about ten each, so that some are very short.
+export const wordsFor = (lines) => 8 + lines * 10;
 
 const UNITS = { zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19 };
 const TENS = { twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90 };
@@ -362,59 +417,64 @@ export function numbersIn(line) {
   return out;
 }
 
-const KEEPS = [
+// What a line can't have in it. The first of them, whatever else is right about it; the rest are asked to be put right.
+const NEVER = [
   [/\b(aces?|forehands?|backhands?|volleys?|smash(es)?|lobs?|drop shots?|rall(y|ies)|down the line|cross-?court|net cord|baseline|passing shots?|shots?|footwork)\b/i, 'says how a point was played, which the score doesn’t show'],
   [/\b(crowds?|spectators?|sun(shine)?|rain|wind|heat|cold|sweat|tired|exhausted|legs|lungs|injur\w+|nerves?|nervous|hearts?|tears|smil\w+|scream\w*|shout\w*|roar\w*)\b/i, 'says something nobody measured'],
   [/\b(he|she|him|her|his|hers|himself|herself)\b/i, 'says he or she: use the names, or “they”'],
   [/\b(night|tonight|evening|morning|afternoon|dawn|dusk)\b/i, 'gives a time of day'],
-  [/\b(in a world|epic|legend\w*|unforgettable|warriors?|gladiators?|destiny|glory|thrill\w*|nail-?biter|rollercoaster|edge of (your|their) seat|buckle up|david and goliath|heroes|heroic|for the ages)\b/i, 'is a trailer cliché'],
   [/\b(crush\w*|destroy\w*|humiliat\w*|thrash\w*|demolish\w*|embarrass\w*|chok(e|ed|ing)|bottled|hopeless|pathetic|useless|no match for|outclass\w*|no answers?)\b/i, 'is unkind to whoever lost'],
   [/[[\]<>*_#]|https?:/, 'has marks that can’t be read out'],
 ];
+const STOCK = [
+  [/\b(in a world|epic|legend\w*|unforgettable|warriors?|gladiators?|destiny|glory|thrill\w*|nail-?biter|rollercoaster|edge of (your|their) seat|buckle up|david and goliath|heroes|heroic|for the ages)\b/i, 'is a trailer cliché'],
+  [/\b(what a match|what a (game|finish|set)|this is it|here we go|there it is|let’s have it|this is why we play|game on|the rest is history|momentum|when it matter(s|ed) most|numbers don’t lie|(tell|tells|told) (the|a|its own) story|moment of truth)\b/i, 'could be said of any match'],
+];
 const GIVES = /\b(beat|beats|beaten|victor(y|ious)|triumph\w*|champions?|won (it|the match|it all)|wins? (it|the match|it all)|winners? of the match)\b/i;
 const words = (line) => String(line).split(/\s+/).filter((w) => /[\p{L}\p{N}{]/u.test(w)).length;
+const tidied = (t) => String(t || '').replace(/\s+/g, ' ').replace(/'/g, '’').trim();
 
-/* Whether lines are this match's: { ok, lines (put right where that changes nothing said), problems: [in words for whoever
-   wrote them] }. slots: the pages' that need one, in the order they are heard (reel.js slotsOf); whatever is before 'after'
-   is before the umpire's last call. alone: one line by itself, however long the rest may turn out to be. */
-export function checked(script, plot, slots, { alone = false } = {}) {
+/* Whether lines are this match's: { ok, lines (put right where that changes nothing said), problems: [in words for whoever wrote
+   them], wrong: the slots of those that can't be used at all, being untrue, unkind or too long to be shown }. slots: the pages'
+   that need one, in the order they are heard (reel.js slotsOf); whatever is before 'after' is before the umpire's last call.
+   known: every number there is to say (brief.js, telling.js). */
+export function checked(script, plot, slots, known) {
   const problems = [];
+  const wrong = new Set();
   const given = script && Array.isArray(script.lines) ? script.lines : [];
-  const byId = new Map(plot.facts.map((f) => [f.id, f]));
-  const all = given.filter((x) => x && slots.includes(x.slot)).map((x) => ({
-    slot: x.slot, line: String(x.line || '').replace(/\s+/g, ' ').replace(/'/g, '’').trim(),
-    facts: Array.isArray(x.facts) ? x.facts.map(String) : [], tone: TONES.includes(x.tone) ? x.tone : 'plain',
-  })).sort((x, y) => slots.indexOf(x.slot) - slots.indexOf(y.slot));
+  const all = given.filter((x) => x && slots.includes(x.slot)).map((x) => ({ slot: x.slot, line: tidied(x.line), tone: TONES.includes(x.tone) ? x.tone : 'plain' }))
+    .sort((x, y) => slots.indexOf(x.slot) - slots.indexOf(y.slot));
   let spoken = 0;
   const heard = new Set();
   const said = new Set();
   all.forEach((x) => {
-    const wrong = (why) => problems.push(`${x.slot}: ${why}.`);
-    if (heard.has(x.slot)) wrong('it has two lines: keep one');
+    const say = (why, never) => { problems.push(`${x.slot}: ${why}.`); if (never) wrong.add(x.slot); };
+    if (heard.has(x.slot)) say('it has two lines: keep one', true);
     heard.add(x.slot);
-    if (!x.line) { wrong('it has no words'); return; }
+    if (!x.line) { say('it has no words', true); return; }
     const own = x.line.toLowerCase();
-    if (said.has(own)) wrong('another page says the same');
+    if (said.has(own)) say('another page says the same', true);
     said.add(own);
     const n = words(x.line);
     spoken += n;
-    if (n > LIMITS.line) wrong(`${n} words are too many for one line: ${LIMITS.line} at most, and most lines far fewer`);
-    for (const [test, why] of KEEPS) { const m = x.line.match(test); if (m) wrong(`“${m[0]}” ${why}`); }
+    if (n > LIMITS.line) say(`${n} words are too many for one line: ${LIMITS.line} at most`, n > LIMITS.most);
+    for (const [test, why] of NEVER) { const m = x.line.match(test); if (m) say(`“${m[0]}” ${why}`, true); }
+    for (const [test, why] of STOCK) { const m = x.line.match(test); if (m) say(`“${m[0]}” ${why}`); }
     const unknown = (x.line.match(/\{[^}]*\}?/g) || []).filter((p) => !placeholders(plot).includes(p));
-    if (unknown.length) wrong(`${unknown[0]} isn’t one of the names you were given`);
-    const missing = x.facts.filter((f) => !byId.has(f));
-    if (missing.length) wrong(`there is no fact “${missing[0]}”`);
-    const allowed = new Set(x.facts.flatMap((f) => (byId.get(f) ? byId.get(f).numbers : [])));
-    const bad = numbersIn(x.line).filter((v) => !allowed.has(v));
-    if (bad.length) wrong(`the number ${bad[0]} isn’t in the facts it names (${x.facts.join(', ') || 'none'}): name the fact it comes from, or leave it out`);
-    if (/\bhours?\b/i.test(x.line) && plot.minutes < 60) wrong(`the match lasted ${plot.minutes} minutes, not an hour`);
-    if (plot.secret && x.slot !== 'after' && GIVES.test(x.line)) wrong('it gives the ending away: keep that for the umpire’s last call');
+    if (unknown.length) say(`${unknown[0]} isn’t one of the names you were given`, true);
+    const bad = numbersIn(x.line).filter((v) => !known.has(v));
+    if (bad.length) say(`${bad[0]} isn’t a number from this match: use one you were given, or leave it out`, true);
+    if (/\bhours?\b/i.test(x.line) && plot.minutes < 60) say(`the match lasted ${plot.minutes} minutes, not an hour`, true);
+    if (plot.secret && x.slot !== 'after' && GIVES.test(x.line)) say('it gives the ending away: keep that for the umpire’s last call', true);
   });
   const without = slots.filter((id) => !heard.has(id));
   if (without.length) problems.push(`There is no line for ${without.join(', ')}.`);
-  if (!alone && spoken > LIMITS.each * slots.length) problems.push(`The narrator says ${spoken} words in all: keep to ${LIMITS.each * slots.length} at most.`);
-  return { ok: !problems.length, lines: all, problems };
+  const most = wordsFor(slots.length);
+  if (spoken > most) problems.push(`The narrator says ${spoken} words in all: keep to ${most} at most.`);
+  return { ok: !problems.length, lines: all, problems, wrong: [...wrong] };
 }
+// A story's own name, as it is shown at the result: the kind of story's, where it was given none that fits.
+export const titleOf = (title, plot) => { const t = tidied(title).replace(/[.!]+$/, ''); return t && words(t) <= 5 && t.length <= 32 && ![...NEVER, ...STOCK].some(([test]) => test.test(t)) && !/[{}]/.test(t) ? t : plot.title; };
 
 // The names a line may use.
 export function placeholders(plot) {

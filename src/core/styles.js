@@ -17,14 +17,10 @@ export const STYLES = [
       plain: '[measured] [authoritative] [slow]', building: '[authoritative] [dramatic]', still: '[measured] [calm] [slow]',
       struck: '[firm] [dramatic]', warm: '[warm] [measured]', wry: '[deadpan] [slow]',
     },
-    write: `Write a film trailer, not a match report. A report explains the figures. A trailer makes people want the ending:
-- Say what the figures feel like, what they hide, or what is coming.
-- One idea a line. Fragments are good. Let the full stops do the work.
-- Withhold. Make them wait for the thing they want to know.`,
-    ways: [
-      'Dry. Say less than you know.', 'Tender. These are friends, and it mattered.', 'Suspicious of the scoreboard, as if it were hiding something.', 'As if it had happened a long time ago.',
-      'Built on one word that comes back at the end meaning something else.', 'In questions, until the turn. Then none.', 'Very few words. Several pages with three or fewer.',
-    ],
+    write: `Tell it as a film trailer that is about these people:
+- Open on a promise or a doubt, hold something back, and let the ending answer it.
+- Plain, spare sentences, past or present. One idea a line, and each leaves something for the next.`,
+    ways: ['Dry. Say less than you know.', 'Tender. These are friends, and it mattered.', 'Suspicious of the scoreboard, as if it were hiding something.', 'As if it had happened a long time ago.', 'Built on one number that comes back at the end meaning something else.', 'Built on the one thing that nearly happened.'],
   },
   {
     id: 'record', title: 'Documentary', line: 'Exact, as if it were history.',
@@ -32,11 +28,10 @@ export const STYLES = [
       plain: '[calm] [measured] [authoritative]', building: '[measured] [serious]', still: '[calm] [measured] [slow]',
       struck: '[firm] [measured]', warm: '[warm] [calm]', wry: '[measured] [calm]',
     },
-    write: `Write a serious historical documentary about it, as if this match between friends were an event that scholars still discuss:
-- Whole sentences, plain and formal. Past tense. Never excited.
-- The comedy, if there is any, is that it never lets on. No jokes and no winks.
-- Treat the scoreboard as a document, and the match as a matter of record.`,
-    ways: ['As an archivist who has read every page.', 'As a historian correcting the popular version.', 'As the opening of a very long series.', 'As evidence, laid out in order.', 'With the restraint of someone who was moved, and won’t say so.'],
+    write: `Tell it as a serious historical documentary, as if this match between friends were an event that scholars still discuss:
+- Whole sentences, plain and formal. Past tense. One thing leading to another.
+- The comedy, if there is any, is that it never lets on. No jokes and no winks.`,
+    ways: ['As an archivist who has read every page.', 'As a historian correcting the popular version.', 'As a case being made, one piece of evidence after another.', 'As an account of causes: what led to what.', 'With the restraint of someone who was moved, and won’t say so.'],
   },
   {
     id: 'wild', title: 'Nature Film', line: 'Unhurried, and rather amazed.',
@@ -44,11 +39,11 @@ export const STYLES = [
       plain: '[curious] [unhurried]', building: '[fascinated] [measured]', still: '[calm] [unhurried]',
       struck: '[amazed]', warm: '[warm] [unhurried]', wry: '[amused] [measured]',
     },
-    write: `Write the commentary of a wildlife film, with tennis players as the animals:
-- Present tense, patient and full of wonder. You are watching a species you love and only half understand.
-- Territory, instinct, ritual, the herd, the season. Affectionate: never make anyone look foolish.
+    write: `Tell it as a wildlife film whose animals are tennis players:
+- Patient, and full of wonder. You are watching a species you love and only half understand, and following two of them through one encounter.
+- Territory, instinct, ritual: whatever fits what really happened in this match. Affectionate: never make anyone look foolish.
 - Don’t imitate or name any real presenter.`,
-    ways: ['As the first person ever to see this species.', 'As if waiting all season for this moment.', 'About territory, and who holds it.', 'About ritual, and why they do it.', 'About how strange it is that they part as friends.'],
+    ways: ['As the first person ever to see this species.', 'As if you had waited all season for this encounter.', 'About territory: who held it, and when it changed hands.', 'About survival: who was nearly caught, and got away.', 'About how strange it is that they part as friends.'],
   },
   {
     id: 'dry', title: 'Dry Wit', line: 'Unimpressed, or so it says.',
@@ -56,11 +51,11 @@ export const STYLES = [
       plain: '[deadpan]', building: '[deadpan] [measured]', still: '[deadpan] [slow]',
       struck: '[deadpan] [firm]', warm: '[warm] [amused]', wry: '[sarcastic]',
     },
-    write: `Write it as the sarcastic friend who was watching from the next court:
-- Understatement, never insult. The joke is on tennis, on taking it this seriously, and on you for watching; never on how anyone played.
+    write: `Tell it as the sarcastic friend who watched the whole thing from the next court:
+- Understatement, never insult. The joke is on tennis, on taking it this seriously, and on you for having watched; never on how anyone played.
 - Tease both sides alike. Whoever lost should laugh first.
-- Underneath, you were rooting for them, and once, near the end, it nearly shows.`,
-    ways: ['As if you had somewhere better to be.', 'As an expert nobody asked.', 'As if reading the terms and conditions.', 'Increasingly invested, and denying it.', 'As if you’d predicted all of it, badly.'],
+- You know exactly what happened, and it shows. Near the end it nearly shows that you cared.`,
+    ways: ['As if you had somewhere better to be.', 'As an expert nobody asked.', 'As a complaint that turns into praise.', 'Increasingly invested, and denying it.', 'As if you’d predicted all of it, badly.'],
   },
   {
     id: 'live', title: 'Live Commentary', line: 'Loving every single point.',
@@ -68,11 +63,11 @@ export const STYLES = [
       plain: '[excited]', building: '[excited] [dramatic]', still: '[measured] [excited]',
       struck: '[ecstatic]', warm: '[happy]', wry: '[amused] [excited]',
     },
-    write: `Write live commentary by someone who can’t believe their luck:
-- Present tense, short bursts, exclamation marks where they are earned. You are seeing each page as it comes up.
-- React; don’t explain. Joy for both sides alike.
-- You can’t see the play itself, only the scoreboard, so be amazed by that.`,
-    ways: ['Trying to stay professional, and failing.', 'As if it were the biggest match on earth.', 'Talking to someone sitting next to you.', 'Losing your voice by the end.', 'Convinced of the wrong ending until the turn.'],
+    write: `Tell it as someone who saw it and can’t wait to tell a friend:
+- Quick, spoken, delighted. Exclamation marks only where they are earned.
+- You’re excited about what happened, so say what happened: who, when, what it meant. Being excited about nothing is noise.
+- Joy for both sides alike.`,
+    ways: ['Trying to tell it in order, and nearly giving the best bit away.', 'As if it were the biggest match on earth.', 'To someone who left early.', 'To someone who only saw the score.', 'Convinced of the wrong ending until the turn.'],
   },
   {
     id: 'tale', title: 'Storybook', line: 'Once upon a match.',
@@ -80,9 +75,9 @@ export const STYLES = [
       plain: '[warm] [unhurried]', building: '[warm] [curious]', still: '[warm] [calm] [slow]',
       struck: '[delighted]', warm: '[warm] [happy]', wry: '[playful]',
     },
-    write: `Write it as a story read aloud to children and to the grown-ups pretending not to listen:
+    write: `Tell it as a story read aloud to children and to the grown-ups pretending not to listen:
 - Past tense, simple words, a teller who loves these people.
-- The match is a journey: a road, a wood, a bridge, a way home. Keep it light.
+- One simple picture to hold it together (a road, a wood, a bridge, a door), and what really happened in the match told through it.
 - A happy ending for everybody, whoever won.`,
     ways: ['As a fairy tale.', 'As a bedtime story that is meant to be calming, and isn’t.', 'As a book somebody has read a hundred times.', 'As a tale about friendship with some tennis in it.', 'As an adventure with a map.'],
   },

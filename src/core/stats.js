@@ -21,7 +21,7 @@ const LONG = 10; // points in a game that make it a long one
                 serve, first, second: { won, of }, doubles, held: service games { won, of } }; the pairs' figures split
      flow       after each point, how many points side 0 is ahead by (starting at 0)
      marks      where each set ended: { at: the point's number, games }
-     run        the most points in a row: { side, points }
+     run        the most points in a row: { side, points, from: how many had been played before them }
      game       the longest game: { points, deuces, set, score: games before it, winner, seconds }
      saved      match points saved by whoever won: a number
      brink      the number of points played when the first of them came, or null
@@ -82,7 +82,7 @@ export function statsOf(match) {
     if (isDecider(s)) out.deciders[side]++;
     out.points[side]++;
     run = i && match.won[i - 1] === ch ? run + 1 : 1;
-    if (run > out.run.points) out.run = { side, points: run };
+    if (run > out.run.points) out.run = { side, points: run, from: i - run + 1 };
     out.runs.points[side] = Math.max(out.runs.points[side], run);
     out.flow.push(out.flow[i] + (side ? -1 : 1));
     const by1 = out.flow[i + 1];

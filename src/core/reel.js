@@ -5,6 +5,7 @@
 
      sectionsOf(match, plot, …)  every section: { id, title, there: whether this match has anything for it, ms: how long it is }
      slotsOf(ids)                the narrator's lines those need, in the order they are heard
+     inPages(match, plot, ids)   the same pages in words, for whoever tells the story over them (brief.js)
      reelOf(match, plot, …)      the reel: plain values only, as it is handed to the page that draws
      cuesOf(reel, recording)     what is heard with it, and when
 
@@ -168,12 +169,25 @@ const PAGES = {
   turn: ({ plot, names, match }) => {
     const { turn } = plot;
     if (!turn) return null;
-    const { kind, side, from, count, set } = turn;
+    const { kind, side, from, count, set, decider, games, next, won } = turn;
     const who = names[side];
+    const [We, are, lead] = { You: ['You', 'are', 'lead'], Us: ['We', 'are', 'lead'], Them: ['They', 'are', 'lead'] }[who] || (plot.sides[side === plot.a ? 'A' : 'B'].many ? [who, 'are', 'lead'] : [who, 'is', 'leads']);
+    const whose = { You: 'your', Us: 'our', Them: 'their' };
+    const of = (name) => whose[name] || `${name}’s`;
     const place = set === 'match' ? 'in the match tie-break' : `in ${setIn(match, set)}${turn.tie ? '’s tie-break' : ''}`;
-    if (kind === 'saved') return { label: count > 1 ? `Match point. The last of ${count}` : 'Match point', from: from.join('–'), line: `Against ${who}, ${turn.games ? `at ${turn.games.join('–')} ${place}` : place}`, to: 'Saved.', side };
-    if (kind === 'back') return { label: 'The score', from: from.join('–'), line: `${who}, behind ${place}`, to: turn.to.join('–'), side };
-    return { label: 'The score', from: from.join('–'), line: `${place.charAt(0).toUpperCase()}${place.slice(1)}`, to: `${count} ${kind === 'games' ? 'games' : 'points'} in a row`, side };
+    const upper = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+    // what it made of the games, and what it would have been
+    const after = () => {
+      const [x, y] = next;
+      const now = won ? `${upper(setIn(match, set))}, ${won.join('–')}.` : x > y ? `${We} ${lead} ${x}–${y}.` : x === y ? `Level at ${x}–${y}.` : `${We} ${are} back to ${x}–${y}.`;
+      return `${now} It could have been ${turn.else.join('–')}.`;
+    };
+    if (kind === 'saved') return { label: count > 1 ? `Match point. The last of ${count}` : 'Match point', from: from.join('–'), line: `Against ${who === 'Us' ? 'us' : who === 'You' ? 'you' : who === 'Them' ? 'them' : who}, ${games ? `at ${games.join('–')} ${place}` : place}`, to: 'Saved.', then: who, side };
+    if (kind === 'held' || kind === 'broke') return { label: decider ? 'Sudden-death deuce' : 'Break point', from: from.join('–'), line: `On ${of(names[kind === 'held' ? side : 1 - side])} serve, at ${games.join('–')} ${place}`, to: kind === 'held' ? 'Saved.' : 'Broken.', then: after(), side };
+    if (kind === 'games') return { label: 'The score', from: from.join('–'), line: `${who}, ${place}`, to: `${count} games in a row`, then: who, side };
+    // a set or a tie-break from where it looked worst
+    const [x, y] = from;
+    return { label: 'The score', from: from.join('–'), line: `${who}, ${x < y ? 'behind ' : ''}${place}`, to: turn.to.join('–'), then: who, side };
   },
   last: ({ match, stats }) => {
     const s = stateOf(match);
@@ -196,9 +210,9 @@ const resultPage = (match) => {
 
 const titleOf = (x, plot) => (plot.over ? x.title : { last: 'Where It Stood', result: 'As It Stood' }[x.id] || x.title);
 const inOrder = (ids) => SECTIONS.filter((s) => ids.includes(s.id));
-// The pages of a reel of these sections: those this match has something for, and the result.
-function pagesOf(match, plot, ids) {
-  const ctx = { match, plot, stats: statsOf(match), names: sideLabels(match.setup) };
+// The pages of a reel of these sections: those this match has something for, and the result. names: what the sides are called.
+function pagesOf(match, plot, ids, names = sideLabels(match.setup)) {
+  const ctx = { match, plot, stats: statsOf(match), names };
   const pages = inOrder(ids).map((x) => ({ ...x, data: PAGES[x.id](ctx) })).filter((x) => x.data);
   return [...pages, { ...RESULT, data: resultPage(match) }].map((x) => ({ ...x, title: titleOf(x, plot) }));
 }
@@ -207,8 +221,32 @@ function pagesOf(match, plot, ids) {
    after the umpire's last call. */
 const SLOTS = { turn: ['turn', 'turned'], result: ['after'] };
 export const slotsOf = (ids) => [...inOrder(ids), RESULT].flatMap((s) => SLOTS[s.id] || [s.id]);
-// Every line this match has a page for, so that a page ticked later has its words already.
-export const allSlots = (match, plot) => slotsOf(pagesOf(match, plot, SECTIONS.map((x) => x.id)).map((x) => x.id));
+// The same for a match: those of the sections ticked that it has something for.
+export const slotsFor = (match, plot, chosen = SECTIONS.map((x) => x.id)) => slotsOf(pagesOf(match, plot, chosen).map((x) => x.id));
+
+/* The pages as whoever tells the story is shown them (brief.js, telling.js): [{ id, title, slots, shows: its figures in words,
+   calls: what the umpire is heard to say on it }]. The sides are {A} and {B}, the four in doubles {A1} to {B2}, and what the Watch
+   measured isn't there. */
+export function inPages(match, plot, chosen, { umpire = true } = {}) {
+  const key = (side) => (side === plot.a ? 'A' : 'B');
+  const labels = sideLabels(match.setup).map((label, side) => (plot.sides[key(side)].name ? `{${key(side)}}` : label));
+  const pages = pagesOf(match, plot, chosen, labels);
+  const calls = umpire ? cast(plot, pages.map((x) => x.id)) : [];
+  const figure = (f) => `${f.value} ${[f.line, f.what].filter(Boolean).join(' ')}`;
+  const shows = ({ id, data }) => {
+    if (id === 'body') return 'what the match took out of whoever wore the watch: their calories, heart rate and distance. You aren’t told the figures';
+    if (id === 'sets') return data.rows.map((r) => `${r.title} ${labels[0]} ${r.score[0]}, ${labels[1]} ${r.score[1]} (${r.line})`).join('; ');
+    if (id === 'players') return data.players.map((p, i) => `${plot.sides[key(p.side)].players[i % 2] ? `{${key(p.side)}${(i % 2) + 1}}` : labels[p.side]} won ${p.percent}% of points on serve${p.line ? ` (${p.line})` : ''}`).join('; ');
+    if (id === 'longest') return `${data.big} points, ${data.where.replace(/^At/, 'at')}. ${data.figures.map(figure).join(', ')}`;
+    if (id === 'turn') return `“${data.label}: ${data.from}. ${data.line}.” Then the umpire’s call, silence, and “${data.to} ${data.then}”`;
+    if (id === 'last') return `${data.line.replace(/^At/, 'at')}, the score point by point: ${data.steps.map((x) => x.points.join('–')).join(', ')}, and then the last point is played on the next page`;
+    if (id === 'result') return `${data.title}. ${data.sets.map((x) => `${labels[0]} ${x[0]}, ${labels[1]} ${x[1]}`).join('; ')}. ${data.figures.map(figure).join(', ')}`;
+    if (id === 'flow') return `a line of who was ahead, point by point. ${data.figures.map(figure).join(', ')}`;
+    if (data.rows) return data.rows.map((r) => `${r.title}: ${labels[0]} ${r.values[0]}, ${labels[1]} ${r.values[1]}`).join('; ');
+    return [data.format, ...data.figures.map(figure)].filter(Boolean).join('. ');
+  };
+  return pages.map((page) => ({ id: page.id, title: page.title, slots: SLOTS[page.id] || [page.id], shows: shows(page), calls: calls.filter((c) => c.page === page.id).map((c) => c.told) }));
+}
 
 /* ---------- when it all happens ---------- */
 
@@ -239,7 +277,7 @@ function timed(page, { said, calls, seconds, spoken }) {
   const tell = (slot) => {
     const l = said.get(slot);
     if (!l) return;
-    const part = { who: 'narrator', slot, line: l.line, words: l.words, tone: l.tone, facts: l.facts, spoken };
+    const part = { who: 'narrator', slot, line: l.line, words: l.words, tone: l.tone, spoken };
     put({ ...part, ms: spoken ? length(part, saidIn(l.words)) : 900 }, spoken ? APART : 100);
   };
   const call = (c, gap) => { const part = { who: 'umpire', call: c.id, words: c.words, say: c.say, set: c.set }; put({ ...part, ms: length(part, calledIn(c.words)) }, gap); };
@@ -291,13 +329,13 @@ function cast(plot, ids) {
     for (const c of calls) {
       if (n || !kinds.includes(c.kind) || used.has(c.words)) continue;
       used.add(c.words);
-      out.push({ ...c, page, words: named(c.words, plot), set: c.board.sets.length - 1 });
+      out.push({ ...c, page, told: c.words, words: named(c.words, plot), set: c.board.sets.length - 1 });
       n++;
     }
   };
   take('result', plot.over ? ['end'] : ['stood']);
   // the last match point saved, as the page says: the score it shows is the one called
-  if (plot.turn) take('turn', { saved: ['matchpoint'], back: ['ahead'] }[plot.turn.kind] || [], [...plot.calls].sort((x, y) => y.at - x.at));
+  if (plot.turn) take('turn', { saved: ['matchpoint'], back: ['ahead'], games: [] }[plot.turn.kind] || ['turn'], [...plot.calls].sort((x, y) => y.at - x.at));
   if (plot.over) take('last', ['lastpoint']);
   take('longest', ['longest']);
   // one call for the sets: level, where they were, else the first of them
@@ -323,10 +361,10 @@ export function sectionsOf(match, plot, options = {}) {
      names, day, title, winner, ms, music (seconds of the track), end (the last page's start)
      scenes   [{ id, title, at, ms, data (what its page shows), lands (from the page's start), parts: [{ who, at (from the
               reel's start), ms, words, … }] }]
-   chosen: the sections ticked. lines: the narrator's (story.js). umpire: whether the calls are heard. narrator: whether its
+   chosen: the sections ticked. lines: the narrator's (story.js). title: the story's own name. umpire: whether the calls are heard. narrator: whether its
    lines are; they are shown either way. seconds(part): how long its recording lasts, where there is one. tracks: the music
    there is. look: its colours (looks.js). */
-export function reelOf(match, plot, { chosen = USUAL, day = '', tracks = MUSIC, look, ...options } = {}) {
+export function reelOf(match, plot, { chosen = USUAL, day = '', tracks = MUSIC, look, title = plot.title, ...options } = {}) {
   const { pages, time } = planOf(match, plot, chosen, options);
   const all = pages.map((page) => ({ page, ...time(page) }));
   const total = START + all.reduce((n, x) => n + x.ms, 0) + END;
@@ -341,7 +379,7 @@ export function reelOf(match, plot, { chosen = USUAL, day = '', tracks = MUSIC, 
     at += own + spare;
     return scene;
   });
-  return { names: sideLabels(match.setup), day, title: plot.title, winner: stateOf(match).winner, ms, music, end: ms - END, scenes, ...(look ? { look } : null) };
+  return { names: sideLabels(match.setup), day, title, winner: stateOf(match).winner, ms, music, end: ms - END, scenes, ...(look ? { look } : null) };
 }
 
 /* What is heard with it, for the studio to mix (studio/film.js): each part's recordings at its moment, and the silence.

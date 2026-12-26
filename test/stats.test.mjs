@@ -26,7 +26,7 @@ test('points, points on serve, break points and the time it took', () => {
   assert.deepEqual(s.games, [2, 1]);
   assert.equal(s.played, 15);
   assert.equal(s.minutes, 8);
-  assert.deepEqual(s.run, { side: 0, points: 4 });
+  assert.deepEqual(s.run, { side: 0, points: 4, from: 0 });
   assert.equal(statsOf(startMatch(setup, 0)), null);
 });
 

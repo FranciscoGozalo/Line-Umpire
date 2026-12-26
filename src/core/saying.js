@@ -1,4 +1,4 @@
-// What the app's own lines are written with (lines.js, tellings.js).
+// Numbers and scores as the narrator says them (telling.js).
 const ONES = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen'];
 const TENS = ['', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety'];
 export function inWords(n) {
@@ -7,6 +7,6 @@ export function inWords(n) {
   return `${ONES[Math.floor(n / 100)]} hundred${n % 100 ? ` and ${inWords(n % 100)}` : ''}`;
 }
 export const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
-export const ANY = 'any'; // after it, what is true of any match
-// tone: how it is said (story.js TONES); facts: those a number in it comes from
-export const say = (tone, line, ...facts) => ({ line, facts, tone });
+export const times = (n) => (n === 1 ? 'once' : n === 2 ? 'twice' : `${inWords(n)} times`);
+// a score of games or points: "six–one", "three–love", "two–all"
+export const score = ([a, b]) => (a === b ? `${a ? inWords(a) : 'love'}–all` : `${a ? inWords(a) : 'love'}–${b ? inWords(b) : 'love'}`);

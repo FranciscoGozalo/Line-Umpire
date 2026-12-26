@@ -142,8 +142,7 @@ highlights", not a report). One reel, in place of the plain one and the trailer 
   no other voice ever reads them.
 - **It is told in one of six styles** (Francisco, 26 December 2026: "add options for the narrator, like, serious, movie, funny,
   sarcastic. You pick some frameworks"; `src/core/styles.js`): Film Trailer (the usual one), Documentary, Nature Film, Dry Wit,
-  Live Commentary and Storybook. A style is its words and its delivery, never another voice. Each has lines of the app's own for
-  every page of every kind of match (`src/core/lines.js`, `src/core/tellings.js`) and a brief of its own for Claude.
+  Live Commentary and Storybook. A style is its words and its delivery, never another voice, and the story comes before it.
 - **Its delivery never asks for less voice** (Francisco, the same day: "The narrator's voice sounded like a whisper"). It had
   been asked for as `[low, slow, cinematic]` and `[hushed, close, slow]`: measured, 3 to 22% of those lines was voiced, against 32
   to 49% of the umpire's calls in the same film. Each direction now stands in brackets of its own, of the kind the score was
@@ -159,15 +158,27 @@ highlights", not a report). One reel, in place of the plain one and the trailer 
   the middle is said to.
 - **Once made it is watched there**, with its sound and iPhone's own controls ("once itself ready, allow me to watch it with sound
   on the app"), then shared. Record the Narrator Again lets that reel's recordings go, for a line that came out wrong.
-- **Its words** are written for the match. `src/core/story.js` `plotOf` finds the story in the points (The Escape, The Comeback,
-  Fine Margins, The Wall and six more) and the facts that bear it out; with a Claude key of one's own (Settings; kept in the Keychain, never in the app or this repository) `src/core/brief.js` asks Claude for a line for every page the match could have, once, as the page
-  opens, so ticking another later asks nothing more. It is sent the score's facts with {A} and {B} for the players: no name and
-  nothing the Watch measured. Each match, and each Write Another, starts from somewhere else, and is shown what was said before.
-  `checked` reads what comes back: every number one of the facts it rests on, nothing a score can't know, nothing unkind, the
-  ending kept for the umpire's last call. What fails goes back with what is wrong, twice at most. With no key or no connection
-  the lines are the app's own (`src/core/lines.js`), under the same check, and the page
-  says why (an account with no credit among them: `troubleOf`). A request Claude declines is answered by another of
-  its models (`fallbacks`).
+- **Its words are one story** (Francisco, 26 December 2026, of a reel told with the app's own lines: "what is being narrated makes
+  no sense, there's no continuity whatsoever, just a bunch of AI slop text per section. The reel is supposed to tell a story";
+  "The AI API, should assess all selected sections and match data to build the story before it provides the section texts"). With
+  a Claude key of one's own (Settings; kept in the Keychain, never in the app or this repository), Claude is given the match game by
+  game (`src/core/log.js`), its facts, and the pages ticked in their order with what each shows and what the umpire is heard to say
+  on it (`src/core/reel.js` `inPages`). It answers in the order it is to work in: what the match was about, the story's name, what
+  each page adds and how it follows from the last, and only then the lines (`src/core/brief.js`). So a reel of other pages is
+  another story, asked for as the reel is made, or first, under Story, where the whole of it can be read before anything is
+  recorded. It is sent {A} and {B} for the players: no name, and nothing the Watch measured. `checked` (`src/core/story.js`) reads
+  what comes back: every number one it was given, nothing a score can't know, nothing unkind, nothing that could be said of any
+  match, the ending kept for the umpire's last call. What fails goes back with what is wrong, twice at most; after that the lines
+  that are only not good enough stay, one in four that isn't true may go, and with more than that there is no story.
+- **It never passes off one for the other**: where Claude can't write it (`troubleOf`), the reel isn't made and the page says why.
+  With no key, or Written by Claude turned off, the telling is the app's own (`src/core/telling.js`): plainer, made from the
+  match's facts alone, each page turning from the one before. The lines there were before, true of any match, are gone.
+- **What it turned on** (`turnIn` in `src/core/story.js`; "The turning point section also doesn't seem to be working properly":
+  it had shown 3 games in a row from 0–0) is the last match point saved, a set won from well behind, or the game that moved the
+  match most, by how likely each side was to win before and after it (`src/core/odds.js`), and the page says what it made the score
+  and what it would have been.
+- A request Claude declines is answered by another of its models (`fallbacks`), and both a story and a song are waited for up to
+  four minutes (`src/patient.js`).
 
 Before the App Store, both keys have to become a service of ours, with its line in the Privacy Policy. `npm run studio` after a
 change in `studio/`. `node tools/film.mjs` films a reel here from an invented match, with any sections, style and colour.
@@ -245,7 +256,8 @@ real umpire would"), as real umpires do it: the score itself is only ever worded
   match among iPhone's; that Start on iPhone opens Umpire on the Watch and begins the match there, with the Watch asleep, open,
   and out of reach; that a player added on either is on both; that Health's question is asked once, on iPhone, for both; that
   the score goes on with the wrist down; how soon after the tap a
-  call starts from iPhone, and through a Bluetooth speaker; that a reel is filmed with its sound, its narrator recorded with a real key, whole and not whispered, and played on its page with the ring switch on silent; a song
+  call starts from iPhone, and through a Bluetooth speaker; that a story comes back from a real Claude key, and is one; that a reel is filmed with its sound, its narrator recorded whole and
+  not whispered, and played on its page with the ring switch on silent; a song
   composed with a real key; Health's question at the
   first match, the workout in Fitness and what the Watch measured on the match's page; whether a
   row and Fault are easy to hit between points; and the double pinch, which no simulator can make.

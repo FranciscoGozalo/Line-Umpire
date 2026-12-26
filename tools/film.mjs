@@ -15,9 +15,9 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { build } from 'esbuild';
 import { spokenNames } from '../src/core/match.js';
-import { ownLines } from '../src/core/lines.js';
+import { ownTelling } from '../src/core/telling.js';
 import { lookOf } from '../src/core/looks.js';
-import { allSlots, cuesOf, reelOf, SECTIONS, USUAL } from '../src/core/reel.js';
+import { cuesOf, reelOf, SECTIONS, USUAL } from '../src/core/reel.js';
 import { pastMatches } from '../src/core/sample.js';
 import { plotOf } from '../src/core/story.js';
 import { levels, playings } from '../studio/film.js';
@@ -33,13 +33,13 @@ const day = new Date(match.id).toLocaleDateString('en-GB', { weekday: 'short', d
 const long = (f) => Number(execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', f], { encoding: 'utf8' }));
 
 const plot = plotOf(match, { matches: past, said: spokenNames(match.setup).map(() => false) });
-const lines = ownLines(plot, allSlots(match, plot), Number(arg('--turn', 0)), arg('--style', undefined));
 const asked = arg('--sections', '');
 const chosen = asked === 'all' ? SECTIONS.map((x) => x.id) : asked ? asked.split(',') : USUAL;
+const { lines, title } = ownTelling(match, plot, chosen, { turn: Number(arg('--turn', 0)), style: arg('--style', undefined) });
 const told = arg('--narrator', '');
 const files = (part) => (part.who === 'umpire' ? part.say.map((id) => join(root, `assets/voice/${id}.wav`)) : [join(told, `${part.slot}.mp3`)]).filter(existsSync);
 const seconds = (part) => (part.who === 'silence' ? 0 : files(part).reduce((n, f) => n + long(f), 0)) || null;
-const content = reelOf(match, plot, { chosen, lines, day, narrator: !!told, seconds, look: lookOf(arg('--colour', 'lime'), Number(arg('--hue', 300))) });
+const content = reelOf(match, plot, { chosen, lines, title, day, narrator: !!told, seconds, look: lookOf(arg('--colour', 'lime'), Number(arg('--hue', 300))) });
 const { ms } = content;
 const FPS = 30;
 const PAGES = 3;

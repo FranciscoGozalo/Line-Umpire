@@ -1,7 +1,8 @@
-/* What is heard in a reel, chosen on the reel's own page (Reel.js) with the film still in view: who tells it and how (core/styles.js),
-   and its music (core/songs.js). Each opens in the place of the page's own rows, and closes onto them.
+/* What a reel says and what is heard in it, chosen on the reel's own page (Reel.js) with the film still in view: its story, how it is
+   told (core/styles.js), and its music (core/songs.js). Each opens in the place of the page's own rows, and closes onto them.
 
-     Teller      the narrator: the styles, whether it is read aloud, and its words written afresh
+     Story       the whole telling, to be read before any of it is recorded, and who wrote it
+     Teller      the narrator: the styles, and whether it is read aloud
      useSongs()  the music: the app's own track, the styles composed for this match, and the songs kept. → { list, asked (over the page) } */
 import React, { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
@@ -14,14 +15,15 @@ import { Row, Rows, Section, SwitchRow, Tx } from '../ui/kit';
 import { useSwipeList } from '../ui/swipeList';
 import { useColours, useType } from '../ui/theme';
 
-// what came of asking Claude (core/brief.js)
-const UNWRITTEN = {
-  refused: 'Claude didn’t accept your key. Paste it again in Settings.',
-  spent: 'Your Claude account has no credit. Add some on Claude’s website, then tap Write Another.',
-  busy: 'Claude is busy. Try again in a moment.',
-  failed: 'Something went wrong at Claude. Try again later.',
-  offline: 'Claude couldn’t be reached. Try again in a moment.',
-  unusable: 'Nothing Claude wrote was right for this match. Try again.',
+// what came of asking Claude (core/brief.js), and what to do about it
+const OTHERWISE = 'or turn Written by Claude off under Story.';
+export const UNWRITTEN = {
+  refused: `The story couldn’t be written: Claude didn’t accept your key. Paste it again in Settings, ${OTHERWISE}`,
+  spent: `The story couldn’t be written: your Claude account has no credit. Add some on Claude’s website, ${OTHERWISE}`,
+  busy: `The story couldn’t be written: Claude is busy. Try again in a moment, ${OTHERWISE}`,
+  failed: `The story couldn’t be written: something went wrong at Claude. Try again later, ${OTHERWISE}`,
+  offline: `The story couldn’t be written: Claude couldn’t be reached. Try again, ${OTHERWISE}`,
+  unusable: `The story Claude wrote wasn’t true to this match. Try again, ${OTHERWISE}`,
 };
 // what stopped a song (elevenlabs.js compose), and what to do about it
 export const UNSUNG = {
@@ -36,8 +38,30 @@ export const UNSUNG = {
   full: 'The song couldn’t be saved. Free some space on this iPhone, then try again.',
 };
 
-export function Teller({ style, setStyle, narrator, setNarrator, voiced, words, go }) {
+/* story: narrator.js useStory's. Read as it will be heard, one line running into the next. */
+export function Story({ story, claude, setClaude, go }) {
   const T = useType();
+  const { key, theirs, due, writing, state, title, lines } = story;
+  const by = theirs ? 'Written by Claude for these pages. Tick others and it writes a new one.'
+    : due ? 'This is Umpire’s own telling. Claude writes one for this match when you make the reel, or now. It’s sent the score, never a name.'
+      : key ? 'This is Umpire’s own telling.' : 'This is Umpire’s own telling. With a key, Claude writes a story for each reel.';
+  return (
+    <View style={s.parts}>
+      <Section title={title} footer={by}>
+        <Panel><Tx style={[T.body, s.telling, writing && s.waiting]}>{lines.map((l) => l.words).join(' ')}</Tx></Panel>
+        {state && !writing ? <Tx style={[T.foot, s.under]} accessibilityLiveRegion="polite">{UNWRITTEN[state] || UNWRITTEN.failed}</Tx> : null}
+      </Section>
+      <Section>
+        <Rows>
+          <Row title={writing ? 'Writing…' : due ? 'Write It Now' : 'Write Another'} step disabled={writing} onPress={story.another} />
+          {key ? <SwitchRow title="Written by Claude" value={claude} onChange={setClaude} /> : <Row title="Written by Claude" value="Set Up in Settings" opens onPress={() => go('settings')} label="Written by Claude, set up in Settings" />}
+        </Rows>
+      </Section>
+    </View>
+  );
+}
+
+export function Teller({ style, setStyle, narrator, setNarrator, voiced, go }) {
   return (
     <View style={s.parts}>
       <Section title="Narrator">
@@ -47,13 +71,6 @@ export function Teller({ style, setStyle, narrator, setNarrator, voiced, words, 
         <Rows>
           {voiced ? <SwitchRow title="Read Aloud" value={narrator} onChange={setNarrator} /> : <Row title="Read Aloud" value="Set Up in Settings" opens onPress={() => go('settings')} label="Read aloud, set up in Settings" />}
         </Rows>
-      </Section>
-      <Section title="Words" footer={words.theirs ? 'Written by Claude for this match. It’s sent the score, never a name.' : words.key ? 'Claude writes them for this match once you’ve chosen. It’s sent the score, never a name.' : 'These are Umpire’s own. With a key, Claude writes them for each match.'}>
-        <Rows>
-          <Row title={words.writing ? 'Writing…' : 'Write Another'} step disabled={words.writing} onPress={words.another} />
-          {words.key ? null : <Row title="Written by Claude" value="Set Up in Settings" opens onPress={() => go('settings')} label="Written by Claude, set up in Settings" />}
-        </Rows>
-        {words.state && UNWRITTEN[words.state] ? <Tx style={[T.foot, s.under]} accessibilityLiveRegion="polite">{UNWRITTEN[words.state]}</Tx> : null}
       </Section>
     </View>
   );
@@ -137,6 +154,8 @@ export function useSongs({ music, setMusic, voiced, match, label, seconds, heari
 
 const s = StyleSheet.create({
   parts: { gap: 30 },
+  telling: { paddingVertical: 14, paddingHorizontal: 18, lineHeight: 26 },
+  waiting: { opacity: 0.45 },
   under: { marginTop: 10, marginHorizontal: 18 },
   hear: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
 });

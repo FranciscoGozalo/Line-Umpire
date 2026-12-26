@@ -7,6 +7,8 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { build } from 'esbuild';
+import { pastMatches } from '../src/core/sample.js';
+import { plotOf } from '../src/core/story.js';
 
 const root = new URL('..', import.meta.url).pathname;
 const FAKES = {
@@ -19,7 +21,7 @@ const FAKES = {
     export class File { constructor(...p) { this.path = p.map((x) => x.path || x).join('/'); } get exists() { return files().has(this.path); } get size() { return files().get(this.path).data.length; }
       get modificationTime() { return files().get(this.path).at; } create() { if (globalThis.phone.full) throw new Error('no space'); files().set(this.path, { data: new Uint8Array(), at: ++globalThis.phone.now }); }
       delete() { files().delete(this.path); } writeSync(d) { files().get(this.path).data = d; } base64Sync() { return Buffer.from(files().get(this.path).data).toString('base64'); } textSync() { return ''; } }`,
-  './preview': 'export const previewScreen = null, previewKeys = false, previewChoices = {};',
+  './preview': 'export const previewScreen = null, previewKeys = false, previewTold = false, previewChoices = {};',
   './secure': 'const s = () => globalThis.phone.secrets; export const getSecret = async (n) => s().get(n) || null; export const setSecret = async (n, v) => { if (v) s().set(n, v); else s().delete(n); return true; };',
 };
 const made = await build({
@@ -118,6 +120,37 @@ test('a Claude key is one of Anthropic’s, and is shown without giving it away'
   globalThis.phone.fetch = asked;
 });
 
+test('Claude’s story is kept for its match, its style and its very pages, and waits for as long as it takes', async () => {
+  const { keepClaudeKey, useStory } = await import(file);
+  const p = phone();
+  p.fetch = async () => ({ ok: true, status: 200 });
+  await keepClaudeKey(`sk-ant-api03-${'b2'.repeat(30)}`);
+  const match = pastMatches()[0];
+  const plot = plotOf(match);
+  const page = (chosen, more = {}) => useStory({ match, plot, chosen, umpire: true, style: 'trailer', claude: true, ...more });
+  const pages = ['sets', 'turn'];
+  const before = page(pages);
+  assert.equal(before.theirs, false);
+  assert.ok(before.lines.length && before.title, 'the app’s own, until there is one');
+  const lines = [['sets', 'One set each, and neither side was finished.'], ['turn', 'Then {B} had the match on the end of one point.'], ['turned', '{A} kept it.'], ['after', '{A} had one point left, and it was enough.']].map(([slot, line]) => ({ slot, line, tone: 'still' }));
+  const claude = (body, status = 200) => [status, new TextEncoder().encode(JSON.stringify(body))];
+  const answer = claude({ stop_reason: 'end_turn', content: [{ type: 'text', text: JSON.stringify({ story: 'S', title: 'One Point Left', plan: [], lines }) }] });
+  const asked = composer([answer]);
+  const [got, twice] = await Promise.all([before.write(), page(pages).write()]);
+  assert.deepEqual([got.state, twice.state, asked.length], ['ready', 'ready', 1], 'asked for twice while it is being written, it is paid for once');
+  assert.deepEqual([asked[0].method, asked[0].url, asked[0].timeout, asked[0].headers['x-api-key'].slice(0, 7)], ['POST', 'https://api.anthropic.com/v1/messages', 240000, 'sk-ant-']);
+  const after = page(pages);
+  assert.deepEqual([after.theirs, after.title, after.lines.map((l) => l.line)], [true, 'One Point Left', lines.map((l) => l.line)]);
+  // other pages, another style, or turned off: not that story
+  for (const other of [page([...pages, 'numbers']), page(pages, { style: 'dry' }), page(pages, { claude: false })]) assert.equal(other.theirs, false);
+  // what can't be had says why, and leaves what there was
+  composer([claude({}, 401)]);
+  assert.equal((await after.write()).state, 'refused');
+  assert.equal(page(pages).title, 'One Point Left');
+  composer([[0]]);
+  assert.equal((await page(['flow']).write()).state, 'offline');
+});
+
 test('a line’s recording can be let go, to be recorded afresh', async () => {
   const { keepKey, recordLine, recordedFor, forgetLines } = await import(file);
   const p = phone();
@@ -140,7 +173,7 @@ function composer(answers) {
     send(body) {
       asked.push({ ...this, body: JSON.parse(body) });
       const [status, data] = answers.shift();
-      setTimeout(() => { if (!status) { this.onerror(); return; } this.status = status; this.response = data.buffer || new TextEncoder().encode(JSON.stringify(data)).buffer; this.onload(); }, 5);
+      setTimeout(() => { if (!status) { this.onerror(); return; } this.status = status; this.response = data.buffer || new TextEncoder().encode(JSON.stringify(data)).buffer; this.responseText = this.responseType ? undefined : new TextDecoder().decode(this.response); this.onload(); }, 5);
     }
   };
   return asked;

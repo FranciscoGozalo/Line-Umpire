@@ -1,69 +1,71 @@
-/* The narrator's lines asked of Claude, and its answer read. The request is the Messages API's own (raw, as Anthropic's
-   library doesn't support React Native). What it is sent is the plot (story.js plotOf): the score's facts, with {A} and
-   {B} for whoever played, so no name and nothing the Watch measured leaves the iPhone. It writes a line for every page the
-   match could have (reel.js), so that ticking one later costs nothing. What comes back is checked, sent back with what is
-   wrong with it, twice at most, and otherwise not used. */
+/* A reel's story asked of Claude, and its answer read. The request is the Messages API's own (raw, as Anthropic's library doesn't
+   support React Native).
+
+   Claude is given the whole match, game by game, and the pages of this reel as they will be seen and heard: only those ticked,
+   what each shows, and what the umpire calls on it. It works out what the match was about, then what each page adds to that,
+   and only then writes the lines, all in one answer and in that order (Francisco, 26 December 2026: "The AI API, should assess
+   all selected sections and match data to build the story before it provides the section texts"). So a reel of other pages is
+   another story, and is asked for afresh.
+
+   No name leaves the iPhone, {A} and {B} standing for whoever played, and nothing the Watch measured. What comes back is checked
+   (story.js), sent back with what is wrong with it, and at the last try used without the lines that are untrue. */
+import { gamesIn } from './log.js';
+import { sideLabels } from './match.js';
+import { inPages } from './reel.js';
 import { styleOf } from './styles.js';
-import { ARCS, LIMITS, TONES, checked, placeholders, seedOf } from './story.js';
+import { ARCS, LIMITS, TONES, checked, numbersIn, placeholders, seedOf, titleOf, wordsFor } from './story.js';
 
 export const MODEL = 'claude-opus-5-6';
 const VERSION = '2026-10-21';
 const FALLBACK = 'server-side-fallback-2026-07-01';
 
-const rulesFor = (style) => `You write the narration for short reels of real tennis matches between friends. Someone has just come off court; the reel is theirs to share. It is made of pages. Each page shows some of the match's figures, and a narrator says one line over it, against recordings of what the umpire called during that match. Your line is also the page's headline.
+const rulesFor = (style, lines) => `You tell the story of a real tennis match between friends, in a reel of about a minute that one of them will share. The reel is a row of pages. Each page shows some of the match's figures, and over it a narrator says one line, which is also the page's headline. Between the lines you hear recordings of what the umpire called during that match.
 
-This one is told in a style: ${style.title}. ${style.write}
+Someone who wasn't there should be able to close their eyes, hear your lines one after another, and know what happened and why it was worth telling. That is the test. A row of good lines that don't need each other fails it.
 
-In any style:
-- The page already shows its numbers. Never read them out. A number earns its place only when it is startling: two or three in all.
-- Turn once, hard, at the turning point: "turn" is the stillest line of all, then the umpire, then silence, then "turned", which is two or three words.
-- "after" comes when the umpire has called the match. It is the line people repeat: short, a little unexpected, and true. It never sums up.
-- Vary the rhythm. No two lines with the same shape, and no two with the same joke.
+Work in this order, and answer in it:
 
-People choose which pages to keep, so any of them may be missing: each line has to stand by itself, in order, and none may finish a sentence another began, except "turned" after "turn".
+1. \`story\`: read everything first, the match game by game and what each page will show. Then say in two or three plain sentences what this match was about: what happened, and the one thing that sets it apart from every other match with that score. Look for what the score hides, what nearly happened, where it stopped being one match and became another, and what kept coming back.
+2. \`title\`: two to four words, the name of that story.
+3. \`plan\`: for every page, in order, what it adds to the story and how it follows from the page before it: because of it, in spite of it, what it led to. If a page's figures are beside the point, use its line to carry the listener on to the next.
+4. \`lines\`: then write them, as one telling.
 
-It has to be true. All you know is the score, so say nothing about shots, weather, crowds, moods or effort, and nothing that implies them. Never invent a number. Be generous to whoever lost: they are friends, and they will hear it.
+The lines:
+- Each one picks up where the last left off: answers it, doubts it, or pays it off. Speak as people do when they tell a story: "but", "so", "and then", "still", "they", "that was". What you raise early has to come back: the last line lands on the first.
+- Say who, and say what happened. Most lines should be ones that only this match could have. Never write a line that would fit any match ("What a match", "This is it", "Now those are numbers", "Where is this going?"): on the page it is a caption with nothing in it.
+- The figures are on the screen, so don't read the table out. Say what they mean. A score, or a count that makes the point, is welcome when the story needs it: "Six chances to break, and none of them taken."
+- "turn" and "turned" are one moment in two halves. "turn" says who had what in their hands, and what it would have meant. Then the umpire is heard, then silence. "turned" is a few words: what happened.
+- "after" comes once the umpire has called the result. It closes the story you opened.
+- No line over ${LIMITS.line} words, and no more than ${wordsFor(lines)} in all ${lines} of them. Some should be very short.
 
-For each page give \`slot\` (its id), \`line\` (what is said), \`facts\` (the ids of the facts it rests on: every number in the line must be one of theirs, in words, never figures; [] for a line with no number) and \`tone\` (how it is said, within the style: ${TONES.join(', ')}). No line over ${LIMITS.line} words, most of them three to eight. British English. Say "they", never he or she. Give no time of day.`;
+An example, of another match, to show how lines hold together. Borrow none of its words:
+  meet: "{B} had beaten {A} three times out of three."
+  sets: "One set in, it was going the same way."
+  flow: "Then the line stops falling. Look where."
+  pressure: "From there, {B} kept getting chances to finish it. Seven of them."
+  turn: "This was the last. Take it, and that makes four."
+  turned: "{A} hung on."
+  after: "Three out of four, then."
+Each needs the one before it, the count that opens the story closes it, and nothing in it would be true of another match.
 
-// What each page shows, for whoever writes over it.
-const SHOWS = {
-  meet: 'who is playing, how often they have met, and the umpire’s first “Play.” Nothing has happened yet',
-  sets: 'the sets, one after another as the umpire calls them, the last of them still going',
-  flow: 'a line of who was ahead, point by point, from the first to the last but the ending',
-  numbers: 'points won, points won on serve, break points won and service games held, both sides compared',
-  serve: 'first serves in, points won on first and second serve, double faults, both sides compared',
-  players: 'the four players, and how each of them served',
-  pressure: 'break points saved and deuce games won, both sides compared',
-  runs: 'the most points and the most games in a row, for each side',
-  body: 'the calories, heart rate and distance of whoever wore the watch. You aren’t told them: say nothing that depends on them',
-  longest: 'the longest game: how many points, deuces and minutes',
-  turn: 'the score at the moment it turned. Then the umpire’s call of it, then silence',
-  turned: 'the same moment, a second later: what it became',
-  last: 'the last game going by, point after point, up to the umpire’s call before the final one',
-  after: 'the result. The umpire has just called game, set and match',
-};
-const STOPPED = { sets: 'the sets, one after another, the last as it was when play stopped', last: 'the last points played, going by one after another', after: 'the score as it stood. Nobody won' };
+It is told in a style: ${style.title}. ${style.write}
+The style is how it is said. The story comes first, and in any style it must still be possible to follow what happened.
 
+It has to be true. All you know is the score, so say nothing about shots, weather, crowds, moods or effort, and nothing that implies them. Every number you say must be one you were given, written in words. Before you say that one thing came during, after or because of another, find it in the games: two figures on two pages needn’t have anything to do with each other. Be generous to whoever lost: they are friends, and they will hear it. British English. Say "they", never he or she. Give no time of day.
+
+\`tone\` is how a line is said, within the style: ${TONES.join(', ')}.`;
+
+const STOPPED = 'It was stopped before anyone won. Don’t suggest anyone did.';
 const PAST = 6;
 const TRIES = 3;
 
-const schemaFor = (slots) => ({
-  type: 'object',
-  additionalProperties: false,
-  required: ['lines'],
-  properties: {
-    lines: {
-      type: 'array',
-      items: {
-        type: 'object',
-        additionalProperties: false,
-        required: ['slot', 'line', 'facts', 'tone'],
-        properties: { slot: { type: 'string', enum: slots }, line: { type: 'string' }, facts: { type: 'array', items: { type: 'string' } }, tone: { type: 'string', enum: TONES } },
-      },
-    },
-  },
-});
+const text = { type: 'string' };
+const list = (properties) => ({ type: 'array', items: { type: 'object', additionalProperties: false, required: Object.keys(properties), properties } });
+const schemaFor = (slots) => {
+  const slot = { type: 'string', enum: slots };
+  const properties = { story: text, title: text, plan: list({ slot, adds: text }), lines: list({ slot, line: text, tone: { type: 'string', enum: TONES } }) };
+  return { type: 'object', additionalProperties: false, required: Object.keys(properties), properties };
+};
 
 // Who is playing, for whoever writes: which names there are, and how to speak of a side that has none.
 function whoPlays(plot) {
@@ -73,86 +75,108 @@ function whoPlays(plot) {
     const role = !plot.over ? (x === 'A' ? 'One side' : 'The other') : x === 'A' ? 'Whoever won' : 'Whoever lost';
     if (!s.name) return `${role} gave no name: say “${s.call}”.`;
     const each = s.players.map((_, i) => `{${x}${i + 1}}`).filter((p) => names.includes(p));
-    return `${role}: write {${x}}, ${s.many ? 'a pair, so it takes a plural verb (“{' + x + '} hold”)' : 'one player, so it takes a singular verb (“{' + x + '} holds”)'}${each.length ? `; on their own, ${each.join(' and ')}` : ''}.`;
+    return `${role}: write {${x}}, ${s.many ? 'a pair, so it takes a plural verb (“{' + x + '} were”)' : 'one player, so it takes a singular verb (“{' + x + '} was”)'}${each.length ? `; on their own, ${each.join(' and ')}` : ''}.`;
   }).join('\n');
 }
+const SAYS = { turn: ' (before the umpire’s call and the silence)', turned: ' (after the silence)', after: ' (once the umpire has called the result)' };
 
-/* What is asked for a plot and its pages' slots (reel.js allSlots). turn: how many have been written for this match before.
-   before: the lines of reels already made on this iPhone (as they were written, names left out), the latest first, so that
-   this one is not like them. style: how it is told (styles.js), each telling of it from a place of its own. */
-export function askFor(plot, slots, { turn = 0, before = [], style } = {}) {
+/* What there is to tell a reel from: { slots (reel.js slotsFor), pages, games, known (every number in it) }. */
+export function tellable(match, plot, chosen, { umpire = true } = {}) {
+  const key = (side) => (side === plot.a ? 'A' : 'B');
+  const pages = inPages(match, plot, chosen, { umpire });
+  const games = gamesIn(match, sideLabels(match.setup).map((label, side) => (plot.sides[key(side)].name ? `{${key(side)}}` : label)));
+  const all = [...plot.facts.map((f) => f.text), ...games, ...pages.flatMap((p) => [p.shows, ...p.calls])];
+  // a hundred is there for a share said out loud: “sixty-four in every hundred”
+  return { slots: pages.flatMap((p) => p.slots), pages, games, known: new Set([...plot.facts.flatMap((f) => f.numbers), ...all.flatMap(numbersIn), 1, 2, 100]) };
+}
+
+/* What is asked for a plot and what there is to tell of it. turn: how many have been written for this match before. before: the
+   lines of reels already made on this iPhone (names left out), the latest first, so that this one is not like them. style: how
+   it is told (styles.js), each telling of it from a place of its own. */
+export function askFor(plot, { pages, games }, { turn = 0, before = [], style } = {}) {
   const arc = ARCS[plot.arc];
   const { title, ways } = styleOf(style);
   const used = before.slice(0, PAST).filter((lines) => lines.length).map((lines) => `- ${lines.join(' / ')}`);
   return [
-    `The story of this match: ${arc.title}. ${arc.how}`,
-    arc.secret ? 'Nobody watching knows who won until the umpire’s last call. Only “after” may know it.' : plot.over ? 'Who won needn’t be a secret, but the umpire’s last call is still what says it.' : 'Nobody won. Don’t suggest anyone did.',
-    `The style: ${title}. For this telling: ${ways[(seedOf(plot) + turn) % ways.length]}`,
     `Who played (${plot.doubles ? 'two pairs' : 'two players'}):\n${whoPlays(plot)}`,
-    `The facts, by id. Use few of them:\n${plot.facts.map((f) => `- ${f.id}: ${f.text}`).join('\n')}`,
-    `The pages, in order. Write one line for each:\n${slots.map((id) => `- ${id}: ${(!plot.over && STOPPED[id]) || SHOWS[id]}`).join('\n')}`,
-    used.length ? `Already said to these people. Don’t repeat any of it, or its jokes:\n${used.join('\n')}` : '',
+    `The match, game by game:\n${games.join('\n')}`,
+    `More that is true of it:\n${plot.facts.map((f) => `- ${f.text}`).join('\n')}`,
+    `A place to start, unless you find a better one: ${arc.title}. ${arc.how}`,
+    !plot.over ? STOPPED : plot.secret ? 'Nobody watching knows who won until the umpire’s last call, and the pages before it don’t show it. Only “after” may say it.' : 'The pages show who won early on, so that is no secret. The story is in how.',
+    `This reel’s pages, in the order they are seen:\n${pages.map((p) => `- ${p.title}. It shows: ${p.shows}${/[.”]$/.test(p.shows) ? '' : '.'}${p.calls.length ? ` The umpire is heard${p.slots.length === 1 && p.id !== 'result' ? ' after your line' : ''}: ${p.calls.map((c) => `“${c}”`).join(' ')}` : ''}\n  Your ${p.slots.length > 1 ? 'lines' : 'line'}: ${p.slots.map((s) => `${s}${SAYS[s] || ''}`).join(', then ')}`).join('\n')}`,
+    `The style: ${title}. For this telling: ${ways[(seedOf(plot) + turn) % ways.length]}`,
+    used.length ? `Already told to these people. Tell this one differently:\n${used.join('\n')}` : '',
   ].filter(Boolean).join('\n\n');
 }
-const again = (problems) => `That can’t be used yet:\n${problems.map((p) => `- ${p}`).join('\n')}\n\nWrite every line again, with those put right and the rest as good or better.`;
+// The same again, with what it wrote and what was wrong with it.
+const again = (first, { lines }, problems) => `${first}\n\nYou have already written this:\n${lines.map((l) => `${l.slot}: ${l.line}`).join('\n')}\n\nIt can’t be used yet:\n${problems.map((p) => `- ${p}`).join('\n')}\n\nPut those right, and change whatever has to change around them so that it is still one story.`;
 
 // Which models a key may use: asked to see whether the key works, and costs nothing.
 export const MODELS = { url: 'https://api.anthropic.com/v1/models?limit=1', headers: (key) => ({ 'x-api-key': key, 'anthropic-version': VERSION }) };
-// The request for a conversation so far.
-export function requestFor(messages, slots, key, style) {
+export function requestFor(content, slots, key, style) {
   return {
     url: 'https://api.anthropic.com/v1/messages',
     headers: { 'content-type': 'application/json', 'x-api-key': key, 'anthropic-version': VERSION, 'anthropic-beta': FALLBACK },
-    body: { model: MODEL, max_tokens: 16000, system: rulesFor(styleOf(style)), output_config: { effort: 'medium', format: { type: 'json_schema', schema: schemaFor(slots) } }, fallbacks: 'default', messages },
+    body: { model: MODEL, max_tokens: 20000, system: rulesFor(styleOf(style), slots.length), output_config: { effort: 'high', format: { type: 'json_schema', schema: schemaFor(slots) } }, fallbacks: 'default', messages: [{ role: 'user', content }] },
   };
 }
-// The same for somewhere that takes only what is said, each turn as text.
-export const askedPlainly = (messages, style) => messages.map((m, i) => ({ role: m.role, content: i ? (typeof m.content === 'string' ? m.content : JSON.stringify(m.content)) : `${rulesFor(styleOf(style))}\n\nReply with only the JSON: {"lines": [{"slot", "line", "facts", "tone"}, …]}.\n\n${m.content}` }));
+// The same for somewhere that takes only what is said, as text.
+export const askedPlainly = (content, slots, style) => `${rulesFor(styleOf(style), slots.length)}\n\nAnswer with only this JSON: {"story": "…", "title": "…", "plan": [{"slot": "…", "adds": "…"}], "lines": [{"slot": "…", "line": "…", "tone": "…"}]}.\n\n${content}`;
 
-// The lines in an answer, or null where there are none to be had from it.
+// What is in an answer, or null where there is nothing to be had from it.
 export function scriptIn(answer) {
   if (!answer || answer.stop_reason !== 'end_turn' || !Array.isArray(answer.content)) return null;
-  const text = answer.content.filter((b) => b && b.type === 'text').pop();
-  try { return JSON.parse(text.text); } catch (e) { return null; }
+  const said = answer.content.filter((b) => b && b.type === 'text').pop();
+  try { return JSON.parse(said.text); } catch (e) { return null; }
 }
 
-/* Asks for the lines and checks them: { state: 'ready', lines }, or { state, problems } where state is what asking came back
-   with, or 'unusable' (none of its tries would pass). ask(messages) sends the conversation so far and answers
-   { script, said (its answer, to be sent back as it came) }, or { state } when there was no answer to be had. */
-export async function linesBy(ask, plot, slots, telling = {}) {
-  const messages = [{ role: 'user', content: askFor(plot, slots, telling) }];
+/* A telling that still holds without the lines that can't be used: it opens and closes, its turning point has both halves or
+   neither, and no more than one in four is gone. A page without its line shows its figures alone. */
+function without(read, slots) {
+  const gone = new Set([...read.wrong, ...slots.filter((s) => !read.lines.some((l) => l.slot === s))]);
+  if (gone.has('turn') !== gone.has('turned')) { gone.add('turn'); gone.add('turned'); }
+  return gone.has(slots[0]) || gone.has('after') || gone.size * 4 > slots.length ? null : read.lines.filter((l) => !gone.has(l.slot));
+}
+
+/* Asks for the story and checks it: { state: 'ready', lines, title, story }, or { state, problems } where state is what asking
+   came back with, or 'unusable' (nothing in its tries would do). ask(content) answers { script }, or { state } when there was no
+   answer to be had. */
+export async function storyBy(ask, plot, tell, telling = {}) {
+  const first = askFor(plot, tell, telling);
+  let content = first;
+  let read = null;
   let problems = [];
   for (let n = 0; n < TRIES; n++) {
-    const { state, script, said } = await ask(messages);
+    const { state, script } = await ask(content);
     if (state) return { state, problems };
-    if (!script) { problems = ['There were no lines in the answer.']; continue; }
-    const read = checked(script, plot, slots);
-    if (read.ok) return { state: 'ready', lines: read.lines, problems: [] };
+    if (!script) { problems = ['There was no story in the answer.']; continue; }
+    read = checked(script, plot, tell.slots, tell.known);
+    const done = (lines) => ({ state: 'ready', lines, title: titleOf(script.title, plot), story: String(script.story || ''), problems: read.problems });
+    if (read.ok) return done(read.lines);
     problems = read.problems;
-    // its answer goes back exactly as it came, then what is wrong with it
-    messages.push({ role: 'assistant', content: said }, { role: 'user', content: again(problems) });
+    if (n === TRIES - 1) { const left = without(read, tell.slots); if (left) return done(left); }
+    content = again(first, read, problems);
   }
   return { state: 'unusable', problems };
 }
 
 /* What an answer that isn't one means: 'refused' (the key), 'spent' (the account has no credit: a 402, or a 400 that says
    so), 'busy' (too many asked for) or 'failed' (anything else). */
-export const troubleOf = (status, text = '') => {
-  if (status === 402 || (status === 400 && /credit balance/i.test(text))) return 'spent';
+export const troubleOf = (status, said = '') => {
+  if (status === 402 || (status === 400 && /credit balance/i.test(said))) return 'spent';
   if (status === 401 || status === 403) return 'refused';
   return status === 429 || status === 529 ? 'busy' : 'failed';
 };
 
 /* The same from Claude itself, with the person's own key: troubleOf's when it can't answer, 'offline' when it couldn't be
-   reached. fetch: the app's own, with its time limit. */
-export const writeLines = (plot, slots, { key, fetch, ...telling }) => linesBy(async (messages) => {
+   reached. post(url, headers, body) answers { status, text }, and waits as long as that takes (src/patient.js). */
+export const writeStory = (plot, tell, { key, post, ...telling }) => storyBy(async (content) => {
   try {
-    const { url, headers, body } = requestFor(messages, slots, key, telling.style);
-    const res = await fetch(url, { method: 'POST', headers, body: JSON.stringify(body) });
-    if (!res.ok) return { state: troubleOf(res.status, res.text ? await res.text() : '') };
-    const answer = await res.json();
-    return { script: scriptIn(answer), said: answer.content };
+    const { url, headers, body } = requestFor(content, tell.slots, key, telling.style);
+    const res = await post(url, headers, JSON.stringify(body));
+    if (res.status !== 200) return { state: troubleOf(res.status, res.text) };
+    return { script: scriptIn(JSON.parse(res.text)) };
   } catch (e) {
     return { state: 'offline' };
   }
-}, plot, slots, telling);
+}, plot, tell, telling);

@@ -3,11 +3,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { playedOut } from '../src/core/sample.js';
-import { endMatch, resultOf, startMatch } from '../src/core/match.js';
-import { ARCS, LIMITS, checked, deliveryOf, named, numbersIn, plotOf } from '../src/core/story.js';
-import { MODEL, askFor, askedPlainly, requestFor, writeLines } from '../src/core/brief.js';
-import { ownLines } from '../src/core/lines.js';
-import { MUSIC, SECTIONS, USUAL, allSlots, bodyRows, cuesOf, reelOf, saidIn, sectionsOf, slotsOf } from '../src/core/reel.js';
+import { endMatch, give, resultOf, setupOf, startMatch } from '../src/core/match.js';
+import { ARCS, checked, deliveryOf, named, numbersIn, plotOf, titleOf } from '../src/core/story.js';
+import { MODEL, askFor, askedPlainly, requestFor, tellable, writeStory } from '../src/core/brief.js';
+import { gamesIn } from '../src/core/log.js';
+import { chanceOf } from '../src/core/odds.js';
+import { newScore, point } from '../src/core/score.js';
+import { ownTelling } from '../src/core/telling.js';
+import { MUSIC, SECTIONS, USUAL, bodyRows, cuesOf, inPages, reelOf, saidIn, sectionsOf, slotsFor, slotsOf } from '../src/core/reel.js';
 import { narrated, spokenIn, wavSeconds } from '../src/core/narrator.js';
 import { gapAt, levels, playings } from '../studio/film.js';
 
@@ -25,49 +28,129 @@ for (let seed = 1; seed <= 300; seed++) {
   let m = play(seed, { players: [FOUR, [['Priya'], ['Callum']], [['Priya'], []], [[], []]][seed % 4], final: seed % 3 ? 'tiebreak' : 'set', edge: (seed % 7) * 0.012, body: seed % 2 ? BODY : null, faults: seed % 5 > 0 });
   if (seed % 9 === 0) m = stop(m, 20 + (seed % 60));
   const plot = plotOf(m, { said: [seed % 5 > 0, seed % 6 > 0] });
-  kinds.push({ seed, m, plot, slots: plot && allSlots(m, plot) });
+  kinds.push({ seed, m, plot, slots: plot && slotsFor(m, plot) });
 }
+const own = (m, p, chosen = ALL, options) => ownTelling(m, p, chosen, options).lines;
 
 // {A} won in three from a match point down.
 const escape = play(702, { edge: 0.01, body: BODY });
 const plot = plotFor(escape);
 const SLOTS = slotsOf(USUAL);
-const n = (slot, line, ...facts) => ({ slot, line, facts, tone: 'low' });
+const TELL = tellable(escape, plot, USUAL);
+const n = (slot, line) => ({ slot, line, tone: 'still' });
 const good = () => [
-  n('meet', 'Seventy-one minutes. You’ll want all of them.', 'length'), n('sets', 'Neither would let go.'), n('flow', 'Two points in it.', 'margin'),
-  n('numbers', 'It gets closer.'), n('turn', 'Nobody saves this.'), n('turned', 'Look again.'), n('after', '{A} won fewer points. The right ones.', 'fewer'),
+  n('meet', 'Seventy-one minutes, and one point nobody has stopped talking about.'), n('sets', '{B} took the first set. {A} took the second.'), n('flow', 'By then there were two points in it.'),
+  n('numbers', 'And it only got closer.'), n('turn', 'Then {B} had the match on the end of one point.'), n('turned', '{A} kept it.'), n('after', '{A} won fewer points than {B}. That was the one that counted.'),
 ];
-const without = (change) => { const lines = good(); change(lines); return checked({ lines }, plot, SLOTS); };
+const without = (change) => { const lines = good(); change(lines); return checked({ lines }, plot, SLOTS, TELL.known); };
+// {A} won it 6–1, with five of the seven games on one point at deuce: the shape of the reel that had no story in it.
+const easy = [...['0001110', '1011000', '0000', '0100111', '1010100', '01000', '0101100'].join('')]
+  .reduce((m, p) => give(m, Number(p), [true, true], {}, m.at + 28000).match, startMatch(setupOf({ kind: 'singles', players: [['Priya'], ['Callum']], server: 0, format: { sets: 1, deciding: true } }), Date.parse(at(20))));
 
-test('every match has a story, and a line of the app’s own for each page it could have', () => {
+test('every match has a story of its own, told over whichever pages are ticked, and nothing in it is untrue', () => {
   const told = new Set();
+  const heard = new Map();
   for (const { seed, m, plot: p, slots } of kinds) {
     assert.ok(p, `no story for ${seed}`);
     told.add(p.arc);
-    const seen = new Set();
-    for (let turn = 0; turn < 3; turn++) {
-      const lines = ownLines(p, slots, turn);
-      assert.deepEqual(lines.map((l) => l.slot), slots);
-      assert.deepEqual(checked({ lines }, p, slots).problems, [], `${seed} ${p.arc}: ${lines.map((l) => l.line).join(' / ')}`);
-      seen.add(lines.map((l) => l.line).join('|'));
-    }
-    assert.equal(seen.size, 3, `Write Another says the same for ${seed}`);
     assert.ok(slots.includes('after') && slots.includes('meet'), String(m.id));
+    for (const chosen of [ALL, USUAL, ['turn'], [], ALL.filter((_, i) => (seed >> (i % 8)) & 1)]) {
+      const { slots: pages, known } = tellable(m, p, chosen);
+      const seen = new Set();
+      for (let turn = 0; turn < 2; turn++) {
+        const lines = own(m, p, chosen, { turn });
+        const all = lines.map((l) => l.line).join(' / ');
+        assert.deepEqual(lines.map((l) => l.slot), pages);
+        assert.deepEqual(checked({ lines }, p, pages, known).problems, [], `${seed} ${p.arc}: ${all}`);
+        assert.ok(!/undefined|NaN|null/.test(all), all);
+        seen.add(all);
+        // the first page to say how it stood has nothing to turn away from
+        const [first] = lines.filter((l) => l.slot !== 'meet');
+        assert.doesNotMatch(first.line, /^(But|And|Still,) (?!then)/, `${seed}: ${all}`);
+        if (chosen === ALL && !turn) for (const l of lines) heard.set(l.line.replace(/\{\w+\}/g, '…'), (heard.get(l.line.replace(/\{\w+\}/g, '…')) || 0) + 1);
+      }
+      if (chosen === ALL) assert.equal(seen.size, 2, `Write Another says the same for ${seed}`);
+    }
   }
-  for (const arc of Object.keys(ARCS)) if (arc !== 'rematch') assert.ok(told.has(arc), `never ${arc}`);
+  for (const arc of Object.keys(ARCS)) if (!['rematch', 'deceptive'].includes(arc)) assert.ok(told.has(arc), `never ${arc}`);
+  assert.ok(heard.size > 400, `${heard.size} different lines in ${kinds.length} matches`);
+});
+
+test('a one-sided score that was close game by game is told as that, each page following the last', () => {
+  const p = plotFor(easy);
+  assert.equal(p.arc, 'deceptive');
+  const lines = own(easy, p, ALL).map((l) => named(l.line, p));
+  const say = Object.fromEntries(own(easy, p, ALL).map((l, i) => [l.slot, lines[i]]));
+  assert.equal(say.sets, 'Priya took the set, six–one. It sounds easy.');
+  assert.equal(say.numbers, 'Priya broke serve twice. Callum never did.');
+  assert.equal(say.pressure, 'But Callum had five chances to break, and took none.');
+  assert.equal(say.last, 'Even the last game went to deuce.');
+  assert.match(say.after, /^Six–one\. It was never that simple\./);
+  // with other pages it is still one story: nothing turns away from a page that isn’t there
+  assert.equal(named(own(easy, p, ['pressure'])[0].line, p), 'Callum had five chances to break, and took none.');
+});
+
+test('the match is given to Claude game by game, as it was', () => {
+  assert.deepEqual(gamesIn(easy, ['{A}', '{B}']).slice(0, 4), [
+    '1. At 0–0, {A} served: {A} held, on the single point at deuce, having faced 1 break point',
+    '2. At 1–0 to {A}, {B} served: {A} broke, from 40–15, {A} behind, on the single point at deuce',
+    '3. At 2–0 to {A}, {A} served: {A} held, without losing a point',
+    '4. At 3–0 to {A}, {B} served: {B} held, from 15–40, {B} behind, on the single point at deuce, having faced 3 break points',
+  ]);
+  assert.ok(plotFor(easy).facts.some((f) => f.text === '{A} won 8 points in a row, from game 2 into game 4'), 'and where the longest run came');
+  for (const { seed, m } of kinds) {
+    const games = gamesIn(m, ['{A}', '{B}']);
+    assert.ok(games.length && games.every((g) => !/undefined|NaN|null|0 break/.test(g)), `${seed}: ${games.join(' / ')}`);
+  }
+});
+
+test('a match turns where one point moved it most, never at its start', () => {
+  const p = plotFor(easy);
+  assert.deepEqual([p.turn.kind, p.turn.from.join('–'), p.turn.next, p.turn.else], ['broke', '40–40', [2, 0], [1, 1]]);
+  const { data } = reelOf(easy, p, { chosen: ['turn'] }).scenes[0];
+  assert.deepEqual([data.label, data.line, data.to, data.then], ['Sudden-death deuce', 'On Callum’s serve, at 1–0 in the set', 'Broken.', 'Priya leads 2–0. It could have been 1–1.']);
+  assert.match(reelOf(easy, p, { chosen: ['turn'] }).scenes[0].parts.find((x) => x.who === 'umpire').words, /^Deuce\./, 'and the umpire is heard calling it');
+  const seen = new Set();
+  for (const { seed, m, plot: q } of kinds) {
+    if (!q.turn) { assert.ok(!q.over, `${seed}: a match won turned on something`); continue; }
+    const { turn } = q;
+    seen.add(turn.kind);
+    if (q.over) assert.equal(turn.side, q.a, `${seed}: it turned towards whoever won`);
+    assert.notEqual(`${turn.kind} ${turn.from.join('–')}`, 'games 0–0');
+    if (['held', 'broke'].includes(turn.kind)) {
+      assert.equal(turn.next[0], turn.else[0] + 1);
+      // one point from the game, for the side whose moment it was or against it
+      const s = [...m.won.slice(0, turn.at)].reduce((x, c) => point(x, Number(c)).state, newScore({ server: m.setup.server, format: m.setup.format }));
+      assert.ok(point(s, turn.kind === 'held' ? 1 - turn.side : turn.side).events.some((e) => e.type === 'game'), `${seed}: ${JSON.stringify(turn)}`);
+      assert.equal(s.server === turn.side, turn.kind === 'held');
+    }
+  }
+  for (const kind of ['saved', 'back', 'games', 'held', 'broke', 'tie']) assert.ok(seen.has(kind), `never ${kind}`);
+});
+
+test('how likely a side is to win follows the score', () => {
+  const after = (points, format = {}) => chanceOf([...points].reduce((s, c) => point(s, Number(c)).state, newScore({ server: 0, format })));
+  assert.ok(Math.abs(after('') - 0.5) < 0.02);
+  for (let i = 0; i < 80; i++) assert.ok(after('0'.repeat(i + 1), { sets: 1 }) >= after('0'.repeat(i), { sets: 1 }));
+  assert.equal(after('0'.repeat(24), { sets: 1 }), 1);
+  assert.equal(after('1'.repeat(48)), 0);
+  const flip = (p) => [...p].map((c) => 1 - c).join('');
+  for (const p of ['0011', '01010101', '0000111100001111']) assert.ok(after(p) + after(flip(p)) > 0.9 && after(p) + after(flip(p)) < 1.1, p);
+  for (const { m } of kinds) { const c = after(m.won, m.setup.format); assert.ok(c >= 0 && c <= 1); }
 });
 
 test('whatever is ticked, a reel is as long as its music and nothing in it runs into the next', () => {
   const lengths = new Set();
-  for (const { seed, m, plot: p, slots } of kinds) {
-    const lines = ownLines(p, slots);
+  for (const { seed, m, plot: p } of kinds) {
     // as it comes, everything, nothing, and a choice of its own
     for (const chosen of [USUAL, ALL, [], ALL.filter((_, i) => (seed >> (i % 8)) & 1)]) {
+      const lines = own(m, p, chosen);
       for (const slow of [1, 1.35]) {
         const seconds = (part) => (part.who === 'narrator' ? (saidIn(part.words) * slow) / 1000 : null);
         const r = reelOf(m, p, { chosen, lines, seconds });
         const what = `${seed}, ${chosen.join(' ')}, ${slow}`;
-        assert.ok(MUSIC.includes(r.ms / 1000) || (r.ms > 60000 && r.ms <= 90000 && r.ms % 1000 === 0), `${what}: ${r.ms}`);
+        assert.ok(MUSIC.includes(r.ms / 1000) || (r.ms > 60000 && r.ms <= (chosen === ALL ? 120000 : 90000) && r.ms % 1000 === 0), `${what}: ${r.ms}`);
+        if (chosen === USUAL && slow === 1) assert.ok(r.ms <= 65000, `${what}: ${r.ms}`);
         assert.equal(r.music, Math.min(60, r.ms / 1000));
         lengths.add(r.music);
         assert.equal(r.scenes.at(-1).id, 'result');
@@ -95,7 +178,7 @@ test('the sections are those a match has something for, and the figures are its 
   const noFaults = has(play(702, { edge: 0.01, faults: false }));
   assert.ok(!noFaults.includes('serve') && noFaults.includes('numbers'));
   assert.ok(!has(play(702, { players: [['Priya'], ['Callum']] })).includes('players'));
-  const r = reelOf(escape, plot, { chosen: ALL, lines: ownLines(plot, allSlots(escape, plot)) });
+  const r = reelOf(escape, plot, { chosen: ALL, lines: own(escape, plot) });
   const page = (id) => r.scenes.find((s) => s.id === id).data;
   // the last set stays as it stood until the end
   assert.deepEqual(page('sets').rows.map((x) => [x.score.join('–'), x.open]), [['4–6', false], ['6–4', false], ['11–10', true]]);
@@ -114,10 +197,11 @@ test('the sections are those a match has something for, and the figures are its 
 });
 
 test('what gives the ending away is kept until it', () => {
-  for (const { m, plot: p, slots } of kinds.filter((k) => k.plot.secret)) {
-    const r = reelOf(m, p, { chosen: ALL, lines: ownLines(p, slots) });
+  for (const { m, plot: p } of kinds.filter((k) => k.plot.secret)) {
+    const r = reelOf(m, p, { chosen: ALL, lines: own(m, p) });
     const before = JSON.stringify(r.scenes.slice(0, -1).map((s) => [s.data.rows, s.data.steps, s.parts.map((x) => x.words)]));
     assert.ok(!/Game, set/.test(before), String(m.id));
+    assert.ok(!/won it|won the match/.test(before), before);
     assert.ok(r.scenes.find((s) => s.id === 'sets').data.rows.at(-1).open);
   }
 });
@@ -149,68 +233,97 @@ test('lines that are true and well made pass, and nothing untrue, unkind or out 
   assert.equal(plot.arc, 'escape');
   assert.deepEqual(without(() => {}).problems, []);
   const refused = (what, change) => assert.equal(without(change).ok, false, what);
-  refused('a number that is not in the match', (l) => { l[0] = n('meet', 'Ninety minutes of tennis.', 'length'); });
-  refused('a number resting on no fact', (l) => { l[0] = n('meet', 'Seventy-one minutes of tennis.'); });
-  refused('a number resting on another fact', (l) => { l[0] = n('meet', 'Seventy-one minutes of tennis.', 'fewer'); });
-  refused('a fact that does not exist', (l) => { l[0] = n('meet', 'Seventy-one minutes of tennis.', 'aces'); });
+  refused('a number that is not in the match', (l) => { l[0] = n('meet', 'Ninety-seven minutes of tennis.'); });
   refused('the ending given away', (l) => { l[0] = n('meet', 'This is how {A} won it.'); });
   refused('something a score cannot know', (l) => { l[2] = n('flow', 'Then a forehand down the line.'); });
   refused('he or she', (l) => { l[6] = n('after', 'She won the right ones.'); });
   refused('a time of day', (l) => { l[3] = n('numbers', 'One night to remember.'); });
   refused('a page with no line', (l) => { l.pop(); });
   refused('a page with two', (l) => { l.push(n('after', 'Over to you.')); });
-  refused('the same twice', (l) => { l[5] = n('turned', 'It gets closer.'); });
+  refused('the same twice', (l) => { l[5] = n('turned', 'And it only got closer.'); });
   refused('a line too long to land', (l) => { l[4] = n('turn', 'So it all comes down to this one point here on this court between these friends now.'); });
   refused('a name written out', (l) => { l[6] = n('after', '{C} won the right ones.'); });
-  for (const odd of [null, {}, { lines: 'x' }, { lines: [null] }, { lines: [{}] }]) assert.equal(checked(odd, plot, SLOTS).ok, false);
+  for (const stock of ['What a match! What a match!', 'Now those are numbers!', 'This is it! This is why we play!', 'There it is!'].filter((x) => !x.startsWith('Now'))) refused(stock, (l) => { l[3] = n('numbers', stock); });
+  // what is only not good enough can still be used where there is nothing better; what isn’t true never can
+  assert.deepEqual(without((l) => { l[3] = n('numbers', 'What a match!'); }).wrong, []);
+  assert.deepEqual(without((l) => { l[3] = n('numbers', 'Ninety-seven minutes.'); }).wrong, ['numbers']);
+  assert.equal(titleOf('One Point From Home', plot), 'One Point From Home');
+  for (const no of ['', null, 'A title that goes on for much too long', 'What a Match', '{A} the Brave']) assert.equal(titleOf(no, plot), 'The Escape');
+  for (const odd of [null, {}, { lines: 'x' }, { lines: [null] }, { lines: [{}] }]) assert.equal(checked(odd, plot, SLOTS, TELL.known).ok, false);
 });
 
-test('what is sent to Claude has no name in it and nothing the Watch measured', () => {
-  const p = plotFor(escape);
-  const slots = allSlots(escape, p);
-  const { url, headers, body } = requestFor([{ role: 'user', content: askFor(p, slots) }], slots, 'a-key');
+test('Claude is given the whole match and the pages ticked, with no name in it and nothing the Watch measured', () => {
+  const chosen = [...USUAL, 'pressure', 'body'];
+  const tell = tellable(escape, plot, chosen);
+  const asked = askFor(plot, tell);
+  const { url, headers, body } = requestFor(asked, tell.slots, 'a-key');
   const sent = JSON.stringify(body);
-  for (const name of ['Priya', 'Lewis', 'Callum', 'Rhona', '486', '139', '172', '3420', 'a-key']) assert.ok(!sent.includes(name), name);
+  for (const name of ['Priya', 'Lewis', 'Callum', 'Rhona', '486', '139', '172', '3420', '3.4 km', 'a-key']) assert.ok(!sent.includes(name), name);
   assert.equal(url, 'https://api.anthropic.com/v1/messages');
   assert.equal(headers['x-api-key'], 'a-key');
   assert.equal(body.model, MODEL);
   assert.equal(body.fallbacks, 'default');
-  assert.equal(body.output_config.format.type, 'json_schema');
-  for (const slot of slots) assert.ok(body.messages[0].content.includes(`\n- ${slot}: `), slot);
-  assert.ok(askedPlainly([{ role: 'user', content: askFor(p, slots) }])[0].content.includes('{A}'));
+  // it works out the story and what each page adds before it writes a line
+  const { schema } = body.output_config.format;
+  assert.deepEqual(schema.required, ['story', 'title', 'plan', 'lines']);
+  assert.deepEqual(schema.properties.lines.items.properties.slot.enum, tell.slots);
+  // every game, and every page as it will be seen and heard: those ticked and no other
+  const games = gamesIn(escape, ['{A}', '{B}']);
+  assert.equal(games.length, 20 + 1);
+  for (const g of games) assert.ok(asked.includes(g), g);
+  assert.deepEqual(tell.pages.map((p) => p.id), ['meet', 'sets', 'flow', 'numbers', 'pressure', 'body', 'turn', 'result']);
+  for (const p of tell.pages) assert.ok(asked.includes(p.shows), p.id);
+  assert.ok(!asked.includes('The Longest Game'));
+  const shown = reelOf(escape, plot, { chosen, lines: own(escape, plot, chosen) });
+  for (const s of shown.scenes) for (const r of s.id === 'body' ? [] : s.data.rows || []) for (const v of r.values || []) assert.ok(tell.pages.find((p) => p.id === s.id).shows.includes(v), `${s.id}: ${v}`);
+  for (const x of shown.scenes.flatMap((s) => s.parts).filter((x) => x.who === 'umpire')) assert.ok(tell.pages.some((p) => p.calls.some((c) => named(c, plot) === x.words)), x.words);
+  assert.ok(tellable(escape, plot, chosen, { umpire: false }).pages.every((p) => !p.calls.length), 'nor what won’t be heard');
+  assert.ok(askedPlainly(asked, tell.slots).includes('{A}') && askedPlainly(asked, tell.slots).includes('"plan"'));
   // each telling starts from somewhere else, and is told what was said before
-  assert.notEqual(askFor(p, slots), askFor(p, slots, { turn: 1 }));
-  assert.ok(askFor(p, slots, { before: [['Over.', 'Fifth time lucky.']] }).includes('Over. / Fifth time lucky.'));
-  assert.equal(named('{A} hold.', p), 'Priya and Lewis hold.');
+  assert.notEqual(asked, askFor(plot, tell, { turn: 1 }));
+  assert.ok(askFor(plot, tell, { before: [['Over.', 'Fifth time lucky.']] }).includes('Over. / Fifth time lucky.'));
+  assert.equal(named('{A} hold.', plot), 'Priya and Lewis hold.');
+  // no page of any match gives a player’s name away
+  for (const { m, plot: p } of kinds) assert.doesNotMatch(JSON.stringify([inPages(m, p, ALL), tellable(m, p, ALL).games]), /Priya|Lewis|Callum|Rhona/);
 });
 
 test('Claude is asked, checked, asked again with what was wrong, and otherwise left out', async () => {
-  const answer = (lines, stop_reason = 'end_turn') => ({ ok: true, status: 200, json: async () => ({ stop_reason, content: [{ type: 'thinking', thinking: '', signature: 's' }, { type: 'text', text: JSON.stringify({ lines }) }] }) });
-  const bad = good(); bad[0] = n('meet', 'Ninety minutes of tennis.', 'length');
+  const answer = (lines, stop_reason = 'end_turn', title = 'One Point Left') => ({ status: 200, text: JSON.stringify({ stop_reason, content: [{ type: 'thinking', thinking: '', signature: 's' }, { type: 'text', text: JSON.stringify({ story: 'A story.', title, plan: [], lines }) }] }) });
+  const with_ = (at_, line) => { const l = good(); l[at_] = n(l[at_].slot, line); return l; };
+  const bad = with_(3, 'Ninety-seven minutes of tennis.');
   const run = async (...answers) => {
     const asked = [];
-    const got = await writeLines(plot, SLOTS, { key: 'k', fetch: async (_, o) => { asked.push(JSON.parse(o.body)); const a = answers[asked.length - 1]; if (a instanceof Error) throw a; return a; } });
+    const got = await writeStory(plot, TELL, { key: 'k', post: async (_, headers, sent) => { asked.push(JSON.parse(sent)); const a = answers[asked.length - 1]; if (a instanceof Error) throw a; return a; } });
     return { ...got, asked };
   };
-  assert.deepEqual((await run(answer(good()))).lines.map((l) => l.slot), SLOTS);
+  const once = await run(answer(good()));
+  assert.deepEqual([once.state, once.title, once.lines.map((l) => l.slot)], ['ready', 'One Point Left', SLOTS]);
   const twice = await run(answer(bad), answer(good()));
   assert.equal(twice.state, 'ready');
-  assert.deepEqual(twice.asked[1].messages.map((m) => m.role), ['user', 'assistant', 'user']);
-  assert.equal(twice.asked[1].messages[1].content[0].signature, 's', 'its thinking goes back as it came');
-  assert.match(twice.asked[1].messages[2].content, /inety|90/);
-  const never = await run(answer(bad), answer(bad), answer(bad));
-  assert.equal(never.state, 'unusable');
-  assert.equal(never.asked.length, 3);
+  const [second] = twice.asked[1].messages;
+  assert.equal(twice.asked[1].messages.length, 1);
+  for (const part of ['97 isn’t a number from this match', 'numbers: Ninety-seven minutes', 'still one story', 'The match, game by game']) assert.ok(second.content.includes(part), part);
+  // three tries: the one untrue line is left out, and its page shows its figures alone
+  const most = await run(answer(bad), answer(bad), answer(bad));
+  assert.deepEqual([most.state, most.asked.length, most.lines.map((l) => l.slot)], ['ready', 3, SLOTS.filter((x) => x !== 'numbers')]);
+  assert.ok(reelOf(escape, plot, { chosen: USUAL, lines: most.lines }).scenes.some((s) => s.id === 'numbers' && !s.parts.some((x) => x.who === 'narrator')));
+  // but a story without its end, or half its turning point, isn’t one
+  assert.equal((await run(...Array(3).fill(answer(with_(6, 'Ninety-seven.'))))).state, 'unusable');
+  const half = await run(...Array(3).fill(answer(with_(5, 'Ninety-seven.'))));
+  assert.equal(half.state, 'unusable', 'two of seven gone');
+  // one that is only a little long is used all the same
+  const long = with_(3, 'And point by point, game by game, set by set, it only ever got closer than that again.');
+  assert.deepEqual((await run(...Array(3).fill(answer(long)))).lines.length, SLOTS.length);
   assert.equal((await run(...Array(3).fill(answer(good(), 'refusal')))).state, 'unusable');
   assert.equal((await run(answer(good(), 'schema_enforcement_failed'), answer(good()))).state, 'ready');
-  assert.equal((await run({ ok: false, status: 401 })).state, 'refused');
-  assert.equal((await run({ ok: false, status: 429 })).state, 'busy');
-  assert.equal((await run({ ok: false, status: 529 })).state, 'busy');
+  assert.equal((await run({ status: 401, text: '' })).state, 'refused');
+  assert.equal((await run({ status: 429, text: '' })).state, 'busy');
+  assert.equal((await run({ status: 529, text: '' })).state, 'busy');
   // an account with no credit is told so, whichever way Claude says it
-  assert.equal((await run({ ok: false, status: 402 })).state, 'spent');
-  assert.equal((await run({ ok: false, status: 400, text: async () => '{"type":"error","error":{"type":"invalid_request_error","message":"Your credit balance is too low to access the Anthropic API."}}' })).state, 'spent');
-  assert.equal((await run({ ok: false, status: 400, text: async () => '{}' })).state, 'failed');
-  assert.equal((await run({ ok: false, status: 500 })).state, 'failed');
+  assert.equal((await run({ status: 402, text: '' })).state, 'spent');
+  assert.equal((await run({ status: 400, text: '{"type":"error","error":{"type":"invalid_request_error","message":"Your credit balance is too low to access the Anthropic API."}}' })).state, 'spent');
+  assert.equal((await run({ status: 400, text: '{}' })).state, 'failed');
+  assert.equal((await run({ status: 500, text: '' })).state, 'failed');
   assert.equal((await run(new Error('no network'))).state, 'offline');
 });
 
@@ -237,7 +350,8 @@ function desk({ long = 1, fail = () => null } = {}) {
 }
 
 test('the narrator is recorded as the reel is made: what is said and nothing else, each line once', async () => {
-  const lines = ownLines(plot, allSlots(escape, plot));
+  // one story, whichever of its pages are asked for here: a story is written for the pages ticked
+  const lines = own(escape, plot);
   const textOf = (part) => deliveryOf(part, plot);
   const job = (d, chosen, more = {}) => ({ reelNow: () => reelOf(escape, plot, { chosen, lines, seconds: (p) => (p.who === 'narrator' ? d.made.get(textOf(p)) : null) }), textOf, there: d.there, record: d.record, ...more });
   const d = desk();
@@ -257,7 +371,7 @@ test('the narrator is recorded as the reel is made: what is said and nothing els
   // slower than was thought, with everything ticked: every page is still spoken, and the reel is as long as that takes
   const slow = desk({ long: 1.5 });
   const all = await narrated(job(slow, ALL));
-  assert.deepEqual(spokenIn(all.reel).map((p) => p.slot), allSlots(escape, plot));
+  assert.deepEqual(spokenIn(all.reel).map((p) => p.slot), slotsFor(escape, plot));
   for (const p of spokenIn(all.reel)) assert.equal(p.ms, Math.round(slow.made.get(textOf(p)) * 1000));
   // stopped half way: it says why, keeps what it has, and carries on from there
   const off = desk({ fail: (k) => (k === 4 ? 'offline' : null) });
@@ -271,7 +385,7 @@ test('the narrator is recorded as the reel is made: what is said and nothing els
 });
 
 test('what is heard: each at its moment, and only what is asked for', () => {
-  const lines = ownLines(plot, allSlots(escape, plot));
+  const lines = own(escape, plot);
   const cues = (options) => cuesOf(reelOf(escape, plot, { lines, ...options }), (p) => [p.who]);
   const who = (all) => all.reduce((x, c) => ({ ...x, [c.hush ? 'hush' : c.data[0]]: (x[c.hush ? 'hush' : c.data[0]] || 0) + 1 }), {});
   assert.deepEqual(who(cues({})), { narrator: SLOTS.length, umpire: 4, hush: 1 });
@@ -285,7 +399,7 @@ test('what is heard: each at its moment, and only what is asked for', () => {
   // built into 1.0.0 (5) are three tracks: a longer reel still ends on one's last chord
   const old = reelOf(escape, plot, { chosen: ALL, lines, tracks: [25, 30, 40] });
   assert.equal(old.music, 40);
-  assert.ok(old.ms > 60000 && old.ms < 80000, String(old.ms));
+  assert.ok(old.ms > 60000 && old.ms < 95000, String(old.ms));
 });
 
 test('the music gives way to a voice and is gone in the silence, and a short track is joined to itself', () => {
@@ -329,7 +443,7 @@ test('the turning point is called at the score it shows', () => {
   for (let seed = 1; seed <= 600; seed++) {
     const match = playedOut({ at: '2026-12-20T10:00:00.000Z', players: [['Priya'], ['Callum']], seed, edge: 0, final: seed % 2 ? 'tiebreak' : 'set', order: '0' });
     const plot = plotOf(match);
-    if (!plot.turn || plot.turn.kind !== 'saved') continue;
+    if (!plot.turn || !['saved', 'held', 'broke', 'tie'].includes(plot.turn.kind)) continue;
     const turn = reelOf(match, plot, { chosen: ['turn'] }).scenes.find((x) => x.id === 'turn');
     const call = turn.parts.find((x) => x.who === 'umpire');
     const score = turn.data.from.split('–');

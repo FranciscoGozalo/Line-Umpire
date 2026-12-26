@@ -394,7 +394,7 @@ const PAGES = {
   turn: {
     out: 3,
     draw(ctx, k) {
-      const { label, from, line, to, side } = k.data;
+      const { label, from, line, to, then, side } = k.data;
       const [come, turned] = k.lands;
       const after = easeOut(prog(k.at, turned, 460));
       k.piece(come, 1, () => {
@@ -421,7 +421,7 @@ const PAGES = {
         lines(ctx, to, INNER, 2).forEach((l, i, all) => ctx.fillText(l, PAD - size * 0.04, 1310 - (all.length - 1 - i) * size * 1.02));
         font(ctx, 44, 400);
         ctx.fillStyle = C.soft;
-        ctx.fillText(fit(ctx, k.names[side], INNER), PAD, 1420);
+        lines(ctx, then, INNER, 2).forEach((l, i) => ctx.fillText(fit(ctx, l, INNER), PAD, 1420 + i * 58));
       }, 60);
     },
   },

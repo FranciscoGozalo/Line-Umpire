@@ -112,7 +112,7 @@ export default function Settings({ go, back }) {
         right={(
           <View style={s.parts}>
             <KeyPart who="ElevenLabs" of={voice} ask={ask} from="https://elevenlabs.io/app/developers/api-keys" what="Records the players’ names, and a reel’s narrator, in The Tennis Broker voice." kept="What’s already recorded stays on this iPhone." />
-            <KeyPart who="Claude" of={claude} ask={ask} from="https://platform.claude.com/settings/keys" what="Writes a reel’s words for each match. It’s sent the score, never a name." kept="Reels go back to Umpire’s own words. Those already written are kept." />
+            <KeyPart who="Claude" of={claude} ask={ask} from="https://platform.claude.com/settings/keys" what="Writes each reel’s story. It’s sent the score, never a name." kept="Reels go back to Umpire’s own telling. The stories already written are kept." />
             <Tx style={[T.foot, s.end]}>{`Each key stays on this iPhone, and is only ever sent to its own service.\n\nUmpire ${(Constants.expoConfig || {}).version || ''}`}</Tx>
           </View>
         )}

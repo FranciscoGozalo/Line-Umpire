@@ -1,19 +1,20 @@
 /* A reel's narrator on this iPhone: the words, and their recordings.
 
-   The words are Claude's where there is a key for it, asked for as the reel's page opens and kept with the match; until they
-   are there, and wherever they can't be had, they are the app's own (core/lines.js). The recordings are The Tennis Broker's,
+   The words are one telling of the match over the pages ticked: Claude's, written as the reel is made or when it is asked for,
+   and kept with the match; or the app's own (core/telling.js), where there is no key for Claude or it is turned off. Where
+   Claude's can't be had the reel isn't made with others in their place without a word: it says so. The recordings are The Tennis Broker's,
    made by ElevenLabs as the reel is made (Francisco, 25 December 2026: "The narrator should be sent to elevenlabs to generate
    on the fly like the reels in the tennis broker app"), each once: they are kept here by their words. */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Directory, File, Paths } from 'expo-file-system';
 import { fetch } from 'expo/fetch';
-import { MODELS, writeLines } from './core/brief';
-import { ownLines } from './core/lines';
+import { MODELS, tellable, writeStory } from './core/brief';
 import { keyFrom, keyShown, mp3Seconds, wordsHash } from './core/phrases';
 import { checked } from './core/story';
-import { USUAL_STYLE } from './core/styles';
+import { ownTelling } from './core/telling';
 import { speech } from './elevenlabs';
-import { previewChoices, previewKeys, previewScreen } from './preview';
+import { patiently } from './patient';
+import { previewChoices, previewKeys, previewScreen, previewTold } from './preview';
 import { getSecret, setSecret } from './secure';
 import { fileStore } from './store';
 
@@ -74,7 +75,6 @@ export function tidy() {
 /* ---------- Claude's key ---------- */
 
 const KEY = 'claude';
-const WAIT = 90000;
 const WORKS = 'claudeWorks'; // whether it has been accepted since it was pasted
 // { key (as shown: sk-…9c1e, or null), state: 'none' | 'unchecked' | 'ready' | 'refused' | 'offline' | 'bad' }, as elevenlabs.js
 export async function claudeKey() {
@@ -101,75 +101,82 @@ export async function keepClaudeKey(text) {
 }
 export async function forgetClaudeKey() { await setSecret(KEY, null); await setSecret(WORKS, null); }
 
-async function patient(url, init, wait = WAIT) {
+async function patient(url, init, wait) {
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), wait);
   try { return await fetch(url, { ...init, signal: ctl.signal }); } finally { clearTimeout(timer); }
 }
 
-/* ---------- words ---------- */
+/* ---------- the story ---------- */
 
-// reels.json: tellings [{ id (the match's), style (core/styles.js; none on the first there were, which are Film Trailer's), turn,
-// lines (Claude's, or null for the app's own) }], the latest first
+/* reels.json: stories [{ id (the match's), style (core/styles.js), pages (the slots it was written for), turn (how many had been
+   written of it before), lines, title }], Claude's alone, the latest first. What the versions before this one kept, as `tellings`,
+   were lines that didn't follow one another, and go. */
 const kept = fileStore('reels.json');
-const KEPT = 90;
-const told = (t, id, style) => t.id === id && (t.style || USUAL_STYLE) === style;
-const tellings = () => (!previewScreen && Array.isArray(kept.read().tellings) ? kept.read().tellings : []);
-const remember = (one) => { if (!previewScreen) kept.write({ tellings: [one, ...tellings().filter((t) => !told(t, one.id, one.style))].slice(0, KEPT) }); };
-const asking = new Map(); // what is being written now, by match and style, whichever page is open
+const KEPT = 60;
+const stories = () => (!previewScreen && Array.isArray(kept.read().stories) ? kept.read().stories : []);
+const same = (a, b) => a.id === b.id && a.style === b.style && a.pages === b.pages;
+const remember = (one) => { if (!previewScreen) kept.write({ tellings: undefined, stories: [one, ...stories().filter((x) => !same(x, one))].slice(0, KEPT) }); };
+const asking = new Map(); // what is being written now, whichever page is open
 
-/* A match's lines in a style, for every page it could have (slots). choosing: a style is still being chosen, so Claude isn't asked
-   for each of them, only for the one they come back with.
-     { lines, writing (Claude is at it), state (what the last asking came back with, null when nothing is wrong),
-       key (Claude's, as shown, or null: Settings keeps it), theirs (whether these are Claude's), another() (Write Another) } */
-export function useNarrator(plot, slots, style, choosing) {
-  const find = (id) => tellings().find((t) => told(t, plot.id, id)) || { id: plot.id, style: id, turn: 0, lines: null };
-  const [had, setHad] = useState({}); // this match's tellings, by style, as they come
-  const telling = had[style] || find(style);
-  const [writing, setWriting] = useState(null); // the style being written
+/* A match's story over the pages ticked, in a style. claude: whether Claude is to write it, where there is a key.
+     lines, title   the story as it stands: Claude's for these very pages, or the app's own until there is one
+     theirs         whether it is Claude's
+     due            whether Claude has still to write it, which making the reel does
+     writing        Claude is at it
+     state          what the last asking came back with (core/brief.js), null when nothing is wrong
+     key            Claude's, as shown, or null: Settings keeps it
+     write()        has it written now, afresh where it already is: → 'ready' with the story, or { state }
+     another()      the app's own told another way, or Claude's written again */
+export function useStory({ match, plot, chosen, umpire, style, claude }) {
+  const tell = useMemo(() => tellable(match, plot, chosen, { umpire }), [match, plot, chosen, umpire]);
+  const which = { id: plot.id, style, pages: tell.slots.join(' ') };
+  const at = `${which.id} ${which.style} ${which.pages}`;
+  const [had, setHad] = useState({}); // as they come, by `at`
+  const [turn, setTurn] = useState(0); // of the app's own
+  const [writing, setWriting] = useState(null); // the one being written
   const [trouble, setTrouble] = useState({});
   const [key, setKey] = useState(previewKeys ? 'sk-…9c1e' : null);
   const open = useRef(true);
-  const say = (one) => { remember(one); if (open.current) setHad((all) => ({ ...all, [one.style]: one })); };
-
-  async function write(was, turn) {
-    const { id } = plot;
-    const at = `${id} ${was.style}`;
-    setWriting(was.style);
-    setTrouble((all) => ({ ...all, [was.style]: null }));
-    if (!asking.has(at)) {
-      const before = tellings().filter((t) => t.lines).map((t) => t.lines.map((l) => l.line));
-      asking.set(at, writeLines(plot, slots, { key: await getSecret(KEY), fetch: patient, turn, before, style: was.style }).finally(() => asking.delete(at)));
-    }
-    const got = await asking.get(at);
-    if (got.state === 'ready') say({ id, style: was.style, turn, lines: got.lines });
-    else if (!was.lines && turn !== was.turn) say({ ...was, turn }); // Claude's last stay, where there are some
-    if (!open.current) return;
-    if (got.state !== 'ready') setTrouble((all) => ({ ...all, [was.style]: got.state }));
-    setWriting((now) => (now === was.style ? null : now));
-  }
   useEffect(() => {
-    if (previewScreen) return undefined;
-    claudeKey().then(({ key: k }) => { if (open.current) setKey(k); });
+    if (!previewScreen) claudeKey().then(({ key: k }) => { if (open.current) setKey(k); });
     return () => { open.current = false; };
   }, []);
-  useEffect(() => {
-    if (key && !previewScreen && !choosing && !telling.lines && !trouble[style]) write(telling, telling.turn);
-  }, [key, style, choosing]);
 
-  // read again as they are used: a match before it may have been deleted since, and what was said of it with it
-  const [lines, theirs] = useMemo(() => {
-    const read = telling.lines && checked({ lines: telling.lines }, plot, slots);
-    return read && read.ok ? [read.lines, true] : [ownLines(plot, slots, telling.turn, style), false];
-  }, [telling.lines, telling.turn, plot, slots, style]);
+  const wanted = !!key && claude;
+  const found = claude ? had[at] || stories().find((x) => same(x, which)) : null; // one already written stays without its key
+  const own = useMemo(() => ownTelling(match, plot, chosen, { turn, style }), [match, plot, chosen, turn, style]);
+  // read again as it is used: a match before it may have been deleted since, and what was said of it with it
+  const theirs = useMemo(() => {
+    const read = found && checked({ lines: found.lines }, plot, tell.slots, tell.known);
+    return read && !read.wrong.length ? { lines: read.lines, title: found.title } : null;
+  }, [found, tell]);
+
+  async function write() {
+    setWriting(at);
+    setTrouble((all) => ({ ...all, [at]: null }));
+    if (!asking.has(at)) {
+      const before = stories().filter((x) => !same(x, which) || found).map((x) => x.lines.map((l) => l.line));
+      // noted before anything is waited for, so that it is only ever asked for once
+      asking.set(at, getSecret(KEY).then((k) => writeStory(plot, tell, { key: k, post: patiently, turn: found ? found.turn + 1 : 0, before, style })).finally(() => asking.delete(at)));
+    }
+    const got = await asking.get(at);
+    if (got.state === 'ready') {
+      const one = { ...which, turn: found ? found.turn + 1 : 0, lines: got.lines, title: got.title };
+      remember(one);
+      if (open.current) setHad((all) => ({ ...all, [at]: one }));
+    } else if (open.current) setTrouble((all) => ({ ...all, [at]: got.state }));
+    if (open.current) setWriting((now) => (now === at ? null : now));
+    return got;
+  }
   return {
-    lines, theirs, writing: writing === style, state: trouble[style] || null, key,
-    another: () => (key ? write(telling, telling.turn + 1) : say({ id: plot.id, style, turn: telling.turn + 1, lines: null })),
+    ...(theirs || own), theirs: !!theirs || previewTold, due: wanted && !theirs && !previewTold, writing: writing === at, state: trouble[at] || null, key,
+    write, another: () => (wanted ? write() : setTurn((n) => n + 1)),
   };
 }
 
 /* ---------- what is chosen ---------- */
 
-// What the last reel was made with, for the next: { chosen, colour, hue, style, music (core/songs.js), umpire, narrator }.
+// What the last reel was made with, for the next: { chosen, colour, hue, style, claude (whether it writes the story), music (core/songs.js), umpire, narrator }.
 export const choices = () => (previewScreen ? previewChoices : kept.read().choices || {});
 export const choose = (patch) => { if (!previewScreen) kept.write({ choices: { ...choices(), ...patch } }); };
