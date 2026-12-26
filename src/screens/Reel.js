@@ -222,7 +222,7 @@ function Build({ go, back, match, plot }) {
   const { kind, mid, pad } = shape;
   // whole on its half of an open Duo, or beside its button; first in a column, with the list started under it, and less of it
   // while something is chosen from a long one
-  const tall = Math.round(kind === 'open' ? h - pad.t - 60 - pad.b : kind === 'low' ? h - pad.t - 60 - pad.b - 72 : kind === 'tall' ? mid - pad.t - 60 - 12 : pane && !making && !made ? h * 0.36 : Math.min(460, h * 0.5));
+  const tall = Math.round(kind === 'open' ? h - pad.t - 60 - pad.b : kind === 'low' ? h - pad.t - 60 - pad.b - 72 : kind === 'tall' ? mid - pad.t - 60 - 12 : pane && !making && !made ? h * 0.36 : Math.min(460, h * 0.5, making ? h - pad.t - 386 : h)); // while it's made, what is happening shows under it
   const said = note ? <Tx style={T.say} accessibilityLiveRegion="polite">{note}</Tx> : null;
   let foot = <Go title="Make the Reel" onPress={make} />;
   let right = (

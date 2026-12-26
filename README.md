@@ -177,8 +177,14 @@ highlights", not a report). One reel, in place of the plain one and the trailer 
   it had shown 3 games in a row from 0–0) is the last match point saved, a set won from well behind, or the game that moved the
   match most, by how likely each side was to win before and after it (`src/core/odds.js`), and the page says what it made the score
   and what it would have been.
-- A request Claude declines is answered by another of its models (`fallbacks`), and both a story and a song are waited for up to
-  four minutes (`src/patient.js`).
+- **What Claude is at is said as it happens** (Francisco, 26 December 2026: "add a log message to the loading bar to confirm
+  connection established, etc. just so that the user knows things are moving"): its answer is streamed (`src/core/stream.js`), so
+  each line under the bar is something that has happened: connected, reading, finding the story, planning, which line it is on,
+  which were sent back. The bar fills with the lines. It thinks for most of the time, with a sign of life about once a second: after
+  15 seconds without one the log says Waiting to hear from Claude…, and after 90 the connection has gone and the page says so.
+  `node tools/pretend-claude.mjs` stands in for Claude, with no key and nothing spent.
+- A request Claude declines is answered by another of its models (`fallbacks`). A song is waited for up to four minutes, and a
+  story eight for each time it is asked for (`src/patient.js`).
 
 Before the App Store, both keys have to become a service of ours, with its line in the Privacy Policy. `npm run studio` after a
 change in `studio/`. `node tools/film.mjs` films a reel here from an invented match, with any sections, style and colour.
