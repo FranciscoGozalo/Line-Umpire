@@ -26,16 +26,30 @@ is the same app (`com.franciscogozalo.lineumpire`).
   rules for how it moves (`src/core/coin.js` and `Coin.swift`, held together by `test/coin.json`). On iPhone it is heard, and the
   umpire says who won it, in one of many ways ("Add fx sound and audio that announces the winner. Variations so it doesn't
   become repetitive"): the coin's sounds are made by `tools/coin.py`, the words are recordings like any other. A toss on the
-  Watch is felt there, and iPhone names who won it while its scoreboard is on.
+  Watch is felt there, and iPhone names who won it where it is calling.
 - **Connect a Speaker** (Francisco, 26 December 2026: "add a bluetooth button on the app to remind the user to connect to a
   speaker", "Do the native change a build from the onset") is on New Match, and on the scoreboard while there is none and its calls
   are on. It opens iPhone's own list of speakers (`modules/umpire/ios/Speaker.swift`, Apple's AVRoutePickerView lying unseen over
   the button the app draws, `src/ui/speaker.js`), so a Bluetooth speaker already paired is one touch away, and says the name of the
   one connected. A new one is still paired in Settings › Bluetooth first. Its picture is a loudspeaker: Bluetooth's own mark is a
-  trademark, and Apple has no symbol of it. From 1.3.0; a build before it has no such button, whatever its update.
+  trademark, and Apple has no symbol of it. From 1.3.0; a build before it has no such button, whatever its update. Beside it on
+  New Match a play button says a line as loud as in a match, to set the volume by.
+- **The calls go on with iPhone locked**, or with another app in front (the same day: "1 is critical"), so that it can lie in a bag
+  beside the speaker. Opening a match's scoreboard starts them, Call the Score on Playing Now turns them off and on, and they end
+  two minutes after the match does. Between calls iPhone plays a tone nobody can hear, which keeps the app running, as iOS lets
+  one that is playing sound (`UIBackgroundModes`), and a Bluetooth speaker from going to sleep; after a quarter of an hour without
+  a call it stops, and the Watch's next call wakes the app. Swiped away in the App Switcher, Umpire is silent until it is opened
+  again. The call never waits for the JavaScript (`Link.swift` `say`, `Voice.swift`; `calling` and `follow` in `src/umpire.js`).
+- **Lengths for an hour's court** (the same day): best of three or one set, both also in short sets to four; a pro set to eight; and
+  a match tie-break by itself (`games` in the format: 6, 4, 8 or 0, the same in `score.js` and `Score.swift`). A set lost in short
+  sets, and games past six, have no recording of their own yet: what is said leaves them out or says the figures, never wrongly.
+- **A warm-up of five minutes** counts down on the Watch, in Format, off to begin with: "Time." is felt and called, and Start Match
+  begins it, from when its length is told (`Warm` in `Umpire.swift`, `from` in the match).
+- **Umpire on the Watch's face** (`targets/watch-face`, WidgetKit): the umpire's chair, which opens the app, in every place a face
+  has for one, and in the Smart Stack. It shows nothing that changes.
 - **A match goes one way**, from the Watch to iPhone (`src/core/state.js`): as it stands now, of which only the latest
   matters, and once it is over by itself, queued by watchOS until iPhone has it, so a match played with iPhone at home is
-  there afterwards. iPhone sends the names it knows, their recordings, and whether its scoreboard is on.
+  there afterwards. iPhone sends the names it knows, their recordings, and whether it is calling.
 - **No match holds on after it is over** (Francisco, 26 December 2026: "every time I'm opening the app, I'm stuck on a match
   that doesn't exist"). iPhone lets go of one as soon as the Watch says it has none, and of one nobody has scored in for three
   hours; the score as it stood is kept in Matches. End Match, on Playing Now and on the scoreboard, does the same at once and
@@ -80,7 +94,7 @@ is the same app (`com.franciscogozalo.lineumpire`).
   Duties and Procedures for Officials); none after a set's first game or in a tie-break. The middle button counts it down,
   and a tap plays on. A deciding point is called Sudden-Death Deuce throughout, his words for it.
 - **iPhone speaks, and the Watch never makes a sound** (Francisco, 25 December 2026: "As a standalone, the focus would be
-  just to record the points; no need to say out-loud or anything"). iPhone calls while its scoreboard is on; the Watch
+  just to record the points; no need to say out-loud or anything"). iPhone calls once its scoreboard has been opened; the Watch
   has no recordings of its own, only their names (`targets/watch/Recordings.swift`, written by `tools/voice-files.mjs`)
   and which players' names iPhone has recorded, so that it still puts each call together and chooses its takes. A call made
   with iPhone just out of reach waits four seconds for it, then is let go. What is called besides the score is iPhone's
@@ -157,6 +171,10 @@ Made on iPhone from a finished match, and built by whoever makes it (Francisco, 
 information. See like the tennis broker where you can pick sections to build your own reel"; the narrator "more like trailer
 highlights", not a report). One reel, in place of the plain one and the trailer there were before:
 
+- **The result is a picture too** (Francisco, 26 December 2026), from Share the Score on a match's page: 1080 by 1350, still, in the
+  reel's look and whichever of its colours is chosen: who played, the sets, how it was won, who led from the first point to the
+  last, and three figures (`src/core/picture.js`, `studio/picture.js`, `src/screens/Picture.js`). Nothing the Watch measured is on
+  it, nor where it was. Send as Text sends the score in words, as Share the Score did before.
 - **Sections to tick** (`src/core/reel.js` `SECTIONS`; `src/screens/Reel.js`): The Match-Up, Set by Set, How It Went, The
   Numbers, On Serve, Player by Player, Under Pressure, In a Row, Your Effort, The Longest Game, The Turning Point and The Last
   Game, always ending on the result. Only those a match has something for are listed, each with its seconds. What was ticked is

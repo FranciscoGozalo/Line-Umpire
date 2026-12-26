@@ -50,7 +50,7 @@ function Of({ back, match }) {
   };
   // a simulator asked to make one as it opens (preview.js)
   useEffect(() => { if (previewScreen !== 'picture') return undefined; const asked = setTimeout(share, 6000); return () => clearTimeout(asked); }, []);
-  const most = kind === 'open' ? h - pad.t - 60 - pad.b : kind === 'low' ? h - pad.t - 60 - pad.b - 72 : kind === 'tall' ? mid - pad.t - 60 - 12 : h * 0.58;
+  const most = kind === 'open' ? h - pad.t - 60 - pad.b : kind === 'low' ? h - pad.t - 60 - pad.b - 96 : kind === 'tall' ? mid - pad.t - 60 - 12 : h * 0.58;
   const wide = Math.floor(Math.min(room, most * 0.8, 520));
   return (
     <Page

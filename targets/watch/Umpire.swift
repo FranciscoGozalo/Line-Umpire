@@ -1,13 +1,13 @@
 // The match being played, and what is tapped. The score is kept here and nowhere else: every tap is done at once and kept
-// on the Watch, which never makes a sound: it is felt, and the calls are heard from iPhone while its scoreboard is on.
+// on the Watch, which never makes a sound: it is felt, and the calls are heard from iPhone, locked or not (iPhone's Link.swift).
 //
 // Between the two (src/core/state.js is iPhone's side):
 //   the Watch to iPhone   { by: "watch", match, cleared, people, rest, warm, refused } as the application context (the latest,
 //                         delivered whenever iPhone's app wakes) and, in reach, as a message, with { say: [[recordings], …] }
 //                         when iPhone is to make a call; and { finished: match } once a match is over, by itself and
 //                         queued, so that it arrives however far away iPhone was
-//   iPhone to the Watch   { people, dropped, board, says, named, start }: the names it knows and those taken off; whether its
-//                         scoreboard is on, which is when it calls; what it wants called (Says); the names' recordings it
+//   iPhone to the Watch   { people, dropped, board, says, named, start }: the names it knows and those taken off; whether it
+//                         is calling (board); what it wants called (Says); the names' recordings it
 //                         has; and a match set up there, to be begun here (Start)
 
 import Accessibility
@@ -109,7 +109,7 @@ final class Umpire: NSObject, ObservableObject {
     // what was being held for as the finger left, for the tap that comes of it
     private var letGo: (held: Held, at: Date)? = nil
     private var takes = Takes()
-    /// iPhone's scoreboard is on: it makes the calls.
+    /// iPhone makes the calls.
     @Published private(set) var board = false
     private var says = Says()
     private var clips = Clips()
@@ -172,7 +172,7 @@ final class Umpire: NSObject, ObservableObject {
 
     var wantsWorkout: Bool { settings.workout && match != nil && match?.isOver == false }
 
-    /// The coin has settled on a side: iPhone names whoever won, while its scoreboard is on, a new way each toss.
+    /// The coin has settled on a side: iPhone names whoever won, where it is calling, a new way each toss.
     func won(toss side: Int) {
         tosses += 1
         let next = Match(setup)
@@ -574,7 +574,7 @@ final class Umpire: NSObject, ObservableObject {
         say(call, match)
     }
 
-    /// Has iPhone say it, while its scoreboard is on; the Watch itself never makes a sound. Which take of each recording is
+    /// Has iPhone say it, where it is calling; the Watch itself never makes a sound. Which take of each recording is
     /// chosen here, so a line is never said the same way twice running.
     private func say(_ call: [Line], _ match: Match) {
         unsaid = nil

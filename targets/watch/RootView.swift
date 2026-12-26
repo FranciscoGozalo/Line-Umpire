@@ -68,7 +68,7 @@ struct MoreView: View {
         ScrollView {
             VStack(spacing: 6) {
                 PulseView()
-                // from iPhone, while its scoreboard is on: the Watch itself never makes a sound
+                // from iPhone, where it is calling: the Watch itself never makes a sound
                 if umpire.warm == nil && (umpire.board || umpire.shown != nil) { row("Say It Again", "megaphone.fill") { umpire.sayAgain() } }
                 // in singles there is only the other one; in doubles, whoever it is by name
                 row("Change Server", "tennisball.fill") {

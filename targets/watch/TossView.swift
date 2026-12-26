@@ -1,5 +1,5 @@
 // The coin toss: one tap flicks the coin up, and it comes down and settles on one side. Each side's initials are on it, so nobody
-// has to call heads or tails. It is felt as it goes, iPhone names whoever won while its scoreboard is on, and the winner chooses
+// has to call heads or tails. It is felt as it goes, iPhone names whoever won where it is calling, and the winner chooses
 // to serve or to receive, as in any match. Coin.swift has how it flies.
 
 import Accessibility

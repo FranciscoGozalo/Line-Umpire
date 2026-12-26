@@ -35,7 +35,7 @@ function first() {
 }
 
 let state = first();
-let shown = false; // the scoreboard is on
+let shown = false; // the scoreboard is on the screen
 const listeners = new Set();
 const playing = () => !!state.match && !isOver(state.match);
 /* Whether the Watch's calls are made here: with the sound on, for as long as the scoreboard is open and, once it has been opened in
