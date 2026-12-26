@@ -347,3 +347,13 @@ real umpire would"), as real umpires do it: the score itself is only ever worded
   the next time it opens, says how things stand each time it opens, and lets one left for three hours make way for one set up on
   iPhone. The iPhone's native side is as in 8 and 9, so an update from the head of this branch reaches all three. The two halves
   are each tested here, never joined: ending a match on iPhone with the Watch's app open, and closed, is still to be tried on real ones.
+
+- What was sent to 8, 9 and 10 as an update after it, the same day (9bd547ac, from c0b4da3): the silver coin toss, drawn, and the
+  time of day and the length of the match in the reel and its story. Those builds hold neither the coin's sounds nor the toss's
+  lines, nor WeatherKit, so there the toss is silent and the reel never asks where a match was played.
+- **1.2.0 (11)**, made from c0b4da3 the same evening (Francisco: "Yes. Add fx sound and audio that announces the winner. Variations
+  so it doesn't become repetitive"; "add the weather as part of the reel"): the coin heard, whoever won the toss named by the
+  umpire, the Watch's own toss in silver, and Apple Weather in the reel, one small line with Apple's logo ("Apple weather requires
+  the apple logo. The weather should be more minimal like on the tennis broker app"). WeatherKit was ticked by Francisco under both,
+  and the profile made again with it. To be tried on real ones: the toss heard, the Watch's toss called by iPhone, and the weather
+  itself, which only a real build can ask Apple for.
