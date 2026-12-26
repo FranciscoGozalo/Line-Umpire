@@ -74,6 +74,9 @@ final class Umpire: NSObject, ObservableObject {
     @Published private(set) var settings = Settings()
     /// The toss for the next match, once there has been one: who won it, and what they chose.
     @Published private(set) var toss: Toss? = nil
+    // how many there have been, for the wording to turn, and when the winner of this one was named out loud
+    private var tosses = Int.random(in: 0..<Calls.tossWays)
+    private var tossCalled: Date? = nil
     /// Names used lately, on either, the latest first.
     @Published private(set) var people: [String] = []
     /// What has just been said, on the screen for a moment, and the side the point went to, or the button between them.
@@ -158,14 +161,25 @@ final class Umpire: NSObject, ObservableObject {
 
     var wantsWorkout: Bool { settings.workout && match != nil && match?.isOver == false }
 
-    /// The coin has come down for a side, and they have chosen: the match is set up with whoever serves.
+    /// The coin has settled on a side: iPhone names whoever won, while its scoreboard is on, a new way each toss.
+    func won(toss side: Int) {
+        tosses += 1
+        let next = Match(setup)
+        let call = Calls.tossWon(side, next.who(recorded(next)), way: tosses, doubles: setup.doubles)
+        tossCalled = board && inReach && !Calls.sayable(call, { clips.has($0) }).isEmpty ? Date() : nil
+        if tossCalled != nil { say(call, next) }
+    }
+
+    /// They have chosen: the match is set up with whoever serves. Chosen while the winner is still being named, it's told whole.
     func tossed(_ side: Int, serve: Bool) {
         let made = Toss(won: side, serve: serve)
         setup.server = made.server
         toss = made
         WKInterfaceDevice.current().play(.click)
         let next = Match(setup)
-        say(Calls.tossed(side, serve: serve, next.who(recorded(next)), way: next.way), next)
+        let called = tossCalled.map { Date().timeIntervalSince($0) > 2.2 } ?? false
+        tossCalled = nil
+        say(Calls.tossed(side, serve: serve, next.who(recorded(next)), way: tosses, called: called), next)
     }
 
     func start() { begin(Match(setup, toss: toss)) }
@@ -646,7 +660,7 @@ extension Umpire: WCSessionDelegate {
 enum Sample {
     static func asked() -> String? {
         let words = UserDefaults.standard.string(forKey: "umpireShow") ?? ""
-        return ["start", "toss", "tossed", "players", "format", "deuce", "options", "faults", "match", "long", "called", "ace", "winner", "won", "fault", "let", "second", "double", "advantage", "sudden", "rest", "time", "tiebreak", "serves", "doubles", "names", "plain", "more", "server", "over"].contains(words) ? words : nil
+        return ["start", "toss", "tossing", "tossed", "players", "format", "deuce", "options", "faults", "match", "long", "called", "ace", "winner", "won", "fault", "let", "second", "double", "advantage", "sudden", "rest", "time", "tiebreak", "serves", "doubles", "names", "plain", "more", "server", "over"].contains(words) ? words : nil
     }
 
     /// A real match, played by itself on the simulator with the iPhone app beside it (-umpirePlay 0f011f0, f the button between them, a
@@ -713,7 +727,7 @@ enum Sample {
         case "over": games(first + "0101010100")
         default: break
         }
-        let none = ["start", "players", "format", "deuce", "options", "faults", "toss", "tossed"].contains(what)
+        let none = ["start", "players", "format", "deuce", "options", "faults", "toss", "tossing", "tossed"].contains(what)
         if what == "more" { Pulse.shared.set(heart: 142, kcal: 1048) }
         if what == "over" { m.measured(Measured(kcal: 486, heart: 139, peak: 172, metres: 3420)) }
         umpire.sample(none ? nil : m, setup: setup, toss: nil, people: ["Morag", "Sam", "Ewan", "Priya", "Callum"], caption: caption, lit: lit, faults: what != "plain", hold: hold, rest: rest, held: held)

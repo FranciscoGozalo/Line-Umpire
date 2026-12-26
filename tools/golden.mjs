@@ -5,7 +5,8 @@
      node tools/golden.mjs --matches 400 --seed 7 --out <file>    more of them, to try the Swift on */
 import { writeFileSync } from 'node:fs';
 import { board, isDecider, point, restAfter, turnNow } from '../src/core/score.js';
-import { tossed, whoFor, words } from '../src/core/calls.js';
+import { tossWon, tossed, whoFor, words } from '../src/core/calls.js';
+import { END, flick, lettersOf, pose } from '../src/core/coin.js';
 import { answered, asks, begin, fault, give, letServe, resultOf, sayAgain, serverOf, serves, sideNames, startMatch, stateOf, takeBack, timeUp } from '../src/core/match.js';
 
 const NAMES = [
@@ -58,7 +59,8 @@ export function golden({ matches = 24, seed = 11 } = {}) {
     const at = Date.UTC(2026, 11, 24, 9, 0, 0) + i * 3600000;
     let m = startMatch(setup, at, { won: i % 2, serve: i % 3 !== 0 });
     const began = m.setup;
-    const toss = [true, false].map((serve) => said(tossed(i % 2, serve, whoFor(sideNames(m.setup), recorded), i)));
+    const who = whoFor(sideNames(m.setup), recorded);
+    const toss = [...[true, false].map((serve) => said(tossed(i % 2, serve, who, i))), ...[true, false].map((serve) => said(tossed(i % 2, serve, who, i, true))), said(tossWon(i % 2, who, i, setup.kind === 'doubles'))];
     const steps = [];
     // in doubles whoever serves is asked for by name, as each pair's first game begins; once, it is put right later on
     const answer = () => {
@@ -108,6 +110,23 @@ export function golden({ matches = 24, seed = 11 } = {}) {
   return out;
 }
 
+/* The coin (src/core/coin.js), for the Watch's to be held to: letters, and where it is through three tosses. */
+export function goldenCoin() {
+  const letters = [[['Morag', ''], ['Sam', '']], [['Morag Duff', ''], ['Sam', '']], [['Mo', ''], ['Ma', '']], [['Priya', 'Lewis'], ['Callum', 'Rhona']], [['Priya', 'Lewis'], ['Paul', 'Lea']], [['Ana', ''], ['', '']],
+    [['', ''], ['Bo', 'Jo']], [['élan', ''], ['小', '']], [['Ana Shaw', ''], ['A', '']], [['Sam', ''], ['Sally', '']], [['', ''], ['', '']], [['Mary Jo Bell', ''], ['Bo', '']]]
+    .map((players) => { const kind = players.some((p) => p[1]) ? 'doubles' : 'singles'; return { players, doubles: kind === 'doubles', letters: lettersOf({ kind, players }) }; });
+  const near = (n) => Math.round(n * 1e6) / 1e6 + 0;
+  const flight = [];
+  for (const [from, to] of [[0, 0], [0, 1], [1, 0]]) {
+    for (let t = 0; t <= END + 0.05; t += 0.0437) {
+      const o = flick(t, from, to);
+      const p = pose(o.turned, o.lean, from);
+      flight.push({ t: near(t), from, to, at: [o.up, o.dip, o.hop, o.turned, o.lean, o.speed, o.air, o.hit, o.glint, o.squash].map(near), pose: [...p.u, ...p.v, ...p.n].map(near) });
+    }
+  }
+  return `{"letters":[\n${letters.map((x) => JSON.stringify(x)).join(',\n')}\n],"flight":[\n${flight.map((x) => JSON.stringify(x)).join(',\n')}\n]}\n`;
+}
+
 export const text = (list) => `[\n${list.map((m) => JSON.stringify(m)).join(',\n')}\n]\n`;
 
 if (import.meta.url === `file://${process.argv[1]}`) {
@@ -115,5 +134,6 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const file = arg('--out') || new URL('../test/golden.json', import.meta.url).pathname;
   const list = golden({ matches: Number(arg('--matches')) || 24, seed: Number(arg('--seed')) || 11 });
   writeFileSync(file, text(list));
+  if (!arg('--out')) writeFileSync(new URL('../test/coin.json', import.meta.url).pathname, goldenCoin());
   console.log(`${list.length} matches, ${list.reduce((n, m) => n + m.steps.length, 0)} points: ${file}`);
 }

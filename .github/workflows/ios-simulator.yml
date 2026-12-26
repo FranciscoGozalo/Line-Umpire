@@ -252,7 +252,7 @@ jobs:
           W=com.franciscogozalo.lineumpire.watchkitapp
           WATCHAPP="$IPHONE_APP/Watch/UmpireWatch.app"
           pages() {
-            for PAGE in start toss tossed players format deuce options faults match fault let second double called advantage sudden rest time tiebreak serves doubles names long plain more server over; do
+            for PAGE in start toss tossing tossed players format deuce options faults match fault let second double called advantage sudden rest time tiebreak serves doubles names long plain more server over; do
               xcrun simctl terminate "$1" "$W" 2>/dev/null || true
               xcrun simctl launch "$1" "$W" -umpireShow "$PAGE"
               sleep 4

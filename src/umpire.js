@@ -7,10 +7,9 @@
    hand; setup what New Match stands at, with first, which of the serving pair goes first, or null. */
 import { useSyncExternalStore } from 'react';
 import { AppState } from 'react-native';
-import { board, have, onHeard, openWatch, say, tell, watch } from '../modules/umpire';
-import { NAME_TAKES, takeId, words } from './core/calls';
-import { tossed } from './core/calls';
-import { cleanName, isOver, readMatch, sayAgain, setupOf, sideNames, spokenNames, voices, wayOf, startMatch } from './core/match';
+import { board, have, hush, onHeard, openWatch, say, tell, watch } from '../modules/umpire';
+import { NAME_TAKES, TOSS_WAYS, sayable, takeId, takes, tossWon, tossed, whoFor, words } from './core/calls';
+import { cleanName, isOver, readMatch, sayAgain, setupOf, sideNames, spokenNames, voices } from './core/match';
 import { keptAs, linked, readLinks } from './core/groups';
 import { nameIds, recordingsOf } from './core/names';
 import { nextSetup, without } from './core/setup';
@@ -123,12 +122,29 @@ export function setUp(setup) {
   set({ setup: { ...setupOf(setup), first: setup.first === 0 || setup.first === 1 ? setup.first : null } });
   keep();
 }
-// The coin has come down, and they have chosen: called as the Watch calls its own toss.
-export function sayToss(setup, won, serve) {
-  const match = startMatch(setup);
-  const names = spokenNames(setup);
-  if (state.sound) say(recordingsOf(tossed(won, serve, { names: sideNames(setup), said: names.map(hasName) }, wayOf(match)), names));
+/* The toss here: the coin is heard as it flies and whoever won it is named as it settles, then what they chose. No two tosses
+   running are called alike: the wording turns with each, and so do the takes of the coin and of every word. */
+const here = (id) => have([id]).has(id);
+const nextTake = takes(here);
+let tosses = Math.floor(Math.random() * TOSS_WAYS);
+const whoTossed = (setup) => whoFor(sideNames(setup), spokenNames(setup).map(hasName));
+const toSay = (call, setup) => recordingsOf(sayable(call, here), spokenNames(setup)).map((ids) => ids.map(nextTake));
+// Answers whether whoever won is named aloud. coin: heard first, in step with the one on the screen.
+export function callToss(setup, won, coin) {
+  if (!state.sound) return false;
+  tosses += 1;
+  const call = toSay(tossWon(won, whoTossed(setup), tosses, setup.kind === 'doubles'), setup);
+  const all = [...(coin && here('coin') ? [[nextTake('coin')]] : []), ...call];
+  if (all.length) say(all);
+  return call.length > 0;
 }
+// They have chosen. called: whoever won has been named already.
+export function sayToss(setup, won, serve, called) {
+  if (!state.sound) return;
+  const call = toSay(tossed(won, serve, whoTossed(setup), tosses, called), setup);
+  if (call.length) say(call);
+}
+export const hushToss = () => hush();
 
 /* Begun on the Watch, which is told of it and opened if it isn't already. It has begun once it comes back as the match
    (takeIn), which is what opens the scoreboard; its first call is made here, so the sound is on from now. */

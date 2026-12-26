@@ -1,5 +1,6 @@
-// The coin toss: one tap, and the coin comes down for one side. Whoever wins it chooses to serve or to receive, as in any
-// match, and the umpire says so. Each face is a side, its own name on it, so nobody has to call heads or tails.
+// The coin toss: one tap flicks the coin up, and it comes down and settles on one side. Each side's initials are on it, so nobody
+// has to call heads or tails. It is felt as it goes, iPhone names whoever won while its scoreboard is on, and the winner chooses
+// to serve or to receive, as in any match. Coin.swift has how it flies.
 
 import Accessibility
 import SwiftUI
@@ -9,25 +10,28 @@ struct TossView: View {
     @EnvironmentObject private var umpire: Umpire
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var still
-    // how far the coin has turned, in half turns: an even number shows side 0's face, an odd one side 1's
-    @State private var turned = 0.0
-    @State private var flight = 0.0
-    @State private var spinning = false
+    // when it was tossed, the face it was on and the one it settles on
+    @State private var began: Date? = nil
+    @State private var from = 0
+    @State private var side = 0
     @State private var winner: Int? = nil
+
+    private var tossing: Bool { began != nil && winner == nil }
 
     var body: some View {
         VStack(spacing: 6) {
-            Coin(turned: turned, flight: flight, names: umpire.setup.labels)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .opacity(still && spinning ? 0.25 : 1)
-                .contentShape(Rectangle())
-                .onTapGesture { toss() }
-                .accessibilityHidden(true)
+            TimelineView(.animation(minimumInterval: 1 / 60, paused: began == nil)) { now in
+                CoinView(spot: spot(now.date), from: began == nil ? side : from, letters: Coin.letters(umpire.setup.players, doubles: umpire.setup.doubles))
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .contentShape(Rectangle())
+            .onTapGesture { toss() }
+            .accessibilityHidden(true)
             Text(title)
                 .font(.system(size: 17, weight: .semibold))
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
-                .opacity(spinning ? 0 : 1)
+                .opacity(tossing ? 0 : 1)
             if winner != nil {
                 HStack(spacing: 6) {
                     choice("Serve", main: true) { choose(serve: true) }
@@ -35,14 +39,26 @@ struct TossView: View {
                 }
             } else {
                 MainButton(title: "Toss") { toss() }
-                    .opacity(spinning ? 0.4 : 1)
-                    .disabled(spinning)
+                    .opacity(tossing ? 0.4 : 1)
+                    .disabled(tossing)
             }
         }
         .padding(.horizontal, 4)
         .navigationTitle("Coin Toss")
         .navigationBarTitleDisplayMode(.inline)
-        .onAppear { if umpire.shown == "tossed" { turned = 1; winner = 1 } }
+        .onAppear {
+            if umpire.shown == "tossed" { side = 1; winner = 1 }
+            // photographed as it turns, at the top of its flight
+            if umpire.shown == "tossing" { side = 1 }
+        }
+    }
+
+    private func spot(_ now: Date) -> Coin.Spot {
+        if umpire.shown == "tossing" { return Coin.flick(0.62, from: 0, to: 1) }
+        var rest = Coin.Spot()
+        rest.lean = 0
+        guard let began, !still else { return rest }
+        return Coin.flick(now.timeIntervalSince(began), from: from, to: side)
     }
 
     private var title: String {
@@ -66,29 +82,28 @@ struct TossView: View {
     }
 
     private func toss() {
-        guard !spinning else { return }
-        let side = Bool.random() ? 1 : 0
+        guard began == nil else { return }
+        let now = Date()
+        from = side
+        side = Bool.random() ? 1 : 0
         winner = nil
-        spinning = true
-        let device = WKInterfaceDevice.current()
-        device.play(.start)
-        // four whole turns, then as many halves as bring up the winner's face
-        let now = turned.rounded()
-        let odd = Int(now) % 2 != side ? 1.0 : 0.0
-        let length = still ? 0.6 : 1.7
-        if still {
-            turned = now + odd
-        } else {
-            withAnimation(.timingCurve(0.15, 0.6, 0.35, 1, duration: length)) { turned = now + 8 + odd }
-            withAnimation(.easeOut(duration: length * 0.45)) { flight = 1 }
-            withAnimation(.easeIn(duration: length * 0.4).delay(length * 0.45)) { flight = 0 }
-        }
-        DispatchQueue.main.asyncAfter(deadline: .now() + length) {
-            spinning = false
+        began = now
+        // off the thumb, down on the floor, and whoever won
+        feel(.click, after: still ? 0 : Coin.dip, of: now)
+        if !still { feel(.click, after: Coin.land, of: now) }
+        DispatchQueue.main.asyncAfter(deadline: .now() + (still ? 0.4 : Coin.named)) {
+            guard began == now else { return }
             winner = side
-            device.play(.success)
+            WKInterfaceDevice.current().play(.success)
+            umpire.won(toss: side)
             AccessibilityNotification.Announcement(title).post()
         }
+        // at rest on that side, and nothing drawn again until it is tossed once more
+        DispatchQueue.main.asyncAfter(deadline: .now() + Coin.end + 0.1) { if began == now { began = nil } }
+    }
+
+    private func feel(_ kind: WKHapticType, after seconds: TimeInterval, of toss: Date) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + seconds) { if began == toss { WKInterfaceDevice.current().play(kind) } }
     }
 
     private func choose(serve: Bool) {
@@ -98,53 +113,116 @@ struct TossView: View {
     }
 }
 
-/// The coin in the air: turning end over end, and a little nearer at the top of its flight.
-struct Coin: View, Animatable {
-    var turned: Double
-    var flight: Double
-    let names: [String]
+/// The silver coin, drawn as iPhone draws it (src/core/coin.js drawn and around): flat, two pale tones whose line moves as it
+/// turns, a thin line inside the rim and a milled edge, each side's letters in its own colour.
+struct CoinView: View {
+    let spot: Coin.Spot
+    let from: Int
+    let letters: [String]
 
-    var animatableData: AnimatablePair<Double, Double> {
-        get { AnimatablePair(turned, flight) }
-        set { turned = newValue.first; flight = newValue.second }
-    }
+    private static func grey(_ r: Double, _ g: Double, _ b: Double) -> Color { Color(red: r / 255, green: g / 255, blue: b / 255) }
+    private static let rim = grey(127, 139, 133), face = grey(220, 226, 223), light = grey(241, 244, 242), line = grey(169, 179, 174), milled = grey(165, 174, 169)
+    private static let ink = [grey(36, 116, 79), Color.onLime]
+    private static let dashes: [(Double, Double, Double)] = [(-0.34, 0.05, 1), (0.42, 0.62, 0.72), (-0.7, 1.12, 0.5), (0.1, 1.5, 0.9)]
 
     var body: some View {
-        // past a quarter turn the other face is up, and is turned the right way round again
-        let side = Int(turned.rounded()) % 2
-        let lean = (turned - turned.rounded()) * 180
-        GeometryReader { room in
-            let size = min(room.size.width, room.size.height) * 0.94
-            Face(name: names[side], lime: side == 0)
-                .frame(width: size, height: size)
-                .rotation3DEffect(.degrees(lean), axis: (x: 1, y: 0, z: 0), perspective: 0.35)
-                .scaleEffect(1 + flight * 0.1)
-                .offset(y: -flight * 10)
-                .frame(width: room.size.width, height: room.size.height)
+        Canvas { g, room in
+            // the coin rests low, with the room over it to fly in
+            let r = min(room.width * 0.4, room.height * 0.39), rise = max(0, room.height - r * 2.25)
+            g.translateBy(x: room.width / 2, y: room.height - r * 1.17)
+            draw(&g, r, rise)
         }
     }
 
-    private struct Face: View {
-        let name: String
-        let lime: Bool
+    private func draw(_ g: inout GraphicsContext, _ r: Double, _ rise: Double) {
+        let o = spot, y = -rise * o.up - r * 0.5 * o.hop + r * 0.07 * o.dip, high = min(1, -y / r)
+        let p = Coin.pose(turned: o.turned, lean: o.lean, side: from), u = p.u, v = p.v, n = p.n
+        // the floor: a flat shadow, smaller and fainter as the coin leaves it
+        let wide = max(0, (hypot(u[0], v[0]) * r * (1 - 0.45 * high) + r * 0.09) * 0.86), deep = r * 0.085
+        g.fill(Path(ellipseIn: CGRect(x: -wide, y: r * 1.05 - deep, width: wide * 2, height: deep * 2)), with: .color(.white.opacity(0.16 * max(0, 1 - 0.95 * high))))
+        streaks(&g, o, y, r, rise)
 
-        var body: some View {
-            GeometryReader { room in
-                let size = room.size.width
-                ZStack {
-                    Circle().fill(lime
-                        ? LinearGradient(colors: [Color(red: 0.93, green: 0.99, blue: 0.55), .lime], startPoint: .top, endPoint: .bottom)
-                        : LinearGradient(colors: [.white, Color(red: 0.86, green: 0.89, blue: 0.87)], startPoint: .top, endPoint: .bottom))
-                    Circle().strokeBorder(Color.onLime.opacity(0.2), lineWidth: 1.5).padding(size * 0.055)
-                    Text(name.replacingOccurrences(of: " & ", with: "\n"))
-                        .font(.system(size: size * 0.24, weight: .semibold))
-                        .multilineTextAlignment(.center)
-                        .foregroundStyle(Color.onLime)
-                        .lineLimit(2)
-                        .minimumScaleFactor(0.35)
-                        .padding(size * 0.13)
+        var c = g
+        c.translateBy(x: 0, y: y + (r - y) * 0.07 * o.squash)
+        c.scaleBy(x: 1 + 0.05 * o.squash, y: 1 - 0.07 * o.squash)
+        // round the coin's middle: a circle in its plane, moved along to one of its two faces
+        func ring(_ q: Double, _ off: CGPoint) -> Path { Path(ellipseIn: CGRect(x: -1, y: -1, width: 2, height: 2)).applying(CGAffineTransform(a: u[0] * q, b: u[1] * q, c: v[0] * q, d: v[1] * q, tx: off.x, ty: off.y)) }
+        let h = r * 0.1485, near = n[2] >= 0 ? 1.0 : -1.0, flat = hypot(n[0], n[1])
+        for f in [1.0, -1.0] { c.fill(ring(r, CGPoint(x: n[0] * h * f, y: n[1] * h * f)), with: .color(Self.rim)) }
+        if flat > 0.001 {
+            let e = CGPoint(x: -n[1] / flat * r, y: n[0] / flat * r)
+            func corner(_ a: Double, _ b: Double) -> CGPoint { CGPoint(x: n[0] * h * a + e.x * b, y: n[1] * h * a + e.y * b) }
+            var band = Path()
+            band.addLines([corner(1, 1), corner(1, -1), corner(-1, -1), corner(-1, 1)])
+            band.closeSubpath()
+            c.fill(band, with: .color(Self.rim))
+        }
+        if flat > 0.06 {
+            var lines = Path()
+            for i in 0..<40 {
+                let a = cos(Double(i) / 20 * .pi), b = sin(Double(i) / 20 * .pi)
+                guard u[2] * a + v[2] * b >= 0.04 else { continue }
+                let x = (u[0] * a + v[0] * b) * r, z = (u[1] * a + v[1] * b) * r
+                lines.move(to: CGPoint(x: x - n[0] * h * 0.94, y: z - n[1] * h * 0.94))
+                lines.addLine(to: CGPoint(x: x + n[0] * h * 0.94, y: z + n[1] * h * 0.94))
+            }
+            c.stroke(lines, with: .color(Self.milled), lineWidth: max(0.8, r * 0.024))
+        }
+        guard abs(n[2]) * r >= 0.5 else { return }
+        let q = r * 0.922, off = CGPoint(x: n[0] * near * h, y: n[1] * near * h), up = near > 0 ? 0 : 1
+        c.fill(ring(q, off), with: .color(Self.face))
+        // the light's side of a slanted line across it, which moves as the coin turns
+        var lit = c
+        lit.clip(to: ring(q, off))
+        lit.translateBy(x: off.x, y: off.y)
+        lit.rotate(by: .radians(0.62))
+        lit.fill(Path(CGRect(x: -r * 3 + (n[0] - n[1]) * near * 1.2 * r, y: -r * 3, width: r * 3, height: r * 6)), with: .color(Self.light))
+        c.stroke(ring(r * 0.8, off), with: .color(Self.line), lineWidth: max(0.8, r * 0.022))
+        // the letters, as large as the face allows, in the middle by a capital's own height
+        var words = c
+        words.concatenate(CGAffineTransform(a: near * u[0], b: near * u[1], c: v[0], d: v[1], tx: off.x, ty: off.y))
+        let text = words.resolve(Text(letters[up]).font(.system(size: 100, weight: .bold)).foregroundStyle(Self.ink[up]))
+        let size = text.measure(in: CGSize(width: 2000, height: 400)), base = text.firstBaseline(in: size)
+        let z = min(0.78 / 70.5, 1.32 / max(1, size.width)) * q
+        words.scaleBy(x: z, y: z)
+        words.draw(text, in: CGRect(x: -size.width / 2, y: 35.25 - base, width: size.width, height: size.height))
+    }
+
+    /// What it leaves in the air, where it lands, and the light it catches at the top.
+    private func streaks(_ g: inout GraphicsContext, _ o: Coin.Spot, _ y: Double, _ r: Double, _ rise: Double) {
+        let pen = StrokeStyle(lineWidth: max(1.5, r * 0.042), lineCap: .round)
+        func line(_ a: CGPoint, _ b: CGPoint, _ opacity: Double) {
+            var path = Path()
+            path.move(to: a)
+            path.addLine(to: b)
+            g.stroke(path, with: .color(.lime.opacity(opacity)), style: pen)
+        }
+        if o.air > 0 {
+            let fast = pow(abs(o.speed), 0.7), gone = 5.2 * (1 - o.speed * o.speed)
+            for (a, b, l) in Self.dashes {
+                let s = (b + gone).truncatingRemainder(dividingBy: 1.9), top = y + r * (o.speed > 0 ? 0.6 + s : -0.4 - (1.9 - s) * 0.75)
+                let opacity = sin(s / 1.9 * .pi) * min(1, fast * 1.5) * min(1, o.air * 9) * 0.85
+                if opacity > 0.03, top > -rise - r * 1.05 { line(CGPoint(x: a * r, y: top), CGPoint(x: a * r, y: top + r * 0.62 * l * fast), opacity) }
+            }
+        }
+        if o.hit >= 0, o.hit < 0.22 {
+            let u = o.hit / 0.22, i = r * (0.5 + 0.55 * (1 - pow(1 - u, 3)))
+            for f in [-1.0, 1.0] {
+                for (q, l) in [(8.0, 0.3), (38.0, 0.22)] {
+                    let j = i + r * l * (1 - u * 0.8), a = cos(q * .pi / 180) * f, b = -sin(q * .pi / 180)
+                    line(CGPoint(x: a * i, y: r + b * i), CGPoint(x: a * j, y: r + b * j), 1 - u * u)
                 }
             }
+        }
+        if o.glint > 0 {
+            let z = r * 0.56 * o.glint, k = z * 0.096
+            var star = Path()
+            star.move(to: CGPoint(x: 0, y: -z))
+            star.addQuadCurve(to: CGPoint(x: z, y: 0), control: CGPoint(x: k, y: -k))
+            star.addQuadCurve(to: CGPoint(x: 0, y: z), control: CGPoint(x: k, y: k))
+            star.addQuadCurve(to: CGPoint(x: -z, y: 0), control: CGPoint(x: -k, y: k))
+            star.addQuadCurve(to: CGPoint(x: 0, y: -z), control: CGPoint(x: -k, y: -k))
+            g.fill(star.applying(CGAffineTransform(translationX: -r * 0.86, y: y - r * 0.74).rotated(by: (1 - o.glint) * 0.7)), with: .color(.white))
         }
     }
 }

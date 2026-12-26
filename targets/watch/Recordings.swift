@@ -17,6 +17,11 @@ advantage_t4
 advantage_t5
 best_of_three
 best_of_three_t2
+coin
+coin_t2
+coin_t3
+coin_t4
+coin_t5
 correction
 correction_is
 correction_is_t2

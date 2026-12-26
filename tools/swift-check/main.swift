@@ -1,7 +1,7 @@
 // Plays every match of a golden file (tools/golden.mjs) through the Watch's own rules, and fails on the first thing that
 // differs from src/core's: the scoreboard, the words or the recordings.
 //
-//   swiftc tools/swift-check/main.swift targets/watch/{Score,Calls,Match}.swift -o /tmp/check && /tmp/check test/golden.json
+//   swiftc tools/swift-check/main.swift targets/watch/*.swift (those test/watch.test.mjs lists) -o check && check test/golden.json <a name's id> test/coin.json
 
 import Foundation
 
@@ -48,9 +48,12 @@ for (i, one) in list.enumerated() {
         check("the answer", said(m.answered(recorded, server: names)), [asked[2], asked[3]], at)
         check("who serves then", [shown(m)], [asked[4]], at)
     }
+    let toss = one["tossed"] as! [[String]]
     for (n, serve) in [true, false].enumerated() {
-        check("the toss", said(Calls.tossed(i % 2, serve: serve, m.who(recorded), way: i)), (one["tossed"] as! [[String]])[n], "match \(i)")
+        check("the toss", said(Calls.tossed(i % 2, serve: serve, m.who(recorded), way: i)), toss[n], "match \(i)")
+        check("what they chose", said(Calls.tossed(i % 2, serve: serve, m.who(recorded), way: i, called: true)), toss[n + 2], "match \(i)")
     }
+    check("who won the toss", said(Calls.tossWon(i % 2, m.who(recorded), way: i, doubles: m.setup.doubles)), toss[4], "match \(i)")
     answer(one["first"], "match \(i)")
     check("the opening", said(m.opening(recorded)), one["start"] as! [String], "match \(i)")
     for (n, step) in (one["steps"] as! [[String: Any]]).enumerated() {
@@ -159,5 +162,19 @@ if Recordings.all.count < 400 || !clips.has("score_deuce") || clips.has("") || c
 clips.names = [Clips.id("Ana", on: false), Clips.id("ana", on: true)]
 if !clips.hasName("Ana") || clips.hasName("Ben") { print("the names iPhone has"); exit(1) }
 if Clips.id("Ana", on: true) != CommandLine.arguments[2] { print("a name's recording goes by another name here"); exit(1) }
+
+// the coin: the same letters on it, and the same flight
+let coin = try! JSONSerialization.jsonObject(with: FileManager.default.contents(atPath: CommandLine.arguments[3])!) as! [String: Any]
+for one in coin["letters"] as! [[String: Any]] {
+    let got = Coin.letters(one["players"] as! [[String]], doubles: one["doubles"] as! Bool), want = one["letters"] as! [String]
+    if got != want { fail("the coin's letters: \(got), not \(want)") }
+}
+for one in coin["flight"] as! [[String: Any]] {
+    let from = (one["from"] as! NSNumber).intValue, t = (one["t"] as! NSNumber).doubleValue
+    let o = Coin.flick(t, from: from, to: (one["to"] as! NSNumber).intValue), p = Coin.pose(turned: o.turned, lean: o.lean, side: from)
+    for (got, want) in [(o.all, one["at"]), (p.u + p.v + p.n, one["pose"])] {
+        for (a, b) in zip(got, (want as! [NSNumber]).map { $0.doubleValue }) where abs(a - b) > 0.02 { fail("the coin at \(t): \(got), not \(want!)") }
+    }
+}
 
 print("\(list.count) matches, \(points) points: the Watch and the iPhone agree")

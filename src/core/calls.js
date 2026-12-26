@@ -168,12 +168,40 @@ export function announce(state, events, who, { ends = true, way = 0, server = nu
   return out.filter(Boolean);
 }
 
-/* After the toss (won: the side that won it, serve: whether it chose to serve): "Ana won the toss and elected to serve." */
-export function tossed(won, serve, who, way = 0) {
-  const does = `${second(way) ? 'chose' : 'elected'} to ${serve ? 'serve' : 'receive'}`;
-  const id = `toss_${serve ? 'serve' : 'receive'}${second(way) ? '_b' : ''}`;
-  if (!who.names[won]) return [];
-  return [{ words: `${who.names[won]} won the toss and ${does}.`, say: who.said[won] ? [`@${won}+`, id] : [] }];
+/* The coin toss, called twice: who has won it, as the coin settles (Francisco, 26 December 2026: "audio that announces the
+   winner. Variations so it doesn't become repetitive"), and what they chose. way: which of the wordings, a new one each toss.
+   A side with no name, or none recorded, is named as the scoreboard has it, so a winner is always called. */
+const pick = (list, way) => list[((way % list.length) + list.length) % list.length];
+const WON = [
+  (n, two) => [`${n} ${two ? 'win' : 'wins'} the toss.`, '@+', two ? 'toss_win' : 'toss_wins'],
+  (n) => [`The toss goes to ${n}.`, 'toss_goes', '@'],
+  (n, two) => [`${n} ${two ? 'have' : 'has'} won the toss.`, '@+', two ? 'toss_have' : 'toss_has'],
+  (n) => [`And it’s ${n}.`, 'toss_its', '@'],
+  (n) => [`The toss is won by ${n}.`, 'toss_by', '@'],
+];
+const NAMELESS = {
+  you: [['You win the toss.', 'toss_you'], ['The toss is yours.', 'toss_yours'], ['You have won the toss.', 'toss_you_have'], ['The toss goes to you.', 'toss_to_you']],
+  opponent: [['Your opponent wins the toss.', 'toss_opponent'], ['The toss goes to your opponent.', 'toss_to_opponent'], ['Your opponent has won the toss.', 'toss_opponent_has']],
+  opponents: [['Your opponents win the toss.', 'toss_opponents'], ['The toss goes to your opponents.', 'toss_to_opponents'], ['Your opponents have won the toss.', 'toss_opponents_have']],
+};
+export const TOSS_WAYS = 60; // as many as bring every list above round
+export function tossWon(won, who, way = 0, doubles = false) {
+  const name = who.names[won];
+  const plain = pick(NAMELESS[won === 0 ? 'you' : doubles ? 'opponents' : 'opponent'], way);
+  if (!name) return [line(...plain)];
+  const [words, ...say] = pick(WON, way)(name, name.includes(' & '));
+  return [{ words, say: who.said[won] ? say.map((id) => (id === '@' ? `@${won}` : id === '@+' ? `@${won}+` : id)) : plain.slice(1) }];
+}
+/* What they chose (serve: to serve). called: the winner has just been named, so the toss isn't told again: "Ana elected to
+   serve."; else "Ana won the toss and elected to serve." */
+const CHOSE = [['elected to serve.', 'elected to receive.', ''], ['chose to serve.', 'chose to receive.', '_b'], ['will serve first.', 'will receive.', '_c']];
+export function tossed(won, serve, who, way = 0, called = false) {
+  const name = who.names[won];
+  if (!name) return [];
+  const what = serve ? 'serve' : 'receive';
+  const [first, then, take] = called ? pick(CHOSE, way) : CHOSE[second(way) ? 1 : 0];
+  const does = serve ? first : then;
+  return [{ words: `${name} ${called ? '' : 'won the toss and '}${does}`, say: who.said[won] ? [`@${won}+`, `${called ? 'pick' : 'toss'}_${what}${take}`] : [] }];
 }
 
 // Before the first point: "Best of three sets. Ana to serve. Play." server: toServe's.
@@ -295,6 +323,15 @@ export function recordings() {
   add('toss_receive', 'won the toss and elected to receive.');
   add('toss_serve_b', 'won the toss and chose to serve.');
   add('toss_receive_b', 'won the toss and chose to receive.');
+  for (const two of [false, true]) {
+    for (const make of WON) {
+      const [text, ...say] = make('*', two);
+      const named = say[0] === '@+';
+      add(say[named ? 1 : 0], named ? text.slice(2) : text.replace(' *.', ','));
+    }
+  }
+  for (const list of Object.values(NAMELESS)) for (const [text, id] of list) add(id, text);
+  for (const [first, then, take] of CHOSE) { add(`pick_serve${take}`, first); add(`pick_receive${take}`, then); }
   return out;
 }
 
@@ -305,7 +342,8 @@ export function takesOf(id) {
   if (id === 'score_deuce_deciding' || id === 'score_deuce_choice') return 2;
   if (id.startsWith('score_') || id === 'advantage' || id === 'game_to' || id === 'fault' || id === 'to_serve') return 5;
   if (id === 'game' || id === 'time' || id.startsWith('advantage_')) return 4;
-  if (id.startsWith('tb_') || id.startsWith('result_') || id.startsWith('toss_')) return 1;
+  if (id === 'coin') return 5;
+  if (id.startsWith('tb_') || id.startsWith('result_') || /^toss_(serve|receive|you|yours|to_|opponent)/.test(id)) return 1;
   if (id === 'ends' || id === 'correction' || id === 'play' || id.startsWith('in_set_') || id.startsWith('let_')) return 3;
   return 2;
 }
@@ -344,3 +382,7 @@ export function allTakes() {
   for (const [id, text] of recordings()) for (let n = 1; n <= takesOf(id); n++) out.push({ id: takeId(id, n), words: text, take: n });
   return out;
 }
+
+/* Not a word of the umpire's: the coin itself, off the thumb, round in the air and down (tools/coin.py makes it). Kept and
+   played as a recording is, before whoever won it is called. */
+export const soundTakes = () => Array.from({ length: takesOf('coin') }, (_, n) => takeId('coin', n + 1));

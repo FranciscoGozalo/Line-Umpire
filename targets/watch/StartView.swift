@@ -47,7 +47,7 @@ struct StartView: View {
                 }
             }
         }
-        .onAppear { if let shown = umpire.shown, ["players", "format", "options", "faults", "deuce", "toss", "tossed"].contains(shown) { path = [["tossed": "toss", "faults": "options", "deuce": "format"][shown] ?? shown] } }
+        .onAppear { if let shown = umpire.shown, ["players", "format", "options", "faults", "deuce", "toss", "tossing", "tossed"].contains(shown) { path = [["tossed": "toss", "tossing": "toss", "faults": "options", "deuce": "format"][shown] ?? shown] } }
     }
 
     private func name(_ side: Int) -> some View {

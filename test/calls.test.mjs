@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { allTakes, recordings, sayable, takeId, takes, takesOf, tossed, whoFor, words } from '../src/core/calls.js';
+import { TOSS_WAYS, allTakes, recordings, sayable, soundTakes, takeId, takes, takesOf, tossWon, tossed, whoFor, words } from '../src/core/calls.js';
 import { answered, asks, begin, canTakeBack, endMatch, fault, formatWords, give, letServe, newer, isOver, readMatch, resultOf, sampleOf, sayAgain, serverOf, serves, startMatch, stateOf, takeBack, timeUp, voices } from '../src/core/match.js';
 import { nameId, nameTexts, recordingsOf } from '../src/core/names.js';
 import { LEFT, START_FRESH, leftIn, letGo, letGoIfLeft, readEnded, readMatches, readStart, remember, restOf, saysOf, startOf, takeIn, withMatch } from '../src/core/state.js';
@@ -69,6 +69,9 @@ test('the toss: who won it, what they chose, and who serves', () => {
   const who = whoFor(['Ana', 'Ben'], [true, true]);
   assert.equal(words(tossed(1, true, who, 0)), 'Ben won the toss and elected to serve.');
   assert.equal(words(tossed(0, false, who, 1)), 'Ana won the toss and chose to receive.');
+  // once the winner has been named, it isn't told again
+  assert.deepEqual([0, 1, 2].map((way) => words(tossed(0, true, who, way, true))), ['Ana elected to serve.', 'Ana chose to serve.', 'Ana will serve first.']);
+  assert.equal(words(tossed(1, false, who, 2, true)), 'Ben will receive.');
   assert.deepEqual(startMatch(setup, 0, { won: 1, serve: false }).toss, { won: 1, serve: false });
   assert.equal(startMatch(setup, 0, { won: 4 }).toss, null);
 });
@@ -108,6 +111,25 @@ test('every call of every match has its recordings on the list, in no other voic
   }
 });
 
+test('whoever wins the toss is always named, a new way each time', () => {
+  const all = new Set(allTakes().map((t) => t.id));
+  for (const [names, said, doubles] of [[['Ana', 'Ben'], [true, true], false], [['Ana & Cat', 'Ben & Dan'], [true, true], true], [['Ana', 'Ben'], [false, false], false], [['', ''], [false, false], false], [['', ''], [false, false], true]]) {
+    for (const won of [0, 1]) {
+      const heard = Array.from({ length: TOSS_WAYS }, (_, way) => tossWon(won, whoFor(names, said), way, doubles));
+      for (const call of heard) {
+        assert.equal(call.length, 1);
+        assert.ok(call[0].say.length && call[0].say.every((id) => all.has(id) || id.startsWith(`@${won}`)), call[0].say.join());
+        if (names[won]) assert.ok(call[0].words.includes(names[won]), call[0].words);
+        else assert.match(call[0].words, won ? (doubles ? /[Yy]our opponents/ : /[Yy]our opponent\b/) : /[Yy]ou/);
+      }
+      const ways = heard.map((c) => c[0].say.join('+'));
+      ways.forEach((w, i) => assert.notEqual(w, ways[(i + 1) % TOSS_WAYS], 'never two running alike'));
+      assert.equal(new Set(ways).size, said[won] ? 5 : won ? 3 : 4);
+    }
+  }
+  assert.equal(words(tossWon(0, whoFor(['Ana & Cat', 'Ben & Dan']), 2, true)), 'Ana & Cat have won the toss.');
+});
+
 test('what has no recording is left out, a sentence at a time', () => {
   const { call } = give(run('0').m, 0, [true, true]);
   assert.deepEqual(sayable(call, (id) => id === 'score_thirty_love').map((l) => l.words), ['Thirty–love.']);
@@ -132,7 +154,7 @@ test('a name is known by its words, in both of its recordings', () => {
 
 test('the recordings are the same in the iPhone app, the Watch app and the browser', () => {
   const here = mastersHere();
-  const all = new Set(allTakes().map((t) => t.id));
+  const all = new Set([...allTakes().map((t) => t.id), ...soundTakes()]);
   for (const id of here) assert.ok(all.has(id), `${id} is on no call`);
   assert.deepEqual(readdirSync(COPIES).map((f) => f.replace('.m4a', '')).sort(), here);
   for (const id of here) assert.ok(statSync(join(COPIES, `${id}.m4a`)).size > 2000, id);

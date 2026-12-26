@@ -163,12 +163,40 @@ enum Calls {
     /// With 30 seconds of a change of ends or a set's rest to go: "Time. Priya to serve."
     static func time(_ server: Line?) -> [Line] { [Line("Time.", "time"), server].compactMap { $0 } }
 
-    /// After the toss: "Ana won the toss and elected to serve."
-    static func tossed(_ won: Int, serve: Bool, _ who: Who, way: Int = 0) -> [Line] {
+    private static func pick<T>(_ list: [T], _ way: Int) -> T { list[((way % list.count) + list.count) % list.count] }
+    /// As many as bring every way of calling a toss round.
+    static let tossWays = 60
+
+    /// Who has won the toss, as the coin settles. A side with no name, or none recorded, is named as the scoreboard has it,
+    /// so a winner is always called.
+    static func tossWon(_ won: Int, _ who: Who, way: Int = 0, doubles: Bool = false) -> [Line] {
+        let name = who.names[won], two = name.contains(" & ")
+        let nameless: [(String, String)] = won == 0
+            ? [("You win the toss.", "toss_you"), ("The toss is yours.", "toss_yours"), ("You have won the toss.", "toss_you_have"), ("The toss goes to you.", "toss_to_you")]
+            : doubles
+            ? [("Your opponents win the toss.", "toss_opponents"), ("The toss goes to your opponents.", "toss_to_opponents"), ("Your opponents have won the toss.", "toss_opponents_have")]
+            : [("Your opponent wins the toss.", "toss_opponent"), ("The toss goes to your opponent.", "toss_to_opponent"), ("Your opponent has won the toss.", "toss_opponent_has")]
+        let plain = pick(nameless, way)
+        if name.isEmpty { return [Line(plain.0, plain.1)] }
+        let ways: [(String, [String])] = [
+            ("\(name) \(two ? "win" : "wins") the toss.", ["@\(won)+", two ? "toss_win" : "toss_wins"]),
+            ("The toss goes to \(name).", ["toss_goes", "@\(won)"]),
+            ("\(name) \(two ? "have" : "has") won the toss.", ["@\(won)+", two ? "toss_have" : "toss_has"]),
+            ("And it’s \(name).", ["toss_its", "@\(won)"]),
+            ("The toss is won by \(name).", ["toss_by", "@\(won)"]),
+        ]
+        let named = pick(ways, way)
+        return [Line(words: named.0, say: who.said[won] ? named.1 : [plain.1])]
+    }
+
+    /// What they chose: "Ana elected to serve." once the winner has been named (called), else "Ana won the toss and elected
+    /// to serve."
+    static func tossed(_ won: Int, serve: Bool, _ who: Who, way: Int = 0, called: Bool = false) -> [Line] {
         guard !who.names[won].isEmpty else { return [] }
-        let does = "\(second(way) ? "chose" : "elected") to \(serve ? "serve" : "receive")"
-        let id = "toss_\(serve ? "serve" : "receive")\(second(way) ? "_b" : "")"
-        return [Line(words: "\(who.names[won]) won the toss and \(does).", say: who.said[won] ? ["@\(won)+", id] : [])]
+        let ways = [("elected to serve.", "elected to receive.", ""), ("chose to serve.", "chose to receive.", "_b"), ("will serve first.", "will receive.", "_c")]
+        let chose = called ? pick(ways, way) : ways[second(way) ? 1 : 0]
+        let id = "\(called ? "pick" : "toss")_\(serve ? "serve" : "receive")\(chose.2)"
+        return [Line(words: "\(who.names[won]) \(called ? "" : "won the toss and ")\(serve ? chose.0 : chose.1)", say: who.said[won] ? ["@\(won)+", id] : [])]
     }
 
     /// A serve that misses: said only for those who ask for it.
