@@ -160,11 +160,11 @@ export default function Board({ go, home }) {
   const clear = beside && columns ? columns * gz * 0.64 + (columns - 1) * gz * 0.36 + 16 : 0;
   const most = large ? 24 : kind === 'low' ? 16 : 19;
   const longest = words.split(' ').reduce((a, x) => (x.length > a.length ? x : a), '');
-  // upright on an iPhone three buttons leave little between them: the longest of what is said stands to one side, with no line by it (four, and it is smaller)
+  // upright on an iPhone three buttons leave little between them: the longest of what is said stands to one side, with no line by it (four, and it takes two lines, no word of it broken)
   const space = w - pad.l - pad.r - 2 * aside;
   const long = words.length > 22 || widthOf(words) * most + 44 > space;
   const past = live && aside && !quiet && widthOf(words) * most > space ? 54 : aside;
-  const callSize = beside ? sizeFor(longest, w - pad.r - mid - apart - clear, most, 13, 0.56) : past === aside ? most : fitted(words, space + aside - past - 6, most, 16);
+  const callSize = beside ? sizeFor(longest, w - pad.r - mid - apart - clear, most, 13, 0.56) : past === aside ? fitted(longest, space - 8, most) : fitted(words, space + aside - past - 6, most, 16);
   const call = <Tx maxFontSizeMultiplier={1.2} accessibilityLiveRegion="polite" numberOfLines={beside ? 3 : 2} style={[s.call, { fontSize: callSize, lineHeight: Math.round(callSize * 1.25), textAlign: beside ? 'right' : 'center' }]}>{words.replace(/-/g, '-\u2060')}</Tx>;
   const between = beside
     ? <View style={[s.at, s.say, { left: mid + apart + clear, right: pad.r, bottom: pad.b, alignItems: 'flex-end' }]}>{call}</View>
