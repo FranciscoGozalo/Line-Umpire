@@ -124,6 +124,7 @@ final class Umpire: NSObject, ObservableObject {
         people = saved["people"] as? [String] ?? []
         says = Says(saved["says"] as? [String: Any] ?? [:])
         started = saved["started"] as? String ?? ""
+        cleared = saved["cleared"] as? String ?? ""
         if WCSession.isSupported() {
             WCSession.default.delegate = self
             WCSession.default.activate()
@@ -148,7 +149,7 @@ final class Umpire: NSObject, ObservableObject {
 
     private func keep() {
         guard shown == nil else { return }
-        var out: [String: Any] = ["setup": setup.plain, "settings": settings.plain, "people": people, "says": says.plain, "started": started]
+        var out: [String: Any] = ["setup": setup.plain, "settings": settings.plain, "people": people, "says": says.plain, "started": started, "cleared": cleared]
         if let match { out["match"] = match.plain }
         UserDefaults.standard.set(out, forKey: Umpire.key)
     }
@@ -169,10 +170,11 @@ final class Umpire: NSObject, ObservableObject {
 
     func start() { begin(Match(setup, toss: toss)) }
 
-    /// A match set up on iPhone. It never takes the place of one being played here, and one that comes too late to be
-    /// begun by itself is left set up, with Start to tap.
+    /// A match set up on iPhone. It never takes the place of one being played here, only of one left hours ago, and one that
+    /// comes too late to be begun by itself is left set up, with Start to tap.
     private func asked(_ start: Start) {
-        let what = start.what(now: Match.now(), last: started, playing: match != nil && !isOver)
+        let playing = match.map { !isOver && Match.now() - $0.at < Start.left } ?? false
+        let what = start.what(now: Match.now(), last: started, playing: playing)
         guard what != .leave else { return }
         started = start.id
         NSLog("[Umpire] iPhone asks for a match: %@", String(describing: what))
@@ -181,7 +183,10 @@ final class Umpire: NSObject, ObservableObject {
             keep()
             return tell()
         }
-        if match != nil { done() }
+        if match != nil {
+            if !isOver { endMatch(at: match?.at) }
+            done()
+        }
         setup = start.setup
         toss = start.toss
         guard what == .begin else { return keep() }
@@ -446,10 +451,11 @@ final class Umpire: NSObject, ObservableObject {
         said(match.said(recorded(match)))
     }
 
-    func endMatch() {
+    /// at: when it was over, where that isn't now: the last that happened in one left or ended on iPhone.
+    func endMatch(at time: Double? = nil) {
         drop()
         guard var next = match else { return }
-        next.end()
+        next.end(at: time ?? Match.now())
         match = next
         keep()
         tell()
@@ -606,6 +612,7 @@ final class Umpire: NSObject, ObservableObject {
             for name in (dict["people"] as? [String] ?? []).reversed() where !self.people.contains(name) { self.people.insert(name, at: 0) }
             self.people = Array(self.people.prefix(60))
             self.keep()
+            if let ended = Ended(dict["ended"] as? [String: Any]), ended.ends(self.match) { self.endMatch(at: self.match?.at) }
             // last, so that its first call is made with all of the above
             if let start = Start(dict["start"] as? [String: Any]) { self.asked(start) }
         }
@@ -625,6 +632,8 @@ extension Umpire: WCSessionDelegate {
         NSLog("[Umpire] link: %d, iPhone app installed %d, in reach %d", activationState.rawValue, session.isCompanionAppInstalled ? 1 : 0, session.isReachable ? 1 : 0)
         guard activationState == .activated else { return }
         if !session.receivedApplicationContext.isEmpty { heard(session.receivedApplicationContext) }
+        // iPhone hears how things stand each time the Watch opens, so that it never shows a match that isn't here any more
+        DispatchQueue.main.async { self.tell() }
     }
 
     func session(_ session: WCSession, didReceiveApplicationContext applicationContext: [String: Any]) { heard(applicationContext) }

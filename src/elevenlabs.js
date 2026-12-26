@@ -12,20 +12,23 @@ const KEY = 'elevenlabs';
 const VOICE = 'elevenlabsVoice';
 const WAIT = 20000;
 
-async function request(url, init) {
+// read: takes what came back in, which is waited for no longer than the answer itself is.
+async function request(url, init, read) {
   const ctl = new AbortController();
-  const timer = setTimeout(() => ctl.abort(), WAIT);
-  try { return await fetch(url, { ...init, signal: ctl.signal }); } finally { clearTimeout(timer); }
+  let timer = null;
+  const late = new Promise((_, no) => { timer = setTimeout(() => { ctl.abort(); no(new Error('it took too long')); }, WAIT); });
+  try { return await Promise.race([fetch(url, { ...init, signal: ctl.signal }).then(read), late]); } finally { clearTimeout(timer); }
 }
 
 /* The Tennis Broker among the voices of the key's account: { state: 'ready' | 'novoice' | 'refused' | 'offline', id }. */
 async function findVoice(key) {
   try {
-    const res = await request('https://api.elevenlabs.io/v1/voices', { headers: { 'xi-api-key': key, Accept: 'application/json' } });
-    if (res.status === 401 || res.status === 403) return { state: 'refused', id: null };
-    if (!res.ok) return { state: 'offline', id: null };
-    const id = pickBrokerVoice(await res.json());
-    return { state: id ? 'ready' : 'novoice', id };
+    return await request('https://api.elevenlabs.io/v1/voices', { headers: { 'xi-api-key': key, Accept: 'application/json' } }, async (res) => {
+      if (res.status === 401 || res.status === 403) return { state: 'refused', id: null };
+      if (!res.ok) return { state: 'offline', id: null };
+      const id = pickBrokerVoice(await res.json());
+      return { state: id ? 'ready' : 'novoice', id };
+    });
   } catch (e) {
     return { state: 'offline', id: null };
   }
@@ -73,15 +76,16 @@ export async function speech(words) {
   }
   try {
     const { url, body } = speechRequest(voice, words);
-    const res = await request(url, { method: 'POST', headers: { 'xi-api-key': key, 'Content-Type': 'application/json', Accept: 'audio/mpeg' }, body: JSON.stringify(body) });
-    if (res.status === 429) return { state: 'busy_there' };
-    if (!res.ok) {
-      // an account out of credits is refused as a wrong key is: only its words tell them apart
-      const why = await res.text().catch(() => '');
-      if (res.status === 402 || why.includes('quota_exceeded')) return { state: 'spent' };
-      return { state: res.status === 401 || res.status === 403 ? 'refused' : 'offline' };
-    }
-    return { state: 'ready', data: new Uint8Array(await res.arrayBuffer()) };
+    return await request(url, { method: 'POST', headers: { 'xi-api-key': key, 'Content-Type': 'application/json', Accept: 'audio/mpeg' }, body: JSON.stringify(body) }, async (res) => {
+      if (res.status === 429) return { state: 'busy_there' };
+      if (!res.ok) {
+        // an account out of credits is refused as a wrong key is: only its words tell them apart
+        const why = await res.text().catch(() => '');
+        if (res.status === 402 || why.includes('quota_exceeded')) return { state: 'spent' };
+        return { state: res.status === 401 || res.status === 403 ? 'refused' : 'offline' };
+      }
+      return { state: 'ready', data: new Uint8Array(await res.arrayBuffer()) };
+    });
   } catch (e) {
     return { state: 'offline' };
   }

@@ -1,5 +1,6 @@
 /* The players' names, each recorded once in The Tennis Broker voice with the ElevenLabs key of Settings (src/names.js), and
-   then said with no signal. Until then the umpire calls the score without it. */
+   then said with no signal. Until then the umpire calls the score without it. One that came out wrong is recorded again once it
+   has been heard. */
 import React, { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { saidAs } from '../core/groups';
@@ -7,8 +8,8 @@ import { voices } from '../core/match';
 import { nameId } from '../core/names';
 import { keyNow } from '../elevenlabs';
 import { hear, stopHearing, useHearing } from '../hearing';
-import { recordName } from '../names';
-import { previewKeys, previewScreen } from '../preview';
+import { recordName, useRecording } from '../names';
+import { previewHearing, previewKeys, previewScreen } from '../preview';
 import { hasName, useUmpire } from '../umpire';
 import { HearDisc } from '../ui/hear';
 import { Disc, Row, Rows, Section, Tx } from '../ui/kit';
@@ -32,7 +33,8 @@ export default function Names({ back }) {
   const T = useType();
   const { match, people, links } = useUmpire();
   const [voiced, setVoiced] = useState(previewKeys);
-  const [making, setMaking] = useState(null);
+  const making = useRecording();
+  const [last, setLast] = useState(previewHearing); // the name heard last
   const [stopped, setStopped] = useState(null);
   const hearing = useHearing();
   useEffect(() => stopHearing, []);
@@ -40,13 +42,12 @@ export default function Names({ back }) {
 
   // everyone in the match first, a pair by both names together ("Ana and Ben") and each by their own, then everyone else
   const list = [...new Set([...(match ? voices(match.setup) : []), ...people].filter(Boolean))];
-  async function record(name) {
+  async function record(name, again) {
     if (making) return;
-    setMaking(name);
+    stopHearing();
     setStopped(null);
-    const state = await recordName(name, saidAs(name, links));
-    setMaking(null);
-    if (state !== 'ready') setStopped(state);
+    const state = await recordName(name, saidAs(name, links), again);
+    if (state && state !== 'ready') setStopped(state);
   }
   return (
     <Page
@@ -61,16 +62,18 @@ export default function Names({ back }) {
                 {list.map((name) => {
                   const there = hasName(name);
                   const on = hearing && hearing.id === name ? hearing : null;
-                  return (
+                  const busy = making === name;
+                  return [
                     <Row
                       key={name}
                       title={name}
                       left={<Disc name={name} />}
                       label={there ? `${on ? 'Stop' : 'Hear'} ${name}` : voiced ? `Record ${name}` : name}
-                      right={there ? <HearDisc of={on} /> : making === name ? <Tx style={T.soft}>Recording…</Tx> : voiced ? <Tx style={[T.body, { color: C.you, fontWeight: '500' }]}>Record</Tx> : null}
-                      onPress={there ? () => { tick(); hear(name, [[nameId(name)]]); } : voiced ? () => record(name) : null}
-                    />
-                  );
+                      right={busy ? <Tx style={T.soft}>Recording…</Tx> : there ? <HearDisc of={on} /> : voiced ? <Tx style={[T.body, { color: C.you, fontWeight: '500' }]}>Record</Tx> : null}
+                      onPress={busy ? null : there ? () => { tick(); setLast(name); hear(name, [[nameId(name)]]); } : voiced ? () => record(name) : null}
+                    />,
+                    there && voiced && last === name && !busy ? <Row key={`${name} again`} title="Record Again" step disabled={!!making} onPress={() => record(name, true)} label={`Record ${name} again`} /> : null,
+                  ];
                 })}
               </Rows>
             </Section>

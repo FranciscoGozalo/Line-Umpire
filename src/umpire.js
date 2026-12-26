@@ -1,11 +1,12 @@
 /* What iPhone knows of the umpire. The score is kept on the Watch alone (targets/watch/Umpire.swift): here a match is set
-   up and begun there (begin), shown as it stands and called out loud; the finished ones are kept, and names recorded.
+   up and begun there (begin), shown as it stands, called out loud and ended (end); the finished ones are kept, and names recorded.
 
    useUmpire() answers { match, matches, people, links, caption, rest, sound, says, recorded, start, setup }, and redraws with it.
    links is who among people came from a group in The Tennis Broker (core/groups.js).
    start is a match on its way to the Watch: { id, setup, toss, first, open }, open false once the Watch has to be opened by
    hand; setup what New Match stands at, with first, which of the serving pair goes first, or null. */
 import { useSyncExternalStore } from 'react';
+import { AppState } from 'react-native';
 import { board, have, onHeard, openWatch, say, tell, watch } from '../modules/umpire';
 import { NAME_TAKES, takeId, words } from './core/calls';
 import { tossed } from './core/calls';
@@ -13,22 +14,24 @@ import { cleanName, isOver, readMatch, sayAgain, setupOf, sideNames, spokenNames
 import { keptAs, linked, readLinks } from './core/groups';
 import { nameIds, recordingsOf } from './core/names';
 import { nextSetup, without } from './core/setup';
-import { readMatches, readStart, remember, saysOf, startOf, takeIn } from './core/state';
+import { leftIn, letGo, letGoIfLeft, readEnded, readMatches, readStart, remember, saysOf, startOf, takeIn } from './core/state';
 import { fileStore } from './store';
 import { previewed, previewNamed } from './preview';
 
 const kept = fileStore('umpire.json');
 const CAPTION_MS = 3200;
+const OPENS_MS = 12000; // for the Watch to begin a match set up here, before iPhone says to open it by hand
 
 const asSetUp = (kept, matches) => ({ ...nextSetup(kept, matches), first: kept && (kept.first === 0 || kept.first === 1) ? kept.first : null });
 
 function first() {
   const k = previewed || kept.read();
-  return {
-    match: readMatch(k.match), matches: readMatches(k.matches), people: remember([], k.people), gone: Array.isArray(k.gone) ? k.gone : [],
+  const all = {
+    match: readMatch(k.match), ended: readEnded(k.ended), matches: readMatches(k.matches), people: remember([], k.people), gone: Array.isArray(k.gone) ? k.gone : [],
     dropped: Array.isArray(k.dropped) ? k.dropped : [], links: readLinks(k.links),
     cleared: typeof k.cleared === 'string' ? k.cleared : '', sound: k.sound !== false, says: saysOf(k.says), start: previewed ? previewed.start || null : readStart(k.start), setup: asSetUp(k.setup, readMatches(k.matches)), caption: (previewed && previewed.caption) || '', rest: (previewed && previewed.rest) || null, recorded: 0,
   };
+  return previewed ? all : letGoIfLeft(all, Date.now());
 }
 
 let state = first();
@@ -40,18 +43,36 @@ function set(patch) {
   for (const fn of listeners) fn();
 }
 function keep() {
-  const { match, matches, people, links, gone, dropped, cleared, sound, says, start, setup } = state;
-  if (!previewed) kept.write({ match, matches, people, links, gone, dropped, cleared, sound, says, start, setup });
+  const { match, ended, matches, people, links, gone, dropped, cleared, sound, says, start, setup } = state;
+  if (previewed) return;
+  kept.write({ match, ended, matches, people, links, gone, dropped, cleared, sound, says, start, setup });
+  lookLater();
+}
+/* A match nobody is playing any more, and one the Watch never began, are let go of: when their time comes, or as the app is
+   opened again after it. */
+let later = null;
+function lookLater() {
+  clearTimeout(later);
+  const wait = leftIn(state, Date.now());
+  if (wait != null) later = setTimeout(look, wait);
+}
+function look() {
+  const next = letGoIfLeft(state, Date.now());
+  if (next === state) { lookLater(); return; }
+  set(next);
+  keep();
+  share();
 }
 // all the Watch is to know, each time whole: only the latest reaches a Watch that was away
 function share() {
   if (previewed) return;
-  const { people, dropped, sound, says, start, match } = state;
+  const { people, dropped, sound, says, start, match, ended } = state;
   const names = [...people, ...[start, match].flatMap((x) => (x ? voices(x.setup) : []))];
   tell({
     people, dropped, says, board: shown && sound, sentAt: Date.now(),
     named: [...have([...new Set(names)].flatMap(recordingsFor))],
     ...(start ? { start: { id: start.id, at: start.at, setup: start.setup, toss: start.toss, first: start.first } } : {}),
+    ...(ended && ended.asked ? { ended: { id: ended.id, at: ended.at } } : {}),
   });
 }
 
@@ -117,8 +138,10 @@ export async function begin(setup, toss = null) {
   set({ start, people: remember(state.people, names), dropped: state.dropped.filter((n) => !names.includes(n)) });
   keep();
   scoreboard(true);
-  const opened = watch().reachable || (await openWatch());
-  if (!opened && state.start && state.start.id === start.id) set({ start: { ...state.start, open: false } });
+  const byHand = () => { if (state.start && state.start.id === start.id) set({ start: { ...state.start, open: false } }); };
+  // the Watch may say it has opened and not begin, or nothing at all
+  setTimeout(byHand, OPENS_MS);
+  if (!watch().reachable && !(await openWatch())) byHand();
 }
 // Not to be played after all, before the Watch has begun it.
 export function callOff() {
@@ -126,6 +149,16 @@ export function callOff() {
   set({ start: null });
   keep();
   scoreboard(false);
+}
+
+/* ---------- the end of it ---------- */
+
+// Ended here, as it stands: the Watch, which keeps the score, is told to end it too (targets/watch/Start.swift Ended).
+export function end() {
+  if (!state.match || isOver(state.match)) return;
+  set(letGo(state, Date.now(), true));
+  keep();
+  share();
 }
 
 /* ---------- the scoreboard ---------- */
@@ -168,7 +201,8 @@ export function forget(id) {
 onHeard((theirs) => {
   const { match: before, start: was } = state;
   const next = takeIn(state, theirs);
-  set(next);
+  // told of a match left long ago, as the Watch's last word is each time the app opens; shown all the same where it is why another can't begin
+  set(was && theirs.refused === was.id ? next : letGoIfLeft(next, Date.now()));
   keep();
   const { match } = state;
   // a match begun, whose names may be recorded here; or a start that has been taken in
@@ -177,3 +211,7 @@ onHeard((theirs) => {
 });
 // the names this iPhone knows, for a Watch app opened since
 share();
+if (!previewed) {
+  lookLater();
+  AppState.addEventListener('change', (now) => { if (now === 'active') look(); });
+}

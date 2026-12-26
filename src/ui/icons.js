@@ -92,6 +92,19 @@ export function ClockIcon({ size = 24, color: given }) {
   return <SF name="clock" size={size} color={color} fill={0.78} drawn={drawn} />;
 }
 
+// The end of a match, as on Apple Watch (RootView.swift).
+export function FlagIcon({ size = 24, color: given }) {
+  const color = useInk(given);
+  const drawn = (
+    <Icon size={size}>
+      <Path d="M5.5 3.8v16.7" {...line(color, 2)} />
+      <Path d="M5.5 4.6h13v9h-13z" {...line(color, 1.7)} />
+      <Path d="M5.5 4.6h4.33v3H5.5zM14.17 4.6h4.33v3h-4.33zM9.83 7.6h4.34v3H9.83zM5.5 10.6h4.33v3H5.5zM14.17 10.6h4.33v3h-4.33z" fill={color} />
+    </Icon>
+  );
+  return <SF name="flag.checkered" size={size} color={color} fill={0.8} drawn={drawn} />;
+}
+
 // Settings.
 export function GearIcon({ size = 24, color: given }) {
   const color = useInk(given);

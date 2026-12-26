@@ -1,5 +1,6 @@
 /* Umpire on iPhone: one page at a time (New Match, the scoreboard, Matches, a match, its numbers, its reel, a player,
-   Settings, the players' names, Who's Playing?), over the state of src/umpire.js. New Match is always the first; Back is to the page a page was opened from. */
+   Settings, the players' names, Who's Playing?), over the state of src/umpire.js. New Match is always the first; Back is to the page a page was opened from.
+   No page is a dead end: one whose match has gone gives way to the one before it, and one that can't be drawn to Problem.js. */
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, BackHandler, Easing, Platform, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaInsetsContext } from 'react-native-safe-area-context';
@@ -14,6 +15,7 @@ import Names from './screens/Names';
 import New from './screens/New';
 import Numbers from './screens/Numbers';
 import Player from './screens/Player';
+import Problem from './screens/Problem';
 import Reel from './screens/Reel';
 import Settings from './screens/Settings';
 import Who from './screens/Who';
@@ -22,11 +24,25 @@ import { isOver } from './core/match';
 
 const SCREENS = { new: New, board: Board, matches: Matches, match: Match, numbers: Numbers, reel: Reel, player: Player, settings: Settings, names: Names, who: Who };
 const FIRST = [{ at: 'new' }];
+const OF_A_MATCH = ['match', 'numbers', 'reel'];
+
+// A page that fails says so in its own place, with a way on; the rest of the app is as it was.
+class Guard extends React.Component {
+  constructor(props) {
+    super(props);
+    this.state = { failed: false };
+  }
+  static getDerivedStateFromError() { return { failed: true }; }
+  render() {
+    const { first, home, children } = this.props;
+    return this.state.failed ? <Problem first={first} home={home} again={() => this.setState({ failed: false })} /> : children;
+  }
+}
 
 function Pages() {
   const C = useColours();
   const reduce = useReduceMotion();
-  const { match, start } = useUmpire();
+  const { match, matches, start } = useUmpire();
   // a match being played, or on its way to the Watch, is what the app opens on
   const [pages, setPages] = useState(() => {
     const at = previewScreen || (start || (match && !isOver(match)) ? 'board' : 'new');
@@ -51,6 +67,13 @@ function Pages() {
     if (id && id !== seen.current && at === 'new') go('board');
     seen.current = id;
   }, [id]);
+  // its last point taken back on the Watch, a match is being played again and has no page: on to its scoreboard
+  const lost = OF_A_MATCH.includes(at) && !matches.some((m) => m.id === about);
+  useEffect(() => {
+    if (!lost) return;
+    const rest = pages.filter((p) => !(OF_A_MATCH.includes(p.at) && p.id === about));
+    show(about === id ? [...FIRST, { at: 'board' }] : rest.length ? rest : FIRST);
+  }, [lost]);
   useEffect(() => {
     if (Platform.OS !== 'android') return undefined;
     const sub = BackHandler.addEventListener('hardwareBackPress', () => { if (pages.length > 1) { back(); return true; } return false; });
@@ -61,7 +84,7 @@ function Pages() {
   return (
     <View style={[s.fill, { backgroundColor: C.bg }]}>
       <StatusBar style={C.dark ? 'light' : 'dark'} />
-      <Animated.View style={[s.fill, previewScreen ? null : moved]}><Screen key={`${pages.length} ${at} ${about}`} go={go} back={back} home={home} id={about} /></Animated.View>
+      <Animated.View style={[s.fill, previewScreen ? null : moved]}><Guard key={`${pages.length} ${at} ${about}`} first={at === 'new'} home={() => home()}><Screen go={go} back={back} home={home} id={about} /></Guard></Animated.View>
     </View>
   );
 }

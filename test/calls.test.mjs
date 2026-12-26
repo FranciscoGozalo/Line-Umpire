@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { allTakes, recordings, sayable, takeId, takes, takesOf, tossed, whoFor, words } from '../src/core/calls.js';
 import { answered, asks, begin, canTakeBack, endMatch, fault, formatWords, give, letServe, newer, isOver, readMatch, resultOf, sampleOf, sayAgain, serverOf, serves, startMatch, stateOf, takeBack, timeUp, voices } from '../src/core/match.js';
 import { nameId, nameTexts, recordingsOf } from '../src/core/names.js';
-import { START_FRESH, readMatches, readStart, remember, restOf, saysOf, startOf, takeIn, withMatch } from '../src/core/state.js';
+import { LEFT, START_FRESH, leftIn, letGo, letGoIfLeft, readEnded, readMatches, readStart, remember, restOf, saysOf, startOf, takeIn, withMatch } from '../src/core/state.js';
 import { serverNow } from '../src/core/score.js';
 import { golden, text } from '../tools/golden.mjs';
 import { COPIES, WATCH_LIST, mastersHere, watchList, webList } from '../tools/voice-files.mjs';
@@ -357,6 +357,77 @@ test('iPhone takes in the match as the Watch keeps it, and keeps the finished on
   assert.equal(withMatch([], endMatch(startMatch(setup, 0)).match).length, 0, 'a match without a point is not kept');
   assert.equal(readMatches([over, { id: 1 }, null]).length, 1);
   assert.ok(isOver(over));
+});
+
+test('a match the Watch no longer has, ended here or left, isn’t held on to, and nothing played is lost', () => {
+  const none = { match: null, matches: [], people: [], gone: [], dropped: [], cleared: '', ended: null };
+  const at = Date.parse('2026-12-26T09:00:00Z');
+  let m = startMatch(setup, at);
+  const seen = [m];
+  for (let i = 1; i <= 6; i++) { m = give(m, i % 2, [true, true], {}, at + i * 60000).match; seen.push(m); }
+  const word = (match, sentAt, more) => ({ by: 'watch', people: [], sentAt, ...(match ? { match } : {}), ...more });
+  const on = takeIn(none, word(m, m.at));
+  assert.equal(on.match.won, m.won);
+
+  // the Watch says how things stand, and no match: it was opened again, or put on afresh, and has forgotten which it put away
+  const lost = takeIn(on, word(null, m.at + 5000));
+  assert.equal(lost.match, null);
+  assert.deepEqual(lost.matches.map((x) => [x.id, x.won, isOver(x), x.at]), [[m.id, m.won, true, m.at]], 'kept as it stood, as long as it was played');
+  assert.equal(takeIn(on, word(null, m.at - 5000)).match, on.match, 'word from before its last point says nothing of it');
+  const over = run(games('000000000000')).m;
+  assert.equal(takeIn(on, { by: 'watch', finished: over }).match, on.match, 'nor does a finished match sent by itself');
+  assert.equal(takeIn(takeIn(none, word(seen[0], at)), word(null, at + 9000)).matches.length, 0, 'without a point there is nothing to keep');
+  const won = takeIn(takeIn(none, word(over, over.at)), word(null, over.at + 9000));
+  assert.deepEqual([won.match, won.matches.length, won.matches[0]], [null, 1, over], 'one already over is only put away');
+
+  const other = startMatch(setup, m.at + 3600000);
+  const moved = takeIn(on, word(other, other.at));
+  assert.deepEqual([moved.match.id, moved.matches.map((x) => x.id)], [other.id, [m.id]], 'another begun without a word of how it ended');
+
+  // ended here
+  const ended = letGo(on, m.at + 60000, true);
+  assert.deepEqual([ended.match, ended.matches.length, ended.ended], [null, 1, { id: m.id, at: m.at + 60000, asked: true }]);
+  assert.equal(resultOf(ended.matches[0]).words, 'Ana v Ben 0–0, not finished');
+  // the Watch's last word is told again each time the app opens
+  const opened = takeIn(JSON.parse(JSON.stringify(ended)), word(m, m.at));
+  assert.deepEqual([opened.match, opened.matches.length, opened.ended], [null, 1, ended.ended]);
+  // points iPhone hadn't heard of, scored before it was ended here, are kept with it
+  const behind = takeIn(letGo(takeIn(none, word(seen[3], seen[3].at)), m.at + 60000, true), word(m, m.at));
+  assert.deepEqual([behind.match, behind.matches.map((x) => x.won)], [null, [m.won]]);
+  // the Watch ends it too, then puts it away
+  const there = endMatch(m, m.at + 61000).match;
+  const both = takeIn(ended, word(there, there.at));
+  assert.deepEqual([both.match, both.matches.map((x) => x.at)], [null, [there.at]]);
+  assert.equal(takeIn(both, word(null, there.at + 5000, { cleared: m.id })).matches.length, 1);
+  // a point scored since: it is still being played, and not among the finished ones
+  const further = give(m, 0, [true, true], {}, m.at + 90000).match;
+  const back = takeIn(ended, word(further, further.at));
+  assert.deepEqual([back.match.won, back.matches.length, back.ended], [further.won, 0, null]);
+  // still in play there, it is what another couldn't begin for
+  const busy = takeIn({ ...ended, start: startOf(setup, null, m.at + 70000) }, word(m, m.at + 71000, { refused: new Date(m.at + 70000).toISOString() }));
+  assert.deepEqual([busy.start, busy.match.id, busy.matches.length], [null, m.id, 0]);
+  // deleted since, it stays so
+  assert.equal(takeIn({ ...ended, matches: [], gone: [m.id] }, word(m, m.at)).matches.length, 0);
+
+  // left for hours, it is let go of by itself, and a point scored on the Watch after all brings it back
+  assert.equal(letGoIfLeft(on, m.at + LEFT), on);
+  const left = letGoIfLeft(on, m.at + LEFT + 1);
+  assert.deepEqual([left.match, left.matches.length, left.ended.asked], [null, 1, false]);
+  assert.equal(takeIn(left, word(m, m.at)).match, null);
+  const next = give(m, 0, [true, true], {}, m.at + LEFT + 60000).match;
+  assert.equal(takeIn(left, word(next, next.at)).match.won, next.won);
+  assert.equal(letGoIfLeft(none, at), none);
+  // and a match set up here is waited for no longer than the Watch would begin it
+  const start = startOf(setup, null, at);
+  const waits = { ...none, start };
+  assert.equal(letGoIfLeft(waits, at + START_FRESH - 1), waits);
+  assert.equal(letGoIfLeft(waits, at + START_FRESH).start, null);
+  assert.deepEqual([leftIn(none, at), leftIn(waits, at + 1000), leftIn(on, m.at + 1000), leftIn(on, m.at + 2 * LEFT)], [null, START_FRESH - 1000, LEFT + 1 - 1000, 0]);
+
+  assert.deepEqual(readEnded(JSON.parse(JSON.stringify(ended.ended))), ended.ended);
+  for (const bad of [null, 'x', {}, { id: 'x' }, { at: 5 }]) assert.equal(readEnded(bad), null);
+  // the Watch lets one left go for another as iPhone does
+  assert.ok(readFileSync(join(root, 'targets/watch/Start.swift'), 'utf8').includes('left: Double = 3 * 60 * 60 * 1000') && LEFT === 10800000);
 });
 
 test('the matches the Watch is held to are the ones these rules play (npm run golden)', () => {

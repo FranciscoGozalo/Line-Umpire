@@ -211,6 +211,8 @@ export function useStory({ match, plot, chosen, umpire, style, claude }) {
     if (open.current) setWriting((now) => (now && now.at === at ? null : now));
     return got;
   }
+  // one being written since before the page was opened
+  useEffect(() => { if (asking.has(at)) write(); }, [at]);
   return {
     ...(theirs || own), theirs: !!theirs || previewTold, due: wanted && !theirs && !previewTold, writing: writing && writing.at === at ? writing : null, state: trouble[at] || null, key,
     write, another: () => (wanted ? write() : setTurn((n) => n + 1)),

@@ -8,8 +8,10 @@
    itself so that it arrives even if iPhone was at home, rest a change of ends being timed, and refused a match set up here that couldn't begin for another in
    play there. iPhone tells the Watch the names it knows, whether its scoreboard is on, which is when it calls, and a match
    set up here for the Watch to begin (startOf; Francisco, 25 December 2026: "I would like the initial setup for a match to
-   be on the phone"), whose id the match then has (modules/umpire, targets/watch/Start.swift). */
-import { isOver, newer, readMatch, setupOf } from './match.js';
+   be on the phone"), whose id the match then has (modules/umpire, targets/watch/Start.swift).
+   A match can be ended here too, and one the Watch no longer has isn't held on to (Francisco, 26 December 2026: "every time
+   I'm opening the app, I'm stuck on a match that doesn't exist"): letGo and takeIn, below. */
+import { endMatch, isOver, newer, readMatch, setupOf } from './match.js';
 
 export const MATCHES_KEPT = 300; // a player's page goes back over them (players.js)
 export const PEOPLE_KEPT = 60; // the players, on the Watch too (Umpire.swift)
@@ -50,28 +52,69 @@ export function withMatch(matches, match) {
 // A change of ends being timed, or the longer rest between sets: { until (ms), set }; null for none.
 export const restOf = (r) => (r && typeof r === 'object' && Number(r.until) > 0 ? { until: Number(r.until), set: r.set === true } : null);
 
+/* The match being played, let go of here as it stands: kept with the finished ones, if a point was played, as long as it
+   was played. ended is what is remembered of it, { id, at, asked }: what the Watch tells again of how it stood before then
+   doesn't bring it back, and asked, somebody here having ended it, is what tells the Watch to end it too. */
+export function letGo(mine, now, asked = false) {
+  const { match } = mine;
+  if (!match) return mine;
+  const out = { ...mine, match: null, rest: null };
+  if (isOver(match)) return out;
+  if (!names(mine.gone).includes(match.id)) out.matches = withMatch(mine.matches, endMatch(match, match.at).match);
+  return { ...out, ended: { id: match.id, at: now, asked } };
+}
+export const readEnded = (e) => (e && typeof e === 'object' && typeof e.id === 'string' && e.id && Number(e.at) > 0 ? { id: e.id, at: Number(e.at), asked: e.asked === true } : null);
+
+/* Nobody has scored for this long: the match was left, and iPhone lets it go by itself. The Watch isn't told, and a point
+   scored there brings it back. Start.swift's too, for a match left on the Watch. */
+export const LEFT = 3 * 60 * 60 * 1000;
+export function letGoIfLeft(mine, now) {
+  const out = mine.match && now - mine.match.at > LEFT ? letGo(mine, mine.match.at) : mine;
+  // nor is a match set up here waited for once the Watch would no longer begin it
+  return out.start && now - out.start.at >= START_FRESH ? { ...out, start: null } : out;
+}
+// How long until there is anything to let go of, in ms; null for nothing.
+export function leftIn({ match, start }, now) {
+  const at = [match && match.at + LEFT + 1, start && start.at + START_FRESH].filter(Boolean);
+  return at.length ? Math.max(0, Math.min(...at) - now) : null;
+}
+
 export const readMatches = (list) => (Array.isArray(list) ? list.map(readMatch).filter(Boolean) : []);
 
 /* mine with what the Watch says taken in. An older copy of the match changes nothing; one no longer over, its last point
-   taken back, leaves the finished ones until it is over again. gone: the ids of those deleted here, and
-   dropped the names taken off here, which don't return. */
+   taken back, leaves the finished ones until it is over again. The Watch saying how things stand, and no match among them,
+   has none: one still shown here is let go of. One ended here (letGo) is played on only if a point has been scored since, or
+   if another couldn't begin for it. gone: the ids of those deleted here, and dropped the names taken off here, which don't
+   return. */
 export function takeIn(mine, theirs) {
   if (!theirs || typeof theirs !== 'object') return mine;
-  const out = { ...mine };
+  // sentAt: all of how things stand, not a finished match by itself
+  const none = theirs.match == null && !theirs.finished && Number(theirs.sentAt) > 0 && !!mine.match && mine.match.id !== theirs.cleared && theirs.sentAt > mine.match.at;
+  const out = none ? letGo(mine, theirs.sentAt) : { ...mine };
   const gone = names(out.gone);
   const keep = (m) => { if (m && !gone.includes(m.id)) out.matches = withMatch(out.matches, m); };
   const told = readMatch(theirs.match);
   if (typeof theirs.cleared === 'string' && theirs.cleared) out.cleared = theirs.cleared;
-  if (told && told.id !== out.cleared) out.match = newer(out.match, told);
+  const { start, ended } = out;
+  let here = !!told && !!ended && told.id === ended.id; // ended here, or let go of
+  if (here && !isOver(told) && (told.at > ended.at || (start && theirs.refused === start.id))) {
+    here = false;
+    out.ended = null;
+    out.matches = (out.matches || []).filter((m) => m.id !== told.id);
+  }
+  const was = out.match;
+  if (told && !here && told.id !== out.cleared) out.match = newer(out.match, told);
+  // another has begun, and how the one before it ended was never heard
+  if (was && out.match !== was && out.match.id !== was.id && !isOver(was)) keep(endMatch(was, was.at).match);
   if (out.match && out.match.id === out.cleared) out.match = null;
   // begun there, or one after it; or not to be, for another match in play
-  const { start } = out;
   if (start && ((told && told.id >= start.id) || [theirs.finished && theirs.finished.id, theirs.cleared, theirs.refused].includes(start.id))) out.start = null;
   // the Watch says so for as long as it lasts, and no longer
   if (told) out.rest = out.match && out.match.id === told.id && !isOver(told) ? restOf(theirs.rest) : null;
   if (!out.match) out.rest = null;
   if (told) {
     if (isOver(told)) keep(told);
+    else if (here) keep(endMatch(told, told.at).match);
     else out.matches = (out.matches || []).filter((m) => m.id !== told.id || newer(m, told) === m);
   }
   // sent as it was won, and perhaps passed on the way by news that its last point was taken back

@@ -8,6 +8,8 @@ import Foundation
 struct Start: Equatable {
     /// It begins by itself for this long after Start was tapped on iPhone; after that somebody opened the Watch for another reason.
     static let fresh: Double = 10 * 60 * 1000
+    /// A match nobody has scored in for this long was left, and makes way for one asked for on iPhone (src/core/state.js LEFT).
+    static let left: Double = 3 * 60 * 60 * 1000
 
     let id: String
     let at: Double
@@ -33,6 +35,24 @@ struct Start: Equatable {
         if id <= last { return .leave }
         if playing { return .refuse }
         return now - at < Start.fresh ? .begin : .setUp
+    }
+}
+
+/// A match ended on iPhone (src/core/state.js letGo), told again each time the Watch opens. One that has gone on here since
+/// is still being played.
+struct Ended: Equatable {
+    let id: String
+    let at: Double
+
+    init?(_ dict: [String: Any]?) {
+        guard let dict, let id = dict["id"] as? String, !id.isEmpty, let at = (dict["at"] as? NSNumber)?.doubleValue else { return nil }
+        self.id = id
+        self.at = at
+    }
+
+    func ends(_ match: Match?) -> Bool {
+        guard let match else { return false }
+        return match.id == id && !match.isOver && match.at <= at
     }
 }
 

@@ -23,6 +23,17 @@ is the same app (`com.franciscogozalo.lineumpire`).
 - **A match goes one way**, from the Watch to iPhone (`src/core/state.js`): as it stands now, of which only the latest
   matters, and once it is over by itself, queued by watchOS until iPhone has it, so a match played with iPhone at home is
   there afterwards. iPhone sends the names it knows, their recordings, and whether its scoreboard is on.
+- **No match holds on after it is over** (Francisco, 26 December 2026: "every time I'm opening the app, I'm stuck on a match
+  that doesn't exist"). iPhone lets go of one as soon as the Watch says it has none, and of one nobody has scored in for three
+  hours; the score as it stood is kept in Matches. End Match, on Playing Now and on the scoreboard, does the same at once and
+  tells the Watch, which ends it there too; one that is played on afterwards comes back, as it is still going on (`letGo`,
+  `letGoIfLeft` and `takeIn` in `src/core/state.js`; `Ended` in `targets/watch/Start.swift`, from the build after 1.2.0 (9)).
+  The Watch says how things stand each time it opens. A match set up here and never begun there is let go of after ten
+  minutes, as the Watch would no longer begin it.
+- **There is a way on from every page** (the same day: "Review the whole app for these issues"): a page whose match has gone
+  gives way to the one before it, and one that can't be drawn says so, with Try Again and New Match (`src/screens/Problem.js`).
+  Whatever is waited for has an end: a name's recording, a reel cancelled while its page doesn't answer. What the app keeps is
+  written twice, so that being stopped half way through a write loses nothing (`src/store.js`). `tools/walk.mjs` holds it to this.
 - **The match on the Watch is a scoreboard** (Francisco, 25 December 2026: "pragmatic one; it's for a sport so needs to be
   easy to read and use on the watch"; `targets/watch/CourtView.swift`): two rows, theirs on top and yours below, each a
   button for the point, with the points as large as they go. The picture of a court it had before is gone.
@@ -252,6 +263,8 @@ real umpire would"), as real umpires do it: the score itself is only ever worded
 - `npm test` runs the rules, the calls, the layouts, the link, the numbers, every kind of reel, the narrator's recording, the songs and, where there is a Swift compiler, the Watch's own rules
   (`SWIFTC=<path>` names one).
 - `node tools/preview.mjs` photographs every iPhone page at six shapes in a browser, and says what doesn't fit.
+- `npm run walk` goes through the app in a browser as somebody would, with an Apple Watch played by the script: a match ended
+  on either, left, taken back or never begun, and the way out of every page.
 - Actions › iPhone simulator builds both apps on a Mac, photographs every page of each, and has the Watch play and call a
   match by itself; with `only` watch and `pages`, only those pages of the Watch, in about ten minutes. When GitHub has no
   Mac free a run ends as cancelled after 15 minutes with nothing done: ask again. The simulators don't join the two apps, so the link between Watch and iPhone shows only on real ones.

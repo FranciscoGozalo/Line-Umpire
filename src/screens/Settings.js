@@ -73,12 +73,15 @@ function Broker({ ask }) {
   const { signedIn, name, groups, busy, trouble } = useBroker();
   useEffect(() => { refresh(true); }, []);
   const many = groups.length === 1 ? '1 group' : groups.length ? `${groups.length} groups` : busy ? 'Updating…' : 'No groups yet';
-  const out = () => ask({ title: 'Sign Out?', message: 'Your groups leave this iPhone. Players you’ve already picked stay.', confirm: 'Sign Out', onConfirm: signOut });
+  const stay = 'Your groups leave this iPhone. Players you’ve already picked stay.';
+  const out = () => ask({ title: 'Sign Out?', message: stay, confirm: 'Sign Out', onConfirm: signOut });
+  // a sign-in that ended by itself leaves the groups here
+  const remove = () => ask({ title: 'Remove Your Groups?', message: stay, confirm: 'Remove Groups', onConfirm: signOut });
   return (
     <Section title="The Tennis Broker" footer="Who’s playing can be picked from the groups you run or play in. Umpire gets their players’ names, and sends nothing back.">
       <Rows>
         {signedIn ? <Row title={name || 'Signed In'} value={many} /> : <Row title={busy ? 'Signing In…' : 'Sign In'} step disabled={!!busy} onPress={signIn} label="Sign in to The Tennis Broker" />}
-        {signedIn ? <Row title="Sign Out" danger onPress={out} /> : null}
+        {signedIn ? <Row title="Sign Out" danger onPress={out} /> : groups.length ? <Row title="Remove Groups" danger disabled={!!busy} onPress={remove} /> : null}
       </Rows>
       {trouble ? <Tx style={[T.foot, s.trouble, { color: C.danger }]} accessibilityLiveRegion="polite">{BROKER[trouble]}</Tx> : null}
     </Section>
@@ -101,6 +104,13 @@ function Version() {
   const busy = CHECKING[state];
   // what restarting would lose, and has been paid for
   const doing = ready && (composingAny() ? 'a song is being composed' : writingAny() ? 'a story is being written' : null);
+  // nothing says when that is done
+  const [, look] = useState(0);
+  useEffect(() => {
+    if (!doing) return undefined;
+    const each = setInterval(() => look((n) => n + 1), 1000);
+    return () => clearInterval(each);
+  }, [!!doing]);
   const foot = doing ? `Restart once it’s done: ${doing}. Or it’s installed the next time you open Umpire.` : ready ? 'Or it’s installed the next time you open Umpire.' : 'Updates arrive by themselves, and are installed the next time you open Umpire.';
   const trouble = UNCHECKED[state];
   const said = ready ? 'Update ready' : state === 'latest' ? 'Umpire is up to date' : trouble || '';

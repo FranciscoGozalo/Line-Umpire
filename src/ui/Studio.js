@@ -18,6 +18,7 @@ function room() {
 }
 
 const OPENING = 30000; // how long a reel asked for early waits for its page
+const ANSWERS = 3000; // and Cancel for the page to stop
 
 /* Through its ref: make({ content, name, music, cues, onProgress }) → { uri, silent, gap (where its music falls silent, or null) },
    and cancel(). name: the file's; cues: what is heard in it (src/core/reel.js cuesOf). Asked for before the page has opened, a
@@ -38,6 +39,7 @@ export const Studio = forwardRef(function Studio({ content, still, style, onHear
     try { if (j.file) j.file.delete(); } catch (e) { /* gone */ }
     j.no(Object.assign(new Error(why), { more }));
   };
+  const afresh = () => { ready.current = false; if (web.current) web.current.reload(); };
   const begin = () => {
     const j = job.current;
     if (!j || !j.ask) return;
@@ -55,7 +57,14 @@ export const Studio = forwardRef(function Studio({ content, still, style, onHear
     }),
     play: (wait) => run(`studio.play(${!!wait})`),
     hear: (track) => run(`studio.hear(${JSON.stringify(track || null)})`),
-    cancel: () => { if (job.current && job.current.ask) fail('cancelled'); else run('studio.cancel()'); },
+    cancel: () => {
+      const j = job.current;
+      if (!j) return;
+      if (j.ask) { fail('cancelled'); return; }
+      run('studio.cancel()');
+      // a page that no longer answers is opened again
+      setTimeout(() => { if (job.current === j) { fail('cancelled'); afresh(); } }, ANSWERS);
+    },
   }));
   const heard = (event) => {
     let m;
@@ -82,7 +91,7 @@ export const Studio = forwardRef(function Studio({ content, still, style, onHear
     }
   };
   // short of memory, iOS may stop the page: what was being made is over, and the reel plays again
-  const gone = () => { ready.current = false; if (!job.current || !job.current.ask) fail('stopped'); if (web.current) web.current.reload(); };
+  const gone = () => { if (!job.current || !job.current.ask) fail('stopped'); afresh(); };
   return (
     <WebView
       ref={web}

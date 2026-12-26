@@ -158,6 +158,12 @@ export function useSongs({ music, setMusic, voiced, match, label, seconds, heari
     if (state !== 'ready') setTrouble(state);
     again((n) => n + 1);
   };
+  // one being composed since before the page was opened: what is on it changes once that is done
+  useEffect(() => {
+    let open = true;
+    SONGS.filter((x) => composing(match, x.id)).forEach((x) => composeSong(x.id, seconds, { match, label }).then(({ state }) => { if (!open) return; if (state !== 'ready') setTrouble(state); again((n) => n + 1); }));
+    return () => { open = false; };
+  }, [match]);
   const [rows, asked] = useSwipeList({
     ruled: false,
     items: keptSongs(),

@@ -19,14 +19,15 @@ export const oneLine = (least = 0.6) => ({ numberOfLines: 1, adjustsFontSizeToFi
 
 const press = (disabled) => ({ pressed }) => ({ opacity: disabled ? 0.4 : pressed && !liquidGlass ? 0.7 : 1 });
 
-// The page's one main button.
-export function Go({ title, icon: Picture, onPress, disabled, style, size = 56 }) {
+// The page's one main button. plain: another beside it, not in lime.
+export function Go({ title, icon: Picture, onPress, disabled, style, size = 56, plain }) {
   const C = useColours();
+  const ink = plain ? C.ink : C.onLime;
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={title} accessibilityState={{ disabled: !!disabled }} disabled={disabled} onPress={onPress} style={(p) => [press(disabled)(p), style]}>
-      <Glass lime interactive={!disabled} style={{ height: size, borderRadius: size / 2, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 9, paddingHorizontal: 22 }}>
-        {Picture ? <Picture size={23} color={C.onLime} /> : null}
-        <Tx {...oneLine(0.75)} maxFontSizeMultiplier={1.25} style={{ color: C.onLime, fontSize: 18, fontWeight: '600', letterSpacing: -0.3, flexShrink: 1 }}>{title}</Tx>
+      <Glass lime={!plain} interactive={!disabled} style={{ height: size, borderRadius: size / 2, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 9, paddingHorizontal: 14 }}>
+        {Picture ? <Picture size={23} color={ink} /> : null}
+        <Tx {...oneLine(0.75)} maxFontSizeMultiplier={1.25} style={{ color: ink, fontSize: 18, fontWeight: '600', letterSpacing: -0.3, flexShrink: 1 }}>{title}</Tx>
       </Glass>
     </Pressable>
   );

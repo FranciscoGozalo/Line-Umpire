@@ -13,6 +13,7 @@ import { momentsOf, tellingOf } from '../core/stats';
 import { previewMenu, previewScreen } from '../preview';
 import { begin, setUp, useUmpire } from '../umpire';
 import { Panel } from '../ui/card';
+import { useEnd } from '../ui/end';
 import { ClockIcon, GearIcon, SpeakerIcon, WatchIcon } from '../ui/icons';
 import { Compared, Go, Round, Row, Rows, Rule, Section, Tx } from '../ui/kit';
 import { Playing, Setting } from '../ui/matchup';
@@ -81,6 +82,7 @@ export default function New({ go }) {
   const [toss, setToss] = useState(null);
   const [coin, setCoin] = useState(previewMenu === 'coin');
   const live = match && !isOver(match) ? match : null;
+  const [end, asking] = useEnd(live);
   const { kind, pad, h, mid } = sh;
   const pairs = setup.kind === 'doubles';
   const [left, right] = [usePaneWidth(true, false), usePaneWidth(true, true)];
@@ -114,7 +116,9 @@ export default function New({ go }) {
       {last.length ? <Section title={last.length > 1 ? 'Recent matches' : 'Last match'}><Panel>{last.map((m, i) => <React.Fragment key={m.id}>{i ? <Rule inset /> : null}<Result match={m} tight={right < 300} onPress={() => go('match', m.id)} /></React.Fragment>)}</Panel></Section> : <Welcome />}
     </View>
   );
-  const button = live ? <Go title="Scoreboard" onPress={() => go('board')} />
+  // two of a width, or where there is little each as wide as its words
+  const foot = kind === 'low' ? s.words : s.half;
+  const button = live ? <View style={s.feet}><Go plain title="End Match" onPress={end} style={foot} /><Go title="Scoreboard" onPress={() => go('board')} style={foot} /></View>
     : nobody(setup) && !asked ? <Go title="Choose Players" onPress={() => choose()} />
     : <Go title={kind === 'low' ? 'Start on Watch' : 'Start on Apple Watch'} icon={WatchIcon} onPress={start} disabled={!!trouble} />;
   return (
@@ -134,6 +138,7 @@ export default function New({ go }) {
         foot={button}
       />
       {coin ? <Toss setup={setup} onClose={() => setCoin(false)} onChosen={(won, does) => { setCoin(false); setToss({ won, serve: does }); change({ server: does ? won : 1 - won, first: null }); }} /> : null}
+      {asking}
     </>
   );
 }
@@ -143,6 +148,8 @@ const s = StyleSheet.create({
   beside: { flexDirection: 'row', gap: 10 },
   under: { gap: 12 },
   half: { flex: 1 },
+  words: { flexGrow: 1 },
+  feet: { flexDirection: 'row', gap: 10 },
   icon: { width: 32, alignItems: 'center' },
   note: { padding: 18 },
 });

@@ -75,9 +75,10 @@ const PLAYERS = ['Ailsa Murray', 'Callum Reid', 'Eilidh Ross', 'Ewan Hay', 'Fion
 const LONG = ['Alexandrina Featherstonehaugh', 'Bartholomew Cholmondeley-Warner', 'Christopher Abercrombie', 'Maximiliana Wolfeschlegelstein'];
 function brokerFor(how) {
   if (!how) return null;
-  if (!['0', '1', '2', 'long'].includes(how)) return { trouble: how };
+  if (!['0', '1', '2', 'long', 'ended'].includes(how)) return { trouble: how };
   const group = (ref, name, list, me) => ({ ref, name, me, players: list.map((n, i) => ({ id: i + 1, name: n })) });
   const groups = how === 'long' ? [group('a', 'Saturday Social Tennis', LONG, 1)] : [group('a', 'Thursday Tennis', PLAYERS, 7), group('b', 'Friday Doubles', PLAYERS.slice(3, 8), 4), group('c', 'Sunday Singles', PLAYERS.slice(0, 5), null)];
+  if (how === 'ended') return { signedIn: false, trouble: how, groups };
   return { signedIn: true, name: 'Morag Dunn', groups, source: { 1: 'a', 2: 'b', long: 'a' }[how] || null };
 }
 export function sampleFor(query) {

@@ -145,6 +145,14 @@ let told: [(Start.What, Start.What)] = [
 for (n, (got, want)) in told.enumerated() where got != want { print("a match set up on iPhone, case \(n + 1): \(got), not \(want)"); exit(1) }
 if Start(nil) != nil || Start(["id": "", "at": 1, "setup": [:] as [String: Any]]) != nil || Start(["id": "x", "at": 1]) != nil { print("a match without its setup is begun"); exit(1) }
 
+// a match ended on iPhone ends here, unless it has gone on since, is over, or is another
+var stood = Match(["id": "2026-12-26T09:00:00.000Z", "at": 5000.0, "rev": 3, "won": "010", "when": [Int](), "setup": ["kind": "singles", "players": [["Ana", ""], ["Ben", ""]], "server": 0] as [String: Any]] as [String: Any])!
+func ended(_ id: String, _ at: Double) -> Ended { Ended(["id": id, "at": at])! }
+if !ended(stood.id, 6000).ends(stood) || !ended(stood.id, 5000).ends(stood) || ended(stood.id, 4000).ends(stood) || ended("x", 6000).ends(stood) || ended(stood.id, 6000).ends(nil) { print("a match ended on iPhone"); exit(1) }
+stood.end(at: stood.at)
+if stood.at != 5000 || stood.rev != 4 || !stood.isOver || ended(stood.id, 6000).ends(stood) { print("a match ended on iPhone, once it is over"); exit(1) }
+if Ended(nil) != nil || Ended(["id": "", "at": 1]) != nil || Ended(["id": "x"]) != nil { print("an ending without its match"); exit(1) }
+
 // what iPhone can say: the built-in recordings, and the names it has sent word of
 var clips = Clips()
 if Recordings.all.count < 400 || !clips.has("score_deuce") || clips.has("") || clips.hasName("Ana") { print("the recordings iPhone has"); exit(1) }

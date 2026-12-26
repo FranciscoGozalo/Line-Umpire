@@ -39,7 +39,7 @@ const drawStatus = (boxes) => { for (const [i, [x, y, w, h]] of boxes.entries())
 export const STATES = [
   ['new', 'screen=new'], ['new-singles', 'screen=new&kind=singles'], ['new-unnamed', 'screen=new&names=0&past=0'], ['new-long', 'screen=new&names=long'],
   ['new-serve', 'screen=new&menu=serve'], ['new-format', 'screen=new&menu=format'], ['who', 'screen=who&about=10'], ['who-first', 'screen=who&names=0&past=0'], ['who-singles', 'screen=who&kind=singles'], ['who-long', 'screen=who&names=long'], ['who-group', 'screen=who&about=10&broker=1'], ['who-group-new', 'screen=who&names=0&past=0&broker=2'], ['who-group-long', 'screen=who&names=long&broker=long'], ['who-choose', 'screen=who&broker=0&menu=group'], ['who-trouble', 'screen=who&past=0&names=0&broker=unknown'], ['players', 'screen=matches&menu=players'], ['players-none', 'screen=matches&menu=players&past=0'], ['new-in-play', 'screen=new&match=play'], ['new-coin', 'screen=new&menu=coin'],
-  ['playing', 'screen=new&match=play'], ['playing-unnamed', 'screen=new&match=unnamed'], ['board', 'screen=board&match=play'], ['board-called', 'screen=board&match=called'], ['board-advantage', 'screen=board&match=deuce'],
+  ['playing', 'screen=new&match=play'], ['playing-unnamed', 'screen=new&match=unnamed'], ['playing-end', 'screen=new&match=play&menu=end'], ['board', 'screen=board&match=play'], ['board-end', 'screen=board&match=first&menu=end'], ['board-called', 'screen=board&match=called'], ['board-advantage', 'screen=board&match=deuce'],
   ['board-doubles', 'screen=board&match=doubles'], ['board-long', 'screen=board&match=long'], ['board-tiebreak', 'screen=board&match=tiebreak'], ['board-third', 'screen=board&match=third'],
   ['board-rest', 'screen=board&match=rest'], ['board-sudden', 'screen=board&match=sudden'], ['board-waiting', 'screen=board&start=1'], ['board-away', 'screen=board&start=away'],
   ['board-unnamed', 'screen=board&match=unnamed'], ['board-over', 'screen=board&match=over'],
@@ -66,9 +66,11 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   for (const [shape, width, height, inset] of SHAPES) {
     if (shapes && !shapes.split(',').includes(shape)) continue;
     const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: scale, colorScheme: scheme });
-    for (const [state, query] of STATES) {
+    // three pages at a time: most of the wait is for what moves to come to rest
+    const todo = STATES.filter(([state]) => !only || only.split(',').some((x) => `${state}--${shape}`.includes(x)));
+    const take = async () => { for (let next = todo.shift(); next; next = todo.shift()) await picture(...next); };
+    const picture = async (state, query) => {
       const name = `${state}--${shape}`;
-      if (only && !only.split(',').some((x) => name.includes(x))) continue;
       const page = await context.newPage();
       page.on('console', (m) => { if (['warning', 'error'].includes(m.type())) wrong.push(`${name}: ${m.text().slice(0, 200)}`); });
       page.on('pageerror', (e) => wrong.push(`${name}: ${e.message}`));
@@ -100,11 +102,13 @@ if (import.meta.url === `file://${process.argv[1]}`) {
       await page.screenshot({ path: join(out, `${name}.png`) });
       cards.push(`<figure><img src="${name}.png" width="${Math.round(width / 2)}"><figcaption>${name}</figcaption></figure>`);
       await page.close();
-    }
+    };
+    await Promise.all([take(), take(), take()]);
     await context.close();
   }
   await browser.close();
   server.close();
+  cards.sort();
   writeFileSync(join(out, 'sheet.html'), `<style>body{font:12px sans-serif;background:#999;display:flex;flex-wrap:wrap;gap:12px}figure{margin:0}</style>${cards.join('')}`);
   for (const w of wrong) console.log(w);
   console.log(`${cards.length} pictures in ${out}, ${wrong.length} to look at`);
