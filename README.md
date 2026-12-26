@@ -27,7 +27,7 @@ is the same app (`com.franciscogozalo.lineumpire`).
   that doesn't exist"). iPhone lets go of one as soon as the Watch says it has none, and of one nobody has scored in for three
   hours; the score as it stood is kept in Matches. End Match, on Playing Now and on the scoreboard, does the same at once and
   tells the Watch, which ends it there too; one that is played on afterwards comes back, as it is still going on (`letGo`,
-  `letGoIfLeft` and `takeIn` in `src/core/state.js`; `Ended` in `targets/watch/Start.swift`, from the build after 1.2.0 (9)).
+  `letGoIfLeft` and `takeIn` in `src/core/state.js`; `Ended` in `targets/watch/Start.swift`, from 1.2.0 (10)).
   The Watch says how things stand each time it opens. A match set up here and never begun there is let go of after ten
   minutes, as the Watch would no longer begin it.
 - **There is a way on from every page** (the same day: "Review the whole app for these issues"): a page whose match has gone
@@ -322,3 +322,7 @@ real umpire would"), as real umpires do it: the score itself is only ever worded
   the turning point (9fe7295c, from f863eb3); then, from c21ede1, End Match on iPhone, no match held on to after it is over, a way
   on from every page, and the reel without anything moving behind it (68c674b1). On both, a match really being played on the
   Watch comes back on iPhone with its next point, as only the next build's Watch ends one that was ended on iPhone.
+- **1.2.0 (10)**, made from d2b6008 the same evening (Francisco: "Yes"): the Watch ends a match that was ended on iPhone, at once or
+  the next time it opens, says how things stand each time it opens, and lets one left for three hours make way for one set up on
+  iPhone. The iPhone's native side is as in 8 and 9, so an update from the head of this branch reaches all three. The two halves
+  are each tested here, never joined: ending a match on iPhone with the Watch's app open, and closed, is still to be tried on real ones.
