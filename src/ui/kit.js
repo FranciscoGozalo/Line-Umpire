@@ -33,12 +33,20 @@ export function Go({ title, icon: Picture, onPress, disabled, style, size = 56, 
   );
 }
 
-// A small round one, a picture alone. gone: whether it has melted away, for one that comes and goes.
-export function Round({ icon: Picture, label, onPress, style, picture, gone }) {
+// A small round one, a picture alone. gone: whether it has melted away, for one that comes and goes. over: iOS's own button, lying over it to take the touch (speaker.js).
+export function Round({ icon: Picture, label, onPress, style, picture, gone, over }) {
   const C = useColours();
   const there = useRef(new Animated.Value(gone ? 0 : 1)).current;
   useEffect(() => { Animated.timing(there, { toValue: gone ? 0 : 1, duration: gone ? 350 : 180, useNativeDriver: Platform.OS !== 'web' }).start(); }, [!!gone]);
   const inside = <Glass gone={gone} style={s.round}><Animated.View style={{ opacity: there }}><Picture size={24} color={C.ink} {...picture} /></Animated.View></Glass>;
+  if (over) {
+    return (
+      <View accessibilityElementsHidden={!!gone} importantForAccessibility={gone ? 'no-hide-descendants' : 'auto'} style={[{ pointerEvents: gone ? 'none' : 'auto' }, style]}>
+        {liquidGlass ? inside : <Animated.View style={{ opacity: there }}>{inside}</Animated.View>}
+        {over}
+      </View>
+    );
+  }
   return (
     <Pressable
       accessibilityRole="button"

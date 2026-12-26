@@ -222,6 +222,21 @@ const WALKS = {
     await w.says({ match: endMatch(other, await w.now()).match });
     await w.sees('Morag v Sam');
   },
+  // Francisco, 26 December 2026: "add a bluetooth button on the app to remind the user to connect to a speaker"
+  'a speaker connected, and gone again': async (w) => {
+    await w.open();
+    await w.sees({ button: 'Connect a Speaker' });
+    const match = played(5, await w.now() - 200000);
+    await w.says({ match });
+    await w.sees(BOARD);
+    await w.tap('Connect a Speaker');
+    if (await w.page.getByRole('button', { name: 'Connect a Speaker', exact: true }).count()) throw new Error('still asks for a speaker on the scoreboard');
+    await w.tap('Close the Scoreboard');
+    await w.tap('End Match');
+    await w.tap('End Match');
+    await w.tap('Connected to Courtside Speaker. Change Speaker');
+    await w.sees({ button: 'Connect a Speaker' });
+  },
   'a page that can’t be drawn': async (w) => {
     await w.open('?screen=nothing');
     await w.sees('Something Went Wrong');
@@ -248,7 +263,8 @@ const WALKS = {
     await w.players(['Morag', 'Sam']);
     await w.toss();
     const won = await w.won();
-    await w.hears((x) => x.includes(won), `${won} named`);
+    // some ways of saying it go on after the name
+    await w.hears((x) => x.includes(won) && x.length > 2, `${won} named`);
     if (!/^coin/.test(w.heard[0]) || w.heard.length !== 3 || w.heard.some((id) => /you|opponent/.test(id))) throw new Error(`heard ${w.heard.join(' + ')}`);
   },
   'a toss in doubles names both of a pair': async (w) => {

@@ -1,8 +1,8 @@
 /* The scoreboard: iPhone out on the bench or by the net, showing the match Apple Watch is keeping (Francisco, 24 December
    2026: "The phone can be used as a tiny scoreboard instead"). Two halves, theirs and yours, each its points as large as
    they go; the sets and games small beside the name; between the halves what was just called, and at a change of ends the
-   time. There is nothing to tap by mistake: the way out, the sound and End Match, which asks first, come up for a moment when
-   the screen is touched.
+   time. There is nothing to tap by mistake: the way out, the sound, a speaker to connect while there is none, and End Match,
+   which asks first, come up for a moment when the screen is touched.
    While it is open, with its sound on, the Watch's calls are made here.
    Before the Watch has begun a match set up here, it waits; once one is won, it is the way to its page. */
 import React, { useEffect, useRef, useState } from 'react';
@@ -19,10 +19,12 @@ import { CloseIcon, FlagIcon, SpeakerIcon } from '../ui/icons';
 import { Ball, Go, Round, Tx, useReduceMotion } from '../ui/kit';
 import { Corner, useShape } from '../ui/page';
 import { CAP, FIGURES, LINE, sizeFor, fitted, widthOf } from '../ui/shape';
+import { SpeakerRound, useSpeaker } from '../ui/speaker';
 import { themed, useColours } from '../ui/theme';
 
 const NATIVE = Platform.OS !== 'web';
 const SHOWN_MS = 2800; // the buttons, after a touch
+// (what is called keeps its hyphens whole where it takes two lines: a word joiner after each)
 const said = (b, side) => (b.points[side] === 'Ad' ? 'advantage' : b.points[side] === '' ? '40' : b.points[side] === '0' && !b.tiebreak ? 'love' : b.points[side]);
 
 // "Change of ends 1:24", drawn again each second while it lasts.
@@ -69,6 +71,8 @@ export default function Board({ go, home }) {
   const live = !!match && !isOver(match);
   const waiting = !live && start ? start : null;
   const [end, asking] = useEnd(live ? match : null);
+  const heard = useSpeaker();
+  const quiet = !!heard && !heard.outside && sound && (live || !!waiting); // its calls would come from iPhone's own speaker
   const last = useRef(null);
   if (match) last.current = match.id;
 
@@ -156,12 +160,12 @@ export default function Board({ go, home }) {
   const clear = beside && columns ? columns * gz * 0.64 + (columns - 1) * gz * 0.36 + 16 : 0;
   const most = large ? 24 : kind === 'low' ? 16 : 19;
   const longest = words.split(' ').reduce((a, x) => (x.length > a.length ? x : a), '');
-  // upright on an iPhone three buttons leave little between them: the longest of what is said stands to one side, with no line by it
+  // upright on an iPhone three buttons leave little between them: the longest of what is said stands to one side, with no line by it (four, and it is smaller)
   const space = w - pad.l - pad.r - 2 * aside;
   const long = words.length > 22 || widthOf(words) * most + 44 > space;
-  const past = live && aside && widthOf(words) * most > space ? 54 : aside;
+  const past = live && aside && !quiet && widthOf(words) * most > space ? 54 : aside;
   const callSize = beside ? sizeFor(longest, w - pad.r - mid - apart - clear, most, 13, 0.56) : past === aside ? most : fitted(words, space + aside - past - 6, most, 16);
-  const call = <Tx maxFontSizeMultiplier={1.2} accessibilityLiveRegion="polite" numberOfLines={beside ? 3 : 2} style={[s.call, { fontSize: callSize, lineHeight: Math.round(callSize * 1.25), textAlign: beside ? 'right' : 'center' }]}>{words}</Tx>;
+  const call = <Tx maxFontSizeMultiplier={1.2} accessibilityLiveRegion="polite" numberOfLines={beside ? 3 : 2} style={[s.call, { fontSize: callSize, lineHeight: Math.round(callSize * 1.25), textAlign: beside ? 'right' : 'center' }]}>{words.replace(/-/g, '-\u2060')}</Tx>;
   const between = beside
     ? <View style={[s.at, s.say, { left: mid + apart + clear, right: pad.r, bottom: pad.b, alignItems: 'flex-end' }]}>{call}</View>
     : (
@@ -172,6 +176,7 @@ export default function Board({ go, home }) {
   const shut = waiting ? callOff : home;
   const close = <Round icon={CloseIcon} label={waiting ? 'Call the Match Off' : 'Close the Scoreboard'} gone={!shown} onPress={shut} />;
   const speaker = waiting ? null : <Round icon={SpeakerIcon} picture={{ muted: !sound }} gone={!shown} label={sound ? 'Turn iPhone’s Calls Off' : 'Turn iPhone’s Calls On'} onPress={() => { touch(); setSound(!sound); }} />;
+  const connect = quiet ? <SpeakerRound gone={!shown} /> : null;
   const flag = live ? <Round icon={FlagIcon} label="End Match" gone={!shown} onPress={() => { touch(); end(); }} /> : null;
   return (
     <Pressable style={s.fill} onPress={touch} accessible={false}>
@@ -182,11 +187,12 @@ export default function Board({ go, home }) {
       {beside && !open ? <View style={[s.at, s.fold, { left: mid, top: '22%', bottom: '22%' }]} /> : null}
       {between}
       {after ? <View style={[s.at, beside ? { left: mid + apart, right: pad.r, bottom: pad.b } : { left: pad.l + 40, right: pad.r + 40, top: mid - 28 }]}><Go title="See the Match" onPress={after} /></View> : null}
-      {sh.column || beside ? <Corner shape={sh}>{[close, speaker, flag].filter(Boolean)}</Corner> : after ? <View style={[s.at, { right: pad.r - 4, top: pad.t - 4 }]}>{close}</View> : (
+      {sh.column || beside ? <Corner shape={sh}>{[close, speaker, connect, flag].filter(Boolean)}</Corner> : after ? <View style={[s.at, { right: pad.r - 4, top: pad.t - 4 }]}>{close}</View> : (
         <>
           <View style={[s.at, { left: pad.l - 4, top: mid - 22 }]}>{close}</View>
           <View style={[s.at, { left: pad.l + 50, top: mid - 22 }]}>{flag}</View>
-          <View style={[s.at, { right: pad.r - 4, top: mid - 22 }]}>{speaker}</View>
+          <View style={[s.at, { right: pad.r - 4, top: mid - 22 }]}>{speaker || connect}</View>
+          {speaker && connect ? <View style={[s.at, { right: pad.r + 50, top: mid - 22 }]}>{connect}</View> : null}
         </>
       )}
       {asking}

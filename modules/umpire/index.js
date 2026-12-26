@@ -22,6 +22,14 @@ export const weatherHere = typeof Native.weather === 'function';
 export const places = (words) => Native.places(words).catch(() => null);
 export const weather = ({ lat, lon }, { from, to }) => Native.weather(lat, lon, from, to).catch(() => null);
 export const units = () => { try { return Native.units(); } catch (e) { return {}; } };
+// The speaker iPhone's sound goes to (ios/Speaker.swift), from build 12: { outside, name }, outside when it isn't iPhone's own; null in a build before
+const speakers = typeof Native.speaker === 'function';
+export const speaker = () => { try { return speakers ? Native.speaker() : null; } catch (e) { return null; } };
+export function onSpeaker(fn) {
+  if (!speakers) return () => {};
+  const sub = Native.addListener('onSpeaker', fn);
+  return () => sub.remove();
+}
 export const tell = (state) => Native.tell(state);
 export const watch = () => Native.watch();
 

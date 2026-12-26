@@ -1,13 +1,17 @@
-// The iPhone's native side of Umpire: the voice (Voice.swift), the Apple Watch (Link.swift), a passkey (Passkey.swift), a match's weather (Conditions.swift) and a button with iOS's own menu
-// (MenuButton.swift), as the app's JavaScript calls them (modules/umpire/index.js, src/ui/menu.ios.js).
+// The iPhone's native side of Umpire: the voice (Voice.swift), the Apple Watch (Link.swift), a passkey (Passkey.swift), a match's weather (Conditions.swift), a button with iOS's own menu
+// (MenuButton.swift) and one with its list of speakers (Speaker.swift), as the app's JavaScript calls them (modules/umpire/index.js,
+// src/ui/menu.ios.js, src/ui/picker.ios.js).
 
+import AVFoundation
 import ExpoModulesCore
 
 public class UmpireModule: Module {
+  private var hearing: NSObjectProtocol?
+
   public func definition() -> ModuleDefinition {
     Name("Umpire")
 
-    Events("onHeard")
+    Events("onHeard", "onSpeaker")
 
     OnCreate {
       Link.shared.module = self
@@ -20,6 +24,20 @@ public class UmpireModule: Module {
 
     OnStartObserving("onHeard") { Link.shared.setObserving(true) }
     OnStopObserving("onHeard") { Link.shared.setObserving(false) }
+
+    // The speaker iPhone's sound goes to: { outside, name }, now and each time it changes.
+    Function("speaker") { () -> [String: Any] in
+      return Speaker.now()
+    }
+    OnStartObserving("onSpeaker") {
+      self.hearing = NotificationCenter.default.addObserver(forName: AVAudioSession.routeChangeNotification, object: nil, queue: .main) { [weak self] _ in
+        self?.sendEvent("onSpeaker", Speaker.now())
+      }
+    }
+    OnStopObserving("onSpeaker") {
+      if let hearing = self.hearing { NotificationCenter.default.removeObserver(hearing) }
+      self.hearing = nil
+    }
 
     // Which of these recordings are here (the built-in ones, and names kept by keepName).
     Function("have") { (ids: [String]) -> [String] in
@@ -98,6 +116,12 @@ public class UmpireModule: Module {
       Prop("opens") { (view: MenuButton, opens: Bool) in view.opens = opens }
 
       OnViewDidUpdateProps { (view: MenuButton) in view.refresh() }
+    }
+
+    // A button that opens iOS's own list of speakers, drawn by the app (Speaker.swift). The menu's stays the first: it goes by the
+    // module's name alone.
+    View(SpeakerPicker.self) {
+      Prop("opens") { (view: SpeakerPicker, opens: Bool) in view.opens = opens }
     }
   }
 }

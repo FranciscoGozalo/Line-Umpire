@@ -74,10 +74,10 @@ export function sampleConditions(match, minutes, how) {
 }
 
 /* screen: new, board, matches, match, numbers, reel, player, settings, names or who; keys=1: both keys are there; menu: the one opened on New Match (serve or
-   format; coin: the toss; players, on Matches, its other list); start: a match on its way to the Watch (1), or one it has
+   format; coin: the toss; speaker: iPhone's list of speakers; players, on Matches, its other list); start: a match on its way to the Watch (1), or one it has
    to be opened for (away); kind and names=0: how New Match stands; match: play, called, deuce, sudden, doubles, long,
    unnamed, tiebreak, third, rest, over or none; make=1: the reel is made at once; made=1: as it is once made;
-   pane: story, narrator, music or place, open; place: in, or its weather (rain,9,22,dark); story=1: as Claude had written it; writer: where a stand-in for Claude is (tools/pretend-claude.mjs); colour, style and music: what it is set to; body=0: nothing measured; past=0: no past matches; about: which
+   pane: story, narrator, music or place, open; place: in, or its weather (rain,9,22,dark); speaker: the one connected; story=1: as Claude had written it; writer: where a stand-in for Claude is (tools/pretend-claude.mjs); colour, style and music: what it is set to; body=0: nothing measured; past=0: no past matches; about: which
    past match (0 the latest), whose page, or the seat being filled (10); broker: signed in to The Tennis Broker, its first
    group chosen (1), its second (2), or its groups there but none chosen (0), long for long names, or a trouble's name;
    null when nothing is asked. */
@@ -115,6 +115,7 @@ export function sampleFor(query) {
     // where it was played and in what: place=in, or a kind of weather with its degrees (rain,9,14 and wind; ,dark after it)
     place: q.place || null,
     named: q.named ? q.named.split(',') : [],
+    speaker: q.speaker || null,
     inset: q.inset,
     state: {
       match: now,

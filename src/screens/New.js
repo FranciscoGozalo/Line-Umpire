@@ -21,6 +21,7 @@ import { Playing, Setting } from '../ui/matchup';
 import { MenuCapsule } from '../ui/menu';
 import { Page, usePaneWidth, useShape } from '../ui/page';
 import { Result } from '../ui/result';
+import { SpeakerCapsule, useSpeaker } from '../ui/speaker';
 import { useColours, useType } from '../ui/theme';
 import Toss from './Toss';
 
@@ -81,6 +82,7 @@ export default function New({ go }) {
   const { match, matches, setup } = useUmpire();
   const trouble = useWatch();
   const stopped = useStopped();
+  const heard = useSpeaker();
   const unsaid = stopped ? [...setup.players.flat(), ...voices(setup)].find((n) => n && !hasName(n)) : null;
   const [toss, setToss] = useState(null);
   const [coin, setCoin] = useState(previewMenu === 'coin');
@@ -105,13 +107,16 @@ export default function New({ go }) {
   const under = right < 330;
   const half = under ? right : (right - 10) / 2;
   const chooses = (
-    <View style={under ? s.under : s.beside}>
-      <MenuCapsule name="serve" title={serveIn(setup, setup.first, half - 52)} ball items={serveItems(setup, setup.first)} onPick={pickServe} label={`${serveWords(setup, setup.first)} first`} style={under ? null : s.half} />
-      <MenuCapsule name="format" title={lengthWords(setup)} arrows items={formatItems(setup)} onPick={(id) => change(formatPicked(setup, id))} label={`The match: ${formatWords(setup.format)}`} style={under ? null : s.half} />
+    <View style={s.under}>
+      <View style={under ? s.under : s.beside}>
+        <MenuCapsule name="serve" title={serveIn(setup, setup.first, half - 52)} ball items={serveItems(setup, setup.first)} onPick={pickServe} label={`${serveWords(setup, setup.first)} first`} style={under ? null : s.half} />
+        <MenuCapsule name="format" title={lengthWords(setup)} arrows items={formatItems(setup)} onPick={(id) => change(formatPicked(setup, id))} label={`The match: ${formatWords(setup.format)}`} style={under ? null : s.half} />
+      </View>
+      {heard ? <SpeakerCapsule to={heard} w={right} /> : null}
     </View>
   );
   // as many of the last matches as there is room for
-  const last = matches.slice(0, kind === 'open' ? 3 : kind === 'tall' ? 2 : kind === 'phone' && !pairs && h > 780 ? 2 : 1);
+  const last = matches.slice(0, kind === 'open' ? 3 : kind === 'tall' ? 2 : kind === 'phone' && !pairs && h > (heard ? 900 : 780) ? 2 : 1);
   const rest = live ? <SoFar match={live} most={kind === 'open' ? 6 : 3} tight={right < 330} moments={kind === 'open'} /> : (
     <View style={s.parts}>
       {trouble ? <Rows><Row left={<View style={s.icon}><WatchIcon size={26} /></View>} title={trouble} /></Rows> : null}

@@ -57,6 +57,13 @@ export function SpeakerIcon({ size = 22, color: given, muted }) {
   return <SF name={muted ? 'speaker.slash.fill' : 'speaker.wave.2.fill'} size={size} color={color} fill={0.76} drawn={drawn} />;
 }
 
+// A speaker to connect, where the umpire is heard through: the one above is whether calls are on. Bluetooth's own mark is a trademark, and Apple has no symbol of it.
+export function LoudspeakerIcon({ size = 22, color: given }) {
+  const color = useInk(given);
+  const drawn = <Icon size={size}><Rect x={5.5} y={2.8} width={13} height={18.4} rx={2.6} {...line(color, 1.9)} /><Circle cx={12} cy={14.2} r={3.5} {...line(color, 1.9)} /><Circle cx={12} cy={7.2} r={1.5} fill={color} /></Icon>;
+  return <SF name="hifispeaker" size={size} color={color} fill={0.84} drawn={drawn} />;
+}
+
 export function ShareIcon({ size = 20, color: given }) {
   const color = useInk(given);
   const drawn = (

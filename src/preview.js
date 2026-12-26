@@ -19,5 +19,6 @@ export const previewKeys = !!(sample && sample.keys);
 export const previewUpdate = (sample && sample.update) || null; // how Check for Updates stands (updates.js)
 export const previewNamed = (sample && sample.named) || []; // whose names are recorded
 export const previewHearing = (sample && sample.hearing) || null; // what is being heard, as if it were
+export const previewSpeaker = (sample && sample.speaker) || null; // the speaker connected, as if one were (ui/speaker.js)
 export const previewPlace = (sample && sample.place) || null; // where the match was played, and in what (weather.js)
 export const previewInset = null;

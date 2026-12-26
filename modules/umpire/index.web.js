@@ -51,6 +51,15 @@ const HOUR = 3600000;
 export const places = async (words) => (/^x/i.test(words) ? null : /^zz/i.test(words) ? [] : [['Riverside Courts', 'Glasgow, Scotland', 55.87, -4.29], ['Riverside Park', 'Perth, Scotland', 56.39, -3.43], ['Riverside Drive', 'Dundee, Scotland', 56.45, -3.02]].map(([name, line, lat, lon]) => ({ name, line, lat, lon })));
 export const weather = async (place, { from, to }) => Array.from({ length: (to - from) / HOUR }, (_, i) => ({ at: from + i * HOUR, c: 9.4 - i, kind: 'partlyCloudy', kmh: 14, day: true }));
 export const units = () => ({ f: false, mph: true });
+// a speaker to connect in a browser, and to take away again: src/ui/picker.js
+let out = { outside: false, name: '' };
+const listening = new Set();
+export const speaker = () => out;
+export const onSpeaker = (fn) => { listening.add(fn); return () => listening.delete(fn); };
+export function connect() {
+  out = out.outside ? { outside: false, name: '' } : { outside: true, name: 'Courtside Speaker' };
+  for (const fn of listening) fn(out);
+}
 export const tell = (state) => { if (typeof window !== 'undefined') window.umpireTold = state; };
 export const watch = () => ({ supported: true, paired: true, installed: true, reachable: true });
 export function onHeard(fn) {

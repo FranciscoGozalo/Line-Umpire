@@ -176,6 +176,9 @@ jobs:
           show "screen=new" iphone-02-new
           show "screen=new&menu=serve" iphone-03-menu-serve
           show "screen=new&menu=format" iphone-04-menu-format
+          show "screen=new&speaker=JBL%20Flip%206" iphone-04-speaker
+          show "screen=new&menu=speaker" iphone-04-speaker-list 12
+          xcrun simctl spawn "$DEVICE" log show --last 2m --style compact --predicate 'process == "Umpire" AND eventMessage CONTAINS "[Umpire]"' | tee sim-shots/speaker.txt || true
           show "screen=who&names=0&past=0" iphone-05-who-first
           show "screen=who&about=10" iphone-05-who
           show "screen=who&about=10&broker=1" iphone-05-who-group
@@ -184,6 +187,7 @@ jobs:
           show "screen=new&match=play" iphone-06-playing
           show "screen=new&names=again" iphone-06-again
           show "screen=board&match=called" iphone-07-scoreboard
+          show "screen=board&match=sudden" iphone-07-sudden
           show "screen=board&match=deuce" iphone-08-advantage
           show "screen=board&match=long" iphone-09-long-names
           show "screen=board&match=rest" iphone-10-change-of-ends
