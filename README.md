@@ -37,6 +37,16 @@ is the same app (`com.franciscogozalo.lineumpire`).
   trigger"). It is Apple's own Double Tap, the one gesture of the kind an app may have, and one button to a screen: so one
   double pinch is a fault and another within four seconds a let. watchOS 11, on Series 9, SE 3, Ultra 2 and later;
   Options › Double Pinch.
+- **A half held down says how the point was won** (Francisco, 26 December: "Do 1 to 7", of a list with aces and winners, "hold
+  instead of tap when giving the point, so it costs no extra tap"). After half a second the server's half says Ace, held for
+  longer Winner; the other side's says Winner. The wrist is tapped at each, letting go gives the point, sliding off gives
+  nothing, and a tap is a tap as before. Kept in `shots`, beside `won`. Options › Aces and Winners takes it away.
+- **The heart rate at each point** is kept beside it too (`pulse`), where the match is a workout. It is the wearer's alone:
+  Every Number draws it, a reel has it only with Your Effort ticked, and it is no part of what an AI is asked (`test/reel.test.mjs`).
+- **How each side served** (the same list; Francisco: "are we tracking serve faults? I don't see that metric anywhere?"): every serve
+  that missed, first serves in on break points and at deuce beside the rest of the match, and set by set (`pressureRows`,
+  `bySetRows` in `src/core/stats.js`). A match with no fault tapped says so, on its page and in Every Number, and a reel has On
+  Serve ticked by itself wherever one was. A player's page has their record against each opponent.
 - **Who serves, by name.** In doubles each pair is asked once, as its first game begins, which of the two serves; they
   serve in turn after that (`order` in a match), and Change Server puts it right at any time without touching the points.
   The ball is beside the server's name on the Watch and the scoreboard, and the umpire says "Priya to serve." as each game

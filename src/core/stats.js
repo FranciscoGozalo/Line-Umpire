@@ -172,11 +172,12 @@ export function statsOf(match) {
   return out;
 }
 
-/* "Highest at 5–4 in the second set: 172. At match point: 164." over: the match was won, so its last point was a match point. */
+/* "At its highest at 5–4 in the second set. 164 at match point." The highest isn't given: read once a point, it can fall short of
+   the Watch's own. over: the match was won, so its last point was a match point. */
 export function heartWords(match, stats, over) {
   const { top, end } = stats.pulse;
   const where = top.tiebreak && match.setup.format.final === 'tiebreak' && top.set === 2 ? 'in the match tie-break' : top.tiebreak ? `in the ${setWords(match, top.set)}’s tie-break` : `at ${top.games.join('–')} in the ${setWords(match, top.set)}`;
-  return `Highest ${where}: ${top.beat}.${over && end ? ` At match point: ${end}.` : ''}`;
+  return `At its highest ${where}.${over && end ? ` ${end} at match point.` : ''}`;
 }
 const ENOUGH = 12; // points with a heart rate that make a line of it
 function pulseOf(match, places) {
@@ -255,12 +256,12 @@ export function bySetRows(stats, match) {
   return match.setup.format.sets > 1 && rows.length > 1 ? rows : [];
 }
 
-/* The rows that tell a match, the most telling first: points and break points, how each side served, then the rest. */
+/* The rows that tell a match, the most telling first: points and break points, the faults, what was won outright, how else
+   each side served, then the rest. */
 export function tellingOf(stats) {
-  const rows = rowsOf(stats);
-  const serve = serveRows(stats);
-  const onServe = (r) => r.title === 'Points Won on Serve';
-  return [...rows.filter((r) => !onServe(r)), ...(serve.length ? [...serve.slice(3), ...serve.slice(0, 3)] : []), ...rows.filter(onServe)];
+  const all = [...rowsOf(stats), ...serveRows(stats)];
+  const first = ['Points Won', 'Break Points Won', 'Faults', 'Double Faults', 'Winners', 'Aces', 'First Serves In', 'Won on First Serve', 'Won on Second Serve', 'Points Won on Serve'];
+  return first.flatMap((title) => all.filter((r) => r.title === title));
 }
 
 /* How many sudden-death deuces each side won, a row as rowsOf's, or null where there was none. */

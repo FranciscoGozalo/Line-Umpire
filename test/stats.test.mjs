@@ -155,7 +155,7 @@ test('the heart rate through a match', () => {
   assert.equal(s.pulse.line.length, m.won.length);
   assert.equal(s.pulse.top.beat, Math.max(...m.pulse));
   assert.equal(s.pulse.end, m.pulse[m.pulse.length - 1]);
-  assert.match(heartWords(m, s, true), /^Highest (at \d–\d in the (first|second) set|in the .*tie-break): \d+\. At match point: \d+\.$/);
+  assert.match(heartWords(m, s, true), /^At its highest (at \d–\d in the (first|second) set|in the .*tie-break)\. \d+ at match point\.$/);
   assert.ok(!heartWords(m, s, false).includes('match point'));
   // a point taken back takes its own with it; what can't be a heart rate isn't one; too few make no line
   assert.deepEqual(takeBack({ ...m, ended: null }, [true, true]).match.pulse, m.pulse.slice(0, -1));

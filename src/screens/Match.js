@@ -80,7 +80,7 @@ export default function Match({ go, back, id }) {
   // measured, or never yet: what to turn on is said on the latest match alone
   const effort = !!stats.body || (match === matches[0] && !matches.some((m) => m.body));
   const under = (effort ? 128 : 0) + (stats.tapped.some(Boolean) ? 0 : 50);
-  const most = open ? Math.max(3, Math.min(6, Math.floor((h - pad.t - pad.b - 150 - under) / 69))) : over ? Math.max(3, Math.min(4, Math.floor((h - mid - pad.b - 140 - under) / 69))) : stats.tapped.some(Boolean) ? 4 : 3;
+  const most = open ? Math.max(3, Math.min(6, Math.floor((h - pad.t - pad.b - 150 - under) / 69))) : over ? Math.max(3, Math.min(4, Math.floor((h - mid - pad.b - 140 - under) / 69))) : 3 + (stats.tapped.some(Boolean) ? 1 : 0) + (stats.shots ? 1 : 0);
   return (
     <Page
       onBack={back}
