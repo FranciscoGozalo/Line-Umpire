@@ -11,8 +11,9 @@ import { MODELS, writeLines } from './core/brief';
 import { ownLines } from './core/lines';
 import { keyFrom, keyShown, mp3Seconds, wordsHash } from './core/phrases';
 import { checked } from './core/story';
+import { USUAL_STYLE } from './core/styles';
 import { speech } from './elevenlabs';
-import { previewKeys, previewScreen } from './preview';
+import { previewChoices, previewKeys, previewScreen } from './preview';
 import { getSecret, setSecret } from './secure';
 import { fileStore } from './store';
 
@@ -56,6 +57,10 @@ export async function recordLine(text) {
   } catch (e) {
     return 'full';
   }
+}
+// Lets lines' recordings go, so that they are recorded afresh: one may have come out wrong, and it would be kept for good.
+export function forgetLines(texts) {
+  for (const text of texts) { try { fileOf(text).delete(); } catch (e) { /* none */ } lengths.delete(text); }
 }
 // After a reel is made: those of the reels before it that there is no more room for.
 export function tidy() {
@@ -104,62 +109,67 @@ async function patient(url, init, wait = WAIT) {
 
 /* ---------- words ---------- */
 
-// reels.json: tellings [{ id (the match's), turn, lines (Claude's, or null for the app's own) }], the latest first
+// reels.json: tellings [{ id (the match's), style (core/styles.js; none on the first there were, which are Film Trailer's), turn,
+// lines (Claude's, or null for the app's own) }], the latest first
 const kept = fileStore('reels.json');
-const KEPT = 60;
+const KEPT = 90;
+const told = (t, id, style) => t.id === id && (t.style || USUAL_STYLE) === style;
 const tellings = () => (!previewScreen && Array.isArray(kept.read().tellings) ? kept.read().tellings : []);
-const remember = (one) => { if (!previewScreen) kept.write({ tellings: [one, ...tellings()].slice(0, KEPT) }); };
-const asking = new Map(); // what is being written now, by match, whichever page is open
+const remember = (one) => { if (!previewScreen) kept.write({ tellings: [one, ...tellings().filter((t) => !told(t, one.id, one.style))].slice(0, KEPT) }); };
+const asking = new Map(); // what is being written now, by match and style, whichever page is open
 
-/* A match's lines, for every page it could have (slots):
+/* A match's lines in a style, for every page it could have (slots). choosing: a style is still being chosen, so Claude isn't asked
+   for each of them, only for the one they come back with.
      { lines, writing (Claude is at it), state (what the last asking came back with, null when nothing is wrong),
-       key (Claude's, as shown, or null: Settings keeps it), another() (Write Another) } */
-export function useNarrator(plot, slots) {
-  const [telling, setTelling] = useState(() => tellings().find((t) => t.id === plot.id) || { id: plot.id, turn: 0, lines: null });
-  const [writing, setWriting] = useState(false);
-  const [state, setState] = useState(null);
+       key (Claude's, as shown, or null: Settings keeps it), theirs (whether these are Claude's), another() (Write Another) } */
+export function useNarrator(plot, slots, style, choosing) {
+  const find = (id) => tellings().find((t) => told(t, plot.id, id)) || { id: plot.id, style: id, turn: 0, lines: null };
+  const [had, setHad] = useState({}); // this match's tellings, by style, as they come
+  const telling = had[style] || find(style);
+  const [writing, setWriting] = useState(null); // the style being written
+  const [trouble, setTrouble] = useState({});
   const [key, setKey] = useState(previewKeys ? 'sk-…9c1e' : null);
   const open = useRef(true);
-  const say = (one) => { remember(one); if (open.current) setTelling(one); };
+  const say = (one) => { remember(one); if (open.current) setHad((all) => ({ ...all, [one.style]: one })); };
 
-  async function write(turn) {
-    setWriting(true);
-    setState(null);
-    const id = plot.id;
-    if (!asking.has(id)) {
+  async function write(was, turn) {
+    const { id } = plot;
+    const at = `${id} ${was.style}`;
+    setWriting(was.style);
+    setTrouble((all) => ({ ...all, [was.style]: null }));
+    if (!asking.has(at)) {
       const before = tellings().filter((t) => t.lines).map((t) => t.lines.map((l) => l.line));
-      asking.set(id, writeLines(plot, slots, { key: await getSecret(KEY), fetch: patient, turn, before }).finally(() => asking.delete(id)));
+      asking.set(at, writeLines(plot, slots, { key: await getSecret(KEY), fetch: patient, turn, before, style: was.style }).finally(() => asking.delete(at)));
     }
-    const got = await asking.get(id);
-    if (got.state === 'ready') say({ id, turn, lines: got.lines });
-    else if (!telling.lines && turn !== telling.turn) say({ id, turn, lines: null }); // Claude's last stay, where there are some
+    const got = await asking.get(at);
+    if (got.state === 'ready') say({ id, style: was.style, turn, lines: got.lines });
+    else if (!was.lines && turn !== was.turn) say({ ...was, turn }); // Claude's last stay, where there are some
     if (!open.current) return;
-    if (got.state !== 'ready') setState(got.state);
-    setWriting(false);
+    if (got.state !== 'ready') setTrouble((all) => ({ ...all, [was.style]: got.state }));
+    setWriting((now) => (now === was.style ? null : now));
   }
   useEffect(() => {
     if (previewScreen) return undefined;
-    claudeKey().then(({ key: k }) => {
-      if (!open.current) return;
-      setKey(k);
-      if (k && !telling.lines) write(telling.turn);
-    });
+    claudeKey().then(({ key: k }) => { if (open.current) setKey(k); });
     return () => { open.current = false; };
   }, []);
+  useEffect(() => {
+    if (key && !previewScreen && !choosing && !telling.lines && !trouble[style]) write(telling, telling.turn);
+  }, [key, style, choosing]);
 
   // read again as they are used: a match before it may have been deleted since, and what was said of it with it
-  const lines = useMemo(() => {
-    const theirs = telling.lines && checked({ lines: telling.lines }, plot, slots);
-    return theirs && theirs.ok ? theirs.lines : ownLines(plot, slots, telling.turn);
-  }, [telling, plot, slots]);
+  const [lines, theirs] = useMemo(() => {
+    const read = telling.lines && checked({ lines: telling.lines }, plot, slots);
+    return read && read.ok ? [read.lines, true] : [ownLines(plot, slots, telling.turn, style), false];
+  }, [telling.lines, telling.turn, plot, slots, style]);
   return {
-    lines, writing, state, key,
-    another: () => (key ? write(telling.turn + 1) : say({ id: plot.id, turn: telling.turn + 1, lines: null })),
+    lines, theirs, writing: writing === style, state: trouble[style] || null, key,
+    another: () => (key ? write(telling, telling.turn + 1) : say({ id: plot.id, style, turn: telling.turn + 1, lines: null })),
   };
 }
 
 /* ---------- what is chosen ---------- */
 
-// What the last reel was made with, for the next: { chosen, music, umpire, narrator }.
-export const choices = () => (previewScreen ? {} : kept.read().choices || {});
+// What the last reel was made with, for the next: { chosen, colour, hue, style, music (core/songs.js), umpire, narrator }.
+export const choices = () => (previewScreen ? previewChoices : kept.read().choices || {});
 export const choose = (patch) => { if (!previewScreen) kept.write({ choices: { ...choices(), ...patch } }); };

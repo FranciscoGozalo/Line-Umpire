@@ -4,13 +4,11 @@
    Every page is made the same way: its title, the narrator's line as its headline (a sentence at a time, as they are said),
    its figures, and at the foot what the umpire calls. Who is playing is on screen throughout, large as the reel opens and
    again at the result, small at the top between; each side has its own colour there and in every figure after. */
-import { C, H, INNER, PAD, W, bar, easeOut, fit, font, ground, lerp, lines, mark, prog, settle, sizeFor, travel } from './draw.js';
+import { BAR, C, H, INNER, PAD, SIDE, W, bar, easeOut, fit, font, ground, lerp, lines, look, mark, prog, settle, sizeFor, travel, wear } from './draw.js';
 
 const MOVE = 520; // a piece arriving
 const GOING = 230; // a piece leaving
 const APART = 40; // between one leaving and the next
-const SIDE = [C.lime, C.ink]; // the two sides: the wearer's, and the other
-const BAR = [C.lime, C.bar];
 
 export const lengthOf = (reel) => reel.ms;
 function sceneAt(reel, ms) {
@@ -223,29 +221,41 @@ function along(ctx, path, end, mid, top, tall) {
   };
   const [ex, ey] = seen[seen.length - 1];
   const level = Math.max(0.001, Math.min(0.999, (mid - top) / tall));
-  // lime above level, the other side's below it
+  const under = () => { trace(); ctx.lineTo(ex, mid); ctx.lineTo(seen[0][0], mid); ctx.closePath(); ctx.fill(); };
+  const line = () => { ctx.lineWidth = 8; ctx.lineJoin = 'round'; ctx.lineCap = 'round'; trace(); ctx.stroke(); };
+  // your side's colour above level, the other side's below it
   const light = ctx.createLinearGradient(0, top, 0, top + tall);
-  light.addColorStop(0, 'rgba(215,242,74,0.3)');
-  light.addColorStop(level, 'rgba(215,242,74,0.02)');
+  light.addColorStop(0, `rgba(${look().rgb},0.3)`);
+  light.addColorStop(level, `rgba(${look().rgb},0.02)`);
   light.addColorStop(level, 'rgba(255,255,255,0.02)');
   light.addColorStop(1, 'rgba(255,255,255,0.26)');
-  const ink = ctx.createLinearGradient(0, top, 0, top + tall);
-  ink.addColorStop(0, SIDE[0]);
-  ink.addColorStop(Math.max(0, level - 0.012), SIDE[0]);
-  ink.addColorStop(Math.min(1, level + 0.012), SIDE[1]);
-  ink.addColorStop(1, SIDE[1]);
-  trace();
-  ctx.lineTo(ex, mid);
-  ctx.lineTo(seen[0][0], mid);
-  ctx.closePath();
-  ctx.fillStyle = light;
-  ctx.fill();
-  ctx.strokeStyle = ink;
-  ctx.lineWidth = 8;
-  ctx.lineJoin = 'round';
-  ctx.lineCap = 'round';
-  trace();
-  ctx.stroke();
+  if (look().stripes) {
+    // stripes run the other way: each half by itself
+    [[top - 40, mid, SIDE[0], 0.16], [mid, top + tall + 40, SIDE[1], 0.13]].forEach(([from, to, colour, a]) => {
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(0, from, W, to - from);
+      ctx.clip();
+      ctx.fillStyle = colour;
+      ctx.strokeStyle = colour;
+      ctx.save();
+      ctx.globalAlpha *= a;
+      under();
+      ctx.restore();
+      line();
+      ctx.restore();
+    });
+  } else {
+    const ink = ctx.createLinearGradient(0, top, 0, top + tall);
+    ink.addColorStop(0, SIDE[0]);
+    ink.addColorStop(Math.max(0, level - 0.012), SIDE[0]);
+    ink.addColorStop(Math.min(1, level + 0.012), SIDE[1]);
+    ink.addColorStop(1, SIDE[1]);
+    ctx.fillStyle = light;
+    under();
+    ctx.strokeStyle = ink;
+    line();
+  }
   ctx.fillStyle = ey > mid + 2 ? SIDE[1] : SIDE[0];
   ctx.beginPath();
   ctx.arc(ex, ey, 17, 0, Math.PI * 2);
@@ -453,7 +463,7 @@ const PAGES = {
 /* ---------- a frame ---------- */
 
 // The canvas, ready for a frame, with the ground on it.
-function blank(canvas, ms) {
+function blank(canvas, reel, ms) {
   if (canvas.width !== W) canvas.width = W;
   if (canvas.height !== H) canvas.height = H;
   const ctx = canvas.getContext('2d');
@@ -461,12 +471,13 @@ function blank(canvas, ms) {
   ctx.globalAlpha = 1;
   ctx.textAlign = 'left';
   ctx.textBaseline = 'alphabetic';
+  wear(ctx, reel.look);
   ground(ctx, ms);
   return ctx;
 }
 
 export function drawFrame(canvas, reel, ms) {
-  const ctx = blank(canvas, ms);
+  const ctx = blank(canvas, reel, ms);
   const s = sceneAt(reel, ms);
   const page = PAGES[s.id];
   const ending = ms - reel.end; // since the last page's start

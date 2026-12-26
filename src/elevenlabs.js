@@ -1,14 +1,16 @@
-/* The Tennis Broker voice from ElevenLabs, asked for from this iPhone with a key of its owner's own (Settings): what
-   records the players' names (src/names.js) and a reel's narrator (src/narrator.js). The key is kept in the Keychain
-   (src/secure.js) and sent to ElevenLabs alone. No other voice is ever used: an account without The Tennis Broker records
-   nothing. */
+/* ElevenLabs, asked from this iPhone with a key of its owner's own (Settings): it records the players' names (src/names.js) and
+   a reel's narrator (src/narrator.js) in The Tennis Broker voice, and composes a reel's songs (src/songs.js). The key is kept in
+   the Keychain (src/secure.js) and sent to ElevenLabs alone. No other voice is ever used: an account without The Tennis Broker
+   records nothing. */
 import { fetch } from 'expo/fetch';
 import { keyFrom, keyShown, pickBrokerVoice, speechRequest } from './core/phrases';
+import { songRequest, songTrouble } from './core/songs';
 import { getSecret, setSecret } from './secure';
 
 const KEY = 'elevenlabs';
 const VOICE = 'elevenlabsVoice';
 const WAIT = 20000;
+const COMPOSING = 240000; // a song takes a minute or so, and nothing of it comes before it is whole
 
 async function request(url, init) {
   const ctl = new AbortController();
@@ -83,4 +85,27 @@ export async function speech(words) {
   } catch (e) {
     return { state: 'offline' };
   }
+}
+
+/* A song of a style (core/songs.js), so many seconds long: { state: 'ready', data (an MP3's bytes) }, or { state }: 'none' (no key),
+   songTrouble's, or 'offline'. By XMLHttpRequest, as iPhone lets a request go after a minute with nothing heard and only this one
+   can be told to wait longer. */
+export async function compose(style, seconds) {
+  const key = await getSecret(KEY);
+  if (!key) return { state: 'none' };
+  const { url, body } = songRequest(style, seconds);
+  return new Promise((ok) => {
+    const req = new XMLHttpRequest();
+    req.open('POST', url);
+    req.responseType = 'arraybuffer';
+    req.timeout = COMPOSING;
+    for (const [name, value] of Object.entries({ 'xi-api-key': key, 'Content-Type': 'application/json', Accept: 'audio/mpeg' })) req.setRequestHeader(name, value);
+    req.onload = () => {
+      const data = new Uint8Array(req.response || new ArrayBuffer(0));
+      ok(req.status === 200 ? { state: 'ready', data } : { state: songTrouble(req.status, String.fromCharCode(...data.slice(0, 2000))) });
+    };
+    req.onerror = () => ok({ state: 'offline' });
+    req.ontimeout = req.onerror;
+    req.send(JSON.stringify(body));
+  });
 }

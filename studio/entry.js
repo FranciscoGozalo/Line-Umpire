@@ -1,13 +1,18 @@
 /* The page that draws and films a match's reel, in a web view on iPhone (src/ui/Studio.js). The app asks:
-     studio.show(content, still)  the reel playing over and over (still: one picture of it, for Reduce Motion)
+     studio.show(content, still)  the reel playing over and over (still: one picture of it, for Reduce Motion), from its
+                                  start unless only its colours are new
      studio.make({ content, music, cues }) films a reel, telling how far along it is, then hands the film back in
-                                  pieces
+                                  pieces, and keeps it here to be watched
+     studio.play(wait)            the film just made, with its sound, in the reel's place, with iPhone's own controls, until
+                                  the next show (wait: not until its own button is tapped)
+     studio.hear(track)           a song by itself, the reel starting over with it ('heard' once it is over); null stops it
      studio.cancel()
-   and it answers with messages: { type: 'ready' | 'progress' | 'piece' | 'done' | 'error' }. */
+   and it answers with messages: { type: 'ready' | 'progress' | 'piece' | 'done' | 'error' | 'playing' | 'heard' }. */
 import { film, canFilm } from './film.js';
 import { drawFrame, lengthOf, stillMs } from './reel.js';
 
 const canvas = document.getElementById('view');
+const screen = document.getElementById('film');
 const tell = (m) => {
   const words = JSON.stringify(m);
   if (window.ReactNativeWebView) window.ReactNativeWebView.postMessage(words);
@@ -20,10 +25,11 @@ let from = 0;
 let making = false;
 let stop = false;
 let drawn = null; // what the still picture was last drawn for
+let made = null; // the film just made, for the page itself to play
 
 function frame(now) {
   requestAnimationFrame(frame);
-  if (!content || making) return;
+  if (!content || making || !screen.hidden) return;
   if (still) {
     if (drawn !== content) { drawFrame(canvas, content, stillMs(content)); drawn = content; }
     return;
@@ -32,8 +38,30 @@ function frame(now) {
   drawFrame(canvas, content, (now - from) % (lengthOf(content) + 600));
 }
 
+const said = (c) => c && JSON.stringify({ ...c, look: null });
+// The film put away, and the reel in its place again.
+function away() {
+  if (screen.hidden) return;
+  screen.pause();
+  screen.hidden = true;
+  canvas.hidden = false;
+}
+
+/* A song is heard as a page's sound rather than mixed (film.js), so that it plays with an iPhone on silent, as its films do. */
+const player = new Audio();
+let song = null;
+function quiet(asked) {
+  if (!song) return;
+  player.pause();
+  URL.revokeObjectURL(song);
+  song = null;
+  if (asked !== true) tell({ type: 'heard' });
+}
+player.addEventListener('ended', quiet);
+player.addEventListener('error', quiet);
+
 const PIECE = 600000; // characters of base64, a multiple of four
-async function hand({ blob, ext, silent }) {
+async function hand({ blob, ext, silent, gap }) {
   const data = await new Promise((ok, no) => {
     const reader = new FileReader();
     reader.onload = () => ok(String(reader.result).split(',')[1]);
@@ -41,36 +69,60 @@ async function hand({ blob, ext, silent }) {
     reader.readAsDataURL(blob);
   });
   for (let i = 0; i < data.length; i += PIECE) tell({ type: 'piece', data: data.slice(i, i + PIECE) });
-  tell({ type: 'done', ext, silent });
+  tell({ type: 'done', ext, silent, gap });
 }
 
 window.studio = {
   show(next, isStill) {
+    if (said(content) !== said(next)) from = 0;
     content = next;
     still = !!isStill;
-    from = 0;
     drawn = null;
+    away();
   },
   async make({ content: asked, music, cues }) {
     if (making) return;
+    quiet();
+    away();
     content = asked;
     if (!canFilm()) { tell({ type: 'error', why: 'unsupported' }); return; }
     making = true;
     stop = false;
+    if (made) { URL.revokeObjectURL(made); made = null; }
     let last = 0;
     try {
-      const made = await film({
+      const filmed = await film({
         canvas, ms: lengthOf(content), music, cues,
         draw: (ms) => drawFrame(canvas, content, ms),
         onProgress: (p) => { if (p - last > 0.01 || p === 1) { last = p; tell({ type: 'progress', p }); } },
         cancelled: () => stop,
       });
-      await hand(made);
+      made = URL.createObjectURL(filmed.blob);
+      await hand(filmed);
     } catch (e) {
       tell({ type: 'error', why: (e && e.message) || 'stopped', more: e && e.more });
     }
     making = false;
     from = 0;
+  },
+  play(wait) {
+    if (!made) return;
+    quiet();
+    if (screen.src !== made) screen.src = made;
+    screen.currentTime = 0;
+    canvas.hidden = true;
+    screen.hidden = false;
+    if (wait) return;
+    // where it may not start by itself, its own button does
+    screen.play().then(() => tell({ type: 'playing' })).catch(() => {});
+  },
+  hear(track) {
+    quiet(true);
+    if (!track) return;
+    song = URL.createObjectURL(new Blob([Uint8Array.from(atob(track), (c) => c.charCodeAt(0))], { type: 'audio/mpeg' }));
+    player.src = song;
+    from = 0;
+    player.play().catch(quiet);
   },
   cancel() { stop = true; },
 };

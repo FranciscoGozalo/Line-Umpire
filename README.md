@@ -138,11 +138,29 @@ highlights", not a report). One reel, in place of the plain one and the trailer 
   generate on the fly like the reels in the tennis broker app"), with the key kept in Settings and each line's delivery
   (`src/narrator.js`, `src/elevenlabs.js`, `src/core/narrator.js`): two lines at a time, each kept by its words, so the same reel
   again costs nothing and one more page only its own line. About 300 to 400 characters a reel. If it can't be recorded, the reel
-  isn't made without it: the page says why, and Narrator can be turned off. With no key its words are only on the screen, and
+  isn't made without it: the page says why, and Read Aloud can be turned off. With no key its words are only on the screen, and
   no other voice ever reads them.
+- **It is told in one of six styles** (Francisco, 26 December 2026: "add options for the narrator, like, serious, movie, funny,
+  sarcastic. You pick some frameworks"; `src/core/styles.js`): Film Trailer (the usual one), Documentary, Nature Film, Dry Wit,
+  Live Commentary and Storybook. A style is its words and its delivery, never another voice. Each has lines of the app's own for
+  every page of every kind of match (`src/core/lines.js`, `src/core/tellings.js`) and a brief of its own for Claude.
+- **Its delivery never asks for less voice** (Francisco, the same day: "The narrator's voice sounded like a whisper"). It had
+  been asked for as `[low, slow, cinematic]` and `[hushed, close, slow]`: measured, 3 to 22% of those lines was voiced, against 32
+  to 49% of the umpire's calls in the same film. Each direction now stands in brackets of its own, of the kind the score was
+  recorded with (`[measured] [authoritative] [slow]`), and a test refuses any that asks for a whisper.
+- **Its colours** (`src/core/looks.js`): Lime, as it was, Mint, Sky, Rose, Coral, Amber, Pride, and Any Colour, a hue. Your side
+  wears it and the ground is of its family; the other side stays white, which is why The Tennis Broker's Chalk isn't among them.
+  A test holds every small word to 4.5:1 wherever it stands and however far the lights have drifted.
+- **Its music** (`src/core/songs.js`, `src/songs.js`): Home Court is in the app. Six more styles are composed by ElevenLabs for one
+  reel, at its length ("they can be generated on the fly (allow the user the option to save them) for future use"), with the
+  key and the credits of whoever's iPhone it is: heard on the page first, or composed as the reel is made. Kept, a song is under Your
+  Songs for any reel; not kept, it goes when the next is composed. A new reel never starts set to one that has to be paid for. A
+  song longer than its reel is heard from part of the way in, so that both end on its last chord, and one that falls quiet in
+  the middle is said to.
+- **Once made it is watched there**, with its sound and iPhone's own controls ("once itself ready, allow me to watch it with sound
+  on the app"), then shared. Record the Narrator Again lets that reel's recordings go, for a line that came out wrong.
 - **Its words** are written for the match. `src/core/story.js` `plotOf` finds the story in the points (The Escape, The Comeback,
-  Fine Margins, The Wall and six more) and the facts that bear it out; with a Claude key of one's own (Get a Claude Key
-  opens the page it is made on; pasted on the reel's page, kept in the Keychain, never in the app or this repository) `src/core/brief.js` asks Claude for a line for every page the match could have, once, as the page
+  Fine Margins, The Wall and six more) and the facts that bear it out; with a Claude key of one's own (Settings; kept in the Keychain, never in the app or this repository) `src/core/brief.js` asks Claude for a line for every page the match could have, once, as the page
   opens, so ticking another later asks nothing more. It is sent the score's facts with {A} and {B} for the players: no name and
   nothing the Watch measured. Each match, and each Write Another, starts from somewhere else, and is shown what was said before.
   `checked` reads what comes back: every number one of the facts it rests on, nothing a score can't know, nothing unkind, the
@@ -152,7 +170,7 @@ highlights", not a report). One reel, in place of the plain one and the trailer 
   its models (`fallbacks`).
 
 Before the App Store, both keys have to become a service of ours, with its line in the Privacy Policy. `npm run studio` after a
-change in `studio/`. `node tools/film.mjs` films a reel here from an invented match, with any sections.
+change in `studio/`. `node tools/film.mjs` films a reel here from an invented match, with any sections, style and colour.
 
 ## The voice
 
@@ -188,7 +206,7 @@ real umpire would"), as real umpires do it: the score itself is only ever worded
 
 ## Trying it
 
-- `npm test` runs the rules, the calls, the layouts, the link, the numbers, every kind of reel, the narrator's recording and, where there is a Swift compiler, the Watch's own rules
+- `npm test` runs the rules, the calls, the layouts, the link, the numbers, every kind of reel, the narrator's recording, the songs and, where there is a Swift compiler, the Watch's own rules
   (`SWIFTC=<path>` names one).
 - `node tools/preview.mjs` photographs every iPhone page at six shapes in a browser, and says what doesn't fit.
 - Actions › iPhone simulator builds both apps on a Mac, photographs every page of each, and has the Watch play and call a
@@ -225,6 +243,7 @@ real umpire would"), as real umpires do it: the score itself is only ever worded
   match among iPhone's; that Start on iPhone opens Umpire on the Watch and begins the match there, with the Watch asleep, open,
   and out of reach; that a player added on either is on both; that Health's question is asked once, on iPhone, for both; that
   the score goes on with the wrist down; how soon after the tap a
-  call starts from iPhone, and through a Bluetooth speaker; that a reel is filmed with its sound, its narrator recorded with a real key; Health's question at the
+  call starts from iPhone, and through a Bluetooth speaker; that a reel is filmed with its sound, its narrator recorded with a real key, whole and not whispered, and played on its page with the ring switch on silent; a song
+  composed with a real key; Health's question at the
   first match, the workout in Fitness and what the Watch measured on the match's page; whether a
   row and Fault are easy to hit between points; and the double pinch, which no simulator can make.

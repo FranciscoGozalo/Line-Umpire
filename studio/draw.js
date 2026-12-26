@@ -1,11 +1,17 @@
 /* What a reel is drawn with: a canvas of 1080 by 1920, the app's own dark ground (src/ui/theme.js) with a light at its
    corners, the type, and the curves everything moves on. One page whose contents change in place: nothing cuts, nothing
-   bounces, nothing drawn that isn't the app's own. Lime is the wearer's side here too, and white the other's. */
+   bounces, nothing drawn that isn't the app's own. Lime is the wearer's side here too, and white the other's, unless the
+   reel is in another colour (src/core/looks.js), which wear() puts on. */
+import { LIME } from '../src/core/looks.js';
+
 export const W = 1080;
 export const H = 1920;
 export const PAD = 96;
 export const INNER = W - PAD * 2;
-export const C = { ink: '#FFFFFF', dim: '#A3AEA7', lime: '#D7F24A', soft: 'rgba(255,255,255,0.64)', flat: '#0F1512', rule: 'rgba(255,255,255,0.16)', bar: 'rgba(255,255,255,0.46)', room: 'rgba(255,255,255,0.12)' };
+// lime: what the wearer's side is drawn in, whatever colour that is; dim and flat go with it
+export const C = { ink: '#FFFFFF', dim: LIME.dim, lime: LIME.accent, soft: 'rgba(255,255,255,0.64)', flat: LIME.flat, rule: 'rgba(255,255,255,0.16)', bar: 'rgba(255,255,255,0.46)', room: 'rgba(255,255,255,0.12)' };
+export const SIDE = [C.lime, C.ink]; // the two sides: the wearer's, and the other
+export const BAR = [C.lime, C.bar];
 const FONT = '-apple-system, BlinkMacSystemFont, "SF Pro Display", Inter, "Helvetica Neue", Arial, sans-serif';
 
 export const clamp01 = (x) => Math.max(0, Math.min(1, x));
@@ -63,13 +69,29 @@ export function bar(ctx, x, y, w, h, colour) {
   ctx.fill();
 }
 
-// The umpire's chair, the app's own mark (assets/icon.svg), in a box of `size`.
-export function mark(ctx, x, y, size, colour = C.lime) {
+/* The look a reel is in: from here on everything is drawn in it. Pride's stripes run from one margin to the other, so each
+   piece takes those it stands on. */
+let worn = LIME;
+export const look = () => worn;
+const across = (ctx, stripes, from, to) => { const g = ctx.createLinearGradient(from, 0, to, 0); stripes.forEach((c, i) => g.addColorStop(i / (stripes.length - 1), c)); return g; };
+export function wear(ctx, next = LIME) {
+  if (next.id === worn.id && next.accent === worn.accent) return;
+  worn = next;
+  C.lime = next.stripes ? across(ctx, next.stripes, PAD, W - PAD) : next.accent;
+  C.dim = next.dim;
+  C.flat = next.flat;
+  SIDE[0] = C.lime;
+  BAR[0] = C.lime;
+  kept = null;
+}
+
+// The umpire's chair, the app's own mark (assets/icon.svg), in a box of `size`: all of Pride's colours in it, small as it is.
+export function mark(ctx, x, y, size, colour = worn.stripes ? null : C.lime) {
   ctx.save();
   ctx.translate(x, y);
   ctx.scale(size / 760, size / 760);
   ctx.translate(-149, -132);
-  ctx.strokeStyle = colour;
+  ctx.strokeStyle = colour || across(ctx, worn.stripes, 290, 768);
   ctx.lineWidth = 56;
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
@@ -77,9 +99,12 @@ export function mark(ctx, x, y, size, colour = C.lime) {
   ctx.restore();
 }
 
-/* The ground: near black, with a lime light from beyond the top right corner, a green one from beyond the bottom left and a
-   fainter lime one beside it. They drift, never quite still, along the edges they sit on. Each part is drawn once and laid
-   down for every frame. */
+/* The ground: near black, with a light of the look's colour from beyond the top right corner, a deeper one from beyond the
+   bottom left and a fainter one beside it. They drift, never quite still, along the edges they sit on. Each part is drawn once
+   and laid down for every frame. */
+const LAMPS = [[900, (d) => [1060 - d, -120]], [980, (d) => [20 + d, H + 140]], [640, (d) => [960 - d * 0.4, H + 220]]]; // how wide, and where its middle is
+const drift = (ms) => 380 * (1 - Math.exp(-ms / 20000));
+const fall = (x) => (1 - x) ** 2.2;
 let kept = null;
 function layer(draw, w = W, h = H) {
   const c = document.createElement('canvas');
@@ -90,22 +115,27 @@ function layer(draw, w = W, h = H) {
 }
 function parts() {
   if (kept) return kept;
-  const light = (r, rgb, a) => layer((g) => {
+  kept = LAMPS.map(([r], n) => layer((g) => {
+    const [rgb, a] = worn.lights[n];
     const glow = g.createRadialGradient(r, r, 0, r, r, r);
     // many small steps, eased: a light this wide on near black shows its edges else
-    for (let i = 0; i <= 12; i++) { const x = i / 12; glow.addColorStop(x, `rgba(${rgb},${(a * (1 - x) ** 2.2).toFixed(4)})`); }
+    for (let i = 0; i <= 12; i++) { const x = i / 12; glow.addColorStop(x, `rgba(${rgb},${(a * fall(x)).toFixed(4)})`); }
     g.fillStyle = glow;
     g.fillRect(0, 0, r * 2, r * 2);
-  }, r * 2, r * 2);
-  kept = { top: light(900, '215,242,74', 0.3), foot: light(980, '58,132,97', 0.62), side: light(640, '215,242,74', 0.16) };
+  }, r * 2, r * 2));
   return kept;
 }
 export function ground(ctx, ms) {
-  const p = parts();
-  const d = 380 * (1 - Math.exp(-ms / 20000));
+  const d = drift(ms);
   ctx.fillStyle = C.flat;
   ctx.fillRect(0, 0, W, H);
-  ctx.drawImage(p.top, Math.round(1060 - 900 - d), -120 - 900);
-  ctx.drawImage(p.foot, Math.round(20 - 980 + d), H + 140 - 980);
-  ctx.drawImage(p.side, Math.round(960 - 640 - d * 0.4), H + 220 - 640);
+  parts().forEach((lamp, n) => { const [r, at] = LAMPS[n]; const [x, y] = at(d); ctx.drawImage(lamp, Math.round(x - r), y - r); });
+}
+// The ground's own colour at a place, [r, g, b]: what words there are read against (test/looks.test.mjs).
+export function groundAt(of, x, y, ms) {
+  return LAMPS.reduce((under, [r, at], n) => {
+    const [cx, cy] = at(drift(ms));
+    const a = of.lights[n][1] * fall(clamp01(Math.hypot(x - cx, y - cy) / r));
+    return of.lights[n][0].split(',').map((v, i) => under[i] + (Number(v) - under[i]) * a);
+  }, [1, 3, 5].map((i) => parseInt(of.flat.slice(i, i + 2), 16)));
 }

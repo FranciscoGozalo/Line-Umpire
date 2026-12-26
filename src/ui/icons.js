@@ -114,6 +114,12 @@ export function PlayIcon({ size = 24, color: given }) {
   return <SF name="play.fill" size={size} color={color} fill={0.62} drawn={drawn} />;
 }
 
+export function StopIcon({ size = 24, color: given }) {
+  const color = useInk(given);
+  const drawn = <Icon size={size}><Rect x={7} y={7} width={10} height={10} rx={2} fill={color} /></Icon>;
+  return <SF name="stop.fill" size={size} color={color} fill={0.5} drawn={drawn} />;
+}
+
 export function PlusIcon({ size = 24, color: given }) {
   const color = useInk(given);
   const drawn = <Icon size={size}><Path d="M12 5v14M5 12h14" {...line(color, 2.2)} /></Icon>;

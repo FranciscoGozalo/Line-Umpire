@@ -8,7 +8,7 @@ const here = new URL('.', import.meta.url).pathname;
 export async function page() {
   const made = await build({ entryPoints: [join(here, 'entry.js')], bundle: true, write: false, format: 'iife', target: ['safari16'], minify: true, legalComments: 'none', logLevel: 'warning' });
   const js = made.outputFiles[0].text.replace(/<\/script/gi, '<\\/script');
-  return `<!doctype html><html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no"><style>html,body{margin:0;height:100%;overflow:hidden;background:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}canvas{display:block;width:100%;height:100%;object-fit:contain}</style></head><body><canvas id="view" width="1080" height="1920" aria-hidden="true"></canvas><script>${js}</script></body></html>`;
+  return `<!doctype html><html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no"><style>html,body{margin:0;height:100%;overflow:hidden;background:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}canvas,video{display:block;width:100%;height:100%;object-fit:contain}[hidden]{display:none!important}</style></head><body><canvas id="view" width="1080" height="1920" aria-hidden="true"></canvas><video id="film" hidden playsinline controls disablepictureinpicture></video><script>${js}</script></body></html>`;
 }
 export const written = (html) => `// Written by studio/build.mjs: change studio/, then npm run studio.\nexport default ${JSON.stringify(html)};\n`;
 

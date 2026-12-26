@@ -16,6 +16,7 @@ import { isOver, isPair, sideNames, stateOf, wayOf } from './match.js';
 import { fnv } from './names.js';
 import { board, newScore, point } from './score.js';
 import { long, statsOf } from './stats.js';
+import { styleOf } from './styles.js';
 
 const other = (side) => 1 - side;
 const SETS = ['first set', 'second set', 'final set'];
@@ -36,7 +37,8 @@ export const ARCS = {
   runaway: { title: 'The Runaway', secret: false, how: 'It was one-sided and quick. Keep it short, sure of itself and generous to {B}. It is about form, never about how badly anyone lost.' },
   control: { title: 'In Control', secret: false, how: '{A} won it without a crisis. Find the one passage of play that decided it and build to that.' },
 };
-export const TONES = ['low', 'building', 'hushed', 'struck', 'warm', 'wry'];
+// How a line is said, within its style (styles.js how): plainly, building, stiller than the rest, struck like a bell, warmly, wryly.
+export const TONES = ['plain', 'building', 'still', 'struck', 'warm', 'wry'];
 
 /* The match again from its first point: the score before each (states[i] after i points), what each point did, and each
    game { side, set, before, after, at }. */
@@ -374,14 +376,14 @@ const words = (line) => String(line).split(/\s+/).filter((w) => /[\p{L}\p{N}{]/u
 
 /* Whether lines are this match's: { ok, lines (put right where that changes nothing said), problems: [in words for whoever
    wrote them] }. slots: the pages' that need one, in the order they are heard (reel.js slotsOf); whatever is before 'after'
-   is before the umpire's last call. */
-export function checked(script, plot, slots) {
+   is before the umpire's last call. alone: one line by itself, however long the rest may turn out to be. */
+export function checked(script, plot, slots, { alone = false } = {}) {
   const problems = [];
   const given = script && Array.isArray(script.lines) ? script.lines : [];
   const byId = new Map(plot.facts.map((f) => [f.id, f]));
   const all = given.filter((x) => x && slots.includes(x.slot)).map((x) => ({
     slot: x.slot, line: String(x.line || '').replace(/\s+/g, ' ').replace(/'/g, '’').trim(),
-    facts: Array.isArray(x.facts) ? x.facts.map(String) : [], tone: TONES.includes(x.tone) ? x.tone : 'low',
+    facts: Array.isArray(x.facts) ? x.facts.map(String) : [], tone: TONES.includes(x.tone) ? x.tone : 'plain',
   })).sort((x, y) => slots.indexOf(x.slot) - slots.indexOf(y.slot));
   let spoken = 0;
   const heard = new Set();
@@ -410,7 +412,7 @@ export function checked(script, plot, slots) {
   });
   const without = slots.filter((id) => !heard.has(id));
   if (without.length) problems.push(`There is no line for ${without.join(', ')}.`);
-  if (spoken > LIMITS.each * slots.length) problems.push(`The narrator says ${spoken} words in all: keep to ${LIMITS.each * slots.length} at most.`);
+  if (!alone && spoken > LIMITS.each * slots.length) problems.push(`The narrator says ${spoken} words in all: keep to ${LIMITS.each * slots.length} at most.`);
   return { ok: !problems.length, lines: all, problems };
 }
 
@@ -419,10 +421,8 @@ export function placeholders(plot) {
   return ['A', 'B'].flatMap((x) => (plot.sides[x].name ? [`{${x}}`, ...plot.sides[x].players.map((_, i) => `{${x}${i + 1}}`)] : []));
 }
 
-/* How each tone is asked of the voice: its delivery in brackets, which is heard and never said, as the umpire's calls have
-   theirs; and the narrator is always The Tennis Broker, low and slow, the cinema's voice rather than the chair's. */
-const HOW = { low: '[low, slow, cinematic]', building: '[building, intense]', hushed: '[hushed, close, slow]', struck: '[struck, deliberate]', warm: '[warm, proud, slow]', wry: '[dry, amused, slow]' };
-export const deliveryOf = (line, plot) => `${HOW[line.tone] || HOW.low} ${named(line.line, plot)}`;
+// What is asked of the voice for a line: how it is said, in brackets, which is heard and never read out, then its words.
+export const deliveryOf = (line, plot, style) => { const { how } = styleOf(style); return `${how[line.tone] || how.plain} ${named(line.line, plot)}`; };
 
 // What tells one match from another, and one page of it (of), so that each begins its words somewhere of its own.
 export const seedOf = (plot, of = '') => fnv(`${plot.id}:${of}`);

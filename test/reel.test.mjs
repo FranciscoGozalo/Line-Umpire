@@ -9,7 +9,7 @@ import { MODEL, askFor, askedPlainly, requestFor, writeLines } from '../src/core
 import { ownLines } from '../src/core/lines.js';
 import { MUSIC, SECTIONS, USUAL, allSlots, bodyRows, cuesOf, reelOf, saidIn, sectionsOf, slotsOf } from '../src/core/reel.js';
 import { narrated, spokenIn, wavSeconds } from '../src/core/narrator.js';
-import { levels, playings } from '../studio/film.js';
+import { gapAt, levels, playings } from '../studio/film.js';
 
 const FOUR = [['Priya', 'Lewis'], ['Callum', 'Rhona']];
 const ALL = SECTIONS.map((x) => x.id);
@@ -290,7 +290,7 @@ test('what is heard: each at its moment, and only what is asked for', () => {
 
 test('the music gives way to a voice and is gone in the silence, and a short track is joined to itself', () => {
   const level = (points, t) => { const i = points.findIndex(([x]) => x > t); if (i < 0) return points.at(-1)[1]; const [a, b] = [points[i - 1], points[i]]; return a[1] + ((b[1] - a[1]) * (t - a[0])) / (b[0] - a[0]); };
-  const p = levels([[1, 3, 0.22], [3.4, 5, 0.22], [5.2, 6.3, 0.03], [6.5, 7, 0.22]], 20, 20);
+  const p = levels([[1, 3, 0.22], [3.4, 5, 0.22], [5.2, 6.3, 0.03], [6.5, 7, 0.22]]);
   p.reduce((x, y) => { assert.ok(y[0] >= x[0]); return y; });
   assert.equal(level(p, 0), 0.63);
   for (const t of [1, 2.9, 3.2, 4.9]) assert.ok(Math.abs(level(p, t) - 0.22) < 1e-9, `${t}: ${level(p, t)}`);
@@ -303,7 +303,15 @@ test('the music gives way to a voice and is gone in the silence, and a short tra
     assert.ok(two.from >= two.at && one.to <= 40 && one.to > two.from, 'both are playing where one gives way');
     if (where) assert.ok(two.from >= where[0] && one.to <= where[1], `${two.from}`);
   }
-  assert.equal(level(levels([], 25, 40), 25), 0, 'one longer than the reel is let down');
+  // one longer than the reel is heard from part of the way in, so that it ends with it
+  assert.deepEqual(playings(25, 40), [{ at: -15, from: 0, to: null }]);
+  assert.deepEqual(levels([]), [[0, 0.63]]);
+  // where a song's own silence is heard, for the note on it
+  assert.equal(gapAt(null, playings(25, 25), 25), null);
+  assert.equal(gapAt(12, playings(25, 25), 25), 12);
+  assert.equal(gapAt(16, playings(15, 25), 15), 6, 'a longer one is part of the way in');
+  assert.equal(gapAt(3, playings(15, 25), 15), null, 'before the reel begins');
+  assert.equal(gapAt(12, playings(25, 25), 25, [[11.8, 13, 0.03]]), null, 'the reel is silent there itself');
 });
 
 test('a recording’s length is read from the recording', () => {

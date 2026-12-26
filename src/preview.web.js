@@ -6,6 +6,9 @@ const sample = typeof window === 'undefined' ? null : sampleFor(window.location.
 export const previewScreen = sample && sample.screen;
 export const previewed = sample && sample.state;
 export const previewMake = !!(sample && sample.make);
+export const previewMade = !!(sample && sample.made);
+export const previewPane = (sample && sample.pane) || null;
+export const previewChoices = (sample && sample.choices) || {}; // what the last reel was made with
 export const previewMenu = sample && sample.menu;
 export const previewKeys = !!(sample && sample.keys);
 const inset = ((sample && sample.inset) || '').split(',').map(Number);

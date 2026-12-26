@@ -9,6 +9,8 @@
      over       on an open Duo upright: left above the fold and right below it, instead of one long column
      foot       its main button: under the right half on an open Duo, under the left one where it is low, else at the foot
      footLeft   something at the foot of the left half (else at the foot)
+     within     which of the page's own parts is open, for one that opens in its place: it starts at its head, and the page is
+                back where it was once it closes (null)
    */
 import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Platform, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
@@ -52,13 +54,24 @@ export function Corner({ children, shape: sh }) {
 const Hold = createContext(() => {});
 export const useHold = () => useContext(Hold); // useHold()(true): the page stays still while a finger slides along something
 
-function Pane({ box, pad, top, foot, back, children, still }) {
+function Pane({ box, pad, top, foot, back, children, still, within = null }) {
   const sh = useShape();
+  const list = useRef(null);
+  const at = useRef(0); // how far down the page itself is
+  const seen = useRef(within);
+  useEffect(() => {
+    if (seen.current === within) return;
+    const to = within ? 0 : at.current;
+    seen.current = within;
+    if (list.current) list.current.scrollTo({ y: to, animated: false });
+  }, [within]);
   const [held, hold] = useState(false);
   const far = useRef(new Animated.Value(0)).current;
   const gone = useRef(false);
   const scrolled = (e) => {
-    const now = e.nativeEvent.contentOffset.y > 10;
+    const { y } = e.nativeEvent.contentOffset;
+    if (!within && !seen.current) at.current = y;
+    const now = y > 10;
     if (now === gone.current) return;
     gone.current = now;
     Animated.timing(far, { toValue: now ? 1 : 0, duration: 200, useNativeDriver: Platform.OS !== 'web' }).start();
@@ -69,6 +82,7 @@ function Pane({ box, pad, top, foot, back, children, still }) {
     <View style={[s.pane, box]}>
       {still ? <View style={[pad, { paddingTop: top }]}>{children}</View> : (
         <ScrollView
+          ref={list}
           onScroll={scrolled}
           scrollEventThrottle={32}
           scrollEnabled={!held}
@@ -88,7 +102,7 @@ function Pane({ box, pad, top, foot, back, children, still }) {
   );
 }
 
-export function Page({ title, bar, tool, onBack, actions, left, right, over, near, foot, footLeft }) {
+export function Page({ title, bar, tool, onBack, actions, left, right, over, near, foot, footLeft, within }) {
   const sh = useShape();
   const T = useType();
   const { w, h, pad, mid, kind } = sh;
@@ -107,7 +121,7 @@ export function Page({ title, bar, tool, onBack, actions, left, right, over, nea
     panes = (
       <>
         <Pane key="l" box={{ left: 0, top: 0, width: mid, height: h }} pad={at[0]} top={top} foot={!!own[0]} back={!!onBack}>{head}{left}</Pane>
-        <Pane key="r" box={{ left: mid, top: 0, width: w - mid, height: h }} pad={at[1]} top={pad.t + 2} foot={!!own[1]}>{right}</Pane>
+        <Pane key="r" box={{ left: mid, top: 0, width: w - mid, height: h }} pad={at[1]} top={pad.t + 2} foot={!!own[1]} within={within}>{right}</Pane>
       </>
     );
     feet = own.map((x, i) => x && <View key={i} style={[s.at, { bottom: pad.b, left: i ? mid + gap : pad.l, width: i ? w - mid - gap - pad.r : mid - gap - pad.l }]}>{x}</View>);
@@ -115,11 +129,11 @@ export function Page({ title, bar, tool, onBack, actions, left, right, over, nea
     panes = (
       <>
         <Pane key="l" box={{ left: 0, top: 0, width: w, height: mid }} pad={inside} top={top} back={!!onBack} still>{head}{left}</Pane>
-        <Pane key="r" box={{ left: 0, top: mid, width: w, height: h - mid }} pad={inside} top={18} foot={!!foot}>{right}</Pane>
+        <Pane key="r" box={{ left: 0, top: mid, width: w, height: h - mid }} pad={inside} top={18} foot={!!foot} within={within}>{right}</Pane>
       </>
     );
   } else {
-    panes = <Pane key="l" box={{ left: 0, top: 0, width: w, height: h }} pad={inside} top={top} foot={!!(foot || footLeft)} back={!!onBack}>{head}{left}{right ? <View style={near ? s.near : s.next}>{right}</View> : null}</Pane>;
+    panes = <Pane key="l" box={{ left: 0, top: 0, width: w, height: h }} pad={inside} top={top} foot={!!(foot || footLeft)} back={!!onBack} within={within}>{head}{left}{right ? <View style={near ? s.near : s.next}>{right}</View> : null}</Pane>;
   }
   if (!two && (foot || footLeft)) {
     const wide = Math.min(w - pad.l - pad.r, 380);

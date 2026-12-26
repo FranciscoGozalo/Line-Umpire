@@ -1,5 +1,5 @@
 /* A match's reel on iPhone: studio/'s page in a web view, playing it, and filming it when asked. make() answers with the
-   film as a file for the share sheet. (Studio.web.js: the same page in a frame.) */
+   film as a file for the share sheet, and play() shows it here with its sound. (Studio.web.js: the same page in a frame.) */
 import React, { forwardRef, useEffect, useImperativeHandle, useRef } from 'react';
 import { Directory, File, Paths } from 'expo-file-system';
 import { WebView } from 'react-native-webview';
@@ -19,10 +19,12 @@ function room() {
 
 const OPENING = 30000; // how long a reel asked for early waits for its page
 
-/* Through its ref: make({ content, name, music, cues, onProgress }) → { uri, silent }, and cancel(). name: the file's; cues: what is
-   heard in it (src/core/reel.js cuesOf). Asked for before the page has opened, a reel waits for it and is then made. content: the
-   reel shown playing; still: one picture of it. */
-export const Studio = forwardRef(function Studio({ content, still, style }, ref) {
+/* Through its ref: make({ content, name, music, cues, onProgress }) → { uri, silent, gap (where its music falls silent, or null) },
+   and cancel(). name: the file's; cues: what is heard in it (src/core/reel.js cuesOf). Asked for before the page has opened, a
+   reel waits for it and is then made. play(wait): the film just made, watched with its sound in the reel's place, until content
+   changes (wait: from its own button). hear(track in base64, or null): a song by itself; onHeard() once it is over or was stopped. content: the reel shown
+   playing; still: one picture of it. label: what the film is, to VoiceOver, once there is one to play. */
+export const Studio = forwardRef(function Studio({ content, still, style, onHeard, label }, ref) {
   const web = useRef(null);
   const ready = useRef(false);
   const job = useRef(null);
@@ -51,12 +53,15 @@ export const Studio = forwardRef(function Studio({ content, still, style }, ref)
       job.current = { ok, no, name, onProgress, file: null, ask: `studio.make(${JSON.stringify({ content: reel, music, cues })})`, wait: null };
       if (ready.current) begin(); else job.current.wait = setTimeout(() => fail('stopped'), OPENING);
     }),
+    play: (wait) => run(`studio.play(${!!wait})`),
+    hear: (track) => run(`studio.hear(${JSON.stringify(track || null)})`),
     cancel: () => { if (job.current && job.current.ask) fail('cancelled'); else run('studio.cancel()'); },
   }));
   const heard = (event) => {
     let m;
     try { m = JSON.parse(event.nativeEvent.data); } catch (e) { return; }
     if (m.type === 'ready') { ready.current = true; show(); begin(); return; }
+    if (m.type === 'heard') { if (onHeard) onHeard(); return; }
     const j = job.current;
     if (!j) return;
     if (m.type === 'progress') { j.onProgress(m.p); return; }
@@ -70,7 +75,7 @@ export const Studio = forwardRef(function Studio({ content, still, style }, ref)
         j.file.writeSync(m.data, { encoding: 'base64', append: true });
       } else if (m.type === 'done') {
         job.current = null;
-        j.ok({ uri: j.file.uri, silent: m.silent });
+        j.ok({ uri: j.file.uri, silent: m.silent, gap: m.gap });
       }
     } catch (e) {
       fail('full');
@@ -91,8 +96,9 @@ export const Studio = forwardRef(function Studio({ content, still, style }, ref)
       automaticallyAdjustContentInsets={false}
       contentInsetAdjustmentBehavior="never"
       onContentProcessDidTerminate={gone}
-      accessibilityElementsHidden
-      importantForAccessibility="no-hide-descendants"
+      accessibilityElementsHidden={!label}
+      importantForAccessibility={label ? 'yes' : 'no-hide-descendants'}
+      accessibilityLabel={label}
       style={[{ backgroundColor: 'transparent' }, style]}
     />
   );

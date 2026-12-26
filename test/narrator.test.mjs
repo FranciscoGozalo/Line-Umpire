@@ -1,4 +1,5 @@
-/* The narrator as iPhone records it (src/narrator.js, src/elevenlabs.js), with a stand-in for ElevenLabs, for the files and
+/* The narrator as iPhone records it (src/narrator.js, src/elevenlabs.js), and a reel's songs as it has them composed (src/songs.js),
+   with a stand-in for ElevenLabs, for the files and
    for the Keychain: what is asked for, what is kept, and what is said when it can't be had. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -18,11 +19,11 @@ const FAKES = {
     export class File { constructor(...p) { this.path = p.map((x) => x.path || x).join('/'); } get exists() { return files().has(this.path); } get size() { return files().get(this.path).data.length; }
       get modificationTime() { return files().get(this.path).at; } create() { if (globalThis.phone.full) throw new Error('no space'); files().set(this.path, { data: new Uint8Array(), at: ++globalThis.phone.now }); }
       delete() { files().delete(this.path); } writeSync(d) { files().get(this.path).data = d; } base64Sync() { return Buffer.from(files().get(this.path).data).toString('base64'); } textSync() { return ''; } }`,
-  './preview': 'export const previewScreen = null, previewKeys = false;',
+  './preview': 'export const previewScreen = null, previewKeys = false, previewChoices = {};',
   './secure': 'const s = () => globalThis.phone.secrets; export const getSecret = async (n) => s().get(n) || null; export const setSecret = async (n, v) => { if (v) s().set(n, v); else s().delete(n); return true; };',
 };
 const made = await build({
-  stdin: { contents: "export * from './src/narrator.js'; export { keepKey, keyNow } from './src/elevenlabs.js';", resolveDir: root },
+  stdin: { contents: "export * from './src/narrator.js'; export { keepKey, keyNow } from './src/elevenlabs.js'; export * from './src/songs.js';", resolveDir: root },
   bundle: true, write: false, format: 'esm', logLevel: 'error',
   plugins: [{ name: 'fakes', setup(b) { b.onResolve({ filter: /.*/ }, (a) => (FAKES[a.path] ? { path: a.path, namespace: 'fake' } : null)); b.onLoad({ filter: /.*/, namespace: 'fake' }, (a) => ({ contents: FAKES[a.path] })); } }],
 });
@@ -40,7 +41,7 @@ function phone({ voices = VOICES, say = () => answer(200, new Uint8Array(48000))
   };
   return globalThis.phone;
 }
-const LINE = '[hushed, close, slow] One point from losing it all.';
+const LINE = '[calm] [unhurried] One point from losing it all.';
 
 test('a line is recorded once in The Tennis Broker voice, and kept', async () => {
   const { keepKey, recordLine, recordedFor, recordingOf } = await import(file);
@@ -115,4 +116,86 @@ test('a Claude key is one of Anthropic’s, and is shown without giving it away'
   await forgetClaudeKey();
   assert.deepEqual(await claudeKey(), { key: null, state: 'none' });
   globalThis.phone.fetch = asked;
+});
+
+test('a line’s recording can be let go, to be recorded afresh', async () => {
+  const { keepKey, recordLine, recordedFor, forgetLines } = await import(file);
+  const p = phone();
+  await keepKey(KEY);
+  await recordLine(LINE);
+  assert.equal(recordedFor(LINE), 3);
+  forgetLines([LINE, 'one never recorded']);
+  assert.equal(recordedFor(LINE), null);
+  await recordLine(LINE);
+  assert.equal(p.asked.filter((x) => x.url.includes('text-to-speech')).length, 2);
+});
+
+/* A song is asked for by XMLHttpRequest, the one way an iPhone can be told to wait more than a minute. */
+function composer(answers) {
+  const asked = [];
+  globalThis.XMLHttpRequest = class {
+    headers = {};
+    open(method, url) { Object.assign(this, { method, url }); }
+    setRequestHeader(name, value) { this.headers[name] = value; }
+    send(body) {
+      asked.push({ ...this, body: JSON.parse(body) });
+      const [status, data] = answers.shift();
+      setTimeout(() => { if (!status) { this.onerror(); return; } this.status = status; this.response = data.buffer || new TextEncoder().encode(JSON.stringify(data)).buffer; this.onload(); }, 5);
+    }
+  };
+  return asked;
+}
+const SONG = (seconds) => new Uint8Array(seconds * 16000);
+test('a song is composed once with one’s own key, stays for its match, and is there for others only once it is kept', async () => {
+  const { keepKey, composeSong, composing, keepSong, keptSongs, removeSong, songById, songData, songFor } = await import(file);
+  const p = phone();
+  const about = { match: 'm1', label: 'Morag v Sam, Sun 20 Dec' };
+  const songs = () => [...p.files.keys()].filter((k) => k.includes('.songs/')).length;
+  let asked = composer([]);
+  assert.equal((await composeSong('clay', 47.36, about)).state, 'none');
+  assert.equal(asked.length, 0, 'nothing is asked of anyone without a key');
+
+  await keepKey(KEY);
+  asked = composer([[200, SONG(47)]]);
+  const both = [composeSong('clay', 47.36, about), composeSong('clay', 47.36, about)];
+  assert.ok(composing('m1', 'clay') && !composing('m1', 'park'));
+  const [one, two] = await Promise.all(both);
+  assert.equal(asked.length, 1, 'asked for twice while it is being composed, it is paid for once');
+  assert.equal(one.song.id, two.song.id);
+  assert.ok(!composing('m1', 'clay'));
+  const [req] = asked;
+  assert.deepEqual([req.method, req.url.split('?')[0], req.headers['xi-api-key'], req.timeout], ['POST', 'https://api.elevenlabs.io/v1/music', KEY, 240000]);
+  assert.equal(req.body.music_length_ms, 47360);
+  assert.equal(songFor('m1', 'clay').id, one.song.id);
+  assert.equal(songFor('m2', 'clay'), null);
+  assert.equal(Buffer.from(songData(one.song), 'base64').length, 47 * 16000);
+  assert.deepEqual(keptSongs(), []);
+
+  // kept, it outlasts the next; not kept, it doesn't
+  keepSong(one.song.id, true);
+  composer([[200, SONG(30)], [200, SONG(31)]]);
+  await new Promise((ok) => setTimeout(ok, 5));
+  const next = (await composeSong('park', 30, about)).song;
+  assert.equal(songs(), 2);
+  await new Promise((ok) => setTimeout(ok, 5));
+  await composeSong('hard', 31, { ...about, match: 'm2' });
+  assert.equal(songById(next.id), null);
+  assert.equal(songs(), 2);
+  assert.deepEqual(keptSongs().map((s) => [s.style, s.label]), [['clay', about.label]]);
+  removeSong(one.song.id);
+  assert.deepEqual([keptSongs().length, songs(), songData(one.song)], [0, 1, null]);
+});
+
+test('a song that can’t be had says why, and leaves what there was', async () => {
+  const { keepKey, composeSong, songFor } = await import(file);
+  const p = phone();
+  await keepKey(KEY);
+  const about = { match: 'm9', label: '' };
+  composer([[200, SONG(20)], [401, { detail: { status: 'missing_permissions' } }], [402, { detail: { message: 'Upgrade' } }], [0], [200, SONG(1)], [200, SONG(20)]]);
+  const { song } = await composeSong('show', 20, about);
+  for (const state of ['closed', 'plan', 'offline', 'failed']) assert.equal((await composeSong('show', 20, about)).state, state);
+  p.full = true;
+  await new Promise((ok) => setTimeout(ok, 5));
+  assert.equal((await composeSong('show', 20, about)).state, 'full');
+  assert.equal(songFor('m9', 'show').id, song.id);
 });

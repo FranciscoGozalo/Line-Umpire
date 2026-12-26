@@ -1,7 +1,7 @@
 /* A past match's reel as a film, drawn by the app's own studio/ in Chromium, frame by frame, with its sound: to look at
    without an iPhone.
 
-     node tools/film.mjs [--match 0] [--sections meet,sets,turn | --sections all] [--turn 0] [--narrator <folder>]
+     node tools/film.mjs [--match 0] [--sections meet,sets,turn | --sections all] [--turn 0] [--style trailer] [--colour lime] [--hue 300] [--narrator <folder>]
                          [--still 2000,6000] --out reel.mp4
 
    --match is one of the sample matches (src/core/sample.js); --sections those ticked (src/core/reel.js), the usual ones
@@ -16,6 +16,7 @@ import { join, resolve } from 'node:path';
 import { build } from 'esbuild';
 import { spokenNames } from '../src/core/match.js';
 import { ownLines } from '../src/core/lines.js';
+import { lookOf } from '../src/core/looks.js';
 import { allSlots, cuesOf, reelOf, SECTIONS, USUAL } from '../src/core/reel.js';
 import { pastMatches } from '../src/core/sample.js';
 import { plotOf } from '../src/core/story.js';
@@ -32,13 +33,13 @@ const day = new Date(match.id).toLocaleDateString('en-GB', { weekday: 'short', d
 const long = (f) => Number(execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', f], { encoding: 'utf8' }));
 
 const plot = plotOf(match, { matches: past, said: spokenNames(match.setup).map(() => false) });
-const lines = ownLines(plot, allSlots(match, plot), Number(arg('--turn', 0)));
+const lines = ownLines(plot, allSlots(match, plot), Number(arg('--turn', 0)), arg('--style', undefined));
 const asked = arg('--sections', '');
 const chosen = asked === 'all' ? SECTIONS.map((x) => x.id) : asked ? asked.split(',') : USUAL;
 const told = arg('--narrator', '');
 const files = (part) => (part.who === 'umpire' ? part.say.map((id) => join(root, `assets/voice/${id}.wav`)) : [join(told, `${part.slot}.mp3`)]).filter(existsSync);
 const seconds = (part) => (part.who === 'silence' ? 0 : files(part).reduce((n, f) => n + long(f), 0)) || null;
-const content = reelOf(match, plot, { chosen, lines, day, narrator: !!told, seconds });
+const content = reelOf(match, plot, { chosen, lines, day, narrator: !!told, seconds, look: lookOf(arg('--colour', 'lime'), Number(arg('--hue', 300))) });
 const { ms } = content;
 const FPS = 30;
 const PAGES = 3;
@@ -86,7 +87,7 @@ if (still) {
   let sound = [];
   if (existsSync(track)) {
     const lasts = long(track);
-    const points = levels(spans, ms / 1000, lasts);
+    const points = levels(spans);
     const level = points.slice(1).reduceRight((rest, [t, v], i) => { const [a, b] = points[i]; return t > a ? `if(lt(t,${t}),${b}+(${v - b})*(t-${a})/${t - a},${rest})` : rest; }, String(points.at(-1)[1]));
     const plays = playings(ms / 1000, lasts, spans);
     const inputs = [...plays.map(() => track), ...voices.map(([f]) => f)];
