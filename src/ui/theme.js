@@ -24,8 +24,6 @@ const LIGHT = {
   line: 'rgba(15, 21, 18, 0.11)',
   fill: 'rgba(15, 21, 18, 0.06)',
   you: '#24744F', // your side: 5.3:1 on the ground, and 3.2:1 beside the ink of the other's
-  wash: 'rgba(215, 242, 74, 0.62)', // under the match's line, where you were ahead
-  wane: 'rgba(15, 21, 18, 0.07)', // and where you weren't
   ring: '#24744F', // round the ball, which light wouldn't show
   lights: [[LIME, 0.42], ['#2F6B4F', 0.2], [LIME, 0.34]],
   panel: 'rgba(255, 255, 255, 0.74)',
@@ -42,8 +40,6 @@ const DARK = {
   line: 'rgba(255, 255, 255, 0.13)',
   fill: 'rgba(255, 255, 255, 0.09)',
   you: LIME,
-  wash: 'rgba(215, 242, 74, 0.2)',
-  wane: 'rgba(255, 255, 255, 0.08)',
   ring: LIME,
   lights: [[LIME, 0.2], ['#2F6B4F', 0.5], [LIME, 0.2]],
   panel: 'rgba(255, 255, 255, 0.065)',
@@ -60,8 +56,6 @@ const ON_CARD = {
   faint: 'rgba(255, 255, 255, 0.6)',
   line: 'rgba(255, 255, 255, 0.2)',
   fill: 'rgba(255, 255, 255, 0.13)',
-  wash: 'rgba(215, 242, 74, 0.3)',
-  wane: 'rgba(255, 255, 255, 0.11)',
 };
 for (const C of [LIGHT, DARK, ON_CARD]) { C.lime = LIME; C.onLime = '#0F1512'; }
 export const PALETTES = { light: LIGHT, dark: DARK, card: ON_CARD };

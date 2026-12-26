@@ -4,6 +4,8 @@
    Every page is made the same way: its title, the narrator's line as its headline (a sentence at a time, as they are said),
    its figures, and at the foot what the umpire calls. Who is playing is on screen throughout, large as the reel opens and
    again at the result, small at the top between; each side has its own colour there and in every figure after. */
+import { bend, curve } from '../src/core/chart.js';
+import { BADGE, CREDIT } from './badge.js';
 import { BAR, C, H, INNER, PAD, SIDE, W, bar, easeOut, fit, font, ground, lerp, lines, look, mark, prog, settle, sizeFor, travel, wear } from './draw.js';
 
 const MOVE = 520; // a piece arriving
@@ -197,16 +199,6 @@ function score(ctx, pair, x, y, size, alpha = 1) {
 
 /* ---------- the line of who led ---------- */
 
-// Who leads, point by point, is all teeth: each is drawn as the middle of the few around it, the ends as they are.
-export function curve(line) {
-  const reach = line.length > 60 ? 3 : line.length > 30 ? 2 : 1;
-  return line.map((v, i) => {
-    const r = Math.min(reach, i, line.length - 1 - i);
-    let sum = 0;
-    for (let n = i - r; n <= i + r; n++) sum += line[n];
-    return sum / (2 * r + 1);
-  });
-}
 // The line as far as it has been played, a soft light between it and level, and a ball at its end.
 function along(ctx, path, end, mid, top, tall) {
   const i = Math.floor(end);
@@ -215,9 +207,7 @@ function along(ctx, path, end, mid, top, tall) {
   if (part > 0 && path[i + 1]) seen.push([lerp(path[i][0], path[i + 1][0], part), lerp(path[i][1], path[i + 1][1], part)]);
   const trace = () => {
     ctx.beginPath();
-    ctx.moveTo(...seen[0]);
-    for (let n = 1; n < seen.length - 1; n++) ctx.quadraticCurveTo(seen[n][0], seen[n][1], (seen[n][0] + seen[n + 1][0]) / 2, (seen[n][1] + seen[n + 1][1]) / 2);
-    ctx.lineTo(...seen[seen.length - 1]);
+    bend(seen, ctx);
   };
   const [ex, ey] = seen[seen.length - 1];
   const level = Math.max(0.001, Math.min(0.999, (mid - top) / tall));
@@ -549,6 +539,29 @@ export function drawFrame(canvas, reel, ms) {
   return canvas;
 }
 
+/* Where to get it, as The Tennis Broker's reels end (Francisco, 26 December 2026): Apple's badge, which only ever fades in where it
+   stays, and Apple's credit line at the foot. */
+const BADGE_H = 116;
+let inks = null;
+function appStore(ctx, p) {
+  if (p <= 0) return;
+  if (!inks) inks = BADGE.paths.map(([d, colour]) => [new Path2D(d), colour]);
+  const size = BADGE_H / BADGE.height;
+  ctx.save();
+  ctx.globalAlpha = p;
+  ctx.save();
+  ctx.translate((W - BADGE.width * size) / 2, 1236);
+  ctx.scale(size, size);
+  for (const [path, colour] of inks) { ctx.fillStyle = colour; ctx.fill(path); }
+  ctx.restore();
+  font(ctx, 24, 400);
+  ctx.fillStyle = C.dim;
+  ctx.textAlign = 'center';
+  const credit = lines(ctx, CREDIT, INNER, 3);
+  credit.forEach((line, i) => ctx.fillText(line, W / 2, H - 86 - (credit.length - 1 - i) * 32));
+  ctx.restore();
+}
+
 /* The header, there from the start; at the end its mark goes to the middle and becomes the last page's. ending: ms since
    the last page's start. */
 function bookends(ctx, day, ms, ending) {
@@ -585,5 +598,6 @@ function bookends(ctx, day, ms, ending) {
     };
     words('Umpire', 128, 800, 1060, 280, C.ink);
     words('Keeps the score. Calls it out loud.', 46, 400, 1144, 440, C.dim);
+    appStore(ctx, easeOut(prog(ending, 760, 480)));
   }
 }

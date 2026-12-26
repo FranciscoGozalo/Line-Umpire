@@ -4,7 +4,7 @@
 import React, { memo, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { PanResponder, Platform, StyleSheet, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
-import Svg, { Circle, ClipPath, Defs, G, Path, Rect } from 'react-native-svg';
+import Svg, { Circle, ClipPath, Defs, G, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 import { flowIn, marksOf, placed, setEnds, setWords, standing } from '../core/chart';
 import { isOver, stateOf } from '../core/match';
 import { long } from '../core/stats';
@@ -17,7 +17,7 @@ import { themed, useColours, useType } from './theme';
 export const Spark = memo(function Spark({ stats, w = 84, h = 26 }) {
   const C = useColours();
   const id = useId().replace(/[^A-Za-z0-9]/g, '');
-  const { base, path } = useMemo(() => flowIn(stats.flow, w, h, 1.5), [stats, w, h]);
+  const { base, path } = useMemo(() => flowIn(stats.flow, w, h, 1.5, 2), [stats, w, h]);
   const half = (key, y, tall, colour) => (
     <React.Fragment key={key}>
       <Defs><ClipPath id={`${id}${key}`}><Rect x={-2} y={y} width={w + 4} height={tall} /></ClipPath></Defs>
@@ -43,20 +43,25 @@ const tick = () => { if (Platform.OS === 'ios') Haptics.selectionAsync().catch((
 const Drawn = memo(function Drawn({ stats, at, w, h, pins }) {
   const C = useColours();
   const id = useId().replace(/[^A-Za-z0-9]/g, '');
-  const { x, base, path } = at;
+  const { x, y, base, path } = at;
+  const last = stats.flow.length - 1;
   const area = `${path}V${base}H${x(0)}z`;
   return (
     <Svg width={w + 2 * OUT} height={h + 2 * OUT} viewBox={`${-OUT} ${-OUT} ${w + 2 * OUT} ${h + 2 * OUT}`} style={{ position: 'absolute', left: -OUT, top: -OUT }}>
       <Defs>
         <ClipPath id={`${id}a`}><Rect x={-4} y={-4} width={w + 8} height={base + 4} /></ClipPath>
         <ClipPath id={`${id}b`}><Rect x={-4} y={base} width={w + 8} height={h - base + 4} /></ClipPath>
+        {/* a soft light between the line and level, as in the reel */}
+        <LinearGradient id={`${id}c`} x1="0" y1={0} x2="0" y2={base} gradientUnits="userSpaceOnUse"><Stop offset="0" stopColor={C.you} stopOpacity={0.42} /><Stop offset="1" stopColor={C.you} stopOpacity={0.03} /></LinearGradient>
+        <LinearGradient id={`${id}d`} x1="0" y1={base} x2="0" y2={h} gradientUnits="userSpaceOnUse"><Stop offset="0" stopColor={C.soft} stopOpacity={0.03} /><Stop offset="1" stopColor={C.soft} stopOpacity={0.36} /></LinearGradient>
       </Defs>
       {setEnds(stats).slice(0, -1).map((n) => <Path key={n} d={`M${x(n)} 0V${h}`} stroke={C.line} strokeWidth={1} />)}
-      <G clipPath={`url(#${id}a)`}><Path d={area} fill={C.wash} /></G>
-      <G clipPath={`url(#${id}b)`}><Path d={area} fill={C.wane} /></G>
+      <G clipPath={`url(#${id}a)`}><Path d={area} fill={`url(#${id}c)`} /></G>
+      <G clipPath={`url(#${id}b)`}><Path d={area} fill={`url(#${id}d)`} /></G>
       <Path d={`M${x(0)} ${base}H${w - 2}`} stroke={C.faint} strokeOpacity={0.55} strokeWidth={1} />
       <G clipPath={`url(#${id}a)`}><Path d={path} fill="none" stroke={C.you} strokeWidth={2.2} strokeLinejoin="round" strokeLinecap="round" /></G>
       <G clipPath={`url(#${id}b)`}><Path d={path} fill="none" stroke={C.soft} strokeWidth={2.2} strokeLinejoin="round" strokeLinecap="round" /></G>
+      {pins.some((p) => p.at === last) ? null : <Circle cx={x(last)} cy={y(last)} r={4.5} fill={y(last) > base + 1 ? C.soft : C.you} />}
       {pins.map((p) => <Circle key={p.at} cx={p.x} cy={p.y} r={4.5} fill={C.bg} stroke={C.ink} strokeWidth={2.2} />)}
     </Svg>
   );
@@ -118,7 +123,7 @@ export function Flow({ match, stats, w, h }) {
             {p.words.map((t) => <Tx key={t} maxFontSizeMultiplier={1} numberOfLines={1} style={[s.words, { textAlign: p.right ? 'right' : 'left' }]}>{t}</Tx>)}
           </View>
         )) : (
-          <View style={[s.lens, { transform: [{ translateX: at.x(on) - LENS / 2 }, { translateY: at.y(v) - LENS / 2 }] }]}>
+          <View style={[s.lens, { transform: [{ translateX: at.x(on) - LENS / 2 }, { translateY: at.y(on) - LENS / 2 }] }]}>
             <Glass style={s.glass}><View style={s.dot} /></Glass>
           </View>
         )}

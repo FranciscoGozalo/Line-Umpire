@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import test from 'node:test';
-import { flowIn, marksOf, placed, setEnds, setWords, standing } from '../src/core/chart.js';
+import { curve, flowIn, marksOf, placed, setEnds, setWords, standing, through } from '../src/core/chart.js';
 import { boardOf, setupOf, stateOf } from '../src/core/match.js';
 import { rivalryOf, rosterOf, tallyOf } from '../src/core/players.js';
 import { pastMatches, sampleFor } from '../src/core/sample.js';
@@ -61,11 +61,11 @@ test('the line of a match takes all its room, and its words lie clear of it, of 
     const stats = statsOf(match);
     for (const [w, h] of [[286, 150], [345, 210], [520, 180], [396, 260], [180, 110]]) {
       const { x, y } = flowIn(stats.flow, w, h);
-      for (const [i, v] of stats.flow.entries()) assert.ok(x(i) >= 0 && x(i) <= w && y(v) >= 0 && y(v) <= h);
+      for (const i of stats.flow.keys()) assert.ok(x(i) >= 0 && x(i) <= w && y(i) >= 0 && y(i) <= h);
       const words = placed(marksOf(stats, stateOf(match).winner), stats.flow, w, h, setEnds(stats).slice(0, -1));
       for (const m of words) {
         assert.ok(m.left >= 0 && m.left + m.width <= w && m.top >= -4 && m.top + m.height <= h + 4);
-        stats.flow.forEach((v, i) => assert.ok(!(x(i) > m.left && x(i) < m.left + m.width && y(v) > m.top && y(v) < m.top + m.height), 'over the line'));
+        stats.flow.forEach((v, i) => assert.ok(!(x(i) > m.left && x(i) < m.left + m.width && y(i) > m.top && y(i) < m.top + m.height), 'over the line'));
       }
       if (words.length === 2) {
         const [a, b] = words;
@@ -231,4 +231,24 @@ test('two sides over the matches between them, whichever side each was on', () =
   assert.deepEqual([all.played, all.won], [4, 3]);
   assert.equal(all.minutes, past.reduce((n, m) => n + statsOf(m).minutes, 0));
   assert.deepEqual([45, 60, 95, 280].map(hours), ['45 min', '1 h', '1½ h', '4½ h']);
+});
+
+test('every line is the same curve, and one with a dot at each of its points goes through them and no higher', () => {
+  const stats = statsOf(pastMatches()[0]);
+  const { x, y, path } = flowIn(stats.flow, 345, 210);
+  assert.match(path, /^M[\d.]+ [\d.]+(Q[\d. ]+)+L[\d.]+ [\d.]+$/);
+  // y is where the curve is, point by point
+  const quads = [...path.matchAll(/Q([\d. ]+)/g)].map((m) => m[1].trim().split(' ').map(Number));
+  const start = path.slice(1).split('Q')[0].split(' ').map(Number);
+  quads.forEach((q, n) => { const from = n ? quads[n - 1].slice(2) : start; if (!n) return; assert.ok(Math.abs((from[1] + 2 * q[1] + q[3]) / 4 - y(n + 1)) < 0.2 && Math.abs((from[0] + 2 * q[0] + q[2]) / 4 - x(n + 1)) < 0.2); });
+  assert.deepEqual([curve([0, 1, 2]), curve([0, 3, 0])], [[0, 1, 2], [0, 1, 0]]);
+  const points = [[0, 40], [10, 20], [20, 60], [30, 60], [40, 10]];
+  const d = through(points);
+  let from = null;
+  for (const [, kind, n] of d.matchAll(/([MC])([^MC]+)/g)) {
+    const v = n.trim().split(' ').map(Number);
+    if (kind === 'C') { const lo = Math.min(from, v[5]); const hi = Math.max(from, v[5]); assert.ok(v[1] >= lo - 0.1 && v[1] <= hi + 0.1 && v[3] >= lo - 0.1 && v[3] <= hi + 0.1); }
+    from = v[v.length - 1];
+  }
+  assert.equal((d.match(/C/g) || []).length, 4);
 });

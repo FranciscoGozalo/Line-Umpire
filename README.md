@@ -183,6 +183,12 @@ highlights", not a report). One reel, in place of the plain one and the trailer 
   which were sent back. The bar fills with the lines. It thinks for most of the time, with a sign of life about once a second: after
   15 seconds without one the log says Waiting to hear from Claude…, and after 90 the connection has gone and the page says so.
   `node tools/pretend-claude.mjs` stands in for Claude, with no key and nothing spent.
+- **It ends as The Tennis Broker's reels do** (Francisco, 26 December 2026): the app's name, Apple's App Store badge (`studio/badge.js`,
+  path for path as Apple supplies it) and Apple's credit line. The badge says Umpire can be downloaded there, so a reel is for
+  sharing once it can be.
+- **One curve everywhere** (the same day: "The card lines are all straight whilst the reels have curves (the curves are much
+  better). Shouldn't it be aligned? One visual language?"): the match's line on its card, the small one beside it in the list and a
+  player's from match to match are drawn as the reel's is, with its soft light and the ball at its end (`src/core/chart.js`).
 - A request Claude declines is answered by another of its models (`fallbacks`). A song is waited for up to four minutes, and a
   story eight for each time it is asked for (`src/patient.js`).
 

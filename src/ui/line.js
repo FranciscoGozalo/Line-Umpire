@@ -1,9 +1,10 @@
-/* A figure from match to match, in percent: one line, a dot for each match, and the figure beside the one chosen, the
+/* A figure from match to match, in percent: one curve, a dot for each match, and the figure beside the one chosen, the
    latest until another is tapped. points: [{ label: the day, value }], the first played first, two at least. label: all of
    it in words, which is what VoiceOver reads (the matches are listed below it on the page as well). */
 import React, { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import Svg, { Circle, Line as Rule, Polyline } from 'react-native-svg';
+import Svg, { Circle, Line as Rule, Path } from 'react-native-svg';
+import { through } from '../core/chart';
 import { Tx } from './kit';
 import { themed, useColours, useType } from './theme';
 
@@ -37,7 +38,7 @@ export function Line({ points, label }) {
           <>
             <Svg width={w} height={TOP + TALL + 8} style={StyleSheet.absoluteFill}>
               {ticks.map((t) => <Rule key={t} x1={AXIS} x2={w} y1={y(t)} y2={y(t)} stroke={C.line} strokeWidth={1} />)}
-              <Polyline points={points.map((p, i) => `${x(i)},${y(p.value)}`).join(' ')} fill="none" stroke={C.you} strokeWidth={2.2} strokeLinejoin="round" strokeLinecap="round" />
+              <Path d={through(points.map((p, i) => [x(i), y(p.value)]))} fill="none" stroke={C.you} strokeWidth={2.2} strokeLinejoin="round" strokeLinecap="round" />
               {points.map((p, i) => <Circle key={i} cx={x(i)} cy={y(p.value)} r={i === chosen ? 6 : 4.5} fill={C.you} stroke={C.bg} strokeWidth={2} />)}
             </Svg>
             {ticks.map((t) => <Tx key={t} maxFontSizeMultiplier={1.2} style={[T.foot, T.num, s.tick, { top: y(t) - 9 }]}>{`${t}%`}</Tx>)}

@@ -2,19 +2,66 @@
    few words on it can stand without lying over it. Plain arithmetic, tested (test/look.test.mjs); drawn by src/ui/flow.js. */
 import { boardOf } from './match.js';
 
+// Who leads, point by point, is all teeth: each is drawn as the middle of the few around it, the ends as they are.
+// far: how many times as far round each it looks, for a line drawn small.
+export function curve(line, far = 1) {
+  const reach = far * (line.length > 60 ? 3 : line.length > 30 ? 2 : 1);
+  return line.map((v, i) => {
+    const r = Math.min(reach, i, line.length - 1 - i);
+    let sum = 0;
+    for (let n = i - r; n <= i + r; n++) sum += line[n];
+    return sum / (2 * r + 1);
+  });
+}
+/* One curve wherever a line is drawn, the reel's (studio/reel.js) and the pages' (Francisco, 26 December 2026: "The card lines are all
+   straight whilst the reels have curves (the curves are much better). Shouldn't it be aligned? One visual language?"): from the
+   middle of one step to the middle of the next, bending towards the point between them. */
+export function bend(points, to) {
+  to.moveTo(...points[0]);
+  for (let n = 1; n < points.length - 1; n++) to.quadraticCurveTo(points[n][0], points[n][1], (points[n][0] + points[n + 1][0]) / 2, (points[n][1] + points[n + 1][1]) / 2);
+  to.lineTo(...points[points.length - 1]);
+}
+// The same, for an SVG.
+function drawn(points) {
+  const out = [];
+  const at = (...n) => n.map((v) => v.toFixed(1)).join(' ');
+  bend(points, { moveTo: (x, y) => out.push(`M${at(x, y)}`), quadraticCurveTo: (a, b, x, y) => out.push(`Q${at(a, b, x, y)}`), lineTo: (x, y) => out.push(`L${at(x, y)}`) });
+  return out.join('');
+}
+/* A curve through every one of its points, for a line with a dot at each: level where the points turn, so that it never goes
+   higher or lower than they do. */
+export function through(points) {
+  const at = (...n) => n.map((v) => v.toFixed(1)).join(' ');
+  const rise = points.slice(1).map((p, i) => (p[1] - points[i][1]) / (p[0] - points[i][0]));
+  const lean = points.map((_, i) => {
+    if (!i || i === points.length - 1) return rise[i ? i - 1 : 0];
+    const [a, b] = [rise[i - 1], rise[i]];
+    return a * b <= 0 ? 0 : (2 * a * b) / (a + b);
+  });
+  return points.map((p, i) => {
+    if (!i) return `M${at(...p)}`;
+    const q = points[i - 1];
+    const third = (p[0] - q[0]) / 3;
+    return `C${at(q[0] + third, q[1] + lean[i - 1] * third, p[0] - third, p[1] - lean[i] * third, ...p)}`;
+  }).join('');
+}
+
 const EDGE = 8;
 const LEAST = 4; // points ahead or behind worth saying
 
-/* { x(i), y(v), base, path }: i the point's number (0 before the first), v how far ahead; base the level line; path the line
-   itself, for an SVG. It takes all the height there is, each side as much of it as it was ahead. */
-export function flowIn(flow, w, h, edge = EDGE) {
-  const hi = Math.max(2, ...flow);
-  const lo = Math.max(2, ...flow.map((v) => -v));
+/* { x(i), y(i), base, path }: i the point's number (0 before the first), y the line's height there; base the level line; path the
+   line itself, for an SVG. It takes all the height there is, each side as much of it as it was ahead. */
+export function flowIn(flow, w, h, edge = EDGE, far = 1) {
+  const line = curve(flow, far);
+  const hi = Math.max(2, ...line);
+  const lo = Math.max(2, ...line.map((v) => -v));
   const each = (h - 2 * edge) / (hi + lo);
   const base = edge + hi * each;
   const x = (i) => 2 + (i / Math.max(1, flow.length - 1)) * (w - 4);
-  const y = (v) => base - v * each;
-  return { x, y, base, path: flow.map((v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)} ${y(v).toFixed(1)}`).join('') };
+  const to = (v) => base - v * each;
+  // the curve passes a little inside each point it bends towards
+  const y = (i) => to(i > 0 && i < line.length - 1 ? (line[i - 1] + 6 * line[i] + line[i + 1]) / 8 : line[i]);
+  return { x, y, base, path: drawn(line.map((v, i) => [x(i), to(v)])) };
 }
 
 /* What is worth marking, the more telling first: { at: the point's number, words }. The furthest side 0 was behind if it won,
@@ -76,7 +123,7 @@ export function placed(marks, flow, w, h, sets = []) {
   const out = [];
   for (const m of marks) {
     const px = x(m.at);
-    const py = y(flow[m.at]);
+    const py = y(m.at);
     const shapes = m.words.length > 1 ? [m.words, [m.words.join(' ')]] : [m.words];
     let best = null;
     for (const words of shapes) {
@@ -89,7 +136,7 @@ export function placed(marks, flow, w, h, sets = []) {
           if (left < 0 || left + width > w || top < -4 || top + height > h + 4) continue;
           if (out.some((o) => left < o.left + o.width + 8 && left + width + 8 > o.left && top < o.top + o.height + 2 && top + height + 2 > o.top)) continue;
           let over = 0;
-          flow.forEach((v, i) => { const xi = x(i); const yi = y(v); if (xi > left - 2 && xi < left + width + 2 && yi > top - 1 && yi < top + height + 1) over++; });
+          flow.forEach((v, i) => { const xi = x(i); const yi = y(i); if (xi > left - 2 && xi < left + width + 2 && yi > top - 1 && yi < top + height + 1) over++; });
           const cut = sets.filter((n) => x(n) > left && x(n) < left + width).length;
           const cost = over * 10 + cut * 0.8 + Math.abs(down) + (right ? 0.5 : 0) + (words.length === 1 && shapes.length > 1 ? 0.25 : 0);
           if (!best || cost < best.cost) best = { cost, over, at: m.at, x: px, y: py, words, left, top, width, height, right };
