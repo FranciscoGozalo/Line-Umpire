@@ -32,14 +32,14 @@ struct Settings: Equatable {
     var plain: [String: Any] { ["workout": workout, "faults": faults, "pinch": pinch, "shots": shots] }
 }
 
-/// A fault just tapped, which for a few seconds can still be called a let. A double fault's point is given at once and shown,
-/// and what follows from it (the score called, the match won) waits until it can't be taken back.
+/// A fault just tapped, which for a few seconds can still be called a let. It is shown at once, a double fault's point with it;
+/// what is said of it ("Fault.", the score) and what follows (the match won) wait until it can't be a let any more.
 struct Hold {
     static let seconds: TimeInterval = 4
     let from: Date
     let until: Date
     let double: Bool
-    /// What a double fault is followed by: the score before it, what the umpire says of it, and the rest there is then.
+    /// The score before it, and what the umpire says of it once it stands.
     let before: Score
     let call: [Line]
 }
@@ -326,32 +326,35 @@ final class Umpire: NSObject, ObservableObject {
         if settings.faults { fault() }
     }
 
-    /// A serve missed: the first makes it a second serve, the second gives the point away. Either can still be a let.
+    /// A serve missed: the first makes it a second serve, the second gives the point away. Either can still be a let, so nothing is
+    /// said until it can't be (Francisco, 27 December 2026: "otherwise the sound comes as fault, followed by let").
     private func fault() {
         guard var next = match, !next.isOver else { return }
         let was = next.score, double = next.second
-        let call = next.fault(recorded(next), ends: says.ends, server: says.server, heart: Pulse.shared.heart)
+        let call = next.fault(recorded(next), ends: says.ends, faults: says.faults, server: says.server, heart: Pulse.shared.heart)
         match = next
         before = nil
         hush()
         hold = Hold(from: Date(), until: Date().addingTimeInterval(Hold.seconds), double: double, before: was, call: call)
         light(Umpire.middle)
         WKInterfaceDevice.current().play(double ? .directionDown : .click)
-        let work = DispatchWorkItem { [weak self] in self?.settle() }
+        let work = DispatchWorkItem { [weak self] in self?.settle(waited: true) }
         holdWork = work
         DispatchQueue.main.asyncAfter(deadline: .now() + Hold.seconds, execute: work)
-        if says.faults { said(Calls.faulted(), shown: []) } else { said([]) }
+        said([])
         AccessibilityNotification.Announcement(double ? "Double fault." : "Second serve.").post()
         played()
     }
 
-    /// The fault stands. After a double fault, what follows from its point.
-    private func settle() {
+    /// The fault stands, and is called: a first one only once it has been waited for, a double fault with what follows from its point.
+    private func settle(waited: Bool = false) {
         guard let was = hold else { return }
         drop()
-        guard was.double, match != nil else { return }
+        guard match != nil else { return }
         // with the app asleep meanwhile, too late to be said
-        landed(was.before, was.call, from: was.from, aloud: Date() < was.until.addingTimeInterval(5))
+        let aloud = Date() < was.until.addingTimeInterval(5)
+        if was.double { return landed(was.before, was.call, from: was.from, aloud: aloud) }
+        if waited, aloud, !was.call.isEmpty { said(was.call, shown: []) }
     }
 
     /// The fault was a let: the serve is played again.
@@ -380,7 +383,7 @@ final class Umpire: NSObject, ObservableObject {
         let big = match.score.games != was.games || match.score.sets.count != was.sets.count
         WKInterfaceDevice.current().play(match.isOver ? .success : big ? .directionUp : .click)
         if match.setup.format.timed && match.rest > 0 { startRest(match.rest, from: from) }
-        said(call, aloud: aloud, shot: shot)
+        said(call, shown: call.filter { $0 != Calls.faulted()[0] }, aloud: aloud, shot: shot)
         if match.isOver { finish() } else { played() }
     }
 
