@@ -1,5 +1,6 @@
-/* A PDF as it is, page by page: iOS's own, in a web view. */
+/* A PDF as it is, page by page (modules/umpire/ios/PagesView.swift). */
+import { requireNativeView } from 'expo';
 import React from 'react';
-import { WebView } from 'react-native-webview';
 
-export const Pages = ({ uri, label, style }) => <WebView source={{ uri }} originWhitelist={['*']} accessibilityLabel={label} allowsLinkPreview={false} setSupportMultipleWindows={false} style={[{ flex: 1, backgroundColor: 'transparent' }, style]} />;
+const Native = requireNativeView('Umpire', 'PagesView');
+export const Pages = ({ uri, label, style }) => <Native uri={uri} accessibilityLabel={label} style={style} />;
