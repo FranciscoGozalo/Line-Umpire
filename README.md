@@ -67,7 +67,19 @@ tennis broker"), wherever it is given whole (`src/core/brand.js`); under its ico
   - *Every Number* (`src/core/figures.js`, `src/core/stats.js`): when it mattered, serving under pressure, game by game, in a row, pace, set by set
     and player by player, the same in the app, in the report and on the website.
   - *Match Report* (`src/core/report.js`, `src/report.js`): a PDF of it all, made here by expo-print from pages laid out to fit, with the line
-    drawn as on the page. Never what Apple Watch measured.
+    drawn as on the page. Never what Apple Watch measured. Its cover has its choices (Francisco, 27 December 2026: "The report should have
+    options for the cover it should also use pills like the tennis broker does and offer a QR code to see it online on the web"; after 1.4.0 (15),
+    JavaScript only): a colour (the reel's seven, `coverColours`), a background (plain, or one of the reel's eight photographs under the colour,
+    drawn by the studio as the reel has them, `studio.cover`), and QR Code, a code at the cover's foot that opens the match's own link on the web
+    (`src/qr.js`; signed in, a link is made as it's turned on; never there unasked; in the PDF the code is a link too). Pills as The Tennis Broker's
+    report has them: Singles or Doubles and the rules on the cover, Winner beside the name, Break among the games. The page shows a whole page of
+    it, as large as its room allows, so the code at the cover's foot is seen as it's chosen (low and wide, a page as wide as its room, scrolled).
+    iOS prints a page a quarter wider than its paper and at 0.8, so it's laid out with `zoom: 1.25` on true A4, and a fade to nothing prints as a
+    disc on black, so the cover's light is drawn in 56 even rings (both seen on a real print, run 52181578147).
+  - *While it's made* (`src/ui/making.js`, `src/core/rally.js`; Francisco, 27 December 2026: "on the "space" where they'll be add an animation like you
+    have here on claude when opening an artefact. Just make it tennis inspired"): where a report or a reel will be, a rally: one ball over a net,
+    struck, landing and rising to be struck back, in the colour chosen, on the ground the thing will have. Two parabolas under one gravity, a
+    short tail, a shadow; nothing else drawn. It fades away as the thing arrives, its words first. With Reduce Motion the ball rests over the net.
   - *Edit Match* (`src/screens/Edit.js`, `editMatch` in `src/core/match.js`): who played, the sets and how it ended. The points seen are kept as far
     as they still fit; games put in have none, and are left out of the numbers (`filled`). On the Watch the score itself can be set (Set Score).
 - **Retired**: a match can end because one side couldn't go on, and the other has won it; one Not Finished counts for nobody.

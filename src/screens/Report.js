@@ -10,7 +10,7 @@ import { BACKGROUNDS, PLAIN } from '../core/photographs';
 import { choices, choose } from '../narrator';
 import { previewMaking, previewScreen } from '../preview';
 import { codeOf } from '../qr';
-import { coverColours } from '../core/report';
+import { PAPER, coverColours } from '../core/report';
 import { makeReport, pagesOf } from '../report';
 import { useSummary } from '../summary';
 import { useMatch } from '../trial';
@@ -22,7 +22,7 @@ import { ShareIcon } from '../ui/icons';
 import { Go, Row, Rows, Section, SwitchRow, Tx } from '../ui/kit';
 import { Making } from '../ui/making';
 import { useNamed } from '../ui/named';
-import { Page, useShape } from '../ui/page';
+import { Page, usePaneWidth, useShape } from '../ui/page';
 import { Pages } from '../ui/pages';
 import { themed, useType } from '../ui/theme';
 
@@ -37,6 +37,7 @@ function Of({ go, back, match }) {
   const T = useType();
   const s = useS();
   const { kind, h, mid, pad } = useShape();
+  const across = usePaneWidth(true, false);
   const { shown, initials, row } = useNamed(match);
   const { paragraphs, writing } = useSummary(shown);
   const { signedIn, links, busy, trouble } = useAccount();
@@ -94,7 +95,12 @@ function Of({ go, back, match }) {
   // what is written of it is waited for: it is the first thing in it; and so is the photograph its cover stands on
   useEffect(() => (writing || !laid ? undefined : make()), [of, laid]);
   const ready = !!made && made.of === of;
-  const tall = Math.round(kind === 'open' ? h - pad.t - 60 - pad.b : kind === 'low' ? h - pad.t - 60 - pad.b - 72 : kind === 'tall' ? mid - pad.t - 60 - 12 : Math.min(480, h * 0.5));
+  /* A whole page, as large as its room lets it be: the cover's choices are made with all of it in view, the code at its foot too.
+     Low and wide, a whole page would be too small to read: there it is as wide as its room, and is scrolled. */
+  const room = kind === 'open' ? h - pad.t - 60 - pad.b : kind === 'low' ? h - pad.t - 60 - pad.b - 72 : kind === 'tall' ? mid - pad.t - 60 - 12 : h - pad.t - 60 - pad.b - 152;
+  const whole = kind !== 'low';
+  const tall = Math.round(whole ? Math.min(room, (across * PAPER.h) / PAPER.w) : room);
+  const sized = whole ? { height: tall, width: Math.round((tall * PAPER.w) / PAPER.h), alignSelf: 'center' } : { height: tall };
   const can = signedIn || !!token;
   return (
     <Page
@@ -102,7 +108,7 @@ function Of({ go, back, match }) {
       bar="Match Report"
       over
       left={(
-        <View style={[s.frame, { height: tall }]}>
+        <View style={[s.frame, sized]}>
           {/* the one made before stays to be looked at while the next is made */}
           {failed ? <View style={s.wait}><Tx style={[T.say, s.words]} accessibilityLiveRegion="polite">The report couldn’t be made. Free some space on this iPhone, then try again.</Tx></View>
             : made ? <Pages uri={made.uri} html={made.html} label={`Match report${initials ? ', with initials' : ''}`} style={s.pages} /> : null}
