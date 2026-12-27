@@ -1,0 +1,38 @@
+# Umpire's website and server (web/). The app is built by EAS, never here.
+[build]
+  base = "web"
+  command = "npm run build"
+  publish = "dist"
+
+[functions]
+  directory = "netlify/functions"
+  node_bundler = "esbuild"
+
+# The pages the app's one script draws, each at an address of its own
+[[redirects]]
+  from = "/matches"
+  to = "/app.html"
+  status = 200
+[[redirects]]
+  from = "/matches/*"
+  to = "/app.html"
+  status = 200
+[[redirects]]
+  from = "/players"
+  to = "/app.html"
+  status = 200
+[[redirects]]
+  from = "/players/*"
+  to = "/app.html"
+  status = 200
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    Content-Security-Policy = "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
+    Referrer-Policy = "no-referrer"
+    X-Content-Type-Options = "nosniff"
+[[headers]]
+  for = "/.well-known/apple-app-site-association"
+  [headers.values]
+    Content-Type = "application/json"

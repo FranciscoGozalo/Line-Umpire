@@ -1,0 +1,171 @@
+import assert from 'node:assert/strict';
+import { after, before, test } from 'node:test';
+import { playedOut } from '../../src/core/sample.js';
+import { answer } from '../server/api.js';
+import { SITE, authenticator, startDatabase, visitor } from './support.mjs';
+
+let db;
+before(async () => { db = await startDatabase(); });
+after(() => db.close());
+const q = async (text, v) => (await db.query(text, v)).rows;
+const played = (at, a = 'Morag', b = 'Sam', seed = 36, more = {}) => playedOut({ at, players: [[a, ''], [b, '']], seed, edge: 0.02, final: 'tiebreak', shots: true, ...more });
+const DAY = (n) => `2026-12-${String(n).padStart(2, '0')}T10:32:00.000Z`;
+
+test('an account is a name and a passkey; signed in with it again, it is the same one', async () => {
+  const morag = visitor(answer);
+  assert.equal((await morag.ask('GET', '/api/me')).status, 401);
+  const joined = await morag.join('  Morag ');
+  assert.equal(joined.status, 200);
+  assert.equal(joined.name, 'Morag');
+  assert.equal(joined.token, undefined, 'a page is never told what its sign-in is');
+  assert.match(joined.set, /HttpOnly; SameSite=Lax/);
+  assert.equal((await morag.ask('GET', '/api/me')).name, 'Morag');
+  await morag.ask('POST', '/api/sign-out', {});
+  assert.equal((await morag.ask('GET', '/api/me')).status, 401);
+  assert.equal((await morag.signIn()).name, 'Morag');
+  assert.equal((await q('SELECT count(*)::int n FROM accounts WHERE name = $1', ['Morag']))[0].n, 1);
+  assert.equal((await visitor(answer).join('   ')).status, 400);
+});
+
+test('a passkey answers only what it was asked, once, and here', async () => {
+  const x = visitor(answer);
+  const asked = await x.ask('POST', '/api/passkey', { new: true, name: 'Ada' });
+  const passkey = x.key.make(asked);
+  assert.equal((await x.ask('POST', '/api/join', { name: 'Ada', passkey: x.key.make(asked, 'https://elsewhere.example') })).status, 400);
+  assert.equal((await x.ask('POST', '/api/join', { name: 'Ada', passkey })).status, 400, 'the question was spent on the try before');
+  assert.equal((await x.join('Ada')).status, 200);
+  // another key's signature over a passkey's name, a question made for a new account, and one never asked
+  const o = await x.ask('POST', '/api/passkey', {});
+  const other = authenticator().sign(o);
+  assert.equal((await x.ask('POST', '/api/sign-in', { passkey: { ...other, id: x.key.id, rawId: x.key.id } })).status, 400);
+  const fresh = await x.ask('POST', '/api/passkey', { new: true, name: 'Ada' });
+  assert.equal((await x.ask('POST', '/api/sign-in', { passkey: x.key.sign({ challenge: fresh.challenge, rpId: 'umpire.example' }) })).status, 400);
+  assert.equal((await x.ask('POST', '/api/sign-in', { passkey: x.key.sign({ challenge: 'bWFkZSB1cA', rpId: 'umpire.example' }) })).status, 400);
+  assert.equal((await visitor(answer).signIn()).status, 404);
+  for (const passkeyOf of [null, {}, 'x', { id: x.key.id }]) assert.ok([400, 404].includes((await x.ask('POST', '/api/sign-in', { passkey: passkeyOf })).status));
+});
+
+test('another site’s page can’t act for whoever is signed in', async () => {
+  const x = visitor(answer);
+  await x.join('Isla');
+  assert.equal((await x.ask('DELETE', '/api/me', {}, { origin: 'https://elsewhere.example' })).status, 403);
+  assert.equal((await x.ask('GET', '/api/me')).name, 'Isla');
+});
+
+test('matches are kept without anything Apple Watch measured, and are nobody else’s', async () => {
+  const x = visitor(answer, { app: true });
+  assert.ok((await x.join('Morag')).token, 'the app is given its sign-in, to keep on iPhone');
+  const m = { ...played(DAY(20)), body: { kcal: 611, heart: 142, peak: 171, metres: 4200 }, secret: 'heart 142' };
+  m.pulse = [...m.won].map(() => 142);
+  const put = await x.ask('PUT', '/api/matches', { matches: [m, { id: 'x' }, null, { ...m, id: DAY(19), won: '01' }] });
+  assert.deepEqual(put.taken, [m.id], 'one not over, and what isn’t a match, are left out');
+  const [row] = await q('SELECT data FROM matches WHERE id = $1', [m.id]);
+  assert.ok(!/142|611|4200|171/.test(JSON.stringify({ ...row.data, won: '', when: [], faults: '', shots: '', at: 0 })));
+  const got = await x.ask('GET', '/api/matches');
+  assert.equal(got.matches.length, 1);
+  assert.equal(got.matches[0].won, m.won);
+  assert.equal(got.matches[0].body, null);
+  assert.deepEqual(got.matches[0].pulse, []);
+  const y = visitor(answer);
+  await y.join('Sam');
+  assert.deepEqual((await y.ask('GET', '/api/matches')).matches, []);
+  assert.equal((await y.ask('POST', '/api/links', { match: m.id })).status, 404);
+  assert.equal((await visitor(answer).ask('GET', '/api/matches')).status, 401);
+});
+
+test('an iPhone hears only of what has changed, the newer copy stays, and one deleted doesn’t come back', async () => {
+  const x = visitor(answer, { app: true });
+  await x.join('Morag');
+  const [a, b] = [played(DAY(1)), played(DAY(2), 'Morag', 'Isla', 40)];
+  await x.ask('PUT', '/api/matches', { matches: [a, b, a] });
+  const first = await x.ask('GET', '/api/matches');
+  assert.deepEqual(first.matches.map((m) => m.id), [b.id, a.id]);
+  assert.deepEqual((await x.ask('GET', `/api/matches?since=${first.rev}`)).matches, []);
+  // a name put right, in the same match
+  const named = { ...a, setup: { ...a.setup, players: [['Morag', ''], ['Samuel', '']] } };
+  await x.ask('PUT', '/api/matches', { matches: [named] });
+  let now = await x.ask('GET', `/api/matches?since=${first.rev}`);
+  assert.deepEqual(now.matches.map((m) => m.setup.players[1][0]), ['Samuel']);
+  await x.ask('PUT', '/api/matches', { matches: [{ ...a, rev: Math.max(1, a.rev - 1), at: a.at - 1 }] });
+  assert.equal((await x.ask('GET', '/api/matches')).matches.find((m) => m.id === a.id).setup.players[1][0], 'Samuel', 'an older copy changes nothing');
+  const { rev } = await x.ask('GET', '/api/matches');
+  await x.ask('PUT', '/api/matches', { gone: [b.id] });
+  now = await x.ask('GET', `/api/matches?since=${rev}`);
+  assert.deepEqual([now.matches, now.gone], [[], [b.id]]);
+  await x.ask('PUT', '/api/matches', { matches: [b] });
+  assert.deepEqual((await x.ask('GET', '/api/matches')).matches.map((m) => m.id), [a.id]);
+  assert.equal((await q('SELECT data FROM matches WHERE id = $1 AND gone', [b.id]))[0].data, null, 'what was deleted is erased');
+});
+
+test('a link shows one match to anyone, until it is stopped or the match deleted', async () => {
+  const x = visitor(answer);
+  await x.join('Morag');
+  const [a, b] = [played(DAY(3)), played(DAY(4))];
+  await x.ask('PUT', '/api/matches', { matches: [a, b] });
+  const { link } = await x.ask('POST', '/api/links', { match: a.id });
+  assert.equal((await x.ask('POST', '/api/links', { match: a.id })).link, link, 'one link to a match');
+  assert.equal((await x.ask('GET', '/api/matches')).matches.find((m) => m.id === a.id).link, link);
+  const anyone = visitor(answer);
+  const seen = await anyone.ask('GET', `/api/shared/${link}`);
+  assert.equal(seen.match.id, a.id);
+  assert.deepEqual([seen.name, seen.has], [null, false]);
+  assert.deepEqual(Object.keys(seen).sort(), ['has', 'match', 'name', 'set', 'status']);
+  await x.ask('DELETE', '/api/links', { match: a.id });
+  assert.equal((await anyone.ask('GET', `/api/shared/${link}`)).status, 404);
+  const again = (await x.ask('POST', '/api/links', { match: a.id })).link;
+  assert.notEqual(again, link, 'a new link after the old one is stopped');
+  await x.ask('PUT', '/api/matches', { gone: [a.id] });
+  assert.equal((await anyone.ask('GET', `/api/shared/${again}`)).status, 404);
+  assert.equal((await anyone.ask('GET', '/api/shared/')).status, 404);
+});
+
+test('an opponent keeps the match from the link, on their own side of it, and it stays theirs', async () => {
+  const [x, y] = [visitor(answer), visitor(answer)];
+  await x.join('Morag');
+  await y.join('Sam');
+  const m = played(DAY(5));
+  await x.ask('PUT', '/api/matches', { matches: [m] });
+  const { link } = await x.ask('POST', '/api/links', { match: m.id });
+  assert.equal((await visitor(answer).ask('POST', '/api/keep', { token: link, side: 1, i: 0 })).status, 401);
+  assert.equal((await x.ask('POST', '/api/keep', { token: link, side: 1, i: 0 })).status, 409);
+  assert.equal((await y.ask('POST', '/api/keep', { token: link, side: 0, i: 0 })).status, 400, 'nobody is whoever scored it');
+  assert.equal((await y.ask('POST', '/api/keep', { token: link, side: 1, i: 1 })).status, 400);
+  assert.equal((await y.ask('POST', '/api/keep', { token: link, side: 1, i: 0 })).match, m.id);
+  const [mine] = (await y.ask('GET', '/api/matches')).matches;
+  assert.deepEqual([mine.setup.players[0][0], mine.kept, mine.link], ['Sam', true, null]);
+  assert.equal((await y.ask('GET', `/api/shared/${link}`)).has, true);
+  // Sam's iPhone can't write over it, and Morag deleting everything leaves it with Sam
+  await y.ask('PUT', '/api/matches', { matches: [{ ...m, rev: 99, at: Date.now() }] });
+  await x.ask('DELETE', '/api/me', {});
+  assert.equal((await x.ask('GET', '/api/me')).status, 401);
+  assert.equal((await y.ask('GET', '/api/matches')).matches[0].setup.players[0][0], 'Sam');
+  assert.equal((await visitor(answer).ask('GET', `/api/shared/${link}`)).status, 404);
+  // taken off, and kept again from another link
+  await y.ask('PUT', '/api/matches', { gone: [m.id] });
+  assert.deepEqual((await y.ask('GET', '/api/matches')).matches, []);
+});
+
+test('a deleted account leaves nothing behind', async () => {
+  const x = visitor(answer);
+  await x.join('Gone');
+  const [{ id }] = await q("SELECT id FROM accounts WHERE name = 'Gone'");
+  await x.ask('PUT', '/api/matches', { matches: [played(DAY(6))] });
+  await x.ask('POST', '/api/links', { match: DAY(6) });
+  await x.ask('DELETE', '/api/me', {});
+  for (const t of ['passkeys', 'sessions', 'matches', 'links']) assert.equal((await q(`SELECT count(*)::int n FROM ${t} WHERE account_id = $1`, [id]))[0].n, 0, t);
+  assert.equal((await x.signIn()).status, 404);
+});
+
+test('nothing it is sent makes it fail: an address of nothing, words that aren’t JSON, far too much', async () => {
+  const say = (method, path, body) => answer(new Request(SITE + path, { method, body })).then((r) => r.status);
+  assert.equal(await say('GET', '/api/nothing'), 404);
+  assert.equal(await say('GET', '/api/constructor'), 404);
+  assert.equal(await say('POST', '/api/join', '{'), 400);
+  assert.equal(await say('POST', '/api/join', 'null'), 400);
+  assert.equal(await say('POST', '/api/sign-in', 'x'.repeat(2_000_001)), 413);
+  const x = visitor(answer);
+  await x.join('Many');
+  assert.equal((await x.ask('PUT', '/api/matches', { matches: Array(101).fill({}) })).status, 413);
+  for (const body of [{ matches: 'x', gone: 7 }, { matches: [[], 7, 'x', { id: DAY(1), won: 5 }], gone: [null, {}] }, []]) assert.equal((await x.ask('PUT', '/api/matches', body)).status, 200);
+  assert.equal((await x.ask('GET', '/api/matches?since=-4x')).status, 200);
+});

@@ -443,3 +443,24 @@ real umpire would"), as real umpires do it: the score itself is only ever worded
   is called only once it can't be a let any more, and the photographs are in it. The same runtime as 1.3.1 (13), so an update from
   here reaches both; the fault's fix is the Watch's own, and only this build has it. To be tried on a real Watch: a double pinch, and another
   within four seconds, with Faults on in iPhone's Settings.
+
+## The website (web/)
+
+Where a player's matches are kept and seen (Francisco, 27 December 2026: "We also need a website so player can check previous
+matches"; "Matches should be kept in server like the tennis broker data is"). Umpire has accounts and a server of its own, apart
+from The Tennis Broker's ("They seem to serve very different propositions… Accounts should be separate"); signing in there is only
+for reading a players list (src/broker.js).
+
+- **What it is.** A page of its own, your matches (each point by point, drawn with the app's own rules from src/core), your players, and
+  a match opened from its link without an account, which whoever played in it can keep with theirs, seen from their side of the net
+  (shared/turn.js). An account is a first name and a passkey. Matches are the account's alone; a link shows one, until it is stopped.
+- **What never gets there.** Heart rate, calories and distance: the server reads a match as the app does and leaves out what the Watch
+  measured, whoever sends it (server/matches.js, held to it by test/server.test.mjs).
+- **How it runs.** Plain pages and one script (build.mjs), two Netlify Functions (api, and link, which names a link's preview after its
+  match) and Netlify Database (netlify/database/migrations). `npm run build`, `npm test` (the server on a Postgres in memory), `npm start`
+  after a build for the whole of it on this computer, and `node tools/walk.mjs`: two people go through it in a browser, with passkeys, at
+  every size.
+- **Not yet.** It is nowhere on the web. A passkey belongs for good to the address it was made at, so the name (shared/site.js) and the
+  address come first, then the Privacy Policy's wording, a draft here until Francisco's yes. Then the app: signing in, sending what is
+  finished and taking in what has changed (GET /api/matches?since=, PUT /api/matches), which needs a build, as the address is among
+  its Associated Domains.

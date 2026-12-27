@@ -1,0 +1,19 @@
+{
+  "name": "umpire-web",
+  "private": true,
+  "type": "module",
+  "description": "Umpire's website: a player's matches, kept on a server of their own, and a link to each.",
+  "scripts": {
+    "build": "node build.mjs",
+    "start": "node tools/serve.mjs",
+    "test": "node --test --test-timeout=60000 test/*.test.mjs"
+  },
+  "dependencies": {
+    "@netlify/database": "1.1.0",
+    "@simplewebauthn/server": "14.1.0",
+    "esbuild": "0.28.2"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "0.6.2"
+  }
+}
