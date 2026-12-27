@@ -391,3 +391,9 @@ real umpire would"), as real umpires do it: the score itself is only ever worded
   itself, which only a real build can ask Apple for.
 - What was sent to 8 to 11 as an update after it, the same evening (6655470a, from 6808e7e): whoever is playing recorded by itself, so
   the toss names whoever won it. To be heard on a real one with real names.
+- **1.3.0 (12)**, made from c12dd60 on 27 December 2026 (Francisco: "Do 1 to 6 as a single new release now. Work it all. 1 is
+  critical"): calls with iPhone locked, the result as a picture, the shorter lengths, a line to set the speaker by, the warm-up and the
+  button for the Watch's face, with Connect a Speaker. On the simulator, which pauses a silent app as iPhone does, a match opened
+  here was called throughout behind another app and the lock, and one nobody had opened never was (run 52035893036). To be tried on
+  real ones: a locked iPhone beside a Bluetooth speaker with the Watch scoring, two matches running, and the button on a face. It is
+  a runtime of its own: an update made for 1.2.0 doesn't reach it, nor one from here the builds before it.
