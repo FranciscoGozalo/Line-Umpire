@@ -1,24 +1,32 @@
 /* A match as the pages draw it, from Umpire's own rules: the same figures, sentence and line as in the app. */
-import { formatWords, resultOf, sideLabels, stateOf } from '../../src/core/match.js';
+import { partsOf, unseenWords } from '../../src/core/figures.js';
+import { liveOf } from '../../src/core/live.js';
+import { formatWords, resultOf, sideLabels, winnerOf } from '../../src/core/match.js';
 import { flowIn, marksOf, placed, setEnds, setWords, standing, through } from '../../src/core/chart.js';
-import { bySetRows, long, pressureRows, rowsOf, serveRows, taleOf } from '../../src/core/stats.js';
+import { long, momentsOf, playersTable, taleOf } from '../../src/core/stats.js';
 import { statsFor } from '../../src/core/players.js';
+import { inParagraphs, summaryOf, writable } from '../../src/core/summary.js';
 import { esc } from '../shared/shell.js';
 
 export const day = (id, whole) => new Date(id).toLocaleDateString('en-GB', whole ? { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' } : { weekday: 'short', day: 'numeric', month: 'short' });
+// where nothing beside it says which year
+export const dated = (id) => new Date(id).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 export const addressOf = (id) => id.replace(/\D/g, '');
 
-/* What the two sides are called: in your own matches a side with no name is you or them, and to anybody else the first or the second. */
-export function namesIn(match, yours = true) {
-  if (yours) return sideLabels(match.setup);
+/* A match as anybody but whoever scored it reads it: a side with no name is the first or the second, never you or them. Your own are drawn as
+   they are. */
+export function toAnyone(match) {
+  if (match.setup.players.every((pair) => pair.some(Boolean))) return match;
   const two = match.setup.kind === 'doubles';
-  return sideLabels({ ...match.setup, players: match.setup.players.map((pair, side) => (pair.some(Boolean) ? pair : [`${two ? 'Pair' : 'Player'} ${side + 1}`, ''])) });
+  return { ...match, setup: { ...match.setup, players: match.setup.players.map((pair, side) => (pair.some(Boolean) ? pair : [`${two ? 'Pair' : 'Player'} ${side + 1}`, ''])) } };
 }
 const wonBy = (names, side) => (side == null ? names.join(' v ') : `${{ You: 'You', Us: 'You', Them: 'They' }[names[side]] || names[side]} won`);
 // for a link's preview
-export function said(match) {
+export function said(kept, live) {
+  const match = toAnyone(kept);
   const r = resultOf(match);
-  const names = namesIn(match, false);
+  const names = sideLabels(match.setup);
+  if (live || !r) return { title: names.join(' v '), about: `Being played now. Follow it point by point.` };
   const w = r.winner == null ? 0 : r.winner;
   return { title: `${wonBy(names, r.winner)} ${r.sets.map((g) => `${g[w]}–${g[1 - w]}`).join(' ')}`, about: `${names.join(' v ')}, ${day(match.id, true)}. ${taleOf(match, statsFor(match))}` };
 }
@@ -32,42 +40,66 @@ function spark(m) {
 }
 export function rowOf(m, at) {
   const r = resultOf(m);
-  const names = namesIn(m);
+  const names = sideLabels(m.setup);
   const sets = r.sets.map((g) => `<i><span class="mine ${g[0] < g[1] ? 'lost' : ''}">${g[0]}</span><span class="${g[1] < g[0] ? 'lost' : ''}">${g[1]}</span></i>`).join('');
   return `<li><a class="row" href="/matches/${addressOf(m.id)}"${at ? ' aria-current="true"' : ''}><span class="who"><span class="mine">${esc(names[0])}</span><span>${esc(names[1])}</span></span><span class="sets num">${sets}</span><span class="when">${day(m.id)} · ${long(r.minutes)}</span>${spark(m)}</a></li>`;
 }
 const compared = (r) => `<div class="cmp"><div class="num"><b>${esc(r.values[0])}</b><span>${esc(r.title)}</span><b>${esc(r.values[1])}</b></div><p><i style="flex:${Math.max(0.001, r.share[0])}"></i><i style="flex:${Math.max(0.001, r.share[1])}"></i></p></div>`;
-const table = (title, rows, names) => (rows.length ? `<div class="stack" style="gap:8px"><h2 class="sub">${title}</h2><div class="panel"><div class="pair"><span>${esc(names[0])}</span><span>${esc(names[1])}</span></div>${rows.map(compared).join('')}</div></div>` : '');
+const part = (title, inside, foot) => `<div class="stack" style="gap:8px">${title ? `<h2 class="sub">${title}</h2>` : ''}<div class="panel">${inside}</div>${foot ? `<p class="foot">${foot}</p>` : ''}</div>`;
+const table = (rows, names) => `<div class="pair"><span>${esc(names[0])}</span><span>${esc(names[1])}</span></div>${rows.map(compared).join('')}`;
+// in doubles, how each of the four served, the best of them in full
+const four = ({ names, sides, rows }) => `<div class="fours"><table class="four num"><thead><tr><th><span class="unseen">On serve</span></th>${names.map((n, i) => `<th scope="col"${sides[i] ? '' : ' class="mine"'}>${esc(n)}</th>`).join('')}</tr></thead><tbody>${rows.map((r) => `<tr><th scope="row">${esc(r.title)}</th>${r.values.map((v, i) => `<td class="${r.best[i] ? 'best' : ''}${sides[i] ? '' : ' mine'}">${esc(v)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
 
-export function cardOf(m, yours) {
+/* A match being played, as the scoreboard has it, the first of the two first. */
+export function boardOf(m, said) {
+  const { title, words, rows } = liveOf(m);
+  const [top, foot] = [...rows].reverse();
+  const row = (r) => `<div class="side${r.side ? '' : ' mine'}"><span class="who">${esc(r.name)}${r.serves ? '<i class="ball"></i>' : ''}</span>${r.sets.map((n) => `<span class="was">${n}</span>`).join('')}${r.games >= 0 ? `<span class="games">${r.games}</span>` : ''}<b class="${r.behind ? 'behind' : ''}">${esc(r.points)}</b></div>`;
+  return `<section class="card"><p class="sides"><i class="on"></i><b>Live</b> · ${esc(title)}</p><h1 class="unseen">${esc(rows[1].name)} v ${esc(rows[0].name)}</h1><p class="unseen" role="status">${esc(words)}</p>
+    <div class="board num" aria-hidden="true">${row(top)}${row(foot)}</div>
+    ${m.won ? `<div class="over num"><b id="flow-say">Point by point</b><span id="heard">${said}</span></div><div class="flow" id="flow" role="img" aria-label="The match so far, point by point"></div><div class="under" id="flow-sets" aria-hidden="true"></div>` : `<div class="over"><span id="heard">${said}</span></div>`}</section>`;
+}
+
+export function cardOf(m) {
   const r = resultOf(m);
-  const names = namesIn(m, yours);
+  const names = sideLabels(m.setup);
   return `<section class="card"><p class="sides"><b>${esc(names[0])}</b> v ${esc(names[1])}</p><h1>${esc(r.winner == null ? 'Not Finished' : wonBy(names, r.winner))}</h1>
     <div class="big num">${r.sets.map((g) => `<span><b>${g[0]}</b>–${g[1]}</span>`).join('')}</div>
     <p class="tale">${esc(taleOf(m, statsFor(m)))}</p>
     <div class="over num"><b id="flow-say">Point by point</b><span>${long(r.minutes)}</span></div>
     <div class="flow" id="flow" role="img" aria-label="The match point by point"></div><div class="under" id="flow-sets" aria-hidden="true"></div></section>`;
 }
-export function figuresOf(m, yours) {
+// The match in a paragraph or two, of Umpire's own writing: what is written on iPhone stays there.
+export const wordsOf = (m) => (writable(m) ? `<section class="panel told">${inParagraphs(summaryOf(m)).map((p) => `<p>${esc(p)}</p>`).join('')}</section>` : '');
+/* Its numbers, in the same parts as in the app (src/core/figures.js). */
+export function figuresOf(m) {
   const st = statsFor(m);
-  const names = namesIn(m, yours);
-  const tables = [table('The points', rowsOf(st), names), table('On serve', serveRows(st), names), table('Under pressure', pressureRows(st), names), table('First serves in, set by set', bySetRows(st, m), names)].filter(Boolean);
-  // two columns where there is room, as even as they come
-  const [left, right] = [[], []];
-  tables.forEach((t, i) => (i === 0 || i === 2 ? left : right).push(t));
-  return `<div class="figs"><div class="stack">${left.join('')}</div><div class="stack">${right.join('')}</div></div><p class="foot">${esc(formatWords(m.setup.format))}</p>`;
+  if (!st) return '';
+  const names = sideLabels(m.setup);
+  const players = playersTable(st);
+  const moments = momentsOf(m, st);
+  const parts = [
+    ...partsOf(m, st).map((p) => ({ tall: p.rows.length + 1, html: part(p.title && esc(p.title), table(p.rows, names), [p.footer && esc(p.footer), p.id === 'all' && unseenWords(st)].filter(Boolean).join(' ')) })),
+    moments.length && { tall: moments.length + 1, html: part('Moments', moments.map((x) => `<div class="kv num"><span>${esc(x.label)}<small>${esc(x.line)}</small></span><b>${esc(x.big)}</b></div>`).join('')) },
+  ].filter(Boolean);
+  if (players) parts.splice(1, 0, { tall: players.rows.length, html: part('Each on serve', four(players)) });
+  // two columns where there is room, each next part to the shorter of them
+  const [left, right] = [{ n: 0, html: '' }, { n: 0, html: '' }];
+  for (const p of parts) { const to = left.n <= right.n ? left : right; to.n += p.tall; to.html += p.html; }
+  return `<div class="figs"><div class="stack">${left.html}</div><div class="stack">${right.html}</div></div><p class="foot">${esc(formatWords(m.setup.format))}</p>`;
 }
 
 export function drawFlow(m) {
   const box = document.getElementById('flow');
   if (!box || !box.clientWidth) return;
   const st = statsFor(m);
+  if (!st) return;
   const w = box.clientWidth;
   const h = w > 560 ? 250 : 190;
   const { x, y, base, path } = flowIn(st.flow, w, h);
   const last = st.flow.length - 1;
   const ends = setEnds(st).slice(0, -1);
-  const pins = placed(marksOf(st, stateOf(m).winner), st.flow, w, h, ends);
+  const pins = placed(marksOf(st, winnerOf(m)), st.flow, w, h, ends);
   const area = `${path}V${base}H${x(0)}z`;
   const { id, defs } = halves(base, w, h);
   const fall = (k, from, to, colour, a, b) => `<linearGradient id="${id}${k}" x1="0" y1="${from}" x2="0" y2="${to}" gradientUnits="userSpaceOnUse"><stop stop-color="${colour}" stop-opacity="${a}"/><stop offset="1" stop-color="${colour}" stop-opacity="${b}"/></linearGradient>`;
@@ -114,5 +146,5 @@ export function drawLine(line) {
   const small = 'fill="rgba(255,255,255,.86)" font-size="13.5"';
   box.innerHTML = `<svg viewBox="0 0 ${w} ${h + 28}" height="${h + 28}" role="img" aria-label="Points won on serve, match by match: ${v.join('%, ')}%">${ticks.map((k) => `<path d="M${left} ${y(k)}H${w}" stroke="rgba(255,255,255,.2)"/><text x="0" y="${y(k) + 4.5}" ${small}>${k}%</text>`).join('')}
     <path d="${through(v.map((k, i) => [x(i), y(k)]))}" fill="none" stroke="#D7F24A" stroke-width="2.4" stroke-linecap="round"/>${v.map((k, i) => `<circle cx="${x(i)}" cy="${y(k)}" r="${i === end ? 6 : 4.5}" fill="#D7F24A" stroke="#1F4B39" stroke-width="2"/>`).join('')}
-    <text x="${x(end) + 6}" y="${y(v[end]) + (under ? 25 : -13)}" text-anchor="end" fill="#fff" font-weight="600" font-size="16">${v[end]}%</text><text x="${left}" y="${h + 20}" ${small}>${day(line[0].id)}</text><text x="${w}" y="${h + 20}" text-anchor="end" ${small}>${day(line[end].id)}</text></svg>`;
+    <text x="${x(end) + 6}" y="${y(v[end]) + (under ? 25 : -13)}" text-anchor="end" fill="#fff" font-weight="600" font-size="16">${v[end]}%</text><text x="${left}" y="${h + 20}" ${small}>${dated(line[0].id)}</text><text x="${w}" y="${h + 20}" text-anchor="end" ${small}>${dated(line[end].id)}</text></svg>`;
 }

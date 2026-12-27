@@ -33,13 +33,15 @@ CREATE TABLE challenges (
 );
 
 -- A match as src/core/match.js keeps it, without anything Apple Watch measured. kept: somebody else scored it, and it was taken
--- from their link. gone: deleted; the match itself is erased, and what is left says so to an iPhone that still has it.
+-- from their link. gone: deleted; the match itself is erased, and what is left says so to an iPhone that still has it. live: being
+-- played, and there only for whoever follows it from its link: one at a time, and nobody's to keep until it is over.
 CREATE TABLE matches (
   account_id text NOT NULL REFERENCES accounts ON DELETE CASCADE,
   id text NOT NULL,
   data jsonb,
   kept boolean NOT NULL DEFAULT false,
   gone boolean NOT NULL DEFAULT false,
+  live boolean NOT NULL DEFAULT false,
   rev integer NOT NULL,
   PRIMARY KEY (account_id, id),
   CHECK (gone = (data IS NULL))
@@ -50,6 +52,8 @@ CREATE TABLE links (
   token text PRIMARY KEY,
   account_id text NOT NULL,
   match_id text NOT NULL,
+  -- whether whoever opens it sees the players' initials alone
+  initials boolean NOT NULL DEFAULT false,
   created_at timestamptz NOT NULL DEFAULT now(),
   UNIQUE (account_id, match_id),
   FOREIGN KEY (account_id, match_id) REFERENCES matches (account_id, id) ON DELETE CASCADE

@@ -16,6 +16,7 @@ export const previewApple = (sample && sample.apple) || null; // how Apple's mod
 export const previewTold = !!(sample && sample.told); // the story as if Claude had written it
 export const previewChoices = (sample && sample.choices) || {}; // what the last reel was made with
 export const previewMenu = sample && sample.menu; // the menu to open: serve, format or a name's (name00)
+export const previewLooks = { text: (sample && sample.text) || 0, contrast: !!(sample && sample.contrast) }; // Larger Text's scale and Increase Contrast, where nothing else has them
 export const previewKeys = !!(sample && sample.keys);
 export const previewUpdate = (sample && sample.update) || null; // how Check for Updates stands (updates.js)
 export const previewNamed = (sample && sample.named) || []; // whose names are recorded

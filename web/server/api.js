@@ -4,14 +4,17 @@
      POST /api/join      { name, passkey, app } a new account              POST /api/sign-in  { passkey, app }
      POST /api/sign-out                                                    GET, PUT, DELETE /api/me
      GET  /api/matches?since=n                  what has changed since     PUT /api/matches   { matches, gone }
-     POST, DELETE /api/links  { match }         a link to a match          GET /api/shared/<token>
+     POST /api/links  { match, initials }       a link to a match          DELETE /api/links { match }
+     GET  /api/shared/<token>?at=<mark>         what it shows, or that it hasn't changed since
+     PUT  /api/live   { match }                 the match being played, for whoever follows it from its link
      POST /api/keep      { token, side, i }     somebody else's match, kept from their link
 
    A browser is signed in by a cookie its pages can't read, the app by the same in its Authorization (app: true asks for it).
    Matches are the account's alone; a link shows one of them, until it is stopped. */
 import { createHash, randomBytes } from 'node:crypto';
 import { generateAuthenticationOptions, generateRegistrationOptions, verifyAuthenticationResponse, verifyRegistrationResponse } from '@simplewebauthn/server';
-import { cleanName } from '../../src/core/match.js';
+import { withInitials } from '../../src/core/initials.js';
+import { cleanName, isOver } from '../../src/core/match.js';
 import { NAME } from '../shared/site.js';
 import { seatsIn, seenBy } from '../shared/turn.js';
 import { query, together } from './db.js';
@@ -135,9 +138,9 @@ const routes = {
     const who = await signedIn(request);
     const since = Math.max(0, Number.parseInt(url.searchParams.get('since') || '0', 10) || 0);
     // one statement, so that the count and the matches are of the same moment
-    const [{ rev, rows }] = await query(`SELECT a.rev, coalesce((SELECT json_agg(json_build_object('id', m.id, 'data', m.data, 'kept', m.kept, 'gone', m.gone, 'link', l.token) ORDER BY m.id DESC)
-      FROM matches m LEFT JOIN links l ON l.account_id = m.account_id AND l.match_id = m.id WHERE m.account_id = a.id AND m.rev > $2 AND ($2 > 0 OR NOT m.gone)), '[]'::json) AS rows FROM accounts a WHERE a.id = $1`, [who.id, since]);
-    return { body: { name: who.name, rev, matches: rows.filter((r) => !r.gone).map((r) => ({ ...r.data, kept: r.kept, link: r.link })), gone: rows.filter((r) => r.gone).map((r) => r.id) } };
+    const [{ rev, rows }] = await query(`SELECT a.rev, coalesce((SELECT json_agg(json_build_object('id', m.id, 'data', m.data, 'kept', m.kept, 'gone', m.gone, 'link', l.token, 'initials', l.initials) ORDER BY m.id DESC)
+      FROM matches m LEFT JOIN links l ON l.account_id = m.account_id AND l.match_id = m.id WHERE m.account_id = a.id AND m.rev > $2 AND NOT m.live AND ($2 > 0 OR NOT m.gone)), '[]'::json) AS rows FROM accounts a WHERE a.id = $1`, [who.id, since]);
+    return { body: { name: who.name, rev, matches: rows.filter((r) => !r.gone).map((r) => ({ ...r.data, kept: r.kept, link: r.link, initials: !!r.initials })), gone: rows.filter((r) => r.gone).map((r) => r.id) } };
   },
 
   async 'PUT matches'({ request, body }) {
@@ -150,26 +153,38 @@ const routes = {
       const [{ rev }] = await ask('UPDATE accounts SET rev = rev + 1 WHERE id = $1 RETURNING rev', [who.id]);
       if (gone.length) {
         await ask('DELETE FROM links WHERE account_id = $1 AND match_id = ANY($2::text[])', [who.id, gone]);
-        await ask('UPDATE matches SET gone = true, data = NULL, rev = $3 WHERE account_id = $1 AND id = ANY($2::text[]) AND NOT gone', [who.id, gone, rev]);
+        await ask('UPDATE matches SET gone = true, live = false, data = NULL, rev = $3 WHERE account_id = $1 AND id = ANY($2::text[]) AND NOT gone', [who.id, gone, rev]);
       }
       if (good.length) {
         // the newer of two copies stays, as on iPhone (match.js newer), and one deleted doesn't come back
         await ask(`INSERT INTO matches (account_id, id, data, rev) SELECT $1, m->>'id', m, $3 FROM jsonb_array_elements($2::jsonb) m
-          ON CONFLICT (account_id, id) DO UPDATE SET data = excluded.data, rev = excluded.rev
-          WHERE NOT matches.gone AND NOT matches.kept AND matches.data IS DISTINCT FROM excluded.data
+          ON CONFLICT (account_id, id) DO UPDATE SET data = excluded.data, rev = excluded.rev, live = false
+          WHERE NOT matches.gone AND NOT matches.kept AND (matches.live OR matches.data IS DISTINCT FROM excluded.data)
             AND ((matches.data->>'rev')::bigint, (matches.data->>'at')::numeric) <= ((excluded.data->>'rev')::bigint, (excluded.data->>'at')::numeric)`, [who.id, JSON.stringify(good), rev]);
-        const [{ n }] = await ask('SELECT count(*)::int AS n FROM matches WHERE account_id = $1 AND NOT gone', [who.id]);
+        const [{ n }] = await ask('SELECT count(*)::int AS n FROM matches WHERE account_id = $1 AND NOT gone AND NOT live', [who.id]);
         if (n > MOST) refuse(413, `An account keeps up to ${MOST.toLocaleString('en-GB')} matches. Delete some to add more.`);
       }
       return { body: { rev, taken: good.map((m) => m.id) } };
     });
   },
 
+  /* The one being played, sent after each point. It is seen from its link alone, isn't among the matches until it is over, and any
+     other left like it, from a match that was never finished, goes. With its last point it is kept as the others are. */
+  async 'PUT live'({ request, body }) {
+    const who = await signedIn(request);
+    const match = kept(body.match, { live: true }) || refuse(400, 'That match couldn’t be read.');
+    if (isOver(match)) return routes['PUT matches']({ request, body: { matches: [match] } });
+    await query('DELETE FROM matches WHERE account_id = $1 AND live AND id <> $2', [who.id, match.id]);
+    await query(`INSERT INTO matches (account_id, id, data, live, rev) SELECT id, $2, $3::jsonb, true, rev FROM accounts WHERE id = $1
+      ON CONFLICT (account_id, id) DO UPDATE SET data = excluded.data WHERE matches.live`, [who.id, match.id, JSON.stringify(match)]);
+    return { body: {} };
+  },
+
   /* ---------- a link to one ---------- */
   async 'POST links'({ request, body }) {
     const who = await signedIn(request);
-    const [link] = await query(`INSERT INTO links (token, account_id, match_id) SELECT $1, account_id, id FROM matches WHERE account_id = $2 AND id = $3 AND NOT gone
-      ON CONFLICT (account_id, match_id) DO UPDATE SET match_id = excluded.match_id RETURNING token`, [id(), who.id, String(body.match || '')]);
+    const [link] = await query(`INSERT INTO links (token, account_id, match_id, initials) SELECT $1, account_id, id, coalesce($4, false) FROM matches WHERE account_id = $2 AND id = $3 AND NOT gone
+      ON CONFLICT (account_id, match_id) DO UPDATE SET initials = coalesce($4, links.initials) RETURNING token`, [id(), who.id, String(body.match || ''), typeof body.initials === 'boolean' ? body.initials : null]);
     return { body: { link: (link || refuse(404, 'That match isn’t here any more.')).token } };
   },
   async 'DELETE links'({ request, body }) {
@@ -177,15 +192,18 @@ const routes = {
     await query('DELETE FROM links WHERE account_id = $1 AND match_id = $2', [who.id, String(body.match || '')]);
     return { body: {} };
   },
-  async 'GET shared'({ request, rest }) {
+  async 'GET shared'({ request, rest, url }) {
     const found = (await shared(rest)) || refuse(404, LOST_LINK);
+    const mark = `${found.match.rev}.${found.match.at}.${found.live ? 1 : 0}${found.initials ? 1 : 0}`;
+    if (url.searchParams.get('at') === mark) return { body: { same: true } };
     const who = await whoIs(request);
     const [has] = who ? await query('SELECT kept FROM matches WHERE account_id = $1 AND id = $2 AND NOT gone', [who.id, found.match.id]) : [];
-    return { body: { match: found.match, name: who ? who.name : null, has: !!has } };
+    return { body: { match: found.match, mark, live: found.live, name: who ? who.name : null, has: !!has } };
   },
   async 'POST keep'({ request, body }) {
     const who = await signedIn(request);
     const found = (await shared(body.token)) || refuse(404, LOST_LINK);
+    if (found.live) refuse(409, 'It can be kept once it’s over.');
     if (found.account === who.id) refuse(409, 'This match is already yours.');
     const seat = seatsIn(found.match).find((s) => s.side === body.side && s.i === body.i && (s.side || s.i)) || refuse(400, 'Say which of the players you were.');
     await together(async (ask) => {
@@ -197,10 +215,11 @@ const routes = {
   },
 };
 
-// The match a link shows, and whose it is; null where there is none.
+/* The match a link shows, as it shows it, and whose it is: { account, match, live, initials }; null where there is none. live: it is still
+   being played. */
 export async function shared(token) {
-  const [row] = await query('SELECT m.account_id AS account, m.data AS match FROM links l JOIN matches m ON m.account_id = l.account_id AND m.id = l.match_id WHERE l.token = $1 AND NOT m.gone', [String(token || '')]);
-  return row || null;
+  const [row] = await query('SELECT m.account_id AS account, m.data AS match, m.live, l.initials FROM links l JOIN matches m ON m.account_id = l.account_id AND m.id = l.match_id WHERE l.token = $1 AND NOT m.gone', [String(token || '')]);
+  return row ? { ...row, match: row.initials ? withInitials(row.match) : row.match } : null;
 }
 
 const json = (status, body, set) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...(set ? { 'set-cookie': set } : {}) } });

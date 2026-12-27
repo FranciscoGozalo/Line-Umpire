@@ -7,12 +7,13 @@ import { long } from '../core/stats';
 import { dayOf } from '../when';
 import { Spark } from './flow';
 import { oneLine, SIDE, Tx } from './kit';
-import { themed, useType } from './theme';
+import { themed, useBig, useType } from './theme';
 
 // tight: little room across, so only its day beside its line
 export function Result({ match, picked, onPress, actions, onAction, tight }) {
   const T = useType();
   const s = useS();
+  const big = useBig();
   const { sets, words } = resultOf(match);
   const names = sideLabels(match.setup);
   const over = stateOf(match).over;
@@ -37,7 +38,7 @@ export function Result({ match, picked, onPress, actions, onAction, tight }) {
       {line(0)}
       {line(1)}
       <View style={s.foot}>
-        <Tx numberOfLines={1} style={[T.soft, s.day]}>{tight ? dayOf(match.id) : `${dayOf(match.id)} · ${long(stats.minutes)}`}</Tx>
+        <Tx numberOfLines={big ? 3 : 1} style={[T.soft, s.day]}>{tight ? dayOf(match.id) : `${dayOf(match.id)} · ${long(stats.minutes)}`}</Tx>
         <Spark stats={stats} w={72} />
       </View>
     </Pressable>

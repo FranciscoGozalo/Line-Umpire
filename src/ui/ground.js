@@ -13,6 +13,7 @@ const useName = () => useId().replace(/[^A-Za-z0-9]/g, '');
 // at a corner, how far across and down: [cx, cy, rx, ry] of the screen's own width and height
 const LIGHTS = [[1.04, -0.04, 0.72, 0.46], [-0.08, 1.04, 0.82, 0.44], [0.78, 1.06, 0.54, 0.26]];
 function Lights({ id, w, h }) {
+  if (useColours().plain) return null;
   return LIGHTS.map(([cx, cy, rx, ry], i) => <Ellipse key={i} cx={w * cx} cy={h * cy} rx={w * rx} ry={h * ry} fill={`url(#${id}${i})`} />);
 }
 const glows = (id, C) => C.lights.map(([colour, at], i) => (

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
+import { endMatch, give, isOver, startMatch } from '../../src/core/match.js';
 import { playedOut } from '../../src/core/sample.js';
 import { answer } from '../server/api.js';
 import { SITE, authenticator, startDatabase, visitor } from './support.mjs';
@@ -109,7 +110,17 @@ test('a link shows one match to anyone, until it is stopped or the match deleted
   const seen = await anyone.ask('GET', `/api/shared/${link}`);
   assert.equal(seen.match.id, a.id);
   assert.deepEqual([seen.name, seen.has], [null, false]);
-  assert.deepEqual(Object.keys(seen).sort(), ['has', 'match', 'name', 'set', 'status']);
+  assert.deepEqual(Object.keys(seen).sort(), ['has', 'live', 'mark', 'match', 'name', 'set', 'status']);
+  assert.equal((await anyone.ask('GET', `/api/shared/${link}?at=${seen.mark}`)).same, true);
+  // by their initials alone, from then on, and in full again
+  assert.equal((await x.ask('POST', '/api/links', { match: a.id, initials: true })).link, link);
+  const short = await anyone.ask('GET', `/api/shared/${link}?at=${seen.mark}`);
+  assert.deepEqual(short.match.setup.players, [['M', ''], ['S', '']]);
+  assert.equal((await x.ask('POST', '/api/links', { match: a.id })).link, link);
+  assert.deepEqual((await anyone.ask('GET', `/api/shared/${link}`)).match.setup.players, [['M', ''], ['S', '']], 'asked for again on the website, it stays as it was sent');
+  assert.deepEqual((await x.ask('GET', '/api/matches')).matches.find((m) => m.id === a.id).setup.players, [['Morag', ''], ['Sam', '']]);
+  await x.ask('POST', '/api/links', { match: a.id, initials: false });
+  assert.deepEqual((await anyone.ask('GET', `/api/shared/${link}`)).match.setup.players, [['Morag', ''], ['Sam', '']]);
   await x.ask('DELETE', '/api/links', { match: a.id });
   assert.equal((await anyone.ask('GET', `/api/shared/${link}`)).status, 404);
   const again = (await x.ask('POST', '/api/links', { match: a.id })).link;
@@ -117,6 +128,46 @@ test('a link shows one match to anyone, until it is stopped or the match deleted
   await x.ask('PUT', '/api/matches', { gone: [a.id] });
   assert.equal((await anyone.ask('GET', `/api/shared/${again}`)).status, 404);
   assert.equal((await anyone.ask('GET', '/api/shared/')).status, 404);
+});
+
+test('a match is followed from its link as it is played, and is among the matches once it is over', async () => {
+  const [x, y] = [visitor(answer, { app: true }), visitor(answer)];
+  await x.join('Morag');
+  await y.join('Sam');
+  const began = Date.parse(DAY(7));
+  const NOW = (n) => began + n * 60000;
+  let m = startMatch({ kind: 'singles', players: [['Morag', ''], ['Sam', '']], server: 0, format: { sets: 1 } }, began);
+  assert.equal((await visitor(answer).ask('PUT', '/api/live', { match: m })).status, 401);
+  assert.equal((await x.ask('PUT', '/api/live', { match: { id: 'x' } })).status, 400);
+  assert.equal((await x.ask('PUT', '/api/live', { match: m })).status, 200, 'before a point is played');
+  const { link } = await x.ask('POST', '/api/links', { match: m.id, initials: false });
+  const first = await y.ask('GET', `/api/shared/${link}`);
+  assert.deepEqual([first.live, first.match.won], [true, '']);
+  m = give(m, 0, [], {}, NOW(1)).match;
+  await x.ask('PUT', '/api/live', { match: { ...m, body: { kcal: 60, heart: 120, peak: 130, metres: 100 }, pulse: [120] } });
+  const then = await y.ask('GET', `/api/shared/${link}?at=${first.mark}`);
+  assert.deepEqual([then.live, then.match.won, then.match.body, then.match.pulse], [true, '0', null, []]);
+  assert.deepEqual([(await x.ask('GET', '/api/matches')).matches, (await y.ask('POST', '/api/keep', { token: link, side: 1, i: 0 })).status], [[], 409]);
+  // ended: kept with the others, at the same address
+  m = endMatch(m, NOW(2), 1).match;
+  assert.ok(isOver(m));
+  await x.ask('PUT', '/api/live', { match: m });
+  const last = await y.ask('GET', `/api/shared/${link}?at=${then.mark}`);
+  assert.deepEqual([last.live, last.match.retired], [false, 1]);
+  assert.deepEqual((await x.ask('GET', '/api/matches')).matches.map((k) => [k.id, k.link]), [[m.id, link]]);
+  await y.ask('POST', '/api/keep', { token: link, side: 1, i: 0 });
+  assert.equal((await y.ask('GET', '/api/matches')).matches[0].retired, 0, 'Sam retired, seen from Sam’s side');
+  await x.ask('PUT', '/api/live', { match: { ...m, ended: null, retired: null } });
+  assert.equal((await x.ask('GET', '/api/matches')).matches[0].retired, 1, 'what is over isn’t opened again');
+  // one that was never finished goes as the next begins, and its link with it
+  const [a, b] = [DAY(8), DAY(9)].map((at) => startMatch(m.setup, Date.parse(at)));
+  await x.ask('PUT', '/api/live', { match: a });
+  const old = (await x.ask('POST', '/api/links', { match: a.id })).link;
+  await x.ask('PUT', '/api/live', { match: b });
+  assert.equal((await y.ask('GET', `/api/shared/${old}`)).status, 404);
+  assert.equal((await y.ask('GET', `/api/shared/${link}`)).status, 200);
+  await x.ask('PUT', '/api/matches', { matches: [], gone: [b.id] });
+  assert.equal((await q('SELECT count(*)::int n FROM matches WHERE live'))[0].n, 0);
 });
 
 test('an opponent keeps the match from the link, on their own side of it, and it stays theirs', async () => {

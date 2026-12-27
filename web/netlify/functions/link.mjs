@@ -7,7 +7,7 @@ import { said } from '../../site/match.js';
 export default async function link(request) {
   const token = new URL(request.url).pathname.split('/')[2] || '';
   const found = await shared(token).catch(() => null);
-  const words = found ? said(found.match) : { title: 'A Match', about: 'This link doesn’t show a match any more.' };
+  const words = found ? said(found.match, found.live) : { title: 'A Match', about: 'This link doesn’t show a match any more.' };
   return new Response(shell(words), { status: 200, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } });
 }
 export const config = { path: '/m/*' };

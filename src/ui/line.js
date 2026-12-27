@@ -41,7 +41,7 @@ export function Line({ points, label }) {
               <Path d={through(points.map((p, i) => [x(i), y(p.value)]))} fill="none" stroke={C.you} strokeWidth={2.2} strokeLinejoin="round" strokeLinecap="round" />
               {points.map((p, i) => <Circle key={i} cx={x(i)} cy={y(p.value)} r={i === chosen ? 6 : 4.5} fill={C.you} stroke={C.bg} strokeWidth={2} />)}
             </Svg>
-            {ticks.map((t) => <Tx key={t} maxFontSizeMultiplier={1.2} style={[T.foot, T.num, s.tick, { top: y(t) - 9 }]}>{`${t}%`}</Tx>)}
+            {ticks.map((t) => <Tx key={t} maxFontSizeMultiplier={1} style={[T.foot, T.num, s.tick, { top: y(t) - 9 }]}>{`${t}%`}</Tx>)}
             <View style={[s.said, { width: room, top: y(points[chosen].value) - 33, left: Math.max(AXIS, Math.min(w - room, x(chosen) - room / 2)), alignItems: x(chosen) + room / 2 > w ? 'flex-end' : x(chosen) - room / 2 < AXIS ? 'flex-start' : 'center' }]}>
               <Tx maxFontSizeMultiplier={1.2} style={[T.head, T.num, s.on]}>{words}</Tx>
             </View>

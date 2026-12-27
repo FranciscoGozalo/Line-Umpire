@@ -4,7 +4,7 @@
 import React, { memo, useId, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import Svg, { Defs, Ellipse, LinearGradient, Path, RadialGradient, Stop } from 'react-native-svg';
-import { CARD, themed, Tone } from './theme';
+import { CARD, themed, Tone, useIncreaseContrast } from './theme';
 
 const hidden = { pointerEvents: 'none', accessibilityElementsHidden: true, importantForAccessibility: 'no-hide-descendants' };
 
@@ -45,9 +45,10 @@ const Lit = memo(function Lit({ w }) {
 export function Card({ children, style, onPress, label, hint }) {
   const c = useS();
   const [w, setW] = useState(320);
+  const plain = useIncreaseContrast();
   const inside = (
     <>
-      <Lit w={w} />
+      {plain ? null : <Lit w={w} />}
       <Tone.Provider value="card">{children}</Tone.Provider>
     </>
   );
@@ -69,7 +70,7 @@ export function Panel({ children, style }) {
 const s = StyleSheet.create({ at: { position: 'absolute' } });
 const useS = themed((C) => StyleSheet.create({
   cast: { borderRadius: 28, ...(C.dark ? null : { boxShadow: '0 8px 22px rgba(20, 55, 39, 0.2)' }) },
-  card: { borderRadius: 28, overflow: 'hidden', padding: 20, backgroundColor: CARD.foot, borderWidth: 1, borderColor: 'rgba(255, 255, 255, 0.13)' },
+  card: { borderRadius: 28, overflow: 'hidden', padding: 20, backgroundColor: CARD.foot, borderWidth: 1, borderColor: C.plain ? 'rgba(255, 255, 255, 0.5)' : 'rgba(255, 255, 255, 0.13)' },
   cast2: { borderRadius: 24, ...(C.dark ? null : { boxShadow: '0 5px 18px rgba(15, 21, 18, 0.05)' }) },
   panel: { borderRadius: 24, overflow: 'hidden', backgroundColor: C.panel, borderWidth: 1, borderColor: C.edge },
 }));

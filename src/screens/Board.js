@@ -135,7 +135,7 @@ export default function Board({ go, home }) {
     );
     const small = over || !games.length ? null : (
       <View style={[s.games, { gap: gz * 0.36 }]}>
-        {games.map((g, i) => <Tx key={i} maxFontSizeMultiplier={1} style={{ color: colour, opacity: g.done ? 0.42 : 1, fontSize: gz, lineHeight: Math.round(gz * LINE), marginVertical: Math.round(gz * (1.02 - LINE) / 2), fontWeight: '600', letterSpacing: -gz * 0.03, fontVariant: ['tabular-nums'] }}>{g.v}</Tx>)}
+        {games.map((g, i) => <Tx key={i} maxFontSizeMultiplier={1} style={{ color: colour, opacity: g.done ? (C.plain ? 0.7 : 0.42) : 1, fontSize: gz, lineHeight: Math.round(gz * LINE), marginVertical: Math.round(gz * (1.02 - LINE) / 2), fontWeight: '600', letterSpacing: -gz * 0.03, fontVariant: ['tabular-nums'] }}>{g.v}</Tx>)}
       </View>
     );
     const big = <Points words={score} lost={over ? b.sets.map((x) => x[side] < x[1 - side]) : null} size={Math.floor(fit)} colour={colour} faint={!!waiting || (live && !!warm) || (!over && !b.points[side])} right={!beside} />;

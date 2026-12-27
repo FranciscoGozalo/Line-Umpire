@@ -113,6 +113,8 @@ export function sampleFor(query) {
     made: q.made === '1',
     pane: q.pane || null,
     told: q.story === '1',
+    text: Number(q.text) || 0,
+    contrast: q.contrast === '1',
     writer: q.writer || null,
     apple: q.apple,
     choices: { writer: q.by, colour: q.colour, style: q.style, music: q.music, photo: q.photo, initials: !!q.initials },

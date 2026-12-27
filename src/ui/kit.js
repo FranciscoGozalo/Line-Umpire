@@ -1,18 +1,28 @@
 /* What every page is made of: words, rows with a hairline between them, and the few things to press. Buttons are glass and
    float; the rows of a page are plain and are pressed whole. The least there is to press is 44 points. */
-import React, { useEffect, useRef } from 'react';
+import React, { createContext, useContext, useEffect, useRef } from 'react';
 import { Animated, Platform, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 import { Panel } from './card';
 import { Glass, liquidGlass } from './glass';
 import { Chevron, TickIcon } from './icons';
-import { themed, useColours, useType } from './theme';
+import { previewLooks } from '../preview';
+import { themed, useBig, useColours, useType } from './theme';
 
 export { useReduceMotion } from './theme';
 export const SIDE = 18; // from a panel's edge to its words
 
-// Words grow with Larger Text by up to two fifths, which every row has room for.
-export function Tx({ style, children, ...rest }) {
-  return <Text maxFontSizeMultiplier={1.4} {...rest} style={style}>{children}</Text>;
+/* Words grow with Larger Text as iOS's own do: what is read to twice its size and more, what is large already by less. Where there is
+   room for no more, or it is drawn to fit, maxFontSizeMultiplier says so. */
+const Within = createContext(false); // words within a line of words grow as the line does
+const grows = (size) => (size >= 30 ? 1.3 : size >= 22 ? 1.5 : size >= 17 ? 2 : 2.2);
+export function Tx({ style, children, maxFontSizeMultiplier: most, ...rest }) {
+  const { fontSize, lineHeight } = StyleSheet.flatten(style) || {};
+  const upTo = most || (fontSize ? grows(fontSize) : 2);
+  // a browser has no Larger Text: a preview of it draws the words as iOS would
+  const by = previewLooks.text && fontSize ? Math.min(previewLooks.text, upTo) : 0;
+  const own = by ? [style, { fontSize: fontSize * by }, lineHeight ? { lineHeight: lineHeight * by } : null] : style;
+  if (useContext(Within)) return <Text {...rest} {...(fontSize || most ? { maxFontSizeMultiplier: upTo } : null)} style={own}>{children}</Text>;
+  return <Within.Provider value><Text maxFontSizeMultiplier={upTo} {...rest} style={own}>{children}</Text></Within.Provider>;
 }
 // Words on one line, made smaller before they are cut.
 export const oneLine = (least = 0.6) => ({ numberOfLines: 1, adjustsFontSizeToFit: true, minimumFontScale: least });
@@ -133,6 +143,7 @@ export function Figures({ of, close }) {
 export function Row({ title, detail, value, right, onPress, opens, danger, step, ticked, disabled, label, actions, onAction, left, picked }) {
   const C = useColours();
   const T = useType();
+  const big = useBig();
   const ink = danger ? C.danger : step ? C.you : C.ink;
   const inside = (
     <>
@@ -140,8 +151,9 @@ export function Row({ title, detail, value, right, onPress, opens, danger, step,
       <View style={s.words}>
         <Tx style={[T.body, { color: ink }, (step || picked) && s.step]}>{title}</Tx>
         {detail ? <Tx style={T.soft}>{detail}</Tx> : null}
+        {big && value != null ? <Tx style={[T.body, T.num, { color: C.soft }]}>{value}</Tx> : null}
       </View>
-      {value != null ? <Tx style={[T.body, T.num, s.value, { color: C.soft }]}>{value}</Tx> : null}
+      {!big && value != null ? <Tx style={[T.body, T.num, s.value, { color: C.soft }]}>{value}</Tx> : null}
       {right || null}
       {ticked == null ? null : <View style={s.tick}>{ticked ? <TickIcon size={20} color={C.you} /> : null}</View>}
       {opens ? <Chevron dir="right" size={16} color={C.faint} /> : null}
@@ -179,13 +191,15 @@ export function SwitchRow({ title, detail, value, onChange, disabled }) {
 }
 
 /* A figure for both sides, yours first and in your colour, with the bar they share. tight: where there is little room across, what it is stands over it. */
-export function Compared({ title, values, share, names, tight }) {
+export function Compared({ title, values, share, names, tight: narrow }) {
+  const big = useBig();
+  const tight = narrow || big;
   const T = useType();
   const b = useB();
   const said = values.map((v) => (v === '–' ? 'not recorded' : v));
   return (
     <View style={b.box} accessible accessibilityLabel={`${title}: ${names[0]} ${said[0]}, ${names[1]} ${said[1]}`}>
-      {tight ? <Tx {...oneLine(0.75)} maxFontSizeMultiplier={1.2} style={[T.foot, b.over]}>{title}</Tx> : null}
+      {tight ? <Tx {...(big ? null : oneLine(0.75))} maxFontSizeMultiplier={big ? 1.8 : 1.2} style={[T.foot, b.over]}>{title}</Tx> : null}
       <View style={b.line}>
         <Tx numberOfLines={1} maxFontSizeMultiplier={1.2} style={[b.value, T.num, b.you]}>{values[0]}</Tx>
         {tight ? null : <Tx {...oneLine(0.75)} maxFontSizeMultiplier={1.2} style={T.soft}>{title}</Tx>}

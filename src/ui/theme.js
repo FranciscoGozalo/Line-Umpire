@@ -10,8 +10,9 @@
    - What can be pressed floats over it, in Apple's Liquid Glass (glass.js, menu.ios.js). The score never does.
 
    useColours() is the palette for the iPhone's appearance; themed(make) a screen's own styles, made once for each. */
-import { createContext, useContext, useEffect, useState } from 'react';
-import { AccessibilityInfo, Platform, StyleSheet, useColorScheme } from 'react-native';
+import { createContext, useContext, useEffect, useState, useSyncExternalStore } from 'react';
+import { AccessibilityInfo, Platform, StyleSheet, useColorScheme, useWindowDimensions } from 'react-native';
+import { previewLooks } from '../preview';
 
 const LIME = '#D7F24A';
 
@@ -57,12 +58,33 @@ const ON_CARD = {
   line: 'rgba(255, 255, 255, 0.2)',
   fill: 'rgba(255, 255, 255, 0.13)',
 };
-for (const C of [LIGHT, DARK, ON_CARD]) { C.lime = LIME; C.onLime = '#0F1512'; }
-export const PALETTES = { light: LIGHT, dark: DARK, card: ON_CARD };
+// With Increase Contrast: every word at 7:1 or better, lines that can be seen, and nothing lit from behind
+const more = { plain: true, lights: [], glass: null };
+const LIGHT_MORE = { ...LIGHT, ...more, bg: '#FFFFFF', soft: '#3B443F', faint: '#565F59', line: 'rgba(15, 21, 18, 0.45)', fill: 'rgba(15, 21, 18, 0.1)', you: '#145238', ring: '#145238', panel: '#FFFFFF', edge: 'rgba(15, 21, 18, 0.45)', danger: '#8A1C12' };
+const DARK_MORE = { ...DARK, ...more, bg: '#000000', soft: '#D6DDD9', faint: '#AEB8B2', line: 'rgba(255, 255, 255, 0.5)', fill: 'rgba(255, 255, 255, 0.18)', panel: '#101613', edge: 'rgba(255, 255, 255, 0.5)', danger: '#FF9C92' };
+const ON_CARD_MORE = { ...ON_CARD, ...more, bg: '#1A4331', soft: '#FFFFFF', faint: 'rgba(255, 255, 255, 0.82)', line: 'rgba(255, 255, 255, 0.5)', fill: 'rgba(255, 255, 255, 0.2)' };
+const ALL = { light: LIGHT, dark: DARK, card: ON_CARD, lightMore: LIGHT_MORE, darkMore: DARK_MORE, cardMore: ON_CARD_MORE };
+for (const C of Object.values(ALL)) { C.lime = LIME; C.onLime = '#0F1512'; }
+export const PALETTES = ALL;
+
+// Increase Contrast, asked for once for every part of the page
+let contrast = previewLooks.contrast;
+const hearing = new Set();
+const found = (on) => { if (!!on !== contrast) { contrast = !!on; for (const fn of hearing) fn(); } };
+if (Platform.OS === 'ios') {
+  AccessibilityInfo.isDarkerSystemColorsEnabled().then(found, () => {});
+  AccessibilityInfo.addEventListener('darkerSystemColorsChanged', found);
+}
+export const useIncreaseContrast = () => useSyncExternalStore((fn) => { hearing.add(fn); return () => hearing.delete(fn); }, () => contrast, () => contrast);
+
+/* Larger Text: how much larger than it is drawn, and whether it is one of Accessibility's own sizes, where what stands beside a name goes
+   under it. */
+export const useLarger = () => { const { fontScale } = useWindowDimensions(); return previewLooks.text || fontScale || 1; };
+export const useBig = () => useLarger() >= 1.5;
 
 export const useScheme = () => (useColorScheme() === 'dark' ? 'dark' : 'light');
 export const Tone = createContext(null); // 'card' for what stands on one
-function useTone() { const scheme = useScheme(); return useContext(Tone) || scheme; }
+function useTone() { const scheme = useScheme(); const strong = useIncreaseContrast(); const tone = useContext(Tone) || scheme; return strong ? `${tone}More` : tone; }
 export const useColours = () => PALETTES[useTone()];
 
 function typeFor(C) {
@@ -77,7 +99,7 @@ function typeFor(C) {
     num: { fontVariant: ['tabular-nums'] },
   });
 }
-const TYPE = { light: typeFor(LIGHT), dark: typeFor(DARK), card: typeFor(ON_CARD) };
+const TYPE = Object.fromEntries(Object.entries(ALL).map(([tone, C]) => [tone, typeFor(C)]));
 export const useType = () => TYPE[useTone()];
 
 export function themed(make) {

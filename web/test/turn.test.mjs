@@ -32,6 +32,7 @@ test('whoever serves in doubles is still the same person, whichever of the four 
   }
 });
 test('turned back, it is the match it was', () => {
+  assert.equal(seenBy({ ...singles, retired: 1 }, { side: 1, i: 0 }).retired, 0);
   assert.deepEqual(seenBy(seenBy(singles, { side: 1, i: 0 }), { side: 1, i: 0 }), singles);
   assert.deepEqual(seenBy(seenBy(doubles, { side: 0, i: 1 }), { side: 0, i: 1 }), doubles);
   assert.equal(seatsIn(singles).length, 2);

@@ -27,7 +27,7 @@ import { MenuCapsule } from '../ui/menu';
 import { Page, usePaneWidth, useShape } from '../ui/page';
 import { Result } from '../ui/result';
 import { SpeakerCapsule, useSpeaker } from '../ui/speaker';
-import { useColours, useType } from '../ui/theme';
+import { useColours, useType, useBig } from '../ui/theme';
 import { clockOf } from '../when';
 import Toss from './Toss';
 
@@ -117,7 +117,7 @@ export default function New({ go }) {
     ? <Playing match={live} warm={!!warm} w={left} onPress={() => go('board')} tall={kind === 'open' || kind === 'tall' ? tall : 0} line={kind === 'open' ? h - head - pad.b - 250 : kind === 'phone' ? 190 : kind === 'closed' ? 160 : 0} short={kind === 'low'} />
     : <Setting {...{ setup, matches, choose }} w={left} most={LARGEST[kind][pairs ? 1 : 0]} apart={kind === 'tall' || kind === 'low'} tall={tall} />;
 
-  const under = right < 330;
+  const under = useBig() || right < 330;
   const half = under ? right : (right - 10) / 2;
   const chooses = (
     <View style={s.under}>

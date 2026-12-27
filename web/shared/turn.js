@@ -6,7 +6,7 @@ const over = (text) => text.replace(/[01]/g, (x) => 1 - x);
 export const seatsIn = (match) => [0, 1].flatMap((side) => (match.setup.kind === 'doubles' ? [0, 1] : [0]).map((i) => ({ side, i, name: match.setup.players[side][i] })));
 
 export function seenBy(match, { side, i }) {
-  let { setup, won, order, toss } = match;
+  let { setup, won, order, toss, retired } = match;
   let players = setup.players.map((pair) => [...pair]);
   let { server } = setup;
   if (side) {
@@ -15,10 +15,11 @@ export function seenBy(match, { side, i }) {
     won = over(won);
     order = order.replace(/(.)(.)/g, '$2$1');
     toss = toss && { ...toss, won: 1 - toss.won };
+    retired = retired == null ? null : 1 - retired;
   }
   if (i) {
     players[0].reverse();
     order = order.replace(/(.)(.)/g, (_, a, b) => over(a) + b);
   }
-  return { ...match, setup: { ...setup, players, server }, won, order, toss };
+  return { ...match, setup: { ...setup, players, server }, won, order, toss, retired };
 }
