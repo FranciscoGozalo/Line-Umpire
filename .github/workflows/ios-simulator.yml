@@ -222,7 +222,6 @@ jobs:
           }
           report "screen=report" iphone-14-report
           report "screen=report&about=1" iphone-14-report-doubles
-          report "screen=report&paper=small" iphone-14-report-small
           show "screen=account" iphone-18-account
           show "screen=connect&about=elevenlabs" iphone-18-connect
           show "screen=match" iphone-14-match

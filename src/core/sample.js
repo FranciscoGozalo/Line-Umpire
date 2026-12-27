@@ -132,7 +132,6 @@ export function sampleFor(query) {
     hearing: q.hearing || null,
     // where it was played and in what: place=in, or a kind of weather with its degrees (rain,9,14 and wind; ,dark after it)
     place: q.place || null,
-    paper: q.paper || null,
     named: q.named ? q.named.split(',') : [],
     speaker: q.speaker || null,
     inset: q.inset,
