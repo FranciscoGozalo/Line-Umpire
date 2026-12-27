@@ -206,6 +206,8 @@ jobs:
           show "screen=court" iphone-12-court
           show "screen=matches" iphone-13-matches
           show "screen=records" iphone-13-records
+          show "screen=year&past=year" iphone-13-year 6
+          show "screen=year&past=year&pane=reel&colour=sky" iphone-13-year-reel 10
           show "screen=edit" iphone-14-edit
           show "screen=report" iphone-14-report 14
           show "screen=account" iphone-18-account
@@ -241,6 +243,17 @@ jobs:
               { grep -a "Umpire\]" console.txt || echo "nothing said"; } | cut -c1-300 | tee -a sim-shots/teller.txt
               xcrun simctl io "$DEVICE" screenshot "sim-shots/iphone-19-story-${PAGE#apple=}.png" || true
             done
+          fi
+          # Larger Text, one of the accessibility sizes, and Increase Contrast
+          if wanted iphone-26-larger; then
+            xcrun simctl ui "$DEVICE" content_size accessibility-large || true
+            show "screen=new&names=again" iphone-26-larger-new
+            show "screen=match" iphone-26-larger-match
+            show "screen=settings" iphone-26-larger-settings
+            xcrun simctl ui "$DEVICE" content_size large || true
+            xcrun simctl ui "$DEVICE" increase_contrast enabled || true
+            show "screen=match" iphone-26-larger-contrast
+            xcrun simctl ui "$DEVICE" increase_contrast disabled || true
           fi
           xcrun simctl ui "$DEVICE" appearance dark
           show "screen=new" iphone-20-new-dark
