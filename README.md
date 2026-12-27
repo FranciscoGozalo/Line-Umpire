@@ -71,7 +71,8 @@ tennis broker"), wherever it is given whole (`src/core/brand.js`); under its ico
     options for the cover it should also use pills like the tennis broker does and offer a QR code to see it online on the web"; after 1.4.0 (15),
     JavaScript only): a colour (the reel's seven, `coverColours`), a background (plain, or one of the reel's eight photographs under the colour,
     drawn by the studio as the reel has them, `studio.cover`), and QR Code, a code at the cover's foot that opens the match's own link on the web
-    (`src/qr.js`; signed in, a link is made as it's turned on; never there unasked; in the PDF the code is a link too). Pills as The Tennis Broker's
+    (`src/qr.js`; signed in, a link is made as it's turned on; never there unasked; it's there to be scanned: iOS's print keeps no link in a PDF,
+    and the code was read back from a real print at 72 and 150 dots an inch, run 52183623374). Pills as The Tennis Broker's
     report has them: Singles or Doubles and the rules on the cover, Winner beside the name, Break among the games. The page shows a whole page of
     it, as large as its room allows, so the code at the cover's foot is seen as it's chosen (low and wide, a page as wide as its room, scrolled).
     iOS prints a page a quarter wider than its paper and at 0.8, so it's laid out with `zoom: 1.25` on true A4, and a fade to nothing prints as a
