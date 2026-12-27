@@ -423,3 +423,7 @@ real umpire would"), as real umpires do it: the score itself is only ever worded
   full, whose recordings only a build can carry. A runtime of its own again, so that an update from here never reaches 1.3.0 (12),
   which hasn't them and would leave those calls unsaid; one for 1.3.0 is made from 4d766d1. To be tried on real ones: a match in short
   sets and a pro set heard to its end, and all that 1.3.0 asks.
+  Updated once: a12b84c6 (from badc2c2, 27 December 2026; Francisco: "Images are perfect, deploy"), the reel on a photograph of a
+  court. On the simulator two reels over a photograph and two on the plain ground were each filmed whole, 40 seconds with sound
+  (run 52092904061); one made on a held-up Mac before that had come out 2 seconds long, and the app said so. To be tried on a real
+  iPhone: a reel made over a photograph, and how smooth it is.
