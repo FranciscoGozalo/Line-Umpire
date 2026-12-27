@@ -217,6 +217,9 @@ jobs:
           show "screen=reel&keys=1&pane=narrator&style=live&colour=pride" iphone-19-reel-narrator 8
           show "screen=reel&keys=1&pane=music&music=clay&colour=rose" iphone-19-reel-music 8
           show "screen=reel&pane=place&place=drizzle,9,22" iphone-19-reel-place 8
+          show "screen=reel&pane=story&apple=real" iphone-19-story 8
+          show "screen=reel&pane=story&apple=ready" iphone-19-story-apple 8
+          xcrun simctl spawn "$DEVICE" log show --last 3m --style compact --predicate 'process == "Umpire" AND eventMessage CONTAINS "Apple'"'"'s model"' | tee sim-shots/teller.txt || true
           xcrun simctl ui "$DEVICE" appearance dark
           show "screen=new" iphone-20-new-dark
           show "screen=new&match=play" iphone-20-playing-dark

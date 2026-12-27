@@ -1,6 +1,6 @@
 /* A match's reel: it plays as it will be, with its colours, its sound and its sections to choose (Francisco, 25 December 2026: "See
-   like the tennis broker where you can pick sections to build your own reel"). Making it has Claude write its
-   story, records the narrator and composes the song first, where they are asked for and there is a key for it, then films it on this iPhone in the time it takes to play.
+   like the tennis broker where you can pick sections to build your own reel"). Making it has its
+   story written, records the narrator and composes the song first, where they are asked for and there is a key for it, then films it on this iPhone in the time it takes to play.
    Then it is watched here, with its sound (26 December 2026: "once itself ready, allow me to watch it with sound on the app"),
    and handed to iOS's share sheet. The film itself is sent nowhere until then. */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
@@ -11,6 +11,8 @@ import { colourOf, lookOf, USUAL_HUE } from '../core/looks';
 import { sideLabels, spokenNames } from '../core/match';
 import { backgroundOf } from '../core/photographs';
 import { statsFor } from '../core/players';
+import { NAMES } from '../core/stream';
+import { askedOf } from '../core/writers';
 import { statsOf } from '../core/stats';
 import { recordingsOf } from '../core/names';
 import { narrated, spokenIn } from '../core/narrator';
@@ -36,7 +38,7 @@ import { themed, useType } from '../ui/theme';
 import { useConditions } from '../weather';
 import { beganAt, dayOf, stampOf } from '../when';
 import { Place, placeSaid } from './ReelPlace';
-import { Log, Story, Teller, UNSUNG, UNWRITTEN, useSongs } from './ReelSound';
+import { Log, Story, Teller, UNSUNG, unwritten, useSongs } from './ReelSound';
 
 const there = (id) => have([id]).size === 1;
 const WRONG = {
@@ -110,7 +112,7 @@ function Build({ go, back, match, plot, where }) {
   const [photo, setPhoto] = useState(() => backgroundOf(last.photo));
   const [style, setStyle] = useState(() => styleOf(last.style).id);
   const [music, setMusic] = useState(() => (previewScreen ? last.music || OWN.id : songToStart(last.music, songFor(match.id, last.music), keptSongs()))); // core/songs.js
-  const [claude, setClaude] = useState(last.claude !== false);
+  const [asked, setAsked] = useState(() => askedOf(last));
   const [umpire, setUmpire] = useState(last.umpire !== false);
   const [narrator, setNarrator] = useState(last.narrator !== false);
   const [voiced, setVoiced] = useState(previewKeys); // there is an ElevenLabs key
@@ -125,7 +127,7 @@ function Build({ go, back, match, plot, where }) {
   const stopWaiting = useRef(() => {});
   const calls = useCalls(match, plot);
   const tracks = useTracks();
-  const story = useStory({ match, plot, chosen, umpire, style, claude });
+  const story = useStory({ match, plot, chosen, umpire, style, asked });
 
   const speaks = narrator && voiced;
   const textOf = (part) => deliveryOf(part, plot, style);
@@ -190,7 +192,7 @@ function Build({ go, back, match, plot, where }) {
       if (story.due) {
         setMaking({ story: true });
         const got = await orStopped(story.write());
-        if (got.state !== 'ready') { if (got.state !== 'cancelled') setNote(UNWRITTEN[got.state] || UNWRITTEN.failed); return; }
+        if (got.state !== 'ready') { if (got.state !== 'cancelled') setNote(unwritten(got)); return; }
         told = { lines: got.lines, title: got.title };
       }
       let next = reelNow(told);
@@ -232,7 +234,7 @@ function Build({ go, back, match, plot, where }) {
   // what making it will spend, where it spends anything
   const lines = speaks ? spokenIn(reel).filter((p) => story.due || recordedFor(textOf(p)) == null).length : 0;
   const spends = [lines && `${lines} ${lines === 1 ? 'line' : 'lines'} to record`, toCompose && 'a song to compose'].filter(Boolean).join(' and ');
-  const costs = [story.due && 'Claude writes the story as you make the reel.', spends && `It uses your ElevenLabs credits: ${spends}.`].filter(Boolean).join(' ');
+  const costs = [story.due && `${NAMES[story.writer]} writes the story as you make the reel.`, spends && `It uses your ElevenLabs credits: ${spends}.`].filter(Boolean).join(' ');
 
   const { kind, mid, pad } = shape;
   // whole on its half of an open Duo, or beside its button; first in a column, with the list started under it, and less of it
@@ -251,7 +253,7 @@ function Build({ go, back, match, plot, where }) {
       </Section>
       <Section title="Story and sound" footer={costs || null}>
         <Rows>
-          <Row title="Story" value={story.pasted ? 'By Your AI' : story.theirs ? 'By Claude' : story.due ? 'To Be Written' : 'Umpire’s Own'} opens onPress={() => setPane('story')} label={`Story, ${story.pasted ? 'written by your own AI' : story.theirs ? 'written by Claude' : story.due ? 'to be written by Claude' : 'Umpire’s own'}`} />
+          <Row title="Story" value={story.pasted ? 'By Your AI' : story.theirs ? `By ${NAMES[story.theirs]}` : story.due ? 'To Be Written' : 'Umpire’s Own'} opens onPress={() => setPane('story')} label={`Story, ${story.pasted ? 'written by your own AI' : story.theirs ? `written by ${NAMES[story.theirs]}` : story.due ? `to be written by ${NAMES[story.writer]}` : 'Umpire’s own'}`} />
           <Row title="Narrator" detail={speaks ? null : 'On screen, not read aloud'} value={styleOf(style).title} opens onPress={() => setPane('narrator')} />
           <Row title="Music" value={musicTitle} opens onPress={() => setPane('music')} />
           <SwitchRow title="The Umpire’s Calls" value={umpire} onChange={set('umpire', setUmpire)} />
@@ -304,7 +306,7 @@ function Build({ go, back, match, plot, where }) {
     );
   } else if (pane) {
     foot = <Go title="Done" onPress={close} />;
-    right = pane === 'music' ? songs.list : pane === 'place' ? <Place where={where} /> : pane === 'story' ? <Story {...{ story: { ...story, lines: story.lines.map((l) => ({ ...l, words: named(l.line, plot) })) }, claude, go }} setClaude={set('claude', setClaude)} />
+    right = pane === 'music' ? songs.list : pane === 'place' ? <Place where={where} /> : pane === 'story' ? <Story {...{ story: { ...story, lines: story.lines.map((l) => ({ ...l, words: named(l.line, plot) })) }, go }} setWriter={set('writer', setAsked)} />
       : <Teller {...{ style, narrator, voiced, go }} setStyle={set('style', setStyle)} setNarrator={set('narrator', setNarrator)} />;
   }
   // a place is typed: where the page is one column the film gives way to it, or the keyboard would lie over what is found

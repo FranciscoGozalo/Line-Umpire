@@ -1,4 +1,4 @@
-// The iPhone's native side of Umpire: the voice (Voice.swift), the Apple Watch (Link.swift), a passkey (Passkey.swift), a match's weather (Conditions.swift), a button with iOS's own menu
+// The iPhone's native side of Umpire: the voice (Voice.swift), the Apple Watch (Link.swift), a passkey (Passkey.swift), a match's weather (Conditions.swift), a reel's story (Teller.swift), a button with iOS's own menu
 // (MenuButton.swift) and one with its list of speakers (Speaker.swift), as the app's JavaScript calls them (modules/umpire/index.js,
 // src/ui/menu.ios.js, src/ui/picker.ios.js).
 
@@ -11,7 +11,7 @@ public class UmpireModule: Module {
   public func definition() -> ModuleDefinition {
     Name("Umpire")
 
-    Events("onHeard", "onSpeaker")
+    Events("onHeard", "onSpeaker", "onTold")
 
     OnCreate {
       Link.shared.module = self
@@ -86,6 +86,20 @@ public class UmpireModule: Module {
     AsyncFunction("weather") { (lat: Double, lon: Double, from: Double, to: Double) async -> [[String: Any]]? in
       return await Conditions.hours(lat: lat, lon: lon, from: from, to: to)
     }
+    // Apple's model on its servers, for a reel's story (Teller.swift): how it stands, and the story asked of it, "onTold" as it comes.
+    Function("teller") { () -> [String: Any] in
+      let stands = Teller.stands()
+      NSLog("[Umpire] Apple's model: \(stands)")
+      return stands
+    }
+    AsyncFunction("writeStory") { (id: String, rules: String, asked: String, slots: [String], tones: [String]) async -> [String: Any] in
+      let got = await Teller.write(rules: rules, asked: asked, slots: slots, tones: tones) { [weak self] text in
+        self?.sendEvent("onTold", ["id": id, "text": text])
+      }
+      if let why = got["why"] { NSLog("[Umpire] Apple's model didn't write: \(why)") }
+      return got
+    }
+
     Function("units") { () -> [String: Bool] in
       return Conditions.units()
     }

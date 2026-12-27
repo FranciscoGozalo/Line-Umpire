@@ -1,22 +1,24 @@
 /* A reel's narrator on this iPhone: the words, and their recordings.
 
-   The words are one telling of the match over the pages ticked: Claude's, written as the reel is made or when it is asked for,
-   and kept with the match; or the app's own (core/telling.js), where there is no key for Claude or it is turned off. Where
-   Claude's can't be had the reel isn't made with others in their place without a word: it says so. The recordings are The Tennis Broker's,
+   The words are one telling of the match over the pages ticked: written by Apple's model, or by Claude with one's own key, as the
+   reel is made or when it is asked for, and kept with the match; or the app's own (core/telling.js), where neither can be had or it is
+   chosen. Where the one chosen can't write it the reel isn't made with others in their place without a word: it says so. The recordings are The Tennis Broker's,
    made by ElevenLabs as the reel is made (Francisco, 25 December 2026: "The narrator should be sent to elevenlabs to generate
    on the fly like the reels in the tennis broker app"), each once: they are kept here by their words. */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Directory, File, Paths } from 'expo-file-system';
 import { fetch } from 'expo/fetch';
-import { MODELS, askFor, askedPlainly, readPasted, tellable, writeStory } from './core/brief';
+import { appleStands, appleWrites } from '../modules/umpire';
+import { MODELS, askFor, askedPlainly, readPasted, tellable, writeStory, writeWithApple } from './core/brief';
 import { keyFrom, keyShown, mp3Seconds, wordsHash } from './core/phrases';
 import { sceneKey } from './core/conditions';
 import { checked } from './core/story';
-import { stepped } from './core/stream';
+import { NAMES, stepped } from './core/stream';
 import { ownTelling } from './core/telling';
+import { writersOf } from './core/writers';
 import { speech } from './elevenlabs';
 import { patiently } from './patient';
-import { previewChoices, previewKeys, previewScreen, previewTold, previewWriter } from './preview';
+import { previewApple, previewChoices, previewKeys, previewScreen, previewTold, previewWriter } from './preview';
 import { getSecret, setSecret } from './secure';
 import { fileStore } from './store';
 
@@ -112,7 +114,7 @@ async function patient(url, init, wait) {
 /* ---------- the story ---------- */
 
 /* reels.json: stories [{ id (the match's), style (core/styles.js), pages (the slots it was written for), turn (how many had been
-   written of it before), lines, title, pasted (whether another AI's, or Claude's from its own app) }], the latest first. What the versions before this one kept, as `tellings`,
+   written of it before), lines, title, pasted (whether another AI's, or Claude's from its own app), by ('apple', or none for Claude, as those before it) }], the latest first. What the versions before this one kept, as `tellings`,
    were lines that didn't follow one another, and go. */
 const kept = fileStore('reels.json');
 const KEPT = 60;
@@ -122,22 +124,24 @@ const remember = (one) => { if (!previewScreen) kept.write({ tellings: undefined
 // What is being written now, whichever page is open: { done (a promise), steps (core/stream.js), heard (when Claude last sent anything), on (who is told) }.
 const asking = new Map();
 export const writingAny = () => asking.size > 0;
+const APPLE_QUIET = 180000; // Apple's model says nothing while it thinks
 const QUIET = 90000; // Claude sends something about once a second while it thinks: this long without is a connection that has gone
 
-/* A match's story over the pages ticked, in a style. claude: whether Claude is to write it, where there is a key.
+/* A match's story over the pages ticked, in a style. asked: who was last chosen to write it (core/writers.js), or null.
+     writer, writers   who writes it as things stand here, and everyone who can be chosen
      lines, title   the story as it stands: the one written for these very pages, or the app's own until there is one
-     theirs         whether it was written by Claude or, pasted, by the person's own AI
-     pasted         whether it was pasted, which stands whether or not Claude is to write
-     due            whether Claude has still to write it, which making the reel does
-     writing        Claude is at it: { steps, heard() } (core/stream.js; when it last sent anything), or null
+     theirs         who wrote it: 'apple', 'claude' or, pasted, the person's own AI; null for the app's own
+     pasted         whether it was pasted, which stands whoever is to write
+     due            whether it has still to be written, which making the reel does
+     writing        it is being written: { steps, heard(), who } (core/stream.js; when it last sent anything), or null
      state          what the last asking came back with (core/brief.js), null when nothing is wrong
      key            Claude's, as shown, or null: Settings keeps it
      write()        has it written now, afresh where it already is: → 'ready' with the story, or { state }
-     another()      the app's own told another way, or Claude's written again
+     another()      the app's own told another way, or theirs written again
      prompt()       what to ask an AI elsewhere, or what to ask it next where its last answer couldn't be used whole (toFix)
      paste(text)    its answer, read and kept: → 'ready', 'unread' (no story in it) or 'unusable' (core/brief.js readPasted)
      drop()         lets a pasted story go */
-export function useStory({ match, plot, chosen, umpire, style, claude }) {
+export function useStory({ match, plot, chosen, umpire, style, asked }) {
   const tell = useMemo(() => tellable(match, plot, chosen, { umpire }), [match, plot, chosen, umpire]);
   // one written of a match in the rain isn't one of it indoors
   const which = { id: plot.id, style, pages: [tell.slots.join(' '), sceneKey(plot.scene)].filter(Boolean).join(' | ') };
@@ -148,15 +152,17 @@ export function useStory({ match, plot, chosen, umpire, style, claude }) {
   const [trouble, setTrouble] = useState({});
   const [fixes, setFixes] = useState({}); // what to ask next of an AI elsewhere, by `at`
   const [key, setKey] = useState(previewKeys ? 'sk-…9c1e' : null);
+  const [apple, setApple] = useState(() => (previewScreen && previewApple !== 'real' ? { state: previewApple || 'none' } : appleStands()));
   const open = useRef(true);
   useEffect(() => {
     if (!previewScreen) claudeKey().then(({ key: k }) => { if (open.current) setKey(k); });
     return () => { open.current = false; };
   }, []);
 
-  const wanted = !!key && claude;
+  const { writer, writers } = writersOf({ apple, key, asked });
+  const wanted = writer !== 'own';
   const last = at in had ? had[at] : stories().find((x) => same(x, which));
-  const found = last && (claude || last.pasted) ? last : null; // one already written stays without its key
+  const found = last && (last.pasted || asked !== 'own') ? last : null; // one already written stays, whoever wrote it and whether or not they still can
   const own = useMemo(() => ownTelling(match, plot, chosen, { turn, style }), [match, plot, chosen, turn, style]);
   // read again as it is used: a match before it may have been deleted since, and what was said of it with it
   const theirs = useMemo(() => {
@@ -192,6 +198,8 @@ export function useStory({ match, plot, chosen, umpire, style, claude }) {
       // noted before anything is waited for, so that it is only ever asked for once
       job = { steps: [{ at: 'connecting' }], heard: Date.now(), on: new Set() };
       asking.set(at, job);
+      const who = writer === 'apple' ? 'apple' : 'claude';
+      job.who = NAMES[who];
       const post = (url, headers, body, { onOpen, onText }) => {
         job.heard = Date.now();
         return patiently(previewWriter || url, headers, body, { wait: QUIET, onOpen, onText: (text) => { job.heard = Date.now(); onText(text); } });
@@ -200,23 +208,30 @@ export function useStory({ match, plot, chosen, umpire, style, claude }) {
         const steps = stepped(job.steps, step);
         if (steps !== job.steps) { job.steps = steps; job.on.forEach((f) => f()); }
       };
-      job.done = getSecret(KEY).then((k) => writeStory(plot, tell, { key: k, post, onStep, ...telling() })).finally(() => asking.delete(at));
+      // one that says nothing for as long as that isn't coming
+      const ask = ({ onText, ...what }) => Promise.race([
+        appleWrites({ ...what, onText: (text) => { job.heard = Date.now(); onText(text); } }),
+        new Promise((ok) => { job.heard = Date.now(); const each = setInterval(() => { if (Date.now() - job.heard > APPLE_QUIET || !asking.has(at)) { clearInterval(each); ok({ state: 'offline' }); } }, 1000); }),
+      ]);
+      job.done = (who === 'apple' ? writeWithApple(plot, tell, { ask, onStep, ...telling() }) : getSecret(KEY).then((k) => writeStory(plot, tell, { key: k, post, onStep, ...telling() })))
+        .then((got) => ({ ...got, by: who })).finally(() => asking.delete(at));
     }
-    const show = () => { if (open.current) setWriting({ at, steps: job.steps, heard: () => job.heard }); };
+    const show = () => { if (open.current) setWriting({ at, steps: job.steps, heard: () => job.heard, who: job.who }); };
     job.on.add(show);
     show();
     const got = await job.done;
     job.on.delete(show);
     if (got.state === 'ready') {
-      keep({ ...which, turn: found ? found.turn + 1 : 0, lines: got.lines, title: got.title });
-    } else if (open.current) setTrouble((all) => ({ ...all, [at]: got.state }));
+      keep({ ...which, turn: found ? found.turn + 1 : 0, lines: got.lines, title: got.title, ...(got.by === 'apple' ? { by: 'apple' } : null) });
+    } else if (open.current) setTrouble((all) => ({ ...all, [at]: { state: got.state, by: got.by } }));
+    if (got.by === 'apple' && open.current && !previewScreen) setApple(appleStands()); // its daily use may be up now
     if (open.current) setWriting((now) => (now && now.at === at ? null : now));
     return got;
   }
   // one being written since before the page was opened
   useEffect(() => { if (asking.has(at)) write(); }, [at]);
   return {
-    ...(theirs || own), theirs: !!theirs || previewTold, due: wanted && !theirs && !previewTold, writing: writing && writing.at === at ? writing : null, state: trouble[at] || null, key,
+    ...(theirs || own), theirs: theirs ? found.by || 'claude' : previewTold ? (writer === 'apple' ? 'apple' : 'claude') : null, writer, writers, due: wanted && !theirs && !previewTold, writing: writing && writing.at === at ? writing : null, state: trouble[at] || null, key,
     write, another: () => (wanted ? write() : setTurn((n) => n + 1)),
     pasted: !!(theirs && found.pasted), toFix: !!fixes[at], paste, drop, at,
     prompt: () => fixes[at] || askedPlainly(askFor(plot, tell, telling()), tell.slots, style, plot.scene),
@@ -225,6 +240,6 @@ export function useStory({ match, plot, chosen, umpire, style, claude }) {
 
 /* ---------- what is chosen ---------- */
 
-// What the last reel was made with, for the next: { chosen, colour, hue, style, claude (whether it writes the story), music (core/songs.js), umpire, narrator }.
+// What the last reel was made with, for the next: { chosen, colour, hue, style, photo, writer (who writes the story), music (core/songs.js), umpire, narrator }.
 export const choices = () => (previewScreen ? previewChoices : kept.read().choices || {});
 export const choose = (patch) => { if (!previewScreen) kept.write({ choices: { ...choices(), ...patch } }); };

@@ -66,3 +66,6 @@ export function onHeard(fn) {
   if (typeof window !== 'undefined') window.umpireHeard = fn;
   return () => {};
 }
+// no Apple Intelligence in a browser (preview.web.js says how it stands there)
+export const appleStands = () => ({ state: 'none' });
+export const appleWrites = async () => ({ state: 'failed' });
