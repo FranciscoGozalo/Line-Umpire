@@ -58,9 +58,9 @@ struct MoreView: View {
             .tint(Color.soft)
         }
         // each sheet's own ✕ in grey: the app's lime would fill it, with its cross in white
-        .sheet(isPresented: $choosing) { ServerView { choosing = false; page = 0 }.tint(Color.key) }
-        .sheet(isPresented: $putting) { if let match = umpire.match { SetScoreView(match: match) { putting = false; page = 0 }.tint(Color.key) } }
-        .sheet(isPresented: $booking) { NavigationStack { CourtTimeView { booking = false } }.tint(Color.key) }
+        .sheet(isPresented: $choosing) { ServerView { choosing = false; page = 0 }.sheetLook() }
+        .sheet(isPresented: $putting) { if let match = umpire.match { SetScoreView(match: match) { putting = false; page = 0 }.sheetLook() } }
+        .sheet(isPresented: $booking) { NavigationStack { CourtTimeView { booking = false } }.sheetLook() }
         .onAppear {
             switch umpire.shown {
             case "server": choosing = true

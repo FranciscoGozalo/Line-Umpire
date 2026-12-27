@@ -59,7 +59,7 @@ struct CourtView: View {
                 }
             }
             // its own ✕ in grey, as the others' (RootView's)
-            .sheet(isPresented: $tossing) { NavigationStack { TossView { tossing = false } }.tint(Color.key) }
+            .sheet(isPresented: $tossing) { NavigationStack { TossView { tossing = false } }.sheetLook() }
             // tossed on iPhone meanwhile, or said there who serves
             .onChange(of: match.waits) { _, waits in if waits != .server { tossing = false } }
             .onAppear { if let shown = umpire.shown, ["toss", "tossing", "tossed"].contains(shown) { tossing = true } }

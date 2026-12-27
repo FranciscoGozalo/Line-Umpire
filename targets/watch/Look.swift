@@ -55,3 +55,8 @@ struct Ball: View {
         Circle().fill(Color.lime).frame(width: size, height: size).accessibilityHidden(true)
     }
 }
+
+extension View {
+    /// A page over the match (Set Score, the toss): on a ground of its own, or the lime under it glows through watchOS's glass.
+    func sheetLook() -> some View { tint(Color.key).presentationBackground(Color.black) }
+}
