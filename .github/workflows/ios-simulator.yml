@@ -204,7 +204,6 @@ jobs:
           show "screen=board&match=pro" iphone-10-pro-set
           show "screen=board&start=away" iphone-11-waiting
           show "screen=board&match=over" iphone-12-over
-          show "screen=court" iphone-12-court
           show "screen=matches" iphone-13-matches
           show "screen=records&about=all&past=year" iphone-13-records
           show "screen=year&past=year" iphone-13-year 6
