@@ -99,7 +99,7 @@ struct CourtTimeView: View {
                 choice("Off", nil)
                 ForEach(all, id: \.self) { time in choice(CourtTimeView.words(time), time) }
             } footer: {
-                Text("A tap on the wrist, and a word from the umpire, with ten minutes to go, with five, and as it’s up.")
+                Text("A tap on the wrist with ten minutes to go, with five, and as it’s up.")
             }
         }
         .navigationTitle("Court Time")
