@@ -118,6 +118,8 @@ struct Match: Equatable {
     private(set) var shots = ""
     /// The wearer's heart rate as each point was given, 0 where none had been measured; empty when it isn't known for all.
     private(set) var pulse: [Int] = []
+    /// Which points nobody saw, put in by Set Score so that the score comes right: "0001111…", a 1 for each; empty where there is none.
+    private(set) var filled = ""
     /// The point now being played is on a second serve.
     private(set) var second = false
     /// In doubles, which of each pair serves first, set by set: "01" is side 0's first player and side 1's second, "-" one
@@ -126,6 +128,8 @@ struct Match: Equatable {
     var toss: Toss? = nil
     private(set) var body: Measured? = nil
     var ended: Double? = nil
+    /// The side that couldn't go on in a match so ended: the other has won it.
+    private(set) var retired: Int? = nil
     /// The rest the last point is followed by, in seconds (Score.rest): for whoever has just given it, and not kept.
     private(set) var rest = 0
     private(set) var score: Score
@@ -175,6 +179,8 @@ struct Match: Equatable {
         shots = held.count == won.count && held.allSatisfy { "012".contains($0) } ? held : ""
         let beats = (dict["pulse"] as? [NSNumber] ?? []).map { Match.beat($0.intValue) }
         pulse = beats.count == won.count ? beats : []
+        let unseen = dict["filled"] as? String ?? ""
+        filled = unseen.count == won.count && unseen.allSatisfy { "01".contains($0) } && unseen.contains("1") ? unseen : ""
         second = (dict["second"] as? NSNumber)?.boolValue ?? false
         let said = dict["order"] as? String ?? ""
         order = said.count % 2 == 0 && said.count <= 6 && said.allSatisfy { "01-".contains($0) } ? said : ""
@@ -184,21 +190,27 @@ struct Match: Equatable {
             let read = Measured(kcal: count("kcal"), heart: count("heart"), peak: count("peak"), metres: count("metres"))
             if !read.isEmpty { body = read }
         }
-        if let e = (dict["ended"] as? NSNumber)?.doubleValue, e > 0 { ended = e }
+        if let e = (dict["ended"] as? NSNumber)?.doubleValue, e > 0 {
+            ended = e
+            if let side = (dict["retired"] as? NSNumber)?.intValue, side == 0 || side == 1 { retired = side }
+        }
         score = Match.play(self.setup, won)
     }
 
     /// For keeping and for sending: plain values, nothing null.
     var plain: [String: Any] {
-        var out: [String: Any] = ["v": 2, "id": id, "rev": rev, "at": at, "setup": setup.plain, "won": won, "when": when, "faults": faults, "shots": shots, "pulse": pulse, "second": second, "order": order]
+        var out: [String: Any] = ["v": 2, "id": id, "rev": rev, "at": at, "setup": setup.plain, "won": won, "when": when, "faults": faults, "shots": shots, "pulse": pulse, "filled": filled, "second": second, "order": order]
         if let toss { out["toss"] = ["won": toss.won, "serve": toss.serve] as [String: Any] }
         if let body { out["body"] = ["kcal": body.kcal, "heart": body.heart, "peak": body.peak, "metres": body.metres] }
         if let ended { out["ended"] = ended }
+        if let retired { out["retired"] = retired }
         if let from { out["from"] = from }
         return out
     }
 
     var isOver: Bool { score.over || ended != nil }
+    /// Who won, by the score or because the other side couldn't go on; nil for one being played or not finished.
+    var winner: Int? { score.winner ?? (ended == nil ? nil : retired.map { 1 - $0 }) }
     var canTakeBack: Bool { ended == nil && (second || !won.isEmpty) }
     func who(_ recorded: [Bool]) -> Who { Who(setup.names, recorded: recorded) }
 
@@ -294,13 +306,16 @@ struct Match: Equatable {
     /// What can be a heart rate; 0 for anything else.
     private static func beat(_ n: Int) -> Int { (30...240).contains(n) ? n : 0 }
 
-    /// Everything kept of the last point, gone with it.
+    /// Everything kept of the last point, gone with it; and with one put in by Set Score, all that were put in then.
     private mutating func dropLast() {
-        won.removeLast()
-        if !when.isEmpty { when.removeLast() }
-        if !faults.isEmpty { faults.removeLast() }
-        if !shots.isEmpty { shots.removeLast() }
-        if !pulse.isEmpty { pulse.removeLast() }
+        let back = max(1, filled.reversed().prefix { $0 == "1" }.count)
+        won.removeLast(back)
+        if !when.isEmpty { when.removeLast(back) }
+        if !faults.isEmpty { faults.removeLast(back) }
+        if !shots.isEmpty { shots.removeLast(back) }
+        if !pulse.isEmpty { pulse.removeLast(back) }
+        if !filled.isEmpty { filled.removeLast(back) }
+        if !filled.contains("1") { filled = "" }
         score = Match.play(setup, won)
     }
 
@@ -325,6 +340,7 @@ struct Match: Equatable {
         pulse = pulse.count == won.count ? pulse + [Match.beat(heart)] : []
         second = false
         won.append(side == 1 ? "1" : "0")
+        if !filled.isEmpty { filled += "0" }
         changed(time)
         rest = score.rest(after: events)
         return (missed == 2 && say ? Calls.faulted() : []) + Calls.announce(score, events, who(recorded), ends: ends, way: way, server: names && !score.over ? serving(recorded) : nil)
@@ -357,10 +373,132 @@ struct Match: Equatable {
         return Calls.correction(score, who(recorded), way: begins + rev)
     }
 
-    mutating func end(at time: Double = Match.now()) {
+    /// Ended as it stands. retired: the side that couldn't go on, or nil where it is only stopped.
+    mutating func end(at time: Double = Match.now(), retired side: Int? = nil) {
         guard !isOver else { return }
         ended = time
+        retired = side
         changed(time)
+    }
+
+    // MARK: A score put right (match.js setScore)
+
+    /// Whether these games are a score of a set still being played, or one that finishes it.
+    static func canStand(_ format: Format, _ games: [Int]) -> Bool {
+        let to = format.games, most = games.max() ?? 0, least = games.min() ?? 0
+        guard to > 0, least >= 0 else { return false }
+        if most <= to { return true }
+        return most == to + 1 && least == to - 1
+    }
+
+    /// A game went by unseen: the set being played is taken to these games, and the game to these points, as they are counted (3 is
+    /// 40, and 4 to 3 the advantage; in a tie-break, points). nil begins a game.
+    mutating func set(games: [Int], points: [Int]? = nil, at time: Double = Match.now()) {
+        guard !isOver else { return }
+        let was = score
+        var own: [(side: Int, from: Int, to: Int)] = [], from = 0
+        var s = Score(server: setup.server, format: setup.format)
+        for (i, ch) in won.enumerated() {
+            let side = ch == "1" ? 1 : 0, events = s.point(side)
+            guard events.contains(where: { if case .game = $0 { return true } else { return false } }) else { continue }
+            own.append((side, from, i + 1))
+            from = i + 1
+            if events.contains(where: { if case .set = $0 { return true } else { return false } }) { own = [] }
+        }
+        let same = was.tiebreak?.match == true || games == was.games
+        if !same && !Match.canStand(was.format, games) { return }
+        var b = Rebuilt(self, stamp: since(time))
+        let first = own.first?.from ?? from
+        for i in 0..<first { b.take(i) }
+        if same {
+            for i in first..<from { b.take(i) }
+            let now = was.points
+            if points == nil || points == now {
+                for i in from..<won.count { b.take(i) }
+            } else if was.tiebreak == nil, let points, min(now.min()!, points.min()!) >= 3 {
+                for i in from..<won.count { b.take(i) }
+                let d = points[0] - points[1] - (now[0] - now[1])
+                for _ in 0..<abs(d) { b.fill(d > 0 ? 0 : 1) }
+            } else if let points { b.points(points, from) }
+        } else {
+            b.games(games, own)
+            if let points, !b.score.over, b.score.sets.count == was.sets.count { b.points(points, won.count) }
+        }
+        won = b.won
+        when = b.when
+        faults = b.faults
+        shots = b.shots
+        pulse = b.pulse
+        filled = b.filled.contains("1") ? b.filled : ""
+        score = b.score
+        second = false
+        rest = 0
+        changed(time)
+    }
+
+    /// The match's points taken in, or put in, one after another, with everything kept of each.
+    private struct Rebuilt {
+        let from: Match, stamp: Int
+        var won = "", when: [Int] = [], faults = "", shots = "", pulse: [Int] = [], filled = ""
+        var score: Score
+        private let sides: [Int], missed: [Character], held: [Character], unseen: [Character]
+
+        init(_ match: Match, stamp: Int) {
+            from = match
+            self.stamp = stamp
+            score = Score(server: match.setup.server, format: match.setup.format)
+            sides = match.won.map { $0 == "1" ? 1 : 0 }
+            missed = Array(match.faults)
+            held = Array(match.shots)
+            unseen = Array(match.filled)
+        }
+        private mutating func add(_ side: Int, _ i: Int?) {
+            let before = when.last ?? 0
+            won += side == 1 ? "1" : "0"
+            if from.when.count == sides.count { when.append(max(before, i.map { from.when[$0] } ?? stamp)) }
+            if missed.count == sides.count { faults.append(i.map { missed[$0] } ?? "0") }
+            if held.count == sides.count { shots.append(i.map { held[$0] } ?? "0") }
+            if from.pulse.count == sides.count { pulse.append(i.map { from.pulse[$0] } ?? 0) }
+            filled.append(i.map { unseen.isEmpty ? "0" : unseen[$0] } ?? "1")
+            _ = score.point(side)
+        }
+        mutating func take(_ i: Int) { add(sides[i], i) }
+        mutating func fill(_ side: Int) { add(side, nil) }
+
+        /// Towards a score: those played kept in their order as long as they fit in it, then the rest put in, whoever is behind first.
+        /// Nothing on the way may finish what the score itself doesn't.
+        private mutating func towards(_ target: [Int], _ played: [(side: Int, add: (inout Rebuilt) -> Void)], put: (inout Rebuilt, Int) -> Void, at: (Rebuilt) -> [Int], ends: (Rebuilt, Int) -> Bool) {
+            func need(_ b: Rebuilt, _ side: Int) -> Int { target[side] - at(b)[side] }
+            func last(_ b: Rebuilt, _ side: Int) -> Bool { need(b, side) == 1 && need(b, 1 - side) == 0 }
+            for one in played where need(self, one.side) > 0 && (!ends(self, one.side) || last(self, one.side)) { one.add(&self) }
+            var n = 0
+            while n < 200, !last(self, 0), !last(self, 1), need(self, 0) + need(self, 1) > 0 {
+                n += 1
+                let now = at(self), first = need(self, 0) <= 0 ? 1 : need(self, 1) <= 0 ? 0 : now[0] <= now[1] ? 0 : 1
+                put(&self, ends(self, first) ? 1 - first : first)
+            }
+            if last(self, 0) { put(&self, 0) } else if last(self, 1) { put(&self, 1) }
+        }
+        mutating func games(_ target: [Int], _ played: [(side: Int, from: Int, to: Int)]) {
+            let sets = score.sets.count
+            towards(target, played.map { g in (g.side, { b in for i in g.from..<g.to { b.take(i) } }) }, put: { b, side in
+                let games = b.score.games
+                while b.score.sets.count == sets && b.score.games == games { b.fill(side) }
+            }, at: { $0.score.sets.count == sets ? $0.score.games : target }, ends: { b, side in
+                var s = b.score
+                let games = s.games
+                while s.sets.count == sets && s.games == games { _ = s.point(side) }
+                return s.sets.count != sets
+            })
+        }
+        mutating func points(_ target: [Int], _ first: Int) {
+            let sets = score.sets.count, games = score.games
+            towards(target, (first..<sides.count).map { i in (sides[i], { b in b.take(i) }) }, put: { $0.fill($1) }, at: { $0.score.sets.count == sets && $0.score.games == games ? $0.score.points : target }, ends: { b, side in
+                var s = b.score
+                _ = s.point(side)
+                return s.sets.count != sets || s.games != games
+            })
+        }
     }
 
     /// The sets, from a side: "6–4 3–6 10–7".
@@ -373,7 +511,11 @@ struct Match: Equatable {
     /// The match in a line, as src/core/match.js's resultOf has it: "Ana beat Ben 6–4 3–6 10–7".
     var result: String {
         let us = setup.names[0], them = setup.names[1]
-        guard let w = score.winner else { return "\(setup.labels[0]) v \(setup.labels[1]) \(sets(from: 0)), not finished" }
+        guard let w = winner else { return "\(setup.labels[0]) v \(setup.labels[1]) \(sets(from: 0)), not finished" }
+        return score.over ? result(w) : "\(result(w)), retired"
+    }
+    private func result(_ w: Int) -> String {
+        let us = setup.names[0], them = setup.names[1]
         if !us.isEmpty && !them.isEmpty { return "\(setup.names[w]) beat \(setup.names[1 - w]) \(sets(from: w))" }
         if !us.isEmpty { return "\(us) \(w == 0 ? "won" : "lost") \(sets(from: 0))" }
         if !them.isEmpty { return "\(w == 0 ? "Beat" : "Lost to") \(them) \(sets(from: 0))" }

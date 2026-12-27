@@ -7,7 +7,7 @@ import { writeFileSync } from 'node:fs';
 import { board, isDecider, point, restAfter, turnNow } from '../src/core/score.js';
 import { tossWon, tossed, whoFor, words } from '../src/core/calls.js';
 import { END, flick, lettersOf, pose } from '../src/core/coin.js';
-import { answered, asks, begin, fault, give, letServe, resultOf, sayAgain, serverOf, serves, sideNames, startMatch, stateOf, takeBack, timeUp } from '../src/core/match.js';
+import { answered, asks, begin, fault, give, letServe, resultOf, sayAgain, serverOf, serves, setScore, sideNames, startMatch, stateOf, takeBack, timeUp } from '../src/core/match.js';
 
 const NAMES = [
   [['', ''], ['', '']], [['Ana', ''], ['Ben', '']], [['Morag', 'Ewan'], ['Priya', 'Sam']], [['', ''], ['Zoë', '']], [['Isla', 'Tom'], ['', '']],
@@ -52,6 +52,7 @@ export function golden({ matches = 40, seed = 11 } = {}) {
     const net = random(seed * 1000 + 500 + i);
     // how some points were won, held for in one match of two, and a heart rate in three of four
     const held = random(seed * 1000 + 700 + i);
+    const mend = random(seed * 1000 + 900 + i);
     const loud = i % 5 === 1 || i % 5 === 2;
     // who serves, said as each game begins, in two matches of three
     const names = i % 3 !== 2;
@@ -106,9 +107,21 @@ export function golden({ matches = 40, seed = 11 } = {}) {
         m = serves(m, ...to, m.at + 2000).match;
         step.put = [...to, shown(m)];
       }
+      // the score put right, now and then, to somewhere near where it stands; once for good
+      if (n % 11 === 0 && !stateOf(m).over) {
+        const s = stateOf(m);
+        const { games: to } = s.format;
+        const near = (x) => Math.max(0, x + Math.floor(mend() * 4) - 1);
+        const games = s.tiebreak || mend() < 0.3 ? s.games.slice() : mend() < 0.2 ? [[to, to - 2], [to - 1, to + 1], [to, to]][Math.floor(mend() * 3)] : s.games.map(near);
+        const points = mend() < 0.4 ? null : s.tiebreak && !s.tiebreak.match === (games[0] === to) ? s.points.map((x) => Math.min(near(x), 5)) : [[3, 3], [4, 3], [3, 4], [0, 1], [2, 3], [1, 0]][Math.floor(mend() * (s.format.deciding ? 1 : 6))];
+        const put = setScore(m, games, points, m.at + 5000);
+        // the rest after a point is the last point's own: none was given here
+        step.set = [games, points, shown(put).replace(/\|\d+$/, ''), put.won, put.filled, put.when.join(',')];
+        if (n === 66) { m = put; step.kept = true; }
+      }
       steps.push(step);
     }
-    out.push({ id: m.id, at, setup: began, toss: m.toss, tossed: toss, recorded, ends, loud, names, first, start, steps, order: m.order, won: m.won, when: m.when, faults: m.faults, shots: m.shots, pulse: m.pulse, result: resultOf(m).words });
+    out.push({ id: m.id, at, setup: began, toss: m.toss, tossed: toss, recorded, ends, loud, names, first, start, steps, order: m.order, won: m.won, filled: m.filled, when: m.when, faults: m.faults, shots: m.shots, pulse: m.pulse, result: resultOf(m).words });
   }
   return out;
 }

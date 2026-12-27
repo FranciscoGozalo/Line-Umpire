@@ -1,14 +1,15 @@
 /* What a match was made of, worked out from who won each point and when (match.js): the numbers on iPhone's match page
    and in its reel. Sides are 0 and 1 throughout; a figure for both is [side 0's, side 1's]. */
 import { board, isDecider, newScore, point } from './score.js';
-import { isPair, serverOf, sideLabels, startOfPlay, stateOf, wholeOf } from './match.js';
+import { isPair, serverOf, sideLabels, startOfPlay, stateOf, wholeOf, winnerOf } from './match.js';
 
 const other = (side) => 1 - side;
 const HARD = 6; // points in a row worth a mention
 const LONG = 10; // points in a game that make it a long one
 
 /* Returns null for a match without a point, else:
-     minutes, played (points), points
+     minutes, played (points that were seen), points; unseen: how many games were put in with nobody seeing them (match.js filled), which
+                count in the score and in no other figure here
      serve      { won, of } for each side's own service points
      held       { won, of } for each side's service games
      breaks     { won, of } for each side's break points
@@ -40,12 +41,20 @@ const LONG = 10; // points in a game that make it a long one
      runs       { points, games }: the most in a row for each side, games within one set
      lead       { most: the furthest ahead each side was, in points; changes: how often the lead changed hands }
      deuce      the games that went to deuce, won by each side
+     love       games won to love; opened { won, of }: games won having won their first point; level: points won at thirty all, at deuce
+                and where the next point decides it; fromLove: games won from love–forty
+     setPoints, matchPoints   { won, of }: those had, and whether it was won on one of them
+     backed     { won, of }: having broken, the next service game held; replied { won, of }: having been broken, serve broken straight back
+     front      how many points each side was ahead after, in points
+     gap        the seconds from one point to the next within a game, as it usually was; 0 where there are too few
+     taken      how many seconds a side's service games usually took, 0 for one that served none
+     calm       the wearer's heart rate on the points that mattered most and on the rest, { big, rest }, or null
      body       what the Watch measured, or null */
 export function statsOf(match) {
   if (!match || !match.won) return null;
   const timed = match.when && match.when.length === match.won.length ? match.when : null;
   const pair = () => ({ won: [0, 0], of: [0, 0] });
-  const out = { played: match.won.length, points: [0, 0], games: [0, 0], serve: pair(), held: pair(), breaks: pair(), flow: [0], marks: [], run: { side: 0, points: 0 }, game: null, saved: 0, brink: null, back: null, ahead: null, sets: [], first: pair(), second: pair(), doubles: [0, 0], missed: [0, 0], big: { first: [0, 0], second: [0, 0], doubles: [0, 0] }, bySet: [], shots: { aces: [0, 0], winners: [0, 0] }, pulse: null, tapped: [false, false], deciders: [0, 0], players: [], list: [], runs: { points: [0, 0], games: [0, 0] }, lead: { most: [0, 0], changes: 0 }, deuce: [0, 0], body: match.body || null };
+  const out = { played: 0, unseen: 0, points: [0, 0], games: [0, 0], serve: pair(), held: pair(), breaks: pair(), flow: [0], marks: [], run: { side: 0, points: 0 }, game: null, saved: 0, brink: null, back: null, ahead: null, sets: [], first: pair(), second: pair(), doubles: [0, 0], missed: [0, 0], big: { first: [0, 0], second: [0, 0], doubles: [0, 0] }, bySet: [], shots: { aces: [0, 0], winners: [0, 0] }, pulse: null, tapped: [false, false], deciders: [0, 0], players: [], list: [], runs: { points: [0, 0], games: [0, 0] }, lead: { most: [0, 0], changes: 0 }, deuce: [0, 0], body: match.body || null, love: [0, 0], opened: pair(), level: [0, 0], fromLove: [0, 0], setPoints: pair(), matchPoints: pair(), backed: pair(), replied: pair(), front: [0, 0], gap: 0, taken: [0, 0], calm: null };
   let s = newScore({ server: match.setup.server, format: match.setup.format });
   let run = 0;
   let deuces = 0;
@@ -61,15 +70,26 @@ export function statsOf(match) {
   let streak = 0; // games in a row, by whoever won the last
   let leader = null;
   const places = []; // where the match stood as each point was played
+  const seen = (i) => !match.filled || match.filled[i] !== '1';
+  const gaps = [];
+  const served = [[], []];
+  const beats = { big: [], rest: [] };
+  let whole = true; // every point of the game being played was seen
+  let broken = null; // the side whose serve has just been broken
   [...match.won].forEach((ch, i) => {
     const side = Number(ch);
     const b = board(s);
+    const saw = seen(i);
+    if (!saw) whole = false;
     places.push({ set: s.sets.length, games: s.games.slice(), tiebreak: !!s.tiebreak });
-    for (const x of [0, 1]) {
+    if (saw) for (const x of [0, 1]) {
       const next = point(s, x).events;
       if (next.some((e) => e.type === 'game') && !s.tiebreak && b.server !== x) { out.breaks.of[x]++; if (x === side) out.breaks.won[x]++; }
-      if (next.some((e) => e.type === 'match')) { matchPoints[x]++; if (brink[x] == null) brink[x] = i; }
+      if (next.some((e) => e.type === 'set')) { out.setPoints.of[x]++; if (x === side) out.setPoints.won[x]++; }
+      if (next.some((e) => e.type === 'match')) { matchPoints[x]++; if (brink[x] == null) brink[x] = i; out.matchPoints.of[x]++; if (x === side) out.matchPoints.won[x]++; }
     }
+    if (saw && !s.tiebreak && s.points[0] === s.points[1] && s.points[0] >= 2) out.level[side]++;
+    if (saw && timed && i > from && seen(i - 1)) gaps.push(at(i + 1) - at(i));
     const held = side === b.server;
     const big = !s.tiebreak && ((s.points[0] >= 3 && s.points[0] === s.points[1]) || point(s, 1 - b.server).events.some((e) => e.type === 'game'));
     if (!out.bySet[s.sets.length]) out.bySet[s.sets.length] = { match: !!(s.tiebreak && s.tiebreak.match), first: [0, 0], second: [0, 0] };
@@ -78,10 +98,14 @@ export function statsOf(match) {
     if (by == null) each[b.server] = null;
     const server = each[b.server] && each[b.server][by];
     const count = (to) => { to.of++; if (held) to.won++; };
-    out.serve.of[b.server]++;
-    if (held) out.serve.won[side]++;
-    if (server) count(server.serve);
-    if (match.faults) {
+    if (saw) {
+      out.serve.of[b.server]++;
+      if (held) out.serve.won[side]++;
+      if (server) count(server.serve);
+      const beat = match.pulse && match.pulse[i];
+      if (beat) beats[big ? 'big' : 'rest'].push(beat);
+    }
+    if (saw && match.faults) {
       const missed = Number(match.faults[i]);
       const on = missed ? out.second : out.first;
       on.of[b.server]++;
@@ -96,13 +120,17 @@ export function statsOf(match) {
     }
     if (match.shots && match.shots[i] === '2') { out.shots.aces[side]++; if (server) server.aces++; }
     if (match.shots && match.shots[i] === '1') out.shots.winners[side]++;
-    if (isDecider(s)) out.deciders[side]++;
-    out.points[side]++;
-    run = i && match.won[i - 1] === ch ? run + 1 : 1;
-    if (run > out.run.points) out.run = { side, points: run, from: i - run + 1 };
-    out.runs.points[side] = Math.max(out.runs.points[side], run);
-    out.flow.push(out.flow[i] + (side ? -1 : 1));
+    if (saw) {
+      if (isDecider(s)) out.deciders[side]++;
+      out.played++;
+      out.points[side]++;
+      run = i && run && match.won[i - 1] === ch ? run + 1 : 1;
+      if (run > out.run.points) out.run = { side, points: run, from: i - run + 1 };
+      out.runs.points[side] = Math.max(out.runs.points[side], run);
+    } else run = 0;
+    out.flow.push(out.flow[i] + (saw ? (side ? -1 : 1) : 0));
     const by1 = out.flow[i + 1];
+    if (saw && by1) out.front[by1 > 0 ? 0 : 1]++;
     if (by1) {
       const ahead = by1 > 0 ? 0 : 1;
       out.lead.most[ahead] = Math.max(out.lead.most[ahead], Math.abs(by1));
@@ -118,24 +146,43 @@ export function statsOf(match) {
       const prior = out.list[out.list.length - 1];
       const kind = before.tiebreak ? (before.tiebreak.match ? 'match' : 'set') : false;
       const taken = [0, 0];
-      for (let k = from; k <= i; k++) taken[Number(match.won[k])]++;
-      out.list.push({ side, server: before.tiebreak ? null : b.server, set: before.sets.length, before: before.games.slice(), points: taken, deuces, seconds: at(i + 1) - at(from), tiebreak: kind, from, to: i + 1 });
+      for (let k = from; k <= i; k++) if (seen(k)) taken[Number(match.won[k])]++;
+      if (!whole) out.unseen++;
+      out.list.push({ side, server: before.tiebreak ? null : b.server, set: before.sets.length, before: before.games.slice(), points: taken, deuces, seconds: at(i + 1) - at(from), tiebreak: kind, from, to: i + 1, ...(whole ? null : { unseen: true }) });
       if (kind !== 'match') {
         streak = prior && prior.side === side && prior.set === before.sets.length ? streak + 1 : 1;
         out.runs.games[side] = Math.max(out.runs.games[side], streak);
       }
-      if (deuces) out.deuce[side]++;
+      if (deuces && whole) out.deuce[side]++;
+      if (whole) {
+        const opener = Number(match.won[from]);
+        out.opened.of[opener]++;
+        if (opener === side) out.opened.won[side]++;
+        if (!kind) {
+          if (!taken[other(side)]) out.love[side]++;
+          if (points >= 5 && [0, 1, 2].every((k) => Number(match.won[from + k]) !== side)) out.fromLove[side]++;
+          if (timed) served[b.server].push(at(i + 1) - at(from));
+        }
+      }
+      if (!kind) {
+        // the service game after a break, whichever side has it
+        if (broken != null && prior && prior.set === before.sets.length) {
+          if (b.server !== broken) { out.backed.of[b.server]++; if (held) out.backed.won[b.server]++; out.replied.of[broken]++; if (!held) out.replied.won[broken]++; }
+        }
+        broken = held ? null : b.server;
+      } else broken = null;
       out.games[side]++;
       if (!before.tiebreak) {
         out.held.of[b.server]++;
         if (held) out.held.won[side]++;
         if (server) count(server.held);
       }
-      if (!before.tiebreak && (!out.game || points > out.game.points)) {
+      if (whole && !before.tiebreak && (!out.game || points > out.game.points)) {
         out.game = { points, deuces, set: before.sets.length, score: before.games.slice(), winner: side, seconds: at(i + 1) - at(from) };
       }
       from = i + 1;
       deuces = 0;
+      whole = true;
       const set = events.find((e) => e.type === 'set');
       if (!set) {
         for (const x of [0, 1]) {
@@ -168,7 +215,11 @@ export function statsOf(match) {
   out.players = each.flatMap((pair) => pair || []);
   if (![...out.shots.aces, ...out.shots.winners].some(Boolean)) out.shots = null;
   out.pulse = pulseOf(match, places);
-  out.minutes = Math.max(1, Math.round((timed ? at(out.played) : (match.at - startOfPlay(match)) / 1000) / 60));
+  if (gaps.length >= ENOUGH) out.gap = middle(gaps);
+  out.taken = served.map((x) => (x.length ? middle(x) : 0));
+  const mean = (x) => Math.round(x.reduce((n, v) => n + v, 0) / x.length);
+  if (out.pulse && beats.big.length >= 4 && beats.rest.length >= 4) out.calm = { big: mean(beats.big), rest: mean(beats.rest) };
+  out.minutes = Math.max(1, Math.round((timed ? at(match.won.length) : (match.at - startOfPlay(match)) / 1000) / 60));
   return out;
 }
 
@@ -180,6 +231,7 @@ export function heartWords(match, stats, over) {
   return `At its highest ${where}.${over && end ? ` ${end} at match point.` : ''}`;
 }
 const ENOUGH = 12; // points with a heart rate that make a line of it
+const middle = (list) => { const x = [...list].sort((a, b) => a - b); return Math.round((x[Math.floor((x.length - 1) / 2)] + x[Math.floor(x.length / 2)]) / 2); };
 function pulseOf(match, places) {
   const line = (match.pulse || []).map((beat, at) => ({ at, beat })).filter((x) => x.beat);
   if (line.length < ENOUGH) return null;
@@ -312,7 +364,7 @@ const severalIn = (name) => name.includes(' & ') || ['You', 'Us', 'Them'].includ
 /* The shape of the match in a line, about whoever won it; what stood out in it is momentsOf's. */
 export function storyOf(match, stats) {
   const s = stateOf(match);
-  if (!s.over) return 'As it stood.';
+  if (!s.over) return winnerOf(match) == null ? 'As it stood.' : `${cap(within(sideLabels(match.setup)[match.retired]))} retired.`;
   const w = s.winner;
   const name = sideLabels(match.setup)[w];
   const own = { You: 'You', Us: 'We', Them: 'They' }[name] || name;
@@ -326,13 +378,14 @@ export function storyOf(match, stats) {
   return led ? `${own} led from start to finish.` : `${own} ${severalIn(name) ? 'win' : 'wins'} in straight sets.`;
 }
 
+const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 const COUNT = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
 const counted = (n, one) => `${COUNT[n] || n} ${one}${n === 1 ? '' : 's'}`;
 
 /* The match in one sentence, under its score: how it was won, then the most telling thing about it. */
 export function taleOf(match, stats) {
   const s = stateOf(match);
-  if (!s.over) return 'As it stood when it was ended.';
+  if (!s.over) return winnerOf(match) == null ? 'As it stood when it was ended.' : `${cap(within(sideLabels(match.setup)[match.retired]))} couldn’t go on.`;
   const w = s.winner;
   const last = s.sets[s.sets.length - 1];
   const sets = s.sets.map((x) => (x.match ? x.tiebreak : x.games)).map((g) => (g[w] > g[other(w)] ? w : other(w)));

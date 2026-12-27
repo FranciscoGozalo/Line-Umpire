@@ -95,9 +95,16 @@ for (i, one) in list.enumerated() {
             m.serves((put[0] as! NSNumber).intValue, (put[1] as! NSNumber).intValue, at: m.at + 2000)
             check("the server put right", [shown(m)], [put[2] as! String], at)
         }
+        if let set = step["set"] as? [Any] {
+            var put = m
+            put.set(games: (set[0] as! [NSNumber]).map { $0.intValue }, points: (set[1] as? [NSNumber])?.map { $0.intValue }, at: m.at + 5000)
+            check("the score put right", [shown(put).split(separator: "|", omittingEmptySubsequences: false).dropLast().joined(separator: "|"), put.won, put.filled, put.when.map { "\($0)" }.joined(separator: ",")], (2...5).map { set[$0] as! String }, at)
+            if step["kept"] != nil { m = put }
+        }
         points += 1
     }
     check("who won each point", [m.won], [one["won"] as! String], "match \(i)")
+    check("the points nobody saw", [m.filled], [one["filled"] as! String], "match \(i)")
     check("the faults", [m.faults], [one["faults"] as! String], "match \(i)")
     check("how each was won", [m.shots], [one["shots"] as! String], "match \(i)")
     check("the heart rate at each", m.pulse.map { "\($0)" }, (one["pulse"] as! [NSNumber]).map { "\($0)" }, "match \(i)")
@@ -152,6 +159,10 @@ var stood = Match(["id": "2026-12-26T09:00:00.000Z", "at": 5000.0, "rev": 3, "wo
 func ended(_ id: String, _ at: Double) -> Ended { Ended(["id": id, "at": at])! }
 if !ended(stood.id, 6000).ends(stood) || !ended(stood.id, 5000).ends(stood) || ended(stood.id, 4000).ends(stood) || ended("x", 6000).ends(stood) || ended(stood.id, 6000).ends(nil) { print("a match ended on iPhone"); exit(1) }
 stood.end(at: stood.at)
+if stood.winner != nil { print("a match only stopped has a winner"); exit(1) }
+var hurt = Match(["id": "x", "at": 5000.0, "won": "010", "when": [Int](), "setup": ["kind": "singles", "players": [["Ana", ""], ["Ben", ""]], "server": 0] as [String: Any]] as [String: Any])!
+hurt.end(at: 6000, retired: 0)
+if hurt.winner != 1 || hurt.result != "Ben beat Ana 0–0, retired" || Match(hurt.plain) != hurt { print("a side that couldn’t go on: \(hurt.result)"); exit(1) }
 if stood.at != 5000 || stood.rev != 4 || !stood.isOver || ended(stood.id, 6000).ends(stood) { print("a match ended on iPhone, once it is over"); exit(1) }
 if Ended(nil) != nil || Ended(["id": "", "at": 1]) != nil || Ended(["id": "x"]) != nil { print("an ending without its match"); exit(1) }
 
