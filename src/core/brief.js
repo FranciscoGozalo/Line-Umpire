@@ -65,6 +65,7 @@ It has to be true. All you know is the score and, where they are given, the faul
 \`tone\` is how a line is said, within the style: ${TONES.join(', ')}.`;
 
 const STOPPED = 'It was stopped before anyone won. Don’t suggest anyone did.';
+const RETIRED = 'One side couldn’t go on, so the other won it as it stood. The pages show that. Never say or guess why.';
 const PAST = 6;
 const TRIES = 3;
 
@@ -81,7 +82,7 @@ function whoPlays(plot) {
   const names = placeholders(plot);
   return ['A', 'B'].map((x) => {
     const s = plot.sides[x];
-    const role = !plot.over ? (x === 'A' ? 'One side' : 'The other') : x === 'A' ? 'Whoever won' : 'Whoever lost';
+    const role = !plot.over && !plot.retired ? (x === 'A' ? 'One side' : 'The other') : x === 'A' ? 'Whoever won' : 'Whoever lost';
     if (!s.name) return `${role} gave no name: say “${s.call}”.`;
     const each = s.players.map((_, i) => `{${x}${i + 1}}`).filter((p) => names.includes(p));
     return `${role}: write {${x}}, ${s.many ? 'a pair, so it takes a plural verb (“{' + x + '} were”)' : 'one player, so it takes a singular verb (“{' + x + '} was”)'}${each.length ? `; on their own, ${each.join(' and ')}` : ''}.`;
@@ -111,7 +112,7 @@ export function askFor(plot, { pages, games }, { turn = 0, before = [], style } 
     `The match, game by game:\n${games.join('\n')}`,
     `More that is true of it:\n${plot.facts.map((f) => `- ${f.text}`).join('\n')}`,
     `A place to start, unless you find a better one: ${arc.title}. ${arc.how}`,
-    !plot.over ? STOPPED : plot.secret ? 'Nobody watching knows who won until the umpire’s last call, and the pages before it don’t show it. Only “after” may say it.' : 'The pages show who won early on, so that is no secret. The story is in how.',
+    plot.retired ? RETIRED : !plot.over ? STOPPED : plot.secret ? 'Nobody watching knows who won until the umpire’s last call, and the pages before it don’t show it. Only “after” may say it.' : 'The pages show who won early on, so that is no secret. The story is in how.',
     `This reel’s pages, in the order they are seen:\n${pages.map((p) => `- ${p.title}. It shows: ${p.shows}${/[.”]$/.test(p.shows) ? '' : '.'}${p.calls.length ? ` The umpire is heard${p.slots.length === 1 && p.id !== 'result' ? ' after your line' : ''}: ${p.calls.map((c) => `“${c}”`).join(' ')}` : ''}\n  Your ${p.slots.length > 1 ? 'lines' : 'line'}: ${p.slots.map((s) => `${s}${SAYS[s] || ''}`).join(', then ')}`).join('\n')}`,
     `The style: ${title}. For this telling: ${ways[(seedOf(plot) + turn) % ways.length]}`,
     used.length ? `Already told to these people. Tell this one differently:\n${used.join('\n')}` : '',

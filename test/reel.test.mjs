@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { statsOf } from '../src/core/stats.js';
 import { pastMatches, playedOut } from '../src/core/sample.js';
-import { endMatch, give, resultOf, setupOf, startMatch } from '../src/core/match.js';
+import { endMatch, give, resultOf, setupOf, startMatch, editMatch } from '../src/core/match.js';
 import { ARCS, checked, deliveryOf, named, numbersIn, plotOf, titleOf } from '../src/core/story.js';
 import { MODEL, askFor, askedPlainly, readPasted, requestFor, scriptFrom, tellable, writeStory } from '../src/core/brief.js';
 import { gamesIn } from '../src/core/log.js';
@@ -28,7 +28,7 @@ const ALL = SECTIONS.map((x) => x.id);
 const BODY = { kcal: 486, heart: 139, peak: 172, metres: 3420 };
 const at = (day) => `2026-12-${String(day).padStart(2, '0')}T10:30:00.000Z`;
 const play = (seed, { players = FOUR, day = 20, final = 'tiebreak', edge = 0, body = null, faults = true, shots = false } = {}) => playedOut({ at: at(day), players, seed, edge, final, order: '00', body, faults, shots });
-const stop = (m, n) => endMatch({ ...m, won: m.won.slice(0, n), when: m.when.slice(0, n), faults: (m.faults || []).slice(0, n) }, Date.parse(m.id) + m.when[n - 1] * 1000).match;
+const stop = (m, n, retired = null) => endMatch({ ...m, won: m.won.slice(0, n), when: m.when.slice(0, n), faults: (m.faults || []).slice(0, n) }, Date.parse(m.id) + m.when[n - 1] * 1000, retired).match;
 const SCENE = { part: 'morning', time: '10:30', minutes: 71, indoors: false, weather: null };
 const plotFor = (m, matches = []) => plotOf(m, { matches, said: [true, true], scene: SCENE });
 
@@ -36,7 +36,9 @@ const plotFor = (m, matches = []) => plotOf(m, { matches, said: [true, true], sc
 const kinds = [];
 for (let seed = 1; seed <= 300; seed++) {
   let m = play(seed, { players: [FOUR, [['Priya'], ['Callum']], [['Priya'], []], [[], []]][seed % 4], final: seed % 3 ? 'tiebreak' : 'set', edge: (seed % 7) * 0.012, body: seed % 2 ? BODY : null, faults: seed % 5 > 0 });
-  if (seed % 9 === 0) m = stop(m, 20 + (seed % 60));
+  if (seed % 9 === 0) m = stop(m, 20 + (seed % 60), seed % 18 === 0 ? seed % 4 >> 1 : null);
+  // a game or two put in with nobody seeing them, in the set it ended in
+  if (seed % 11 === 0) m = editMatch(m, { sets: resultOf(m).sets.map((g, i, all) => (i || all.length === 1 ? g : g[0] > g[1] ? [6, Math.min(4, g[1] + 1)] : [Math.min(4, g[0] + 1), 6])) }) || m;
   const plot = plotOf(m, { said: [seed % 5 > 0, seed % 6 > 0], scene: seed % 4 ? SCENE : null });
   kinds.push({ seed, m, plot, slots: plot && slotsFor(m, plot) });
 }

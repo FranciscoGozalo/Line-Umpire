@@ -3,7 +3,7 @@
    the second the other. */
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
-import { resultOf, sideLabels, stateOf } from '../core/match';
+import { resultOf, sideLabels, winnerOf } from '../core/match';
 import { statsFor } from '../core/players';
 import { taleOf, tellingOf } from '../core/stats';
 import { useUmpire } from '../umpire';
@@ -43,7 +43,7 @@ function Told({ match, stats, h, beside, small, room, line = true }) {
   const s = useS();
   const { sets } = resultOf(match);
   const names = sideLabels(match.setup);
-  const winner = stateOf(match).winner;
+  const winner = winnerOf(match);
   const three = sets.length > 2;
   const title = <Tx style={[T.title, small && s.small, beside && { flex: 1 }]} accessibilityRole="header">{wonBy(names, winner)}</Tx>;
   return (

@@ -13,7 +13,7 @@
    away. Where the story has one to keep (story.js, secret), the last set is shown as it stood before it was over. */
 import { airOf } from './conditions.js';
 import { board as boardIn, newScore, point } from './score.js';
-import { formatWords, sideLabels, stateOf } from './match.js';
+import { formatWords, sideLabels, stateOf, winnerOf } from './match.js';
 import { PLAIN } from './photographs.js';
 import { named } from './story.js';
 import { percent, pressureRows, statsOf } from './stats.js';
@@ -174,7 +174,7 @@ const PAGES = {
   runs: ({ stats }) => ({ rows: [rowOf('Most Points in a Row', stats.runs.points), stats.runs.games[0] + stats.runs.games[1] ? rowOf('Most Games in a Row', stats.runs.games) : null].filter(Boolean) }),
   body: ({ stats, match }) => { const rows = bodyRows(stats.body, stats.pulse, stateOf(match).over); return rows.length ? { rows } : null; },
   longest: ({ stats, names, match }) => {
-    const g = stats.list.filter((x) => !x.tiebreak).sort((x, y) => y.to - y.from - (x.to - x.from))[0];
+    const g = stats.list.filter((x) => !x.tiebreak && !x.unseen).sort((x, y) => y.to - y.from - (x.to - x.from))[0];
     if (!g || g.to - g.from < LONG) return null;
     // who was ahead in it, point by point
     const line = [0];
@@ -217,19 +217,20 @@ const PAGES = {
     const s = stateOf(match);
     const g = stats.list[stats.list.length - 1];
     const tie = s.over ? g.tiebreak : s.tiebreak ? (s.tiebreak.match ? 'match' : 'set') : false;
+    if (s.over && g.unseen) return null;
     const steps = stepsOf(match, s.over ? g.from : g ? g.to : 0, tie ? 8 : 10);
     if (!steps.length) return null;
     const games = s.over ? g.before : s.games;
     return { steps, line: tie === 'match' ? 'The match tie-break' : `${tie ? 'The tie-break, at' : 'At'} ${games.join('–')} in ${setIn(match, s.over ? g.set : s.sets.length)}` };
   },
 };
-export const resultPage = (match) => {
+export const resultPage = (match, names = sideLabels(match.setup)) => {
   const s = stateOf(match);
   const stats = statsOf(match);
   const sets = boardIn(s).sets.slice();
   if (!s.over) { if (s.tiebreak && s.tiebreak.match) sets.push(s.points.slice()); else if (s.games[0] + s.games[1] || !sets.length) sets.push(s.games.slice()); }
   const games = stats.list.filter((g) => g.tiebreak !== 'match').length;
-  return { title: s.over ? 'Game, set and match' : 'As it stood', sets, figures: [{ value: String(stats.minutes), line: stats.minutes === 1 ? 'Minute' : 'Minutes' }, { value: String(stats.played), line: 'Points' }, ...(match.setup.format.games ? [{ value: String(games), line: games === 1 ? 'Game' : 'Games' }] : [])] };
+  return { title: s.over ? 'Game, set and match' : winnerOf(match) != null ? `${names[match.retired]} retired` : 'As it stood', sets, figures: [{ value: String(stats.minutes), line: stats.minutes === 1 ? 'Minute' : 'Minutes' }, { value: String(stats.played), line: 'Points' }, ...(match.setup.format.games ? [{ value: String(games), line: games === 1 ? 'Game' : 'Games' }] : [])] };
 };
 
 const titleOf = (x, plot) => (plot.over ? x.title : { last: 'Where It Stood', result: 'As It Stood' }[x.id] || x.title);
@@ -238,7 +239,7 @@ const inOrder = (ids) => SECTIONS.filter((s) => ids.includes(s.id));
 function pagesOf(match, plot, ids, names = sideLabels(match.setup)) {
   const ctx = { match, plot, stats: statsOf(match), names };
   const pages = inOrder(ids).map((x) => ({ ...x, data: PAGES[x.id](ctx) })).filter((x) => x.data);
-  return [...pages, { ...RESULT, data: resultPage(match) }].map((x) => ({ ...x, title: titleOf(x, plot) }));
+  return [...pages, { ...RESULT, data: resultPage(match, names) }].map((x) => ({ ...x, title: titleOf(x, plot) }));
 }
 
 /* The narrator's lines a section needs: the turning point has one before the point is played and one after, and the result's comes
@@ -407,7 +408,7 @@ export function reelOf(match, plot, { chosen = USUAL, day = '', tracks = MUSIC, 
     at += own + spare;
     return scene;
   });
-  return { names: sideLabels(match.setup), day, title, winner: stateOf(match).winner, ms, music, end: ms - END, scenes, ...(look ? { look } : null), ...(photo && photo !== PLAIN.id ? { photo } : null) };
+  return { names: sideLabels(match.setup), day, title, winner: winnerOf(match), ms, music, end: ms - END, scenes, ...(look ? { look } : null), ...(photo && photo !== PLAIN.id ? { photo } : null) };
 }
 
 /* What is heard with it, for the studio to mix (studio/film.js): each part's recordings at its moment.

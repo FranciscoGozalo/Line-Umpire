@@ -5,7 +5,7 @@ import React, { memo, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { PanResponder, StyleSheet, View } from 'react-native';
 import Svg, { Circle, ClipPath, Defs, G, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 import { flowIn, marksOf, placed, setEnds, setWords, standing } from '../core/chart';
-import { isOver, stateOf } from '../core/match';
+import { isOver, winnerOf } from '../core/match';
 import { long } from '../core/stats';
 import { Glass } from './glass';
 import { Tx } from './kit';
@@ -75,7 +75,7 @@ export function Flow({ match, stats, w, h }) {
   const [on, setOn] = useState(null); // the point under the finger
   const tall = Math.max(90, h - READ - 30);
   const at = useMemo(() => flowIn(stats.flow, w, tall), [stats, w, tall]);
-  const winner = stateOf(match).winner;
+  const winner = winnerOf(match);
   const marks = useMemo(() => marksOf(stats, winner), [stats, winner]);
   const words = useMemo(() => placed(marks, stats.flow, w, tall, setEnds(stats).slice(0, -1)), [marks, w, tall]);
   const names = useMemo(() => setWords(match, stats, w), [match, stats, w]);

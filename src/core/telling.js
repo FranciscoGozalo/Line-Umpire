@@ -43,7 +43,7 @@ const STYLED = {
     turn: 'And then the road turned.', close: { turned: 'And nobody saw it coming.', close: 'And they are still arguing about it.', clear: 'And they all went home friends.', open: 'But that is a story for another day.' },
   },
 };
-const GROUPS = { escape: 'turned', comeback: 'turned', turnaround: 'turned', rematch: 'turned', decider: 'close', margins: 'close', deceptive: 'close', wall: 'clear', runaway: 'clear', control: 'clear', unfinished: 'open' };
+const GROUPS = { escape: 'turned', comeback: 'turned', turnaround: 'turned', rematch: 'turned', decider: 'close', margins: 'close', deceptive: 'close', wall: 'clear', runaway: 'clear', control: 'clear', unfinished: 'open', retired: 'open' };
 
 // where it was outdoors and the weather was anything to speak of: "on a wet evening"
 const AIR = [['snow', 'snowy'], ['thunder', 'stormy'], ['rain', 'wet'], ['heat', 'hot'], ['cold', 'cold'], ['fog', 'foggy'], ['wind', 'windy'], ['sun', 'sunny']];
@@ -134,7 +134,7 @@ const PAGES = {
   },
   body: () => [f(null, 'This is what it took.')],
   longest: ({ stats, ...k }) => {
-    const g = stats.list.filter((x) => !x.tiebreak).sort((x, y) => y.to - y.from - (x.to - x.from))[0];
+    const g = stats.list.filter((x) => !x.tiebreak && !x.unseen).sort((x, y) => y.to - y.from - (x.to - x.from))[0];
     const long = `One game went on for ${inWords(g.to - g.from)} points`;
     return [k.secret || !k.over ? f(0, `${long}.`) : f(g.side === k.side ? 1 : -1, `${long}, and ${k.who(g.side)} won it.`)];
   },
@@ -166,7 +166,7 @@ const PAGES = {
   },
   last: ({ stats, ...k }) => {
     const g = stats.list[stats.list.length - 1];
-    if (!k.over) return [f(null, 'This is as far as they got.')];
+    if (!k.over || g.unseen) return [f(null, 'This is as far as they got.')];
     if (g.tiebreak) return [f(null, 'It came down to the last few points.', 'still')];
     return [g.deuces > 0 && f(null, k.secret ? 'The last game went to deuce.' : 'Even the last game went to deuce.', 'building'), f(null, k.secret ? 'One more game would settle it.' : `${k.A} needed one more game.`, 'still')];
   },
@@ -185,6 +185,7 @@ const PAGES = {
       runaway: () => `${k.A} won it in ${inWords(plot.minutes)} ${plot.minutes === 1 ? 'minute' : 'minutes'}.`,
       control: () => (sets.length === 1 && sets[0].match ? `${k.A} won the tie-break, and that was that.` : sets.length === 1 ? `${k.A} won it in one set.` : `${k.A} won it in straight sets.`),
       unfinished: () => 'Nobody won. Not yet.',
+      retired: () => `${k.B} couldn’t go on, and ${k.a} won it as it stood.`,
     }[plot.arc]();
     return [f(null, `${line} ${k.style.close[GROUPS[plot.arc]]}`, plot.arc === 'unfinished' ? 'wry' : 'warm')];
   },

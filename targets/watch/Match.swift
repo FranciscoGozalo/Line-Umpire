@@ -510,7 +510,6 @@ struct Match: Equatable {
 
     /// The match in a line, as src/core/match.js's resultOf has it: "Ana beat Ben 6–4 3–6 10–7".
     var result: String {
-        let us = setup.names[0], them = setup.names[1]
         guard let w = winner else { return "\(setup.labels[0]) v \(setup.labels[1]) \(sets(from: 0)), not finished" }
         return score.over ? result(w) : "\(result(w)), retired"
     }

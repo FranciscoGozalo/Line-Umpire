@@ -18,6 +18,7 @@ export function gamesIn(match, names) {
     const stood = g.tiebreak === 'match' ? (g.set ? 'one set all' : 'the start') : x === y ? `${x}–${y}` : `${Math.max(x, y)}–${Math.min(x, y)} to ${names[x > y ? 0 : 1]}`;
     const behind = at.reduce((worst, s) => Math.max(worst, s.points[other(side)] - s.points[side]), 0);
     const down = at.find((s) => s.points[other(side)] - s.points[side] === behind);
+    if (g.unseen) return `${n + 1}. At ${stood}: ${names[side]} won it, with no points counted`;
     if (g.tiebreak) return `${n + 1}. At ${stood}, the ${g.tiebreak === 'match' ? 'match ' : ''}tie-break: ${names[side]} won it ${g.points[side]}–${g.points[other(side)]}${behind > 1 ? `, from ${down.points[side]}–${down.points[other(side)]} down` : ''}`;
     const chances = at.filter((s) => point(s, other(server)).events.some((e) => e.type === 'game')).length;
     const last = at[at.length - 1];

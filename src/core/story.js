@@ -13,7 +13,7 @@
    December 2026, of lines that each stood by itself: "there's no continuity whatsoever… The reel is supposed to tell a
    story"). They are Claude's (brief.js), or the app's own (telling.js), under the same check. */
 import { announce, opening, say, whoFor } from './calls.js';
-import { isOver, isPair, sideNames, stateOf, wayOf } from './match.js';
+import { isOver, isPair, sideNames, stateOf, wayOf, winnerOf } from './match.js';
 import { fnv } from './names.js';
 import { chanceOf } from './odds.js';
 import { factsIn, untrue } from './conditions.js';
@@ -30,6 +30,7 @@ const SETS = ['first set', 'second set', 'final set'];
    own. secret: whether the ending is kept for the umpire's last call. how: where a telling of it could start. */
 export const ARCS = {
   unfinished: { title: 'To Be Continued', secret: false, how: 'It was stopped before anyone won. Build it as if it were heading for a finish, then leave it open. The story is that it isn’t over.' },
+  retired: { title: 'Cut Short', secret: false, how: 'It was cut short: {B} couldn’t go on, so {A} won it. Nobody is beaten by that, and nobody knows how it would have gone. Tell what was played, be kind about the rest, and never guess why.' },
   escape: { title: 'The Escape', secret: true, how: 'Whoever won was a point from losing it. Everything leads to that one point. Go quiet there, then turn.' },
   comeback: { title: 'The Comeback', secret: true, how: 'Whoever won lost the first set. Make the first half sound finished, then turn it.' },
   rematch: { title: 'The Rematch', secret: true, how: 'These sides have met before and {B} kept winning. Set up the past first, then let this one break it.' },
@@ -95,11 +96,11 @@ function pastOf(match, matches, winner) {
   const won = [0, 0];
   let lost = 0;
   let run = true;
-  const before = matches.filter((m) => m.id < match.id && m.setup.kind === match.setup.kind && stateOf(m).over).sort((x, y) => (x.id < y.id ? 1 : -1));
+  const before = matches.filter((m) => m.id < match.id && m.setup.kind === match.setup.kind && winnerOf(m) != null).sort((x, y) => (x.id < y.id ? 1 : -1));
   for (const m of before) {
     const them = [0, 1].map((side) => names(m.setup, side));
     if (!all(m.setup, 0) || !all(m.setup, 1) || !(them.includes(a) && them.includes(b))) continue;
-    const side = them[stateOf(m).winner] === a ? 0 : 1;
+    const side = them[winnerOf(m)] === a ? 0 : 1;
     won[side]++;
     if (side === winner) run = false; else if (run) lost++;
   }
@@ -110,6 +111,7 @@ function pastOf(match, matches, winner) {
      id, arc, title, secret, over, a: the side {A} is, sets: [{ side: whoever won it, own: its score, theirs first, tiebreak }]
      sides    { A, B }: { name: as the narrator says it, or '' where none is typed, many: whether it takes a plural verb,
               call: 'you' or 'they' for a side with no name, players: { '{A1}': 'Priya', … } in doubles }
+     retired  whether it was cut short, {B} not able to go on: over is false then, and {A} is still whoever won
      facts    [{ id, text, numbers }]: all there is to say, each with the numbers it lets a line use
      calls    [{ id, kind, words, say, when, at, board, last }]: what the umpire can be heard to say, in the order it was called
        past     how these sides had met before: { met, won: [side 0's, side 1's] }, or null
@@ -127,7 +129,8 @@ export function plotOf(match, { matches = [], said = [false, false], scene = nul
   // a match tie-break on its own is one game, and a match
   if (games.length < 2 && !end.over) return null;
   const over = end.over;
-  const a = over ? end.winner : 0;
+  const retired = !over && winnerOf(match) != null;
+  const a = over ? end.winner : retired ? winnerOf(match) : 0;
   const b = other(a);
   const typed = sideNames(match.setup);
   const doubles = match.setup.kind === 'doubles';
@@ -147,6 +150,8 @@ export function plotOf(match, { matches = [], said = [false, false], scene = nul
   const fact = (id, text, numbers) => facts.push({ id, text: Cap(text), numbers: [...new Set(numbers.filter((x) => Number.isFinite(x)))] });
   const { minutes, played, points, serve, breaks } = stats;
   fact('length', `it lasted ${minutes} minutes${minutes > 60 ? ` (${long(minutes)})` : ''}`, [minutes, Math.floor(minutes / 60), minutes % 60]);
+  if (retired) fact('retired', `${B} couldn’t go on, so ${A} won it as it stood. Nobody said why`, []);
+  if (stats.unseen) fact('unseen', `${stats.unseen} ${stats.unseen === 1 ? 'game was' : 'games were'} put in afterwards, with no points counted for ${stats.unseen === 1 ? 'it' : 'them'}`, [stats.unseen]);
   factsIn(scene).forEach((f) => fact(f.id, f.text, f.numbers));
   fact('points', `${played} points were played`, [played]);
   const apart = Math.abs(points[0] - points[1]);
@@ -171,7 +176,8 @@ export function plotOf(match, { matches = [], said = [false, false], scene = nul
   const over1 = (i, side) => point(states[i], side).events.some((e) => e.type === 'match');
   const saved = [];
   const needed = [];
-  for (let i = 0; i < played; i++) {
+  for (let i = 0; i < match.won.length; i++) {
+    if (match.filled && match.filled[i] === '1') continue;
     if (over1(i, b) && over) saved.push(i);
     if (over1(i, a)) needed.push(i);
   }
@@ -238,7 +244,7 @@ export function plotOf(match, { matches = [], said = [false, false], scene = nul
   if (deuce[0] + deuce[1]) fact('deuces', `${deuce[0] + deuce[1]} of ${stats.list.length} games went to deuce: ${A} won ${deuce[a]} of them, ${B} won ${deuce[b]}`, [deuce[0] + deuce[1], stats.list.length, ...deuce]);
   fact('lead', stats.ahead === 1 ? `${A} led from the first point to the last` : `the lead in points changed hands ${stats.lead.changes} ${stats.lead.changes === 1 ? 'time' : 'times'}; ${A} was at most ${stats.lead.most[a]} points ahead, ${B} at most ${stats.lead.most[b]}`, [1, stats.lead.changes, ...stats.lead.most]);
 
-  const arc = !over ? 'unfinished'
+  const arc = retired ? 'retired' : !over ? 'unfinished'
     : saved.length ? 'escape'
     : past && past.lost >= 2 ? 'rematch'
     : lostFirst ? 'comeback'
@@ -251,7 +257,7 @@ export function plotOf(match, { matches = [], said = [false, false], scene = nul
     : 'control';
 
   return {
-    id: match.id, a, sets: won.map((x) => ({ side: x.side, own: [x.g[x.side], x.g[other(x.side)]], tiebreak: x.match || x.tiebreak })), arc, scene, title: ARCS[arc].title, secret: ARCS[arc].secret, over, sides, minutes, points: played, facts,
+    id: match.id, a, sets: won.map((x) => ({ side: x.side, own: [x.g[x.side], x.g[other(x.side)]], tiebreak: x.match || x.tiebreak })), arc, scene, title: ARCS[arc].title, secret: ARCS[arc].secret, over, retired, sides, minutes, points: played, facts,
     calls: callsOf(match, { states, events, games, a, said, saved, back, run, theirs, over, stats, turn }),
     gap: apart, doubles, lost: past ? past.lost : 0, past: past && { met: past.met, won: past.won }, turn,
     changes: stats.lead.changes, slowest: stats.game ? Math.round(stats.game.seconds / 60) : 0, dropped: stats.held.won.some((x, i) => x < stats.held.of[i]),
@@ -285,7 +291,7 @@ function turnIn({ match, stats, states, a, over, saved, back, run }) {
   const chance = (i, side) => { const c = chanceOf(states[i]); return side ? 1 - c : c; };
   let best = null;
   stats.list.forEach((g, n) => {
-    if (over && g.side !== a) return;
+    if (g.unseen || (over && g.side !== a)) return;
     const points = Array.from({ length: g.to - g.from }, (_, i) => g.from + i);
     const worst = (list) => list.reduce((x, i) => (chance(i, g.side) <= chance(x, g.side) ? i : x));
     // where a tie-break begins isn't where it turned
@@ -369,6 +375,7 @@ function callsOf(match, { states, events, games, a, said, saved, back, run, thei
     const from = g.at - stats.game.points;
     for (let i = from + 6; i < g.at; i++) if (states[i].points[0] === states[i].points[1]) { add('longest', i, 45, 'in the longest game', now(i)); break; }
   }
+  if (over && stats.list[stats.list.length - 1].unseen) return pickedOf();
   if (over) add('lastpoint', states.length - 2, 50, `just before the last point, match point for ${side(a)}`, now(states.length - 2));
   else {
     const i = states.length - 1;
@@ -376,10 +383,13 @@ function callsOf(match, { states, events, games, a, said, saved, back, run, thei
     const g = games.filter((x) => !events[x.at - 1].some((e) => e.type === 'set')).pop();
     if (g && g.at !== i) add('game', g.at, 60, 'the last game to finish', after(g.at, lead)[1]);
   }
+  return pickedOf();
   // in the order they were called; of those made at once, the set, then the sets, then the tie-break to come
-  const turnOf = (x) => ['setA', 'setB', 'level', 'tiebreak'].indexOf(x.kind);
-  return found.sort((x, y) => y.worth - x.worth).slice(0, 11).sort((x, y) => x.at - y.at || turnOf(x) - turnOf(y))
-    .map(({ worth, ...c }, i) => ({ id: `call${i + 1}`, ...c }));
+  function pickedOf() {
+    const turnOf = (x) => ['setA', 'setB', 'level', 'tiebreak'].indexOf(x.kind);
+    return found.sort((x, y) => y.worth - x.worth).slice(0, 11).sort((x, y) => x.at - y.at || turnOf(x) - turnOf(y))
+      .map(({ worth, ...c }, i) => ({ id: `call${i + 1}`, ...c }));
+  }
 }
 
 /* ---------- names ---------- */

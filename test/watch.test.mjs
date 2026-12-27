@@ -18,7 +18,7 @@ test('the Watch’s score, words and recordings are the iPhone’s', { skip: the
   const dir = mkdtempSync(join(tmpdir(), 'umpire-'));
   try {
     const check = join(dir, 'check');
-    execFileSync(swiftc, ['tools/swift-check/main.swift', ...['Score', 'Calls', 'Match', 'Start', 'Recordings', 'Coin'].map((f) => `targets/watch/${f}.swift`), '-o', check], { cwd: root });
+    execFileSync(swiftc, ['tools/swift-check/main.swift', ...['Score', 'Calls', 'Match', 'Start', 'Recordings', 'Coin'].map((f) => `targets/watch/${f}.swift`), '-j4', '-o', check], { cwd: root });
     assert.match(execFileSync(check, ['test/golden.json', nameId('Ana', true), 'test/coin.json'], { cwd: root, encoding: 'utf8' }), /agree/);
   } finally {
     rmSync(dir, { recursive: true, force: true });

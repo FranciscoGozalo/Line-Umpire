@@ -2,9 +2,12 @@
    (Francisco, 25 December 2026: "Add your other improvements"). A player is their first name as it was typed on the
    Watch, whatever its capitals; a side with no name is nobody's.
 
+   A match counts among those played once somebody has won it, by the score or because the other side couldn't go on: one not
+   finished is kept and shown, and is in nobody's record.
+
    In singles a side's figures are its player's own; in doubles they are only where it was said who served
    (match.js serverOf), and a match without that still counts among those played and won. */
-import { resultOf, stateOf } from './match.js';
+import { resultOf, winnerOf } from './match.js';
 import { percent, servedRows, statsOf } from './stats.js';
 
 const same = (name) => name.toLowerCase();
@@ -60,13 +63,13 @@ function together(all) {
 export function playersOf(matches) {
   const all = new Map();
   for (const m of matches) {
-    const w = stateOf(m).winner;
+    const w = winnerOf(m);
     m.setup.players.forEach((pair, side) => pair.forEach((name, i) => {
       if (!name || (i && m.setup.kind !== 'doubles')) return;
       const key = same(name);
       const p = all.get(key) || { name, played: 0, won: 0, seen: null };
       if (p.seen === m.id) return;
-      p.played++;
+      if (w != null) p.played++;
       if (w === side) p.won++;
       p.seen = m.id;
       all.set(key, p);
@@ -83,6 +86,8 @@ export function rosterOf(people, matches) {
 }
 
 /* One of them: { name, played, won, matches: theirs, the latest first,
+     form      whether each of those was won, the latest first; run: how many of the latest went the same way
+     more      what else their matches say (moreOf)
      line      points won on serve in each match it is known for, the first played first: [{ id, percent }]
      rows      servedRows over all of them, each with last: the same figure in their latest match, or null with only one
      partners  [{ name, played, won }], whoever they have played with most first
@@ -97,9 +102,15 @@ export function playerOf(matches, name) {
   const most = (map) => [...map.values()].sort((a, b) => b.played - a.played || b.won - a.won);
   const count = (map, who, won) => { const p = map.get(same(who)) || { name: who, played: 0, won: 0 }; p.played++; if (won) p.won++; map.set(same(who), p); };
   let won = 0;
+  let played = 0;
+  const form = [];
   for (const { m, at } of theirs) {
-    const mine = stateOf(m).winner === at.side;
+    const w = winnerOf(m);
+    if (w == null) continue;
+    played++;
+    const mine = w === at.side;
     if (mine) won++;
+    form.push(mine);
     const other = m.setup.kind === 'doubles' && m.setup.players[at.side][1 - at.i];
     if (other) count(partners, other, mine);
     for (const who of m.setup.players[1 - at.side].slice(0, m.setup.kind === 'doubles' ? 2 : 1)) {
@@ -112,11 +123,40 @@ export function playerOf(matches, name) {
   const served = theirs.map(({ m, at }) => ({ id: m.id, s: servedIn(m, at) })).filter((x) => x.s);
   const last = served.length > 1 ? servedRows(served[0].s) : null;
   return {
-    name: theirs[0].m.setup.players[theirs[0].at.side][theirs[0].at.i], played: theirs.length, won, matches: theirs.map((x) => x.m),
+    name: theirs[0].m.setup.players[theirs[0].at.side][theirs[0].at.i], played, won, form, run: form.findIndex((x) => x !== form[0]) < 0 ? form.length : form.findIndex((x) => x !== form[0]), matches: theirs.map((x) => x.m), more: moreOf(theirs),
     line: served.map(({ id, s }) => ({ id, percent: percent(s.serve.won, s.serve.of) })).reverse(),
     rows: served.length ? servedRows(together(served.map((x) => x.s))).map((r, k) => ({ ...r, last: last ? last[k].value : null })).filter((r) => r.value !== '–') : [],
     partners: most(partners), opponents: most(opponents),
   };
+}
+
+/* What a player's matches say besides their serve, over all of them: rows { title, value }, those there is nothing for left out.
+   theirs: [{ m, at: { side } }]. In doubles they are the pair's. */
+function moreOf(theirs) {
+  const n = { sets: [0, 0], ties: [0, 0], final: [0, 0], down: [0, 0], receive: [0, 0], breaks: [0, 0], saved: [0, 0], level: [0, 0], points: [0, 0] };
+  const add = (to, won, of) => { to[0] += won; to[1] += of; };
+  for (const { m, at: { side } } of theirs) {
+    const s = statsFor(m);
+    if (!s) continue;
+    const w = winnerOf(m);
+    const sets = resultOf(m).sets.slice(0, s.sets.length);
+    const mine = sets.map((g) => (g[side] > g[1 - side] ? 1 : 0));
+    add(n.sets, mine.reduce((a, b) => a + b, 0), sets.length);
+    s.list.filter((g) => g.tiebreak).forEach((g) => add(n.ties, g.side === side ? 1 : 0, 1));
+    if (w != null && sets.length === 3) add(n.final, w === side ? 1 : 0, 1);
+    if (w != null && m.setup.format.sets === 3 && mine[0] === 0) add(n.down, w === side ? 1 : 0, 1);
+    add(n.receive, s.serve.of[1 - side] - s.serve.won[1 - side], s.serve.of[1 - side]);
+    add(n.breaks, s.breaks.won[side], s.breaks.of[side]);
+    add(n.saved, s.breaks.of[1 - side] - s.breaks.won[1 - side], s.breaks.of[1 - side]);
+    add(n.level, s.level[side], s.level[0] + s.level[1]);
+    add(n.points, s.points[side], s.played);
+  }
+  const share = (title, [won, of]) => (of >= 8 ? { title, value: `${percent(won, of)}%` } : null);
+  const outOf = (title, [won, of]) => (of ? { title, value: `${won} of ${of}` } : null);
+  return [
+    share('Points Won', n.points), share('Return Points Won', n.receive), outOf('Break Points Won', n.breaks), outOf('Break Points Saved', n.saved),
+    share('Won at Deuce and Thirty–All', n.level), outOf('Sets Won', n.sets), outOf('Tie-Breaks Won', n.ties), outOf('Final Sets Won', n.final), outOf('Won from a Set Down', n.down),
+  ].filter(Boolean);
 }
 
 /* How the two sides of a match have done against each other before it: { played, won: [yours, theirs] }, whichever side each
@@ -133,12 +173,14 @@ export function rivalryOf(matches, setup, but = null) {
     const [x, y] = [side(m.setup, 0), side(m.setup, 1)];
     const turned = x === b && y === a;
     if (!turned && !(x === a && y === b)) continue;
+    const w = winnerOf(m);
+    if (w == null) continue;
     played++;
-    const w = stateOf(m).winner;
-    if (w === 0 || w === 1) won[turned ? 1 - w : w]++;
+    won[turned ? 1 - w : w]++;
   }
   return { played, won };
 }
 
-// All the matches together: how many, how many of them your side won, and the minutes on court.
-export const tallyOf = (matches) => matches.reduce((t, m) => ({ played: t.played + 1, won: t.won + (stateOf(m).winner === 0 ? 1 : 0), minutes: t.minutes + ((statsFor(m) || {}).minutes || 0) }), { played: 0, won: 0, minutes: 0 });
+/* All the matches together: how many have been won or lost, how many of them your side won, and the minutes on court in all of them,
+   those not finished too. */
+export const tallyOf = (matches) => matches.reduce((t, m) => { const w = winnerOf(m); return { played: t.played + (w == null ? 0 : 1), won: t.won + (w === 0 ? 1 : 0), minutes: t.minutes + ((statsFor(m) || {}).minutes || 0) }; }, { played: 0, won: 0, minutes: 0 });
