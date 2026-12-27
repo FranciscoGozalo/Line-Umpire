@@ -23,4 +23,5 @@ export const previewNamed = (sample && sample.named) || []; // whose names are r
 export const previewHearing = (sample && sample.hearing) || null; // what is being heard, as if it were
 export const previewSpeaker = (sample && sample.speaker) || null; // the speaker connected, as if one were (ui/speaker.js)
 export const previewPlace = (sample && sample.place) || null; // where the match was played, and in what (weather.js)
+export const previewPaper = (sample && sample.paper) || null; // the report's paper, to compare (report.js)
 export const previewInset = null;

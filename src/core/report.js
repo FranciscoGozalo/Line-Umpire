@@ -13,6 +13,9 @@ import { NAME } from './brand.js';
 import { long, momentsOf, playersTable, setWords, statsOf, taleOf } from './stats.js';
 
 export const PAPER = { w: 595, h: 842 };
+// iOS lays a page out to be printed a quarter wider than its paper and prints it at four fifths (WebKit's smallest print scale),
+// so a document laid out to the paper's own width fills only four fifths of it: for iOS to print, it is laid out that much larger.
+export const PRINTED = 1.25;
 const SIDE = 48;
 const WIDE = PAPER.w - 2 * SIDE;
 const TOP = 82; // where a page's own part starts
@@ -26,7 +29,7 @@ const LIME = '#D7F24A';
 const esc = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const lines = (text, each) => Math.max(1, Math.ceil(String(text).length / each)); // how many a text takes, on the safe side
 
-export function reportOf(match, { day = '', time = '', paragraphs = [] } = {}) {
+export function reportOf(match, { day = '', time = '', paragraphs = [], printed = false } = {}) {
   const stats = statsOf(match);
   const names = sideLabels(match.setup);
   const { sets } = resultOf(match);
@@ -69,17 +72,33 @@ export function reportOf(match, { day = '', time = '', paragraphs = [] } = {}) {
     cover({ match, stats, names, sets, winner, day, time }),
     ...pages.map((of, i) => `<section class="page"><header>${mark(15)}<span>${esc(running)}</span></header><main>${of.map((b) => `<div class="part" style="height:${b.h}px">${b.html}</div>`).join('')}</main><footer><span>${esc(NAME)}</span><span>${i + 2} of ${pages.length + 1}</span></footer></section>`),
   ];
-  return `<!doctype html><html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=${PAPER.w}"><title>${esc(running)}</title><style>${STYLE}</style></head><body>${all.join('')}</body></html>`;
+  return `<!doctype html><html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=${PAPER.w}"><title>${esc(running)}</title><style>@page{size:${PAPER.w * (printed ? PRINTED : 1)}px ${PAPER.h * (printed ? PRINTED : 1)}px;margin:0}${printed ? `html{zoom:${PRINTED}}` : ''}${STYLE}</style></head><body>${all.join('')}</body></html>`;
 }
 
 // the umpire's chair, the app's mark (assets/icon.svg), in green on paper and in lime on the cover
 const mark = (size, colour = GREEN) => `<svg class="mark" width="${size}" height="${size}" viewBox="230 90 600 840" fill="none" stroke="${colour}" stroke-width="58" stroke-linecap="round" stroke-linejoin="round"><path d="M290 150V868M290 424H600M290 286H560V424M600 424L768 868M290 606H669M290 756H726"/></svg>`;
 
+// The cover's light, in its top right corner: rings of one faint lime each, laid on one another. A gradient that fades to
+// nothing is printed by iOS as a solid disc on a black square (seen in a PDF made on a simulator), where a plain faint colour is kept.
+const LIGHT = [[0, 0.26], [0.5, 0.09], [1, 0]]; // how strong, from its middle to its edge
+function glow(w = 560, h = 480, rings = 56) {
+  const at = (f) => { const i = f <= LIGHT[1][0] ? 0 : 1; const [f0, a0] = LIGHT[i]; const [f1, a1] = LIGHT[i + 1]; return a0 + ((a1 - a0) * (f - f0)) / (f1 - f0); };
+  let under = 0;
+  const all = Array.from({ length: rings }, (_, k) => {
+    const want = at(1 - (k + 0.5) / rings); // across this ring's own band
+    const a = 1 - (1 - want) / (1 - under);
+    under = want;
+    const f = 1 - k / rings;
+    return `<ellipse cx="${w / 2}" cy="${h / 2}" rx="${((w / 2) * f).toFixed(1)}" ry="${((h / 2) * f).toFixed(1)}" fill-opacity="${a.toFixed(4)}"/>`;
+  });
+  return `<svg class="glow" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" fill="${LIME}">${all.join('')}</svg>`;
+}
+
 function cover({ match, stats, names, sets, winner, day, time }) {
   const size = Math.min(46, Math.floor(300 / (Math.max(...names.map((n) => n.length)) * 0.56)));
   const side = (x) => `<div class="side${x ? '' : ' you'}"><b style="font-size:${size}px">${esc(names[x])}</b>${sets.map((g) => `<i class="${winner != null && g[x] < g[1 - x] ? 'lost' : ''}">${g[x]}</i>`).join('')}</div>`;
   const about = [[day, 'Played'], [time, 'Began'], [long(stats.minutes), 'On court'], [formatWords(match.setup.format).replace(' · ', ', ').replace(' · ', ', '), 'The match']].filter(([v]) => v);
-  return `<section class="page cover"><div class="glow"></div><div class="brand">${mark(24, LIME)}<span>${esc(NAME)}</span></div><div class="middle"><h1>Match Report</h1>${side(0)}${side(1)}<p>${esc(taleOf(match, stats))}</p></div><div class="about">${about.map(([v, k]) => `<div><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join('')}</div></section>`;
+  return `<section class="page cover">${glow()}<div class="brand">${mark(24, LIME)}<span>${esc(NAME)}</span></div><div class="middle"><h1>Match Report</h1>${side(0)}${side(1)}<p>${esc(taleOf(match, stats))}</p></div><div class="about">${about.map(([v, k]) => `<div><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join('')}</div></section>`;
 }
 
 const row = (r) => `<div class="row"><b class="you">${esc(r.values[0])}</b><span>${esc(r.title)}</span><b>${esc(r.values[1])}</b><div class="bars"><i style="flex:${Math.max(0.001, r.share[0]).toFixed(3)}"></i><i style="flex:${Math.max(0.001, r.share[1]).toFixed(3)}"></i></div></div>`;
@@ -93,7 +112,7 @@ function lineOf(match, stats, winner) {
   const marks = placed(marksOf(stats, winner), stats.flow, w, h, ends);
   const shut = `${at.path}L${end.toFixed(1)} ${at.base.toFixed(1)}L2 ${at.base.toFixed(1)}Z`;
   const text = (x, y, t, more = '') => `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" font-size="11" fill="${SOFT}" ${more}>${esc(t)}</text>`;
-  return `<svg width="${w}" height="${h + 26}" viewBox="0 0 ${w} ${h + 26}"><defs><clipPath id="up"><rect x="0" y="0" width="${w}" height="${at.base}"/></clipPath><clipPath id="down"><rect x="0" y="${at.base}" width="${w}" height="${h - at.base}"/></clipPath></defs>
+  return `<svg width="${w}" height="${h + 26}" viewBox="0 0 ${w} ${h + 26}" style="overflow:visible"><defs><clipPath id="up"><rect x="0" y="0" width="${w}" height="${at.base}"/></clipPath><clipPath id="down"><rect x="0" y="${at.base}" width="${w}" height="${h - at.base}"/></clipPath></defs>
 ${ends.slice(0, -1).map((n) => `<path d="M${at.x(n).toFixed(1)} 0V${h}" stroke="${INK}" stroke-opacity="0.14"/>`).join('')}
 <path d="${shut}" fill="${GREEN}" fill-opacity="0.16" clip-path="url(#up)"/><path d="${shut}" fill="${INK}" fill-opacity="0.08" clip-path="url(#down)"/>
 <path d="M0 ${at.base.toFixed(1)}H${w}" stroke="${INK}" stroke-opacity="0.22"/>
@@ -120,7 +139,6 @@ function gamesOf(match, stats, names) {
 const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 
 const STYLE = `
-@page{size:${PAPER.w}px ${PAPER.h}px;margin:0}
 *{box-sizing:border-box;margin:0;padding:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 body{font-family:-apple-system,system-ui,"Helvetica Neue",Arial,sans-serif;color:${INK};background:#fff;width:${PAPER.w}px;-webkit-text-size-adjust:none}
 .page{position:relative;width:${PAPER.w}px;height:${PAPER.h - 1}px;overflow:hidden;background:#FDFDFB;break-after:page;page-break-after:always}
@@ -130,7 +148,8 @@ main{position:absolute;left:${SIDE}px;right:${SIDE}px;top:${TOP}px}
 footer{position:absolute;left:${SIDE}px;right:${SIDE}px;bottom:28px;display:flex;justify-content:space-between;font-size:10px;color:${SOFT}}
 h2{font-size:19px;line-height:24px;letter-spacing:-.4px;margin-bottom:10px;height:24px}
 h3{font-size:12px;line-height:16px;height:26px;color:${SOFT};font-weight:600}
-.part{margin-bottom:${GAP}px;overflow:hidden}
+/* cut to its own height, with room at its sides: a mark on the line's last point stands half past its end */
+.part{margin:0 -8px ${GAP}px;padding:0 8px;overflow:hidden}
 .say{font-size:13.5px;line-height:20px;margin-bottom:10px}
 .foot{font-size:10px;line-height:14px;color:${SOFT};margin-top:8px}
 .names{display:flex;justify-content:space-between;font-size:12px;line-height:16px;height:24px}
@@ -155,7 +174,7 @@ h3{font-size:12px;line-height:16px;height:26px;color:${SOFT};font-weight:600}
 .game b{width:34px;color:${INK};font-variant-numeric:tabular-nums}
 .game.broke span{color:${INK};font-weight:600}
 .cover{background:linear-gradient(#255A45,#1A4331);color:#fff}
-.glow{position:absolute;right:-190px;top:-190px;width:560px;height:480px;background:radial-gradient(closest-side,rgba(215,242,74,.26),rgba(215,242,74,.09) 50%,rgba(215,242,74,0))}
+.glow{position:absolute;right:-190px;top:-190px}
 .brand{position:absolute;left:${SIDE}px;top:52px;display:flex;align-items:center;gap:9px;font-size:15px;font-weight:600}
 .middle{position:absolute;left:${SIDE}px;right:${SIDE}px;top:266px}
 h1{font-size:15px;font-weight:500;color:rgba(255,255,255,.82);margin-bottom:14px}
@@ -168,4 +187,5 @@ h1{font-size:15px;font-weight:500;color:rgba(255,255,255,.82);margin-bottom:14px
 .about{position:absolute;left:${SIDE}px;right:${SIDE}px;bottom:54px;display:flex;gap:28px;border-top:1px solid rgba(255,255,255,.22);padding-top:16px}
 .about span{display:block;font-size:11px;color:rgba(255,255,255,.7);margin-bottom:3px}
 .about b{font-size:13px;font-weight:600}
+.about div{flex:none;white-space:nowrap}.about div:last-child{flex:1;min-width:0;white-space:normal}
 `;

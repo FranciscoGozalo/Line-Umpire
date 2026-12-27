@@ -212,7 +212,17 @@ jobs:
           show "screen=year&past=year" iphone-13-year 6
           show "screen=year&past=year&pane=reel&colour=sky" iphone-13-year-reel 10
           show "screen=edit" iphone-14-edit
-          show "screen=report" iphone-14-report 14
+          # the report's own file, as iOS made it: every page of it is looked at, not only what the app shows of the first
+          report() {
+            wanted "$2" || return 0
+            rm -rf "$(xcrun simctl get_app_container "$DEVICE" "$BUNDLE" data)/Library/Caches/reports"
+            show "$1" "$2" 14
+            find "$(xcrun simctl get_app_container "$DEVICE" "$BUNDLE" data)/Library/Caches/reports" -name '*.pdf' -exec cp {} "sim-shots/$2.pdf" \; 2>/dev/null || true
+            ls -l "sim-shots/$2.pdf" || true
+          }
+          report "screen=report" iphone-14-report
+          report "screen=report&about=1" iphone-14-report-doubles
+          report "screen=report&paper=small" iphone-14-report-small
           show "screen=account" iphone-18-account
           show "screen=connect&about=elevenlabs" iphone-18-connect
           show "screen=match" iphone-14-match
