@@ -82,9 +82,9 @@ if (import.meta.url === `file://${process.argv[1]}`) {
       page.on('pageerror', (e) => wrong.push(`${name}: ${e.message}`));
       await page.goto(`http://localhost:${server.address().port}/?${query}${looks}&inset=${inset.join(',')}`);
       // a reel's opening has arrived by then
-      await page.waitForTimeout(state.startsWith('reel') ? 3500 : query.includes('menu=coin') ? 2300 : query.includes('menu=') ? 900 : 300);
+      await page.waitForTimeout(state.startsWith('reel') ? 3500 : query.includes('menu=coin') ? 2300 : query.includes('menu=') ? 900 : /screen=report\b/.test(query) ? 800 : 300); // a report: once the space it was made in has gone from over it
       // a report whose cover stands on a photograph is there once the studio has drawn it
-      if (/screen=report\b/.test(query) && /cover=(?!plain)/.test(query)) await page.waitForFunction(() => { const f = document.querySelector('iframe[title="Report"]'); return !!f && f.srcdoc.includes('class="ground"'); }, null, { timeout: 15000 }).catch(() => {});
+      if (/screen=report\b/.test(query) && /cover=(?!plain)/.test(query)) await page.waitForFunction(() => { const f = document.querySelector('iframe[title="Report"]'); return !!f && f.srcdoc.includes('class="ground"'); }, null, { timeout: 15000 }).then(() => page.waitForTimeout(600)).catch(() => {});
       const cut = await page.evaluate(() => {
         const found = [];
         for (const el of document.querySelectorAll('div, span')) {

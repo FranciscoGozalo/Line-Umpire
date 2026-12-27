@@ -113,17 +113,22 @@ export function Making({ show = true, words = null, colours, accent = '#D7F24A',
     return () => run.stop();
   }, [show]);
   if (!there && !show) return null;
+  // as it goes, the rally and the words are gone before the ground is: no words are seen through what was made
+  const drawn = seen.interpolate({ inputRange: [0, 0.6, 1], outputRange: [0, 0, 1] });
   return (
-    <Animated.View pointerEvents={show ? 'auto' : 'none'} style={[StyleSheet.absoluteFill, s.space, { backgroundColor: colours[1], opacity: seen }, style]}>
+    <Animated.View pointerEvents={show ? 'auto' : 'none'} style={[StyleSheet.absoluteFill, s.whole, { backgroundColor: colours[1], opacity: seen }, style]}>
       {plain ? null : <Ground colours={colours} accent={accent} />}
-      <Rally accent={accent} still={still} />
-      {words ? <Tone.Provider value="card"><Words>{words}</Words></Tone.Provider> : null}
+      <Animated.View style={[StyleSheet.absoluteFill, s.space, { opacity: drawn }]}>
+        <Rally accent={accent} still={still} />
+        {words ? <Tone.Provider value="card"><Words>{words}</Words></Tone.Provider> : null}
+      </Animated.View>
     </Animated.View>
   );
 }
 
 const s = StyleSheet.create({
-  space: { alignItems: 'center', justifyContent: 'center', gap: 22, padding: 24, overflow: 'hidden' },
+  whole: { overflow: 'hidden' },
+  space: { alignItems: 'center', justifyContent: 'center', gap: 22, padding: 24 },
   lamp: { position: 'absolute', right: -150, top: -130 },
   court: { width: WIDE, height: HIGH },
   line: { position: 'absolute', left: 0, right: 0, top: FLOOR, height: 1.5, borderRadius: 1, backgroundColor: 'rgba(255, 255, 255, 0.2)' },
