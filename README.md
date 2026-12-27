@@ -421,3 +421,7 @@ real umpire would"), as real umpires do it: the score itself is only ever worded
   court. On the simulator two reels over a photograph and two on the plain ground were each filmed whole, 40 seconds with sound
   (run 52092904061); one made on a held-up Mac before that had come out 2 seconds long, and the app said so. To be tried on a real
   iPhone: a reel made over a photograph, and how smooth it is.
+- **1.3.1 (14)**, made from 7f32a1e on 27 December 2026 (Francisco: "Quick fix required. The double pinch action for calling fault"): a fault
+  is called only once it can't be a let any more, and the photographs are in it. The same runtime as 1.3.1 (13), so an update from
+  here reaches both; the fault's fix is the Watch's own, and only this build has it. To be tried on a real Watch: a double pinch, and another
+  within four seconds, with Faults on in iPhone's Settings.
