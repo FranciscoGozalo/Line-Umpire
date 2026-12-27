@@ -489,6 +489,12 @@ broker uses, what should vary, where required is the text"; "scores are always t
   here reaches both; the fault's fix is the Watch's own, and only this build has it. To be tried on a real Watch: a double pinch, and another
   within four seconds, with Faults on in iPhone's Settings.
 
+- **Every page read again before 1.4.0** (Francisco, 27 December 2026: "Do a final assessment on the UX/UI. Everything needs purpose…
+  Texts, explanations must be like apples's own language"). What it set for what comes: a result says the winner's games first, your side in
+  its colour whichever it is; a figure is counted one way wherever it is said (a winner is never an ace too); a button that can't be used is
+  whole glass with faint words, never see-through; an explanation is one or two whole sentences that say what a thing does ("Quickly raise
+  the arm you wear Apple Watch on, and hold it straight up until you feel a tap."), the same on Apple Watch and iPhone; and a figure whose
+  name needs explaining gets a better name first ("Won at Deuce or 30–All" was "Won When Level", with a note under it).
 - **1.4.0**, everything but the languages in one build (Francisco: "Do it all first so single tea flight consumption"), with what 1.3.1 (15) was
   to have, which was never sent by itself: Fault and Let as two buttons, Raised Arm as an option, a player's name edited, and the reel's photograph in
   the colour chosen. A runtime of its own. The Lock Screen's score is an app of its own to Apple (`com.franciscogozalo.lineumpire.live`, made on 27
