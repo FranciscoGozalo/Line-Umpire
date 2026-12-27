@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { boardOf, endMatch, fault, give, letServe, readMatch, resultOf, startMatch, stateOf, takeBack } from '../src/core/match.js';
+import { boardOf, endMatch, fault, give, readMatch, resultOf, startMatch, stateOf, takeBack } from '../src/core/match.js';
 import { playedOut, sampleFor } from '../src/core/sample.js';
 import { playerOf, playersOf } from '../src/core/players.js';
 import { heartIn } from '../src/core/chart.js';
@@ -134,7 +134,6 @@ test('aces and winners, as they were held for', () => {
   assert.equal(m.shots, '21110');
   m = fault(m, [true, true]).match; m = fault(m, [true, true], { shot: 2 }).match;
   assert.equal(m.shots, '211100', 'a double fault is nobody’s shot');
-  assert.equal(letServe(m).match.shots, '21110');
   assert.equal(takeBack(m, [true, true]).match.shots, '21110');
   const s = statsOf(m);
   assert.deepEqual(s.shots, { aces: [1, 0], winners: [1, 2] });

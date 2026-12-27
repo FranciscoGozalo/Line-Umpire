@@ -1,8 +1,8 @@
 // A match in play, to be read at a glance and used without looking (Francisco, 25 December 2026: "pragmatic one; it's for a
 // sport so needs to be easy to read and use on the watch"): a scoreboard of two halves, the other side's on top in white
-// and yours below in lime, as on iPhone. Each half is a button: tap whoever won the point. Between them is one more, for a serve that misses: Fault, and
-// for four seconds after it Let, which takes the fault back; a double pinch does the same (Double Tap). While a change of
-// ends is timed, the time left is shown there. Held down rather than tapped, a half says how the point was won (Held). Undo is at the top left, where a tap meant for the score never lands.
+// and yours below in lime, as on iPhone. Each half is a button: tap whoever won the point. Between them are two more: Fault, for a serve that misses, which a
+// double pinch (Double Tap) and a raised arm (Raise.swift) press too, with no hand on the screen; and Let, for one that is played
+// again. While a change of ends is timed, the time left is shown there. Held down rather than tapped, a half says how the point was won (Held). Undo is at the top left, where a tap meant for the score never lands.
 //
 // In doubles the server is asked for by name, once for each pair, as its first game begins (WhoServes); after that the
 // ball is beside the name serving.
@@ -20,7 +20,7 @@ private struct Fit {
 
 struct CourtView: View {
     @EnvironmentObject private var umpire: Umpire
-    /// Whether this page is the one on screen: the double pinch is its button's only then.
+    /// Whether this page is the one on screen: the double pinch is Fault's only then.
     let front: Bool
 
     var body: some View {
@@ -242,8 +242,8 @@ private struct Holding: ButtonStyle {
     }
 }
 
-/// Between the halves, for a serve that misses: Fault, then for four seconds Let (it empties as they go), then
-/// Double Fault, which gives the point away. While a change of ends is timed it counts that down, and a tap plays on.
+/// Between the halves: Fault, which on a second serve is Double Fault and gives the point away, and Let, which plays the serve
+/// again. While a change of ends is timed there is one button in their place: it counts that down, and a tap plays on.
 private struct Middle: View {
     @EnvironmentObject private var umpire: Umpire
     @Environment(\.isLuminanceReduced) private var dimmed
@@ -252,98 +252,79 @@ private struct Middle: View {
     let fit: Fit
     let tall: CGFloat
     let front: Bool
-    // it takes a tap a little above and below itself too
-    private static let reach: CGFloat = 6
-
-    private enum Now: Equatable { case pressed(String), again, rest(Rest), second, fault }
-    private var now: Now {
-        if umpire.lit == Umpire.middle && !dimmed { return .pressed(umpire.hold?.double == true ? "Double Fault" : "Fault") }
-        if umpire.hold != nil { return .again }
-        if let rest = umpire.rest { return .rest(rest) }
-        return match.second ? .second : .fault
-    }
 
     var body: some View {
-        Button { umpire.pressed() } label: {
-            ZStack {
-                switch now {
-                case .again: if let hold = umpire.hold { Shrinking(from: hold.from, until: hold.until) }
-                case .rest(let rest): Shrinking(from: rest.from, until: rest.until)
-                default: EmptyView()
+        HStack(spacing: fit(5, 6)) {
+            if let rest = umpire.rest {
+                Press(tall: tall, tap: umpire.pressed) {
+                    ZStack {
+                        Shrinking(from: rest.from, until: rest.until)
+                        Left(rest: rest, size: fit(15.5, 18))
+                    }
                 }
-                words
+                .modifier(Pinch(on: front && umpire.settings.pinch))
+                .accessibilityLabel(rest.set ? "Between sets" : "Change of ends")
+                .accessibilityHint("Plays on now.")
+            } else {
+                Press(tall: tall, lit: umpire.lit == Umpire.missed, tint: match.second ? Color.lime.opacity(0.3) : nil, tap: umpire.pressed) {
+                    word(match.second ? "Double Fault" : "Fault", match.second ? Color.lime : Color.white, lit: umpire.lit == Umpire.missed)
+                }
+                .modifier(Pinch(on: front && umpire.settings.pinch))
+                .accessibilityHint(match.second ? "Gives the point to \(match.setup.labels[1 - match.score.serverNow])." : "For a first serve that misses.")
+                Press(tall: tall, lit: umpire.lit == Umpire.again, tap: umpire.replay) {
+                    word("Let", Color.white, lit: umpire.lit == Umpire.again)
+                }
+                .frame(width: fit.width * 0.36)
+                .accessibilityHint("The serve is played again. The score stays as it is.")
             }
-            .frame(maxWidth: .infinity)
-            .frame(height: tall)
-            .clipShape(Capsule())
-            .modifier(Ground(now: now, dimmed: dimmed))
-            .padding(.vertical, Middle.reach)
-            .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
-        .modifier(Pinch(on: front && umpire.settings.pinch))
-        .padding(.vertical, -Middle.reach)
         .overlay { Caption(tall: tall, size: fit(15.5, 18)) }
         .animation(still ? nil : .easeOut(duration: 0.2), value: umpire.lit)
-        .accessibilityLabel(label)
-        .accessibilityHint(hint)
     }
 
-    /// White for a moment once it is pressed; tinted with the ball's colour while a second serve is to come.
-    private struct Ground: ViewModifier {
-        let now: Now
-        let dimmed: Bool
-
-        func body(content: Content) -> some View {
-            if dimmed {
-                content.overlay { Capsule().strokeBorder(Color.line, lineWidth: 1) }
-            } else if case .pressed = now {
-                content.background(Capsule().fill(Color.white))
-            } else {
-                content.modifier(Glassy(shape: Capsule(), tint: now == .second ? Color.lime.opacity(0.3) : nil))
-            }
-        }
-    }
-
-    @ViewBuilder private var words: some View {
-        switch now {
-        case .pressed(let words): word(words, Color.onLime)
-        case .again: word("Let", Color.white)
-        case .rest(let rest): Left(rest: rest, size: fit(15.5, 18))
-        case .second: word("Double Fault", Color.lime)
-        case .fault: word("Fault", Color.white.opacity(dimmed ? 0.7 : 1))
-        }
-    }
-
-    private func word(_ words: String, _ colour: Color) -> some View {
+    private func word(_ words: String, _ colour: Color, lit: Bool) -> some View {
         Text(words)
             .font(.system(size: fit(16.5, 19), weight: .semibold))
-            .foregroundStyle(colour)
+            .foregroundStyle(lit && !dimmed ? Color.onLime : colour.opacity(dimmed ? 0.7 : 1))
             .lineLimit(1)
             .minimumScaleFactor(0.7)
+            .padding(.horizontal, fit(5, 7))
     }
+}
 
-    private var label: String {
-        switch now {
-        case .pressed(let words): return words
-        case .again: return "Let"
-        case .rest(let rest): return rest.set ? "Between sets" : "Change of ends"
-        case .second: return "Double Fault"
-        case .fault: return "Fault"
+/// One of the buttons between the halves: white for a moment once it is pressed, however it was, and only outlined with the wrist down.
+private struct Press<Words: View>: View {
+    @Environment(\.isLuminanceReduced) private var dimmed
+    let tall: CGFloat
+    var lit = false
+    var tint: Color? = nil
+    let tap: () -> Void
+    @ViewBuilder let words: Words
+    // it takes a tap a little above and below itself too
+    private let reach: CGFloat = 6
+
+    var body: some View {
+        Button(action: tap) {
+            ground(words.frame(maxWidth: .infinity).frame(height: tall).clipShape(Capsule()))
+                .padding(.vertical, reach)
+                .contentShape(Rectangle())
         }
+        .buttonStyle(.plain)
+        .padding(.vertical, -reach)
     }
 
-    private var hint: String {
-        switch now {
-        case .again, .pressed: return "Takes the fault back: the serve is played again."
-        case .rest: return "Plays on now."
-        case .second: return "Gives the point to \(match.setup.labels[1 - match.score.serverNow])."
-        case .fault: return "For a first serve that misses."
+    @ViewBuilder private func ground(_ words: some View) -> some View {
+        if dimmed {
+            words.overlay { Capsule().strokeBorder(Color.line, lineWidth: 1) }
+        } else if lit {
+            words.background(Capsule().fill(Color.white))
+        } else {
+            words.modifier(Glassy(shape: Capsule(), tint: tint))
         }
     }
 }
 
-/// The double pinch, Apple's Double Tap, presses the button with no hand on the screen: watchOS 11, on Series 9, SE 3,
+/// The double pinch, Apple's Double Tap, presses Fault with no hand on the screen: watchOS 11, on Series 9, SE 3,
 /// Ultra 2 and later. One control to a screen may have it.
 private struct Pinch: ViewModifier {
     let on: Bool

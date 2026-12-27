@@ -219,14 +219,8 @@ export function fault(match, said, options = {}, now = Date.now()) {
 // Everything kept of the last point, gone with it.
 const without = ({ won, when, faults, shots, pulse }) => ({ won: won.slice(0, -1), when: when.slice(0, -1), faults: faults.slice(0, -1), shots: shots.slice(0, -1), pulse: pulse.slice(0, -1) });
 
-/* The fault just called was a let: the serve is played again. A double fault gives its point back, and it is a second
-   serve again; a first fault leaves a first serve. Asked for only straight after the fault. */
-export function letServe(match, options = {}, now = Date.now()) {
-  if (match.ended || !(match.second || match.won)) return { match, call: [] };
-  const again = !match.second;
-  const patch = again ? { ...without(match), second: true } : { second: false };
-  return { match: changed(match, patch, now), call: options.faults ? replayed(again) : [] };
-}
+/* A let: the serve is played again, the first or the second, and nothing of the score changes. */
+export const letServe = (match, options = {}) => ({ match, call: options.faults && !isOver(match) ? replayed(match.second) : [] });
 
 /* What Hear the Umpire says: the end of a game, as it is called with what is switched on in Settings (state.js saysOf). name: a
    player whose name is recorded, who serves next; '' for none. → { call, recordings (each sentence's) } */

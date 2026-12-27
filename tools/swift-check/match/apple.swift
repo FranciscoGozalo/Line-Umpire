@@ -50,3 +50,9 @@ final class Pulse {
     let heart = 0
     func set(heart: Int, kcal: Int) {}
 }
+final class Arm {
+    static let shared = Arm()
+    private(set) var on = false
+    func watch(_ on: Bool, then: @escaping () -> Void) { self.on = on }
+    func tapped() {}
+}

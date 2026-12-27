@@ -328,17 +328,16 @@ test('each of a pair serves in turn into a tie-break and through it, and a new s
   assert.equal(who(), 'Priya', 'whoever received first in the tie-break serves first in the next set');
 });
 
-test('a fault that was a let: the serve again, and a double fault’s point given back', () => {
+test('a let: the serve again, the first or the second, and nothing of the score changes', () => {
   const yes = [true, true];
-  let r = letServe(fault(startMatch(setup, 1000), yes).match, { faults: true });
-  assert.deepEqual([r.match.second, r.match.won, words(r.call)], [false, '', 'Let, first service.']);
-  const twice = fault(fault(startMatch(setup, 1000), yes).match, yes).match;
-  assert.equal(twice.won, '1');
-  r = letServe(twice, { faults: true });
-  assert.deepEqual([r.match.second, r.match.won, r.match.faults, words(r.call)], [true, '', '', 'Let, second service.']);
-  assert.equal(words(letServe(twice).call), '', 'and nothing is said of it unless asked for');
-  // never of a match put away, or with nothing to take back
-  assert.equal(letServe(startMatch(setup, 1000)).match.rev, 1);
+  const first = startMatch(setup, 1000);
+  let r = letServe(first, { faults: true });
+  assert.deepEqual([r.match, words(r.call)], [first, 'Let, first service.']);
+  const second = fault(first, yes).match;
+  r = letServe(second, { faults: true });
+  assert.deepEqual([r.match, words(r.call)], [second, 'Let, second service.']);
+  assert.equal(words(letServe(second).call), '', 'and nothing is said of it unless asked for');
+  assert.equal(words(letServe({ ...second, ended: 2000 }, { faults: true }).call), '', 'nor of a match that is over');
 });
 
 test('Time, with who serves next', () => {

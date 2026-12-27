@@ -66,21 +66,28 @@ is the same app (`com.franciscogozalo.lineumpire`).
 - **The match on the Watch is a scoreboard** (Francisco, 25 December 2026: "pragmatic one; it's for a sport so needs to be
   easy to read and use on the watch"; `targets/watch/CourtView.swift`): two rows, theirs on top and yours below, each a
   button for the point, with the points as large as they go. The picture of a court it had before is gone.
-- **Fault is the button between the rows**, for a serve that misses (24 December: faults recorded with "little to no
-  intrusive… an additional tap before the point moves", "just record the data", the umpire's "Fault" optional). One tap
-  before the point makes it a second serve; two are a double fault, which gives the point away by itself. For four seconds
-  after either the button says Let, which takes that serve back. Forgotten, the score is right all the same. A match keeps
-  how many missed before each point (`faults`, beside `won`), and Undo takes back one tap at a time. Options › Record Faults
-  takes the button away; Call Faults, off to begin with, has the umpire say "Fault." and "Let, first service."
-  **Nothing is said while it can still be a let** (Francisco, 27 December: "It should only call fault if the let timer expires otherwise
-  the sound comes as fault, followed by let"): "Fault." comes as the four seconds are up, a double fault's with its score, and a let
-  tapped or pinched before then is all that is called. `test/umpire.test.mjs` plays the Watch's own code, with stand-ins for Apple's
-  parts (`tools/swift-check/match`), and holds what is said, and when.
-- **A double pinch presses that button** with no hand on the screen (Francisco: "use any of the watch motions available
-  then; like the finger pinch and double pinch one for fault 2 for Let", in place of a raised arm, "which can false
-  trigger"). It is Apple's own Double Tap, the one gesture of the kind an app may have, and one button to a screen: so one
-  double pinch is a fault and another within four seconds a let. watchOS 11, on Series 9, SE 3, Ultra 2 and later;
-  Options › Double Pinch.
+- **Fault and Let are the two buttons between the rows** (24 December: faults recorded with "little to no intrusive… an additional
+  tap before the point moves", "just record the data", the umpire's "Fault" optional; 27 December: "the more robust and adequate
+  solution is to split the button to have a dedicated let"). One Fault before the point makes it a second serve; two are a double
+  fault, which gives the point away by itself. Forgotten, the score is right all the same. It is called at once: until then one button
+  was both, a let being a second press within four seconds, and either "Fault." came before every let or four seconds late. Let
+  plays the serve again, the first or the second, and changes nothing of the score; a Fault pressed by mistake is Undo's. A match
+  keeps how many missed before each point (`faults`, beside `won`), and Undo takes back one at a time. Options › Record Faults
+  takes both away; Faults and Lets in iPhone's Settings, off to begin with, has the umpire say "Fault." and "Let, first service."
+  `test/umpire.test.mjs` plays the Watch's own code, with stand-ins for Apple's parts (`tools/swift-check/match`), and holds what is
+  said, and when.
+- **A fault needs no hand on the screen** (Francisco: "Pressing the buttons was too disruptive for the fault, specially when it was me
+  serving"). Two ways, each with its switch in Options:
+  - *Double Pinch* presses Fault. It is Apple's own Double Tap, the one gesture of the kind an app may have, and one button to a
+    screen. watchOS 11, on Series 9, SE 3, Ultra 2 and later.
+  - *Raised Arm*, off to begin with, to be tried (first set aside, as it "can false trigger"; then "reinstate the fast hand up for a
+    fault as an option so I can test it"): the arm with the Watch raised quickly, straight up, and held still for a second, until the wrist
+    is tapped. `targets/watch/Raise.swift` has what counts, and `test/raise.test.mjs` plays arms of every kind through it: it is the
+    second it is held that tells it from the arm that tosses the ball. A toss held up as long and as still, after as quick a lift, would be
+    taken for one. The arms in the test are drawn, not measured: the figures at the top of Raise.swift are the ones to change
+    once a real one has been tried. It is not listened to for three seconds after anything else was done, nor while ends
+    are changed. With the wrist down it needs Match as a Workout, which keeps the app running. The motion is read on the Watch, thirty
+    times a second, only during a match and only with this on; none of it is kept or sent.
 - **A half held down says how the point was won** (Francisco, 26 December: "Do 1 to 7", of a list with aces and winners, "hold
   instead of tap when giving the point, so it costs no extra tap"). After half a second the server's half says Ace, held for
   longer Winner; the other side's says Winner. The wrist is tapped at each, letting go gives the point, sliding off gives

@@ -82,17 +82,17 @@ export function golden({ matches = 40, seed = 11 } = {}) {
       const side = rnd() < p + (serving === 0 ? hold : -hold) ? 0 : 1;
       const missed = i % 4 === 2 || net() > 0.4 ? 0 : side !== serving && net() < 0.25 ? 2 : 1;
       const then = m.at + 30000;
-      // f a fault, l straight after it a let, and a side's own tap, unless the second fault has given the point
+      // f a fault, l a let on whichever serve it is, and a side's own tap, unless the second fault has given the point
       let taps = 'f'.repeat(missed) + (missed === 2 ? '' : side);
-      if (missed && net() < 0.2) taps = taps.replace('f', 'flf');
-      if (missed === 2 && net() < 0.3) taps += 'lf';
+      if (missed && net() < 0.2) taps = taps.replace('f', 'fl');
+      if (missed === 2 && net() < 0.3) taps = `l${taps}`;
       const shot = i % 2 && held() < 0.4 ? (held() < 0.5 ? 2 : 1) : 0;
       const beat = i % 4 === 3 ? 0 : n % 11 ? 95 + ((n * 7) % 80) : 0;
       const told = { ...how, shot, pulse: beat };
       let r;
       const heard = [];
       for (const tap of taps) {
-        r = tap === 'f' ? fault(m, recorded, told, then) : tap === 'l' ? letServe(m, how, then) : give(m, side, recorded, told, then);
+        r = tap === 'f' ? fault(m, recorded, told, then) : tap === 'l' ? letServe(m, how) : give(m, side, recorded, told, then);
         m = r.match;
         heard.push(said(r.call).join(' = '));
       }

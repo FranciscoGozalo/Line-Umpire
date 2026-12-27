@@ -232,7 +232,7 @@ export const time = (server) => [line('Time.', 'time'), server].filter(Boolean);
 // say fault (should be optional)"); a second is followed by the score it makes.
 export const faulted = () => [line('Fault.', 'fault')];
 
-// A fault taken back for a let, said by whoever asks for faults: the serve is played again, the first or the second.
+// A let, said where faults are: the serve is played again, the first or the second.
 export const replayed = (again) => [again ? line('Let, second service.', 'let_second') : line('Let, first service.', 'let_first')];
 
 // Say It Again: the score as it stands, the games too between games. After a match, its result.

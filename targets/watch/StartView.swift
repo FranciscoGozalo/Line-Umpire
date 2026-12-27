@@ -47,7 +47,7 @@ struct StartView: View {
                 }
             }
         }
-        .onAppear { if let shown = umpire.shown, ["players", "format", "options", "faults", "deuce", "warmup", "toss", "tossing", "tossed"].contains(shown) { path = [["tossed": "toss", "tossing": "toss", "faults": "options", "deuce": "format", "warmup": "format"][shown] ?? shown] } }
+        .onAppear { if let shown = umpire.shown, ["players", "format", "options", "faults", "arm", "deuce", "warmup", "toss", "tossing", "tossed"].contains(shown) { path = [["tossed": "toss", "tossing": "toss", "faults": "options", "arm": "options", "deuce": "format", "warmup": "format"][shown] ?? shown] } }
     }
 
     private var format: String { umpire.setup.formatWords + (umpire.setup.format.warm ? " · warm-up" : "") }
@@ -174,7 +174,7 @@ struct OptionsView: View {
 
     var body: some View {
         ScrollViewReader { page in
-            list.onAppear { if umpire.shown == "faults" { page.scrollTo("faults", anchor: .top) } }
+            list.onAppear { if let shown = umpire.shown, ["faults", "arm"].contains(shown) { page.scrollTo(shown, anchor: .top) } }
         }
         .navigationTitle("Options")
     }
@@ -182,7 +182,7 @@ struct OptionsView: View {
     private var list: some View {
         List {
             Toggle(isOn: Binding(get: { umpire.settings.faults }, set: { on in umpire.change { $0.faults = on } })) {
-                words("Record Faults", "Tap Fault when a serve misses, and again within four seconds for a let.")
+                words("Record Faults", "Tap Fault when a serve misses, and Let when it’s to be played again.")
             }
             .id("faults")
             if umpire.settings.faults {
@@ -191,6 +191,11 @@ struct OptionsView: View {
                         words("Double Pinch", "Pinch finger and thumb together twice in place of tapping Fault. Series 9, SE 3, Ultra 2 or later.")
                     }
                 }
+                Toggle(isOn: Binding(get: { umpire.settings.arm }, set: { on in umpire.change { $0.arm = on } })) {
+                    words("Raised Arm", "Raise the arm with your Watch quickly, and hold it straight up for a second, until you feel a tap."
+                        + (umpire.settings.workout && !Workout.shared.refused ? "" : " Needs Match as a Workout."))
+                }
+                .id("arm")
             }
             Toggle(isOn: Binding(get: { umpire.settings.shots }, set: { on in umpire.change { $0.shots = on } })) {
                 words("Aces and Winners", "Touch and hold whoever won the point until it says Ace or Winner, then let go.")

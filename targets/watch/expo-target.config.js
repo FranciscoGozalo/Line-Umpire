@@ -11,6 +11,6 @@ module.exports = () => ({
   deploymentTarget: '10.0',
   icon: '../../assets/icon.png',
   colors: { $accent: '#D7F24A' },
-  frameworks: ['HealthKit'],
+  frameworks: ['HealthKit', 'CoreMotion'],
   entitlements: { 'com.apple.developer.healthkit': true },
 });
