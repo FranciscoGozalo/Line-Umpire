@@ -59,7 +59,7 @@ for (i, one) in list.enumerated() {
     for (n, step) in (one["steps"] as! [[String: Any]]).enumerated() {
         let at = "match \(i), point \(n + 1)"
         time = m.at + 30000
-        // "f1": Fault, then side 1; "ff": Fault twice, so the point is the other side's by itself; "l": a let, straight after one
+        // "f1": Fault, then side 1; "ff": Fault twice, so the point is the other side's by itself; "l": a let, on whichever serve it is
         let taps = Array(step["taps"] as! String), heard = step["heard"] as! [String]
         var missed = 0
         let shot = (step["shot"] as? NSNumber).flatMap { Shot(rawValue: $0.intValue) }, heart = (step["beat"] as? NSNumber)?.intValue ?? 0
@@ -75,8 +75,7 @@ for (i, one) in list.enumerated() {
                     if back.second || back.won != m.won { fail("\(at): a fault taken back leaves one") }
                 }
             } else if tap == "l" {
-                missed -= 1
-                call = m.letServe(faults: loud, at: time)
+                call = m.letServe(faults: loud)
                 if m.second != (missed == 1) || m.faults.count != m.won.count || m.shots.count != m.won.count || m.pulse.count != m.won.count { fail("\(at): a let is on the wrong serve") }
             } else {
                 call = m.give(Int(String(tap))!, recorded, ends: ends, faults: loud, server: names, shot: shot, heart: heart, at: time)

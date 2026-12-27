@@ -147,7 +147,7 @@ export default function Settings({ go, back }) {
               <Rows>
                 <SwitchRow title="Change of Ends" value={says.ends} onChange={(ends) => setSays({ ends })} />
                 <SwitchRow title="Who Serves" value={says.server} onChange={(server) => setSays({ server })} />
-                <SwitchRow title="Faults" value={says.faults} onChange={(faults) => setSays({ faults })} />
+                <SwitchRow title="Faults and Lets" value={says.faults} onChange={(faults) => setSays({ faults })} />
                 <Row title="Hear the Umpire" right={<HearDisc of={hearing} />} onPress={() => { tick(); hear('umpire', sampleOf(says, people.find(hasName)).recordings); }} label={hearing ? 'Stop the umpire' : 'Hear the umpire'} />
               </Rows>
             </Section>

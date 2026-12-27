@@ -13,20 +13,24 @@ const swiftc = process.env.SWIFTC || 'swiftc';
 let there = true;
 try { execFileSync(swiftc, ['--version'], { stdio: 'ignore' }); } catch (e) { there = false; }
 
-/* Taps, a second each (f the button, or a double pinch; 0 and 1 a point; u Undo; . nothing), whether faults are called, what is said and at
-   which second, and how the match stands after. */
+/* Taps, a second each (f Fault, or a double pinch; l Let; r an arm raised; 0 and 1 a point; u Undo; . nothing), what is switched on
+   (faults called; arm, a raised one watched for), what is said ([after which tap, how many seconds after it, …]), and how the match
+   stands after. */
 const PLAYED = [
-  ['a fault is called once it can’t be a let any more', 'f......', 'faults', ['4 fault'], ' second serve'],
-  ['a let straight after it is all that is called', 'f.f......', 'faults', ['2 let_first'], ' first serve'],
-  ['at its last moment too', 'f..f......', 'faults', ['3 let_first'], ' first serve'],
-  ['a double fault is called with its score, once it stands', 'f.....f......', 'faults', ['4 fault', '10 fault score_love_fifteen'], '1 first serve'],
-  ['a second serve’s let is all that is called of it', 'f.....f.f......', 'faults', ['4 fault', '8 let_second'], ' second serve'],
-  ['a fault taken back is never called', 'f.u......', 'faults', [], ' first serve'],
-  ['nor one with a point straight after it', 'f.0......', 'faults', ['2 score_fifteen_love'], '0 first serve'],
-  ['with faults not called, only a double fault’s score', 'f.f......f.....f......', 'quiet', ['19 score_love_fifteen'], '1 first serve'],
+  ['a fault is called at once', 'f..', 'faults', [[1, 0, 'fault']], ' second serve'],
+  ['a let is all that is called of one, and the score stays', 'l..', 'faults', [[1, 0, 'let_first']], ' first serve'],
+  ['on a second serve too', 'f.l..', 'faults', [[1, 0, 'fault'], [2, 0, 'let_second']], ' second serve'],
+  ['a double fault is called with its score', 'f.f..', 'faults', [[1, 0, 'fault'], [2, 0, 'fault', 'score_love_fifteen']], '1 first serve'],
+  ['a fault taken back, and the serve is the first again', 'f.u..', 'faults', [[1, 0, 'fault']], ' first serve'],
+  ['a double fault taken back is put right out loud', 'f.f.u..', 'faults', [[1, 0, 'fault'], [2, 0, 'fault', 'score_love_fifteen'], [3, 0, 'correction', 'score_love_all']], ' second serve'],
+  ['with faults not called, only a double fault’s score', 'l.f.l.f..', 'quiet', [[4, 0, 'score_love_fifteen']], '1 first serve'],
+  ['a raised arm is a fault', '....r..', 'faults arm', [[1, 0, 'fault']], ' second serve'],
+  ['and a double fault', '....r....r..', 'faults arm', [[1, 0, 'fault'], [2, 0, 'fault', 'score_love_fifteen']], '1 first serve'],
+  ['but not straight after anything else', '....f.r.0.r.', 'faults arm', [[1, 0, 'fault'], [3, 0, 'score_fifteen_love']], '0 first serve'],
+  ['nor unless it was asked for', '....r..', 'faults', [], ' first serve'],
 ];
 
-test('a fault waits for its let before it is called', { skip: there ? false : 'no Swift compiler here' }, async (t) => {
+test('faults, lets and a raised arm, as they are called', { skip: there ? false : 'no Swift compiler here' }, async (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'umpire-'));
   try {
     // its own code, without the names of Apple's parts
@@ -40,9 +44,10 @@ test('a fault waits for its let before it is called', { skip: there ? false : 'n
     })));
     for (const [n, [what, , , calls, stands]] of PLAYED.entries()) {
       await t.test(what, () => {
-        const heard = said[n].filter((l) => /^\d/.test(l)).map((l) => { const [at, ...ids] = l.split(' '); return [Math.round(Number(at)), ...ids.map((id) => id.replace(/_t\d+$/, ''))].join(' '); });
+        const heard = said[n].filter((l) => /^\d/.test(l)).map((l) => { const [tap, after, ...ids] = l.split(' '); return [Number(tap), Math.round(Number(after)), ...ids.map((id) => id.replace(/_t\d+$/, '').replace('correction_is', 'correction'))]; });
         assert.deepEqual(heard, calls);
         assert.equal(said[n].at(-1), `match ${stands}`);
+        assert.ok(!said[n].some((l) => l.startsWith('the arm')), said[n].join('; '));
       });
     }
   } finally {

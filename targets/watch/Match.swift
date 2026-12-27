@@ -335,17 +335,8 @@ struct Match: Equatable {
         return say ? Calls.faulted() : []
     }
 
-    /// The fault just called was a let: the serve is played again. A double fault gives its point back, and it is a second
-    /// serve again; a first fault leaves a first serve. Asked for only straight after the fault.
-    mutating func letServe(faults say: Bool = false, at time: Double = Match.now()) -> [Line] {
-        guard ended == nil, second || !won.isEmpty else { return [] }
-        let again = !second
-        if again { dropLast() }
-        second = again
-        rest = 0
-        changed(time)
-        return say ? Calls.replayed(again) : []
-    }
+    /// A let: the serve is played again, the first or the second, and nothing of the score changes.
+    func letServe(faults say: Bool = false) -> [Line] { say && !isOver ? Calls.replayed(second) : [] }
 
     /// The last tap taken back: a serve missed, with nothing said, or a point, and with it the serve it was played on.
     mutating func takeBack(_ recorded: [Bool], at time: Double = Match.now()) -> [Line] {
