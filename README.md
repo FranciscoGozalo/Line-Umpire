@@ -402,5 +402,7 @@ real umpire would"), as real umpires do it: the score itself is only ever worded
   here was called throughout behind another app and the lock, and one nobody had opened never was (run 52035893036). To be tried on
   real ones: a locked iPhone beside a Bluetooth speaker with the Watch scoring, two matches running, and the button on a face. It is
   a runtime of its own: an update made for 1.2.0 doesn't reach it, nor one from here the builds before it.
-- **1.3.1** is what comes next, not built yet: the recordings above. Its number keeps an update from here off 1.3.0 (12), which hasn't
-  them and would leave those calls unsaid; one for 1.3.0 is made from 4d766d1.
+- **1.3.1 (13)**, made from 102aada on 27 December 2026 (Francisco: "Do 1.3.1 now and send to phone"): the shorter matches called in
+  full, whose recordings only a build can carry. A runtime of its own again, so that an update from here never reaches 1.3.0 (12),
+  which hasn't them and would leave those calls unsaid; one for 1.3.0 is made from 4d766d1. To be tried on real ones: a match in short
+  sets and a pro set heard to its end, and all that 1.3.0 asks.
