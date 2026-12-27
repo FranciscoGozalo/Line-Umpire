@@ -72,6 +72,10 @@ is the same app (`com.franciscogozalo.lineumpire`).
   after either the button says Let, which takes that serve back. Forgotten, the score is right all the same. A match keeps
   how many missed before each point (`faults`, beside `won`), and Undo takes back one tap at a time. Options › Record Faults
   takes the button away; Call Faults, off to begin with, has the umpire say "Fault." and "Let, first service."
+  **Nothing is said while it can still be a let** (Francisco, 27 December: "It should only call fault if the let timer expires otherwise
+  the sound comes as fault, followed by let"): "Fault." comes as the four seconds are up, a double fault's with its score, and a let
+  tapped or pinched before then is all that is called. `test/umpire.test.mjs` plays the Watch's own code, with stand-ins for Apple's
+  parts (`tools/swift-check/match`), and holds what is said, and when.
 - **A double pinch presses that button** with no hand on the screen (Francisco: "use any of the watch motions available
   then; like the finger pinch and double pinch one for fault 2 for Let", in place of a raised arm, "which can false
   trigger"). It is Apple's own Double Tap, the one gesture of the kind an app may have, and one button to a screen: so one
