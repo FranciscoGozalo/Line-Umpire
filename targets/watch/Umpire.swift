@@ -73,6 +73,8 @@ final class Umpire: NSObject, ObservableObject {
     // how many there have been, for the wording to turn, and when the winner of this one was named out loud
     private var tosses = Int.random(in: 0..<Calls.tossWays)
     private var tossCalled: Date? = nil
+    // the toss being made, as iPhone hears of it
+    private var tossing: [String: Any]? = nil
     /// Names used lately, on either, the latest first.
     @Published private(set) var people: [String] = []
     /// What has just been said, on the screen for a moment, and the side the point went to, or a button between them.
@@ -99,11 +101,9 @@ final class Umpire: NSObject, ObservableObject {
     private var heldWork: [DispatchWorkItem] = []
     // what was being held for as the finger left, for the tap that comes of it
     private var letGo: (held: Held, at: Date)? = nil
-    private var takes = Takes()
     /// iPhone makes the calls.
     @Published private(set) var board = false
     private var says = Says()
-    private var clips = Clips()
     // a call made with iPhone just out of reach, for the moment it would still be about the last point
     private var unsaid: (parts: [[String]], until: Date)? = nil
     // the last match iPhone asked for, begun or not, and the one that couldn't begin for another in play
@@ -171,25 +171,44 @@ final class Umpire: NSObject, ObservableObject {
 
     var wantsWorkout: Bool { settings.workout && match != nil && match?.isOver == false }
 
-    /// The coin has settled on a side: iPhone names whoever won, where it is calling, a new way each toss.
-    func won(toss side: Int) {
-        tosses += 1
-        let next = Match(setup)
-        let call = Calls.tossWon(side, next.who(recorded(next)), way: tosses, doubles: setup.doubles)
-        tossCalled = board && inReach && !Calls.sayable(call, { clips.has($0) }).isEmpty ? Date() : nil
-        if tossCalled != nil { say(call, next) }
+    /// The page of the toss is open, and then the coin is in the air with the side it will settle on: iPhone hears of both, to have
+    /// ready whatever may be said of whoever wins it (src/core/ahead.js tossLines).
+    func tossOpen(_ open: Bool) {
+        tossing = open ? ["setup": setup.plain, "way": tosses + 1] : nil
+        tell()
     }
 
-    /// They have chosen: the match is set up with whoever serves. Chosen while the winner is still being named, it's told whole.
+    func flicked(to side: Int) {
+        tosses += 1
+        tossing = ["setup": setup.plain, "way": tosses, "won": side]
+        tell()
+    }
+
+    /// The coin has settled on a side: iPhone names whoever won, where it is calling, a new way each toss.
+    func won(toss side: Int) {
+        tossCalled = board && inReach ? Date() : nil
+        if tossCalled != nil { say(Calls.tossWon(side, Match(setup).who, way: tosses, doubles: setup.doubles)) }
+    }
+
+    /// They have chosen: the match is set up with whoever serves. However soon that is, whoever won is named to the end first.
     func tossed(_ side: Int, serve: Bool) {
         let made = Toss(won: side, serve: serve)
         setup.server = made.server
         toss = made
         WKInterfaceDevice.current().play(.click)
-        let next = Match(setup)
-        let called = tossCalled.map { Date().timeIntervalSince($0) > 2.2 } ?? false
+        let who = Match(setup).who
+        let chose = Calls.tossed(side, serve: serve, who, way: tosses)
+        if let named = tossCalled {
+            let left = 2.4 - Date().timeIntervalSince(named)
+            Task { @MainActor in
+                if left > 0 { try? await Task.sleep(nanoseconds: UInt64(left * 1_000_000_000)) }
+                // a match begun has calls of its own
+                if toss == made { say(chose) }
+            }
+        } else {
+            say(Calls.tossWon(side, who, way: tosses, doubles: setup.doubles) + chose)
+        }
         tossCalled = nil
-        say(Calls.tossed(side, serve: serve, next.who(recorded(next)), way: tosses, called: called), next)
     }
 
     func start() { begin(Match(setup, toss: toss)) }
@@ -233,7 +252,7 @@ final class Umpire: NSObject, ObservableObject {
         WKInterfaceDevice.current().play(.start)
         if next.setup.format.warm { warmUp(until: Date().addingTimeInterval(TimeInterval(Score.warm))) }
         // the opening waits for the warm-up, and in doubles for who serves
-        said(warm == nil && next.asks == nil ? next.opening(recorded(next)) : [])
+        said(warm == nil && next.asks == nil ? next.opening() : [])
         if settings.workout { Workout.shared.start() }
     }
 
@@ -280,7 +299,7 @@ final class Umpire: NSObject, ObservableObject {
         WKInterfaceDevice.current().play(.notification)
         flash(words)
         AccessibilityNotification.Announcement(words).post()
-        say(Calls.courtLeft(minutes), match)
+        say(Calls.courtLeft(minutes, way: match.way))
     }
 
     // MARK: The warm-up
@@ -296,7 +315,7 @@ final class Umpire: NSObject, ObservableObject {
             guard let self, self.warm != nil, let match = self.match, until.timeIntervalSinceNow > -30 else { return }
             WKInterfaceDevice.current().play(.notification)
             AccessibilityNotification.Announcement("Time.").post()
-            self.say(match.time(self.recorded(match), server: false), match)
+            self.say(match.time(server: false))
         }
         warmWork = work
         DispatchQueue.main.asyncAfter(deadline: .now() + until.timeIntervalSinceNow, execute: work)
@@ -316,7 +335,7 @@ final class Umpire: NSObject, ObservableObject {
         match = next
         lastTap = Date()
         WKInterfaceDevice.current().play(.start)
-        said(next.asks == nil ? next.opening(recorded(next)) : [])
+        said(next.asks == nil ? next.opening() : [])
         played()
     }
 
@@ -358,7 +377,7 @@ final class Umpire: NSObject, ObservableObject {
         lastTap = Date()
         drop()
         let was = next.score
-        let call = next.give(side, recorded(next), ends: says.ends, faults: says.faults, server: says.server, shot: shot, heart: Pulse.shared.heart)
+        let call = next.give(side, ends: says.ends, faults: says.faults, server: says.server, shot: shot, heart: Pulse.shared.heart)
         match = next
         light(side)
         landed(was, call, shot: shot)
@@ -392,7 +411,7 @@ final class Umpire: NSObject, ObservableObject {
         guard var next = match, !next.isOver else { return }
         drop()
         let was = next.score, double = next.second
-        let call = next.fault(recorded(next), ends: says.ends, faults: says.faults, server: says.server, heart: Pulse.shared.heart)
+        let call = next.fault(ends: says.ends, faults: says.faults, server: says.server, heart: Pulse.shared.heart)
         match = next
         light(Umpire.missed)
         if double { return landed(was, call, double: true, arm: arm) }
@@ -444,7 +463,7 @@ final class Umpire: NSObject, ObservableObject {
         setup.server = next.setup.server
         lastTap = Date()
         WKInterfaceDevice.current().play(.click)
-        if asked && warm == nil { said(next.answered(recorded(next), server: says.server)) } else { said([]) }
+        if asked && warm == nil { said(next.answered(server: says.server)) } else { said([]) }
     }
 
     /// The score put right, where a game or a point went by unseen: called as a correction, and Undo takes the whole of it back.
@@ -458,7 +477,7 @@ final class Umpire: NSObject, ObservableObject {
         before = was
         lastTap = Date()
         WKInterfaceDevice.current().play(next.isOver ? .success : .click)
-        said(next.isOver ? next.said(recorded(next)) : next.corrected(recorded(next)))
+        said(next.isOver ? next.said() : next.corrected())
         if next.isOver { finish() } else { played() }
     }
 
@@ -491,7 +510,7 @@ final class Umpire: NSObject, ObservableObject {
         guard let match, let rest, rest.until.timeIntervalSinceNow > 10 else { return }
         WKInterfaceDevice.current().play(.notification)
         AccessibilityNotification.Announcement("Time.").post()
-        say(match.time(recorded(match), server: says.server), match)
+        say(match.time(server: says.server))
     }
 
     private func playOn() {
@@ -560,7 +579,7 @@ final class Umpire: NSObject, ObservableObject {
         guard var next = match, next.canTakeBack else { return }
         drop()
         lit = nil
-        let call = next.takeBack(recorded(next))
+        let call = next.takeBack()
         match = next
         ending?.cancel()
         ending = nil
@@ -571,7 +590,7 @@ final class Umpire: NSObject, ObservableObject {
 
     func sayAgain() {
         guard let match else { return }
-        said(match.said(recorded(match)))
+        said(match.said())
     }
 
     /// at: when it was over, where that isn't now: the last that happened in one left or ended on iPhone. retired: the side that couldn't go
@@ -610,7 +629,7 @@ final class Umpire: NSObject, ObservableObject {
         if !settings.workout { Workout.shared.stop() }
         // no button any more, so no second serve left waiting on it
         if !settings.faults, var next = match, next.second, !next.isOver {
-            _ = next.takeBack(recorded(next))
+            _ = next.takeBack()
             match = next
             said([])
         }
@@ -624,27 +643,19 @@ final class Umpire: NSObject, ObservableObject {
 
     // MARK: What is said
 
-    private func recorded(_ m: Match) -> [Bool] { m.setup.voices.map { clips.hasName($0) } }
-
     /// A call in the match: kept and told, on the screen for a moment (shown, where that isn't all of it), and said by iPhone.
     private func said(_ call: [Line], shown: [Line]? = nil, shot: Shot? = nil) {
         keep()
         show(shown ?? call, shot)
-        guard let match else { tell(); return }
-        say(call, match)
+        guard match != nil else { return tell() }
+        say(call)
     }
 
-    /// Has iPhone say it, where it is calling; the Watch itself never makes a sound. Which take of each recording is
-    /// chosen here, so a line is never said the same way twice running.
-    private func say(_ call: [Line], _ match: Match) {
+    /// Has iPhone say it, where it is calling; the Watch itself never makes a sound. What is asked for is each sentence's own
+    /// recording and what stands in for it, and iPhone says whichever it has (Voice.swift).
+    private func say(_ call: [Line]) {
         unsaid = nil
-        let names = match.setup.voices
-        let parts = Calls.sayable(call) { clips.has($0) }.map { sentence in
-            sentence.map { id -> String in
-                let plain = id.hasPrefix("@") ? Clips.id(names[id.dropFirst().first?.wholeNumberValue ?? 0], on: id.hasSuffix("+")) : id
-                return takes.next(plain) { clips.has($0) }
-            }
-        }
+        let parts = call.map { $0.ids }.filter { !$0.isEmpty }
         guard !parts.isEmpty else { return tell() }
         if board, inReach { return tell(say: parts) }
         // out of reach for a moment, or told only now of a match it will call: a match's first call, most often
@@ -656,8 +667,8 @@ final class Umpire: NSObject, ObservableObject {
         // the first thing said, and a change of ends, which is what players need to see
         var words = call.first?.words ?? ""
         if words.hasPrefix("Correction."), call.count > 1 { words = call[1].words }
-        if words.hasPrefix("Best of") || words.hasPrefix("One set.") || words.hasPrefix("One short set") || words.hasPrefix("Pro set") || words.hasPrefix("Match tie-break") { words = call.dropFirst().first?.words ?? words }
-        if call.dropFirst().contains(where: { $0.words.hasPrefix("Change ends") }) { words += " Change ends." }
+        if words.hasPrefix("This will be") || words.hasPrefix("Best of") || words.hasPrefix("One set.") || words.hasPrefix("One short set") || words.hasPrefix("Pro set") || words.hasPrefix("Match tie-break") { words = call.dropFirst().first?.words ?? words }
+        if call.dropFirst().contains(where: { $0.words.lowercased().contains("change ends") }) { words += " Change ends." }
         guard !words.isEmpty else { return }
         if words.hasSuffix(".") { words.removeLast() }
         // "Ace. Forty–love", unless what it led to needs the room
@@ -712,6 +723,7 @@ final class Umpire: NSObject, ObservableObject {
         if !cleared.isEmpty { out["cleared"] = cleared }
         if !refused.isEmpty { out["refused"] = refused }
         if let rest { out["rest"] = ["until": (rest.until.timeIntervalSince1970 * 1000).rounded(), "set": rest.set] as [String: Any] }
+        if let tossing { out["toss"] = tossing }
         if let warm { out["warm"] = ["until": (warm.until.timeIntervalSince1970 * 1000).rounded()] }
         do { try WCSession.default.updateApplicationContext(out) } catch { NSLog("[Umpire] not left for iPhone: %@", String(describing: error)) }
         guard inReach else { return }
@@ -737,7 +749,6 @@ final class Umpire: NSObject, ObservableObject {
             guard self.shown == nil else { return }
             if let on = (dict["board"] as? NSNumber)?.boolValue, on != self.board { self.board = on }
             if let says = dict["says"] as? [String: Any] { self.says = Says(says) }
-            if let named = dict["named"] as? [String] { self.clips.names = Set(named) }
             for one in (dict["renames"] as? [[String: Any]] ?? []).compactMap(Renamed.init) where one.at > self.renamed { self.rename(one) }
             let dropped = dict["dropped"] as? [String] ?? []
             self.people.removeAll { dropped.contains($0) }
@@ -842,10 +853,9 @@ enum Sample {
         if what == "alone" { setup.format.length = .tiebreak }
         if what == "pro" { setup.format.length = .pro }
         var m = Match(setup)
-        let all = [Bool](repeating: true, count: 6)
         // games to love, then the points of the game in play; in doubles Morag and Priya serve first
         func answer() { if let side = m.asks { m.serves(side, 0) } }
-        func points(_ who: String) { for p in who { answer(); _ = m.give(p == "1" ? 1 : 0, all) } }
+        func points(_ who: String) { for p in who { answer(); _ = m.give(p == "1" ? 1 : 0) } }
         func games(_ who: String) { for g in who { points(String(repeating: String(g), count: 4)) } }
         let first = "0101010100"
         var caption: String? = nil, lit: Int? = nil, rest: Rest? = nil, held: Held? = nil, warm: Warm? = nil
@@ -860,10 +870,10 @@ enum Sample {
         case "ace": games(first + "010"); points("001"); held = Held(side: 1, shot: .ace)
         case "winner": games(first + "010"); points("001"); held = Held(side: 0, shot: .winner)
         case "won": games(first + "010"); points("0011"); caption = "Ace. Thirty–all"; lit = 1
-        case "fault": games(first + "010"); points("001"); _ = m.fault(all); lit = Umpire.missed
+        case "fault": games(first + "010"); points("001"); _ = m.fault(); lit = Umpire.missed
         case "let": games(first + "010"); points("001"); caption = "Let, first service"
-        case "second": games(first + "010"); points("001"); _ = m.fault(all)
-        case "double": games(first + "010"); points("001"); _ = m.fault(all); _ = m.fault(all); caption = "Double fault"
+        case "second": games(first + "010"); points("001"); _ = m.fault()
+        case "double": games(first + "010"); points("001"); _ = m.fault(); _ = m.fault(); caption = "Double fault"
         case "advantage": games(first + "010"); points("0001110")
         case "sudden": games(first + "010"); points("000111")
         case "rest": games(first + "010"); resting(85)

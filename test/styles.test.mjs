@@ -19,7 +19,7 @@ for (let seed = 1; seed <= 260; seed++) {
   const one = (n, day, edge) => playedOut({ at: `2026-12-${day}T10:30:00.000Z`, players, seed: n, edge, final: seed % 3 ? 'tiebreak' : 'set', order: '00', faults: seed % 5 > 0, body: seed % 2 ? { kcal: 486, heart: 139, peak: 172, metres: 3420 } : null });
   let m = one(seed, 20, (seed % 7) * 0.012);
   if (seed % 9 === 0) { const n = 20 + (seed % 60); m = endMatch({ ...m, won: m.won.slice(0, n), when: m.when.slice(0, n), faults: (m.faults || []).slice(0, n) }, Date.parse(m.id) + m.when[n - 1] * 1000).match; }
-  const plot = plotOf(m, { said: [true, true], matches: seed % 3 ? [] : [one(seed + 900, 13, -0.06), one(seed + 901, 14, -0.06)] });
+  const plot = plotOf(m, { heard: () => true, matches: seed % 3 ? [] : [one(seed + 900, 13, -0.06), one(seed + 901, 14, -0.06)] });
   kinds.push({ seed, m, plot, tell: tellable(m, plot, ALL) });
 }
 

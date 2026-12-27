@@ -1,6 +1,6 @@
 /* A match's report (core/report.js): made as the page opens, looked through here, then shared. */
 import React, { useEffect, useMemo, useState } from 'react';
-import { Share, StyleSheet, View } from 'react-native';
+import { Platform, Share, StyleSheet, View } from 'react-native';
 import { previewScreen } from '../preview';
 import { makeReport, pagesOf } from '../report';
 import { useSummary } from '../summary';
@@ -26,7 +26,7 @@ function Of({ back, match }) {
   const [failed, setFailed] = useState(false);
   const of = useMemo(() => ({}), [shown, writing, paragraphs]);
   const make = () => {
-    if (previewScreen) { setMade({ html: pagesOf(shown, paragraphs), of }); return () => {}; }
+    if (previewScreen && Platform.OS === 'web') { setMade({ html: pagesOf(shown, paragraphs), of }); return () => {}; }
     let open = true;
     setFailed(false);
     makeReport(shown, paragraphs).then(({ uri }) => { if (open) setMade({ uri, of }); }).catch(() => { if (open) setFailed(true); });

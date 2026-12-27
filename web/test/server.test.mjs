@@ -143,7 +143,7 @@ test('a match is followed from its link as it is played, and is among the matche
   const { link } = await x.ask('POST', '/api/links', { match: m.id, initials: false });
   const first = await y.ask('GET', `/api/shared/${link}`);
   assert.deepEqual([first.live, first.match.won], [true, '']);
-  m = give(m, 0, [], {}, NOW(1)).match;
+  m = give(m, 0, {}, NOW(1)).match;
   await x.ask('PUT', '/api/live', { match: { ...m, body: { kcal: 60, heart: 120, peak: 130, metres: 100 }, pulse: [120] } });
   const then = await y.ask('GET', `/api/shared/${link}?at=${first.mark}`);
   assert.deepEqual([then.live, then.match.won, then.match.body, then.match.pulse], [true, '0', null, []]);

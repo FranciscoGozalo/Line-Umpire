@@ -3,37 +3,41 @@
 
 import Foundation
 
-/// A sentence of a call: the words for the screen, and the recordings that say them, one after another. "@0" is side
-/// 0's name where a sentence ends on it, "@0+" where the sentence goes on; "@2" to "@5" are the players' own (Setup.voices).
+/// A sentence of a call: the words for the screen, and what says them, always whole and never pieces put together. say has the
+/// recordings built into iPhone's app, a pause between them where there is more than one. own: it isn't among those, as with
+/// somebody's name in it, and is recorded for these players on iPhone; say is then what is heard until it is.
 struct Line: Equatable {
     var words: String
     var say: [String]
+    var own = false
 
     init(_ words: String, _ say: String...) {
         self.words = words
         self.say = say
     }
 
-    init(words: String, say: [String]) {
+    init(own words: String, _ say: [String] = []) {
         self.words = words
         self.say = say
+        own = true
+    }
+
+    /// As iPhone is asked for it: its own recording first, by its words (src/core/lines.js lineId), then what is said without it.
+    var ids: [String] { (own ? [Line.id(words)] : []) + say }
+
+    /// "1:" is how it was asked for (lines.js ASKED).
+    static func id(_ words: String) -> String {
+        let t = "1:" + words.replacingOccurrences(of: " & ", with: " and ").lowercased()
+        return "line_" + String(format: "%08x", Match.fnv(t)) + String(format: "%08x", Match.fnv(":" + t))
     }
 }
 
-/// Who is being called: each side's name as it is written ("" for none), and whether the umpire can say it.
+/// Who is being called: each side's name as it is written ("" for none).
 struct Who {
     var names: [String]
-    var said: [Bool]
 
-    init(_ names: [String], recorded: [Bool] = [true, true]) {
-        self.names = names
-        said = [0, 1].map { !names[$0].isEmpty && recorded[$0] }
-    }
-
-    /// A sentence about a side: on the screen with its name where one is typed, said with it where it is recorded.
-    func about(_ side: Int, _ named: Line, _ plain: Line) -> Line {
-        Line(words: (names[side].isEmpty ? plain : named).words, say: (said[side] ? named : plain).say)
-    }
+    /// A sentence about a side: with its name where one is typed.
+    func about(_ side: Int, _ named: String, _ plain: Line) -> Line { names[side].isEmpty ? plain : Line(own: named, plain.say) }
 }
 
 enum Calls {
@@ -46,6 +50,17 @@ enum Calls {
 
     /// Whether the call is on its second wording (the reasons are calls.js's): it turns with every game.
     private static func second(_ way: Int) -> Bool { way % 2 == 1 }
+    private static func half(_ way: Int) -> Bool { way / 2 % 2 == 1 }
+    private static func pick<T>(_ list: [T], _ way: Int) -> T { list[((way % list.count) + list.count) % list.count] }
+    private static let changes = [Line("Change ends.", "ends"), Line("Change ends, please.", "ends_b"), Line("Players, change ends.", "ends_c")]
+    private static let times = [Line("Time.", "time"), Line("Time, please.", "time_b"), Line("Time, players.", "time_c")]
+    private static let plays = [Line("Play.", "play"), Line("Ready? Play.", "play_b"), Line("Players ready? Play.", "play_c")]
+    private static let lengths = [
+        "best_of_three": ("Best of three sets.", "This will be the best of three sets."), "one_set": ("One set.", "This will be one set."),
+        "best_of_three_short": ("Best of three short sets.", "This will be the best of three short sets."), "one_short_set": ("One short set.", "This will be one short set."),
+        "pro_set": ("Pro set. First to eight.", "This will be a pro set. First to eight."), "tiebreak_match": ("Match tie-break. First to ten.", "This will be a match tie-break. First to ten."),
+    ]
+    private static let wonBy = [("Game, set and match, ", Line("Game, set and match.", "match")), ("Game, set, match, ", Line("Game, set, match.", "match_b")), ("Game, set and match to ", Line("Game, set and match.", "match"))]
 
     static func number(_ n: Int) -> String { n >= 0 && n < ones.count ? ones[n] : "\(n)" }
     private static func love(_ n: Int) -> String { n == 0 ? "love" : number(n) }
@@ -59,7 +74,7 @@ enum Calls {
             let lead = a > b ? 0 : 1
             let hi = s.points[lead], lo = s.points[1 - lead]
             let words = "\(cap(number(hi)))–\(number(lo))"
-            return who.about(lead, Line("\(words), \(who.names[lead]).", "tb_\(hi)_\(lo)", "@\(lead)"), Line("\(words).", "tb_\(hi)_\(lo)"))
+            return who.about(lead, "\(words), \(who.names[lead]).", Line("\(words).", "tb_\(hi)_\(lo)"))
         }
         let server = s.serverNow
         if a >= 3 && b >= 3 {
@@ -69,14 +84,14 @@ enum Calls {
             }
             let lead = a > b ? 0 : 1
             let at = lead == server ? "server" : "receiver"
-            return who.about(lead, Line("Advantage \(who.names[lead]).", "advantage", "@\(lead)"), Line("Advantage, \(at).", "advantage_\(at)"))
+            return who.about(lead, "Advantage \(who.names[lead]).", Line("Advantage, \(at).", "advantage_\(at)"))
         }
         let mine = score[s.points[server]], theirs = score[s.points[1 - server]]
         if mine == theirs { return a > 0 || fromLove ? Line("\(cap(mine))–all.", "score_\(mine)_all") : nil }
         return Line("\(cap(mine))–\(theirs).", "score_\(mine)_\(theirs)")
     }
 
-    /// "Ana leads", "Ana & Ben lead": on the screen; the recordings have only the one.
+    /// "Ana leads", "Ana & Ben lead"
     private static func leads(_ name: String) -> String { "\(name) \(name.contains(" & ") ? "lead" : "leads")" }
 
     /// "First game.", "Three games all.", "Ana leads three games to two."; on the second wording the set is named too.
@@ -88,25 +103,25 @@ enum Calls {
             let plain = Line("\(first[n]).", "first_\(n + 1)")
             if !second(way) { return plain }
             let words = "\(leads(who.names[lead])) one game to love"
-            return who.about(lead, n == 0 ? Line("\(words).", "@\(lead)+", "leads_1_0") : Line("\(words), \(inSet[n]).", "@\(lead)+", "leads_1_0_on", "in_set_\(n + 1)"), plain)
+            return who.about(lead, n == 0 ? "\(words)." : "\(words), \(inSet[n]).", plain)
         }
-        let tail = more ? ", \(inSet[n])." : ".", on = more ? "_on" : "", rest = more ? ["in_set_\(n + 1)"] : []
-        if a == b { return Line(words: "\(cap(number(a))) \(a == 1 ? "game" : "games") all\(tail)", say: ["games_all_\(a)\(on)"] + rest) }
+        let tail = more ? ", \(inSet[n])." : "."
+        if a == b { return Line("\(cap(number(a))) \(a == 1 ? "game" : "games") all\(tail)", "games_all_\(a)\(more ? "_in_\(n + 1)" : "")") }
         let hi = s.games[lead], lo = s.games[1 - lead]
         let words = "\(number(hi)) games to \(love(lo))\(tail)"
-        return who.about(lead, Line(words: "\(leads(who.names[lead])) \(words)", say: ["@\(lead)+", "leads_\(hi)_\(lo)\(on)"] + rest), Line(words: cap(words), say: ["games_\(hi)_\(lo)\(on)"] + rest))
+        // a side with no name is ahead with the set named only where it is recorded for them, as a name is
+        let id = "games_\(hi)_\(lo)"
+        return who.about(lead, "\(leads(who.names[lead])) \(words)", more ? Line(own: cap(words), [id]) : Line(cap(words), id))
     }
 
     private static func setsLine(_ s: Score, _ who: Who) -> Line {
         if s.won[0] == s.won[1] { return Line("One set all.", "sets_all") }
         let lead = s.won[0] > s.won[1] ? 0 : 1
-        return who.about(lead, Line("\(leads(who.names[lead])) one set to love.", "@\(lead)+", "leads_set"), Line("One set to love.", "sets_1_0"))
+        return who.about(lead, "\(leads(who.names[lead])) one set to love.", Line("One set to love.", "sets_1_0"))
     }
 
-    /// "Priya to serve." at: which of the match's names it is (Setup.voices); nil for a side with no name.
-    static func toServe(_ name: String, _ said: Bool, at: Int) -> Line? {
-        name.isEmpty ? nil : Line(words: "\(name) to serve.", say: said ? ["@\(at)+", "to_serve"] : [])
-    }
+    /// "Priya to serve.", or nil for a side with no name. As a game begins, "Priya serving." too.
+    static func toServe(_ name: String, way: Int = 0) -> Line? { name.isEmpty ? nil : Line(own: "\(name) \(half(way + 1) ? "serving" : "to serve").") }
 
     /// A finished set as the winner's result has it, and its recording. A set to four or to eight has scores that one to six
     /// never does: won, all but one to love are said with the same words from a tie-break; the rest have their own.
@@ -135,60 +150,63 @@ enum Calls {
             }
         }
         if let w = match {
-            let (words, id) = second(way) ? ("Game, set, match", "match_b") : ("Game, set and match", "match")
-            out.append(who.about(w, Line("\(words), \(who.names[w]).", id, "@\(w)"), Line("\(words).", id)))
+            let (words, plain) = pick(wonBy, way)
+            out.append(who.about(w, "\(words)\(who.names[w]).", plain))
             let results = s.sets.map { result($0, w) }
-            out.append(Line(words: cap(results.map { $0.words }.joined(separator: ", ")) + ".", say: results.map { $0.id }))
+            let sets = cap(results.map { $0.words }.joined(separator: ", ")) + "."
+            // of more than one set, recorded for the match it ends
+            out.append(results.count > 1 ? Line(own: sets, results.map { $0.id }) : Line(sets, results[0].id))
             return out
         }
         if let w = set, let last = s.sets.last {
             let n = s.sets.count
-            let words = "Game and \(ordinal[min(n, 3) - 1]) set"
-            out.append(who.about(w, Line("\(words), \(who.names[w]).", "set_\(n)", "@\(w)"), Line("\(words).", "set_\(n)")))
+            let set = ordinal[min(n, 3) - 1]
+            out.append(half(way) ? who.about(w, "\(cap(set)) set to \(who.names[w]).", Line("\(cap(set)) set.", "set_\(n)_b"))
+                : who.about(w, "Game and \(set) set, \(who.names[w]).", Line("Game and \(set) set.", "set_\(n)")))
             let x = last.games[w], y = last.games[1 - w]
             out.append(Line("\(cap(number(x))) games to \(love(y)).", "games_\(x)_\(y)"))
             out.append(setsLine(s, who))
             if tiebreak { out.append(Line("Match tie-break. First to ten.", "tiebreak_match")) }
         } else if let w = game {
-            out.append(who.about(w, Line("Game, \(who.names[w]).", "game_to", "@\(w)"), Line("Game.", "game")))
+            out.append(who.about(w, "\(half(way) ? "Game to" : "Game,") \(who.names[w]).", Line("Game.", "game")))
             out.append(gamesLine(s, who, way: tiebreak ? 0 : way))
-            if tiebreak { out.append(Line("Tie-break.", "tiebreak")) }
+            if tiebreak { out.append(half(way) ? Line("Tie-break. First to seven.", "tiebreak_b") : Line("Tie-break.", "tiebreak")) }
         } else if point, let now = standing(s, who, fromLove: false, way: way) {
             out.append(now)
         }
-        if ends && change { out.append(second(way) ? Line("Change ends, please.", "ends_b") : Line("Change ends.", "ends")) }
+        if ends && change { out.append(pick(changes, way)) }
         if let server, game != nil { out.append(server) }
         return out
     }
 
     /// What is to be played: "Best of three sets.", "One short set.", "Pro set. First to eight."
-    private static func length(_ format: Format) -> Line {
-        if format.games == 0 { return Line("Match tie-break. First to ten.", "tiebreak_match") }
-        if format.games > Format.usual { return Line("Pro set. First to eight.", "pro_set") }
-        if format.games < Format.usual { return format.sets == 1 ? Line("One short set.", "one_short_set") : Line("Best of three short sets.", "best_of_three_short") }
-        return format.sets == 1 ? Line("One set.", "one_set") : Line("Best of three sets.", "best_of_three")
+    private static func length(_ format: Format, _ way: Int) -> Line {
+        let id = format.games == 0 ? "tiebreak_match" : format.games > Format.usual ? "pro_set"
+            : format.games < Format.usual ? (format.sets == 1 ? "one_short_set" : "best_of_three_short") : format.sets == 1 ? "one_set" : "best_of_three"
+        let words = lengths[id]!
+        return second(way) ? Line(words.1, id + "_b") : Line(words.0, id)
     }
 
     /// Before the first point: "Best of three sets. Ana to serve. Play." server: toServe's.
     static func opening(_ s: Score, _ server: Line?, way: Int = 0) -> [Line] {
-        [length(s.format), server,
-         second(way) ? Line("Ready? Play.", "play_b") : Line("Play.", "play")].compactMap { $0 }
+        [length(s.format, way), server, pick(plays, way)].compactMap { $0 }
     }
 
     /// With 30 seconds of a change of ends or a set's rest to go: "Time. Priya to serve."
-    static func time(_ server: Line?) -> [Line] { [Line("Time.", "time"), server].compactMap { $0 } }
+    static func time(_ server: Line?, way: Int = 0) -> [Line] { [pick(times, way), server].compactMap { $0 } }
 
     /// The court's time nearly up: "Ten minutes remaining."; and as it is up, "Time."
-    static func courtLeft(_ minutes: Int) -> [Line] {
-        minutes == 10 ? [Line("Ten minutes remaining.", "left_10")] : minutes == 5 ? [Line("Five minutes remaining.", "left_5")] : time(nil)
+    static func courtLeft(_ minutes: Int, way: Int = 0) -> [Line] {
+        guard minutes == 10 || minutes == 5 else { return time(nil) }
+        let n = minutes == 10 ? "Ten" : "Five"
+        return [second(way) ? Line("\(n) minutes left on court.", "left_\(minutes)_b") : Line("\(n) minutes remaining.", "left_\(minutes)")]
     }
 
-    private static func pick<T>(_ list: [T], _ way: Int) -> T { list[((way % list.count) + list.count) % list.count] }
     /// As many as bring every way of calling a toss round.
     static let tossWays = 60
 
-    /// Who has won the toss, as the coin settles. A side with no name, or none recorded, is named as the scoreboard has it,
-    /// so a winner is always called.
+    /// Who has won the toss, as the coin settles. A side with no name is named as the scoreboard has it, and one whose own isn't
+    /// recorded yet, so a winner is always called.
     static func tossWon(_ won: Int, _ who: Who, way: Int = 0, doubles: Bool = false) -> [Line] {
         let name = who.names[won], two = name.contains(" & ")
         let nameless: [(String, String)] = won == 0
@@ -198,25 +216,16 @@ enum Calls {
             : [("Your opponent wins the toss.", "toss_opponent"), ("The toss goes to your opponent.", "toss_to_opponent"), ("Your opponent has won the toss.", "toss_opponent_has")]
         let plain = pick(nameless, way)
         if name.isEmpty { return [Line(plain.0, plain.1)] }
-        let ways: [(String, [String])] = [
-            ("\(name) \(two ? "win" : "wins") the toss.", ["@\(won)+", two ? "toss_win" : "toss_wins"]),
-            ("The toss goes to \(name).", ["toss_goes", "@\(won)"]),
-            ("\(name) \(two ? "have" : "has") won the toss.", ["@\(won)+", two ? "toss_have" : "toss_has"]),
-            ("And it’s \(name).", ["toss_its", "@\(won)"]),
-            ("The toss is won by \(name).", ["toss_by", "@\(won)"]),
-        ]
-        let named = pick(ways, way)
-        return [Line(words: named.0, say: who.said[won] ? named.1 : [plain.1])]
+        let ways = ["\(name) \(two ? "win" : "wins") the toss.", "The toss goes to \(name).", "\(name) \(two ? "have" : "has") won the toss.", "And it’s \(name).", "The toss is won by \(name)."]
+        return [Line(own: pick(ways, way), [plain.1])]
     }
 
-    /// What they chose: "Ana elected to serve." once the winner has been named (called), else "Ana won the toss and elected
-    /// to serve."
-    static func tossed(_ won: Int, serve: Bool, _ who: Who, way: Int = 0, called: Bool = false) -> [Line] {
+    /// What they chose, told once whoever won has been named: "Ana elected to serve."
+    static func tossed(_ won: Int, serve: Bool, _ who: Who, way: Int = 0) -> [Line] {
         guard !who.names[won].isEmpty else { return [] }
-        let ways = [("elected to serve.", "elected to receive.", ""), ("chose to serve.", "chose to receive.", "_b"), ("will serve first.", "will receive.", "_c")]
-        let chose = called ? pick(ways, way) : ways[second(way) ? 1 : 0]
-        let id = "\(called ? "pick" : "toss")_\(serve ? "serve" : "receive")\(chose.2)"
-        return [Line(words: "\(who.names[won]) \(called ? "" : "won the toss and ")\(serve ? chose.0 : chose.1)", say: who.said[won] ? ["@\(won)+", id] : [])]
+        let ways = [("elected to serve.", "elected to receive."), ("chose to serve.", "chose to receive."), ("will serve first.", "will receive.")]
+        let chose = pick(ways, way)
+        return [Line(own: "\(who.names[won]) \(serve ? chose.0 : chose.1)")]
     }
 
     /// A serve that misses: said only for those who ask for it.
@@ -236,43 +245,9 @@ enum Calls {
     }
 
     /// A point taken back: "Correction. Fifteen–all."
-    static func correction(_ s: Score, _ who: Who, way: Int = 0) -> [Line] {
-        [second(way) ? Line("Correction. The score is,", "correction_is") : Line("Correction.", "correction"), standing(s, who, fromLove: true)].compactMap { $0 }
+    static func correction(_ s: Score, _ who: Who) -> [Line] {
+        [Line("Correction.", "correction"), standing(s, who, fromLove: true)].compactMap { $0 }
     }
 
-    /// The sentences that can be said with these recordings, each whole or not at all, as one list of recordings a
-    /// sentence. A name's is there when `said` put it in.
-    static func sayable(_ call: [Line], _ have: (String) -> Bool) -> [[String]] {
-        call.map { $0.say }.filter { say in !say.isEmpty && say.allSatisfy { $0.hasPrefix("@") || have($0) } }
-    }
-
-    /// Read as one: after a comma the next goes on ("The score is, fifteen–all.").
-    static func words(_ call: [Line]) -> String {
-        call.enumerated().map { i, line in
-            i > 0 && call[i - 1].words.hasSuffix(",") ? line.words.prefix(1).lowercased() + line.words.dropFirst() : line.words
-        }.joined(separator: " ")
-    }
-}
-
-/// Which take of a recording is said next. The same words are recorded several times, each said differently
-/// ("score_deuce", "score_deuce_t2"…): of those there, each is said once before any comes round again, in an order
-/// shuffled each time round, and the one just said never opens the next.
-struct Takes {
-    /// The most any recording has (calls.js takesOf).
-    static let most = 5
-    private var left: [String: [String]] = [:]
-    private var last: [String: String] = [:]
-
-    mutating func next(_ id: String, _ have: (String) -> Bool) -> String {
-        let all = (1...Takes.most).map { $0 == 1 ? id : "\(id)_t\($0)" }.filter(have)
-        guard all.count > 1 else { return all.first ?? id }
-        if left[id, default: []].isEmpty {
-            var order = all.shuffled()
-            if order[0] == last[id] { order.append(order.removeFirst()) }
-            left[id] = order
-        }
-        let take = left[id]!.removeFirst()
-        last[id] = take
-        return take
-    }
+    static func words(_ call: [Line]) -> String { call.map { $0.words }.joined(separator: " ") }
 }

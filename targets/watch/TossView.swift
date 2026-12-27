@@ -50,7 +50,9 @@ struct TossView: View {
             if umpire.shown == "tossed" { side = 1; winner = 1 }
             // photographed as it turns, at the top of its flight
             if umpire.shown == "tossing" { side = 1 }
+            umpire.tossOpen(true)
         }
+        .onDisappear { umpire.tossOpen(false) }
     }
 
     private func spot(_ now: Date) -> Coin.Spot {
@@ -88,6 +90,7 @@ struct TossView: View {
         side = Bool.random() ? 1 : 0
         winner = nil
         began = now
+        umpire.flicked(to: side)
         // off the thumb, down on the floor, and whoever won
         feel(.click, after: still ? 0 : Coin.dip, of: now)
         if !still { feel(.click, after: Coin.land, of: now) }

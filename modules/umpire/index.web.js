@@ -1,6 +1,7 @@
 /* The umpire in a browser, for looking at the app and hearing it there: the same recordings, played one after another.
-   A name's recording only until the page is closed, and no Apple Watch but what tools/walk.mjs plays: window.umpireHeard(what it says), and what it was told
+   A sentence recorded for the players only until the page is closed, and no Apple Watch but what tools/walk.mjs plays: window.umpireHeard(what it says), and what it was told
    last in window.umpireTold. */
+import { heardOf } from '../../src/core/lines';
 import { CLIPS } from './clips.web';
 
 // a reel is looked at without its music in a browser
@@ -19,7 +20,7 @@ export function hush() {
 export async function say(call) {
   hush();
   const mine = turn;
-  for (const id of call.flatMap((part, i) => (i ? [null, ...part] : part))) {
+  for (const id of heardOf(call, (x) => !!CLIPS[x]).flat().flatMap((x, i) => (i ? [null, x] : [x]))) {
     if (mine !== turn) return true;
     if (!id) { await new Promise((ok) => setTimeout(ok, PAUSE)); continue; }
     const src = CLIPS[id];
@@ -43,7 +44,8 @@ export async function bytes(id) {
     return window.btoa(out);
   } catch (e) { return null; }
 }
-export const keepName = async (id, uri) => { CLIPS[id] = uri; return true; };
+export const keepLine = async (id, uri) => { CLIPS[id] = uri; return true; };
+export const forgetLines = (ids) => { for (const id of ids) delete CLIPS[id]; };
 export const openWatch = async () => false;
 export const passkey = async () => ({ state: 'cancelled' });
 export const newPasskey = passkey;

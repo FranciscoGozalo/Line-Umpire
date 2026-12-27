@@ -73,10 +73,10 @@ export function keyShown(key) {
   return k.length > 10 ? `${k.slice(0, 3)}…${k.slice(-4)}` : '…';
 }
 
-// What is asked of ElevenLabs for a sentence: the request's address and body.
-export function speechRequest(voiceId, words) {
+// What is asked of ElevenLabs for a sentence: the request's address and body. output: what is sent back, an MP3 where nothing is said.
+export function speechRequest(voiceId, words, output = OUTPUT) {
   return {
-    url: `https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(voiceId)}?output_format=${OUTPUT}`,
+    url: `https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(voiceId)}?output_format=${output}`,
     body: { text: words, model_id: MODEL },
   };
 }

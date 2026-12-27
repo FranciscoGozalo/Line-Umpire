@@ -6,6 +6,7 @@
 import { writeFileSync } from 'node:fs';
 import { board, isDecider, point, restAfter, turnNow } from '../src/core/score.js';
 import { tossWon, tossed, whoFor, words } from '../src/core/calls.js';
+import { idsOf } from '../src/core/lines.js';
 import { END, flick, lettersOf, pose } from '../src/core/coin.js';
 import { answered, asks, begin, fault, give, letServe, resultOf, sayAgain, serverOf, serves, setScore, sideNames, startMatch, stateOf, takeBack, timeUp } from '../src/core/match.js';
 
@@ -24,7 +25,7 @@ function random(seed) {
 }
 
 const last = (m) => { const before = stateOf({ ...m, won: m.won.slice(0, -1) }); const r = point(before, Number(m.won.slice(-1))); return restAfter(r.state, r.events); };
-const said = (call) => [words(call), call.map((l) => l.say.join('+')).join(' ')];
+const said = (call) => [words(call), idsOf(call).map((ids) => ids.join('+')).join(' ')];
 const shown = (m) => {
   const b = board(stateOf(m));
   return [b.points.join('/'), b.games ? b.games.join('-') : '', b.sets.map((x) => x.join('-')).join(' '), b.server, b.tiebreak || '', b.over ? b.winner : -1, serverOf(m) ?? '-', asks(m) ?? '-', turnNow(stateOf(m)).n, isDecider(stateOf(m)) ? 'decider' : '', m.won ? last(m) : 0].join('|');
@@ -44,8 +45,7 @@ export function golden({ matches = 40, seed = 11 } = {}) {
       server: i % 2,
       format: { sets: i % 4 === 3 ? 1 : 3, final: i % 3 === 1 ? 'tiebreak' : 'set', deciding: i % 5 === 2 || i % 7 === 3, timed: i % 2 === 0, ...(i < 24 ? null : LENGTHS[i % 4]) },
     };
-    // whether each name is recorded, and how evenly the two sides are matched: close ones reach tie-breaks
-    const recorded = [i % 6 !== 4, i % 7 !== 5, true, i % 7 !== 2, true, true];
+    // how evenly the two sides are matched: close ones reach tie-breaks
     const ends = i % 8 !== 7;
     // serves that miss, tapped in three matches of four, and called out loud in some: chance of its own, so that the
     // matches are the same with them as without
@@ -63,8 +63,8 @@ export function golden({ matches = 40, seed = 11 } = {}) {
     const at = Date.UTC(2026, 11, 24, 9, 0, 0) + i * 3600000;
     let m = startMatch(setup, at, { won: i % 2, serve: i % 3 !== 0 });
     const began = m.setup;
-    const who = whoFor(sideNames(m.setup), recorded);
-    const toss = [...[true, false].map((serve) => said(tossed(i % 2, serve, who, i))), ...[true, false].map((serve) => said(tossed(i % 2, serve, who, i, true))), said(tossWon(i % 2, who, i, setup.kind === 'doubles'))];
+    const who = whoFor(sideNames(m.setup));
+    const toss = [...[true, false].map((serve) => said(tossed(i % 2, serve, who, i))), said(tossWon(i % 2, who, i, setup.kind === 'doubles'))];
     const steps = [];
     // in doubles whoever serves is asked for by name, as each pair's first game begins; once, it is put right later on
     const answer = () => {
@@ -72,10 +72,10 @@ export function golden({ matches = 40, seed = 11 } = {}) {
       if (side == null) return null;
       const player = net() < 0.5 ? 0 : 1;
       m = serves(m, side, player, m.at + 2000).match;
-      return [String(side), String(player), ...said(answered(m, recorded, how).call), shown(m)];
+      return [String(side), String(player), ...said(answered(m, how).call), shown(m)];
     };
     const first = answer();
-    const start = said(begin(m, recorded).call);
+    const start = said(begin(m).call);
     let n = 0;
     while (!stateOf(m).over && n < 900) {
       n++;
@@ -93,12 +93,12 @@ export function golden({ matches = 40, seed = 11 } = {}) {
       let r;
       const heard = [];
       for (const tap of taps) {
-        r = tap === 'f' ? fault(m, recorded, told, then) : tap === 'l' ? letServe(m, how) : give(m, side, recorded, told, then);
+        r = tap === 'f' ? fault(m, told, then) : tap === 'l' ? letServe(m, how) : give(m, side, told, then);
         m = r.match;
         heard.push(said(r.call).join(' = '));
       }
       const step = { taps, ...(shot ? { shot } : null), ...(beat ? { beat } : null), heard, shown: shown(m) };
-      if (n % 9 === 0) Object.assign(step, { back: said(takeBack(m, recorded).call), again: said(sayAgain(m, recorded).call), time: said(timeUp(m, recorded, how).call) });
+      if (n % 9 === 0) Object.assign(step, { back: said(takeBack(m).call), again: said(sayAgain(m).call), time: said(timeUp(m, how).call) });
       const asked = answer();
       if (asked) step.asked = asked;
       // once: it was the other of the two, or the other side altogether
@@ -121,7 +121,7 @@ export function golden({ matches = 40, seed = 11 } = {}) {
       }
       steps.push(step);
     }
-    out.push({ id: m.id, at, setup: began, toss: m.toss, tossed: toss, recorded, ends, loud, names, first, start, steps, order: m.order, won: m.won, filled: m.filled, when: m.when, faults: m.faults, shots: m.shots, pulse: m.pulse, result: resultOf(m).words });
+    out.push({ id: m.id, at, setup: began, toss: m.toss, tossed: toss, ends, loud, names, first, start, steps, order: m.order, won: m.won, filled: m.filled, when: m.when, faults: m.faults, shots: m.shots, pulse: m.pulse, result: resultOf(m).words });
   }
   return out;
 }

@@ -131,7 +131,7 @@ await step('Sam opens it with no account, and keeps it from Sam’s side of the 
 await step('a match followed from its link as it is played, by initials when Morag asks for them', async () => {
   const now = Date.now();
   let m = startMatch({ kind: 'singles', players: [['Morag', ''], ['Sam', '']], server: 0, format: {} }, now - 20 * 60000);
-  const points = (all) => { for (const side of all) m = give(m, Number(side), [], {}, m.at + 20000).match; m = { ...m, at: Date.now() }; };
+  const points = (all) => { for (const side of all) m = give(m, Number(side), {}, m.at + 20000).match; m = { ...m, at: Date.now() }; };
   const told = () => morag.page.evaluate((match) => fetch('/api/live', { method: 'PUT', body: JSON.stringify({ match }) }).then((r) => r.status), m);
   m = { ...m, at: now };
   await told();

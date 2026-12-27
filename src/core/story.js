@@ -14,7 +14,7 @@
    story"). They are Claude's (brief.js), or the app's own (telling.js), under the same check. */
 import { announce, opening, say, whoFor } from './calls.js';
 import { isOver, isPair, sideNames, stateOf, wayOf, winnerOf } from './match.js';
-import { fnv } from './names.js';
+import { fnv, lineId } from './lines.js';
 import { chanceOf } from './odds.js';
 import { factsIn, untrue } from './conditions.js';
 import { board, isDecider, newScore, point } from './score.js';
@@ -119,9 +119,9 @@ function pastOf(match, matches, winner) {
      changes, slowest, dropped   how often the lead changed, how many minutes the longest game took, and whether anyone lost
               a service game
    minutes, points, lost (how many of their last matches in a row {A} had lost to {B}), gap (points between them)
-   matches: the others iPhone keeps, for how the same sides have met before. said: whether each side's name is recorded. scene:
+   matches: the others iPhone keeps, for how the same sides have met before. heard(words): whether a sentence with a name in it is recorded (lines.js). scene:
    when it was played and in what weather (conditions.js), or null, and is `scene` in the plot too. */
-export function plotOf(match, { matches = [], said = [false, false], scene = null } = {}) {
+export function plotOf(match, { matches = [], heard = () => false, scene = null } = {}) {
   const stats = statsOf(match);
   if (!stats || !isOver(match)) return null;
   const { states, events, games } = replay(match);
@@ -258,7 +258,7 @@ export function plotOf(match, { matches = [], said = [false, false], scene = nul
 
   return {
     id: match.id, a, sets: won.map((x) => ({ side: x.side, own: [x.g[x.side], x.g[other(x.side)]], tiebreak: x.match || x.tiebreak })), arc, scene, title: ARCS[arc].title, secret: ARCS[arc].secret, over, retired, sides, minutes, points: played, facts,
-    calls: callsOf(match, { states, events, games, a, said, saved, back, run, theirs, over, stats, turn }),
+    calls: callsOf(match, { states, events, games, a, heard, saved, back, run, theirs, over, stats, turn }),
     gap: apart, doubles, lost: past ? past.lost : 0, past: past && { met: past.met, won: past.won }, turn,
     changes: stats.lead.changes, slowest: stats.game ? Math.round(stats.game.seconds / 60) : 0, dropped: stats.held.won.some((x, i) => x < stats.held.of[i]),
   };
@@ -322,15 +322,17 @@ function turnIn({ match, stats, states, a, over, saved, back, run }) {
   };
 }
 
-/* What the umpire can be heard saying: a sentence of each call that mattered, as it was called, at most ten of them, and how it began. A
-   side whose name isn't recorded is called without it. */
-function callsOf(match, { states, events, games, a, said, saved, back, run, theirs, over, stats, turn }) {
+/* What the umpire can be heard saying: a sentence of each call that mattered, as it was called, at most ten of them, and how it began. One
+   with a name in it is that way only where it was recorded for the match; else it is said without. */
+function callsOf(match, { states, events, games, a, heard, saved, back, run, theirs, over, stats, turn }) {
   const b = other(a);
   const typed = sideNames(match.setup);
-  const names = [0, 1].map((side) => (typed[side] && said[side] ? (side === a ? '{A}' : '{B}') : ''));
-  const who = whoFor(names);
-  // the recordings have only "leads", so a pair's lead is called without its name
-  const lead = whoFor(names.map((t, side) => (typed[side].includes(' & ') ? '' : t)));
+  const who = whoFor([0, 1].map((side) => (typed[side] ? (side === a ? '{A}' : '{B}') : '')), typed.map((n) => n.includes(' & ')));
+  const real = (words) => words.replace('{A}', typed[a]).replace('{B}', typed[b]);
+  const made = (call, i) => {
+    const plain = call(whoFor(['', '']), 0);
+    return call(who, wayOf(match, states[i])).map((l, n) => (!l.own ? l : heard(real(l.words)) ? { words: l.words, say: [lineId(real(l.words))] } : plain[n]));
+  };
   const found = [];
   const add = (kind, at, worth, when, line, last = false) => {
     if (!line || !line.say.length) return;
@@ -341,8 +343,8 @@ function callsOf(match, { states, events, games, a, said, saved, back, run, thei
     // the scoreboard keeps the match's own order throughout: with whoever won on top it would give the ending away
     found.push({ kind, at, worth, when, words: line.words, say: line.say, last, board: { sets: s.sets, games: s.games, points: s.over ? null : s.points, server: s.over ? null : s.server } });
   };
-  const after = (i, w = who) => announce(states[i], events[i - 1], w, { ends: false, way: wayOf(match, states[i]) });
-  const now = (i) => say(states[i], states[i].tiebreak || states[i].points[0] + states[i].points[1] ? who : lead, wayOf(match, states[i]))[0];
+  const after = (i) => made((w, way) => announce(states[i], events[i - 1], w, { ends: false, way }), i);
+  const now = (i) => made((w, way) => say(states[i], w, way), i)[0];
   const side = (x) => (typed[x] ? (x === a ? '{A}' : '{B}') : x === 0 ? 'you' : 'they');
 
   // how it began: "Play.", or "Ready? Play."
@@ -365,7 +367,7 @@ function callsOf(match, { states, events, games, a, said, saved, back, run, thei
       return;
     }
     if (states[g.at].tiebreak) add('tiebreak', g.at, 65, 'a tie-break is about to start', after(g.at).find((l) => l.say[0] === 'tiebreak'));
-    const tally = after(g.at, lead)[1]; // "Ana leads four games to two."
+    const tally = after(g.at)[1]; // "Ana leads four games to two."
     if (back && g.set === back.set && g.after[a] === back.from[0] && g.after[b] === back.from[1]) add('ahead', g.at, 75, `${side(b)} are furthest ahead in that set`, tally);
     if (theirs && theirs.games >= 4 && g.at === theirs.at) add('theirs', g.at, 58, `${side(b)} have won ${theirs.games} games in a row`, tally);
     if (run && run.games >= 3 && g.at === run.at) add('streak', g.at, 55, `${side(a)} have won ${run.games} games in a row`, tally);
@@ -381,7 +383,7 @@ function callsOf(match, { states, events, games, a, said, saved, back, run, thei
     const i = states.length - 1;
     add('stood', i, 70, 'where it stood when play stopped', now(i));
     const g = games.filter((x) => !events[x.at - 1].some((e) => e.type === 'set')).pop();
-    if (g && g.at !== i) add('game', g.at, 60, 'the last game to finish', after(g.at, lead)[1]);
+    if (g && g.at !== i) add('game', g.at, 60, 'the last game to finish', after(g.at)[1]);
   }
   return pickedOf();
   // in the order they were called; of those made at once, the set, then the sets, then the tie-break to come
@@ -474,26 +476,26 @@ export function checked(script, plot, slots, known) {
   const heard = new Set();
   const said = new Set();
   all.forEach((x) => {
-    const say = (why, never) => { problems.push(`${x.slot}: ${why}.`); if (never) wrong.add(x.slot); };
-    if (heard.has(x.slot)) say('it has two lines: keep one', true);
+    const amiss = (why, never) => { problems.push(`${x.slot}: ${why}.`); if (never) wrong.add(x.slot); };
+    if (heard.has(x.slot)) amiss('it has two lines: keep one', true);
     heard.add(x.slot);
-    if (!x.line) { say('it has no words', true); return; }
+    if (!x.line) { amiss('it has no words', true); return; }
     const own = x.line.toLowerCase();
-    if (said.has(own)) say('another page says the same', true);
+    if (said.has(own)) amiss('another page says the same', true);
     said.add(own);
     const n = words(x.line);
     spoken += n;
-    if (n > LIMITS.line) say(`${n} words are too many for one line: ${LIMITS.line} at most`, n > LIMITS.most);
-    for (const [test, why] of NEVER) { const m = x.line.match(test); if (m) say(`“${m[0]}” ${why}`, true); }
+    if (n > LIMITS.line) amiss(`${n} words are too many for one line: ${LIMITS.line} at most`, n > LIMITS.most);
+    for (const [test, why] of NEVER) { const m = x.line.match(test); if (m) amiss(`“${m[0]}” ${why}`, true); }
     const wrongly = untrue(x.line, plot.scene);
-    if (wrongly) say(`“${wrongly.said}” ${wrongly.why}`, true);
-    for (const [test, why] of STOCK) { const m = x.line.match(test); if (m) say(`“${m[0]}” ${why}`); }
+    if (wrongly) amiss(`“${wrongly.said}” ${wrongly.why}`, true);
+    for (const [test, why] of STOCK) { const m = x.line.match(test); if (m) amiss(`“${m[0]}” ${why}`); }
     const unknown = (x.line.match(/\{[^}]*\}?/g) || []).filter((p) => !placeholders(plot).includes(p));
-    if (unknown.length) say(`${unknown[0]} isn’t one of the names you were given`, true);
+    if (unknown.length) amiss(`${unknown[0]} isn’t one of the names you were given`, true);
     const bad = numbersIn(x.line).filter((v) => !known.has(v));
-    if (bad.length) say(`${bad[0]} isn’t a number from this match: use one you were given, or leave it out`, true);
-    if (/\bhours?\b/i.test(x.line) && plot.minutes < 60) say(`the match lasted ${plot.minutes} minutes, not an hour`, true);
-    if (plot.secret && x.slot !== 'after' && GIVES.test(x.line)) say('it gives the ending away: keep that for the umpire’s last call', true);
+    if (bad.length) amiss(`${bad[0]} isn’t a number from this match: use one you were given, or leave it out`, true);
+    if (/\bhours?\b/i.test(x.line) && plot.minutes < 60) amiss(`the match lasted ${plot.minutes} minutes, not an hour`, true);
+    if (plot.secret && x.slot !== 'after' && GIVES.test(x.line)) amiss('it gives the ending away: keep that for the umpire’s last call', true);
   });
   const without = slots.filter((id) => !heard.has(id));
   if (without.length) problems.push(`There is no line for ${without.join(', ')}.`);

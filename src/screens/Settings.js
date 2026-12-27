@@ -13,7 +13,7 @@ import { claudeKey, writingAny } from '../narrator';
 import { previewKeys, previewScreen, previewUpdate } from '../preview';
 import { contactAddress } from '../problems';
 import { composingAny } from '../songs';
-import { hasName, setSays, useUmpire } from '../umpire';
+import { canServe, hasName, setSays, useUmpire } from '../umpire';
 import { useUpdate, VERSION } from '../updates';
 import { HearDisc } from '../ui/hear';
 import { Row, Rows, Section, SwitchRow, Tx } from '../ui/kit';
@@ -111,7 +111,7 @@ export default function Settings({ go, back }) {
               <SwitchRow title="Change of Ends" value={says.ends} onChange={(ends) => setSays({ ends })} />
               <SwitchRow title="Who Serves" value={says.server} onChange={(server) => setSays({ server })} />
               <SwitchRow title="Faults and Lets" value={says.faults} onChange={(faults) => setSays({ faults })} />
-              <Row title="Hear the Umpire" right={<HearDisc of={hearing} />} onPress={() => { tick(); hear('umpire', sampleOf(says, people.find(hasName)).recordings); }} label={hearing ? 'Stop the umpire' : 'Hear the umpire'} />
+              <Row title="Hear the Umpire" right={<HearDisc of={hearing} />} onPress={() => { tick(); hear('umpire', sampleOf(says, people.find(canServe)).recordings); }} label={hearing ? 'Stop the umpire' : 'Hear the umpire'} />
             </Rows>
           </Section>
         </View>

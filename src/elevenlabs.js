@@ -11,12 +11,13 @@ import { getSecret, setSecret } from './secure';
 const KEY = 'elevenlabs';
 const VOICE = 'elevenlabsVoice';
 const WAIT = 20000;
+const READING = 45000; // a passage of several sentences (core/passage.js) takes longer to be read than one
 
 // read: takes what came back in, which is waited for no longer than the answer itself is.
-async function request(url, init, read) {
+async function request(url, init, read, wait = WAIT) {
   const ctl = new AbortController();
   let timer = null;
-  const late = new Promise((_, no) => { timer = setTimeout(() => { ctl.abort(); no(new Error('it took too long')); }, WAIT); });
+  const late = new Promise((_, no) => { timer = setTimeout(() => { ctl.abort(); no(new Error('it took too long')); }, wait); });
   try { return await Promise.race([fetch(url, { ...init, signal: ctl.signal }).then(read), late]); } finally { clearTimeout(timer); }
 }
 
@@ -62,9 +63,9 @@ export async function forgetKey() {
   await setSecret(VOICE, null);
 }
 
-/* A sentence said: { state: 'ready', data (an MP3's bytes) }, or { state } saying what stopped it: 'none' (no key),
+/* A sentence said: { state: 'ready', data (an MP3's bytes, or as output has it) }, or { state } saying what stopped it: 'none' (no key),
    'novoice', 'refused' (the key), 'spent' (the account's credits), 'busy_there', 'offline'. */
-export async function speech(words) {
+export async function speech(words, output) {
   const key = await getSecret(KEY);
   if (!key) return { state: 'none' };
   let voice = await getSecret(VOICE);
@@ -75,8 +76,8 @@ export async function speech(words) {
     await setSecret(VOICE, voice);
   }
   try {
-    const { url, body } = speechRequest(voice, words);
-    return await request(url, { method: 'POST', headers: { 'xi-api-key': key, 'Content-Type': 'application/json', Accept: 'audio/mpeg' }, body: JSON.stringify(body) }, async (res) => {
+    const { url, body } = speechRequest(voice, words, output);
+    return await request(url, { method: 'POST', headers: { 'xi-api-key': key, 'Content-Type': 'application/json', Accept: '*/*' }, body: JSON.stringify(body) }, async (res) => {
       if (res.status === 429) return { state: 'busy_there' };
       if (!res.ok) {
         // an account out of credits is refused as a wrong key is: only its words tell them apart
@@ -85,7 +86,7 @@ export async function speech(words) {
         return { state: res.status === 401 || res.status === 403 ? 'refused' : 'offline' };
       }
       return { state: 'ready', data: new Uint8Array(await res.arrayBuffer()) };
-    });
+    }, output ? READING : WAIT);
   } catch (e) {
     return { state: 'offline' };
   }

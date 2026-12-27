@@ -102,18 +102,3 @@ struct Says: Equatable {
     }
     var plain: [String: Any] { ["ends": ends, "server": server, "faults": faults] }
 }
-
-/// The recordings iPhone has: those built into the app (Recordings.swift), and the names it has said are recorded there.
-struct Clips {
-    var names: Set<String> = []
-
-    func has(_ id: String) -> Bool { id.hasPrefix("name_") ? names.contains(id) : Recordings.all.contains(id) }
-    func hasName(_ spoken: String) -> Bool { !spoken.isEmpty && has(Clips.id(spoken, on: false)) && has(Clips.id(spoken, on: true)) }
-
-    /// A name's recordings by the name's own words, worked out the same way on iPhone (src/core/names.js nameId; "2:" is how
-    /// it was asked for): "name_1a2b3c4d", with "_on" for the one said when the sentence goes on, and "_t2" and "_t3" for
-    /// its other takes.
-    static func id(_ spoken: String, on: Bool) -> String {
-        "name_" + String(format: "%08x", Match.fnv("2:" + spoken.lowercased())) + (on ? "_on" : "")
-    }
-}

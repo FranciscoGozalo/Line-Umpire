@@ -6,15 +6,13 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Easing, Platform, Share, StyleSheet, View } from 'react-native';
 import { bytes, have } from '../../modules/umpire';
-import { sayable, takes } from '../core/calls';
 import { colourOf, lookOf, USUAL_HUE } from '../core/looks';
-import { sideLabels, spokenNames } from '../core/match';
+import { sideLabels } from '../core/match';
 import { backgroundOf } from '../core/photographs';
 import { statsFor } from '../core/players';
 import { NAMES } from '../core/stream';
 import { askedOf } from '../core/writers';
 import { statsOf } from '../core/stats';
-import { recordingsOf } from '../core/names';
 import { narrated, spokenIn } from '../core/narrator';
 import { cuesOf, MUSIC, reelOf, sectionsOf, ticked } from '../core/reel';
 import { OWN, songStyle, songToStart } from '../core/songs';
@@ -27,7 +25,7 @@ import { choices, choose, forgetLines, recordedFor, recordingOf, recordLine, tid
 import { previewHearing, previewKeys, previewMade, previewMake, previewPane, previewScreen } from '../preview';
 import { composeSong, composing, keepSong, keptSongs, songById, songData, songFor } from '../songs';
 import { useMatch } from '../trial';
-import { hasName, useUmpire } from '../umpire';
+import { canSay, useUmpire } from '../umpire';
 import { Studio } from '../ui/Studio';
 import { Backgrounds } from '../ui/backgrounds';
 import { Panel } from '../ui/card';
@@ -65,11 +63,8 @@ function useCalls(match, plot) {
   useEffect(() => {
     if (!plot) return undefined;
     let open = true;
-    const names = spokenNames(match.setup);
-    const pick = takes(there);
     Promise.all(plot.calls.map(async (c) => {
-      if (!sayable([c], there).length) return [c.id, { seconds: null, data: [] }];
-      const data = await Promise.all(recordingsOf([c], names)[0].map((id) => bytes(pick(id))));
+      const data = await Promise.all(c.say.filter(there).map((id) => bytes(id)));
       return [c.id, { seconds: data.reduce((n, d) => n + soundSeconds(d), 0) || null, data: data.filter(Boolean) }];
     })).then((all) => { if (open) setCalls(new Map(all)); });
     return () => { open = false; };
@@ -97,7 +92,7 @@ function Of({ go, back, match }) {
   const { shown, initials, row } = useNamed(match);
   // with initials, how they met before is still found by their names, and the umpire's calls are those that name nobody
   const plot = useMemo(() => {
-    const full = plotOf(match, { matches, said: initials ? [false, false] : spokenNames(match.setup).slice(0, 2).map(hasName), scene: where.scene });
+    const full = plotOf(match, { matches, heard: initials ? () => false : canSay, scene: where.scene });
     return full && initials ? { ...full, sides: plotOf(shown).sides } : full;
   }, [match, shown, initials, recorded, where.scene]);
   return plot ? <Build {...{ go, back, match: shown, plot, where, names: row }} /> : null;

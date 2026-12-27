@@ -37,7 +37,7 @@ const browser = await chromium.launch();
 const SETUP = { kind: 'singles', players: [['Morag', ''], ['Sam', '']], server: 0, format: { sets: 1 } };
 function played(points, from) {
   let m = startMatch(SETUP, from);
-  for (let i = 1; i <= points; i++) m = give(m, 0, [true, true], {}, from + i * 30000).match;
+  for (let i = 1; i <= points; i++) m = give(m, 0, {}, from + i * 30000).match;
   return m;
 }
 const WON = 24; // points: six games to love
@@ -71,26 +71,31 @@ class Walk {
     }, is);
   }
   /* The app with a key pasted in Settings and an ElevenLabs played by this script (how: 'spent', an account with no credits; 'slow', a second and a half for each), and what
-     is played listened to: this.heard, a recording's id or the name it says; this.asked, the words ElevenLabs was sent. */
+     is played listened to: this.heard, a recording's id or the line it says; this.asked, the lines ElevenLabs was sent. */
   async voice(how) {
     this.heard = [];
     this.asked = [];
+    const lines = [];
     await this.page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
     await this.page.route('https://api.elevenlabs.io/**', async (route) => {
       const headers = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };
       if (route.request().method() === 'OPTIONS') { await route.fulfill({ status: 204, headers }); return; }
       if (/\/voices$/.test(route.request().url())) { await route.fulfill({ headers, json: { voices: [{ voice_id: 'one', name: 'The Tennis Broker' }] } }); return; }
       if (how === 'spent') { await route.fulfill({ status: 401, headers, json: { detail: { status: 'quota_exceeded' } } }); return; }
+      // a passage (core/passage.js): each of its lines half a second of its own loudness, by which it is known again, then a second of nothing
       const { text } = route.request().postDataJSON();
-      this.asked.push(text);
+      const read = text.replace(/^(\[[^\]]*\] )+/, '').split(' [long pause] ');
+      this.asked.push(...read);
+      const pcm = new Int16Array(read.length * 36000);
+      read.forEach((words, i) => { lines.push(words); for (let n = 0; n < 12000; n++) pcm[i * 36000 + n] = (n % 2 ? -1 : 1) * (8000 + lines.length); });
       await new Promise((ok) => { setTimeout(ok, how === 'slow' ? 1500 : 250); });
-      await route.fulfill({ headers, contentType: 'audio/mpeg', body: text });
+      await route.fulfill({ headers, contentType: 'application/octet-stream', body: Buffer.from(pcm.buffer) });
     });
-    await this.page.exposeFunction('umpirePlays', (id) => { this.heard.push(id); });
+    await this.page.exposeFunction('umpirePlays', (id) => { this.heard.push(typeof id === 'number' ? lines[id - 8001] : id); });
     await this.page.addInitScript(() => {
       window.Audio = function Sound(src) {
         const plays = async () => {
-          const said = src.startsWith('blob:') ? (await (await fetch(src)).text()).replace(/^\[.*?\] |[.,]$/g, '') : src.split('/').pop().split('.')[0];
+          const said = src.startsWith('blob:') ? new Int16Array(await (await fetch(src)).arrayBuffer(), 44).reduce((a, b) => Math.max(a, b), 0) : src.split('/').pop().split('.')[0];
           window.umpirePlays(said);
           setTimeout(() => this.onended && this.onended(), 40);
         };
@@ -304,7 +309,7 @@ const WALKS = {
     await w.sees('Playing Now');
     await w.ends();
     await w.sees('New Match');
-    await w.says({ match: give(match, 1, [true, true], {}, (await w.now()) + 5000).match });
+    await w.says({ match: give(match, 1, {}, (await w.now()) + 5000).match });
     await w.sees(BOARD);
   },
   'a match nobody has scored in for hours': async (w) => {
@@ -330,7 +335,7 @@ const WALKS = {
     await w.sees('Morag won');
     await w.tap('Every Number');
     await w.sees('Every Number');
-    await w.says({ match: takeBack(won, [true, true], (await w.now()) + 1000).match });
+    await w.says({ match: takeBack(won, (await w.now()) + 1000).match });
     await w.sees(BOARD);
     await w.tap('Close the Scoreboard');
     await w.sees('Playing Now');
@@ -394,7 +399,7 @@ const WALKS = {
     // told of it, and what it says before it has heard brings nothing back
     const { renames, people, dropped } = await w.told();
     if (renames.length !== 1 || renames[0].to !== 'Samuel' || !people.includes('Samuel') || people.includes('Sam') || !dropped.includes('Sam')) throw new Error(`the Watch is told ${JSON.stringify({ renames, people, dropped })}`);
-    await w.says({ match: give(match, 0, [true, true], {}, (await w.now()) + 1000).match, people: ['Morag', 'Sam'] });
+    await w.says({ match: give(match, 0, {}, (await w.now()) + 1000).match, people: ['Morag', 'Sam'] });
     await w.tap('Back');
     await w.page.getByRole('button', { name: /^Samuel/ }).first().waitFor({ timeout: 4000 });
     if (await w.page.getByRole('button', { name: /^Sam,/ }).count()) throw new Error('Sam is back');
@@ -439,10 +444,10 @@ const WALKS = {
     await w.players(['Morag', 'Sam']);
     await w.toss();
     const won = await w.won();
-    await w.hears((x) => x.some((id) => /^toss_/.test(id)) && x.includes(won), `${won} named`);
-    if (w.heard.some((id) => /you|opponent/.test(id))) throw new Error(`said ${w.heard.join(' + ')}`);
+    await w.hears((x) => x.some((line) => line.includes(won)), `${won} named`);
+    if (w.heard.some((id) => /^toss_/.test(id))) throw new Error(`said ${w.heard.join(' + ')}`);
     await w.tap('Serve');
-    await w.hears((x) => x.some((id) => /^(pick|toss)_serve/.test(id)), 'what they chose');
+    await w.hears((x) => new RegExp(`^${won} .*serve`).test(x[x.length - 1]) && x.some((line) => line.includes(won) && !/serve/.test(line)), 'whoever won named to the end, then what they chose');
   },
   // the coin on its way before the name is there: it is heard to its end, and then whoever won is
   'a toss before the names are recorded': async (w) => {
@@ -451,19 +456,19 @@ const WALKS = {
     await w.players(['Morag', 'Sam']);
     await w.toss();
     const won = await w.won();
-    // some ways of saying it go on after the name
-    await w.hears((x) => x.includes(won) && x.length > 2, `${won} named`);
-    if (!/^coin/.test(w.heard[0]) || w.heard.length !== 3 || w.heard.some((id) => /you|opponent/.test(id))) throw new Error(`heard ${w.heard.join(' + ')}`);
+    await w.hears((x) => x.some((line) => line.includes(won)), `${won} named`);
+    if (!/^coin/.test(w.heard[0]) || w.heard.some((id) => /^toss_/.test(id))) throw new Error(`heard ${w.heard.join(' + ')}`);
   },
   'a toss in doubles names both of a pair': async (w) => {
     await w.voice();
     await w.players(['Morag', 'Sam', 'Isla', 'Callum'], 'Doubles');
     await w.toss();
     const won = (await w.won()).replace(' & ', ' and ');
-    await w.hears((x) => x.some((id) => /^toss_/.test(id)) && x.includes(won), `${won} named`);
+    await w.hears((x) => x.some((line) => line.includes(won)), `${won} named`);
     await w.quiet();
-    // four players and two pairs, six recordings each, none twice
-    if (w.asked.length !== 36 || new Set(w.asked).size !== 36) throw new Error(`${w.asked.length} recordings asked for, ${new Set(w.asked).size} of them different`);
+    // each line asked for once, but for what is only read before others
+    const own = w.asked.filter((line) => !['Thirty love.', 'Change ends, please.'].includes(line));
+    if (!own.length || new Set(own).size !== own.length) throw new Error(`${w.asked.length} recordings asked for, ${new Set(w.asked).size} of them different`);
   },
   'a name that can’t be recorded is said to be': async (w) => {
     await w.voice('spent');

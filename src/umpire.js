@@ -9,11 +9,12 @@
 import { useSyncExternalStore } from 'react';
 import { AppState } from 'react-native';
 import { calls, have, hush, onHeard, openWatch, say, tell, watch } from '../modules/umpire';
-import { NAME_TAKES, TOSS_WAYS, sayable, takeId, takes, tossWon, tossed, whoFor, words } from './core/calls';
-import { cleanName, isOver, readMatch, sayAgain, setupOf, sideNames, spokenNames, voices } from './core/match';
+import { TOSS_WAYS, coins, tossWon, tossed, whoFor, words } from './core/calls';
+import { cleanName, isOver, readMatch, sayAgain, setupOf, sideNames } from './core/match';
 import { playedIn, readRenames, renamed, renaming } from './core/rename';
 import { keptAs, linked, readLinks } from './core/groups';
-import { nameIds, recordingsOf } from './core/names';
+import { linesWith, tossLines } from './core/ahead';
+import { heardOf, idsOf, lineId } from './core/lines';
 import { nextSetup, without } from './core/setup';
 import { PEOPLE_KEPT, calledOn, corrected, leftIn, letGo, letGoIfLeft, readEnded, readMatches, readStart, remember, saysOf, startOf, takeIn } from './core/state';
 import { fileStore } from './store';
@@ -96,11 +97,9 @@ function tune() {
 function share() {
   tune();
   if (previewed) return;
-  const { people, dropped, renames, says, start, match, ended } = state;
-  const names = [...people, ...[start, match].flatMap((x) => (x ? voices(x.setup) : []))];
+  const { people, dropped, renames, says, start, ended } = state;
   tell({
     people, dropped, renames, says, board: calling(), sentAt: Date.now(),
-    named: [...have([...new Set(names)].flatMap(recordingsFor))],
     ...(start ? { start: { id: start.id, at: start.at, setup: start.setup, toss: start.toss, first: start.first, until: start.until } } : {}),
     ...(ended && ended.asked ? { ended: { id: ended.id, at: ended.at, ...(ended.retired == null ? {} : { retired: ended.retired }) } } : {}),
   });
@@ -112,15 +111,15 @@ export function useUmpire() {
 
 /* ---------- names ---------- */
 
-export const hasName = (spoken) => !!spoken && (previewNamed.includes(spoken) || have(nameIds(spoken)).size === 2);
-// every take there is of a name's two recordings
-const recordingsFor = (spoken) => nameIds(spoken).flatMap((id) => Array.from({ length: NAME_TAKES }, (_, n) => takeId(id, n + 1)));
-
-// a name just recorded is said from the next call
-export function namesChanged() {
-  set({ recorded: state.recorded + 1 });
-  share();
-}
+// whether a sentence recorded whole for the players (core/lines.js) is here
+const here = (id) => have([id]).has(id);
+export const canSay = (sentence) => here(lineId(sentence));
+// The sentence somebody's name is heard in, as it has been recorded: null until one has.
+export const nameHeard = (spoken) => (spoken && linesWith(spoken).map((l) => l.id).find(here)) || null;
+export const hasName = (spoken) => !!spoken && (previewNamed.includes(spoken) || !!nameHeard(spoken));
+export const canServe = (spoken) => !!spoken && canSay(`${spoken} to serve.`);
+// a sentence just recorded is said from the next call
+export const linesChanged = () => set({ recorded: state.recorded + 1 });
 /* The players: added as a match is set up or on their own page, and kept. Answers with the name as it is kept, which for one
    there already is as they were first written. */
 export function addPlayer(typed) {
@@ -167,28 +166,31 @@ export function setUp(setup) {
   keep();
 }
 /* The toss here: the coin is heard as it flies and whoever won it is named as it settles, then what they chose. No two tosses
-   running are called alike: the wording turns with each, and so do the takes of the coin and of every word. */
-const here = (id) => have([id]).has(id);
-const nextTake = takes(here);
+   running are called alike: the wording turns with each, and so does the sound of the coin. */
+const nextCoin = coins(here);
 let tosses = Math.floor(Math.random() * TOSS_WAYS);
-const whoTossed = (setup) => whoFor(sideNames(setup), spokenNames(setup).map(hasName));
-const toSay = (call, setup) => recordingsOf(sayable(call, here), spokenNames(setup)).map((ids) => ids.map(nextTake));
-// Whether whoever won can be called as they are named: their name is recorded, or none was given.
-export const canName = (setup, won) => !sideNames(setup)[won] || hasName(spokenNames(setup)[won]);
+const toSay = (call) => heardOf(idsOf(call), here);
+// what the next toss may need recorded, in the wording it will have (names.js)
+export const nextToss = (setup, won) => tossLines(setup, tosses + 1, won);
+// Whether whoever won can be called as they are named: that sentence is recorded, or no name was given.
+export const canName = (setup, won) => tossWon(won, whoFor(sideNames(setup)), tosses + 1, setup.kind === 'doubles').every((l) => !l.own || canSay(l.words));
 /* Answers whether whoever won is called. coin: heard first, in step with the one on the screen. wait: the coin alone, for a name
    still being recorded. */
 export function callToss(setup, won, coin, wait) {
   if (!state.sound || state.start) return false;
   if (!wait) tosses += 1;
-  const call = wait ? [] : toSay(tossWon(won, whoTossed(setup), tosses, setup.kind === 'doubles'), setup);
-  const all = [...(coin && here('coin') ? [[nextTake('coin')]] : []), ...call];
+  const call = wait ? [] : toSay(tossWon(won, whoFor(sideNames(setup)), tosses, setup.kind === 'doubles'));
+  const flown = coin ? nextCoin() : null;
+  const all = [...(flown ? [[flown]] : []), ...call];
   if (all.length) say(all);
   return call.length > 0;
 }
-// They have chosen. called: whoever won has been named already.
+// They have chosen. called: whoever won has been named already; else they are first.
 export function sayToss(setup, won, serve, called) {
   if (!state.sound || state.start) return; // a match begun has calls of its own
-  const call = toSay(tossed(won, serve, whoTossed(setup), tosses, called), setup);
+  if (!called) tosses += 1;
+  const who = whoFor(sideNames(setup));
+  const call = toSay([...(called ? [] : tossWon(won, who, tosses, setup.kind === 'doubles')), ...tossed(won, serve, who, tosses)]);
   if (call.length) say(call);
 }
 export const hushToss = () => hush();
@@ -267,7 +269,7 @@ export function callHere(on) {
 let captionTimer = null;
 // What has just been called, under the score for a moment: the point, or the games once a game is over.
 function show(match) {
-  const said = words(sayAgain(match, [true, true]).call).split('. ')[0].replace(/\.$/, '');
+  const said = words(sayAgain(match).call).split('. ')[0].replace(/\.$/, '');
   clearTimeout(captionTimer);
   set({ caption: said });
   captionTimer = setTimeout(() => set({ caption: '' }), CAPTION_MS);

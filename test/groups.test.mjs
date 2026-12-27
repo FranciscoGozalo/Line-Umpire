@@ -3,7 +3,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { inOrder, keptAs, linked, readGroups, readLinks, saidAs } from '../src/core/groups.js';
-import { nameId, nameTexts } from '../src/core/names.js';
+import { linesWith } from '../src/core/ahead.js';
+import { saidOf } from '../src/core/lines.js';
 
 const of = (names, me = null) => ({ ref: 'g', name: 'Thursday Tennis', me, players: names.map((name, i) => ({ id: i + 1, name, say: null })) });
 
@@ -57,8 +58,6 @@ test('a name is recorded as it is said, under the name it is kept by', () => {
   assert.equal(saidAs('Xi', links), 'Shee');
   assert.equal(saidAs('Ewan and Sam L.', links), 'Ewan and Sam Lewis');
   assert.equal(saidAs('Morag', links), 'Morag');
-  const texts = nameTexts('Priya', 'Pree-ya');
-  assert.equal(texts[0].id, nameId('Priya'));
-  assert.equal(texts[0].words, '[calm] Pree-ya.');
-  assert.deepEqual(nameTexts('Morag'), nameTexts('Morag', 'Morag'));
+  assert.equal(saidOf(linesWith('Priya')[0], () => 'Pree-ya'), 'Game, Pree-ya.');
+  assert.equal(linesWith('Priya')[0].words, 'Game, Priya.', 'known by the name as it is written');
 });

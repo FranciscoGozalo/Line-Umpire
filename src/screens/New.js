@@ -8,7 +8,8 @@ import { AppState, StyleSheet, View } from 'react-native';
 import { watch } from '../../modules/umpire';
 import { useAccount } from '../account';
 import { useBackup } from '../backup';
-import { formatWords, isOver, sampleOf, sideLabels, voices } from '../core/match';
+import { linesFor } from '../core/ahead';
+import { formatWords, isOver, sampleOf, sideLabels } from '../core/match';
 import { statsFor } from '../core/players';
 import { formatItems, formatPicked, lengthWords, nobody, serveItems, serveIn, servePicked, serveWords } from '../core/setup';
 import { momentsOf, tellingOf } from '../core/stats';
@@ -16,7 +17,7 @@ import { hear, stopHearing, useHearing } from '../hearing';
 import { STOPPED, useStopped } from '../names';
 import { previewMenu, previewScreen } from '../preview';
 import { TRIAL } from '../trial';
-import { begin, callHere, calling, hasName, setUp, useUmpire } from '../umpire';
+import { begin, callHere, calling, canSay, canServe, setUp, useUmpire } from '../umpire';
 import { Panel } from '../ui/card';
 import { useEnd } from '../ui/end';
 import { HearRound } from '../ui/hear';
@@ -95,7 +96,8 @@ export default function New({ go }) {
   const { waiting: inCloud, restore } = useBackup();
   const trying = useHearing();
   useEffect(() => stopHearing, []);
-  const unsaid = stopped ? [...setup.players.flat(), ...voices(setup)].find((n) => n && !hasName(n)) : null;
+  const silent = stopped ? linesFor(setup, says).find((l) => l.own[1] && !canSay(l.words)) : null;
+  const unsaid = silent ? silent.own[1] : null;
   const [toss, setToss] = useState(null);
   const [coin, setCoin] = useState(previewMenu === 'coin');
   const live = match && !isOver(match) ? match : null;
@@ -128,7 +130,7 @@ export default function New({ go }) {
       {heard ? (
         <View style={s.beside}>
           <View style={s.half}><SpeakerCapsule to={heard} w={right - 60} /></View>
-          <HearRound of={trying && trying.id === 'speaker' ? trying : null} title="the umpire" onPress={() => hear('speaker', sampleOf(says, [...setup.players.flat(), ...people].find(hasName)).recordings)} />
+          <HearRound of={trying && trying.id === 'speaker' ? trying : null} title="the umpire" onPress={() => hear('speaker', sampleOf(says, [...setup.players.flat(), ...people].find(canServe)).recordings)} />
         </View>
       ) : null}
     </View>

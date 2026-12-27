@@ -1,42 +1,49 @@
-/* The players' names in The Tennis Broker voice, recorded by ElevenLabs with the key kept in Settings (src/elevenlabs.js).
+/* The umpire's sentences with the players' names in them, recorded by ElevenLabs in The Tennis Broker voice with the key kept in Settings
+   (src/elevenlabs.js): each whole, never put together from pieces (core/lines.js), several of them read at a time (core/passage.js).
 
-   Whoever is chosen to play is recorded by itself, a pair's two names together as well, so that the toss and the score are
-   called by name (Francisco, 26 December 2026: "The toss should announce the players; right now it says goes to you or goes to
-   your opponent"): until then a name was recorded only where Settings asked for it, and a pair only once its match had begun.
-   Everyone is recorded once first, each of the two ways a name is said (core/names.js), and then the other takes; tidied and
-   kept by the native side (keep.js) and sent to Apple Watch. After that it costs nothing and needs no signal. A match never
-   waits for one, and the toss only a moment.
-   useRecording() answers with the name being recorded, whichever page asked, or null; useStopped() with what stopped the last
-   that were to be recorded by themselves (elevenlabs.js speech, or 'silent', 'full'), or null. */
+   They are recorded by themselves, before they are wanted (core/ahead.js): for whoever is chosen on New Match, the first game's; as a match is
+   played here, whatever its next games can bring; and for a toss, the wording it will have (Francisco, 26 December 2026: "The toss should
+   announce the players; right now it says goes to you or goes to your opponent"). Each is tidied and kept by the native side (keep.js), after
+   which it costs nothing and needs no signal. A match never waits for one: until it is there, the umpire says the nearest that is built in,
+   without the name. A toss waits a moment.
+
+   useRecording() answers with the name being recorded for Settings, or null; useStopped() with what stopped the last that were to be recorded
+   by themselves (elevenlabs.js speech, or 'silent', 'full'), or null. */
 import { useEffect, useSyncExternalStore } from 'react';
 import { AppState } from 'react-native';
-import { have } from '../modules/umpire';
+import { forgetLines, have } from '../modules/umpire';
+import { linesAhead, linesFor, linesWith } from './core/ahead';
+import { linesOf } from './core/calls';
 import { saidAs } from './core/groups';
-import { isOver, voices } from './core/match';
-import { nameTexts, nextOf } from './core/names';
+import { lineId, nextOf } from './core/lines';
+import { isOver } from './core/match';
+import { MOST, RATE, partsOf, passageOf, wavOf } from './core/passage';
 import { keyNow, speech } from './elevenlabs';
 import { keepBytes } from './keep';
 import { previewScreen } from './preview';
-import { hasName, namesChanged, useUmpire } from './umpire';
+import { calling, linesChanged, listen as onUmpire, nextToss, stateNow } from './umpire';
 
 const AT_ONCE = 2; // as many as ElevenLabs takes from any account
 const TRIES = 2; // of one recording by itself, for as long as the app is open: a fault here never spends anyone's credits
 const pause = (ms) => new Promise((ok) => { setTimeout(ok, ms); });
 
-let now = null; // the name being recorded
+let now = null; // the name being recorded for Settings
 let stopped = null;
-let wanted = []; // who is playing: { spoken, said (core/groups.js saidAs) }
+let wanted = []; // core/ahead.js's, the first of them first
+let toss = []; // and those of a toss being made here
+let running = 0;
 let looking = false; // whether there is a key, before the first of them
 const tried = new Map();
+const busy = new Set();
 const listeners = new Set();
 const changed = () => { for (const fn of listeners) fn(); };
 const listen = (fn) => { listeners.add(fn); return () => listeners.delete(fn); };
-const set = (name) => { now = name; changed(); };
 export const useRecording = () => useSyncExternalStore(listen, () => now, () => now);
 export const useStopped = () => useSyncExternalStore(listen, () => stopped, () => stopped);
+const stop = (why) => { if (stopped === why) return; stopped = why; changed(); };
 
 export const STOPPED = {
-  none: 'Add your ElevenLabs key in Settings to record names.',
+  none: 'Add your ElevenLabs key in Settings to hear names.',
   novoice: 'Your ElevenLabs account has no voice called The Tennis Broker.',
   refused: 'ElevenLabs didn’t accept your key. Paste it again in Settings.',
   offline: 'ElevenLabs couldn’t be reached. Try again in a moment.',
@@ -46,86 +53,124 @@ export const STOPPED = {
   silent: 'That recording came back silent. Try again.',
 };
 
-// One recording, asked for and kept. Answers 'ready' or what stopped it.
-async function one({ id, words }) {
-  let got = await speech(words);
-  for (const ms of [1500, 4000]) {
-    if (got.state !== 'busy_there') break;
-    await pause(ms);
-    got = await speech(words);
-  }
-  if (got.state !== 'ready') return got.state;
-  tried.set(id, (tried.get(id) || 0) + 1);
-  try { return (await keepBytes(id, got.data)) ? 'ready' : 'silent'; } catch (e) { return 'full'; }
-}
-async function all(texts) {
-  const left = [...texts];
-  let state = 'ready';
-  await Promise.all(Array.from({ length: AT_ONCE }, async () => {
-    while (left.length && state === 'ready') { const s = await one(left.shift()); if (s !== 'ready') state = s; }
-  }));
-  return state;
+/* Some sentences, asked for in one go and kept. Answers 'ready' or what stopped it: 'silent' once none of them can be made out. Where it can't
+   be told which is which, they are asked for again in halves. */
+async function read(lines) {
+  for (const l of lines) busy.add(l.id);
+  try {
+    const words = passageOf(lines, (name) => saidAs(name, stateNow().links));
+    let got = await speech(words, `pcm_${RATE}`);
+    for (const ms of [1500, 4000]) {
+      if (got.state !== 'busy_there') break;
+      await pause(ms);
+      got = await speech(words, `pcm_${RATE}`);
+    }
+    if (got.state !== 'ready') return got.state;
+    for (const l of lines) tried.set(l.id, (tried.get(l.id) || 0) + 1);
+    const parts = partsOf(got.data, lines);
+    if (!parts) {
+      if (lines.length === 1) return 'silent';
+      const half = Math.ceil(lines.length / 2);
+      const first = await read(lines.slice(0, half));
+      return first === 'ready' ? read(lines.slice(half)) : first;
+    }
+    let kept = 0;
+    try { for (let i = 0; i < lines.length; i++) if (await keepBytes(lines[i].id, wavOf(parts[i]))) kept++; } catch (e) { return 'full'; }
+    if (kept) linesChanged();
+    return kept === lines.length ? 'ready' : 'silent';
+  } finally { for (const l of lines) busy.delete(l.id); }
 }
 
-/* Records a name, every take of both ways; said: how it is said (core/groups.js saidAs); again: in the place of those there are.
-   Answers 'ready', or what stopped it; null while another is being recorded. */
-export async function recordName(spoken, said, again) {
+/* Records a name for Settings, in the sentences it is heard in most. again: what there is of it is let go of first, and the rest of it is
+   recorded anew as it is next wanted. Answers 'ready', or what stopped it; null while another is being recorded. */
+export async function recordName(spoken, again) {
   if (now) return null;
-  set(spoken);
-  const texts = nameTexts(spoken, said);
-  // one stopped half way carries on with the rest
-  const there = again ? new Set() : have(texts.map((t) => t.id));
+  now = spoken;
+  changed();
   try {
-    const state = await all(texts.filter((t) => !there.has(t.id)));
-    namesChanged();
+    if (again) forgetLines(linesOf(spoken).map((l) => lineId(l.words)));
+    const all = linesWith(spoken);
+    const there = have(all.map((l) => l.id));
+    const left = all.filter((l) => !there.has(l.id));
+    const state = left.length ? await read(left) : 'ready';
+    linesChanged();
     return state;
-  } finally { set(null); recordAll(); }
+  } finally {
+    now = null;
+    changed();
+    recordAll();
+  }
 }
 
 /* ---------- by themselves ---------- */
 
-const next = () => nextOf(wanted, (ids) => have(ids), (id) => (tried.get(id) || 0) >= TRIES);
+const next = () => nextOf([...toss, ...wanted], (ids) => have(ids), (id) => busy.has(id) || (tried.get(id) || 0) >= TRIES, MOST);
+const more = () => next().length > 0;
 async function recordAll() {
-  if (now || looking || !next()) return;
-  looking = true;
-  const { key } = await keyNow().catch(() => ({ key: null }));
-  looking = false;
-  if (now) return; // asked for in Settings meanwhile, which comes back here once it is done
-  if (!key) { stopped = 'none'; wanted = []; changed(); return; }
-  for (let it = next(); it; it = next()) {
-    set(it.spoken);
-    const state = await all(it.texts);
-    stopped = state === 'ready' ? null : state;
-    namesChanged();
-    if (stopped) { wanted = []; break; }
+  if (now || looking || running >= AT_ONCE || !more()) return;
+  if (!running) {
+    looking = true;
+    const { key } = await keyNow().catch(() => ({ key: null }));
+    looking = false;
+    if (now) return; // asked for in Settings meanwhile, which comes back here once it is done
+    if (!key) { wanted = []; toss = []; stop('none'); return; }
   }
-  set(null);
+  while (running < AT_ONCE && more()) work();
+}
+async function work() {
+  running++;
+  try {
+    for (let lines = next(); lines.length && !now; lines = next()) {
+      const state = await read(lines);
+      if (state === 'ready') { stop(null); continue; }
+      wanted = [];
+      toss = [];
+      stop(state);
+    }
+  } finally { running--; }
 }
 function recordFor(list) {
   wanted = list;
-  if (stopped && !next()) { stopped = null; changed(); }
+  if (stopped && !more()) stop(null);
   recordAll();
 }
-/* Whoever is playing is recorded, from the app's first page on. at: the page that is shown; not while they are still being chosen
-   (Who.js), as each change of mind would be a pair more, and again each time New Match is, as a key may have been added since. */
-export function useNamesRecorded(page) {
-  const { match, start, setup, links } = useUmpire();
-  const at = start ? start.setup : match && !isOver(match) ? match.setup : setup;
-  const list = [...new Set(voices(at).filter(Boolean))].map((spoken) => ({ spoken, said: saidAs(spoken, links) }));
-  const key = page === 'who' || previewScreen ? '' : JSON.stringify(list);
-  useEffect(() => {
-    if (!key) return undefined;
-    recordFor(JSON.parse(key));
-    // what stopped them may be over by the time the app comes back
-    const sub = AppState.addEventListener('change', (to) => { if (to === 'active') recordFor(JSON.parse(key)); });
-    return () => sub.remove();
-  }, [key, page === 'new']);
+
+/* What is wanted as things stand, looked at again as each point is played, on whichever page the app is and with iPhone locked. Not for
+   whoever is still being chosen (Who.js), as each change of mind would be another name, nor for a match that isn't called here. */
+let page = 'who';
+let last = '';
+function look(again) {
+  if (previewScreen) return;
+  const { match, start, setup, says, tossing } = stateNow();
+  const playing = match && !isOver(match);
+  const list = [
+    ...(tossing && calling() ? tossing : []),
+    ...(start ? linesFor(start.setup, says) : playing ? (calling() ? linesAhead(match, says) : []) : page === 'who' ? [] : linesFor(setup, says)),
+  ];
+  const key = list.map((l) => l.id).join();
+  if (key === last && again !== true) return;
+  last = key;
+  recordFor(list);
 }
-// Whether a name can be said: at once, or after as long as this while it is being recorded.
-export async function nameReady(spoken, ms) {
+onUmpire(look);
+// what stopped them may be over by the time the app comes back
+AppState.addEventListener('change', (to) => { if (to === 'active') look(true); });
+/* The page the app is on: New Match is looked at again each time it is, as a key may have been added since. */
+export function useNamesRecorded(at) {
+  useEffect(() => { page = at; look(at === 'new'); }, [at]);
+}
+
+/* A toss made here (Toss.js). ready(which of them): whether that much of it can be said, at once or after as long as `ms` while it is being
+   recorded. */
+export function recordToss(setup, won) {
+  if (previewScreen) return;
+  toss = nextToss(setup, won);
+  recordAll();
+}
+export async function ready(fits, ms) {
   const until = Date.now() + ms;
-  while (!hasName(spoken)) {
-    if (Date.now() >= until || !(now || looking) || !wanted.some((w) => w.spoken === spoken)) return false;
+  while (!fits()) {
+    if (Date.now() >= until || !(running || looking)) return false;
     await pause(120);
   }
   return true;

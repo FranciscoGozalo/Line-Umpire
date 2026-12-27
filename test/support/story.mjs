@@ -5,7 +5,7 @@ import { tellable } from '../../src/core/brief.js';
 import { USUAL, slotsOf } from '../../src/core/reel.js';
 
 export const escape = playedOut({ at: '2026-12-20T10:30:00.000Z', players: [['Priya', 'Lewis'], ['Callum', 'Rhona']], seed: 702, edge: 0.01, final: 'tiebreak', order: '00', body: { kcal: 486, heart: 139, peak: 172, metres: 3420 }, faults: true, shots: false });
-export const plot = plotOf(escape, { matches: [], said: [true, true], scene: { part: 'morning', time: '10:30', minutes: 71, indoors: false, weather: null } });
+export const plot = plotOf(escape, { matches: [], heard: () => true, scene: { part: 'morning', time: '10:30', minutes: 71, indoors: false, weather: null } });
 export const SLOTS = slotsOf(USUAL);
 export const TELL = tellable(escape, plot, USUAL);
 export const n = (slot, line) => ({ slot, line, tone: 'still' });

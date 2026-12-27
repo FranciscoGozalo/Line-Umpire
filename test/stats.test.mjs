@@ -14,7 +14,7 @@ import { secondsIn } from '../studio/length.js';
 
 const root = new URL('..', import.meta.url).pathname;
 const setup = { kind: 'singles', players: [['Ana', ''], ['Ben', '']], server: 0, format: { sets: 3, final: 'set', deciding: false } };
-const play = (won, s = setup) => { let m = startMatch(s, 0); for (const w of won) m = give(m, Number(w), [true, true], {}, m.at + 30000).match; return m; };
+const play = (won, s = setup) => { let m = startMatch(s, 0); for (const w of won) m = give(m, Number(w), {}, m.at + 30000).match; return m; };
 const games = (who) => [...who].map((g) => g.repeat(4)).join('');
 const two = { players: [['Ana', ''], ['Ben', '']], at: '2026-12-20T10:32:00.000Z' };
 
@@ -56,7 +56,7 @@ test('the story is about both who played, and speaks of a side with no name as i
 });
 
 // taps as they are made: 0 and 1 a side, f a fault
-const tapped = (taps, s = setup) => { let m = startMatch(s, 0); for (const t of taps) m = (t === 'f' ? fault(m, [true, true], {}, m.at + 9000) : give(m, Number(t), [true, true], {}, m.at + 9000)).match; return m; };
+const tapped = (taps, s = setup) => { let m = startMatch(s, 0); for (const t of taps) m = (t === 'f' ? fault(m, {}, m.at + 9000) : give(m, Number(t), {}, m.at + 9000)).match; return m; };
 
 test('how each side served, from the faults tapped', () => {
   // Ana: 0, second serve lost, double fault, 0, second serve won, 0 (Ana's game); Ben: 1, double fault, 1, 1, 1
@@ -128,13 +128,13 @@ test('how each side served when it mattered, and set by set', () => {
 test('aces and winners, as they were held for', () => {
   const at = Date.UTC(2026, 11, 20);
   let m = startMatch(setup, at);
-  const hit = (side, shot) => { m = give(m, side, [true, true], { shot }).match; };
+  const hit = (side, shot) => { m = give(m, side, { shot }).match; };
   // Ana serves: an ace, a winner of each, and what the server alone can hit isn't an ace of Ben's
   hit(0, 2); hit(0, 1); hit(1, 1); hit(1, 2); hit(0, 0);
   assert.equal(m.shots, '21110');
-  m = fault(m, [true, true]).match; m = fault(m, [true, true], { shot: 2 }).match;
+  m = fault(m).match; m = fault(m, { shot: 2 }).match;
   assert.equal(m.shots, '211100', 'a double fault is nobody’s shot');
-  assert.equal(takeBack(m, [true, true]).match.shots, '21110');
+  assert.equal(takeBack(m).match.shots, '21110');
   const s = statsOf(m);
   assert.deepEqual(s.shots, { aces: [1, 0], winners: [1, 2] });
   assert.deepEqual(rowsOf(s).slice(-2).map((r) => [r.title, ...r.values]), [['Aces', '1', '0'], ['Winners', '1', '2']]);
@@ -157,7 +157,7 @@ test('the heart rate through a match', () => {
   assert.match(heartWords(m, s, true), /^At its highest (at \d–\d in the (first|second) set|in the .*tie-break)\. \d+ at match point\.$/);
   assert.ok(!heartWords(m, s, false).includes('match point'));
   // a point taken back takes its own with it; what can't be a heart rate isn't one; too few make no line
-  assert.deepEqual(takeBack({ ...m, ended: null }, [true, true]).match.pulse, m.pulse.slice(0, -1));
+  assert.deepEqual(takeBack({ ...m, ended: null }).match.pulse, m.pulse.slice(0, -1));
   assert.deepEqual(readMatch({ ...m, won: '01', when: [], pulse: [999, 120] }).pulse, [0, 120]);
   assert.deepEqual(readMatch({ ...m, pulse: [120] }).pulse, []);
   assert.equal(statsOf({ ...m, pulse: m.pulse.map((b, i) => (i < 8 ? b : 0)) }).pulse, null);

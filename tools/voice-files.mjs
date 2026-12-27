@@ -1,6 +1,6 @@
 /* The recordings, from their masters to where each app takes them. A master (assets/voice/<id>.wav, 24 kHz mono 16-bit)
-   is kept once, by the id src/core/calls.js gives its words, and _t2, _t3… for its other takes; this makes a smaller copy (AAC, 64 kilobits) of each in the
-   iPhone module's folder, the browser's list, and the Watch's, which asks iPhone for them by name and has none itself.
+   is kept once, by the id src/core/calls.js gives its words; this makes a smaller copy (AAC, 64 kilobits) of each in the
+   iPhone module's folder, and the browser's list. The Watch asks iPhone for them by name and has none itself.
    The copies are committed: the build has no ffmpeg.
 
      node tools/voice-files.mjs            makes the copies that are missing or older than their masters
@@ -8,25 +8,16 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { allTakes } from '../src/core/calls.js';
+import { recordings } from '../src/core/calls.js';
 
 const root = new URL('..', import.meta.url).pathname;
 export const MASTERS = join(root, 'assets/voice');
 export const COPIES = join(root, 'modules/umpire/ios/voice');
-export const WATCH_LIST = join(root, 'targets/watch/Recordings.swift');
 export const mastersHere = () => readdirSync(MASTERS).filter((f) => f.endsWith('.wav')).map((f) => f.slice(0, -4)).sort();
 export const webList = (ids) => `/* Written by tools/voice-files.mjs: the recordings, for a browser. */\nexport const CLIPS = {\n${ids.map((id) => `  ${id}: require('../../assets/voice/${id}.wav'),`).join('\n')}\n};\n`;
-export const watchList = (ids) => `// Written by tools/voice-files.mjs: the recordings built into the iPhone app, by name.
-
-enum Recordings {
-    static let all: Set<String> = Set("""
-${ids.join('\n')}
-""".split(separator: "\\n").map(String.init))
-}
-`;
 
 if (import.meta.url === `file://${process.argv[1]}`) {
-  const all = allTakes();
+  const all = [...recordings()].map(([id, words]) => ({ id, words }));
   const here = mastersHere();
   if (process.argv.includes('--missing')) {
     const missing = all.filter(({ id }) => !here.includes(id));
@@ -44,7 +35,6 @@ if (import.meta.url === `file://${process.argv[1]}`) {
       made++;
     }
     writeFileSync(join(root, 'modules/umpire/clips.web.js'), webList(here));
-    writeFileSync(WATCH_LIST, watchList(here));
     console.log(`${here.length} recordings, ${made} copies made`);
   }
 }

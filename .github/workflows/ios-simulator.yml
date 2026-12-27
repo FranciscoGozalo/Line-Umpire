@@ -205,7 +205,7 @@ jobs:
           show "screen=board&match=over" iphone-12-over
           show "screen=court" iphone-12-court
           show "screen=matches" iphone-13-matches
-          show "screen=records" iphone-13-records
+          show "screen=records&about=all&past=year" iphone-13-records
           show "screen=year&past=year" iphone-13-year 6
           show "screen=year&past=year&pane=reel&colour=sky" iphone-13-year-reel 10
           show "screen=edit" iphone-14-edit

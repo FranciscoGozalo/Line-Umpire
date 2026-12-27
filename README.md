@@ -337,43 +337,34 @@ change in `studio/`. `node tools/film.mjs` films a reel here from an invented ma
 
 ## The voice
 
-Every sentence is made of recordings (`recordings()` in `src/core/calls.js`), so a call starts at once and needs no
-signal. The score's words name nobody and are recorded once, for everyone: `assets/voice/<id>.wav`, copied into both apps
-by `npm run voice` (which needs ffmpeg). A name is recorded for whoever has it, in two ways, for the end of a sentence and
-the middle of one.
+**Every line is one recording, read whole** (Francisco, 27 December 2026: "it should be the full line recorded and not stitched
+together, no? From the times we tried this before they never sounded correct"). What names nobody is in both apps from the start, so a
+call begins at once and needs no signal: 226 lines (`recordings()` in `src/core/calls.js`), `assets/voice/<id>.wav`, copied into both apps by
+`npm run voice` (which needs ffmpeg). What has a player's name in it is recorded whole for that match, as below.
 
-**So that it isn't the same every time** (Francisco, 24 December 2026: "I need variations in how the lines are said, as a
-real umpire would"), as real umpires do it: the score itself is only ever worded one way.
+**The delivery never changes; the words do** (Francisco, 27 December 2026: "The intonation should always be the same that the tennis
+broker uses, what should vary, where required is the text"; "scores are always the same, it's the context surrounding it that should vary"):
 
-- Each recording is made several times (`takesOf`): five of a game's points, "Advantage," and "Game,", three of a name each
-  way, one of what is hardly heard, like a tie-break's points. The Watch says every take once, in an order shuffled each
-  time round, before any comes back, and never one twice running (`takes`).
-- What surrounds the score has a second wording that turns with every game and every match (`wayOf`): "Ana leads three
-  games to two." and "Ana leads three games to two, first set."; "Change ends." and "Change ends, please."
-
-- **Nothing is ever said in another voice.** A sentence without all its recordings is left unsaid; a side whose name
-  isn't recorded is called without it ("Advantage, server.").
-- **Every one is recorded, and every one with a delivery:** 518 recordings of 284 lines, in The Tennis Broker's male voice
-  alone. What is asked of ElevenLabs (Eleven v4) always starts with one, as The Tennis Broker's own calls do: `[firm]
-  Fifteen–love.`, `[calm] [unhurried] Change ends, please.` (Francisco, 25 December 2026: "Ensure all recordings use
-  "emotion" tags like the tennis broker text does"; the 230 made without one the day before were made again). A tag is
-  heard, never said. `node tools/voice-files.mjs --missing` lists any that a change of words leaves to record. Learnt
-  making them: asked for the same way, takes come out alike, so each take of a line has a delivery of its own; a dash
-  between rising numbers is read as a range ("fifteen to forty"), so those were asked for with a comma; `[measured]` can
-  break a short score in two ("Six. Love."), where `[firm]` or `[clearly]` keeps it whole. Each was listened back to by a
-  speech recogniser, and its pitch, pauses and length measured, before it was kept.
-- **The shorter matches in full** (Francisco, 27 December 2026: "Record the lines"): 49 recordings of 31 lines, made on The Tennis
-  Broker's server by a function put there for them and removed the same hour (767 credits, 56 takes). "Best of three short sets.",
-  "One short set.", "Pro set. First to eight."; a pro set's games past six ("Ana leads seven games to four.", "Seven games all."); and
-  a short set's results, one lost among them ("Four–love, love–four, four–love."). A win by any other score to four or to eight is the
-  same words as a tie-break's points, so it is said with those. They are in the app itself, so they reach an iPhone only with a build.
-- **Names** are recorded from iPhone with an ElevenLabs key of one's own (the key is kept in the Keychain), by themselves for whoever is
-  chosen to play, everyone once before the other takes (`src/names.js`; Francisco, 26 December 2026: "The toss should announce the
-  players; right now it says goes to you or goes to your opponent"), or in Settings › Players' Names. The toss waits a moment for one
-  still on its way, and New Match says what stopped one. Each take has its
-  delivery too (`src/core/names.js`). In doubles that is each player's own name, for who serves, and the pair's together
-  ("Ana and Ben"), for the score. A name recorded by 1.0.0 (4), before the deliveries, is to be recorded again. For the
-  App Store that has to become a service of ours, with its line in the Privacy Policy.
+- One recording of each line, in The Tennis Broker's own delivery, the one its court calls have (`[measured] [calm] [authoritative]
+  [slow]`, `HOW` in `src/core/lines.js`), in its male voice alone. Until 1.4.0 a line had up to five takes, each asked for in another mood
+  (`[firm]`, `[calm] [unhurried]`…), and they sounded like different speakers.
+- The score is worded one way, as an umpire's is. What surrounds it has two or three (`wayOf` in `src/core/match.js`, by the match and
+  the game): "Game, Ana." and "Game to Ana."; "Ana to serve." and "Ana serving."; "Change ends.", "Change ends, please." and "Players, change
+  ends."; "Time.", "Time, please." and "Time, players."; and so for a set, a tie-break, the start and the end.
+- **Read as passages, then parted.** Asked for one at a time, lines as short as "Fifteen–love." came out up to two and a half semitones
+  apart, some with a gap inside the score; the sentences within one of The Tennis Broker's own calls stay within about one. So they are read
+  as those calls are, about ten to a passage with a long pause between, and parted at the pauses (`src/core/passage.js`). It costs about half as
+  much too, the delivery being asked for once a passage. A dash between two numbers is read as a range ("thirty to forty"), so it is
+  asked for as a space. Each was listened back to by a speech recogniser and measured before it was kept. They were made on The Tennis
+  Broker's server, by a function put there for them and removed the same day.
+- **Nothing is ever said in another voice.** A line that isn't there is left unsaid, and one with a name is said without it until it is
+  ("Advantage, server.").
+- **Names** are recorded from iPhone with an ElevenLabs key of one's own (the key is kept in the Keychain), whole lines at a time and ahead
+  of when they are wanted (`src/names.js`, `src/core/ahead.js`): the first game's for whoever is chosen to play, then whatever the next game can
+  bring, as each point is played. One game ahead was always enough (400 matches played by a script). A line is kept for good, so a player's
+  first match asks for the most, some 50 lines and 1,000 credits, and a tenth some 17 lines and 340 (the same script). New Match says what
+  stopped one; with no key, the score is called without names. A name can be heard, and recorded again, in Settings › Players' Names.
+  In doubles that is each player's own name, for who serves, and the pair's together ("Ana and Ben"), for the score.
 
 ## Trying it
 
@@ -504,9 +495,9 @@ for reading a players list (src/broker.js).
   match) and Netlify Database (netlify/database/migrations). `npm run build`, `npm test` (the server on a Postgres in memory), `npm start`
   after a build for the whole of it on this computer, and `node tools/walk.mjs`: two people go through it in a browser, with passkeys, at
   every size.
-- **A match followed live**: Match Link, made while it is played, shows its score as it goes, asked for every six seconds, and becomes the finished
+- **A match followed live**: Follow Live, a link made while it is played, shows its score as it goes, asked for every six seconds, and becomes the finished
   match's own page when it is over (`live` in the migration; PUT /api/live). With Initials Only it names nobody.
-- **Not yet.** It is nowhere on the web. Its address is to be the-tennis-umpire.netlify.app (Francisco, 27 December 2026: "same domain style
-  except instead of the Tennis broker; Umpire instead"), which has to be ours before a build that names it goes out: a passkey belongs for
-  good to the address it was made at, and the address is among the app's Associated Domains. The Privacy Policy and the Terms of Service
-  (pages/) are drafts until Francisco's yes to both.
+- **Live** at the-tennis-umpire.netlify.app since 27 December 2026 (Francisco: "same domain style except instead of the Tennis broker;
+  Umpire instead"). A passkey belongs for good to the address it was made at, and the address is among the app's Associated Domains, so it
+  never changes. The Privacy Policy and the Terms of Service (pages/) have Francisco's yes (27 December 2026: "Terms and privacy are ok"); a
+  change to what either says needs theirs again.

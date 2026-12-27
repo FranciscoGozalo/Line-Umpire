@@ -37,7 +37,7 @@ const long = (f) => Number(execFileSync('ffprobe', ['-v', 'error', '-show_entrie
 const { minutes } = statsOf(match);
 const time = new Date(match.id).toLocaleTimeString(arg('--region', 'en-GB'), { hour: 'numeric', minute: '2-digit' });
 const scene = sceneOf(match, minutes, { ...sampleConditions(match, minutes, arg('--place', '')), units: { mph: true }, time });
-const plot = plotOf(match, { matches: past, said: spokenNames(match.setup).map(() => false), scene });
+const plot = plotOf(match, { matches: past, scene });
 const asked = arg('--sections', '');
 const chosen = asked === 'all' ? SECTIONS.map((x) => x.id) : asked ? asked.split(',') : USUAL;
 const { lines, title } = ownTelling(match, plot, chosen, { turn: Number(arg('--turn', 0)), style: arg('--style', undefined) });

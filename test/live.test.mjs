@@ -10,7 +10,7 @@ import { bare, lacking } from '../src/core/sync.js';
 
 const AT = Date.UTC(2026, 11, 27, 14, 7);
 const setup = (extra = {}) => setupOf({ kind: 'singles', players: [['Morag', ''], ['Sam', '']], server: 0, format: { sets: 3, final: 'tiebreak', deciding: true, ...extra } });
-const play = (m, who) => [...who].reduce((x, p) => give(x, Number(p), [true, true], {}, x.at + 20000).match, m);
+const play = (m, who) => [...who].reduce((x, p) => give(x, Number(p), {}, x.at + 20000).match, m);
 
 test('the Lock Screen has the other side first, who serves, and the score as it stands', () => {
   const now = liveOf(play(startMatch(setup(), AT), '001'));

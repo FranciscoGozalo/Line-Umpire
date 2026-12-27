@@ -8,7 +8,8 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { courtTimes } from '../src/core/match.js';
-import { nameId } from '../src/core/names.js';
+import { idsOf } from '../src/core/lines.js';
+import { announce, whoFor } from '../src/core/calls.js';
 
 const root = new URL('..', import.meta.url).pathname;
 const swiftc = process.env.SWIFTC || 'swiftc';
@@ -19,8 +20,8 @@ test('the Watch’s score, words and recordings are the iPhone’s', { skip: the
   const dir = mkdtempSync(join(tmpdir(), 'umpire-'));
   try {
     const check = join(dir, 'check');
-    execFileSync(swiftc, ['tools/swift-check/main.swift', ...['Score', 'Calls', 'Match', 'Start', 'Recordings', 'Coin'].map((f) => `targets/watch/${f}.swift`), '-j4', '-o', check], { cwd: root });
-    assert.match(execFileSync(check, ['test/golden.json', nameId('Ana', true), 'test/coin.json', courtTimes(1798000000000).join(',')], { cwd: root, encoding: 'utf8' }), /agree/);
+    execFileSync(swiftc, ['tools/swift-check/main.swift', ...['Score', 'Calls', 'Match', 'Start', 'Coin'].map((f) => `targets/watch/${f}.swift`), '-j4', '-o', check], { cwd: root });
+    assert.match(execFileSync(check, ['test/golden.json', idsOf(announce({ sets: [{ games: [6, 0] }], games: [0, 0], won: [1, 0] }, [{ type: 'set', winner: 0 }], whoFor(['Ana & Ben', ''])))[2].join(' '), 'test/coin.json', courtTimes(1798000000000).join(',')], { cwd: root, encoding: 'utf8' }), /agree/);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

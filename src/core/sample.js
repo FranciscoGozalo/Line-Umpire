@@ -12,7 +12,7 @@ function played(kind) {
   const players = kind === 'third' ? [['Alexandrina', ''], ['Maximiliana', '']] : kind === 'long' ? [['Alexandrina', 'Bartholomew'], ['Maximiliana', 'Christopher']]
     : kind === 'unnamed' ? [['', ''], ['', '']] : doubles ? [['Morag', 'Ewan'], ['Priya', 'Callum']] : [['Morag', ''], ['Sam', '']];
   let m = { ...startMatch(setupOf({ kind: doubles ? 'doubles' : 'singles', players, server: 0, format: { sets: 3, final: kind === 'third' ? 'set' : 'tiebreak', deciding: kind === 'sudden', timed: kind === 'rest', ...(kind === 'pro' ? { sets: 1, games: 8 } : kind === 'alone' ? { sets: 1, games: 0 } : null) } }), AT), order: doubles ? '00' : '' };
-  const points = (who) => { for (const p of who) m = give(m, Number(p), [true, true], {}, m.at + 28000).match; };
+  const points = (who) => { for (const p of who) m = give(m, Number(p), {}, m.at + 28000).match; };
   const games = (who) => { for (const g of who) points(g.repeat(4)); };
   if (kind === 'first' || kind === 'warm') return m;
   if (kind === 'alone') { points('0010101'); return m; }
@@ -55,8 +55,8 @@ export function playedOut({ at, players, seed, edge = 0, final = 'set', format =
     if (shots) { const x = hit(); how.shot = side === server && !missed && x < 0.09 ? 2 : x < 0.3 ? 1 : 0; }
     // it climbs with the match, falls at the change of ends, and is never still
     if (pulse) { beat += (130 + Math.min(24, m.won.length / 5) - beat) * 0.18 + (hit() - 0.5) * 14 - (m.won.length % 13 === 12 ? 13 : 0); how.pulse = Math.round(beat); }
-    for (let i = 0; i < missed; i++) m = fault(m, [true, true], how, then).match;
-    if (missed < 2) m = give(m, side, [true, true], how, then).match;
+    for (let i = 0; i < missed; i++) m = fault(m, how, then).match;
+    if (missed < 2) m = give(m, side, how, then).match;
   }
   return { ...m, body };
 }

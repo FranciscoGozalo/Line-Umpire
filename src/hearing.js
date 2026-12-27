@@ -3,7 +3,7 @@
    useHearing() answers { id, ms (how long it lasts, 0 until that is known) }, or null; it is drawn by ui/hear.js. */
 import { useSyncExternalStore } from 'react';
 import { bytes, have, hush, say } from '../modules/umpire';
-import { takes } from './core/calls';
+import { heardOf } from './core/lines';
 import { soundSeconds } from './core/sound';
 import { previewHearing } from './preview';
 
@@ -18,7 +18,7 @@ const set = (next) => { now = next; for (const fn of listeners) fn(); };
 export const useHearing = () => useSyncExternalStore((fn) => { listeners.add(fn); return () => listeners.delete(fn); }, () => now, () => now);
 
 // each time another take, as in a match
-const pick = takes((id) => have([id]).size === 1);
+const here = (id) => have([id]).size === 1;
 
 export function stopHearing() {
   if (!now) return;
@@ -34,10 +34,10 @@ export async function hear(id, call) {
   if (same) return;
   const mine = { id, ms: 0 };
   set(mine);
-  const said = call.filter((l) => l.length).map((l) => l.map(pick));
+  const said = heardOf(call.map((l) => l.filter(Boolean)), here);
   const all = await Promise.all(said.flat().map((r) => bytes(r).then(soundSeconds)));
   if (now !== mine) return;
-  const ms = all.length && all.every(Boolean) ? Math.round(all.reduce((n, x) => n + x, 0) * 1000) + PAUSE * (said.length - 1) : LONG;
+  const ms = all.length && all.every(Boolean) ? Math.round(all.reduce((n, x) => n + x, 0) * 1000) + PAUSE * (all.length - 1) : LONG;
   const playing = { id, ms };
   set(playing);
   over = setTimeout(() => { if (now === playing) set(null); }, ms + SPARE);

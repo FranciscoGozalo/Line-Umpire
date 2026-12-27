@@ -43,7 +43,7 @@ test('faults, lets and a raised arm, as they are called', { skip: there ? false 
     // its own code, without the names of Apple's parts
     const own = join(dir, 'Umpire.swift'), play = join(dir, 'play');
     writeFileSync(own, readFileSync(join(root, 'targets/watch/Umpire.swift'), 'utf8').replace(/^import (Accessibility|SwiftUI|WatchConnectivity|WatchKit)$/gm, ''));
-    execFileSync(swiftc, ['tools/swift-check/match/main.swift', 'tools/swift-check/match/apple.swift', own, ...['Score', 'Calls', 'Match', 'Start', 'Recordings', 'Coin'].map((f) => `targets/watch/${f}.swift`), '-o', play], { cwd: root, stdio: 'pipe' });
+    execFileSync(swiftc, ['tools/swift-check/match/main.swift', 'tools/swift-check/match/apple.swift', own, ...['Score', 'Calls', 'Match', 'Start', 'Coin'].map((f) => `targets/watch/${f}.swift`), '-o', play], { cwd: root, stdio: 'pipe' });
     const said = await Promise.all(PLAYED.map(([, taps, says], n) => new Promise((ok, no) => {
       const home = join(dir, `home${n}`);
       mkdirSync(home); // each keeps its own match
@@ -51,7 +51,7 @@ test('faults, lets and a raised arm, as they are called', { skip: there ? false 
     })));
     for (const [n, [what, , , calls, stands, names, over]] of PLAYED.entries()) {
       await t.test(what, () => {
-        const heard = said[n].filter((l) => /^\d/.test(l)).map((l) => { const [tap, after, ...ids] = l.split(' '); return [Number(tap), Math.round(Number(after)), ...ids.map((id) => id.replace(/_t\d+$/, '').replace(/_on$/, '').replace('correction_is', 'correction')).filter((id) => !id.startsWith('in_set'))]; });
+        const heard = said[n].filter((l) => /^\d/.test(l)).map((l) => { const [tap, after, ...ids] = l.split(' '); return [Number(tap), Math.round(Number(after)), ...ids.filter((id) => !id.startsWith('line_')).map((id) => id.replace(/_[bc]$/, ''))]; }); // in whichever wording the match has
         assert.deepEqual(heard, calls);
         assert.equal(said[n].find((l) => l.startsWith('match')), `match ${stands}`);
         assert.equal(said[n].find((l) => l.startsWith('named')), names);

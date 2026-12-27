@@ -40,7 +40,7 @@ public class UmpireModule: Module {
       self.hearing = nil
     }
 
-    // Which of these recordings are here (the built-in ones, and names kept by keepName).
+    // Which of these recordings are here (the built-in ones, and the players' own kept by keepLine).
     Function("have") { (ids: [String]) -> [String] in
       return ids.filter { Voice.shared.has($0) }
     }
@@ -65,9 +65,12 @@ public class UmpireModule: Module {
       return Voice.shared.bytes(id)?.base64EncodedString()
     }
 
-    // A name just recorded, tidied and kept under its id.
-    AsyncFunction("keepName") { (id: String, file: URL) -> Bool in
-      return Voice.shared.keepName(id, from: file) != nil
+    // A sentence just recorded for the players, tidied and kept under its id; and those no longer wanted let go of.
+    AsyncFunction("keepLine") { (id: String, file: URL) -> Bool in
+      return Voice.shared.keepLine(id, from: file) != nil
+    }
+    Function("forgetLines") { (ids: [String]) in
+      Voice.shared.forget(ids)
     }
 
     // Umpire opened on the Watch, for a match just set up here.

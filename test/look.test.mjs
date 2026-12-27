@@ -167,7 +167,7 @@ test('the warm-up comes before a match, and is no part of how long it was', () =
   assert.equal(formatWords(warm.format), formatWords(setup.format), 'nor of what kind it was');
   const t = Date.UTC(2026, 11, 26, 10, 0);
   let m = playBegins(startMatch(setupOf({ ...warm, kind: 'singles', format: { sets: 1, games: 0, warm: true } }), t), t + 300000);
-  for (let i = 1; i <= 10; i++) m = give(m, 0, [true, true], {}, t + 300000 + i * 30000).match;
+  for (let i = 1; i <= 10; i++) m = give(m, 0, {}, t + 300000 + i * 30000).match;
   assert.deepEqual([m.when[0], m.when.at(-1), resultOf(m).minutes, statsOf(m).minutes], [30, 300, 5, 5]);
   assert.equal(readMatch(JSON.parse(JSON.stringify(m))).from, t + 300000);
   assert.equal(playBegins(m, t), m, 'and once there is a point there is no going back to it');
@@ -285,4 +285,20 @@ test('every line is the same curve, and one with a dot at each of its points goe
     from = v[v.length - 1];
   }
   assert.equal((d.match(/C/g) || []).length, 4);
+});
+
+/* A page that names something as what it imports is named hides it, and what was imported is then no longer there to be called: New Match failed
+   so as soon as two players were chosen (27 December 2026). */
+test('no file hides what it imports behind a name of its own', () => {
+  const files = [];
+  const walk = (at) => { for (const f of readdirSync(at, { withFileTypes: true })) { if (f.isDirectory()) walk(`${at}/${f.name}`); else if (f.name.endsWith('.js')) files.push(`${at}/${f.name}`); } };
+  walk(new URL('../src', import.meta.url).pathname);
+  assert.ok(files.length > 90);
+  const hidden = [];
+  for (const f of files) {
+    const s = readFileSync(f, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    const ours = [...s.matchAll(/^import [^;]*?\{([^}]*)\} from/gm)].flatMap((m) => m[1].split(',').map((x) => x.trim().split(/\s+as\s+/).pop())).filter(Boolean);
+    for (const name of ours) if (new RegExp(`^\\s+(?:const|let) (?:\\[?${name}\\b|\\{[^}=\\n]*\\b${name}\\b(?!:)[^}=\\n]*\\} =)`, 'm').test(s)) hidden.push(`${f.split('/src/')[1]}: ${name}`);
+  }
+  assert.deepEqual(hidden, []);
 });

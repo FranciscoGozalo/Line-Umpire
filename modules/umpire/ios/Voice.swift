@@ -66,23 +66,25 @@ final class Voice {
     return nil
   }()
 
-  // a name's recordings: at a sentence's end or in its middle, and up to three takes of each (src/core/names.js)
-  private static let nameForm = "^name_[0-9a-f]{8}(_on)?(_t[23])?$"
+  // a sentence recorded whole for the players, by its words (src/core/lines.js lineId)
+  private static let lineForm = "^line_[0-9a-f]{16}$"
 
-  private let names: URL = {
-    let folder = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("names", isDirectory: true)
+  private let lines: URL = {
+    let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+    let folder = documents.appendingPathComponent("lines", isDirectory: true)
     try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    // until 1.4.0 a name was recorded by itself, for the middle and the end of a sentence
+    try? FileManager.default.removeItem(at: documents.appendingPathComponent("names", isDirectory: true))
     return folder
   }()
 
-  func name(_ id: String) -> URL? {
-    guard id.range(of: Voice.nameForm, options: .regularExpression) != nil else { return nil }
-    let file = names.appendingPathComponent(id + ".m4a")
-    return FileManager.default.fileExists(atPath: file.path) ? file : nil
+  private func file(_ id: String) -> URL? {
+    return id.range(of: Voice.lineForm, options: .regularExpression) == nil ? nil : lines.appendingPathComponent(id + ".m4a")
   }
 
   private func url(_ id: String) -> URL? {
-    return id.hasPrefix("name_") ? name(id) : built?.url(forResource: id, withExtension: "m4a")
+    guard id.hasPrefix("line_") else { return built?.url(forResource: id, withExtension: "m4a") }
+    return file(id).flatMap { FileManager.default.fileExists(atPath: $0.path) ? $0 : nil }
   }
 
   func has(_ id: String) -> Bool { url(id) != nil }
@@ -92,18 +94,25 @@ final class Voice {
     return from.flatMap { try? Data(contentsOf: $0) }
   }
 
+  /// Each sentence of a call has its own recording first, where it may have one, then those built in that are said until it does:
+  /// what is heard is the one, or the others with a pause between them, and never any put together (src/core/lines.js heardOf).
+  private func heard(_ call: [[String]]) -> [URL] {
+    return call.flatMap { ids -> [URL] in
+      if let own = ids.first, own.hasPrefix("line_"), let whole = url(own) { return [whole] }
+      return ids.filter { !$0.hasPrefix("line_") }.compactMap(url)
+    }
+  }
+
   @discardableResult
   func play(_ call: [[String]]) -> Bool {
     stopPlayers()
     var made: [(AVAudioPlayer, Double)] = []
     var at = 0.0
-    for (n, sentence) in call.enumerated() {
-      if n > 0 { at += Voice.pause }
-      for id in sentence {
-        guard let url = url(id), let player = try? AVAudioPlayer(contentsOf: url) else { continue }
-        made.append((player, at))
-        at += player.duration
-      }
+    for url in heard(call) {
+      guard let player = try? AVAudioPlayer(contentsOf: url) else { continue }
+      if !made.isEmpty { at += Voice.pause }
+      made.append((player, at))
+      at += player.duration
     }
     guard !made.isEmpty else { return false }
     hold()
@@ -205,13 +214,17 @@ final class Voice {
     return data
   }
 
-  // MARK: Names
+  // MARK: The players' own lines
 
-  /// A name as it was recorded has silence round it and a level of its own: what is kept starts on the name, ends just
-  /// after it, and is as loud as the score's words, so that it sits in a sentence with them.
-  func keepName(_ id: String, from file: URL) -> URL? {
-    guard id.range(of: Voice.nameForm, options: .regularExpression) != nil,
-          let source = try? AVAudioFile(forReading: file),
+  func forget(_ ids: [String]) {
+    for id in ids { if let kept = file(id) { try? FileManager.default.removeItem(at: kept) } }
+  }
+
+  /// A sentence as it was recorded has silence round it and a level of its own: what is kept starts on its first word, ends just
+  /// after its last, and is as loud as those built in, so that a call is one voice at one distance.
+  func keepLine(_ id: String, from recorded: URL) -> URL? {
+    guard let kept = file(id),
+          let source = try? AVAudioFile(forReading: recorded),
           let buffer = AVAudioPCMBuffer(pcmFormat: source.processingFormat, frameCapacity: AVAudioFrameCount(source.length)),
           (try? source.read(into: buffer)) != nil, let samples = buffer.floatChannelData?[0] else { return nil }
     let count = Int(buffer.frameLength)
@@ -229,7 +242,7 @@ final class Voice {
     let heard = loudest * 0.05
     guard let first = level.firstIndex(where: { $0 > heard }), let last = level.lastIndex(where: { $0 > heard }) else { return nil }
     let from = max(0, first * step - Int(rate * 0.02))
-    let to = min(count, (last + 1) * step + Int(rate * (id.contains("_on") ? 0.05 : 0.09)))
+    let to = min(count, (last + 1) * step + Int(rate * 0.09))
     // the voiced part at -16.7 dB, as the score's words are, never clipping
     let voiced = level[first...last].filter { $0 > loudest * 0.3 }
     let rms = (voiced.reduce(0) { $0 + $1 * $1 } / Float(max(1, voiced.count))).squareRoot()
@@ -246,7 +259,6 @@ final class Voice {
       into[n] = samples[from + n] * gain * fade
     }
     out.frameLength = AVAudioFrameCount(length)
-    let kept = names.appendingPathComponent(id + ".m4a")
     try? FileManager.default.removeItem(at: kept)
     let settings: [String: Any] = [AVFormatIDKey: kAudioFormatMPEG4AAC, AVSampleRateKey: rate, AVNumberOfChannelsKey: 1, AVEncoderBitRateKey: 64000]
     guard let writer = try? AVAudioFile(forWriting: kept, settings: settings), (try? writer.write(from: out)) != nil else { return nil }

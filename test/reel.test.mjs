@@ -30,7 +30,7 @@ const at = (day) => `2026-12-${String(day).padStart(2, '0')}T10:30:00.000Z`;
 const play = (seed, { players = FOUR, day = 20, final = 'tiebreak', edge = 0, body = null, faults = true, shots = false } = {}) => playedOut({ at: at(day), players, seed, edge, final, order: '00', body, faults, shots });
 const stop = (m, n, retired = null) => endMatch({ ...m, won: m.won.slice(0, n), when: m.when.slice(0, n), faults: (m.faults || []).slice(0, n) }, Date.parse(m.id) + m.when[n - 1] * 1000, retired).match;
 const SCENE = { part: 'morning', time: '10:30', minutes: 71, indoors: false, weather: null };
-const plotFor = (m, matches = []) => plotOf(m, { matches, said: [true, true], scene: SCENE });
+const plotFor = (m, matches = []) => plotOf(m, { matches, heard: () => true, scene: SCENE });
 
 // Every kind of match: singles and pairs, named and not, with and without faults and a workout, ended and left.
 const kinds = [];
@@ -39,7 +39,7 @@ for (let seed = 1; seed <= 300; seed++) {
   if (seed % 9 === 0) m = stop(m, 20 + (seed % 60), seed % 18 === 0 ? seed % 4 >> 1 : null);
   // a game or two put in with nobody seeing them, in the set it ended in
   if (seed % 11 === 0) m = editMatch(m, { sets: resultOf(m).sets.map((g, i, all) => (i || all.length === 1 ? g : g[0] > g[1] ? [6, Math.min(4, g[1] + 1)] : [Math.min(4, g[0] + 1), 6])) }) || m;
-  const plot = plotOf(m, { said: [seed % 5 > 0, seed % 6 > 0], scene: seed % 4 ? SCENE : null });
+  const plot = plotOf(m, { heard: (words) => seed % 5 > 0 && words.length % 3 > 0, scene: seed % 4 ? SCENE : null });
   kinds.push({ seed, m, plot, slots: plot && slotsFor(m, plot) });
 }
 const own = (m, p, chosen = ALL, options) => ownTelling(m, p, chosen, options).lines;
@@ -48,7 +48,7 @@ const own = (m, p, chosen = ALL, options) => ownTelling(m, p, chosen, options).l
 const without = (change) => { const lines = good(); change(lines); return checked({ lines }, plot, SLOTS, TELL.known); };
 // {A} won it 6–1, with five of the seven games on one point at deuce: the shape of the reel that had no story in it.
 const easy = [...['0001110', '1011000', '0000', '0100111', '1010100', '01000', '0101100'].join('')]
-  .reduce((m, p) => give(m, Number(p), [true, true], {}, m.at + 28000).match, startMatch(setupOf({ kind: 'singles', players: [['Priya'], ['Callum']], server: 0, format: { sets: 1, deciding: true } }), Date.parse(at(20))));
+  .reduce((m, p) => give(m, Number(p), {}, m.at + 28000).match, startMatch(setupOf({ kind: 'singles', players: [['Priya'], ['Callum']], server: 0, format: { sets: 1, deciding: true } }), Date.parse(at(20))));
 
 test('every match has a story of its own, told over whichever pages are ticked, and nothing in it is untrue', () => {
   const told = new Set();

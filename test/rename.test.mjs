@@ -83,7 +83,7 @@ test('what the Watch says after a change doesn’t bring the old name back', () 
   const base = { ended: null, gone: [], cleared: 0, sound: true, calls: null, says: {}, ...mine({ match: playing }) };
   const after = renamed(base, 'Sam', 'Samuel', now - 1000);
   // a point scored before the Watch had heard of it
-  const next = give(playing, 0, [true, true], {}, now).match;
+  const next = give(playing, 0, {}, now).match;
   const heard = takeIn(after, { by: 'watch', match: next, people: ['Sam', 'Isla'], sentAt: now }, now);
   assert.deepEqual(names(heard.match), [['Samuel', ''], ['Isla', '']]);
   assert.equal(heard.match.won.length, 1);
