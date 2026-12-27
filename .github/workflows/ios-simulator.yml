@@ -206,6 +206,7 @@ jobs:
           show "screen=match&about=1" iphone-15-match-doubles
           show "screen=numbers" iphone-16-numbers
           show "screen=player" iphone-17-player
+          show "screen=player&menu=edit" iphone-17-player-edit
           show "screen=settings" iphone-18-settings
           show "screen=settings&keys=1" iphone-18-settings-keys
           show "screen=settings&keys=1&broker=1" iphone-18-settings-in

@@ -5,7 +5,7 @@
 
    In a list they are by their name in full; in a match, on the scoreboard and out loud by their first, as every player here
    is, with an initial only where two would be the same. `links` remembers who is who: { [name as kept here, in small
-   letters]: { full, say } }. Plain rules, tested (test/groups.test.mjs). */
+   letters]: { full, say, own } }, own once their name here was changed by hand (rename.js), which is then said as it is written. Plain rules, tested (test/groups.test.mjs). */
 import { cleanName } from './match.js';
 
 const small = (s) => s.toLowerCase();
@@ -52,13 +52,13 @@ export function linked(links, people, name, { name: full, say }) {
   const here = new Set([...people, name].map(small));
   return Object.fromEntries([...Object.entries(links).filter(([k]) => here.has(k)), [small(name), { full, say: say || null }]]);
 }
-export const readLinks = (l) => (l && typeof l === 'object' && !Array.isArray(l) ? Object.fromEntries(Object.entries(l).filter(([, v]) => v && text(v.full)).map(([k, v]) => [k, { full: text(v.full), say: text(v.say) || null }])) : {});
+export const readLinks = (l) => (l && typeof l === 'object' && !Array.isArray(l) ? Object.fromEntries(Object.entries(l).filter(([, v]) => v && text(v.full)).map(([k, v]) => [k, { full: text(v.full), say: text(v.say) || null, ...(v.own === true ? { own: true } : null) }])) : {});
 
 /* What the voice is asked for, for a name or a pair's ("Ana and Sam L."): how it is said where that is known, and the whole
    name for one with an initial, which no umpire would read out. */
 export const saidAs = (spoken, links) => spoken.split(' and ').map((name) => {
   const who = links[small(name)];
-  if (!who) return name;
+  if (!who || who.own) return name;
   const whole = small(name) !== small(firstOf(who.full));
   if (!who.say) return whole ? who.full : name;
   const said = who.say.split(' ');

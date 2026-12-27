@@ -162,6 +162,14 @@ numbers. Matches and Players are behind one small button, Settings behind the ot
   player kept, A to Z. A tap seats one and goes on to the next empty seat, a tap on one already in takes them out, and a name
   typed is a new player, kept. There is one list of players for the whole app, with no groups; Players, beside Matches, is the
   same list with how each has done, where one is added or removed (their matches stay), and the Watch has it to pick from.
+- **A name can be edited** (Francisco, 27 December 2026: "Like the tennis broker, i would also like to be able to edit the player's
+  name"): the pencil on a player's page, or beside the list on an open Duo, asks for it in iOS's own box (`src/ui/rename.js`,
+  `src/ui/prompt.ios.js`). A player is their name here, so it changes wherever it stands (`src/core/rename.js`): every match they have
+  played and what was written of it, the one being played, New Match, and the Watch, which is told the last forty changes and makes each
+  once (`Renamed` in `targets/watch/Start.swift`); what a Watch says before it has heard brings no old name back. Another player's
+  name asks whether they are the same player, and Merge makes them one; two who have been in one match are two people, and it says so.
+  The new name is recorded as any is, once they are to play; someone from a group in The Tennis Broker is still known there, and said
+  as their name is now written.
 
 - **Its colours are The Tennis Broker's** (the same day: "you could reuse/refine the one from the tennis broker app"), each
   meaning one thing (`src/ui/theme.js`): your side is its green, its lime on dark; the other side is plain ink; lime is
@@ -284,7 +292,10 @@ highlights", not a report). One reel, in place of the plain one and the trailer 
   iPhone's. One even layer lies over the whole of each, the same at every point and moment ("It should be a simple layer. So like image,
   layer to blur, and darken a little bit, and then the text"): a little out of focus, its highlights brought down, then the reel's dark, as
   much as its lightest point needs for the smallest words to keep 4.5 to 1 in the colour it is in (`studio/photograph.js`,
-  `test/photographs.test.mjs`). They were made with Google's picture model (gemini-nano-banana-3) asked for plain photographs, with worn paint,
+  `test/photographs.test.mjs`). It is printed in the colour chosen (the same day: "The background, i would like its colour to follow the
+  selected one"): every light and shadow it has, its lights in that colour and its shadows in the deeper one of the same ground, as a
+  yellow is mud where it is dark, so lime is a court's green and amber is clay (`inkOf` in `src/core/looks.js`). The small ones to choose
+  from are in it too. They were made with Google's picture model (gemini-nano-banana-3) asked for plain photographs, with worn paint,
   scuffs and evening light: a first set made from drawings of ours looked it ("they don't look realistic at all"). Nobody and no brand is in
   them. `npm run photographs` after a change to one: they go in the app as words, so an update brings them as a build does. What moved
   behind a reel before (Court, Rally, Lights, 26 December) is in this repository's history (`studio/motion.js`, at f8f300c).

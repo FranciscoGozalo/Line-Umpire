@@ -1,7 +1,8 @@
-/* A photograph behind a reel (src/core/photographs.js), in three things and no more: the photograph, one even layer over the whole of it
-   (out of focus, and shaded in the reel's own dark), then the words. The layer is the same at every point and at every moment: nothing
-   under the words that isn't beside them. */
-import { contrast } from '../src/core/looks.js';
+/* A photograph behind a reel (src/core/photographs.js), in three things and no more: the photograph, in the reel's colour (Francisco,
+   27 December 2026: "The background, i would like its colour to follow the selected one"), one even layer over the whole of it (out of
+   focus, and shaded in the reel's own dark), then the words. The layer is the same at every point and at every moment: nothing under the
+   words that isn't beside them. */
+import { contrast, inkOf } from '../src/core/looks.js';
 
 const SIZE = { w: 540, h: 960 }; // half the reel's: all a photograph out of focus needs
 const BLUR = 3; // half a box, three times over
@@ -41,18 +42,30 @@ export function soften(pixels, w = SIZE.w, h = SIZE.h) {
   }
   return light;
 }
+// pixels: rgba, as soften left them. Answers them printed in a look's colour (looks.js inkOf), and the lightest there is among them, [r, g, b].
+export function inColour(pixels, light, look) {
+  const ink = inkOf(look);
+  const top = Math.ceil(light);
+  if (!ink) return { pixels, light: [top, top, top] };
+  const out = new Uint8ClampedArray(pixels.length);
+  for (let i = 0; i < pixels.length; i += 4) {
+    const c = ink[Math.round(0.299 * pixels[i] + 0.587 * pixels[i + 1] + 0.114 * pixels[i + 2])];
+    out[i] = c[0]; out[i + 1] = c[1]; out[i + 2] = c[2]; out[i + 3] = 255;
+  }
+  return { pixels: out, light: ink[top] };
+}
 // How much of the reel's dark the layer has: one figure for the whole photograph, enough for its lightest point to hold the smallest
 // words of a look at 4.5 to 1.
 export function shadeOf(light, look) {
   const inks = [OVER.dim, ...(look.stripes || [look.accent])].map(rgb);
-  let most = 255;
-  while (most > 0 && inks.some((ink) => contrast(ink, [most, most, most]) < 4.6)) most--;
-  const dark = Math.max(...rgb(look.flat));
-  return Math.max(LEAST, light > most ? (light - most) / (light - dark) : 0);
+  const dark = rgb(look.flat);
+  let shade = LEAST;
+  while (shade < 1 && inks.some((ink) => contrast(ink, light.map((v, i) => v + (dark[i] - v) * shade)) < 4.6)) shade += 0.01;
+  return shade;
 }
 
 const canvas = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h });
-const here = new Map(); // id → { soft, light } once it can be drawn, null while it is on its way or if it can't be
+const here = new Map(); // id → { soft (its pixels), light } once it can be drawn, null while it is on its way or if it can't be
 const coming = new Map();
 export function take(id, data) {
   if (!coming.has(id)) {
@@ -61,13 +74,11 @@ export function take(id, data) {
       const image = new Image();
       image.src = `data:image/jpeg;base64,${data}`;
       await image.decode();
-      const soft = canvas(SIZE.w, SIZE.h);
-      const g = soft.getContext('2d', { willReadFrequently: true });
+      const g = canvas(SIZE.w, SIZE.h).getContext('2d', { willReadFrequently: true });
       g.drawImage(image, 0, 0, SIZE.w, SIZE.h);
       const all = g.getImageData(0, 0, SIZE.w, SIZE.h);
       const light = soften(all.data);
-      g.putImageData(all, 0, 0);
-      here.set(id, { soft, light });
+      here.set(id, { soft: all.data, light });
     })().catch(() => { here.delete(id); })); // the reel then stands on its own ground
   }
   return coming.get(id);
@@ -84,10 +95,13 @@ export function under(id, look, w, h) {
   if (laid.of !== of) {
     const c = laid.canvas || canvas(w, h);
     const g = c.getContext('2d');
+    const print = inColour(one.soft, one.light, look);
+    const small = canvas(SIZE.w, SIZE.h);
+    small.getContext('2d').putImageData(new ImageData(print.pixels, SIZE.w, SIZE.h), 0, 0);
     g.globalAlpha = 1;
     g.imageSmoothingQuality = 'high';
-    g.drawImage(one.soft, 0, 0, w, h);
-    g.globalAlpha = shadeOf(one.light, look);
+    g.drawImage(small, 0, 0, w, h);
+    g.globalAlpha = shadeOf(print.light, look);
     g.fillStyle = look.flat;
     g.fillRect(0, 0, w, h);
     laid = { of, canvas: c };
