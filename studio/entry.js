@@ -7,11 +7,14 @@
      studio.play(wait)            the film just made, with its sound, in the reel's place, with iPhone's own controls, until
                                   the next show (wait: not until its own button is tapped)
      studio.picture()             what is shown, where it is a picture (picture.js), handed over in pieces as a film is
+     studio.cover(n, { photo, look }) a photograph under its layer, in a look, for a report's cover to stand on (photograph.js),
+                                  as a JPEG in base64: { type: 'cover', n, data, done } a piece at a time, or { type: 'cover', n, why }
      studio.hear(track)           a song by itself, the reel starting over with it ('heard' once it is over); null stops it
      studio.cancel()
    and it answers with messages: { type: 'ready' | 'progress' | 'piece' | 'done' | 'error' | 'playing' | 'heard' }. */
 import { film, canFilm } from './film.js';
-import { arrived, take, waits } from './photograph.js';
+import { H, W } from './draw.js';
+import { arrived, take, under, waits } from './photograph.js';
 import { drawPicture } from './picture.js';
 import { drawFrame, lengthOf, stillMs } from './reel.js';
 import { drawYear, drawYearPicture } from './year.js';
@@ -118,6 +121,24 @@ window.studio = {
     }
     making = false;
     from = 0;
+  },
+  // A4's shape, cut from the middle of the reel's: what a report's cover is printed on (src/core/report.js)
+  async cover(n, { photo, look }) {
+    try {
+      await arrived(photo);
+      const laid = under(photo, look, W, H);
+      if (!laid) throw new Error('empty');
+      const sheet = Object.assign(document.createElement('canvas'), { width: 1190, height: 1684 });
+      const tall = Math.round((W * sheet.height) / sheet.width);
+      const g = sheet.getContext('2d');
+      g.imageSmoothingQuality = 'high';
+      g.drawImage(laid, 0, Math.round((H - tall) / 2), W, tall, 0, 0, sheet.width, sheet.height);
+      const data = sheet.toDataURL('image/jpeg', 0.86).split(',')[1];
+      if (!data) throw new Error('empty');
+      for (let i = 0; i < data.length; i += PIECE) tell({ type: 'cover', n, data: data.slice(i, i + PIECE), done: i + PIECE >= data.length });
+    } catch (e) {
+      tell({ type: 'cover', n, why: (e && e.message) || 'empty' });
+    }
   },
   picture() {
     pictured(content);

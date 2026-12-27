@@ -25,7 +25,9 @@ const ANSWERS = 3000; // and Cancel for the page to stop
    and cancel(). picture(name) → { uri }: what is shown, where it is a picture (core/picture.js). name: the file's; cues: what is heard in it (src/core/reel.js cuesOf). Asked for before the page has opened, a
    reel waits for it and is then made. play(wait): the film just made, watched with its sound in the reel's place, until content
    changes (wait: from its own button). hear(track in base64, or null): a song by itself; onHeard() once it is over or was stopped. content: the reel shown
-   playing; still: one picture of it. label: what the film is, to VoiceOver, once there is one to play. */
+   playing; still: one picture of it. label: what the film is, to VoiceOver, once there is one to play.
+   cover({ photo, look }) → { data }: a photograph under its layer, in a look, as a picture for a report's cover (a data: address);
+   content may then be null, as nothing is shown. Any number may be asked for at once: each is answered by itself. */
 export const Studio = forwardRef(function Studio({ content, still, style, onHeard, label }, ref) {
   const web = useRef(null);
   const ready = useRef(false);
@@ -34,7 +36,12 @@ export const Studio = forwardRef(function Studio({ content, still, style, onHear
   // the photograph a reel stands on goes to the page once, before the reel that asks for it
   const sent = useRef(new Set());
   const bring = (id) => { if (!id || !photographs[id] || !ready.current || sent.current.has(id)) return; sent.current.add(id); run(`studio.photograph('${id}', '${photographs[id]}')`); };
-  const show = () => { bring(content.photo); run(`studio.show(${JSON.stringify(content)}, ${!!still})`); };
+  const show = () => { if (!content) return; bring(content.photo); run(`studio.show(${JSON.stringify(content)}, ${!!still})`); };
+  // a cover's photograph: asked for by number, and waiting until the page is there
+  const covers = useRef(new Map());
+  const count = useRef(0);
+  const cover = (n) => { const c = covers.current.get(n); if (!c || !c.ask || !ready.current) return; bring(c.photo); run(c.ask); c.ask = null; };
+  const uncover = (why) => { for (const c of covers.current.values()) c.no(new Error(why)); covers.current.clear(); };
   const fail = (why, more) => {
     const j = job.current;
     job.current = null;
@@ -43,7 +50,7 @@ export const Studio = forwardRef(function Studio({ content, still, style, onHear
     try { if (j.file) j.file.delete(); } catch (e) { /* gone */ }
     j.no(Object.assign(new Error(why), { more }));
   };
-  const afresh = () => { ready.current = false; if (web.current) web.current.reload(); };
+  const afresh = () => { ready.current = false; uncover('stopped'); if (web.current) web.current.reload(); };
   const begin = () => {
     const j = job.current;
     if (!j || !j.ask) return;
@@ -53,7 +60,7 @@ export const Studio = forwardRef(function Studio({ content, still, style, onHear
     j.ask = null;
   };
   useEffect(show, [content, still]);
-  useEffect(() => () => fail('cancelled'), []);
+  useEffect(() => () => { fail('cancelled'); uncover('cancelled'); }, []);
   useImperativeHandle(ref, () => ({
     make: ({ content: reel, name, music, cues, onProgress }) => new Promise((ok, no) => {
       if (job.current) { no(new Error('stopped')); return; }
@@ -64,6 +71,11 @@ export const Studio = forwardRef(function Studio({ content, still, style, onHear
       if (job.current) { no(new Error('stopped')); return; }
       job.current = { ok, no, name: `${name}.png`, file: null, ask: 'studio.picture()', wait: null };
       if (ready.current) begin(); else job.current.wait = setTimeout(() => fail('stopped'), OPENING);
+    }),
+    cover: ({ photo, look }) => new Promise((ok, no) => {
+      const n = ++count.current;
+      covers.current.set(n, { ok, no, parts: [], photo, ask: `studio.cover(${n}, ${JSON.stringify({ photo, look })})` });
+      cover(n);
     }),
     play: (wait) => run(`studio.play(${!!wait})`),
     hear: (track) => run(`studio.hear(${JSON.stringify(track || null)})`),
@@ -79,7 +91,16 @@ export const Studio = forwardRef(function Studio({ content, still, style, onHear
   const heard = (event) => {
     let m;
     try { m = JSON.parse(event.nativeEvent.data); } catch (e) { return; }
-    if (m.type === 'ready') { ready.current = true; sent.current.clear(); show(); begin(); return; }
+    if (m.type === 'ready') { ready.current = true; sent.current.clear(); show(); begin(); for (const n of [...covers.current.keys()]) cover(n); return; }
+    if (m.type === 'cover') {
+      const c = covers.current.get(m.n);
+      if (!c) return;
+      if (m.data) c.parts.push(m.data);
+      if (!m.done && !m.why) return;
+      covers.current.delete(m.n);
+      if (m.why) c.no(new Error(m.why)); else c.ok({ data: `data:image/jpeg;base64,${c.parts.join('')}` });
+      return;
+    }
     if (m.type === 'heard') { if (onHeard) onHeard(); return; }
     const j = job.current;
     if (!j) return;

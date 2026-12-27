@@ -648,6 +648,15 @@ const WALKS = {
     await w.tap('Back');
     await w.tap('Match Report');
     await w.sees({ button: 'Share' });
+    // its cover takes a colour and a photograph, and a link needs an account
+    const cover = () => w.page.evaluate(() => { const f = document.querySelector('iframe[title="Report"]'); const d = f ? f.srcdoc : ''; return d.slice(d.indexOf('<section class="page cover'), d.indexOf('</section>')); });
+    if (!(await cover()).includes('class="glow"') || !(await cover()).includes('>Winner<')) throw new Error('the cover has no light or no winner');
+    await w.page.getByRole('radio', { name: 'Sky' }).first().click({ timeout: 4000 });
+    await w.page.getByRole('radio', { name: 'The Net' }).first().click({ timeout: 4000 });
+    await w.page.waitForFunction(() => { const f = document.querySelector('iframe[title="Report"]'); return !!f && f.srcdoc.includes('<img class="ground" src="data:image/jpeg;base64,') && f.srcdoc.includes('color:#5AC8FA'); }, null, { timeout: 15000 });
+    if ((await cover()).includes('class="scan"')) throw new Error('a code nobody asked for');
+    await w.sees({ button: 'Share' });
+    await w.page.getByRole('button', { name: /^QR Code/ }).first().waitFor({ state: 'visible', timeout: 4000 }); // to Your Account, as nobody is signed in
     await w.tap('Back');
     await w.tap('Make the Reel');
     await w.tap('Back');

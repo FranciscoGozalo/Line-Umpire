@@ -9,7 +9,7 @@ import { backgroundOf } from '../core/photographs';
 import { yearInWords, yearNamed, yearPicture, yearReel } from '../core/year';
 import { stayAwake } from '../awake';
 import { choices, choose } from '../narrator';
-import { previewMade, previewPane } from '../preview';
+import { previewMade, previewMaking, previewPane } from '../preview';
 import { useUmpire } from '../umpire';
 import { Studio } from '../ui/Studio';
 import { Backgrounds } from '../ui/backgrounds';
@@ -17,6 +17,7 @@ import { Panel } from '../ui/card';
 import { Colours } from '../ui/colours';
 import { CloseIcon, ShareIcon } from '../ui/icons';
 import { Choice, Go, Row, Rows, Section, SwitchRow, Tx, useReduceMotion } from '../ui/kit';
+import { Making, reelGround } from '../ui/making';
 import { Page, usePaneWidth, useShape } from '../ui/page';
 import { themed, useType } from '../ui/theme';
 import { WRONG } from './Reel';
@@ -46,10 +47,11 @@ export default function Year({ back, id }) {
   const busy = useRef(false);
   const year = useMemo(() => (which ? yearNamed(matches, which, initials) : null), [matches, which, initials]);
   const look = lookOf(paint.colour, paint.hue);
+  const ground = useMemo(() => reelGround(look), [paint.colour, paint.hue]); // of the space the reel is made in
   const reel = as === 'reel';
   const picture = useMemo(() => (year ? yearPicture(year, { look }) : null), [year, look]);
   const film = useMemo(() => (year ? yearReel(year, { look, photo }) : null), [year, look, photo]);
-  useEffect(() => { if (previewMade && film) setMade({ uri: null, film }); return () => stayAwake(false); }, []);
+  useEffect(() => { if (previewMade && film) setMade({ uri: null, film }); if (previewMaking) setMaking(0.42); return () => stayAwake(false); }, []);
   // once it is on the page, after the studio has been shown the same reel
   useEffect(() => { if (made && studio.current) studio.current.play(still); }, [made]);
   if (!year) return <Page title="Your Year" onBack={back} left={<Tx style={T.say}>Your year comes once you’ve played two matches in it.</Tx>} />;
@@ -97,12 +99,12 @@ export default function Year({ back, id }) {
       bar="Your Year"
       over
       within={filming ? 'making' : made ? 'made' : null}
-      left={<View style={[s.frame, { height: tall, width: Math.floor(tall * (reel ? 9 / 16 : 0.8)) }]}><Studio key={as} ref={studio} content={reel ? (made ? made.film : film) : picture} still={!reel || (still && !filming)} label={reel ? (made ? 'Your reel' : null) : yearInWords(picture)} style={s.view} /></View>}
+      left={<View style={[s.frame, { height: tall, width: Math.floor(tall * (reel ? 9 / 16 : 0.8)) }]}><Studio key={as} ref={studio} content={reel ? (made ? made.film : film) : picture} still={!reel || (still && !filming)} label={reel ? (made ? 'Your reel' : null) : yearInWords(picture)} style={s.view} /><Making show={filming} colours={ground} accent={look.accent} /></View>}
       foot={foot}
       right={filming ? (
         <View style={s.making} accessible accessibilityRole="progressbar" accessibilityLabel="Making the reel" accessibilityValue={{ min: 0, max: 100, now: Math.round(making * 100) }}>
           <Tx style={T.name}>Making the reel…</Tx>
-          <Tx style={[T.say, T.num]}>{`${Math.max(0, Math.ceil(seconds * (1 - making)))} seconds left. Umpire has to stay in front.`}</Tx>
+          <Tx style={[T.say, T.num]}>{`${Math.max(0, Math.ceil(seconds * (1 - making)))} seconds left. Keep Umpire open.`}</Tx>
           <View style={s.track}><View style={[s.done, { width: `${making * 100}%` }]} /></View>
         </View>
       ) : (

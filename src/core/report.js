@@ -2,12 +2,20 @@
    The first is the result; then the match in a paragraph or two with its line, point by point; every number, in the parts they are
    looked at in; and the games one by one. Never what Apple Watch measured, nor where it was played.
 
-     reportOf(match, { day, time, paragraphs })   the pages, as one HTML document for iPhone to make a PDF of (src/report.js)
+     reportOf(match, { day, time, paragraphs, look, ground, code })   the pages, as one HTML document for iPhone to make a PDF of
+                                                                      (src/report.js)
+
+   Its cover has the choices a reel has (Francisco, 27 December 2026: "The report should have options for the cover it should also use
+   pills like the tennis broker does and offer a QR code to see it online on the web"): look, the colour your side wears (looks.js),
+   with a ground of the same family; ground, a photograph already under its layer, as the reel prints it (studio/photograph.js), for
+   the cover to stand on; code, the match's link as a code to scan (src/qr.js), where it has one and it was asked for. Pills say what
+   is so of a thing in a word: the match's rules and its winner on the cover, a break of serve among the games.
 
    Every page is laid out here to its own height (A4, in points), and a part that doesn't fit goes whole to the next: a printed page
    never breaks a table in two. */
 import { flowIn, marksOf, placed, setEnds, setWords as underLine } from './chart.js';
 import { partsOf, unseenWords } from './figures.js';
+import { colour, hueOf } from './looks.js';
 import { formatWords, resultOf, sideLabels, winnerOf } from './match.js';
 import { NAME } from './brand.js';
 import { long, momentsOf, playersTable, setWords, statsOf, taleOf } from './stats.js';
@@ -29,7 +37,7 @@ const LIME = '#D7F24A';
 const esc = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const lines = (text, each) => Math.max(1, Math.ceil(String(text).length / each)); // how many a text takes, on the safe side
 
-export function reportOf(match, { day = '', time = '', paragraphs = [], printed = false } = {}) {
+export function reportOf(match, { day = '', time = '', paragraphs = [], printed = false, look = null, ground = null, code = null } = {}) {
   const stats = statsOf(match);
   const names = sideLabels(match.setup);
   const { sets } = resultOf(match);
@@ -57,7 +65,7 @@ export function reportOf(match, { day = '', time = '', paragraphs = [], printed 
   const played = gamesOf(match, stats, names);
   for (let i = 0; i < played.length; i += 2) {
     const two = played.slice(i, i + 2);
-    put((i ? 0 : 34) + 26 + Math.max(...two.map((x) => x.rows.length)) * 19 + 16, `${i ? '' : '<h2>Game by game</h2>'}<div class="sets">${two.map((x) => `<div class="set"><h3>${esc(x.title)}</h3>${x.rows.map(([after, words, broke]) => `<div class="game${broke ? ' broke' : ''}"><b>${esc(after)}</b><span>${esc(words)}</span></div>`).join('')}</div>`).join('')}</div>`);
+    put((i ? 0 : 34) + 26 + Math.max(...two.map((x) => x.rows.length)) * 19 + 16, `${i ? '' : '<h2>Game by game</h2>'}<div class="sets">${two.map((x) => `<div class="set"><h3>${esc(x.title)}</h3>${x.rows.map(([after, words, broke]) => `<div class="game${broke ? ' broke' : ''}"><b>${esc(after)}</b><span>${esc(words)}</span>${broke ? '<em class="pill">Break</em>' : ''}</div>`).join('')}</div>`).join('')}</div>`);
   }
 
   const pages = [];
@@ -69,7 +77,7 @@ export function reportOf(match, { day = '', time = '', paragraphs = [], printed 
   }
   const running = `${names.join(' v ')}${day ? `, ${day}` : ''}`;
   const all = [
-    cover({ match, stats, names, sets, winner, day, time }),
+    cover({ match, stats, names, sets, winner, day, time, look, ground, code }),
     ...pages.map((of, i) => `<section class="page"><header>${mark(15)}<span>${esc(running)}</span></header><main>${of.map((b) => `<div class="part" style="height:${b.h}px">${b.html}</div>`).join('')}</main><footer><span>${esc(NAME)}</span><span>${i + 2} of ${pages.length + 1}</span></footer></section>`),
   ];
   return `<!doctype html><html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=${PAPER.w}"><title>${esc(running)}</title><style>@page{size:${PAPER.w * (printed ? PRINTED : 1)}px ${PAPER.h * (printed ? PRINTED : 1)}px;margin:0}${printed ? `html{zoom:${PRINTED}}` : ''}${STYLE}</style></head><body>${all.join('')}</body></html>`;
@@ -81,7 +89,7 @@ const mark = (size, colour = GREEN) => `<svg class="mark" width="${size}" height
 // The cover's light, in its top right corner: rings of one faint lime each, laid on one another. A gradient that fades to
 // nothing is printed by iOS as a solid disc on a black square (seen in a PDF made on a simulator), where a plain faint colour is kept.
 const LIGHT = [[0, 0.26], [0.5, 0.09], [1, 0]]; // how strong, from its middle to its edge
-function glow(w = 560, h = 480, rings = 56) {
+function glow(fill = LIME, w = 560, h = 480, rings = 56) {
   const at = (f) => { const i = f <= LIGHT[1][0] ? 0 : 1; const [f0, a0] = LIGHT[i]; const [f1, a1] = LIGHT[i + 1]; return a0 + ((a1 - a0) * (f - f0)) / (f1 - f0); };
   let under = 0;
   const all = Array.from({ length: rings }, (_, k) => {
@@ -91,14 +99,30 @@ function glow(w = 560, h = 480, rings = 56) {
     const f = 1 - k / rings;
     return `<ellipse cx="${w / 2}" cy="${h / 2}" rx="${((w / 2) * f).toFixed(1)}" ry="${((h / 2) * f).toFixed(1)}" fill-opacity="${a.toFixed(4)}"/>`;
   });
-  return `<svg class="glow" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" fill="${LIME}">${all.join('')}</svg>`;
+  return `<svg class="glow" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" fill="${fill}">${all.join('')}</svg>`;
 }
 
-function cover({ match, stats, names, sets, winner, day, time }) {
-  const size = Math.min(46, Math.floor(300 / (Math.max(...names.map((n) => n.length)) * 0.56)));
-  const side = (x) => `<div class="side${x ? '' : ' you'}"><b style="font-size:${size}px">${esc(names[x])}</b>${sets.map((g) => `<i class="${winner != null && g[x] < g[1 - x] ? 'lost' : ''}">${g[x]}</i>`).join('')}</div>`;
-  const about = [[day, 'Played'], [time, 'Began'], [long(stats.minutes), 'On court'], [formatWords(match.setup.format).replace(' · ', ', ').replace(' · ', ', '), 'The match']].filter(([v]) => v);
-  return `<section class="page cover">${glow()}<div class="brand">${mark(24, LIME)}<span>${esc(NAME)}</span></div><div class="middle"><h1>Match Report</h1>${side(0)}${side(1)}<p>${esc(taleOf(match, stats))}</p></div><div class="about">${about.map(([v, k]) => `<div><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join('')}</div></section>`;
+/* The cover's own colours. Lime's is the app's deep green, as its cards are; another colour's is as deep, in the colour its look has
+   at its foot (looks.js: the next colour along), so every one of them holds the cover's small white words as the green does. */
+const ON_PHOTO = 'rgba(255,255,255,.86)'; // the small words, over a photograph
+export function coverColours(look) {
+  if (!look || look.id === 'lime' || !look.lights) return { accent: LIME, top: '#255A45', foot: '#1A4331', on: '#17382A' };
+  const h = hueOf(look.lights[1][0].split(',').map(Number));
+  return { accent: look.accent, top: colour(0.43, 0.075, h), foot: colour(0.35, 0.062, h), on: colour(0.27, 0.05, h) };
+}
+
+function cover({ match, stats, names, sets, winner, day, time, look, ground, code }) {
+  const c = coverColours(look);
+  // the names as large as they fit beside the sets, and the winner's pill
+  const beside = sets.reduce((w, g) => w + (Math.max(...g) > 9 ? 48 : 26) + 18, 0) + (winner != null ? 84 : 0);
+  const size = Math.max(22, Math.min(46, Math.floor((WIDE - beside) / (Math.max(...names.map((n) => n.length)) * 0.56))));
+  const side = (x) => `<div class="side"${x ? '' : ` style="color:${c.accent}"`}><b style="font-size:${size}px"><span>${esc(names[x])}</span>${winner === x ? `<em class="pill" style="background:${c.accent};color:${c.on}">Winner</em>` : ''}</b>${sets.map((g) => `<i class="${winner != null && g[x] < g[1 - x] ? 'lost' : ''}">${g[x]}</i>`).join('')}</div>`;
+  const rules = [match.setup.kind === 'doubles' ? 'Doubles' : 'Singles', ...formatWords(match.setup.format).split(' · ').map(cap)];
+  const about = [[day, 'Played'], [time, 'Began'], [long(stats.minutes), 'On court']].filter(([v]) => v);
+  // the code, and where its address is given a link too: read on the iPhone it was sent to, a report's code can't be scanned
+  const [open, shut] = code && code.address ? [`<a class="scan" href="${esc(code.address)}">`, '</a>'] : ['<div class="scan">', '</div>'];
+  const scan = code ? `${open}<div><span>Online</span><b>Scan to see the match</b></div><svg role="img" aria-label="A code to scan, which opens the match online" width="76" height="76" viewBox="-3 -3 ${code.n + 6} ${code.n + 6}" shape-rendering="crispEdges"><rect x="-3" y="-3" width="${code.n + 6}" height="${code.n + 6}" rx="2.4" fill="#fff"/><path d="${code.d}" fill="${INK}"/></svg>${shut}` : '';
+  return `<section class="page cover${ground ? ' photo' : ''}" style="background:${ground ? c.foot : `linear-gradient(${c.top},${c.foot})`}">${ground ? `<img class="ground" src="${ground}" alt="">` : glow(c.accent)}<div class="brand">${mark(24, c.accent)}<span>${esc(NAME)}</span></div><div class="middle"><h1>Match Report</h1><div class="pills">${rules.map((r) => `<em class="pill">${esc(r)}</em>`).join('')}</div>${side(0)}${side(1)}<p>${esc(taleOf(match, stats))}</p></div><div class="about">${about.map(([v, k]) => `<div><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join('')}${scan}</div></section>`;
 }
 
 const row = (r) => `<div class="row"><b class="you">${esc(r.values[0])}</b><span>${esc(r.title)}</span><b>${esc(r.values[1])}</b><div class="bars"><i style="flex:${Math.max(0.001, r.share[0]).toFixed(3)}"></i><i style="flex:${Math.max(0.001, r.share[1]).toFixed(3)}"></i></div></div>`;
@@ -172,20 +196,29 @@ h3{font-size:12px;line-height:16px;height:26px;color:${SOFT};font-weight:600}
 .sets{display:flex;gap:26px}.set{flex:1;min-width:0}.set:only-child{max-width:236px}
 .game{height:19px;border-top:1px solid rgba(15,21,18,.1);display:flex;align-items:center;gap:10px;font-size:11px;color:${SOFT};white-space:nowrap}
 .game b{width:34px;color:${INK};font-variant-numeric:tabular-nums}
+.game span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
 .game.broke span{color:${INK};font-weight:600}
-.cover{background:linear-gradient(#255A45,#1A4331);color:#fff}
+/* a pill: what is so of a thing, in a word */
+.pill{flex:none;display:inline-block;font-style:normal;font-weight:700;white-space:nowrap;height:13px;line-height:13px;padding:0 6px;border-radius:7px;font-size:7.5px;letter-spacing:.1px;background:#E3F0DC;color:#1F5A3D}
+.cover{color:#fff}
+.ground{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:cover}
+.cover .pill{height:20px;line-height:20px;padding:0 10px;border-radius:10px;font-size:9.5px;background:rgba(255,255,255,.16);color:#fff}
+.pills{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:22px}
 .glow{position:absolute;right:-190px;top:-190px}
 .brand{position:absolute;left:${SIDE}px;top:52px;display:flex;align-items:center;gap:9px;font-size:15px;font-weight:600}
 .middle{position:absolute;left:${SIDE}px;right:${SIDE}px;top:266px}
-h1{font-size:15px;font-weight:500;color:rgba(255,255,255,.82);margin-bottom:14px}
+h1{font-size:15px;font-weight:500;color:rgba(255,255,255,.82);margin-bottom:12px}
 .side{display:flex;align-items:baseline;gap:18px;line-height:1.24}
-.side b{flex:1;letter-spacing:-1.2px;font-weight:700}
+.side b{flex:1;min-width:0;display:flex;align-items:center;gap:12px;letter-spacing:-1.2px;font-weight:700}
+.side b span{white-space:nowrap}
+.side b .pill{letter-spacing:.1px;position:relative;top:2px}
 .side i{font-style:normal;font-size:40px;font-weight:600;font-variant-numeric:tabular-nums;letter-spacing:-1px;min-width:26px;text-align:right}
 .side .lost{opacity:.5}
-.side.you{color:${LIME}}
 .middle p{font-size:18px;line-height:25px;margin-top:20px;color:rgba(255,255,255,.88);max-width:420px}
-.about{position:absolute;left:${SIDE}px;right:${SIDE}px;bottom:54px;display:flex;gap:28px;border-top:1px solid rgba(255,255,255,.22);padding-top:16px}
+.about{position:absolute;left:${SIDE}px;right:${SIDE}px;bottom:54px;display:flex;align-items:flex-end;gap:24px;border-top:1px solid rgba(255,255,255,.22);padding-top:16px}
 .about span{display:block;font-size:11px;color:rgba(255,255,255,.7);margin-bottom:3px}
 .about b{font-size:13px;font-weight:600}
-.about div{flex:none;white-space:nowrap}.about div:last-child{flex:1;min-width:0;white-space:normal}
+.about div{flex:none;white-space:nowrap}
+.scan{margin-left:auto;display:flex;align-items:flex-end;gap:14px;text-align:right;color:inherit;text-decoration:none}.scan svg{display:block}.scan div{white-space:normal;max-width:84px}
+.photo h1,.photo .middle p{color:#fff}.photo .about span{color:${ON_PHOTO}}.photo .about{border-top-color:rgba(255,255,255,.4)}.photo .pills .pill{background:rgba(255,255,255,.22)}
 `;

@@ -7,6 +7,7 @@ export const previewScreen = sample && sample.screen;
 export const previewed = sample && sample.state;
 export const previewMake = !!(sample && sample.make);
 export const previewMade = !!(sample && sample.made);
+export const previewMaking = (sample && sample.making) || null; // a reel or a report as it is while it is made: story, record, song or film
 export const previewPane = (sample && sample.pane) || null;
 export const previewWriter = (sample && sample.writer) || null; // where a stand-in for Claude is (tools/pretend-claude.mjs)
 export const previewApple = (sample && sample.apple) || null; // how Apple's model stands: ready, limit or wait

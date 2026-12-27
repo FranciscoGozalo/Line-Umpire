@@ -1,0 +1,111 @@
+/* A match's report (src/core/report.js): its cover's choices, its pills and its code. What is in it of the players is test/kept.test.mjs's. */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import { pastMatches } from '../src/core/sample.js';
+import { editMatch, formatWords, resultOf, winnerOf } from '../src/core/match.js';
+import { COLOURS, contrast, lookOf } from '../src/core/looks.js';
+import { coverColours, PAPER, PRINTED, reportOf } from '../src/core/report.js';
+import { statsOf } from '../src/core/stats.js';
+import { codeOf } from '../src/qr.js';
+
+const all = pastMatches();
+const told = { day: 'Sun, Dec 20, 2026', time: '10:32 AM', paragraphs: ['A paragraph.'] };
+const coverOf = (html) => html.slice(html.indexOf('<section class="page cover'), html.indexOf('</section>'));
+const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+const over = (ink, share, ground) => rgb(ink).map((v, i) => Math.round(v * share + rgb(ground)[i] * (1 - share)));
+
+test('the cover says the match’s rules in pills, and the winner’s side alone is the winner', () => {
+  for (const m of all) {
+    const cover = coverOf(reportOf(m, told));
+    const pills = [...cover.matchAll(/<em class="pill"[^>]*>([^<]+)<\/em>/g)].map((x) => x[1]);
+    const rules = formatWords(m.setup.format).split(' · ').map((r) => r.charAt(0).toUpperCase() + r.slice(1));
+    assert.deepEqual(pills.filter((p) => p !== 'Winner'), [m.setup.kind === 'doubles' ? 'Doubles' : 'Singles', ...rules]);
+    // beside the name of the side that won, and nowhere else
+    const sides = cover.split('<div class="side"').slice(1, 3);
+    assert.deepEqual(sides.map((s) => s.includes('>Winner<')), [0, 1].map((x) => winnerOf(m) === x));
+  }
+  // nobody has won a match that wasn't finished
+  const unfinished = editMatch(all[0], { sets: resultOf(all[0]).sets.slice(0, 1).concat([[2, 3]]) });
+  assert.equal(winnerOf(unfinished), null);
+  assert.ok(!coverOf(reportOf(unfinished, told)).includes('>Winner<'));
+});
+
+test('a break of serve is marked among the games, once for each there was', () => {
+  for (const m of all) {
+    const breaks = statsOf(m).list.filter((g) => !g.tiebreak && !g.unseen && g.server !== g.side).length;
+    assert.equal(reportOf(m, told).split('<em class="pill">Break</em>').length - 1, breaks);
+  }
+});
+
+test('the code is on the cover only where it is given, on white, with room around it', () => {
+  const qrcode = createRequire(import.meta.url)('qrcode-generator');
+  const code = qrcode(0, 'M');
+  code.addData('https://the-tennis-umpire.netlify.app/m/q0Zt5xSg4yPq3hT8mVb2Lw');
+  code.make();
+  const n = code.getModuleCount();
+  let d = '';
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (code.isDark(y, x)) d += `M${x} ${y}h1v1h-1z`;
+  const plain = reportOf(all[0], told);
+  assert.ok(!plain.includes('class="scan"') && !/Scan to see/.test(plain));
+  const coded = coverOf(reportOf(all[0], { ...told, code: { n, d } }));
+  assert.ok(coded.includes('Scan to see the match'));
+  // three squares of white on every side of it, as a code needs to be read
+  assert.ok(coded.includes(`viewBox="-3 -3 ${n + 6} ${n + 6}"`) && coded.includes(`width="${n + 6}" height="${n + 6}" rx="2.4" fill="#fff"`));
+  assert.ok(coded.includes(`<path d="${d}"`));
+  // and the rest of the report is the same with it or without
+  assert.equal(reportOf(all[0], { ...told, code: { n, d } }).split('</section>').slice(1).join(), plain.split('</section>').slice(1).join());
+});
+
+test('every colour’s cover holds its words: the small white ones, your side’s name and the winner’s pill', () => {
+  const looks = [...COLOURS.filter((c) => c.id !== 'any').map((c) => lookOf(c.id)), ...Array.from({ length: 24 }, (_, i) => lookOf('any', i * 15))];
+  for (const look of looks) {
+    const c = coverColours(look);
+    for (const ground of [c.top, c.foot]) {
+      assert.ok(contrast(over('#FFFFFF', 0.7, ground), ground) >= 4.5, `${look.id} ${look.accent}: the small words on ${ground}`);
+      assert.ok(contrast(c.accent, ground) >= 3, `${look.id} ${look.accent}: the name on ${ground}`); // large words
+      // a rule's pill: white on a sixth of white over the ground
+      assert.ok(contrast('#FFFFFF', over('#FFFFFF', 0.16, ground)) >= 4.5, `${look.id}: a pill on ${ground}`);
+    }
+    assert.ok(contrast(c.on, c.accent) >= 4.5, `${look.id} ${look.accent}: the winner’s pill`);
+  }
+  // lime's is the app's own green, as it was
+  assert.deepEqual(coverColours(lookOf('lime')), { accent: '#D7F24A', top: '#255A45', foot: '#1A4331', on: '#17382A' });
+  assert.deepEqual(coverColours(null), coverColours(lookOf('lime')));
+  const sky = coverOf(reportOf(all[0], { ...told, look: lookOf('sky') }));
+  assert.ok(sky.includes(`linear-gradient(${coverColours(lookOf('sky')).top},${coverColours(lookOf('sky')).foot})`) && sky.includes(`color:${lookOf('sky').accent}`) && !sky.includes('#D7F24A'));
+});
+
+test('on a photograph the cover has no light of its own, and its small words are lighter', () => {
+  const ground = 'data:image/jpeg;base64,AAAA';
+  const html = reportOf(all[0], { ...told, ground, look: lookOf('rose') });
+  const cover = coverOf(html);
+  assert.ok(cover.startsWith('<section class="page cover photo"') && cover.includes(`<img class="ground" src="${ground}" alt="">`) && !cover.includes('class="glow"'));
+  assert.ok(!coverOf(reportOf(all[0], told)).includes('<img') && coverOf(reportOf(all[0], told)).includes('class="glow"'));
+  // a light that fades to nothing is printed by iOS as a disc on black: the cover's is rings of one colour each
+  assert.ok(!/radial-gradient|rgba\([^)]*,\s*0\)/.test(reportOf(all[0], told)));
+});
+
+test('for iOS to print, the pages are laid out a quarter larger, and are the same pages', () => {
+  const [plain, printed] = [reportOf(all[0], told), reportOf(all[0], { ...told, printed: true })];
+  assert.equal(PRINTED, 1.25);
+  assert.ok(printed.includes(`html{zoom:${PRINTED}}`) && printed.includes(`@page{size:${PAPER.w * PRINTED}px ${PAPER.h * PRINTED}px;margin:0}`));
+  assert.ok(!plain.includes('zoom:') && plain.includes(`@page{size:${PAPER.w}px ${PAPER.h}px;margin:0}`));
+  assert.equal(printed.slice(printed.indexOf('<body>')), plain.slice(plain.indexOf('<body>')));
+});
+
+test('a link’s code is drawn a run at a time, and is square for square the code', () => {
+  const qrcode = createRequire(import.meta.url)('qrcode-generator');
+  for (const address of ['https://the-tennis-umpire.netlify.app/m/q0Zt5xSg4yPq3hT8mVb2Lw', 'https://the-tennis-umpire.netlify.app/m/A', `https://the-tennis-umpire.netlify.app/m/${'x'.repeat(60)}`]) {
+    const code = qrcode(0, 'M');
+    code.addData(address);
+    code.make();
+    const { n, d } = codeOf(address);
+    assert.equal(n, code.getModuleCount());
+    const dark = Array.from({ length: n }, () => new Array(n).fill(false));
+    for (const [, x, y, run] of d.matchAll(/M(\d+) (\d+)h(\d+)v1h-\d+z/g)) for (let i = 0; i < Number(run); i++) { assert.equal(dark[y][Number(x) + i], false); dark[y][Number(x) + i] = true; }
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) assert.equal(dark[y][x], code.isDark(y, x), `${x},${y}`);
+    // nothing in it but those runs
+    assert.equal(d.replace(/M\d+ \d+h\d+v1h-\d+z/g, ''), '');
+  }
+});

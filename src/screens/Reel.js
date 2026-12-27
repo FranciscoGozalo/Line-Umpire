@@ -22,7 +22,7 @@ import { styleOf } from '../core/styles';
 import { stayAwake } from '../awake';
 import { keyNow } from '../elevenlabs';
 import { choices, choose, forgetLines, recordedFor, recordingOf, recordLine, tidy, useStory } from '../narrator';
-import { previewHearing, previewKeys, previewMade, previewMake, previewPane, previewScreen } from '../preview';
+import { previewHearing, previewKeys, previewMade, previewMake, previewMaking, previewPane, previewScreen } from '../preview';
 import { composeSong, composing, keepSong, keptSongs, songById, songData, songFor } from '../songs';
 import { useMatch } from '../trial';
 import { canSay, useUmpire } from '../umpire';
@@ -32,6 +32,7 @@ import { Panel } from '../ui/card';
 import { Colours } from '../ui/colours';
 import { CloseIcon, ShareIcon } from '../ui/icons';
 import { Go, Row, Rows, Section, SwitchRow, Tx, useReduceMotion } from '../ui/kit';
+import { Making, reelGround } from '../ui/making';
 import { useNamed } from '../ui/named';
 import { Page, useShape } from '../ui/page';
 import { themed, useType } from '../ui/theme';
@@ -134,6 +135,7 @@ function Build({ go, back, match, plot, where, names }) {
   const speaks = narrator && voiced;
   const textOf = (part) => deliveryOf(part, plot, style);
   const look = lookOf(paint.colour, paint.hue);
+  const ground = useMemo(() => reelGround(look), [paint.colour, paint.hue]); // of the space it is made in
   const options = {
     lines: story.lines, title: story.title, umpire, narrator: speaks, tracks, look, photo,
     seconds: (part) => (part.who === 'umpire' ? (calls.get(part.call) || {}).seconds : part.who === 'narrator' ? recordedFor(textOf(part)) : null),
@@ -154,6 +156,7 @@ function Build({ go, back, match, plot, where, names }) {
   useEffect(() => {
     // a simulator asked to make one as it opens, or shown it as it is once made (preview.js)
     if (previewMade) setMade({ uri: null, film: reel, gap: null, song: null });
+    if (previewMaking) setMaking(previewMaking === 'story' ? { story: true } : previewMaking === 'record' ? { recording: 3, of: 8 } : previewMaking === 'song' ? { song: 'Grass Court' } : { at: 0.42 });
     const asked = previewMake ? setTimeout(make, 4000) : null;
     return () => { clearTimeout(asked); stopped.current = true; stopWaiting.current(); stayAwake(false); };
   }, []);
@@ -321,7 +324,7 @@ function Build({ go, back, match, plot, where, names }) {
         bar={`${seconds} seconds`}
         over
         within={making ? 'making' : made ? 'made' : pane}
-        left={<><View style={[s.film, { height: tall }, alone && s.away]}><Studio ref={studio} content={film} still={still && !(making && making.at != null)} label={made ? 'Your reel' : null} onHeard={() => setHearing(null)} style={s.view} /></View>{alone ? right : null}</>}
+        left={<><View style={[s.film, { height: tall }, alone && s.away]}><Studio ref={studio} content={film} still={still && !(making && making.at != null)} label={made ? 'Your reel' : null} onHeard={() => setHearing(null)} style={s.view} /><Making show={!!making} colours={ground} accent={look.accent} /></View>{alone ? right : null}</>}
         foot={foot}
         right={alone ? null : right}
       />

@@ -3,10 +3,10 @@
 import React, { useEffect, useMemo } from 'react';
 import { Share, StyleSheet, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
-import qrcode from 'qrcode-generator';
 import { addressOf, follow, linkTo, unlink, useAccount } from '../account';
 import { isOver } from '../core/match';
 import { previewScreen } from '../preview';
+import { codeOf } from '../qr';
 import { useUmpire } from '../umpire';
 import { useAsk } from '../ui/ask';
 import { Panel } from '../ui/card';
@@ -17,15 +17,7 @@ import { Page, useShape } from '../ui/page';
 import { useColours, useType } from '../ui/theme';
 
 function Code({ address, size }) {
-  const { n, d } = useMemo(() => {
-    const code = qrcode(0, 'M');
-    code.addData(address);
-    code.make();
-    const n = code.getModuleCount();
-    let d = '';
-    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (code.isDark(y, x)) d += `M${x} ${y}h1v1h-1z`;
-    return { n, d };
-  }, [address]);
+  const { n, d } = useMemo(() => codeOf(address), [address]);
   return <View style={s.code} accessible accessibilityRole="image" accessibilityLabel="The link as a code to scan"><Svg width={size} height={size} viewBox={`0 0 ${n} ${n}`}><Path d={d} fill="#0F1512" /></Svg></View>;
 }
 

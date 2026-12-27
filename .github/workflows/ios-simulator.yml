@@ -222,7 +222,9 @@ jobs:
           }
           report "screen=report" iphone-14-report
           report "screen=report&about=1" iphone-14-report-doubles
-          report "screen=report&paper=small" iphone-14-report-small
+          report "screen=report&colour=sky&cover=net&account=linked" iphone-14-report-cover
+          # the space a report is made in, as it is while it is made: a rally, moved by iOS itself
+          show "screen=report&making=1&colour=rose" iphone-14-report-making
           show "screen=account" iphone-18-account
           show "screen=connect&about=elevenlabs" iphone-18-connect
           show "screen=match" iphone-14-match
