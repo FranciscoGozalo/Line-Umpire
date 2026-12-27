@@ -1,13 +1,14 @@
 /* The space something is being made for, until it is there (Francisco, 27 December 2026: "on the 'space' where they'll be add an
    animation like you have here on claude when opening an artefact. Just make it tennis inspired"): a rally. A ball is struck, clears
-   the net, lands and comes up to be struck back, over and over, on the ground the report or the reel will have.
+   the net, lands and comes up to be struck back, over and over, on the ground the report or the reel will have, at the pace a
+   rally has (core/rally.js: "it should be paced like tennis").
 
    Everything in it moves by transform and opacity alone, so iPhone keeps it moving while the app itself is busy making the thing.
    Nothing of it is said: what is being made is said by the words with it, or beside it. Reduce Motion: the ball at rest over the net. */
 import React, { memo, useEffect, useId, useRef, useState } from 'react';
 import { Animated, Easing, Platform, StyleSheet, View } from 'react-native';
 import Svg, { Defs, Ellipse, LinearGradient, Path, RadialGradient, Stop } from 'react-native-svg';
-import { heightAt, NET, REACH, RUN, STROKE, TOP } from '../core/rally';
+import { LOOP, NET, REACH, RESTS, RUN, TOP } from '../core/rally';
 import { Tx } from './kit';
 import { Tone, useIncreaseContrast, useReduceMotion, useType } from './theme';
 
@@ -24,8 +25,9 @@ const cast = { inputRange: TIMES, outputRange: RUN.map((p) => 0.34 - 0.24 * (p.h
 const spread = { inputRange: TIMES, outputRange: RUN.map((p) => 1 + 0.9 * (p.h / TOP)) };
 
 const BALL = 11;
-// what follows it, each a little later, smaller and fainter: [how much later (of a stroke), how large, how strong]
-const TAIL = [[0.016, 10, 0.34], [0.032, 9, 0.26], [0.048, 8, 0.19], [0.064, 7, 0.13], [0.08, 6, 0.08], [0.096, 5, 0.04]];
+// what follows it, each a little later, smaller and fainter: [how much later (seconds), how large, how strong]. The quicker the
+// ball, the longer its tail: longest off the strings, shortest as it comes up off the court.
+const TAIL = [[0.022, 10, 0.34], [0.044, 9, 0.26], [0.066, 8, 0.19], [0.088, 7, 0.13], [0.11, 6, 0.08], [0.132, 5, 0.04]];
 const WIDE = 2 * REACH + 36;
 const HIGH = TOP + BALL + 10;
 const FLOOR = HIGH - 6; // the court's line, from the top
@@ -35,13 +37,13 @@ const Rally = memo(function Rally({ accent, still }) {
   useEffect(() => {
     if (still) return undefined;
     at.setValue(0);
-    const run = Animated.loop(Animated.timing(at, { toValue: 2, duration: 2 * STROKE, easing: Easing.linear, useNativeDriver: NATIVE }));
+    const run = Animated.loop(Animated.timing(at, { toValue: LOOP, duration: Math.round(LOOP * 1000), easing: Easing.linear, useNativeDriver: NATIVE }));
     run.start();
     return () => run.stop();
   }, [still]);
-  const later = (by) => Animated.modulo(Animated.add(at, 2 - by), 2);
+  const later = (by) => Animated.modulo(Animated.add(at, LOOP - by), LOOP);
   const placed = (when, size) => (still
-    ? [{ translateX: 0 }, { translateY: -heightAt(0) }]
+    ? [{ translateX: RESTS.x }, { translateY: -RESTS.h }]
     : [{ translateX: when.interpolate(across) }, { translateY: when.interpolate(up) }]).concat(size === BALL ? [] : [{ scale: size / BALL }]);
   return (
     <View {...hidden} style={s.court}>
