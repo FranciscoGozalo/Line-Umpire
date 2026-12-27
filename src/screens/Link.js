@@ -48,7 +48,7 @@ export default function Link({ go, back, id }) {
     const address = playing && live !== id ? await follow(initials) : await linkTo(id, initials);
     if (address) Share.share({ url: address }).catch(() => {});
   };
-  const stop = () => ask({ title: playing ? 'Stop Following?' : 'Stop Sharing?', message: 'The link stops working at once, for everyone who has it.', confirm: 'Stop', onConfirm: () => unlink(id) });
+  const stop = () => ask({ title: playing ? 'Stop Following?' : 'Stop Sharing?', message: 'The link stops working immediately for everyone who has it.', confirm: 'Stop', onConfirm: () => unlink(id) });
   return (
     <>
       <Page
@@ -56,12 +56,12 @@ export default function Link({ go, back, id }) {
         onBack={back}
         left={(
           <View style={s.parts}>
-            <Tx style={T.say}>{playing ? 'Whoever has the link sees the score as it’s played, with no account. Afterwards it shows the match.' : 'Whoever has the link sees this match and its numbers, with no account. If they played in it, they can keep it with theirs.'}</Tx>
+            <Tx style={T.say}>{playing ? 'Anyone with the link can follow the score as it’s played, without an account. Afterwards, it shows the match.' : 'Anyone with the link can see this match and its numbers, without an account. Anyone who played in it can keep it with their own matches.'}</Tx>
             {token ? <Panel style={s.panel}><Code address={addressOf(token)} size={kind === 'low' || kind === 'closed' ? 132 : 168} /></Panel> : null}
             {trouble ? <Tx style={[T.foot, { color: C.danger }]} accessibilityLiveRegion="polite">{trouble}</Tx> : null}
           </View>
         )}
-        right={signedIn ? <View style={s.parts}>{row}{token ? <Rows><Row title="Stop Sharing" danger disabled={!!busy} onPress={stop} /></Rows> : null}</View> : <Tx style={T.say}>It needs an account of The Tennis Umpire, which is a first name and a passkey.</Tx>}
+        right={signedIn ? <View style={s.parts}>{row}{token ? <Rows><Row title="Stop Sharing" danger disabled={!!busy} onPress={stop} /></Rows> : null}</View> : <Tx style={T.say}>To share a link, you need an account. All it takes is a first name and a passkey.</Tx>}
         foot={signedIn ? <Go title={busy === 'link' && !token ? 'Making the Link…' : 'Share Link'} icon={ShareIcon} disabled={!!busy && !token} onPress={send} /> : <Go title="Your Account" onPress={() => go('account')} />}
       />
       {sheet}

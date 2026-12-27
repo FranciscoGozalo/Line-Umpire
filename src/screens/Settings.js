@@ -35,8 +35,8 @@ function useStands(now) {
 function Backup() {
   const { on, can, sure, at, waiting, full, restore, set } = useBackup();
   const day = at ? dayOf(new Date(at).toISOString()) : '';
-  const when = !at ? 'Your matches are kept in your own iCloud after each one.' : `Last kept ${day === dayOf(new Date().toISOString()) ? `at ${clockOf(at)}` : day}, without what Apple Watch measured.`;
-  const said = !can ? 'iCloud isn’t there for Umpire on this iPhone just now.' : on && full ? 'There are too many matches for iCloud to keep them all: it has the latest.' : on && !sure ? 'Your matches go to your own iCloud after each one, once this iPhone is signed in to it in the Settings app.' : on ? when : 'Your matches are on this iPhone alone.';
+  const when = !at ? 'Your matches are backed up to your iCloud after each one.' : `Last backup: ${day === dayOf(new Date().toISOString()) ? clockOf(at) : day}. What Apple Watch measures stays on this iPhone.`;
+  const said = !can ? 'iCloud isn’t available to Umpire at the moment.' : on && full ? 'iCloud has your latest matches. There are too many to back up all of them.' : on && !sure ? 'To back up your matches, sign in to iCloud in the Settings app.' : on ? when : 'Your matches aren’t backed up to iCloud.';
   return (
     <Section footer={said}>
       <Rows>
@@ -106,7 +106,7 @@ export default function Settings({ go, back }) {
         <View style={s.parts}>
           <Rows><Row title="Your Account" value={signedIn ? name || 'Signed In' : 'Sign In'} opens onPress={() => go('account')} /></Rows>
           <Backup />
-          <Section title="Called, besides the score" footer="Open a match’s scoreboard, and iPhone calls the score until it’s over, locked or with another app open. Swiping Umpire away stops it.">
+          <Section title="Also called" footer="iPhone calls the score from when you open the scoreboard until the match is over, even while it’s locked. Closing Umpire in the App Switcher stops the calls.">
             <Rows>
               <SwitchRow title="Change of Ends" value={says.ends} onChange={(ends) => setSays({ ends })} />
               <SwitchRow title="Who Serves" value={says.server} onChange={(server) => setSays({ server })} />
@@ -118,17 +118,17 @@ export default function Settings({ go, back }) {
       )}
       right={(
         <View style={s.parts}>
-          <Section title="Players and their names" footer="The score is called with a player’s name once it’s recorded in The Tennis Broker voice.">
+          <Section title="Players" footer="Once a player’s name is recorded, the umpire uses it in the calls.">
             <Rows>
               <Row title="Players’ Names" value={people.length ? `${known} of ${people.length}` : 'None yet'} opens onPress={() => go('names')} label={`Players’ names, ${people.length ? `${known} of ${people.length} recorded` : 'none yet'}`} />
               <Row title="ElevenLabs" value={voice} opens onPress={() => go('connect', 'elevenlabs')} />
               <Row title="The Tennis Broker" value={broker.signedIn ? broker.name || 'Signed In' : 'Sign In'} opens onPress={() => go('connect', 'broker')} />
             </Rows>
           </Section>
-          <Section title="A reel’s story" footer="Umpire tells the story itself, or an AI can.">
+          <Section title="A reel’s story" footer="Umpire writes the story of each reel. With your own key, Claude can write it instead.">
             <Rows><Row title="Claude" value={claude} opens onPress={() => go('connect', 'claude')} /></Rows>
           </Section>
-          <Section title="Help">
+          <Section>
             <Rows>
               <Row title="Help" opens onPress={site('help')} />
               <Row title="Contact Us" opens onPress={open(contactAddress)} />

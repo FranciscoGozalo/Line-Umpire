@@ -27,15 +27,15 @@ export function Tx({ style, children, maxFontSizeMultiplier: most, ...rest }) {
 // Words on one line, made smaller before they are cut.
 export const oneLine = (least = 0.6) => ({ numberOfLines: 1, adjustsFontSizeToFit: true, minimumFontScale: least });
 
-const press = (disabled) => ({ pressed }) => ({ opacity: disabled ? 0.4 : pressed && !liquidGlass ? 0.7 : 1 });
+const press = ({ pressed }) => ({ opacity: pressed && !liquidGlass ? 0.7 : 1 });
 
-// The page's one main button. plain: another beside it, not in lime.
+// The page's one main button. plain: another beside it, not in lime. disabled: not in lime either, its words faint; whole all the same, as it floats over the page.
 export function Go({ title, icon: Picture, onPress, disabled, style, size = 56, plain }) {
   const C = useColours();
-  const ink = plain ? C.ink : C.onLime;
+  const ink = disabled ? C.faint : plain ? C.ink : C.onLime;
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={title} accessibilityState={{ disabled: !!disabled }} disabled={disabled} onPress={onPress} style={(p) => [press(disabled)(p), style]}>
-      <Glass lime={!plain} interactive={!disabled} style={{ height: size, borderRadius: size / 2, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 9, paddingHorizontal: 14 }}>
+    <Pressable accessibilityRole="button" accessibilityLabel={title} accessibilityState={{ disabled: !!disabled }} disabled={disabled} onPress={onPress} style={(p) => [press(p), style]}>
+      <Glass lime={!plain && !disabled} interactive={!disabled} style={{ height: size, borderRadius: size / 2, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 9, paddingHorizontal: 14 }}>
         {Picture ? <Picture size={23} color={ink} /> : null}
         <Tx {...oneLine(0.75)} maxFontSizeMultiplier={1.25} style={{ color: ink, fontSize: 18, fontWeight: '600', letterSpacing: -0.3, flexShrink: 1 }}>{title}</Tx>
       </Glass>
@@ -65,7 +65,7 @@ export function Round({ icon: Picture, label, onPress, style, picture, gone, ove
       importantForAccessibility={gone ? 'no-hide-descendants' : 'auto'}
       onPress={onPress}
       hitSlop={5}
-      style={(p) => [press()(p), { pointerEvents: gone ? 'none' : 'auto' }, style]}
+      style={(p) => [press(p), { pointerEvents: gone ? 'none' : 'auto' }, style]}
     >
       {liquidGlass ? inside : <Animated.View style={{ opacity: there }}>{inside}</Animated.View>}
     </Pressable>
@@ -197,13 +197,15 @@ export function Compared({ title, values, share, names, tight: narrow }) {
   const T = useType();
   const b = useB();
   const said = values.map((v) => (v === '–' ? 'not recorded' : v));
+  // "8 of 10" either side of a long one: a little smaller, so that both are whole
+  const less = !tight && title.length > 16 && values.some((v) => v.length > 6) ? { fontSize: 19, letterSpacing: -0.6 } : null;
   return (
     <View style={b.box} accessible accessibilityLabel={`${title}: ${names[0]} ${said[0]}, ${names[1]} ${said[1]}`}>
       {tight ? <Tx {...(big ? null : oneLine(0.75))} maxFontSizeMultiplier={big ? 1.8 : 1.2} style={[T.foot, b.over]}>{title}</Tx> : null}
       <View style={b.line}>
-        <Tx numberOfLines={1} maxFontSizeMultiplier={1.2} style={[b.value, T.num, b.you]}>{values[0]}</Tx>
+        <Tx numberOfLines={1} maxFontSizeMultiplier={1.2} style={[b.value, T.num, b.you, less]}>{values[0]}</Tx>
         {tight ? null : <Tx {...oneLine(0.75)} maxFontSizeMultiplier={1.2} style={T.soft}>{title}</Tx>}
-        <Tx numberOfLines={1} maxFontSizeMultiplier={1.2} style={[b.value, T.num, b.right]}>{values[1]}</Tx>
+        <Tx numberOfLines={1} maxFontSizeMultiplier={1.2} style={[b.value, T.num, b.right, less]}>{values[1]}</Tx>
       </View>
       <View style={b.bars}>
         <View style={[b.bar, b.first, { flex: Math.max(0.001, share[0]) }]} />

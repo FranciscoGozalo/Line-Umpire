@@ -15,11 +15,11 @@ export function useEnd(match) {
   const [ask, sheet] = useAsk();
   const asks = () => ask(match && match.won ? {
     title: 'End This Match?',
-    message: 'The score as it stands is kept in Matches. If somebody couldn’t go on, the other side wins.',
+    message: 'The score so far is saved in Matches. If someone couldn’t go on, the other side wins.',
     confirm: 'End as Not Finished',
     onConfirm: () => end(),
     also: sideLabels(match.setup).map((label, side) => ({ words: retiredWords(label), onPress: () => end(side) })),
-  } : { title: 'End This Match?', message: 'No point has been played, so it isn’t kept.', confirm: 'End Match', onConfirm: () => end() });
+  } : { title: 'End This Match?', message: 'No points have been played, so it won’t be saved.', confirm: 'End Match', onConfirm: () => end() });
   useEffect(() => { if (previewMenu === 'end') asks(); }, []);
   return [asks, sheet];
 }

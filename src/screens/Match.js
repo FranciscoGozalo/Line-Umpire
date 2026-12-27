@@ -22,15 +22,15 @@ import { dayOf } from '../when';
 
 const wonBy = (names, side) => (side == null ? `${names[0]} v ${names[1]}` : `${{ You: 'You', Us: 'You', Them: 'They' }[names[side]] || names[side]} won`);
 
-// The sets, yours first and in your colour, as large as `size` where the room lets them all be.
-export function Sets({ sets, size: most = 44, room, style }) {
+// The sets, the winner's games first as a score is said, yours in your colour whichever they are; as large as `size` where the room lets them all be.
+export function Sets({ sets, first = 0, size: most = 44, room, style }) {
   const s = useS();
   const wide = sets.reduce((n, g) => n + `${g[0]}${g[1]}`.length * 0.65 + 0.62, 0) + (sets.length - 1) * 0.36;
   const size = room ? Math.min(most, Math.floor((room - 3 * sets.length) / wide)) : most;
   return (
     <View style={[s.sets, { gap: size * 0.36 }, style]}>
       {sets.map((g, i) => (
-        <Tx key={i} maxFontSizeMultiplier={1.1} numberOfLines={1} style={[s.set, { fontSize: size, lineHeight: Math.round(size * LINE), marginVertical: Math.round(size * (1.14 - LINE) / 2), letterSpacing: -size * 0.045 }]}><Tx style={s.own}>{g[0]}</Tx>{`–${g[1]}`}</Tx>
+        <Tx key={i} maxFontSizeMultiplier={1.1} numberOfLines={1} style={[s.set, { fontSize: size, lineHeight: Math.round(size * LINE), marginVertical: Math.round(size * (1.14 - LINE) / 2), letterSpacing: -size * 0.045 }]}><Tx style={first ? s.won : s.own}>{g[first]}</Tx>–<Tx style={first ? s.own : null}>{g[1 - first]}</Tx></Tx>
       ))}
     </View>
   );
@@ -52,7 +52,7 @@ function Told({ match, stats, h, beside, small, room, line = true, over, onPress
   const told = (
     <>
       {over || null}
-      {beside ? <View style={s.beside}>{title}<Sets sets={sets} size={36} /></View> : <>{title}<Sets sets={sets} size={small ? 34 : three ? 42 : 50} room={room} style={s.under} /></>}
+      {beside ? <View style={s.beside}>{title}<Sets sets={sets} first={winner || 0} size={36} /></View> : <>{title}<Sets sets={sets} first={winner || 0} size={small ? 34 : three ? 42 : 50} room={room} style={s.under} /></>}
       <Tx style={[T.say, beside ? s.close : s.tale, small && s.less]}>{taleOf(match, stats)}</Tx>
     </>
   );
@@ -124,6 +124,7 @@ const useS = themed((C) => StyleSheet.create({
   beside: { flexDirection: 'row', alignItems: 'center', gap: 20 },
   set: { paddingRight: 3, color: C.faint, fontWeight: '600', fontVariant: ['tabular-nums'] },
   own: { color: C.you },
+  won: { color: C.ink },
   tale: { marginTop: 12 },
   close: { marginTop: 6 },
   less: { fontSize: 17, lineHeight: 23 },

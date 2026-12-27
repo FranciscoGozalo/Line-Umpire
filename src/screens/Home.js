@@ -56,7 +56,7 @@ function Welcome({ go }) {
       {inCloud ? <Row title={`Restore ${inCloud} ${inCloud === 1 ? 'Match' : 'Matches'} from iCloud`} step onPress={restore} /> : null}
       {line(WatchIcon, 'Score on Apple Watch', 'Tap whoever won the point.')}
       {line(SpeakerIcon, 'Hear every call', 'This iPhone calls the score out loud.')}
-      {line(ClockIcon, 'Look back on it', 'Each match is kept, with its numbers and a reel.')}
+      {line(ClockIcon, 'Look back on it', 'Each match is saved with its numbers and a reel.')}
       <Row title="See a Sample Match" step opens onPress={() => go('match', TRIAL)} />
     </Rows>
   );
@@ -86,9 +86,9 @@ export default function Home({ go }) {
     rest = (
       <View style={s.parts}>
         <Rows>
-          <SwitchRow title="Call the Score" detail="With iPhone locked or another app open, too." value={calling()} onChange={callHere} />
+          <SwitchRow title="Call the Score" detail="Out loud, even while iPhone is locked." value={calling()} onChange={callHere} />
           {live.until ? <Row title="Court Time" value={`Until ${clockOf(live.until)}`} /> : null}
-          <Row title="Follow Live" detail="A link to watch the score." value={following ? 'On' : null} opens onPress={() => go('link', live.id)} label={`Follow live${following ? ', on' : ''}`} />
+          <Row title="Follow Live" detail="Share a link to the score as you play." value={following ? 'On' : null} opens onPress={() => go('link', live.id)} label={`Follow live${following ? ', on' : ''}`} />
         </Rows>
         <SoFar match={live} most={kind === 'open' ? 6 : 3} tight={right < 330} moments={kind === 'open'} />
       </View>

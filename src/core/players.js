@@ -155,7 +155,7 @@ function moreOf(theirs) {
   const outOf = (title, [won, of]) => (of ? { title, value: `${won} of ${of}` } : null);
   return [
     share('Points Won', n.points), share('Return Points Won', n.receive), outOf('Break Points Won', n.breaks), outOf('Break Points Saved', n.saved),
-    share('Won at Deuce and Thirty–All', n.level), outOf('Sets Won', n.sets), outOf('Tie-Breaks Won', n.ties), outOf('Final Sets Won', n.final), outOf('Won from a Set Down', n.down),
+    share('Won at Deuce or 30–All', n.level), outOf('Sets Won', n.sets), outOf('Tie-Breaks Won', n.ties), outOf('Final Sets Won', n.final), outOf('Won from a Set Down', n.down),
   ].filter(Boolean);
 }
 

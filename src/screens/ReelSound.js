@@ -97,9 +97,9 @@ function Elsewhere({ story }) {
     setNote(got.state !== 'ready' ? PASTED[got.state] : got.left ? `${got.left === 1 ? '1 line wasn’t' : `${got.left} lines weren’t`} true to this match, so ${got.left === 1 ? 'its page shows' : 'their pages show'} only the figures.` : '');
   };
   return (
-    <Section title="Your own AI" footer="No key needed. Paste the prompt into Claude, ChatGPT or any other AI, then copy its whole answer and paste it here. It has the score, never a name.">
+    <Section title="Your own AI" footer="You don’t need a key. Paste the prompt into Claude, ChatGPT or another AI, then copy its whole answer and paste it here. The prompt has the score, never a name.">
       <Rows>
-        <Row title={toFix ? 'Copy What to Fix' : 'Copy the Prompt'} step value={copied === now ? 'Copied' : null} onPress={() => { if (copy(story.prompt())) { setCopied(now); setNote(''); } else setNote('It couldn’t be copied. Try again.'); }} />
+        <Row title={toFix ? 'Copy What to Fix' : 'Copy the Prompt'} step value={copied === now ? 'Copied' : null} onPress={() => { if (copy(story.prompt())) { setCopied(now); setNote(''); } else setNote('Couldn’t copy the prompt. Try again.'); }} />
         <Row title="Paste the Answer" step onPress={take} />
         {story.pasted ? <Row title="Remove This Story" danger onPress={() => { story.drop(); setNote(''); }} /> : null}
       </Rows>
@@ -113,8 +113,8 @@ export function Story({ story, setWriter, go }) {
   const T = useType();
   const { theirs, due, writer, writers, writing, state, title, lines } = story;
   const who = NAMES[theirs || writer];
-  const by = story.pasted ? 'Written by your own AI for these pages. Tick others and it needs a new one.' : theirs ? `Written by ${who} for these pages. Tick others and it writes a new one.`
-    : due ? `This is Umpire’s own telling. ${who} writes one for this match when you make the reel, or now. It’s sent the score, never a name.` : 'This is Umpire’s own telling.';
+  const by = story.pasted ? 'Written by your own AI for the pages in this reel. If you change them, it needs a new story.' : theirs ? `Written by ${who} for the pages in this reel. If you change them, ${who} writes a new story.`
+    : due ? `Umpire wrote this story. ${who} writes a new one when you make the reel, or when you tap Write It Now. ${who} is sent the score, never a name.` : 'Umpire wrote this story.';
   return (
     <View style={s.parts}>
       <Section title={title} footer={writing ? null : by}>
@@ -145,7 +145,7 @@ export function Teller({ style, setStyle, narrator, setNarrator, voiced, go }) {
       <Section title="Narrator">
         <Rows>{STYLES.map((x) => <Row key={x.id} title={x.title} detail={x.line} ticked={x.id === style} onPress={() => setStyle(x.id)} label={`${x.title}. ${x.line}`} />)}</Rows>
       </Section>
-      <Section footer={voiced ? 'In The Tennis Broker voice, with your ElevenLabs credits. Each line is recorded once.' : 'The Tennis Broker reads the words on screen. It needs an ElevenLabs key.'}>
+      <Section footer={voiced ? 'Read in The Tennis Broker voice. Each line is recorded once, using your ElevenLabs credits.' : 'The Tennis Broker voice reads the words on screen. This needs your ElevenLabs key.'}>
         <Rows>
           {voiced ? <SwitchRow title="Read Aloud" value={narrator} onChange={setNarrator} /> : <Row title="Read Aloud" value="Set Up in Settings" opens onPress={() => go('connect', 'elevenlabs')} label="Read aloud, set up in Settings" />}
         </Rows>

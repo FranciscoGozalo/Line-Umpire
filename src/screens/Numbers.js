@@ -90,7 +90,7 @@ export default function Numbers({ back, home, id }) {
             {table ? <PlayerByPlayer table={table} tight={tight} /> : null}
             {parts.map((p) => <Section key={p.id} title={p.title} footer={p.footer}><Sides names={names} rows={p.rows} tight={tight} /></Section>)}
             {moments.length ? <Section title="Moments"><Rows>{moments.map((m) => <Row key={m.label} title={m.label} detail={m.line} value={m.big} />)}</Rows></Section> : null}
-            <Effort body={stats.body} match={match} stats={stats} footer={`${calm ? `Your heart was at ${calm.big} on break points and at deuce, and ${calm.rest} on the rest. ` : ''}Seen by you alone, unless you put it in the reel.`} />
+            <Effort body={stats.body} match={match} stats={stats} footer={`${calm ? `Your heart rate averaged ${calm.big} on break points and at deuce, and ${calm.rest} on other points. ` : ''}Only you can see this, unless you add it to a reel.`} />
             <Section footer={`${trial ? 'Sample match' : whenWords(id)} · ${long(stats.minutes)} · ${formatWords(match.setup.format)}`}>{trial ? null : <Rows><Row title="Delete Match" danger onPress={remove} /></Rows>}</Section>
           </View>
         )}

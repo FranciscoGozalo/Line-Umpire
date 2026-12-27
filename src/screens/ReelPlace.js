@@ -51,7 +51,7 @@ export function Place({ where }) {
   const none = found && found.words === words && !list.length ? (found.list ? 'Nothing found' : 'Apple Maps couldn’t be reached') : null;
   return (
     <View style={s.parts}>
-      <Section title="Where it was played" footer="Found by name in Apple Maps and kept on this iPhone, to about a kilometre. Your next matches start with it.">
+      <Section title="Venue" footer="Search for a venue in Apple Maps. It’s saved on this iPhone, to within about a kilometre, and used for your next match.">
         <Rows>
           <View style={s.field}>
             <TextInput

@@ -69,12 +69,12 @@ function Broker({ ask }) {
   const { signedIn, name, groups, busy, trouble } = useBroker();
   useEffect(() => { refresh(true); }, []);
   const many = groups.length === 1 ? '1 group' : groups.length ? `${groups.length} groups` : busy ? 'Updating…' : 'No groups yet';
-  const stay = 'Your groups leave this iPhone. Players you’ve already picked stay.';
+  const stay = 'Your groups are removed from this iPhone. Players you’ve already chosen stay.';
   const out = () => ask({ title: 'Sign Out?', message: stay, confirm: 'Sign Out', onConfirm: signOut });
   // a sign-in that ended by itself leaves the groups here
   const remove = () => ask({ title: 'Remove Your Groups?', message: stay, confirm: 'Remove Groups', onConfirm: signOut });
   return (
-    <Section footer="Who’s playing can be picked from the groups you run or play in. Umpire gets their players’ names, and sends nothing back.">
+    <Section footer="Choose who’s playing from the groups you run or play in. Umpire reads only the players’ names, and sends nothing back.">
       <Rows>
         {signedIn ? <Row title={name || 'Signed In'} value={many} /> : <Row title={busy ? 'Signing In…' : 'Sign In'} step disabled={!!busy} onPress={signIn} label="Sign in to The Tennis Broker" />}
         {signedIn ? <Row title="Sign Out" danger onPress={out} /> : groups.length ? <Row title="Remove Groups" danger disabled={!!busy} onPress={remove} /> : null}
@@ -89,8 +89,8 @@ function ElevenLabs({ ask }) {
   const voice = useKey({ now: keyNow, keep: keepKey, check: checkKey, forget: forgetKey }, { key: 'sk_…4f2a', state: 'ready' });
   return (
     <View style={s.parts}>
-      <KeyPart who="ElevenLabs" of={voice} ask={ask} from="https://elevenlabs.io/app/developers/api-keys" what="Records whoever you choose to play, and a reel’s narrator, in The Tennis Broker voice. It uses your ElevenLabs credits." kept="What’s already recorded stays on this iPhone." />
-      <Section title="The voice" footer="Your ElevenLabs account needs a voice called The Tennis Broker. This page has the words it’s made from: copy them into Voice Design there, once.">
+      <KeyPart who="ElevenLabs" of={voice} ask={ask} from="https://elevenlabs.io/app/developers/api-keys" what="Records your players’ names, and the narrator of a reel, in The Tennis Broker voice. Recording uses your ElevenLabs credits." kept="What’s already recorded stays on this iPhone." />
+      <Section title="The voice" footer="Your ElevenLabs account needs a voice called The Tennis Broker. Copy its description from the page that opens, and paste it into Voice Design. You only do this once.">
         <Rows><Row title="Make the Voice" step onPress={() => Linking.openURL(VOICES).catch(() => {})} /></Rows>
       </Section>
     </View>
@@ -98,7 +98,7 @@ function ElevenLabs({ ask }) {
 }
 function Claude({ ask }) {
   const claude = useKey({ now: claudeKey, keep: keepClaudeKey, check: checkClaudeKey, forget: forgetClaudeKey }, { key: 'sk-…9c1e', state: 'ready' });
-  return <KeyPart who="Claude" of={claude} ask={ask} from="https://platform.claude.com/settings/keys" what="Can write a reel’s story. It’s sent the score, never a name. It uses Claude API credit, which is separate from a Claude plan." kept="The stories already written stay on this iPhone." />;
+  return <KeyPart who="Claude" of={claude} ask={ask} from="https://platform.claude.com/settings/keys" what="Claude can write the story of a reel. It’s sent the score, never a name. It uses Claude API credit, which is separate from a Claude subscription." kept="The stories already written stay on this iPhone." />;
 }
 
 const PAGES = { broker: ['The Tennis Broker', Broker], elevenlabs: ['ElevenLabs', ElevenLabs], claude: ['Claude', Claude] };
@@ -111,7 +111,7 @@ export default function Connect({ back, id }) {
       <Page
         title={title}
         onBack={back}
-        left={<View style={s.keys}><Of ask={ask} />{id === 'broker' ? null : <Tx style={[T.foot, s.end]}>Your key stays on this iPhone, and is only ever sent to its own service.</Tx>}</View>}
+        left={<View style={s.keys}><Of ask={ask} />{id === 'broker' ? null : <Tx style={[T.foot, s.end]}>Your key stays on this iPhone. It’s sent only to {title}.</Tx>}</View>}
       />
       {sheet}
     </>

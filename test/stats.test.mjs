@@ -110,7 +110,7 @@ test('how each side served when it mattered, and set by set', () => {
   // at deuce and on Ben's break points Ana misses; at every other time not once
   const s = statsOf(tapped('0' + '0' + '1' + '1' + '1' + 'f0' + 'f0' + '1' + 'f1' + 'ff' + games('0') + games('0101')));
   assert.deepEqual([s.big.first[0], s.big.second[0], s.big.doubles[0]], [0, 4, 1]);
-  assert.deepEqual(pressureRows(s).map((r) => [r.title, ...r.values]), [['First Serves In', '0%', '–'], ['In the Rest of the Match', '100%', '–'], ['Double Faults', '1 of 1', '–']]);
+  assert.deepEqual(pressureRows(s).map((r) => [r.title, ...r.values]), [['First Serves In', '0%', '–'], ['On Other Points', '100%', '–'], ['Double Faults', '1 of 1', '–']]);
   assert.deepEqual(pressureRows(statsOf(play('0001110' + '1' + '00'))), [], 'no fault tapped');
   assert.deepEqual(pressureRows(statsOf(tapped('f000' + '0'))), [], 'nothing mattered yet');
   for (let seed = 1; seed <= 60; seed++) {

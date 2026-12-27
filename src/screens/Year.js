@@ -113,11 +113,11 @@ export default function Year({ back, id }) {
           </View>
           {made ? <Tx style={T.name} accessibilityLiveRegion="polite">Your reel is ready.</Tx> : null}
           {note ? <Tx style={T.say} accessibilityLiveRegion="polite">{note}</Tx> : null}
-          {made ? <Rows><Row title="Change Something" step onPress={() => { setMade(null); setNote(''); }} /></Rows> : (
+          {made ? <Rows><Row title="Edit Reel" step onPress={() => { setMade(null); setNote(''); }} /></Rows> : (
             <>
               <Section title="Colour"><Panel><Colours {...paint} onChange={(p) => { setPaint((was) => ({ ...was, ...p })); choose(p); }} /></Panel></Section>
               {reel ? <Section title="Background"><Panel><Backgrounds value={photo} look={look} onChange={(v) => { setPhoto(v); choose({ photo: v }); }} /></Panel></Section> : null}
-              <Section footer="What Apple Watch measured is never in it.">
+              <Section footer="What Apple Watch measures is never included.">
                 <Rows>
                   {reel ? <SwitchRow title="Music" value={music} onChange={setMusic} /> : null}
                   <SwitchRow title="Initials Only" value={initials} onChange={(v) => { setInitials(v); choose({ initials: v }); }} />

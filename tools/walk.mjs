@@ -120,8 +120,9 @@ class Walk {
     await this.sees('Who’s Playing?');
     if (kind) await this.page.getByText(kind, { exact: true }).last().click({ timeout: 4000 });
     for (const name of names) {
-      await this.page.getByRole('textbox').first().fill(name);
-      await this.page.keyboard.press('Enter');
+      const box = this.page.getByRole('textbox').first();
+      await box.fill(name);
+      await box.press('Enter'); // the field itself: a browser's lets go of the keyboard a moment after each
       await this.page.getByRole('button', { name: new RegExp(`, ${name}$`) }).first().waitFor({ timeout: 4000 }); // in their seat
     }
     await this.tap(names.length ? 'Continue' : 'Continue Without Names');

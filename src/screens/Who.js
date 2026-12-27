@@ -104,7 +104,7 @@ export default function Who({ tapped, back, on }) {
         right={(
           <View style={s.parts}>
             {choose}
-            <Section title={choose ? null : 'Players'} footer={group ? (group.players.length ? null : 'Nobody is in this group yet.') : roster.length ? null : 'Everyone you add is kept here for your next match.'}>
+            <Section title={choose ? null : 'Players'} footer={group ? (group.players.length ? null : 'Nobody is in this group yet.') : roster.length ? null : 'Players you add are saved here for your next match.'}>
               <Panel>
                 <AddPlayer typed={typed} setTyped={setTyped} onAdd={add} words={group ? 'Find or Add a Player' : 'Add Player'} />
                 {theirs ? theirs.map((row) => <React.Fragment key={row.key}><Rule inset />{row}</React.Fragment>) : rows}

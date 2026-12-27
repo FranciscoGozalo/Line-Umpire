@@ -10,7 +10,7 @@ import { usePaneWidth } from './page';
 import { useType } from './theme';
 
 const TITLE = 'From Apple Watch';
-const MISSED = 'Heart rate and calories weren’t measured in this match. For the next one, turn on Match as a Workout in Options on Apple Watch, and allow Umpire in iPhone’s Settings › Privacy & Security › Health.';
+const MISSED = 'Heart rate and calories weren’t measured in this match. To measure your next one, turn on Match as a Workout in Options on Apple Watch, and allow Umpire in Settings › Privacy & Security › Health on iPhone.';
 
 export const effortOf = (body) => [
   body.kcal ? [String(body.kcal), 'kcal'] : null,

@@ -295,7 +295,7 @@ export function pressureRows(stats) {
   const twice = row('Double Faults', big.doubles);
   return some([
     row('First Serves In', then, '%'),
-    row('In the Rest of the Match', inOf(less(first.of, big.first), less(second.of, big.second)), '%'),
+    row('On Other Points', inOf(less(first.of, big.first), less(second.of, big.second)), '%'),
     { ...twice, values: twice.values.map((v, x) => (v === '–' ? v : doubles[x] ? `${v} of ${doubles[x]}` : '0')) },
   ]);
 }

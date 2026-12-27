@@ -101,7 +101,7 @@ struct CourtTimeView: View {
                 choice("Off", nil)
                 ForEach(all, id: \.self) { time in choice(CourtTimeView.words(time), time) }
             } footer: {
-                Text("A tap on the wrist with ten minutes to go, with five, and as it’s up.")
+                Text("Apple Watch taps your wrist with 10 minutes left, with 5, and when time’s up.")
             }
         }
         .navigationTitle("Court Time")

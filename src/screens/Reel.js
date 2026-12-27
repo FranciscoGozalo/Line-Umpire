@@ -236,7 +236,7 @@ function Build({ go, back, match, plot, where, names }) {
   // what making it will spend, where it spends anything
   const lines = speaks ? spokenIn(reel).filter((p) => story.due || recordedFor(textOf(p)) == null).length : 0;
   const spends = [lines && `${lines} ${lines === 1 ? 'line' : 'lines'} to record`, toCompose && 'a song to compose'].filter(Boolean).join(' and ');
-  const costs = [story.due && `${NAMES[story.writer]} writes the story as you make the reel.`, spends && `It uses your ElevenLabs credits: ${spends}.`].filter(Boolean).join(' ');
+  const costs = [story.due && `${NAMES[story.writer]} writes the story as you make the reel.`, spends && `This uses your ElevenLabs credits: ${spends}.`].filter(Boolean).join(' ');
 
   const { kind, mid, pad } = shape;
   // whole on its half of an open Duo, or beside its button; first in a column, with the list started under it, and less of it
@@ -247,7 +247,7 @@ function Build({ go, back, match, plot, where, names }) {
   let right = (
     <View style={s.parts}>
       {said}
-      <Section title="Colour" footer="Your side and the background wear it. The other side stays white.">
+      <Section title="Colour" footer="Used for your side and the background. The other side stays white.">
         <Panel><Colours {...paint} onChange={(p) => { setPaint((was) => ({ ...was, ...p })); choose(p); }} /></Panel>
       </Section>
       <Section title="Background">
@@ -263,11 +263,11 @@ function Build({ go, back, match, plot, where, names }) {
         </Rows>
       </Section>
       {where.can ? (
-        <Section title="The match" footer={where.place ? null : 'Say where it was, and the reel has its weather.'}>
-          <Rows><Row title="Where" value={placeSaid(where)} opens onPress={() => setPane('place')} label={`Where it was played, ${placeSaid(where)}`} /></Rows>
+        <Section title="The match" footer={where.place ? null : 'Add the venue to show the weather in the reel.'}>
+          <Rows><Row title="Venue" value={placeSaid(where)} opens onPress={() => setPane('place')} label={`Venue, ${placeSaid(where)}`} /></Rows>
         </Section>
       ) : null}
-      <Section title="In the reel" footer={sections.some((x) => x.id === 'body') ? 'Your Effort shows what Apple Watch measured on your wrist, and is ticked afresh for each reel.' : 'It always ends on the result.'}>
+      <Section title="In the reel" footer={sections.some((x) => x.id === 'body') ? 'Your Effort shows your heart rate and calories. It’s left out unless you choose it for each reel.' : 'Every reel ends on the result.'}>
         <Rows>
           {sections.map((x) => <Row key={x.id} title={x.title} value={`${Math.round(x.ms / 1000)} sec`} onPress={() => pick(x.id)} label={`${x.title}, ${Math.round(x.ms / 1000)} seconds`} ticked={chosen.includes(x.id)} />)}
         </Rows>
@@ -284,7 +284,7 @@ function Build({ go, back, match, plot, where, names }) {
     right = (
       <View style={s.making} accessible={!log} accessibilityRole="progressbar" accessibilityLabel={what} accessibilityValue={slow ? undefined : { min: 0, max: 100, now: Math.round(far * 100) }}>
         <Tx style={T.name}>{`${what}…`}</Tx>
-        <Tx style={[T.say, T.num]}>{making.at != null ? `${Math.max(0, Math.ceil(seconds * (1 - making.at)))} seconds left. Umpire has to stay in front.` : making.story ? 'Umpire has to stay in front.' : slow ? 'It takes a minute or two. Umpire has to stay in front.' : `${making.recording} of ${making.of}`}</Tx>
+        <Tx style={[T.say, T.num]}>{making.at != null ? `${Math.max(0, Math.ceil(seconds * (1 - making.at)))} seconds left. Keep Umpire open.` : making.story ? 'Keep Umpire open.' : slow ? 'This takes a minute or two. Keep Umpire open.' : `${making.recording} of ${making.of}`}</Tx>
         <View style={s.track}>{slow ? <Working still={still} style={s.done} /> : <View style={[s.done, { width: `${far * 100}%` }]} />}</View>
         {log ? <Log {...log} /> : null}
       </View>
@@ -298,9 +298,9 @@ function Build({ go, back, match, plot, where, names }) {
           <Tx style={T.name} accessibilityRole="header">Your reel is ready.</Tx>
           {said || <Tx style={T.say}>Watch it here, then share it.</Tx>}
         </View>
-        <Section footer={speaks ? 'Record the narrator again if a line came out wrong. It uses your ElevenLabs credits.' : null}>
+        <Section footer={speaks ? 'If a line didn’t come out right, record the narrator again. This uses your ElevenLabs credits.' : null}>
           <Rows>
-            <Row title="Change Something" step onPress={() => { setMade(null); setNote(''); }} />
+            <Row title="Edit Reel" step onPress={() => { setMade(null); setNote(''); }} />
             {speaks ? <Row title="Record the Narrator Again" step onPress={again} /> : null}
             {kept ? <SwitchRow title="Keep the Song" detail={`${songStyle(kept.style).title}, for other reels`} value={kept.kept} onChange={(v) => { keepSong(kept.id, v); setMade({ ...made }); }} /> : null}
           </Rows>

@@ -148,7 +148,7 @@ struct FormatView: View {
                 Toggle(isOn: $umpire.setup.format.short) { words("Short Sets", "First to four games, with a tie-break at four all.") }
             }
             if length == .three {
-                Toggle(isOn: $umpire.setup.format.finalTiebreak) { words("Match Tie-Break", "First to ten, in place of a final set.") }
+                Toggle(isOn: $umpire.setup.format.finalTiebreak) { words("Match Tie-Break", "First to ten, instead of a final set.") }
             }
             if length != .tiebreak {
                 Toggle(isOn: $umpire.setup.format.deciding) { words("Sudden-Death\nDeuce", "At deuce, the next point wins the game.") }
@@ -157,7 +157,7 @@ struct FormatView: View {
                     words("Timed Change of Ends", "90 seconds, two minutes between sets. A tap on the wrist with 30 seconds to go.")
                 }
             }
-            Toggle(isOn: $umpire.setup.format.warm) { words("Warm-Up", "Five minutes on the clock, then Time.") }
+            Toggle(isOn: $umpire.setup.format.warm) { words("Warm-Up", "Five minutes before the first point.") }
                 .id("warmup")
         }
     }
@@ -176,18 +176,18 @@ struct OptionsView: View {
     private var list: some View {
         List {
             Toggle(isOn: Binding(get: { umpire.settings.faults }, set: { on in umpire.change { $0.faults = on } })) {
-                words("Record Faults", "Tap Fault when a serve misses, and Let when it’s to be played again.")
+                words("Record Faults", "Tap Fault when a serve misses, and Let when it’s played again.")
             }
             .id("faults")
             if umpire.settings.faults {
                 if #available(watchOS 11.0, *) {
                     Toggle(isOn: Binding(get: { umpire.settings.pinch }, set: { on in umpire.change { $0.pinch = on } })) {
-                        words("Double Pinch", "Pinch finger and thumb together twice in place of tapping Fault. Series 9, SE 3, Ultra 2 or later.")
+                        words("Double Pinch", "Tap your thumb and finger together twice instead of tapping Fault. Requires Series 9, SE 3, Ultra 2 or later.")
                     }
                 }
                 Toggle(isOn: Binding(get: { umpire.settings.arm }, set: { on in umpire.change { $0.arm = on } })) {
-                    words("Raised Arm", "Raise the arm with your Watch quickly, and hold it straight up for a second, until you feel a tap."
-                        + (umpire.settings.workout && !Workout.shared.refused ? "" : " Needs Match as a Workout."))
+                    words("Raised Arm", "Quickly raise the arm you wear Apple Watch on, and hold it straight up until you feel a tap."
+                        + (umpire.settings.workout && !Workout.shared.refused ? "" : " Requires Match as a Workout."))
                 }
                 .id("arm")
             }
@@ -196,8 +196,8 @@ struct OptionsView: View {
             }
             Toggle(isOn: Binding(get: { umpire.settings.workout }, set: { on in umpire.change { $0.workout = on } })) {
                 words("Match as a Workout", Workout.shared.refused && umpire.settings.workout
-                    ? "Umpire can’t add workouts. On iPhone, open Settings, Privacy & Security, Health, then Umpire."
-                    : "Keeps the score on screen, and adds the match to Fitness.")
+                    ? "Umpire can’t add workouts. On iPhone, go to Settings, Privacy & Security, Health, then Umpire."
+                    : "Keeps the score on screen and adds your match to Fitness.")
             }
         }
     }

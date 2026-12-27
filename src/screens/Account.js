@@ -46,9 +46,9 @@ export default function Account({ back }) {
         ) : (
           <View style={s.parts}>
             <Rows>
-              {why(CloudIcon, 'Every match, kept', 'And back again on your next iPhone.')}
-              {why(WebIcon, 'On the web, too', 'Look back on them on any screen.')}
-              {why(LinkIcon, 'A link to a match', 'Send it afterwards, or as you play.')}
+              {why(CloudIcon, 'Every match, saved', 'They’re there on your next iPhone, too.')}
+              {why(WebIcon, 'On the web, too', 'See your matches in any browser.')}
+              {why(LinkIcon, 'A link to a match', 'Send it as you play, or afterwards.')}
             </Rows>
             {said}
           </View>
@@ -59,7 +59,7 @@ export default function Account({ back }) {
             <Row title={busy === 'leave' ? 'Deleting…' : 'Delete Account'} danger disabled={!!busy} onPress={() => ask({ title: 'Delete Your Account?', message: 'Your account, its matches on the web and every link you’ve sent are deleted for good. The matches on this iPhone stay.', confirm: 'Delete Account', onConfirm: leave })} />
           </Rows>
         ) : (
-          <Section footer="A first name and a passkey: no email address, no password. By creating an account you agree to the Terms of Service.">
+          <Section footer="All you need is a first name and a passkey. There’s no email address or password. By creating an account, you agree to the Terms of Service.">
             <Rows>
               <Row title={busy === 'in' ? 'Signing In…' : 'I Have an Account'} step disabled={!!busy} onPress={signIn} label="Sign in to your account" />
               <Row title="Terms of Service" opens onPress={open('terms')} />

@@ -82,8 +82,8 @@ export default function Matches({ go, back }) {
         ) : null}
         {months.reduce(({ at: from, out }, x) => ({ at: from + x.matches.length, out: [...out, <Section key={x.key} title={`${monthWords(x)}${x.played > 1 ? ` · ${wonWords(x)}` : ''}`}><Panel>{rows.slice(from, from + x.matches.length)}</Panel></Section>] }), { at: 0, out: [] }).out}
       </View>
-    ) : <View style={own.parts}><Tx style={T.say}>Each match you play is kept here, with its numbers and its reel.</Tx><Rows><Row title="See a Sample Match" step opens onPress={() => go('match', TRIAL)} /></Rows></View>
-    : <Panel><AddPlayer typed={typed} setTyped={setTyped} onAdd={(name) => setAt({ ...at, player: addPlayer(name) })} />{names}</Panel>;
+    ) : <View style={own.parts}><Tx style={T.say}>Your matches appear here, each with its numbers and a reel to share.</Tx><Rows><Row title="See a Sample Match" step opens onPress={() => go('match', TRIAL)} /></Rows></View>
+    : <Section footer={players.length ? null : 'Add the people you play with. Each of them gets a page with their results and numbers.'}><Panel><AddPlayer typed={typed} setTyped={setTyped} onAdd={(name) => setAt({ ...at, player: addPlayer(name) })} />{names}</Panel></Section>;
   let right = null;
   if (open && which === 'matches' && match) {
     const stats = statsFor(match);

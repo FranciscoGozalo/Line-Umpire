@@ -24,16 +24,16 @@ export function partsOf(match, stats) {
   const parts = [
     { id: 'all', rows: [...rowsOf(stats), ...(playersTable(stats) ? [] : serveRows(stats)), outOf('Service Games Held', held)] },
     {
-      id: 'big', title: 'When it mattered', footer: levels ? 'Level is thirty–all or deuce: the next point puts one side a point from the game.' : null,
-      rows: [levels >= 4 ? count('Won When Level', level) : null, count('Deuce Games Won', deuce), decidersRow(stats), outOf('Set Points Won', setPoints), outOf('Match Points Won', matchPoints)],
+      id: 'big', title: 'When it mattered', footer: null,
+      rows: [levels >= 4 ? count('Won at Deuce or 30–All', level) : null, count('Deuce Games Won', deuce), decidersRow(stats), outOf('Set Points Won', setPoints), outOf('Match Points Won', matchPoints)],
     },
-    { id: 'pressure', title: 'Serving under pressure', footer: 'On break points and at deuce. Double Faults is how many of them came then.', rows: pressure },
+    { id: 'pressure', title: 'Serving under pressure', footer: 'Pressure means break points and deuce. Double Faults shows how many were served under it.', rows: pressure },
     {
-      id: 'games', title: 'Game by game', footer: opened.of[0] + opened.of[1] >= 8 ? 'Won After First Point is how many of the games they began by winning a point they went on to win.' : null,
+      id: 'games', title: 'Game by game', footer: opened.of[0] + opened.of[1] >= 8 ? 'Won After First Point is the share of games won after winning the first point.' : null,
       rows: [share('Won After First Point', opened), count('Won to Love', love), count('Won from Love–Forty', fromLove), outOf('Held After a Break', backed), outOf('Broke Straight Back', replied)],
     },
     { id: 'runs', title: 'In a row', rows: [count('Most Points', runs.points), count('Most Games', runs.games), played >= 20 && front[0] + front[1] ? { ...share('Spent Ahead', { won: front, of: [played, played] }), title: 'Time Spent Ahead' } : null] },
-    { id: 'pace', title: 'Pace', footer: stats.gap ? `A point went by every ${stats.gap} seconds or so.` : null, rows: [taken[0] && taken[1] ? { title: 'A Service Game Took', values: taken.map(clock), share: shareOf(taken) } : null] },
+    { id: 'pace', title: 'Pace', footer: stats.gap ? `A point was played about every ${stats.gap} seconds.` : null, rows: [taken[0] && taken[1] ? { title: 'Average Service Game', values: taken.map(clock), share: shareOf(taken) } : null] },
     { id: 'sets', title: 'First serves in, set by set', rows: bySetRows(stats, match) },
   ];
   return parts.map((p) => ({ ...p, rows: p.rows.filter(Boolean) })).filter((p) => p.rows.length);

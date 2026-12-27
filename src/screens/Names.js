@@ -44,7 +44,7 @@ export default function Names({ back }) {
         <View>
           {stopped || (!voiced && list.length) ? <Tx style={[T.soft, { marginBottom: 16 }, stopped && { color: C.danger }]} accessibilityLiveRegion="polite">{STOPPED[stopped || 'none']}</Tx> : null}
           {list.length ? (
-            <Section footer="The umpire’s lines for whoever is playing are recorded with your ElevenLabs credits as a match needs them, then kept.">
+            <Section footer="Calls with a player’s name are recorded the first time a match needs them, using your ElevenLabs credits, and kept on this iPhone.">
               <Rows>
                 {list.map((name) => {
                   const there = hasName(name);
@@ -64,7 +64,7 @@ export default function Names({ back }) {
                 })}
               </Rows>
             </Section>
-          ) : <Tx style={T.say}>Once there are players, their names can be recorded here for the umpire to call.</Tx>}
+          ) : <Tx style={T.say}>Add players when you start a match. Then record their names here for the umpire to call.</Tx>}
         </View>
       )}
     />

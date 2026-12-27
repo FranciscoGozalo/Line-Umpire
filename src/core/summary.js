@@ -68,13 +68,12 @@ export function summaryOf(match, who = sidesOf(match)) {
     const [mine, theirs] = [broke(side), broke(other(side))];
     let run = 0;
     let most = 0;
-    let end = 0;
-    games.forEach((g, n) => { run = g.side === side ? run + 1 : 0; if (run >= most) { most = run; end = n; } });
+    games.forEach((g) => { run = g.side === side ? run + 1 : 0; most = Math.max(most, run); });
     if (isTie(i)) return '';
     if (stats.back && stats.back.set === i && stats.back.side === side) return `from ${stats.back.from.join('–')} down`;
     if (tiebreak) return 'on a tie-break';
     if (!lost) return 'without dropping a game';
-    if (most >= 4 && most < won) return end === games.length - 1 ? `with the last ${small(most)} games of it` : `with ${small(most)} games in a row`;
+    if (most >= 4 && most < won) return `with ${small(most)} games in a row`;
     if (mine === 1 && !theirs) return 'with its only break of serve';
     if (mine > theirs + 1 || (mine > 1 && !theirs)) return `with ${small(mine)} breaks of serve to ${theirs ? small(theirs) : 'none'}`;
     return '';
@@ -95,7 +94,7 @@ export function summaryOf(match, who = sidesOf(match)) {
     else if (how[0] || how[1]) first.push(`the ${how[0] ? 'first' : 'second'} set came${how[0] || how[1]}`);
   } else if (over && done === 3 && by[0] !== by[1]) {
     if (by[1] === by[2]) first.push(`${by[0]} took the first set${how[0]}`, `${by[1]} won the second${how[1]}, and then ${third()}`);
-    else first.push(`${by[0]} took the first set${how[0]}, and ${by[1]} the second${how[1]}`, `${third().replace(',', ` went to ${by[2]},`)}${isTie(2) ? '' : ` went to ${by[2]}`}`);
+    else first.push(`${by[0]} took the first set${how[0]}, and ${by[1]} the second${how[1]}`, `${by[2]} ${isTie(2) ? 'won' : 'took'} ${third()}`);
   } else if (!over && done) first.push(done === 1 ? `${by[0]} had taken the first set${how[0]}` : by[0] === by[1] ? `${by[0]} had taken the first two sets` : `${by[0]} had taken the first set${how[0]}, and ${by[1]} the second${how[1]}`);
   if (over && stats.saved && !stats.unseen) first.push(`${B.is} had ${several(stats.saved, 'match point')}, and ${A.is} saved ${stats.saved === 1 ? 'it' : stats.saved === 2 ? 'both' : 'them all'}`);
   else if (over && stats.matchPoints.of[a] > 2) first.push(`it took ${A.is} ${several(stats.matchPoints.of[a], 'match point')} to finish it`);
@@ -128,10 +127,9 @@ export function summaryOf(match, who = sidesOf(match)) {
     else add(3, null, () => `there was little in it on serve, ${on[a]}% of the points there to ${A.is} and ${on[b]}% to ${B.is}`);
   }
   if (shots) {
-    const all = [0, 1].map((x) => shots.aces[x] + shots.winners[x]);
+    const all = shots.winners; // as the numbers under it count them: an ace is one of its own there
     const best = all[a] >= all[b] ? a : b;
-    const aces = shots.aces[best];
-    if (all[0] + all[1] >= 6 && all[0] !== all[1]) add(5, best, (x) => `${x} hit ${several(all[best], 'winner')}${aces ? `, ${aces === 1 ? 'one of them an ace' : `${small(aces)} of them aces`},` : ''} to ${who[other(best)].own} ${none(all[other(best)])}`, `the winners were ${who[best].owns || who[best].own}, ${small(all[best])} to ${none(all[other(best)])}`);
+    if (all[0] + all[1] >= 6 && all[0] !== all[1]) add(5, best, (x) => `${x} hit ${several(all[best], 'winner')} to ${who[other(best)].own} ${none(all[other(best)])}`, `the winners were ${who[best].owns || who[best].own}, ${small(all[best])} to ${none(all[other(best)])}`);
   }
   const poor = doubles[a] >= doubles[b] ? a : b;
   if (tapped[poor] && doubles[poor] >= 4 && doubles[poor] >= doubles[other(poor)] * 2) add(4, poor, (x) => `${x} served ${several(doubles[poor], 'double fault')}`, `there were ${several(doubles[poor], 'double fault')} from ${who[poor].is}`);

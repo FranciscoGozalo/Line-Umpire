@@ -79,7 +79,7 @@ struct MoreView: View {
             }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text(played ? "The score as it stands is kept." : "No point has been played, so it isn’t kept.")
+            Text(played ? "The score so far is saved." : "No points have been played, so it won’t be saved.")
         }
     }
 
@@ -230,9 +230,9 @@ struct ResultView: View {
                 if let measured = match.body {
                     MeasuredView(of: measured)
                 } else if umpire.settings.workout && Workout.shared.refused {
-                    note("Heart rate and calories weren’t measured. On iPhone, open Settings, Privacy & Security, Health, then Umpire.")
+                    note("Heart rate and calories weren’t measured. On iPhone, go to Settings, Privacy & Security, Health, then Umpire.")
                 }
-                note("Its numbers and its reel are on iPhone.")
+                note("See its numbers and make a reel on iPhone.")
                 MainButton(title: "Done") { umpire.done() }
                 if umpire.canUndo {
                     Button { umpire.undo() } label: { Label("Undo", systemImage: "arrow.uturn.backward").font(.system(size: 16, weight: .medium)) }
