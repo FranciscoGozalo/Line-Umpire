@@ -26,7 +26,7 @@ export default function Account({ back }) {
   const why = (Icon, title, detail) => <Row key={title} left={<View style={s.icon}><Icon size={26} color={C.you} /></View>} title={title} detail={detail} label={`${title}. ${detail}`} />;
   const said = trouble ? <Tx style={[T.foot, s.trouble, { color: C.danger }]} accessibilityLiveRegion="polite">{trouble}</Tx> : null;
   const today = at && dayOf(new Date(at).toISOString()) === dayOf(new Date().toISOString());
-  const when = at ? `Kept with your account ${today ? `at ${clockOf(at)}` : dayOf(new Date(at).toISOString())}.` : 'Your matches go to your account as soon as this iPhone is online.';
+  const when = at ? `Saved to your account ${today ? `at ${clockOf(at)}` : `on ${dayOf(new Date(at).toISOString())}`}.` : 'Your matches are saved to your account as soon as this iPhone is online.';
   return (
     <>
       <Page

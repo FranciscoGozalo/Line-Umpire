@@ -2,7 +2,7 @@
    whatever the Watch says or doesn't, there is always a way on, and nothing is shown that isn't so (Francisco, 26 December
    2026: "every time I'm opening the app, I'm stuck on a match that doesn't exist").
 
-     node tools/walk.mjs [--no-export] [--only <words>] [--dist <folder, exported before>]      (npm run walk)
+     node tools/walk.mjs [--no-export] [--only <words>] [--part <n/of>] [--dist <folder, exported before>]      (npm run walk)
 
    Each walk is a page of its own, all at once. It fails if one is stuck, or if a page of tools/preview.mjs has no way out. */
 import { createServer } from 'node:http';
@@ -680,7 +680,8 @@ const WALKS = {
   },
 };
 
-const asked = Object.entries(WALKS).filter(([name]) => !only || name.includes(only));
+const [part, parts] = args.includes('--part') ? args[args.indexOf('--part') + 1].split('/').map(Number) : [1, 1]; // 1/2: every other one of them
+const asked = Object.entries(WALKS).filter(([name]) => !only || name.includes(only)).filter((_, i) => i % parts === part - 1);
 const results = await Promise.all(asked.map(async ([name, walk]) => {
   const context = await browser.newContext({ viewport: { width: 393, height: 852 }, reducedMotion: 'reduce' });
   const page = await context.newPage();
