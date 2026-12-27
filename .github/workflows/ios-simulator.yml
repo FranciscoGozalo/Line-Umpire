@@ -282,8 +282,8 @@ jobs:
             { echo "--- $1: in the hand from $BEGAN, another app in front from $LEFT, locked from $LOCKED"; asked "$BEGAN"; why "$BEGAN"; } | tee "sim-shots/calls-$1.txt"
             osascript -e 'tell application "System Events" to keystroke "h" using {command down, shift down}' || true
             sleep 2
-            xcrun simctl terminate "$IPHONE_SIM" "$B" || true
           }
+          running() { xcrun simctl spawn "$IPHONE_SIM" launchctl list | grep lineumpire | grep -v extension | awk '{print $1}' | head -1 || true; }
           heard() { grep "asked by the Watch" "sim-shots/calls-$1.txt" | grep "locked or away" | grep -c "$2" || true; }
           fresh() {
             xcrun simctl terminate "$IPHONE_SIM" "$B" 2>/dev/null || true
@@ -300,13 +300,28 @@ jobs:
           fresh
           BEGAN=$(now)
           xcrun simctl launch "$IPHONE_SIM" "$B" -umpireAsk 5 -umpireAskAfter 30
+          WAS=$(running)
           away pocket 15
+          # then opened: the same app, if nothing stopped it, on the scoreboard of the match it was told of, and calling
+          IS=$(running)
+          BEGAN=$(now)
+          xcrun simctl launch "$IPHONE_SIM" "$B"
+          sleep 25
+          xcrun simctl io "$IPHONE_SIM" screenshot "sim-shots/hand-opened.png"
+          { echo "--- opened: process $WAS as it was put away, $IS after it, $(running) now"; asked "$BEGAN"; } | tee sim-shots/calls-opened.txt
+          mkdir -p sim-shots/crashes
+          find ~/Library/Logs/DiagnosticReports "$HOME/Library/Developer/CoreSimulator/Devices/$IPHONE_SIM/data/Library/Logs" -name "Umpire*" -mmin -60 -exec cp {} sim-shots/crashes/ \; 2>/dev/null || true
+          ls sim-shots/crashes
+          xcrun simctl terminate "$IPHONE_SIM" "$B" || true
           SAID=$(heard called ": said"); QUIET=$(heard pocket ": not said"); SPOKE=$(heard pocket ": said")
           echo "a match opened here, with iPhone away or locked: $SAID said; one nobody has opened: $SPOKE said, $QUIET not"
           # a hundred seconds of it, one every five; of the other, for as long as iOS lets a silent app run on
           test "$SAID" -ge 16
           test "$SPOKE" -eq 0
           test "$QUIET" -ge 1
+          test -n "$WAS" && test "$WAS" = "$IS"
+          test -z "$(ls sim-shots/crashes)"
+          test "$(grep "asked by the Watch" sim-shots/calls-opened.txt | grep "in front" | grep -c ": said")" -ge 2
 
       # A simulator that can't be made or paired doesn't fail the run (the builds above are what must pass); what
       # happened is in sim-shots/log.txt.
