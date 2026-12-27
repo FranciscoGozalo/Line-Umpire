@@ -81,7 +81,7 @@ export function sampleConditions(match, minutes, how) {
    format; coin: the toss; speaker: iPhone's list of speakers; players, on Matches, its other list); start: a match on its way to the Watch (1), or one it has
    to be opened for (away); kind and names=0: how New Match stands; match: play, called, deuce, sudden, doubles, long,
    unnamed, tiebreak, third, rest, warm, pro, alone, over or none; length: what New Match is set to (setup.js); make=1: the reel is made at once; made=1: as it is once made;
-   pane: story, narrator, music or place, open; place: in, or its weather (rain,9,22,dark); speaker: the one connected; story=1: as whoever writes had written it; apple: how Apple's model stands (ready, limit, wait; real: as it does); by: who is chosen to write; writer: where a stand-in for Claude is (tools/pretend-claude.mjs); colour, style, music and photo: what it is set to; body=0: nothing measured; past=0: no past matches; about: which
+   pane: story, narrator, music or place, open; place: in, or its weather (rain,9,22,dark); speaker: the one connected; story=1: as whoever writes had written it; apple: how Apple's model stands (ready, limit, wait; real: as it does; ask: ready, and asked at once); by: who is chosen to write; writer: where a stand-in for Claude is (tools/pretend-claude.mjs); colour, style, music and photo: what it is set to; body=0: nothing measured; past=0: no past matches; about: which
    past match (0 the latest), whose page, or the seat being filled (10); broker: signed in to The Tennis Broker, its first
    group chosen (1), its second (2), or its groups there but none chosen (0), long for long names, or a trouble's name;
    null when nothing is asked. */

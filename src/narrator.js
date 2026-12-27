@@ -152,7 +152,7 @@ export function useStory({ match, plot, chosen, umpire, style, asked }) {
   const [trouble, setTrouble] = useState({});
   const [fixes, setFixes] = useState({}); // what to ask next of an AI elsewhere, by `at`
   const [key, setKey] = useState(previewKeys ? 'sk-…9c1e' : null);
-  const [apple, setApple] = useState(() => (previewScreen && previewApple !== 'real' ? { state: previewApple || 'none' } : appleStands()));
+  const [apple, setApple] = useState(() => (previewScreen && previewApple !== 'real' ? { state: previewApple === 'ask' ? 'ready' : previewApple || 'none' } : appleStands()));
   const open = useRef(true);
   useEffect(() => {
     if (!previewScreen) claudeKey().then(({ key: k }) => { if (open.current) setKey(k); });
@@ -229,7 +229,7 @@ export function useStory({ match, plot, chosen, umpire, style, asked }) {
     return got;
   }
   // one being written since before the page was opened
-  useEffect(() => { if (asking.has(at)) write(); }, [at]);
+  useEffect(() => { if (asking.has(at) || previewApple === 'ask') write(); }, [at]);
   return {
     ...(theirs || own), theirs: theirs ? found.by || 'claude' : previewTold ? (writer === 'apple' ? 'apple' : 'claude') : null, writer, writers, due: wanted && !theirs && !previewTold, writing: writing && writing.at === at ? writing : null, state: trouble[at] || null, key,
     write, another: () => (wanted ? write() : setTurn((n) => n + 1)),

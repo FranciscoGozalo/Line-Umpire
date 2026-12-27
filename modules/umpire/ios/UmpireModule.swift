@@ -89,14 +89,14 @@ public class UmpireModule: Module {
     // Apple's model on its servers, for a reel's story (Teller.swift): how it stands, and the story asked of it, "onTold" as it comes.
     Function("teller") { () -> [String: Any] in
       let stands = Teller.stands()
-      NSLog("[Umpire] Apple's model: \(stands)")
+      NSLog("%@", "[Umpire] Apple's model: \(stands)") // never as a format: what Apple says may hold a %
       return stands
     }
     AsyncFunction("writeStory") { (id: String, rules: String, asked: String, slots: [String], tones: [String]) async -> [String: Any] in
       let got = await Teller.write(rules: rules, asked: asked, slots: slots, tones: tones) { [weak self] text in
         self?.sendEvent("onTold", ["id": id, "text": text])
       }
-      if let why = got["why"] { NSLog("[Umpire] Apple's model didn't write: \(why)") }
+      if let why = got["why"] { NSLog("%@", "[Umpire] Apple's model didn't write: \(why)") }
       return got
     }
 

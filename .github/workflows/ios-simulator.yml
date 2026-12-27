@@ -222,8 +222,16 @@ jobs:
           if wanted iphone-19-story; then
             # Apple's model is in the app as built, and how it says it stands (a Mac's tools before Xcode 27 leave it out)
             { echo "in the app:"; for f in "$APP"/Umpire "$APP"/*.dylib; do [ -f "$f" ] && nm -u "$f" 2>/dev/null | grep -c PrivateCloudCompute | sed "s|^|$(basename "$f") |"; done
-              otool -L "$APP"/Umpire | grep -i FoundationModels
-              echo "what it logs:"; xcrun simctl spawn "$DEVICE" log show --last 3m --style compact --predicate 'process == "Umpire" AND senderImagePath CONTAINS "Umpire.app" OR process == "Umpire" AND eventMessage CONTAINS "Umpire]"' | cut -c1-240 | tail -30; } 2>&1 | tee sim-shots/teller.txt || true
+              otool -L "$APP"/Umpire | grep -i FoundationModels; } 2>&1 | tee sim-shots/teller.txt || true
+            # what it logs, read from the app itself: iOS 27's own log no longer has it. A story is asked for as the page opens,
+            # and on a Mac without Apple Intelligence what comes back is why not.
+            for PAGE in "apple=real" "apple=ask"; do
+              xcrun simctl terminate "$DEVICE" "$BUNDLE" 2>/dev/null || true
+              echo "--- $PAGE" >> sim-shots/teller.txt
+              perl -e 'alarm 25; exec @ARGV' xcrun simctl launch --console-pty "$DEVICE" "$BUNDLE" -umpireShow "screen=reel&pane=story&$PAGE" > console.txt 2>&1 || true
+              { grep -a "Umpire\]" console.txt || echo "nothing said"; } | cut -c1-300 | tee -a sim-shots/teller.txt
+              xcrun simctl io "$DEVICE" screenshot "sim-shots/iphone-19-story-${PAGE#apple=}.png" || true
+            done
           fi
           xcrun simctl ui "$DEVICE" appearance dark
           show "screen=new" iphone-20-new-dark
