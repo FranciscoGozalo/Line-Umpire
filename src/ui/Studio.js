@@ -4,6 +4,7 @@ import React, { forwardRef, useEffect, useImperativeHandle, useRef } from 'react
 import { Directory, File, Paths } from 'expo-file-system';
 import { WebView } from 'react-native-webview';
 import html from '../studio/page';
+import photographs from '../studio/photographs';
 
 /* A folder for the next film, so that it can have its match's name however often it is made. The film being shared stays,
    as it may still be read; those before it go. */
@@ -30,7 +31,10 @@ export const Studio = forwardRef(function Studio({ content, still, style, onHear
   const ready = useRef(false);
   const job = useRef(null);
   const run = (code) => { if (ready.current && web.current) web.current.injectJavaScript(`${code};true;`); };
-  const show = () => run(`studio.show(${JSON.stringify(content)}, ${!!still})`);
+  // the photograph a reel stands on goes to the page once, before the reel that asks for it
+  const sent = useRef(new Set());
+  const bring = (id) => { if (!id || !photographs[id] || !ready.current || sent.current.has(id)) return; sent.current.add(id); run(`studio.photograph('${id}', '${photographs[id]}')`); };
+  const show = () => { bring(content.photo); run(`studio.show(${JSON.stringify(content)}, ${!!still})`); };
   const fail = (why, more) => {
     const j = job.current;
     job.current = null;
@@ -44,6 +48,7 @@ export const Studio = forwardRef(function Studio({ content, still, style, onHear
     const j = job.current;
     if (!j || !j.ask) return;
     clearTimeout(j.wait);
+    bring(j.photo);
     run(j.ask);
     j.ask = null;
   };
@@ -52,7 +57,7 @@ export const Studio = forwardRef(function Studio({ content, still, style, onHear
   useImperativeHandle(ref, () => ({
     make: ({ content: reel, name, music, cues, onProgress }) => new Promise((ok, no) => {
       if (job.current) { no(new Error('stopped')); return; }
-      job.current = { ok, no, name: `${name}.mp4`, onProgress, file: null, ask: `studio.make(${JSON.stringify({ content: reel, music, cues })})`, wait: null };
+      job.current = { ok, no, name: `${name}.mp4`, onProgress, file: null, photo: reel.photo, ask: `studio.make(${JSON.stringify({ content: reel, music, cues })})`, wait: null };
       if (ready.current) begin(); else job.current.wait = setTimeout(() => fail('stopped'), OPENING);
     }),
     picture: (name) => new Promise((ok, no) => {
@@ -74,7 +79,7 @@ export const Studio = forwardRef(function Studio({ content, still, style, onHear
   const heard = (event) => {
     let m;
     try { m = JSON.parse(event.nativeEvent.data); } catch (e) { return; }
-    if (m.type === 'ready') { ready.current = true; show(); begin(); return; }
+    if (m.type === 'ready') { ready.current = true; sent.current.clear(); show(); begin(); return; }
     if (m.type === 'heard') { if (onHeard) onHeard(); return; }
     const j = job.current;
     if (!j) return;

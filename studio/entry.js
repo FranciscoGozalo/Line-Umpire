@@ -1,6 +1,7 @@
 /* The page that draws and films a match's reel, in a web view on iPhone (src/ui/Studio.js). The app asks:
      studio.show(content, still)  the reel playing over and over (still: one picture of it, for Reduce Motion), from its
-                                  start unless only its colours are new
+                                  start unless only its colours or its photograph are new
+     studio.photograph(id, data)  a photograph a reel can stand on, before the first content that asks for it (content.photo)
      studio.make({ content, music, cues }) films a reel, telling how far along it is, then hands the film back in
                                   pieces, and keeps it here to be watched
      studio.play(wait)            the film just made, with its sound, in the reel's place, with iPhone's own controls, until
@@ -10,6 +11,7 @@
      studio.cancel()
    and it answers with messages: { type: 'ready' | 'progress' | 'piece' | 'done' | 'error' | 'playing' | 'heard' }. */
 import { film, canFilm } from './film.js';
+import { arrived, take, waits } from './photograph.js';
 import { drawPicture } from './picture.js';
 import { drawFrame, lengthOf, stillMs } from './reel.js';
 
@@ -31,7 +33,8 @@ let made = null; // the film just made, for the page itself to play
 
 function frame(now) {
   requestAnimationFrame(frame);
-  if (!content || making || !screen.hidden) return;
+  // one on its way: the reel before stays until it can be drawn
+  if (!content || making || !screen.hidden || waits(content.photo)) return;
   if (still || content.picture) {
     if (drawn !== content) { if (content.picture) drawPicture(canvas, content); else drawFrame(canvas, content, stillMs(content)); drawn = content; }
     return;
@@ -40,7 +43,7 @@ function frame(now) {
   drawFrame(canvas, content, (now - from) % (lengthOf(content) + 600));
 }
 
-const said = (c) => c && JSON.stringify({ ...c, look: null });
+const said = (c) => c && JSON.stringify({ ...c, look: null, photo: null });
 // The film put away, and the reel in its place again.
 function away() {
   if (screen.hidden) return;
@@ -77,6 +80,7 @@ async function hand({ blob, ext, silent, gap }) {
 }
 
 window.studio = {
+  photograph(id, data) { take(id, data); },
   show(next, isStill) {
     if (said(content) !== said(next)) from = 0;
     content = next;
@@ -95,6 +99,7 @@ window.studio = {
     if (made) { URL.revokeObjectURL(made); made = null; }
     let last = 0;
     try {
+      await arrived(content.photo);
       const filmed = await film({
         canvas, ms: lengthOf(content), music, cues,
         draw: (ms) => drawFrame(canvas, content, ms),

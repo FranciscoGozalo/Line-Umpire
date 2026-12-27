@@ -11,6 +11,7 @@
     "voice": "node tools/voice-files.mjs",
     "golden": "node tools/golden.mjs",
     "studio": "node studio/build.mjs",
+    "photographs": "node tools/photographs.mjs",
     "walk": "node tools/walk.mjs",
     "music": "node tools/music.mjs",
     "eas-build-pre-install": "node tools/music.mjs"

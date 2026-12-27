@@ -1,7 +1,7 @@
 /* A past match's reel as a film, drawn by the app's own studio/ in Chromium, frame by frame, with its sound: to look at
    without an iPhone.
 
-     node tools/film.mjs [--match 0] [--sections meet,sets,turn | --sections all] [--turn 0] [--style trailer] [--colour lime] [--hue 300] [--narrator <folder>] [--place rain,9,22]
+     node tools/film.mjs [--match 0] [--sections meet,sets,turn | --sections all] [--turn 0] [--style trailer] [--colour lime] [--hue 300] [--photo racquet] [--narrator <folder>] [--place rain,9,22]
                          [--still 2000,6000] --out reel.mp4
 
    --match is one of the sample matches (src/core/sample.js); --sections those ticked (src/core/reel.js), the usual ones
@@ -9,7 +9,7 @@
    (meet.mp3, turned.mp3…); without it they are only on the screen. --place is where it was and in what (src/core/sample.js sampleConditions). --still writes pictures of those moments instead (ms).
    The music is npm run music's; the umpire's calls are the app's own recordings. */
 import { execFileSync, spawn } from 'node:child_process';
-import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -44,12 +44,12 @@ const { lines, title } = ownTelling(match, plot, chosen, { turn: Number(arg('--t
 const told = arg('--narrator', '');
 const files = (part) => (part.who === 'umpire' ? part.say.map((id) => join(root, `assets/voice/${id}.wav`)) : [join(told, `${part.slot}.mp3`)]).filter(existsSync);
 const seconds = (part) => files(part).reduce((n, f) => n + long(f), 0) || null;
-const content = reelOf(match, plot, { chosen, lines, title, day: `${day}, ${time}`, narrator: !!told, seconds, look: lookOf(arg('--colour', 'lime'), Number(arg('--hue', 300))) });
+const content = reelOf(match, plot, { chosen, lines, title, day: `${day}, ${time}`, narrator: !!told, seconds, look: lookOf(arg('--colour', 'lime'), Number(arg('--hue', 300))), photo: arg('--photo') });
 const { ms } = content;
 const FPS = 30;
 const PAGES = 3;
 
-const made = await build({ stdin: { contents: "import { drawFrame } from './reel.js'; window.drawFrame = drawFrame;", resolveDir: join(root, 'studio') }, bundle: true, write: false, format: 'iife' });
+const made = await build({ stdin: { contents: "import { take } from './photograph.js'; import { drawFrame } from './reel.js'; Object.assign(window, { drawFrame, take });", resolveDir: join(root, 'studio') }, bundle: true, write: false, format: 'iife' });
 const { chromium } = require('playwright');
 const browser = await chromium.launch();
 async function pageOf() {
@@ -58,6 +58,7 @@ async function pageOf() {
   await page.setContent('<canvas id="c"></canvas>');
   await page.addScriptTag({ content: made.outputFiles[0].text });
   await page.evaluate((c) => { window.content = c; }, content);
+  if (content.photo) await page.evaluate(([id, data]) => window.take(id, data), [content.photo, readFileSync(join(root, `assets/photographs/${content.photo}.jpg`)).toString('base64')]);
   return page;
 }
 const frame = (page, at, type) => page.evaluate(([t, kind]) => {

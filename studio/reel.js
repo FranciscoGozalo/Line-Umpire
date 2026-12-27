@@ -488,7 +488,7 @@ export function blank(canvas, reel, ms, tall = H) {
   ctx.globalAlpha = 1;
   ctx.textAlign = 'left';
   ctx.textBaseline = 'alphabetic';
-  wear(ctx, reel.look);
+  wear(ctx, reel.look, reel.photo);
   ground(ctx, ms, tall);
   return ctx;
 }

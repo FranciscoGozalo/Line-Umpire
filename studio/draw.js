@@ -3,6 +3,7 @@
    bounces, nothing drawn that isn't the app's own. Lime is the wearer's side here too, and white the other's, unless the
    reel is in another colour (src/core/looks.js), which wear() puts on. */
 import { LIME } from '../src/core/looks.js';
+import { OVER, under } from './photograph.js';
 
 export const W = 1080;
 export const H = 1920;
@@ -72,13 +73,17 @@ export function bar(ctx, x, y, w, h, colour) {
 /* The look a reel is in: from here on everything is drawn in it. Pride's stripes run from one margin to the other, so each
    piece takes those it stands on. */
 let worn = LIME;
+let photo = null; // the photograph it stands on, under its layer (photograph.js)
+const SOFT = C.soft;
 export const look = () => worn;
 const across = (ctx, stripes, from, to) => { const g = ctx.createLinearGradient(from, 0, to, 0); stripes.forEach((c, i) => g.addColorStop(i / (stripes.length - 1), c)); return g; };
-export function wear(ctx, next = LIME) {
+export function wear(ctx, next = LIME, on = null) {
+  photo = under(on, next, W, H);
+  C.dim = photo ? OVER.dim : next.dim;
+  C.soft = photo ? OVER.soft : SOFT;
   if (next.id === worn.id && next.accent === worn.accent) return;
   worn = next;
   C.lime = next.stripes ? across(ctx, next.stripes, PAD, W - PAD) : next.accent;
-  C.dim = next.dim;
   C.flat = next.flat;
   SIDE[0] = C.lime;
   BAR[0] = C.lime;
@@ -127,6 +132,7 @@ function parts() {
 }
 // tall: a picture's height, where it isn't a reel's
 export function ground(ctx, ms, tall = H) {
+  if (photo) { ctx.drawImage(photo, 0, 0); return; }
   const d = drift(ms);
   ctx.fillStyle = C.flat;
   ctx.fillRect(0, 0, W, H);

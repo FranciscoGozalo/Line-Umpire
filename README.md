@@ -256,10 +256,17 @@ highlights", not a report). One reel, in place of the plain one and the trailer 
 - **It ends as The Tennis Broker's reels do** (Francisco, 26 December 2026): the app's name, Apple's App Store badge (`studio/badge.js`,
   path for path as Apple supplies it) and Apple's credit line. The badge says Umpire can be downloaded there, so a reel is for
   sharing once it can be.
-- **Nothing moves behind it, for now** (Francisco, 26 December 2026: "remove all actual backgrounds from the app for now. And we'll think
-  about this shortly"): a reel stands on its own ground, dark with a soft light in its colour, and there is no Background to
-  choose. Court, Rally and, before them, Lights were tried the same day, far out of focus and with the words still at 4.5 to 1; how
-  they were drawn is in this repository's history (`studio/motion.js`, at f8f300c).
+- **It stands on a photograph** (Francisco, 27 December 2026: "Lets think about the abstract backgrounds again; but they must be tennis
+  related. We can start with stills; like court lines; a racquet on the floor with a ball; a court and floodlights"; of these, "Images
+  are perfect, deploy"): eight of a court (`src/core/photographs.js`, `assets/photographs`), chosen under Background on the reel's page,
+  or Plain, its own dark ground with a soft light in its colour. The racquet and ball until somebody chooses; the choice is this
+  iPhone's. One even layer lies over the whole of each, the same at every point and moment ("It should be a simple layer. So like image,
+  layer to blur, and darken a little bit, and then the text"): a little out of focus, its highlights brought down, then the reel's dark, as
+  much as its lightest point needs for the smallest words to keep 4.5 to 1 in the colour it is in (`studio/photograph.js`,
+  `test/photographs.test.mjs`). They were made with Google's picture model (gemini-nano-banana-3) asked for plain photographs, with worn paint,
+  scuffs and evening light: a first set made from drawings of ours looked it ("they don't look realistic at all"). Nobody and no brand is in
+  them. `npm run photographs` after a change to one: they go in the app as words, so an update brings them as a build does. What moved
+  behind a reel before (Court, Rally, Lights, 26 December) is in this repository's history (`studio/motion.js`, at f8f300c).
 - **One curve everywhere** (the same day: "The card lines are all straight whilst the reels have curves (the curves are much
   better). Shouldn't it be aligned? One visual language?"): the match's line on its card, the small one beside it in the list and a
   player's from match to match are drawn as the reel's is, with its soft light and the ball at its end (`src/core/chart.js`).
@@ -267,7 +274,7 @@ highlights", not a report). One reel, in place of the plain one and the trailer 
   story eight for each time it is asked for (`src/patient.js`).
 
 Before the App Store, both keys have to become a service of ours, with its line in the Privacy Policy. `npm run studio` after a
-change in `studio/`. `node tools/film.mjs` films a reel here from an invented match, with any sections, style and colour.
+change in `studio/`. `node tools/film.mjs` films a reel here from an invented match, with any sections, style, colour and photograph.
 
 ## The voice
 

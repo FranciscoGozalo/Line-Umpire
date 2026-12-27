@@ -9,6 +9,7 @@ import { bytes, have } from '../../modules/umpire';
 import { sayable, takes } from '../core/calls';
 import { colourOf, lookOf, USUAL_HUE } from '../core/looks';
 import { sideLabels, spokenNames } from '../core/match';
+import { backgroundOf } from '../core/photographs';
 import { statsFor } from '../core/players';
 import { statsOf } from '../core/stats';
 import { recordingsOf } from '../core/names';
@@ -25,6 +26,7 @@ import { previewHearing, previewKeys, previewMade, previewMake, previewPane, pre
 import { composeSong, composing, keepSong, keptSongs, songById, songData, songFor } from '../songs';
 import { hasName, useUmpire } from '../umpire';
 import { Studio } from '../ui/Studio';
+import { Backgrounds } from '../ui/backgrounds';
 import { Panel } from '../ui/card';
 import { Colours } from '../ui/colours';
 import { CloseIcon, ShareIcon } from '../ui/icons';
@@ -105,6 +107,7 @@ function Build({ go, back, match, plot, where }) {
   // the Watch's own figures are asked for each time: a reel never shows them because the one before did
   const [chosen, setChosen] = useState(() => ticked(last, statsFor(match)));
   const [paint, setPaint] = useState({ colour: colourOf(last.colour), hue: Number.isFinite(last.hue) ? last.hue : USUAL_HUE });
+  const [photo, setPhoto] = useState(() => backgroundOf(last.photo));
   const [style, setStyle] = useState(() => styleOf(last.style).id);
   const [music, setMusic] = useState(() => (previewScreen ? last.music || OWN.id : songToStart(last.music, songFor(match.id, last.music), keptSongs()))); // core/songs.js
   const [claude, setClaude] = useState(last.claude !== false);
@@ -128,11 +131,11 @@ function Build({ go, back, match, plot, where }) {
   const textOf = (part) => deliveryOf(part, plot, style);
   const look = lookOf(paint.colour, paint.hue);
   const options = {
-    lines: story.lines, title: story.title, umpire, narrator: speaks, tracks, look,
+    lines: story.lines, title: story.title, umpire, narrator: speaks, tracks, look, photo,
     seconds: (part) => (part.who === 'umpire' ? (calls.get(part.call) || {}).seconds : part.who === 'narrator' ? recordedFor(textOf(part)) : null),
   };
   const reelNow = (told) => reelOf(match, plot, { chosen, day: headOf(match.id), ...options, ...told });
-  const on = [story.lines, umpire, speaks, tracks, calls, chosen, heard, look];
+  const on = [story.lines, umpire, speaks, tracks, calls, chosen, heard, look, photo];
   const reel = useMemo(() => reelNow(), on);
   const sections = useMemo(() => sectionsOf(match, plot, options).filter((x) => x.there), on);
   const film = made ? made.film : reel;
@@ -242,6 +245,9 @@ function Build({ go, back, match, plot, where }) {
       {said}
       <Section title="Colour" footer="Your side wears it. The other stays white.">
         <Panel><Colours {...paint} onChange={(p) => { setPaint((was) => ({ ...was, ...p })); choose(p); }} /></Panel>
+      </Section>
+      <Section title="Background">
+        <Panel><Backgrounds value={photo} look={look} onChange={set('photo', setPhoto)} /></Panel>
       </Section>
       <Section title="Story and sound" footer={costs || null}>
         <Rows>
