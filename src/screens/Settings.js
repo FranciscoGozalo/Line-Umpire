@@ -33,10 +33,10 @@ function useStands(now) {
 
 /* The matches in one's own iCloud (src/backup.js). */
 function Backup() {
-  const { on, can, at, waiting, full, restore, set } = useBackup();
+  const { on, can, sure, at, waiting, full, restore, set } = useBackup();
   const day = at ? dayOf(new Date(at).toISOString()) : '';
   const when = !at ? 'Your matches are kept in your own iCloud after each one.' : `Last kept ${day === dayOf(new Date().toISOString()) ? `at ${clockOf(at)}` : day}, without what Apple Watch measured.`;
-  const said = !can ? 'Sign in to iCloud in iPhone’s Settings, and your matches are kept there.' : on && full ? 'There are too many matches for iCloud to keep them all: it has the latest.' : on ? when : 'Your matches are on this iPhone alone.';
+  const said = !can ? 'iCloud isn’t there for Umpire on this iPhone just now.' : on && full ? 'There are too many matches for iCloud to keep them all: it has the latest.' : on && !sure ? 'Your matches go to your own iCloud after each one, once this iPhone is signed in to it in the Settings app.' : on ? when : 'Your matches are on this iPhone alone.';
   return (
     <Section footer={said}>
       <Rows>

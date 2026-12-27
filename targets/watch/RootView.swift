@@ -21,7 +21,7 @@ struct RootView: View {
                     .tabViewStyle(.verticalPage)
                 }
             }
-            .onAppear { page = ["more", "server"].contains(umpire.shown) ? 1 : 0 }
+            .onAppear { page = ["more", "server", "put", "court", "ending"].contains(umpire.shown) ? 1 : 0 }
         } else {
             StartView()
         }
@@ -63,6 +63,8 @@ struct MoreView: View {
     @Binding var page: Int
     @State private var asking = false
     @State private var choosing = false
+    @State private var putting = false
+    @State private var booking = false
 
     var body: some View {
         ScrollView {
@@ -70,35 +72,57 @@ struct MoreView: View {
                 PulseView()
                 // from iPhone, where it is calling: the Watch itself never makes a sound
                 if umpire.warm == nil && (umpire.board || umpire.shown != nil) { row("Say It Again", "megaphone.fill") { umpire.sayAgain() } }
+                if umpire.warm == nil { row("Set Score", "plusminus") { putting = true } }
                 // in singles there is only the other one; in doubles, whoever it is by name
                 row("Change Server", "tennisball.fill") {
                     guard let match = umpire.match else { return }
                     if match.setup.isPair(0) || match.setup.isPair(1) { choosing = true } else { umpire.serves(1 - match.score.turnNow.side); page = 0 }
                 }
+                Button { booking = true } label: { label("Court Time", "clock", value: umpire.courtUntil.map { "Until \(CourtTimeView.words($0))" }) }
                 Button(role: .destructive) { asking = true } label: { label("End Match", "flag.checkered", .red) }
             }
             .buttonBorderShape(.capsule)
             .tint(Color.soft)
         }
         .sheet(isPresented: $choosing) { ServerView { choosing = false; page = 0 } }
-        .onAppear { if umpire.shown == "server" { choosing = true } }
+        .sheet(isPresented: $putting) { if let match = umpire.match { SetScoreView(match: match) { putting = false; page = 0 } } }
+        .sheet(isPresented: $booking) { NavigationStack { CourtTimeView { booking = false } } }
+        .onAppear {
+            switch umpire.shown {
+            case "server": choosing = true
+            case "put": putting = true
+            case "court": booking = true
+            case "ending": asking = true
+            default: break
+            }
+        }
         .confirmationDialog("End this match?", isPresented: $asking, titleVisibility: .visible) {
-            Button("End Match", role: .destructive) { umpire.endMatch() }
+            Button(played ? "Not Finished" : "End Match", role: .destructive) { umpire.endMatch() }
+            if played, let labels = umpire.match?.setup.labels {
+                // if somebody couldn't go on, the other side wins
+                Button("\(ResultView.whole(labels[0])) Retired") { umpire.endMatch(retired: 0) }
+                Button("\(ResultView.whole(labels[1])) Retired") { umpire.endMatch(retired: 1) }
+            }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("The score as it stands is kept.")
+            Text(played ? "The score as it stands is kept." : "No point has been played, so it isn’t kept.")
         }
     }
+
+    private var played: Bool { umpire.match?.won.isEmpty == false }
 
     private func row(_ title: String, _ symbol: String, _ action: @escaping () -> Void) -> some View {
         Button(action: action) { label(title, symbol) }
     }
 
-    private func label(_ title: String, _ symbol: String, _ colour: Color? = nil) -> some View {
+    private func label(_ title: String, _ symbol: String, _ colour: Color? = nil, value: String? = nil) -> some View {
         HStack(spacing: 8) {
             Image(systemName: symbol).frame(width: 21).foregroundStyle(colour ?? Color.soft)
-            Text(title).foregroundStyle(colour ?? Color.white).lineLimit(1).minimumScaleFactor(0.7)
-                .frame(maxWidth: .infinity, alignment: .leading)
+            VStack(alignment: .leading, spacing: 0) {
+                Text(title).foregroundStyle(colour ?? Color.white).lineLimit(1).minimumScaleFactor(0.7)
+                if let value { Text(value).font(.system(size: 13)).foregroundStyle(Color.soft).lineLimit(1) }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .font(.system(size: 17, weight: .medium))
     }
@@ -216,12 +240,13 @@ struct ResultView: View {
                         .font(.system(size: 20, weight: .semibold))
                         .multilineTextAlignment(.center)
                         .minimumScaleFactor(0.7)
-                    Text(match.sets(from: match.score.winner ?? 0))
+                    Text(match.sets(from: match.winner ?? 0))
                         .font(.system(size: 34, weight: .semibold))
                         .monospacedDigit()
-                        .foregroundStyle(Color.side(match.score.winner ?? 1))
+                        .foregroundStyle(Color.side(match.winner ?? 1))
                         .lineLimit(1)
                         .minimumScaleFactor(0.6)
+                    if !match.score.over, let gone = match.retired { Text("\(ResultView.whole(match.setup.labels[gone])) retired").font(.system(size: 14)).foregroundStyle(Color.soft).lineLimit(1).minimumScaleFactor(0.7) }
                 }
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 6)
@@ -233,9 +258,9 @@ struct ResultView: View {
                 }
                 note("Its numbers and its reel are on iPhone.")
                 MainButton(title: "Done") { umpire.done() }
-                if match.canTakeBack {
+                if umpire.canUndo {
                     Button { umpire.undo() } label: { Label("Undo", systemImage: "arrow.uturn.backward").font(.system(size: 16, weight: .medium)) }
-                        .accessibilityLabel("Undo the Last Point")
+                        .accessibilityLabel(umpire.canPutBack ? "Undo" : "Undo the Last Point")
                 }
             }
         }
@@ -248,8 +273,11 @@ struct ResultView: View {
             .multilineTextAlignment(.center)
     }
 
+    /// "We" and "They" where a side has no name (iPhone's retiredWords, src/ui/end.js).
+    static func whole(_ label: String) -> String { ["Us": "We", "Them": "They"][label] ?? label }
+
     private var title: String {
-        guard let w = match.score.winner else { return "Match Ended" }
+        guard let w = match.winner else { return "Match Ended" }
         let name = match.setup.names[w]
         if name.isEmpty { return w == 0 ? "You Win" : "They Win" }
         return match.setup.doubles && name.contains("&") ? "\(name) Win" : "\(name) Wins"

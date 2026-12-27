@@ -11,6 +11,7 @@ import { useColours, useReduceMotion } from './ui/theme';
 import Account from './screens/Account';
 import Board from './screens/Board';
 import Connect from './screens/Connect';
+import Court from './screens/Court';
 import Link from './screens/Link';
 import Match from './screens/Match';
 import Edit from './screens/Edit';
@@ -29,12 +30,13 @@ import Who from './screens/Who';
 import { useNamesRecorded } from './names';
 import './account';
 import './backup';
+import './live';
 import { wentWrong } from './problems';
 import { TRIAL } from './trial';
 import { useUmpire } from './umpire';
 import { isOver } from './core/match';
 
-const SCREENS = { new: New, board: Board, matches: Matches, match: Match, numbers: Numbers, reel: Reel, picture: Picture, player: Player, edit: Edit, records: Records, report: Report, account: Account, connect: Connect, link: Link, settings: Settings, names: Names, who: Who };
+const SCREENS = { new: New, board: Board, matches: Matches, match: Match, numbers: Numbers, reel: Reel, picture: Picture, player: Player, edit: Edit, records: Records, report: Report, account: Account, connect: Connect, link: Link, court: Court, settings: Settings, names: Names, who: Who };
 const FIRST = [{ at: 'new' }];
 const OF_A_MATCH = ['match', 'numbers', 'reel', 'picture', 'edit', 'report'];
 

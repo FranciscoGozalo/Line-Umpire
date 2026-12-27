@@ -17,6 +17,8 @@ struct Start: Equatable {
     let toss: Toss?
     /// Which of a pair serves first, where iPhone said; nil and it is asked here, as it always is for the other pair.
     let first: Int?
+    /// When the court is booked to (ms), where iPhone said.
+    let until: Double?
 
     enum What { case leave, refuse, setUp, begin }
 
@@ -28,6 +30,7 @@ struct Start: Equatable {
         self.setup = Setup(setup)
         toss = Toss(dict["toss"] as? [String: Any])
         first = (dict["first"] as? NSNumber).map { $0.intValue == 1 ? 1 : 0 }
+        until = (dict["until"] as? NSNumber)?.doubleValue
     }
 
     /// last: the one taken in before; playing: a match is in play here, which nothing from iPhone puts away.
@@ -43,11 +46,14 @@ struct Start: Equatable {
 struct Ended: Equatable {
     let id: String
     let at: Double
+    /// The side that couldn't go on, where that is why.
+    let retired: Int?
 
     init?(_ dict: [String: Any]?) {
         guard let dict, let id = dict["id"] as? String, !id.isEmpty, let at = (dict["at"] as? NSNumber)?.doubleValue else { return nil }
         self.id = id
         self.at = at
+        retired = (dict["retired"] as? NSNumber).flatMap { [0, 1].contains($0.intValue) ? $0.intValue : nil }
     }
 
     func ends(_ match: Match?) -> Bool {

@@ -130,6 +130,8 @@ struct Match: Equatable {
     var ended: Double? = nil
     /// The side that couldn't go on in a match so ended: the other has won it.
     private(set) var retired: Int? = nil
+    /// The court is booked until then (ms).
+    private(set) var until: Double? = nil
     /// The rest the last point is followed by, in seconds (Score.rest): for whoever has just given it, and not kept.
     private(set) var rest = 0
     private(set) var score: Score
@@ -194,6 +196,7 @@ struct Match: Equatable {
             ended = e
             if let side = (dict["retired"] as? NSNumber)?.intValue, side == 0 || side == 1 { retired = side }
         }
+        if let booked = (dict["until"] as? NSNumber)?.doubleValue, booked > 0 { until = booked }
         score = Match.play(self.setup, won)
     }
 
@@ -205,6 +208,7 @@ struct Match: Equatable {
         if let ended { out["ended"] = ended }
         if let retired { out["retired"] = retired }
         if let from { out["from"] = from }
+        if let until { out["until"] = until }
         return out
     }
 
@@ -279,6 +283,21 @@ struct Match: Equatable {
         guard won.isEmpty else { return }
         from = time
         changed(time)
+    }
+
+    // MARK: Court Time
+
+    /// The times a court can be booked to: every quarter of an hour, from a quarter away to three hours (match.js courtTimes).
+    static func courtTimes(_ now: Double = Match.now()) -> [Double] {
+        let quarter: Double = 15 * 60 * 1000, first = ((now + quarter) / quarter).rounded(.up) * quarter
+        return (0..<12).map { first + Double($0) * quarter }
+    }
+    /// Said with so many minutes of it left, and as it is up.
+    static let courtLeft = [10, 5, 0]
+
+    mutating func court(until time: Double?, at now: Double = Match.now()) {
+        until = time
+        changed(now)
     }
 
     /// When it was begun (ms), by its id; nil for one that doesn't say.
@@ -370,8 +389,9 @@ struct Match: Equatable {
         second = !faults.isEmpty && faults.last != "0"
         dropLast()
         changed(time)
-        return Calls.correction(score, who(recorded), way: begins + rev)
+        return corrected(recorded)
     }
+    func corrected(_ recorded: [Bool]) -> [Line] { Calls.correction(score, who(recorded), way: begins + rev) }
 
     /// Ended as it stands. retired: the side that couldn't go on, or nil where it is only stopped.
     mutating func end(at time: Double = Match.now(), retired side: Int? = nil) {
@@ -434,6 +454,14 @@ struct Match: Equatable {
         second = false
         rest = 0
         changed(time)
+    }
+
+    /// Whether this is a score that can be put: one the match then has, or one that finishes the set being played.
+    func takes(games: [Int], points: [Int]) -> Bool {
+        var to = self
+        to.set(games: games, points: points)
+        guard to.won != won else { return false }
+        return to.score.sets.count > score.sets.count ? points == [0, 0] || games == score.games : (score.tiebreak?.match == true || to.score.games == games) && to.score.points == points
     }
 
     /// The match's points taken in, or put in, one after another, with everything kept of each.

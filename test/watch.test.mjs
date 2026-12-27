@@ -7,6 +7,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { courtTimes } from '../src/core/match.js';
 import { nameId } from '../src/core/names.js';
 
 const root = new URL('..', import.meta.url).pathname;
@@ -19,7 +20,7 @@ test('the Watch’s score, words and recordings are the iPhone’s', { skip: the
   try {
     const check = join(dir, 'check');
     execFileSync(swiftc, ['tools/swift-check/main.swift', ...['Score', 'Calls', 'Match', 'Start', 'Recordings', 'Coin'].map((f) => `targets/watch/${f}.swift`), '-j4', '-o', check], { cwd: root });
-    assert.match(execFileSync(check, ['test/golden.json', nameId('Ana', true), 'test/coin.json'], { cwd: root, encoding: 'utf8' }), /agree/);
+    assert.match(execFileSync(check, ['test/golden.json', nameId('Ana', true), 'test/coin.json', courtTimes(1798000000000).join(',')], { cwd: root, encoding: 'utf8' }), /agree/);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

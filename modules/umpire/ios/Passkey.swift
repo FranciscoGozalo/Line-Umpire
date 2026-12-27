@@ -1,6 +1,6 @@
-// Signing in with The Tennis Broker's account: iPhone's own passkey sheet, over the app. A passkey belongs to a website's
-// address, and that site says which apps may use its passkeys (its apple-app-site-association file; Associated Domains in
-// app.json), so the one made in The Tennis Broker works here. What comes back is for the server to check (src/broker.js).
+// Passkeys, on iPhone's own sheet over the app: Umpire's own account, made and signed in to here (src/account.js), and The Tennis Broker's,
+// for the names of its players (src/broker.js). A passkey belongs to a website's address, and that site says which apps may use its
+// passkeys (its apple-app-site-association file; Associated Domains in app.json). What comes back is for the server to check.
 
 import AuthenticationServices
 import UIKit
@@ -22,8 +22,18 @@ final class Passkey: NSObject, ASAuthorizationControllerDelegate, ASAuthorizatio
   /// "failed" with why, in the system's own words, for the log.
   static func ask(site: String, challenge: String, done: @escaping ([String: String]) -> Void) {
     guard let bytes = Data(base64url: challenge) else { return done(["state": "failed", "why": "the challenge isn't base64url"]) }
+    show(ASAuthorizationPlatformPublicKeyCredentialProvider(relyingPartyIdentifier: site).createCredentialAssertionRequest(challenge: bytes), done)
+  }
+
+  /// A new passkey, for an account just being made. user: the account's own number at the server, base64url as the challenge is.
+  /// done: { state: "ready", credentialId, clientDataJSON, attestationObject }, or as ask has it.
+  static func make(site: String, challenge: String, name: String, user: String, done: @escaping ([String: String]) -> Void) {
+    guard let bytes = Data(base64url: challenge), let id = Data(base64url: user) else { return done(["state": "failed", "why": "the challenge or the user isn't base64url"]) }
+    show(ASAuthorizationPlatformPublicKeyCredentialProvider(relyingPartyIdentifier: site).createCredentialRegistrationRequest(challenge: bytes, name: name, userID: id), done)
+  }
+
+  private static func show(_ request: ASAuthorizationRequest, _ done: @escaping ([String: String]) -> Void) {
     asking?.controller.cancel()
-    let request = ASAuthorizationPlatformPublicKeyCredentialProvider(relyingPartyIdentifier: site).createCredentialAssertionRequest(challenge: bytes)
     let one = Passkey(ASAuthorizationController(authorizationRequests: [request]), done)
     asking = one
     one.controller.delegate = one
@@ -43,6 +53,10 @@ final class Passkey: NSObject, ASAuthorizationControllerDelegate, ASAuthorizatio
   }
 
   func authorizationController(controller: ASAuthorizationController, didCompleteWithAuthorization authorization: ASAuthorization) {
+    if let new = authorization.credential as? ASAuthorizationPlatformPublicKeyCredentialRegistration {
+      guard let attested = new.rawAttestationObject else { return answer(["state": "failed", "why": "no attestation"]) }
+      return answer(["state": "ready", "credentialId": new.credentialID.base64url, "clientDataJSON": new.rawClientDataJSON.base64url, "attestationObject": attested.base64url])
+    }
     guard let used = authorization.credential as? ASAuthorizationPlatformPublicKeyCredentialAssertion else {
       return answer(["state": "failed", "why": "not a passkey"])
     }

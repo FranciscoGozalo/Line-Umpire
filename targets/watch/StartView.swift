@@ -32,6 +32,7 @@ struct StartView: View {
                         line("Serves First", "tennisball.fill", umpire.setup.labels[umpire.setup.server])
                     }
                     row("Format", "list.number", "format")
+                    NavigationLink(value: "court") { line("Court Time", "clock", umpire.booked.map { "Until \(CourtTimeView.words($0))" } ?? "Off") }
                     row("Options", "gearshape.fill", "options")
                 }
                 .buttonBorderShape(.capsule)
@@ -43,6 +44,7 @@ struct StartView: View {
                 case "toss": TossView()
                 case "players": PlayersView()
                 case "format": FormatView()
+                case "court": CourtTimeView { path.removeLast() }
                 default: OptionsView()
                 }
             }

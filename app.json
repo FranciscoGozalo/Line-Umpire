@@ -20,6 +20,7 @@
       "requireFullScreen": true,
       "bundleIdentifier": "com.franciscogozalo.lineumpire",
       "associatedDomains": [
+        "webcredentials:the-tennis-umpire.netlify.app",
         "webcredentials:the-tennis-broker.netlify.app"
       ],
       "config": {
@@ -27,10 +28,12 @@
       },
       "entitlements": {
         "com.apple.developer.healthkit": true,
+        "com.apple.developer.ubiquity-kvstore-identifier": "$(TeamIdentifierPrefix)$(CFBundleIdentifier)",
         "com.apple.developer.weatherkit": true
       },
       "infoPlist": {
         "UIBackgroundModes": ["audio"],
+        "NSSupportsLiveActivities": true,
         "NSHealthShareUsageDescription": "Umpire shows your heart rate, calories and distance for the match, on iPhone and in its reel if you choose.",
         "NSHealthUpdateUsageDescription": "Umpire adds your match to Fitness as a tennis workout, which is also how it opens on Apple Watch when you start a match here."
       }

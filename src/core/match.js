@@ -97,7 +97,7 @@ export function bodyOf(b) {
 }
 
 export function startMatch(setup, now = Date.now(), toss = null) {
-  return { v: 2, id: new Date(now).toISOString(), rev: 1, at: now, from: null, setup: setupOf(setup), won: '', when: [], faults: '', shots: '', pulse: [], filled: '', second: false, order: '', toss: tossOf(toss), body: null, ended: null, retired: null };
+  return { v: 2, id: new Date(now).toISOString(), rev: 1, at: now, from: null, setup: setupOf(setup), won: '', when: [], faults: '', shots: '', pulse: [], filled: '', second: false, order: '', toss: tossOf(toss), body: null, ended: null, retired: null, until: null };
 }
 
 // When its play began (ms).
@@ -114,7 +114,16 @@ export function readMatch(m) {
     v: 2, id: m.id, rev: Number(m.rev) > 0 ? Math.floor(m.rev) : 1, at: Number(m.at) || 0, from: Number(m.from) > 0 ? Number(m.from) : null,
     setup: setupOf(m.setup), won: m.won, when, faults: faultsOf(m), shots: shotsOf(m), pulse, filled: filledOf(m), second: m.second === true, order: orderOf(m.order), toss: tossOf(m.toss), body: bodyOf(m.body), ended: Number(m.ended) > 0 ? Number(m.ended) : null,
     retired: Number(m.ended) > 0 && (m.retired === 0 || m.retired === 1) ? m.retired : null,
+    until: Number(m.until) > 0 ? Number(m.until) : null,
   };
+}
+
+/* The court is booked until then (ms): what can be chosen as it is set up, every quarter of an hour from a quarter away to three hours. The Watch,
+   which has the same (Match.swift), taps the wrist and has it called with ten minutes to go, with five, and as it is up. */
+const QUARTER = 15 * 60 * 1000;
+export function courtTimes(now = Date.now()) {
+  const first = Math.ceil((now + QUARTER) / QUARTER) * QUARTER;
+  return Array.from({ length: 12 }, (_, i) => first + i * QUARTER);
 }
 
 const memo = new WeakMap();

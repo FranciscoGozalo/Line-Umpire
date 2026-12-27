@@ -82,7 +82,9 @@ final class Umpire: NSObject, ObservableObject {
     @Published private(set) var rest: Rest? = nil
     @Published private(set) var warm: Warm? = nil { didSet { watchArm() } }
     @Published private(set) var held: Held? = nil
-    // the match as it was before somebody was said to serve, for Undo
+    /// The court is booked until then, for the match about to begin; once it has, the match says so itself (Match.until).
+    @Published private(set) var booked: Date? = nil
+    // the match as it was before somebody was said to serve, or the score was put right, for Undo
     @Published private var before: Match? = nil
 
     /// What a screenshot on the simulator asked to be shown, or nil.
@@ -93,6 +95,7 @@ final class Umpire: NSObject, ObservableObject {
     private var litWork: DispatchWorkItem? = nil
     private var restWork: [DispatchWorkItem] = []
     private var warmWork: DispatchWorkItem? = nil
+    private var courtWork: [DispatchWorkItem] = []
     private var heldWork: [DispatchWorkItem] = []
     // what was being held for as the finger left, for the tap that comes of it
     private var letGo: (held: Held, at: Date)? = nil
@@ -127,6 +130,7 @@ final class Umpire: NSObject, ObservableObject {
         started = saved["started"] as? String ?? ""
         renamed = saved["renamed"] as? Double ?? 0
         cleared = saved["cleared"] as? String ?? ""
+        if let until = saved["booked"] as? Double, until > Date().timeIntervalSince1970 { booked = Date(timeIntervalSince1970: until) }
         if let until = saved["warm"] as? Double, let match, !match.isOver, match.won.isEmpty { warmUp(until: Date(timeIntervalSince1970: until)) }
         if WCSession.isSupported() {
             WCSession.default.delegate = self
@@ -134,11 +138,13 @@ final class Umpire: NSObject, ObservableObject {
         }
         Sample.play(self)
         watchArm()
+        watchCourt()
         // opened with a match in play: its workout goes on, unless it has been left for longer than one lasts
         if let match, wantsWorkout, Match.now() - match.at < Workout.ends * 1000 { DispatchQueue.main.async { Workout.shared.recover() } }
     }
 
-    func sample(_ match: Match?, setup: Setup, toss: Toss?, people: [String], caption: String?, lit: Int?, faults: Bool, arm: Bool = false, rest: Rest? = nil, held: Held? = nil, warm: Warm? = nil) {
+    func sample(_ match: Match?, setup: Setup, toss: Toss?, people: [String], caption: String?, lit: Int?, faults: Bool, arm: Bool = false, rest: Rest? = nil, held: Held? = nil, warm: Warm? = nil, booked: Date? = nil) {
+        self.booked = booked
         self.match = match
         self.warm = warm
         self.setup = setup
@@ -157,6 +163,7 @@ final class Umpire: NSObject, ObservableObject {
         var out: [String: Any] = ["setup": setup.plain, "settings": settings.plain, "people": people, "says": says.plain, "started": started, "cleared": cleared, "renamed": renamed]
         if let match { out["match"] = match.plain }
         if let warm { out["warm"] = warm.until.timeIntervalSince1970 }
+        if let booked { out["booked"] = booked.timeIntervalSince1970 }
         UserDefaults.standard.set(out, forKey: Umpire.key)
     }
 
@@ -206,6 +213,7 @@ final class Umpire: NSObject, ObservableObject {
         }
         setup = start.setup
         toss = start.toss
+        booked = start.until.map { Date(timeIntervalSince1970: $0 / 1000) }
         guard what == .begin else { return keep() }
         var next = Match(start.setup, toss: start.toss)
         next.id = start.id
@@ -213,8 +221,12 @@ final class Umpire: NSObject, ObservableObject {
         begin(next)
     }
 
-    private func begin(_ next: Match) {
-        match = next
+    private func begin(_ match: Match) {
+        var next = match
+        // still booked for the next, if this one is over by then
+        if let booked, booked > Date() { next.court(until: (booked.timeIntervalSince1970 * 1000).rounded(), at: next.at) } else { booked = nil }
+        self.match = next
+        watchCourt()
         toss = nil
         before = nil
         remember(setup.players.flatMap { $0 })
@@ -223,6 +235,52 @@ final class Umpire: NSObject, ObservableObject {
         // the opening waits for the warm-up, and in doubles for who serves
         said(warm == nil && next.asks == nil ? next.opening(recorded(next)) : [])
         if settings.workout { Workout.shared.start() }
+    }
+
+    // MARK: Court Time
+
+    /// When the court is booked to, or nil: for the match in play, or the next.
+    var courtUntil: Date? { match.map { $0.until.map { Date(timeIntervalSince1970: $0 / 1000) } } ?? booked }
+    func court(until: Date?) {
+        booked = until
+        if var next = match, !next.isOver {
+            next.court(until: until.map { ($0.timeIntervalSince1970 * 1000).rounded() })
+            match = next
+            watchCourt()
+            tell()
+        }
+        WKInterfaceDevice.current().play(.click)
+        keep()
+    }
+
+    /// Ten minutes to go, five, and none: felt, on the screen, and called.
+    private func watchCourt() {
+        for work in courtWork { work.cancel() }
+        courtWork = []
+        guard shown == nil, let match, !match.isOver, let until = courtUntil else { return }
+        for minutes in Match.courtLeft {
+            let at = until.addingTimeInterval(-60 * TimeInterval(minutes))
+            guard at > Date() else { continue }
+            let work = DispatchWorkItem { [weak self] in self?.courtLeft(minutes, at) }
+            courtWork.append(work)
+            DispatchQueue.main.asyncAfter(deadline: .now() + at.timeIntervalSinceNow, execute: work)
+        }
+    }
+    private func courtLeft(_ minutes: Int, _ at: Date) {
+        // with the app asleep meanwhile, too late to be said
+        guard let match, !match.isOver, courtUntil != nil, at.timeIntervalSinceNow > -30 else { return }
+        // a point just given is called first
+        let since = Date().timeIntervalSince(lastTap)
+        guard since > 5 else {
+            let work = DispatchWorkItem { [weak self] in self?.courtLeft(minutes, at) }
+            courtWork.append(work)
+            return DispatchQueue.main.asyncAfter(deadline: .now() + 5.1 - since, execute: work)
+        }
+        let words = minutes == 0 ? "Court time is up" : "\(minutes) minutes left"
+        WKInterfaceDevice.current().play(.notification)
+        flash(words)
+        AccessibilityNotification.Announcement(words).post()
+        say(Calls.courtLeft(minutes), match)
     }
 
     // MARK: The warm-up
@@ -389,7 +447,22 @@ final class Umpire: NSObject, ObservableObject {
         if asked && warm == nil { said(next.answered(recorded(next), server: says.server)) } else { said([]) }
     }
 
-    /// Undo puts who serves back first, if that was the last thing done.
+    /// The score put right, where a game or a point went by unseen: called as a correction, and Undo takes the whole of it back.
+    func put(games: [Int], points: [Int]) {
+        guard let was = match, !was.isOver, warm == nil else { return }
+        var next = was
+        next.set(games: games, points: points)
+        guard next.won != was.won else { return }
+        drop()
+        match = next
+        before = was
+        lastTap = Date()
+        WKInterfaceDevice.current().play(next.isOver ? .success : .click)
+        said(next.isOver ? next.said(recorded(next)) : next.corrected(recorded(next)))
+        if next.isOver { finish() } else { played() }
+    }
+
+    /// Undo puts who serves back first, or the score as it was before it was put right, if that was the last thing done.
     var canPutBack: Bool { before != nil }
     var canUndo: Bool { canPutBack || match?.canTakeBack == true }
 
@@ -478,6 +551,8 @@ final class Umpire: NSObject, ObservableObject {
             back.at = Match.now()
             match = back
             before = nil
+            ending?.cancel()
+            ending = nil
             setup.server = back.setup.server
             WKInterfaceDevice.current().play(.click)
             return said([])
@@ -499,13 +574,15 @@ final class Umpire: NSObject, ObservableObject {
         said(match.said(recorded(match)))
     }
 
-    /// at: when it was over, where that isn't now: the last that happened in one left or ended on iPhone.
-    func endMatch(at time: Double? = nil) {
+    /// at: when it was over, where that isn't now: the last that happened in one left or ended on iPhone. retired: the side that couldn't go
+    /// on, whose other side then won it; nil for one not finished.
+    func endMatch(at time: Double? = nil, retired: Int? = nil) {
         drop()
         stopWarm()
         guard var next = match else { return }
-        next.end(at: time ?? Match.now())
+        next.end(at: time ?? Match.now(), retired: retired)
         match = next
+        watchCourt()
         keep()
         tell()
         finish()
@@ -520,6 +597,7 @@ final class Umpire: NSObject, ObservableObject {
         hand(over)
         cleared = over.id
         match = nil
+        watchCourt()
         keep()
         tell()
     }
@@ -584,9 +662,13 @@ final class Umpire: NSObject, ObservableObject {
         if words.hasSuffix(".") { words.removeLast() }
         // "Ace. Forty–love", unless what it led to needs the room
         if let shot, shot.words.count + words.count < 24 { words = "\(shot.words). \(words)" }
+        flash(words)
+        AccessibilityNotification.Announcement((shot.map { $0.words + ". " } ?? "") + Calls.words(call)).post()
+    }
+
+    private func flash(_ words: String) {
         captionWork?.cancel()
         caption = words
-        AccessibilityNotification.Announcement((shot.map { $0.words + ". " } ?? "") + Calls.words(call)).post()
         let work = DispatchWorkItem { [weak self] in self?.caption = nil }
         captionWork = work
         DispatchQueue.main.asyncAfter(deadline: .now() + 2.6, execute: work)
@@ -662,7 +744,7 @@ final class Umpire: NSObject, ObservableObject {
             for name in (dict["people"] as? [String] ?? []).reversed() where !self.people.contains(name) { self.people.insert(name, at: 0) }
             self.people = Array(self.people.prefix(60))
             self.keep()
-            if let ended = Ended(dict["ended"] as? [String: Any]), ended.ends(self.match) { self.endMatch(at: self.match?.at) }
+            if let ended = Ended(dict["ended"] as? [String: Any]), ended.ends(self.match) { self.endMatch(at: self.match?.at, retired: ended.retired) }
             if self.board, self.unsaid != nil { self.reached() }
             // last, so that its first call is made with all of the above
             if let start = Start(dict["start"] as? [String: Any]) { self.asked(start) }
@@ -714,7 +796,7 @@ extension Umpire: WCSessionDelegate {
 enum Sample {
     static func asked() -> String? {
         let words = UserDefaults.standard.string(forKey: "umpireShow") ?? ""
-        return ["start", "toss", "tossing", "tossed", "players", "format", "deuce", "warmup", "options", "faults", "arm", "match", "long", "called", "ace", "winner", "won", "fault", "let", "second", "double", "advantage", "sudden", "rest", "time", "warm", "warmed", "tiebreak", "alone", "pro", "serves", "doubles", "names", "plain", "more", "server", "over"].contains(words) ? words : nil
+        return ["start", "toss", "tossing", "tossed", "players", "format", "deuce", "warmup", "options", "faults", "arm", "match", "long", "called", "ace", "winner", "won", "fault", "let", "second", "double", "advantage", "sudden", "rest", "time", "warm", "warmed", "tiebreak", "alone", "pro", "serves", "doubles", "names", "plain", "more", "server", "put", "court", "ending", "retired", "over"].contains(words) ? words : nil
     }
 
     /// A real match, played by itself on the simulator with the iPhone app beside it (-umpirePlay 0f011f0, f Fault, l Let, r an arm raised, a
@@ -770,7 +852,8 @@ enum Sample {
         // a rest with this much of it left
         func resting(_ left: TimeInterval) { rest = Rest(from: Date().addingTimeInterval(left - 90), until: Date().addingTimeInterval(left), set: false) }
         switch what {
-        case "match", "long", "more", "plain": games(first + "010"); points("001")
+        case "match", "long", "more", "plain", "put", "court", "ending": games(first + "010"); points("001")
+        case "retired": games(first + "010"); points("001"); m.end(retired: 1)
         case "server", "doubles": games(first + "010"); points("001")
         case "names": games(first + "010"); points("001")
         case "called": games(first + "010"); points("0011"); caption = "Thirty–all"
@@ -796,6 +879,8 @@ enum Sample {
         let none = ["start", "players", "format", "deuce", "warmup", "options", "faults", "arm", "toss", "tossing", "tossed"].contains(what)
         if what == "more" { Pulse.shared.set(heart: 142, kcal: 1048) }
         if what == "over" { m.measured(Measured(kcal: 486, heart: 139, peak: 172, metres: 3420)) }
+        // the next quarter of an hour but two
+        if ["more", "court"].contains(what) { m.court(until: Match.courtTimes()[2]) }
         umpire.sample(none ? nil : m, setup: setup, toss: nil, people: ["Morag", "Sam", "Ewan", "Priya", "Callum"], caption: caption, lit: lit, faults: what != "plain", arm: what == "arm", rest: rest, held: held, warm: warm)
     }
 }

@@ -178,6 +178,11 @@ enum Calls {
     /// With 30 seconds of a change of ends or a set's rest to go: "Time. Priya to serve."
     static func time(_ server: Line?) -> [Line] { [Line("Time.", "time"), server].compactMap { $0 } }
 
+    /// The court's time nearly up: "Ten minutes remaining."; and as it is up, "Time."
+    static func courtLeft(_ minutes: Int) -> [Line] {
+        minutes == 10 ? [Line("Ten minutes remaining.", "left_10")] : minutes == 5 ? [Line("Five minutes remaining.", "left_5")] : time(nil)
+    }
+
     private static func pick<T>(_ list: [T], _ way: Int) -> T { list[((way % list.count) + list.count) % list.count] }
     /// As many as bring every way of calling a toss round.
     static let tossWays = 60

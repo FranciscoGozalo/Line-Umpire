@@ -47,7 +47,7 @@ struct CourtView: View {
                     Button { umpire.undo() } label: { Image(systemName: "arrow.uturn.backward").foregroundStyle(umpire.canUndo ? Color.white : Color.soft.opacity(0.6)) }
                         .tint(Color(white: 0.25))
                         .disabled(!umpire.canUndo)
-                        .accessibilityLabel(umpire.canPutBack ? "Undo Who Serves" : match.second ? "Undo the Fault" : "Undo the Last Point")
+                        .accessibilityLabel(umpire.canPutBack ? "Undo" : match.second ? "Undo the Fault" : "Undo the Last Point")
                 }
             }
         }

@@ -228,6 +228,10 @@ export function opening(state, server, way = 0) {
 // With 30 seconds of a change of ends or a set's rest to go: "Time. Priya to serve."
 export const time = (server) => [line('Time.', 'time'), server].filter(Boolean);
 
+// The court's time nearly up (match.js courtLefts), with ten and with five minutes to go: "Ten minutes remaining."
+const REMAIN = { 10: 'Ten minutes remaining.', 5: 'Five minutes remaining.' };
+export const courtLeft = (minutes) => [line(REMAIN[minutes], `left_${minutes}`)];
+
 // A serve that misses. Said only for those who ask for it (Francisco, 24 December 2026: "There's no need for the umpire to
 // say fault (should be optional)"); a second is followed by the score it makes.
 export const faulted = () => [line('Fault.', 'fault')];
@@ -335,6 +339,7 @@ export function recordings() {
   add('let_first', 'Let, first service.');
   add('let_second', 'Let, second service.');
   add('time', 'Time.');
+  for (const n of [10, 5]) add(`left_${n}`, REMAIN[n]);
   add('to_serve', 'to serve.');
   add('best_of_three', 'Best of three sets.');
   add('one_set', 'One set.');

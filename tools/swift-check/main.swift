@@ -154,6 +154,17 @@ let told: [(Start.What, Start.What)] = [
 for (n, (got, want)) in told.enumerated() where got != want { print("a match set up on iPhone, case \(n + 1): \(got), not \(want)"); exit(1) }
 if Start(nil) != nil || Start(["id": "", "at": 1, "setup": [:] as [String: Any]]) != nil || Start(["id": "x", "at": 1]) != nil { print("a match without its setup is begun"); exit(1) }
 
+if asked.until != nil { print("a court nobody booked"); exit(1) }
+said["until"] = 9000.0
+if Start(said)?.until != 9000 { print("the court's time chosen on iPhone is lost"); exit(1) }
+// the times a court can be booked to, and the one chosen, kept with the match
+let quarters = Match.courtTimes(1_798_000_000_000)
+if quarters.map({ "\(Int($0))" }).joined(separator: ",") != CommandLine.arguments[4] { print("the times a court can be booked to: \(quarters)"); exit(1) }
+var booked = Match(Start(said)!.setup, toss: nil)
+booked.court(until: quarters[1], at: 5000)
+if booked.until != quarters[1] || Match(booked.plain) != booked || booked.at != 5000 { print("the court's time, kept with the match"); exit(1) }
+if [10, 5, 0].map({ Calls.words(Calls.courtLeft($0)) }) != ["Ten minutes remaining.", "Five minutes remaining.", "Time."] { print("the court's time as it is called"); exit(1) }
+
 // a match ended on iPhone ends here, unless it has gone on since, is over, or is another
 var stood = Match(["id": "2026-12-26T09:00:00.000Z", "at": 5000.0, "rev": 3, "won": "010", "when": [Int](), "setup": ["kind": "singles", "players": [["Ana", ""], ["Ben", ""]], "server": 0] as [String: Any]] as [String: Any])!
 func ended(_ id: String, _ at: Double) -> Ended { Ended(["id": id, "at": at])! }
@@ -164,6 +175,7 @@ var hurt = Match(["id": "x", "at": 5000.0, "won": "010", "when": [Int](), "setup
 hurt.end(at: 6000, retired: 0)
 if hurt.winner != 1 || hurt.result != "Ben beat Ana 0–0, retired" || Match(hurt.plain) != hurt { print("a side that couldn’t go on: \(hurt.result)"); exit(1) }
 if stood.at != 5000 || stood.rev != 4 || !stood.isOver || ended(stood.id, 6000).ends(stood) { print("a match ended on iPhone, once it is over"); exit(1) }
+if Ended(["id": "x", "at": 1, "retired": 1])?.retired != 1 || Ended(["id": "x", "at": 1])?.retired != nil || Ended(["id": "x", "at": 1, "retired": 5])?.retired != nil { print("who couldn't go on, said on iPhone"); exit(1) }
 if Ended(nil) != nil || Ended(["id": "", "at": 1]) != nil || Ended(["id": "x"]) != nil { print("an ending without its match"); exit(1) }
 
 // what iPhone can say: the built-in recordings, and the names it has sent word of

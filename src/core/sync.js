@@ -55,3 +55,8 @@ export function together(here, there) {
   const { matches } = takeFrom({ ...here, had: {} }, { matches: there });
   return matches.map(bare);
 }
+// Whether anything here isn't there yet, or is there as it was before.
+export function lacking(here, there) {
+  const marks = new Map(listed(there).map((m) => [m.id, markOf(m)]));
+  return together(here, there).some((m) => marks.get(m.id) !== markOf(m));
+}

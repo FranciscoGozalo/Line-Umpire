@@ -1,4 +1,4 @@
-// The iPhone's native side of Umpire: the voice (Voice.swift), the Apple Watch (Link.swift), a passkey (Passkey.swift), a match's weather (Conditions.swift), a reel's story (Teller.swift), a button with iOS's own menu
+// The iPhone's native side of Umpire: the voice (Voice.swift), the Apple Watch (Link.swift), a passkey (Passkey.swift), one's own iCloud (Cloud.swift), the score on the Lock Screen (Live.swift), a match's weather (Conditions.swift), a reel's story (Teller.swift), a button with iOS's own menu
 // (MenuButton.swift) and one with its list of speakers (Speaker.swift), as the app's JavaScript calls them (modules/umpire/index.js,
 // src/ui/menu.ios.js, src/ui/picker.ios.js).
 
@@ -7,11 +7,12 @@ import ExpoModulesCore
 
 public class UmpireModule: Module {
   private var hearing: NSObjectProtocol?
+  private var clouding: NSObjectProtocol?
 
   public func definition() -> ModuleDefinition {
     Name("Umpire")
 
-    Events("onHeard", "onSpeaker", "onTold")
+    Events("onHeard", "onSpeaker", "onTold", "onCloud")
 
     OnCreate {
       Link.shared.module = self
@@ -77,6 +78,34 @@ public class UmpireModule: Module {
     // Signs in with a passkey of a site's, on iPhone's own sheet (Passkey.swift).
     AsyncFunction("passkey") { (site: String, challenge: String, promise: Promise) in
       Passkey.ask(site: site, challenge: challenge) { promise.resolve($0) }
+    }.runOnQueue(.main)
+
+    // A new passkey for a site's account being made there.
+    AsyncFunction("newPasskey") { (site: String, challenge: String, name: String, user: String, promise: Promise) in
+      Passkey.make(site: site, challenge: challenge, name: name, user: user) { promise.resolve($0) }
+    }.runOnQueue(.main)
+
+    // The matches in one's own iCloud (Cloud.swift).
+    Function("cloudStands") { () -> String in
+      return Cloud.stands()
+    }
+    Function("cloudKeep") { (text: String) -> Bool in
+      return Cloud.keep(text)
+    }
+    Function("cloudRead") { () -> String? in
+      return Cloud.read()
+    }
+    OnStartObserving("onCloud") {
+      self.clouding = Cloud.watch { [weak self] in self?.sendEvent("onCloud", [:]) }
+    }
+    OnStopObserving("onCloud") {
+      if let clouding = self.clouding { NotificationCenter.default.removeObserver(clouding) }
+      self.clouding = nil
+    }
+
+    // The score on the Lock Screen and in the Dynamic Island: how it stands now, or null once there is none (Live.swift).
+    AsyncFunction("live") { (score: [String: Any]?) in
+      Live.show(score)
     }.runOnQueue(.main)
 
     // Places by name, and the weather there between two moments; null where Apple couldn't be reached (Conditions.swift).

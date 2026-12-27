@@ -3,12 +3,12 @@
    if there are ever too many for it. What Apple Watch measured isn't among them: Apple asks that health stays out of iCloud. Nothing of it
    comes to us.
 
-   useBackup() answers { on, can (this build and this iPhone have it), at (when it was last kept, in ms), waiting (how many matches are there and not here),
+   useBackup() answers { on, can (this build and this iPhone have it), sure (iPhone says it is signed in to iCloud), at (when it was last kept, in ms), waiting (how many matches are there and not here),
    full, restore, set(on) }. */
 import { useSyncExternalStore } from 'react';
 import { AppState } from 'react-native';
 import { cloudKeep, cloudRead, cloudStands, onCloud } from '../modules/umpire';
-import { takeFrom, together } from './core/sync';
+import { lacking, takeFrom, together } from './core/sync';
 import { previewed } from './preview';
 import { fileStore } from './store';
 import { listen, stateNow, takeMatches } from './umpire';
@@ -20,10 +20,11 @@ const parse = (text) => { try { const x = JSON.parse(text); return x && Array.is
 const there = () => parse(cloudRead()) || { matches: [], people: [] };
 const missing = (matches) => { const { matches: mine, gone } = stateNow(); return takeFrom({ matches: mine, gone, had: {} }, { matches }).came; };
 function first() {
-  if (previewed) return { on: true, can: true, at: 0, waiting: 0, full: false, ...previewed.backup };
+  if (previewed) return { on: true, can: true, sure: true, at: 0, waiting: 0, full: false, ...previewed.backup };
   const { off, at } = kept.read();
-  const can = cloudStands() === 'ready';
-  return { on: off !== true, can, at: Number(at) || 0, waiting: can ? missing(there().matches) : 0, full: false };
+  const stands = cloudStands();
+  const can = stands !== 'none';
+  return { on: off !== true, can, sure: stands === 'ready', at: Number(at) || 0, waiting: can ? missing(there().matches) : 0, full: false };
 }
 let state = first();
 const listeners = new Set();
@@ -77,7 +78,12 @@ if (!previewed) {
   });
   // the first time there is anything to keep
   if (state.on && state.can && !state.at && seen.length) settle = setTimeout(keep, SETTLE);
-  const look = () => { const can = cloudStands() === 'ready'; set({ can, waiting: can ? missing(there().matches) : 0 }); };
-  onCloud(look);
+  const look = () => { const stands = cloudStands(); const can = stands !== 'none'; set({ can, sure: stands === 'ready', waiting: can ? missing(there().matches) : 0 }); };
+  // changed from elsewhere, or come down for the first time, in place of anything written here before it had: what is missing goes there again
+  onCloud(() => {
+    look();
+    const { matches, gone } = stateNow();
+    if (state.on && !state.full && lacking({ matches, gone }, there().matches)) { clearTimeout(settle); settle = setTimeout(keep, SETTLE); }
+  });
   AppState.addEventListener('change', (now) => { if (now === 'active') look(); });
 }

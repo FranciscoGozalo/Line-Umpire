@@ -28,7 +28,7 @@ const CAPTION_MS = 3200;
 const GONE = 2000; // the ids of those deleted, remembered so that they don't come back from elsewhere
 const OPENS_MS = 12000; // for the Watch to begin a match set up here, before iPhone says to open it by hand
 
-const asSetUp = (kept, matches) => ({ ...nextSetup(kept, matches), first: kept && (kept.first === 0 || kept.first === 1) ? kept.first : null });
+const asSetUp = (kept, matches) => ({ ...nextSetup(kept, matches), first: kept && (kept.first === 0 || kept.first === 1) ? kept.first : null, until: kept && Number(kept.until) > Date.now() ? Number(kept.until) : null });
 
 function first() {
   const k = previewed || { ...kept.read(), ...played.read() };
@@ -101,7 +101,7 @@ function share() {
   tell({
     people, dropped, renames, says, board: calling(), sentAt: Date.now(),
     named: [...have([...new Set(names)].flatMap(recordingsFor))],
-    ...(start ? { start: { id: start.id, at: start.at, setup: start.setup, toss: start.toss, first: start.first } } : {}),
+    ...(start ? { start: { id: start.id, at: start.at, setup: start.setup, toss: start.toss, first: start.first, until: start.until } } : {}),
     ...(ended && ended.asked ? { ended: { id: ended.id, at: ended.at, ...(ended.retired == null ? {} : { retired: ended.retired }) } } : {}),
   });
 }
@@ -161,9 +161,9 @@ export function renamePlayer(name, typed) {
 
 /* ---------- a match set up here ---------- */
 
-// setup: as New Match has it, first among it
+// setup: as New Match has it, first and until (when the court is booked to) among it
 export function setUp(setup) {
-  set({ setup: { ...setupOf(setup), first: setup.first === 0 || setup.first === 1 ? setup.first : null } });
+  set({ setup: { ...setupOf(setup), first: setup.first === 0 || setup.first === 1 ? setup.first : null, until: setup.until || null } });
   keep();
 }
 /* The toss here: the coin is heard as it flies and whoever won it is named as it settles, then what they chose. No two tosses
@@ -196,7 +196,7 @@ export const hushToss = () => hush();
 /* Begun on the Watch, which is told of it and opened if it isn't already. It has begun once it comes back as the match
    (takeIn), which is what opens the scoreboard; its first call is made here, so the sound is on from now. */
 export async function begin(setup, toss = null) {
-  const start = { ...startOf(setup, toss, Date.now(), toss ? null : setup.first), open: true };
+  const start = { ...startOf(setup, toss, Date.now(), toss ? null : setup.first, setup.until), open: true };
   const names = start.setup.players.flat().filter(Boolean);
   set({ start, people: remember(state.people, names), dropped: state.dropped.filter((n) => !names.includes(n)) });
   keep();

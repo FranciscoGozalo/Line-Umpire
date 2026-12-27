@@ -28,6 +28,7 @@ import { Page, usePaneWidth, useShape } from '../ui/page';
 import { Result } from '../ui/result';
 import { SpeakerCapsule, useSpeaker } from '../ui/speaker';
 import { useColours, useType } from '../ui/theme';
+import { clockOf } from '../when';
 import Toss from './Toss';
 
 const LARGEST = { phone: [54, 40], closed: [48, 36], tall: [52, 44], open: [66, 52], low: [32, 28] }; // names, in singles and in doubles
@@ -138,6 +139,7 @@ export default function New({ go }) {
     <View style={s.parts}>
       <Rows>
         <SwitchRow title="Call the Score" detail="With iPhone locked or another app open, too." value={calling()} onChange={callHere} />
+        {live.until ? <Row title="Court Time" value={`Until ${clockOf(live.until)}`} /> : null}
         <Row title="Follow Live" detail="A link to watch the score." value={following ? 'On' : null} opens onPress={() => go('link', live.id)} label={`Follow live${following ? ', on' : ''}`} />
       </Rows>
       <SoFar match={live} most={kind === 'open' ? 6 : 3} tight={right < 330} moments={kind === 'open'} />
@@ -146,6 +148,7 @@ export default function New({ go }) {
     <View style={s.parts}>
       {trouble ? <Rows><Row left={<View style={s.icon}><WatchIcon size={26} /></View>} title={trouble} /></Rows> : null}
       {chooses}
+      {nobody(setup) && !asked ? null : <Rows><Row title="Court Time" value={setup.until ? `Until ${clockOf(setup.until)}` : 'Off'} opens onPress={() => go('court')} /></Rows>}
       {unsaid ? <Rows><Row left={<View style={s.icon}><SpeakerIcon size={26} /></View>} title={`The umpire can’t say ${unsaid}`} detail={STOPPED[stopped]} opens onPress={() => (['none', 'refused'].includes(stopped) ? go('connect', 'elevenlabs') : go('names'))} /></Rows> : null}
       {last.length ? <Section title={last.length > 1 ? 'Recent matches' : 'Last match'}><Panel>{last.map((m, i) => <React.Fragment key={m.id}>{i ? <Rule inset /> : null}<Result match={m} tight={right < 300} onPress={() => go('match', m.id)} /></React.Fragment>)}</Panel></Section> : <Welcome go={go} inCloud={inCloud} restore={restore} />}
     </View>
