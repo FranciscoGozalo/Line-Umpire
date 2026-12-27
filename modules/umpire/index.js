@@ -30,6 +30,17 @@ export function onSpeaker(fn) {
   const sub = Native.addListener('onSpeaker', fn);
   return () => sub.remove();
 }
+/* Apple's model on its servers (ios/Teller.swift), from 1.4.0. appleStands(): { state: 'ready' | 'limit' | 'wait' | 'none', until };
+   appleWrites({ rules, content, slots, tones, onText(all of it so far) }): { text } or { state } */
+const telling = typeof Native.writeStory === 'function';
+let asked = 0;
+export const appleStands = () => { try { return telling ? Native.teller() : { state: 'none' }; } catch (e) { return { state: 'none' }; } };
+export async function appleWrites({ rules, content, slots, tones, onText }) {
+  if (!telling) return { state: 'failed' };
+  const id = String(++asked);
+  const sub = Native.addListener('onTold', (e) => { if (e.id === id) onText(e.text); });
+  try { return await Native.writeStory(id, rules, content, slots, tones); } catch (e) { return { state: 'failed' }; } finally { sub.remove(); }
+}
 export const tell = (state) => Native.tell(state);
 export const watch = () => Native.watch();
 

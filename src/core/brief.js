@@ -12,7 +12,7 @@
 import { gamesIn } from './log.js';
 import { sideLabels } from './match.js';
 import { inPages } from './reel.js';
-import { listen } from './stream.js';
+import { listen, stepIn } from './stream.js';
 import { styleOf } from './styles.js';
 import { ARCS, LIMITS, TONES, checked, numbersIn, placeholders, seedOf, titleOf, wordsFor } from './story.js';
 
@@ -235,5 +235,20 @@ export const writeStory = (plot, tell, { key, post, onStep = () => {}, ...tellin
     } catch (e) {
       return { state: open ? 'lost' : 'offline' };
     }
+  }, plot, tell, { ...telling, onStep });
+};
+
+/* The same from Apple's model on its servers, with no key (modules/umpire/ios/Teller.swift): 'limit' once its daily use is up, 'offline',
+   'busy', 'refused' (it wouldn't write it) or 'failed'. ask({ rules, content, slots, tones, onText(all of it so far) }) answers
+   { text } or { state }. */
+export const writeWithApple = (plot, tell, { ask, onStep = () => {}, ...telling }) => {
+  let first = true;
+  return storyBy(async (content) => {
+    if (first) onStep({ at: 'connecting' });
+    const again = !first;
+    first = false;
+    const onText = (text) => { const step = stepIn(text, tell.slots.length); if (step && (!again || step.at === 'lines')) onStep(step); };
+    const { state, text } = await ask({ rules: rulesFor(styleOf(telling.style), tell.slots.length, plot.scene), content, slots: tell.slots, tones: TONES, onText });
+    return state ? { state } : { script: scriptFrom(text) };
   }, plot, tell, { ...telling, onStep });
 };

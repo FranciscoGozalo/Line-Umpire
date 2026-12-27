@@ -21,6 +21,7 @@ import { drawPicture } from '../studio/picture.js';
 import { drawFrame } from '../studio/reel.js';
 import { pictureOf, saidOf as pictureSaid } from '../src/core/picture.js';
 import { crossing, wordsOn } from './support/page.mjs';
+import { SLOTS, TELL, escape, good, n, plot } from './support/story.mjs';
 
 const FOUR = [['Priya', 'Lewis'], ['Callum', 'Rhona']];
 const ALL = SECTIONS.map((x) => x.id);
@@ -41,16 +42,7 @@ for (let seed = 1; seed <= 300; seed++) {
 }
 const own = (m, p, chosen = ALL, options) => ownTelling(m, p, chosen, options).lines;
 
-// {A} won in three from a match point down.
-const escape = play(702, { edge: 0.01, body: BODY });
-const plot = plotFor(escape);
-const SLOTS = slotsOf(USUAL);
-const TELL = tellable(escape, plot, USUAL);
-const n = (slot, line) => ({ slot, line, tone: 'still' });
-const good = () => [
-  n('meet', 'Seventy-one minutes, and one point nobody has stopped talking about.'), n('sets', '{B} took the first set. {A} took the second.'), n('flow', 'By then there were two points in it.'),
-  n('numbers', 'And it only got closer.'), n('turn', 'Then {B} had the match on the end of one point.'), n('turned', '{A} kept it.'), n('after', '{A} won fewer points than {B}. That was the one that counted.'),
-];
+// {A} won in three from a match point down (support/story.mjs).
 const without = (change) => { const lines = good(); change(lines); return checked({ lines }, plot, SLOTS, TELL.known); };
 // {A} won it 6–1, with five of the seven games on one point at deuce: the shape of the reel that had no story in it.
 const easy = [...['0001110', '1011000', '0000', '0100111', '1010100', '01000', '0101100'].join('')]

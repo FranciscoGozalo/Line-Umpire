@@ -1,0 +1,18 @@
+# Apple's model for a reel's story (modules/umpire/ios/Teller.swift), compiled and tried by itself on a Mac with the SDK it needs
+# (Xcode 27): a minute or two, where the whole app takes twenty.
+name: Apple's model
+on:
+  push:
+    paths: [modules/umpire/ios/Teller.swift, tools/teller/**, .github/workflows/teller.yml]
+jobs:
+  teller:
+    runs-on: xcode-27
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile
+        run: |
+          sw_vers -productVersion; xcodebuild -version; swift --version 2>&1 | head -1
+          swiftc -target arm64-apple-macos27.0 -sdk "$(xcrun --sdk macosx --show-sdk-path)" modules/umpire/ios/Teller.swift tools/teller/main.swift -o teller
+      - name: Try it
+        run: perl -e 'alarm 120; exec "./teller"'

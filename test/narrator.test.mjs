@@ -22,7 +22,8 @@ const FAKES = {
     export class File { constructor(...p) { this.path = p.map((x) => x.path || x).join('/'); } get exists() { return files().has(this.path); } get size() { return files().get(this.path).data.length; }
       get modificationTime() { return files().get(this.path).at; } create() { if (globalThis.phone.full) throw new Error('no space'); files().set(this.path, { data: new Uint8Array(), at: ++globalThis.phone.now }); }
       delete() { files().delete(this.path); } writeSync(d) { files().get(this.path).data = d; } base64Sync() { return Buffer.from(files().get(this.path).data).toString('base64'); } textSync() { return ''; } }`,
-  './preview': 'export const previewScreen = null, previewKeys = false, previewTold = false, previewWriter = null, previewChoices = {};',
+  './preview': 'export const previewScreen = null, previewKeys = false, previewTold = false, previewWriter = null, previewApple = null, previewChoices = {};',
+  '../modules/umpire': "export const appleStands = () => globalThis.phone.apple || { state: 'none' }; export const appleWrites = (what) => globalThis.phone.writes(what);",
   './secure': 'const s = () => globalThis.phone.secrets; export const getSecret = async (n) => s().get(n) || null; export const setSecret = async (n, v) => { if (v) s().set(n, v); else s().delete(n); return true; };',
 };
 const made = await build({
@@ -128,10 +129,10 @@ test('Claude’s story is kept for its match, its style and its very pages, and 
   await keepClaudeKey(`sk-ant-api03-${'b2'.repeat(30)}`);
   const match = pastMatches()[0];
   const plot = plotOf(match);
-  const page = (chosen, more = {}) => useStory({ match, plot, chosen, umpire: true, style: 'trailer', claude: true, ...more });
+  const page = (chosen, more = {}) => useStory({ match, plot, chosen, umpire: true, style: 'trailer', asked: null, ...more });
   const pages = ['sets', 'turn'];
   const before = page(pages);
-  assert.equal(before.theirs, false);
+  assert.equal(before.theirs, null);
   assert.ok(before.lines.length && before.title, 'the app’s own, until there is one');
   const lines = [['sets', 'One set each, and neither side was finished.'], ['turn', 'Then {B} had the match on the end of one point.'], ['turned', '{A} kept it.'], ['after', '{A} had one point left, and it was enough.']].map(([slot, line]) => ({ slot, line, tone: 'still' }));
   const claude = (body, status = 200) => [status, new TextEncoder().encode(JSON.stringify(body))];
@@ -143,15 +144,30 @@ test('Claude’s story is kept for its match, its style and its very pages, and 
   assert.deepEqual([asked[0].method, asked[0].url, asked[0].timeout, asked[0].headers['x-api-key'].slice(0, 7)], ['POST', 'https://api.anthropic.com/v1/messages', 90000, 'sk-ant-']);
   assert.ok(asked[0].onprogress, 'an iPhone hands over what has come so far only where it was asked to before it was sent');
   const after = page(pages);
-  assert.deepEqual([after.theirs, after.title, after.lines.map((l) => l.line)], [true, 'One Point Left', lines.map((l) => l.line)]);
+  assert.deepEqual([after.theirs, after.title, after.lines.map((l) => l.line)], ['claude', 'One Point Left', lines.map((l) => l.line)]);
   // other pages, another style, or turned off: not that story
-  for (const other of [page([...pages, 'numbers']), page(pages, { style: 'dry' }), page(pages, { claude: false })]) assert.equal(other.theirs, false);
+  for (const other of [page([...pages, 'numbers']), page(pages, { style: 'dry' }), page(pages, { asked: 'own' })]) assert.equal(other.theirs, null);
+  assert.equal(page(pages, { asked: 'own' }).due, false);
   // what can't be had says why, and leaves what there was
   composer([claude({}, 401)]);
   assert.equal((await after.write()).state, 'refused');
   assert.equal(page(pages).title, 'One Point Left');
   composer([[0]]);
   assert.equal((await page(['flow']).write()).state, 'offline');
+
+  // Apple's model on this iPhone from now on: what Claude wrote stands, the next is Apple's, with no key and nothing sent to Claude
+  p.apple = { state: 'ready' };
+  const none = composer([]);
+  assert.deepEqual([page(pages).writer, page(pages).theirs, page(pages).due], ['apple', 'claude', false]);
+  let told = null;
+  p.writes = async (what) => { told = what; what.onText(said.slice(0, 40)); return { text: said }; };
+  assert.equal((await page(pages).write()).state, 'ready');
+  assert.deepEqual([page(pages).theirs, none.length, told.slots, told.rules.includes('real tennis match')], ['apple', 0, ['sets', 'turn', 'turned', 'after'], true]);
+  p.writes = async () => ({ state: 'limit' });
+  assert.deepEqual([(await page(['flow']).write()).state, page(['flow']).theirs], ['limit', null]);
+  // its use up for today and no key for Claude: what was written stays, and nothing is waited for
+  p.apple = { state: 'limit' };
+  assert.deepEqual([page(pages).theirs, page(pages).writer, page(['flow']).due], ['apple', 'own', false]);
 });
 
 test('a line’s recording can be let go, to be recorded afresh', async () => {

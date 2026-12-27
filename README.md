@@ -255,7 +255,7 @@ highlights", not a report). One reel, in place of the plain one and the trailer 
   match, the ending kept for the umpire's last call. What fails goes back with what is wrong, twice at most; after that the lines
   that are only not good enough stay, one in four that isn't true may go, and with more than that there is no story.
 - **It never passes off one for the other**: where Claude can't write it (`troubleOf`), the reel isn't made and the page says why.
-  With no key, or Written by Claude turned off, the telling is the app's own (`src/core/telling.js`): plainer, made from the
+  With nobody to write it, or Umpire's Own chosen, the telling is the app's own (`src/core/telling.js`): plainer, made from the
   match's facts alone, each page turning from the one before. The lines there were before, true of any match, are gone.
 - **What it turned on** (`turnIn` in `src/core/story.js`; "The turning point section also doesn't seem to be working properly":
   it had shown 3 games in a row from 0–0) is the last match point saved, a set won from well behind, or the game that moved the
@@ -267,6 +267,16 @@ highlights", not a report). One reel, in place of the plain one and the trailer 
   which were sent back. The bar fills with the lines. It thinks for most of the time, with a sign of life about once a second: after
   15 seconds without one the log says Waiting to hear from Claude…, and after 90 the connection has gone and the page says so.
   `node tools/pretend-claude.mjs` stands in for Claude, with no key and nothing spent.
+- **Apple's own model can write it, with no key** (Francisco, 27 December 2026, of the key and the copying: "instead of… copy the
+  prompt, paste into their own AI… or using Claude API, which seems to be quite expensive"; 1.4.0, on the branch `apple-model`): the
+  model Apple runs on its own servers for apps (Private Cloud Compute, iOS 27, on an iPhone with Apple Intelligence; free, up to a
+  daily use of each person's own). `modules/umpire/ios/Teller.swift` asks it what Claude is asked, in the same shape, and its story is
+  checked the same (`writeWithApple`, `src/core/brief.js`). Story's Written By lists who can write: Apple Intelligence, only where
+  iPhone has it and first until somebody chooses; Claude, with a key; Umpire's Own (`src/core/writers.js`). What was already written stays, whoever wrote it.
+  **It needs Apple's leave for the account**: the Private Cloud Compute entitlement, asked for by the Account Holder at
+  developer.apple.com/contact/request/private-cloud-compute, for members of the App Store Small Business Program. Until it's given no
+  build with it can be signed, so none is made; then it's turned on for the App ID, the profile is made again and 1.4.0 is built.
+  `.github/workflows/teller.yml` compiles and tries that one file by itself on a Mac with Xcode 27 (`tools/teller/main.swift`).
 - **Any AI can write it, with no key** (Francisco, 26 December 2026: "allow the app to copy the prompt you would send to claude api and
   let the user use his own AI, claude or otherwise and paste back the output"): Story has Copy the Prompt and Paste the Answer. What is
   copied is what Claude is sent, as one message with no name in it (`askedPlainly`); the answer is read out of whatever a chat puts

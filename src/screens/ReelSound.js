@@ -7,7 +7,7 @@
 import React, { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { OWN, SONGS, songStyle } from '../core/songs';
-import { saidOf } from '../core/stream';
+import { NAMES, saidOf } from '../core/stream';
 import { STYLES } from '../core/styles';
 import { copy, pasted } from '../paste';
 import { composing, composeSong, keepSong, keptSongs, removeSong, songFor } from '../songs';
@@ -19,8 +19,8 @@ import { useSwipeList } from '../ui/swipeList';
 import { useColours, useType } from '../ui/theme';
 
 // what came of asking Claude (core/brief.js), and what to do about it
-const OTHERWISE = 'or turn Written by Claude off under Story.';
-export const UNWRITTEN = {
+const OTHERWISE = 'or choose Umpire’s Own under Story.';
+const UNWRITTEN = {
   refused: `The story couldn’t be written: Claude didn’t accept your key. Paste it again in Settings, ${OTHERWISE}`,
   spent: `The story couldn’t be written: there’s no Claude API credit left. It’s separate from a Claude plan. Add some at platform.claude.com, under Billing, or use your own AI under Story.`,
   busy: `The story couldn’t be written: Claude is busy. Try again in a moment, ${OTHERWISE}`,
@@ -29,6 +29,16 @@ export const UNWRITTEN = {
   lost: `The story couldn’t be written: the connection to Claude was lost partway. Try again, ${OTHERWISE}`,
   unusable: `The story Claude wrote wasn’t true to this match. Try again, ${OTHERWISE}`,
 };
+const BY_APPLE = {
+  limit: `The story couldn’t be written: today’s use of Apple Intelligence is up. Try again tomorrow, ${OTHERWISE}`,
+  offline: `The story couldn’t be written: Apple Intelligence couldn’t be reached. Try again, ${OTHERWISE}`,
+  busy: `The story couldn’t be written: Apple Intelligence is busy. Try again in a moment, ${OTHERWISE}`,
+  refused: `Apple Intelligence wouldn’t write this one. Try again, ${OTHERWISE}`,
+  failed: `The story couldn’t be written: something went wrong at Apple Intelligence. Try again later, ${OTHERWISE}`,
+  unusable: `The story Apple Intelligence wrote wasn’t true to this match. Try again, ${OTHERWISE}`,
+};
+// What to say of a story that couldn't be had: { state, by }
+export const unwritten = ({ state, by }) => { const all = by === 'apple' ? BY_APPLE : UNWRITTEN; return all[state] || all.failed; };
 // what stopped a song (elevenlabs.js compose), and what to do about it
 export const UNSUNG = {
   offline: 'The song couldn’t be composed: ElevenLabs couldn’t be reached. Try again, or choose other music.',
@@ -45,7 +55,7 @@ export const UNSUNG = {
 /* How far Claude is with a story, a line for each thing that has happened (core/stream.js), the newest first so that it is always
    in sight: the one still going on, with how long it has been, then those that are done. Where nothing has been heard for a while it says so. */
 const SILENT = 15; // seconds: Claude sends something about once in one
-export function Log({ steps, heard }) {
+export function Log({ steps, heard, who = NAMES.claude }) {
   const T = useType();
   const C = useColours();
   const [now, setNow] = useState(Date.now);
@@ -53,17 +63,17 @@ export function Log({ steps, heard }) {
   const last = steps[steps.length - 1];
   useEffect(() => { setSince(Date.now()); setNow(Date.now()); }, [last.at]);
   useEffect(() => { const each = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(each); }, []);
-  const quiet = last.at !== 'connecting' && now - heard() > SILENT * 1000;
+  const quiet = who === NAMES.claude && last.at !== 'connecting' && now - heard() > SILENT * 1000;
   const long = Math.max(0, Math.round((now - since) / 1000));
   return (
-    <View style={s.log} accessible accessibilityLabel={`${saidOf(last)}${quiet ? '. Waiting to hear from Claude' : ''}`} accessibilityLiveRegion="polite">
+    <View style={s.log} accessible accessibilityLabel={`${saidOf(last, false, who)}${quiet ? '. Waiting to hear from Claude' : ''}`} accessibilityLiveRegion="polite">
       <View style={s.step}>
         <View style={s.mark}><View style={[s.dot, { backgroundColor: quiet ? C.faint : C.you }]} /></View>
-        <Tx style={[T.say, s.said, { color: C.ink }]}>{quiet ? 'Waiting to hear from Claude…' : `${saidOf(last)}…`}</Tx>
+        <Tx style={[T.say, s.said, { color: C.ink }]}>{quiet ? 'Waiting to hear from Claude…' : `${saidOf(last, false, who)}…`}</Tx>
         <Tx style={[T.say, T.num]}>{`${Math.floor(long / 60)}:${String(long % 60).padStart(2, '0')}`}</Tx>
       </View>
       {steps.slice(0, -1).reverse().map((step, i) => (
-        <View key={i} style={s.step}><View style={s.mark}><TickIcon size={16} color={C.you} /></View><Tx style={[T.say, s.said]}>{saidOf(step, true)}</Tx></View>
+        <View key={i} style={s.step}><View style={s.mark}><TickIcon size={16} color={C.you} /></View><Tx style={[T.say, s.said]}>{saidOf(step, true, who)}</Tx></View>
       ))}
     </View>
   );
@@ -99,23 +109,29 @@ function Elsewhere({ story }) {
 }
 
 /* story: narrator.js useStory's. Read as it will be heard, one line running into the next. */
-export function Story({ story, claude, setClaude, go }) {
+export function Story({ story, setWriter, go }) {
   const T = useType();
-  const { key, theirs, due, writing, state, title, lines } = story;
-  const by = story.pasted ? 'Written by your own AI for these pages. Tick others and it needs a new one.' : theirs ? 'Written by Claude for these pages. Tick others and it writes a new one.'
-    : due ? 'This is Umpire’s own telling. Claude writes one for this match when you make the reel, or now. It’s sent the score, never a name.'
-      : key ? 'This is Umpire’s own telling.' : 'This is Umpire’s own telling. With a key, Claude writes a story for each reel.';
+  const { theirs, due, writer, writers, writing, state, title, lines } = story;
+  const who = NAMES[theirs || writer];
+  const by = story.pasted ? 'Written by your own AI for these pages. Tick others and it needs a new one.' : theirs ? `Written by ${who} for these pages. Tick others and it writes a new one.`
+    : due ? `This is Umpire’s own telling. ${who} writes one for this match when you make the reel, or now. It’s sent the score, never a name.` : 'This is Umpire’s own telling.';
   return (
     <View style={s.parts}>
       <Section title={title} footer={writing ? null : by}>
         <Panel><Tx style={[T.body, s.telling, writing && s.waiting]}>{lines.map((l) => l.words).join(' ')}</Tx></Panel>
         {writing ? <View style={s.under}><Log {...writing} /></View> : null}
-        {state && !writing ? <Tx style={[T.foot, s.under]} accessibilityLiveRegion="polite">{UNWRITTEN[state] || UNWRITTEN.failed}</Tx> : null}
+        {state && !writing ? <Tx style={[T.foot, s.under]} accessibilityLiveRegion="polite">{unwritten(state)}</Tx> : null}
       </Section>
       <Section>
         <Rows>
-          {story.pasted && !(key && claude) ? null : <Row title={writing ? 'Writing…' : due ? 'Write It Now' : 'Write Another'} step disabled={!!writing} onPress={story.another} />}
-          {key ? <SwitchRow title="Written by Claude" value={claude} onChange={setClaude} /> : <Row title="Written by Claude" value="Set Up in Settings" opens onPress={() => go('settings')} label="Written by Claude, set up in Settings" />}
+          {story.pasted && writer === 'own' ? null : <Row title={writing ? 'Writing…' : due ? 'Write It Now' : 'Write Another'} step disabled={!!writing} onPress={story.another} />}
+        </Rows>
+      </Section>
+      <Section title="Written By">
+        <Rows>
+          {writers.map((w) => (w.id === 'claude' && !w.set
+            ? <Row key={w.id} title={w.title} value={w.detail} opens onPress={() => go('settings')} label={`${w.title}, set up in Settings`} />
+            : <Row key={w.id} title={w.title} detail={w.detail} ticked={w.id === writer} disabled={!w.set || !!writing} onPress={() => setWriter(w.id)} label={`${w.title}. ${w.detail}`} />))}
         </Rows>
       </Section>
       {writing ? null : <Elsewhere story={story} />}

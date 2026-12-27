@@ -9,18 +9,20 @@
 
    listen(of, onStep) → { take(text): everything that has arrived so far, answer(): it as the Messages API gives one that isn't
    streamed, trouble: the kind of error it broke off with, or null }. of: how many lines there are to be. */
+// Where a story is, by as much of its JSON as has come; null while there is none.
+export function stepIn(said, of) {
+  const at = said.search(/"lines"\s*:/);
+  if (at >= 0) return { at: 'lines', n: Math.min(of, Math.max(1, (said.slice(at).match(/"line"\s*:/g) || []).length)), of };
+  if (/"plan"\s*:/.test(said)) return { at: 'plan' };
+  return said.trim() ? { at: 'story' } : null;
+}
+
 export function listen(of, onStep = () => {}) {
   let from = 0; // how much of it has been read
   let stop = null;
   let content = [];
   const out = { trouble: null };
-  const step = () => {
-    const said = content.map((b) => b.text).join('');
-    const at = said.search(/"lines"\s*:/);
-    if (at >= 0) onStep({ at: 'lines', n: Math.min(of, Math.max(1, (said.slice(at).match(/"line"\s*:/g) || []).length)), of });
-    else if (/"plan"\s*:/.test(said)) onStep({ at: 'plan' });
-    else if (said.trim()) onStep({ at: 'story' });
-  };
+  const step = () => { const now = stepIn(content.map((b) => b.text).join(''), of); if (now) onStep(now); };
   const event = (e) => {
     if (e.type === 'message_start') { content = []; onStep({ at: 'reading' }); }
     if (e.type === 'content_block_start') content.push({ type: e.content_block.type, text: e.content_block.text || '' });
@@ -49,16 +51,18 @@ export function stepped(steps, step) {
   return [...steps, step];
 }
 
+// Who writes, as they are named. Apple sends no sign of life while its model thinks, so nothing is said of a connection to it.
+export const NAMES = { claude: 'Claude', apple: 'Apple Intelligence' };
 // What is said of a step while it is going on, and once it is done.
 const WORDS = {
-  connecting: ['Connecting to Claude', 'Connected to Claude'],
+  connecting: (step, who) => (who === NAMES.apple ? [`Waiting for ${who}`, `Heard from ${who}`] : [`Connecting to ${who}`, `Connected to ${who}`]),
   reading: ['Reading the match', 'Read the match'],
   story: ['Finding its story', 'Found its story'],
   plan: ['Planning the pages', 'Planned the pages'],
   lines: ({ n, of }) => [`Writing line ${n} of ${of}`, `Wrote ${n} ${n === 1 ? 'line' : 'lines'}`],
-  again: ({ n }) => (n ? [`Putting ${n} ${n === 1 ? 'line' : 'lines'} right`, `Asked for ${n} ${n === 1 ? 'line' : 'lines'} to be put right`] : ['Asking Claude again', 'Asked Claude again']),
+  again: ({ n }, who) => (n ? [`Putting ${n} ${n === 1 ? 'line' : 'lines'} right`, `Asked for ${n} ${n === 1 ? 'line' : 'lines'} to be put right`] : [`Asking ${who} again`, `Asked ${who} again`]),
 };
-export function saidOf(step, done) {
+export function saidOf(step, done, who = NAMES.claude) {
   const words = WORDS[step.at];
-  return (typeof words === 'function' ? words(step) : words)[done ? 1 : 0];
+  return (typeof words === 'function' ? words(step, who) : words)[done ? 1 : 0];
 }
