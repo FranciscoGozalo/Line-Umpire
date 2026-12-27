@@ -269,13 +269,17 @@ struct Match: Equatable {
         changed(time)
     }
 
-    /// Seconds from the start of play.
-    private func since(_ time: Double) -> Int {
-        if let from { return max(0, Int(((time - from) / 1000).rounded())) }
+    /// When it was begun (ms), by its id; nil for one that doesn't say.
+    var began: Double? {
         let f = ISO8601DateFormatter()
         f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        guard let began = f.date(from: id) else { return 0 }
-        return max(0, Int(((time - began.timeIntervalSince1970 * 1000) / 1000).rounded()))
+        return f.date(from: id).map { $0.timeIntervalSince1970 * 1000 }
+    }
+
+    /// Seconds from the start of play.
+    private func since(_ time: Double) -> Int {
+        guard let start = from ?? began else { return 0 }
+        return max(0, Int(((time - start) / 1000).rounded()))
     }
 
     /// What was measured, kept with the match once its workout has ended, and added to what an earlier one measured.

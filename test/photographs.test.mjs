@@ -3,9 +3,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { COLOURS, contrast, lookOf } from '../src/core/looks.js';
+import { COLOURS, contrast, hueOf, inkOf, lookOf } from '../src/core/looks.js';
 import { BACKGROUNDS, PHOTOGRAPHS, PLAIN, backgroundOf } from '../src/core/photographs.js';
-import { OVER, shadeOf, soften } from '../studio/photograph.js';
+import { OVER, inColour, shadeOf, soften } from '../studio/photograph.js';
 import { written } from '../tools/photographs.mjs';
 
 const root = new URL('..', import.meta.url).pathname;
@@ -40,12 +40,41 @@ test('every word is read over any photograph, in any colour: its lightest point 
     const light = soften(pixels, w, h);
     for (let i = 0; i < pixels.length; i++) assert.ok(i % 4 === 3 ? pixels[i] === 255 : pixels[i] <= light);
     for (const look of looks) {
-      const shade = shadeOf(light, look);
+      const print = inColour(pixels, light, look);
+      const shade = shadeOf(print.light, look);
       assert.ok(shade >= 0.24 && shade < 0.85, `${look.id}: ${shade}`);
-      const ground = rgb(look.flat).map((v) => light * (1 - shade) + v * shade);
-      const soft = ground.map((v) => 255 * 0.8 + v * 0.2);
-      for (const ink of [rgb(OVER.dim), soft, ...(look.stripes || [look.accent]).map(rgb)]) assert.ok(contrast(ink, ground) >= 4.5, `${look.id} ${look.accent}: ${contrast(ink, ground).toFixed(2)}`);
+      const there = new Set();
+      for (let i = 0; i < print.pixels.length; i += 4) there.add(print.pixels.slice(i, i + 3).join());
+      for (const one of [print.light, ...[...there].map((c) => c.split(',').map(Number))]) {
+        const ground = rgb(look.flat).map((v, i) => one[i] * (1 - shade) + v * shade);
+        const soft = ground.map((v) => 255 * 0.8 + v * 0.2);
+        for (const ink of [rgb(OVER.dim), soft, ...(look.stripes || [look.accent]).map(rgb)]) assert.ok(contrast(ink, ground) >= 4.5, `${look.id} ${look.accent}: ${contrast(ink, ground).toFixed(2)}`);
+      }
     }
   }
   assert.match(OVER.soft, /0\.8\)$/);
+});
+
+// Francisco, 27 December 2026: "The background, i would like its colour to follow the selected one"
+test('a photograph is printed in the colour chosen, with every light and shadow it had', () => {
+  const grey = Uint8ClampedArray.from(Array.from({ length: 256 }, (_, v) => [v, v, v, 255]).flat());
+  const apart = (a, b) => Math.abs(((a - b + 540) % 360) - 180);
+  for (const look of looks.filter((l) => !l.stripes)) {
+    const { pixels, light } = inColour(grey, 255, look);
+    const ink = inkOf(look);
+    assert.deepEqual([...light], ink[255]);
+    for (let v = 1; v < 256; v++) {
+      assert.deepEqual([...pixels.slice(v * 4, v * 4 + 4)], [...ink[v], 255]);
+      // lighter than the grey before it, to within a screen's rounding
+      assert.ok(contrast(ink[v], [0, 0, 0]) > contrast(ink[v - 1], [0, 0, 0]) - 0.05, `${look.accent} ${v}`);
+      // as light as the grey was
+      assert.ok(contrast(ink[v], [v, v, v]) < 1.2, `${look.accent} ${v}: ${contrast(ink[v], [v, v, v])}`);
+    }
+    // its middle is of the look's family: no further round than the look's own ground goes
+    assert.ok(apart(hueOf(ink[128]), hueOf(look.accent)) < 45, `${look.accent}: ${hueOf(ink[128])}`);
+    assert.ok(Math.max(...ink[128]) - Math.min(...ink[128]) > 40, look.accent);
+  }
+  // Pride leaves a photograph its own colours
+  assert.equal(inkOf(lookOf('pride')), null);
+  assert.equal(inColour(grey, 255, lookOf('pride')).pixels, grey);
 });

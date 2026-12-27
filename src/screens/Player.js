@@ -1,14 +1,17 @@
 /* A player over their matches: how many they have won, how they serve and how that has gone from match to match, who with,
    and the matches themselves. */
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { resultOf } from '../core/match';
 import { playerOf } from '../core/players';
+import { previewMenu } from '../preview';
 import { useUmpire } from '../umpire';
 import { Card } from '../ui/card';
-import { Disc, Row, Rows, Section, Tx } from '../ui/kit';
+import { PencilIcon } from '../ui/icons';
+import { Disc, Round, Row, Rows, Section, Tx } from '../ui/kit';
 import { Line } from '../ui/line';
 import { Page } from '../ui/page';
+import { useRename } from '../ui/rename';
 import { useColours, useType } from '../ui/theme';
 import { dayOf } from '../when';
 
@@ -64,10 +67,15 @@ export function PlayerParts({ name, go, part, whole }) {
   return whole ? <View style={[s.parts, { gap: 26 }]}>{serve}{rest}</View> : part === 'serve' ? serve : rest;
 }
 
+// The pencil, on their page and beside the list on an open Duo.
+export const EditName = ({ name, onPress }) => <Round icon={PencilIcon} label={`Edit ${name}’s name`} onPress={onPress} />;
+
 export default function Player({ go, back, id }) {
   const { matches } = useUmpire();
   const p = useMemo(() => playerOf(matches, id), [matches, id]);
-  return <Page title={p ? p.name : id} onBack={back} left={<PlayerParts name={id} go={go} part="serve" />} right={p ? <PlayerParts name={id} go={go} part="rest" /> : null} />;
+  const [edit, over] = useRename((to) => go('player', to, true));
+  useEffect(() => { if (previewMenu === 'edit') edit(id); }, []);
+  return <><Page title={p ? p.name : id} onBack={back} actions={<EditName name={id} onPress={() => edit(id)} />} left={<PlayerParts name={id} go={go} part="serve" />} right={p ? <PlayerParts name={id} go={go} part="rest" /> : null} />{over}</>;
 }
 
 const s = StyleSheet.create({

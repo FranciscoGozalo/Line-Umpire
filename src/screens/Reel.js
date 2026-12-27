@@ -243,7 +243,7 @@ function Build({ go, back, match, plot, where }) {
   let right = (
     <View style={s.parts}>
       {said}
-      <Section title="Colour" footer="Your side wears it. The other stays white.">
+      <Section title="Colour" footer="Your side and the background wear it. The other side stays white.">
         <Panel><Colours {...paint} onChange={(p) => { setPaint((was) => ({ ...was, ...p })); choose(p); }} /></Panel>
       </Section>
       <Section title="Background">

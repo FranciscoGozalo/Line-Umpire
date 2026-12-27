@@ -11,6 +11,7 @@ import { AppState } from 'react-native';
 import { calls, have, hush, onHeard, openWatch, say, tell, watch } from '../modules/umpire';
 import { NAME_TAKES, TOSS_WAYS, sayable, takeId, takes, tossWon, tossed, whoFor, words } from './core/calls';
 import { cleanName, isOver, readMatch, sayAgain, setupOf, sideNames, spokenNames, voices } from './core/match';
+import { playedIn, readRenames, renamed, renaming } from './core/rename';
 import { keptAs, linked, readLinks } from './core/groups';
 import { nameIds, recordingsOf } from './core/names';
 import { nextSetup, without } from './core/setup';
@@ -28,7 +29,7 @@ function first() {
   const k = previewed || kept.read();
   const all = {
     match: readMatch(k.match), ended: readEnded(k.ended), matches: readMatches(k.matches), people: remember([], k.people), gone: Array.isArray(k.gone) ? k.gone : [],
-    dropped: Array.isArray(k.dropped) ? k.dropped : [], links: readLinks(k.links),
+    dropped: Array.isArray(k.dropped) ? k.dropped : [], links: readLinks(k.links), renames: readRenames(k.renames),
     cleared: typeof k.cleared === 'string' ? k.cleared : '', sound: k.sound !== false, calls: typeof k.calls === 'string' ? k.calls : '', says: saysOf(k.says), start: previewed ? previewed.start || null : readStart(k.start), setup: asSetUp(k.setup, readMatches(k.matches)), caption: (previewed && previewed.caption) || '', rest: (previewed && previewed.rest) || null, warm: (previewed && previewed.warm) || null, recorded: 0,
   };
   return previewed ? all : letGoIfLeft(all, Date.now());
@@ -56,9 +57,9 @@ function set(patch) {
   for (const fn of listeners) fn();
 }
 function keep() {
-  const { match, ended, matches, people, links, gone, dropped, cleared, sound, calls: called, says, start, setup } = state;
+  const { match, ended, matches, people, links, gone, dropped, renames, cleared, sound, calls: called, says, start, setup } = state;
   if (previewed) return;
-  kept.write({ match, ended, matches, people, links, gone, dropped, cleared, sound, calls: called, says, start, setup });
+  kept.write({ match, ended, matches, people, links, gone, dropped, renames, cleared, sound, calls: called, says, start, setup });
   lookLater();
 }
 /* A match nobody is playing any more, and one the Watch never began, are let go of: when their time comes, or as the app is
@@ -88,10 +89,10 @@ function tune() {
 function share() {
   tune();
   if (previewed) return;
-  const { people, dropped, says, start, match, ended } = state;
+  const { people, dropped, renames, says, start, match, ended } = state;
   const names = [...people, ...[start, match].flatMap((x) => (x ? voices(x.setup) : []))];
   tell({
-    people, dropped, says, board: calling(), sentAt: Date.now(),
+    people, dropped, renames, says, board: calling(), sentAt: Date.now(),
     named: [...have([...new Set(names)].flatMap(recordingsFor))],
     ...(start ? { start: { id: start.id, at: start.at, setup: start.setup, toss: start.toss, first: start.first } } : {}),
     ...(ended && ended.asked ? { ended: { id: ended.id, at: ended.at } } : {}),
@@ -136,6 +137,19 @@ export function removePlayer(name) {
   set({ people: state.people.filter((n) => n !== name), dropped: [name, ...state.dropped.filter((n) => n !== name)].slice(0, 40), setup: without(state.setup, name) });
   keep();
   share();
+}
+
+/* Their name changed, everywhere it stands (core/rename.js). What a name typed would do is asked first, and changing it answers with
+   the name they now go by and the matches they are in, for what was written of those. */
+export const wouldRename = (name, typed) => renaming(state, name, typed);
+export function renamePlayer(name, typed) {
+  const { state: does, to } = renaming(state, name, typed);
+  if (does !== 'new' && does !== 'one') return null;
+  const ids = playedIn(state.matches, name);
+  set(renamed(state, name, to, Date.now()));
+  keep();
+  share();
+  return { to, ids };
 }
 
 /* ---------- a match set up here ---------- */

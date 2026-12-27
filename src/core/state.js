@@ -2,16 +2,17 @@
    December 2026: "The score tracking during the match needs to exist only on the watch, not the phone"): iPhone shows
    the match as a scoreboard, calls it, keeps the finished ones and makes their reels. So a match goes one way, from the Watch:
 
-     { match, cleared, people, finished, rest, warm, refused }
+     { match, cleared, people, finished, rest, warm, refused, renamed }
 
    match is the one being played or just won, cleared the id of the one last put away, finished a match over, sent by
-   itself so that it arrives even if iPhone was at home, rest a change of ends being timed, warm the warm-up before its first point, and refused a match set up here that couldn't begin for another in
-   play there. iPhone tells the Watch the names it knows, whether it is calling, and a match
+   itself so that it arrives even if iPhone was at home, rest a change of ends being timed, warm the warm-up before its first point, refused a match set up here that couldn't begin for another in
+   play there, and renamed the last change of a player's name it has heard of (rename.js). iPhone tells the Watch the names it knows, whether it is calling, and a match
    set up here for the Watch to begin (startOf; Francisco, 25 December 2026: "I would like the initial setup for a match to
    be on the phone"), whose id the match then has (modules/umpire, targets/watch/Start.swift).
    A match can be ended here too, and one the Watch no longer has isn't held on to (Francisco, 26 December 2026: "every time
    I'm opening the app, I'm stuck on a match that doesn't exist"): letGo and takeIn, below. */
 import { endMatch, isOver, newer, readMatch, setupOf } from './match.js';
+import { asNamed } from './rename.js';
 
 export const MATCHES_KEPT = 300; // a player's page goes back over them (players.js)
 export const PEOPLE_KEPT = 60; // the players, on the Watch too (Umpire.swift)
@@ -106,7 +107,8 @@ export function takeIn(mine, theirs) {
   const out = none ? letGo(mine, theirs.sentAt) : { ...mine };
   const gone = names(out.gone);
   const keep = (m) => { if (m && !gone.includes(m.id)) out.matches = withMatch(out.matches, m); };
-  const told = readMatch(theirs.match);
+  const heard = Number(theirs.renamed) || 0;
+  const told = asNamed(readMatch(theirs.match), out.renames, heard);
   if (typeof theirs.cleared === 'string' && theirs.cleared) out.cleared = theirs.cleared;
   const { start, ended } = out;
   let here = !!told && !!ended && told.id === ended.id; // ended here, or let go of
@@ -135,7 +137,7 @@ export function takeIn(mine, theirs) {
     else out.matches = (out.matches || []).filter((m) => m.id !== told.id || newer(m, told) === m);
   }
   // sent as it was won, and perhaps passed on the way by news that its last point was taken back
-  const over = readMatch(theirs.finished);
+  const over = asNamed(readMatch(theirs.finished), out.renames, heard);
   if (over && !(out.match && out.match.id === over.id && !isOver(out.match) && newer(out.match, over) === out.match)) keep(over);
   if (theirs.people) out.people = remember(out.people, names(theirs.people).filter((n) => !names(out.dropped).includes(n)));
   return out;

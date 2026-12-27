@@ -6,7 +6,7 @@
 //                         delivered whenever iPhone's app wakes) and, in reach, as a message, with { say: [[recordings], …] }
 //                         when iPhone is to make a call; and { finished: match } once a match is over, by itself and
 //                         queued, so that it arrives however far away iPhone was
-//   iPhone to the Watch   { people, dropped, board, says, named, start }: the names it knows and those taken off; whether it
+//   iPhone to the Watch   { people, dropped, renames, board, says, named, start }: the names it knows, those taken off and those changed; whether it
 //                         is calling (board); what it wants called (Says); the names' recordings it
 //                         has; and a match set up there, to be begun here (Start)
 
@@ -105,6 +105,8 @@ final class Umpire: NSObject, ObservableObject {
     private var unsaid: (parts: [[String]], until: Date)? = nil
     // the last match iPhone asked for, begun or not, and the one that couldn't begin for another in play
     private var started = ""
+    // when the last change of a name it has heard of was made (Start.swift Renamed)
+    private var renamed: Double = 0
     private var refused = ""
     // the copy of a finished match iPhone was last sent
     private var sent = ""
@@ -123,6 +125,7 @@ final class Umpire: NSObject, ObservableObject {
         people = saved["people"] as? [String] ?? []
         says = Says(saved["says"] as? [String: Any] ?? [:])
         started = saved["started"] as? String ?? ""
+        renamed = saved["renamed"] as? Double ?? 0
         cleared = saved["cleared"] as? String ?? ""
         if let until = saved["warm"] as? Double, let match, !match.isOver, match.won.isEmpty { warmUp(until: Date(timeIntervalSince1970: until)) }
         if WCSession.isSupported() {
@@ -151,7 +154,7 @@ final class Umpire: NSObject, ObservableObject {
 
     private func keep() {
         guard shown == nil else { return }
-        var out: [String: Any] = ["setup": setup.plain, "settings": settings.plain, "people": people, "says": says.plain, "started": started, "cleared": cleared]
+        var out: [String: Any] = ["setup": setup.plain, "settings": settings.plain, "people": people, "says": says.plain, "started": started, "cleared": cleared, "renamed": renamed]
         if let match { out["match"] = match.plain }
         if let warm { out["warm"] = warm.until.timeIntervalSince1970 }
         UserDefaults.standard.set(out, forKey: Umpire.key)
@@ -616,13 +619,13 @@ final class Umpire: NSObject, ObservableObject {
         let copy = "\(over.id) \(over.rev)"
         guard shown == nil, copy != sent, !over.won.isEmpty, WCSession.isSupported(), WCSession.default.activationState == .activated else { return }
         sent = copy
-        WCSession.default.transferUserInfo(["by": "watch", "finished": over.plain])
+        WCSession.default.transferUserInfo(["by": "watch", "finished": over.plain, "renamed": renamed])
     }
 
     /// The iPhone is told how things stand, and asked to say something.
     private func tell(say: [[String]]? = nil) {
         guard shown == nil, WCSession.isSupported(), WCSession.default.activationState == .activated else { return }
-        var out: [String: Any] = ["by": "watch", "people": people, "sentAt": Match.now()]
+        var out: [String: Any] = ["by": "watch", "people": people, "renamed": renamed, "sentAt": Match.now()]
         if let match { out["match"] = match.plain }
         if !cleared.isEmpty { out["cleared"] = cleared }
         if !refused.isEmpty { out["refused"] = refused }
@@ -653,6 +656,7 @@ final class Umpire: NSObject, ObservableObject {
             if let on = (dict["board"] as? NSNumber)?.boolValue, on != self.board { self.board = on }
             if let says = dict["says"] as? [String: Any] { self.says = Says(says) }
             if let named = dict["named"] as? [String] { self.clips.names = Set(named) }
+            for one in (dict["renames"] as? [[String: Any]] ?? []).compactMap(Renamed.init) where one.at > self.renamed { self.rename(one) }
             let dropped = dict["dropped"] as? [String] ?? []
             self.people.removeAll { dropped.contains($0) }
             for name in (dict["people"] as? [String] ?? []).reversed() where !self.people.contains(name) { self.people.insert(name, at: 0) }
@@ -663,6 +667,23 @@ final class Umpire: NSObject, ObservableObject {
             // last, so that its first call is made with all of the above
             if let start = Start(dict["start"] as? [String: Any]) { self.asked(start) }
         }
+    }
+
+    /// A name changed on iPhone: here among the players, on New Match, and in the match in play, if it had begun by then.
+    private func rename(_ one: Renamed) {
+        renamed = one.at
+        people = one.people(people)
+        // the same two who tossed for it
+        let tossed = toss
+        setup.players = one.names(setup.players, toCome: true)
+        toss = tossed
+        if let was = before { before = named(was, one) }
+        if let now = match { match = named(now, one) }
+    }
+    private func named(_ match: Match, _ one: Renamed) -> Match {
+        var next = match
+        if let began = match.began, began < one.at { next.setup.players = one.names(match.setup.players) }
+        return next
     }
 
     /// The system woke the app to take in what the iPhone sent: wait (briefly) until it's all in.

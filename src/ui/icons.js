@@ -128,6 +128,13 @@ const GEAR = (() => {
   return `${out.join('')}Z`;
 })();
 
+// Editing: a player's name.
+export function PencilIcon({ size = 24, color: given }) {
+  const color = useInk(given);
+  const drawn = <Icon size={size}><Path d="M4.5 19.5l1-4.2L16.2 4.6a1.6 1.6 0 0 1 2.3 0l.9.9a1.6 1.6 0 0 1 0 2.3L8.7 18.5z M14.4 6.4l3.2 3.2" {...line(color, 1.9)} /></Icon>;
+  return <SF name="pencil" size={size} color={color} fill={0.72} drawn={drawn} />;
+}
+
 export function PlayIcon({ size = 24, color: given }) {
   const color = useInk(given);
   const drawn = <Icon size={size}><Path d="M8 5.5v13l10.5-6.5z" fill={color} /></Icon>;

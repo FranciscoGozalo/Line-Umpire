@@ -27,6 +27,7 @@ const PLAYED = [
   ['a raised arm is a fault', '....r..', 'faults arm', [[1, 0, 'fault']], ' second serve'],
   ['and a double fault', '....r....r..', 'faults arm', [[1, 0, 'fault'], [2, 0, 'fault', 'score_love_fifteen']], '1 first serve'],
   ['but not straight after anything else', '....f.r.0.r.', 'faults arm', [[1, 0, 'fault'], [3, 0, 'score_fifteen_love']], '0 first serve'],
+  ['a name changed on iPhone, in the match in play', '0.n.0.', 'named', [[1, 0, 'score_fifteen_love'], [3, 0, 'score_thirty_love']], '00 first serve', 'named ["Anna", "Ben"] ["Anna", "Ben"] ["Anna", "Ben"]'],
   ['nor unless it was asked for', '....r..', 'faults', [], ' first serve'],
 ];
 
@@ -42,11 +43,12 @@ test('faults, lets and a raised arm, as they are called', { skip: there ? false 
       mkdirSync(home); // each keeps its own match
       execFile(play, [taps, says], { env: { ...process.env, HOME: home, CFFIXED_USER_HOME: home }, timeout: 60000 }, (e, out) => (e ? no(e) : ok(out.trim().split('\n'))));
     })));
-    for (const [n, [what, , , calls, stands]] of PLAYED.entries()) {
+    for (const [n, [what, , , calls, stands, names]] of PLAYED.entries()) {
       await t.test(what, () => {
         const heard = said[n].filter((l) => /^\d/.test(l)).map((l) => { const [tap, after, ...ids] = l.split(' '); return [Number(tap), Math.round(Number(after)), ...ids.map((id) => id.replace(/_t\d+$/, '').replace('correction_is', 'correction'))]; });
         assert.deepEqual(heard, calls);
-        assert.equal(said[n].at(-1), `match ${stands}`);
+        assert.equal(said[n].find((l) => l.startsWith('match')), `match ${stands}`);
+        assert.equal(said[n].find((l) => l.startsWith('named')), names);
         assert.ok(!said[n].some((l) => l.startsWith('the arm')), said[n].join('; '));
       });
     }

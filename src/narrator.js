@@ -11,6 +11,7 @@ import { fetch } from 'expo/fetch';
 import { MODELS, askFor, askedPlainly, readPasted, tellable, writeStory } from './core/brief';
 import { keyFrom, keyShown, mp3Seconds, wordsHash } from './core/phrases';
 import { sceneKey } from './core/conditions';
+import { inWords } from './core/rename';
 import { checked } from './core/story';
 import { stepped } from './core/stream';
 import { ownTelling } from './core/telling';
@@ -119,6 +120,13 @@ const KEPT = 60;
 const stories = () => (!previewScreen && Array.isArray(kept.read().stories) ? kept.read().stories : []);
 const same = (a, b) => a.id === b.id && a.style === b.style && a.pages === b.pages;
 const remember = (one) => { if (!previewScreen) kept.write({ tellings: undefined, stories: [one, ...stories().filter((x) => !same(x, one))].slice(0, KEPT) }); };
+/* A player's name changed (core/rename.js): the stories of the matches they are in say the new one. What was recorded of a line goes by its
+   words, so the lines with their name are recorded again as the next reel is made. */
+export function renameStories(ids, from, to) {
+  if (previewScreen || !ids.length) return;
+  const said = (text) => (typeof text === 'string' ? inWords(text, from, to) : text);
+  kept.write({ stories: stories().map((x) => (ids.includes(x.id) ? { ...x, title: said(x.title), lines: x.lines.map((l) => ({ ...l, line: said(l.line) })) } : x)) });
+}
 // What is being written now, whichever page is open: { done (a promise), steps (core/stream.js), heard (when Claude last sent anything), on (who is told) }.
 const asking = new Map();
 export const writingAny = () => asking.size > 0;

@@ -112,6 +112,19 @@ class Walk {
     }
     await this.tap('Done');
   }
+  async player(name) {
+    if (!await this.page.getByRole('header', { name: 'Players', exact: true }).or(this.page.getByRole('heading', { name: 'Players', exact: true })).count()) {
+      await this.tap('Matches');
+      await this.page.getByText('Players', { exact: true }).last().click({ timeout: 4000 });
+    }
+    await this.page.getByRole('button', { name: new RegExp(`^${name}\\b`) }).first().click({ timeout: 4000 });
+    await this.sees(name);
+  }
+  async rename(from, to) {
+    await this.tap(`Edit ${from}’s name`);
+    await this.page.getByRole('textbox', { name: 'Edit Name' }).fill(to);
+    await this.tap('Save');
+  }
   async toss() {
     await this.tap(/first$/);
     await this.page.getByText('Toss a Coin', { exact: true }).last().click({ timeout: 4000 });
@@ -366,6 +379,49 @@ const WALKS = {
     await w.tap('End Match');
     await w.tap('Connected to Courtside Speaker. Change Speaker');
     await w.sees({ button: 'Connect a Speaker' });
+  },
+  // Francisco, 27 December 2026: "i would also like to be able to edit the player's name"
+  'a name edited, in the match being played too': async (w) => {
+    await w.open();
+    const match = played(5, await w.now() - 200000);
+    await w.says({ match, people: ['Morag', 'Sam'] });
+    await w.tap('Close the Scoreboard');
+    await w.player('Sam');
+    await w.rename('Sam', 'Samuel');
+    await w.sees('Samuel');
+    // told of it, and what it says before it has heard brings nothing back
+    const { renames, people, dropped } = await w.told();
+    if (renames.length !== 1 || renames[0].to !== 'Samuel' || !people.includes('Samuel') || people.includes('Sam') || !dropped.includes('Sam')) throw new Error(`the Watch is told ${JSON.stringify({ renames, people, dropped })}`);
+    await w.says({ match: give(match, 0, [true, true], {}, (await w.now()) + 1000).match, people: ['Morag', 'Sam'] });
+    await w.tap('Back');
+    await w.page.getByRole('button', { name: /^Samuel/ }).first().waitFor({ timeout: 4000 });
+    if (await w.page.getByRole('button', { name: /^Sam,/ }).count()) throw new Error('Sam is back');
+    // nothing typed, or the same again, changes nothing
+    await w.player('Samuel');
+    await w.rename('Samuel', '  ');
+    await w.rename('Samuel', 'Samuel');
+    await w.sees('Samuel');
+    if ((await w.told()).renames.length !== 1) throw new Error('changed for nothing');
+  },
+  'a name that is somebody else’s': async (w) => {
+    await w.open();
+    await w.says({ match: played(WON, (await w.now()) - WON * 30000), people: ['Morag', 'Sam', 'Samuel'] });
+    await w.player('Sam');
+    // they have played each other
+    await w.rename('Sam', 'Morag');
+    await w.sees('Sam and Morag Are Two Players');
+    await w.tap('OK');
+    await w.sees('Sam');
+    // and one written two ways is one
+    await w.rename('Sam', 'samuel');
+    await w.sees('Is Sam the Same Player as Samuel?');
+    await w.tap('Cancel');
+    await w.sees('Sam');
+    await w.rename('Sam', 'samuel');
+    await w.tap('Merge');
+    await w.sees('Samuel');
+    await w.tap('Back');
+    if (await w.page.getByRole('button', { name: /^Samuel/ }).count() !== 1) throw new Error('not one Samuel');
   },
   'a page that can’t be drawn': async (w) => {
     await w.open('?screen=nothing');

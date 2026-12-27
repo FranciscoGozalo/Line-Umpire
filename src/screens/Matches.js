@@ -11,11 +11,12 @@ import { Panel } from '../ui/card';
 import { Choice, Disc, Figures, Go, Row, Tx } from '../ui/kit';
 import { Page, usePaneWidth, useShape } from '../ui/page';
 import { AddPlayer, narrowed, REMOVE } from '../ui/players';
+import { useRename } from '../ui/rename';
 import { Result } from '../ui/result';
 import { useSwipeList } from '../ui/swipeList';
 import { useType } from '../ui/theme';
 import { Story, Telling } from './Match';
-import { PlayerParts, wonWords } from './Player';
+import { EditName, PlayerParts, wonWords } from './Player';
 
 let kept = previewMenu === 'players' ? 'players' : 'matches'; // which of the two was looked at last
 
@@ -53,6 +54,7 @@ export default function Matches({ go, back }) {
     word: 'Remove',
     row: (p, { closeFirst, remove }) => <Row title={p.name} value={wonWords(p)} left={<Disc name={p.name} />} opens={!open} picked={open && p.name === player} onPress={closeFirst(() => (open ? setAt({ ...at, player: p.name }) : go('player', p.name)))} actions={[{ name: 'delete', label: 'Remove' }]} onAction={remove} />,
   });
+  const [edit, over] = useRename((to) => setAt({ ...at, player: to }));
   const list = which === 'matches'
     ? matches.length ? <View style={own.parts}>{matches.length > 1 ? <Panel style={own.sum}><Figures of={[[tally.played, 'Played'], [tally.won, 'Won'], [hours(tally.minutes), 'On court']]} /></Panel> : null}<Panel>{rows}</Panel></View> : <Tx style={T.say}>Each match you play is kept here, with its numbers and its reel.</Tx>
     : <Panel><AddPlayer typed={typed} setTyped={setTyped} onAdd={(name) => setAt({ ...at, player: addPlayer(name) })} />{names}</Panel>;
@@ -67,6 +69,7 @@ export default function Matches({ go, back }) {
       <Page
         title={which === 'matches' ? 'Matches' : 'Players'}
         onBack={back}
+        actions={open && which === 'players' && player ? <EditName name={player} onPress={() => edit(player)} /> : null}
         left={list}
         right={right}
         footLeft={<Choice label="What is listed" value={which} onChange={show} options={[['matches', 'Matches'], ['players', 'Players']]} />}
@@ -74,6 +77,7 @@ export default function Matches({ go, back }) {
       />
       {sheet}
       {asked}
+      {over}
     </>
   );
 }

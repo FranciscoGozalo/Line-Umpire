@@ -56,6 +56,32 @@ struct Ended: Equatable {
     }
 }
 
+/// A player's name changed on iPhone (src/core/rename.js): the last forty are told each time, and each is done here once.
+struct Renamed: Equatable {
+    let from: String
+    let to: String
+    let at: Double
+
+    init?(_ dict: [String: Any]) {
+        guard let from = dict["from"] as? String, let to = dict["to"] as? String, !from.isEmpty, !to.isEmpty, let at = (dict["at"] as? NSNumber)?.doubleValue, at > 0 else { return nil }
+        self.from = from
+        self.to = to
+        self.at = at
+    }
+
+    private func same(_ name: String, _ other: String) -> Bool { name.lowercased() == other.lowercased() }
+
+    /// The names of a match, the two that are one by now kept to one seat where it is still to be played.
+    func names(_ players: [[String]], toCome: Bool = false) -> [[String]] {
+        let both = toCome && !same(from, to) && players.joined().contains { same($0, to) }
+        return players.map { $0.map { !$0.isEmpty && same($0, from) ? (both ? "" : to) : $0 } }
+    }
+    func people(_ list: [String]) -> [String] {
+        guard list.contains(where: { same($0, from) }) else { return list }
+        return list.filter { same($0, from) || !same($0, to) }.map { same($0, from) ? to : $0 }
+    }
+}
+
 /// What iPhone calls besides the score: a change of ends, who serves as a game begins, and faults.
 struct Says: Equatable {
     var ends = true
