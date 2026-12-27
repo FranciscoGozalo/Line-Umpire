@@ -230,7 +230,7 @@ export const resultPage = (match, names = sideLabels(match.setup)) => {
   const sets = boardIn(s).sets.slice();
   if (!s.over) { if (s.tiebreak && s.tiebreak.match) sets.push(s.points.slice()); else if (s.games[0] + s.games[1] || !sets.length) sets.push(s.games.slice()); }
   const games = stats.list.filter((g) => g.tiebreak !== 'match').length;
-  return { title: s.over ? 'Game, set and match' : winnerOf(match) != null ? `${names[match.retired]} retired` : 'As it stood', sets, figures: [{ value: String(stats.minutes), line: stats.minutes === 1 ? 'Minute' : 'Minutes' }, { value: String(stats.played), line: 'Points' }, ...(match.setup.format.games ? [{ value: String(games), line: games === 1 ? 'Game' : 'Games' }] : [])] };
+  return { title: s.over ? 'Game, set and match' : winnerOf(match) != null ? `${names[match.retired]} retired` : 'Not finished', sets, figures: [{ value: String(stats.minutes), line: stats.minutes === 1 ? 'Minute' : 'Minutes' }, { value: String(stats.played), line: 'Points' }, ...(match.setup.format.games ? [{ value: String(games), line: games === 1 ? 'Game' : 'Games' }] : [])] };
 };
 
 const titleOf = (x, plot) => (plot.over ? x.title : { last: 'Where It Stood', result: 'As It Stood' }[x.id] || x.title);

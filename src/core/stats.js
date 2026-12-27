@@ -364,7 +364,7 @@ const severalIn = (name) => name.includes(' & ') || ['You', 'Us', 'Them'].includ
 /* The shape of the match in a line, about whoever won it; what stood out in it is momentsOf's. */
 export function storyOf(match, stats) {
   const s = stateOf(match);
-  if (!s.over) return winnerOf(match) == null ? 'As it stood.' : `${cap(within(sideLabels(match.setup)[match.retired]))} retired.`;
+  if (!s.over) return winnerOf(match) == null ? 'Not finished.' : `${cap(within(sideLabels(match.setup)[match.retired]))} retired.`;
   const w = s.winner;
   const name = sideLabels(match.setup)[w];
   const own = { You: 'You', Us: 'We', Them: 'They' }[name] || name;
@@ -385,7 +385,7 @@ const counted = (n, one) => `${COUNT[n] || n} ${one}${n === 1 ? '' : 's'}`;
 /* The match in one sentence, under its score: how it was won, then the most telling thing about it. */
 export function taleOf(match, stats) {
   const s = stateOf(match);
-  if (!s.over) return winnerOf(match) == null ? 'As it stood when it was ended.' : `${cap(within(sideLabels(match.setup)[match.retired]))} couldn’t go on.`;
+  if (!s.over) return winnerOf(match) == null ? 'Not finished.' : `${cap(within(sideLabels(match.setup)[match.retired]))} couldn’t go on.`;
   const w = s.winner;
   const last = s.sets[s.sets.length - 1];
   const sets = s.sets.map((x) => (x.match ? x.tiebreak : x.games)).map((g) => (g[w] > g[other(w)] ? w : other(w)));

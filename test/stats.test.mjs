@@ -52,7 +52,7 @@ test('the story is about both who played, and speaks of a side with no name as i
   const pairs = play(games('0111111' + '111111'), { ...setup, kind: 'doubles', players: [['', ''], ['', '']] });
   assert.equal(storyOf(pairs, statsOf(pairs)), 'They win in straight sets.');
   const stopped = endMatch(play(games('010'))).match;
-  assert.equal(storyOf(stopped, statsOf(stopped)), 'As it stood.');
+  assert.equal(storyOf(stopped, statsOf(stopped)), 'Not finished.');
 });
 
 // taps as they are made: 0 and 1 a side, f a fault
