@@ -247,12 +247,12 @@ jobs:
           # Larger Text, one of the accessibility sizes, and Increase Contrast
           if wanted iphone-26-larger; then
             xcrun simctl ui "$DEVICE" content_size accessibility-large || true
-            show "screen=new&names=again" iphone-26-larger-new
-            show "screen=match" iphone-26-larger-match
-            show "screen=settings" iphone-26-larger-settings
+            PAGES="" show "screen=new&names=again" iphone-26-larger-new
+            PAGES="" show "screen=match" iphone-26-larger-match
+            PAGES="" show "screen=settings" iphone-26-larger-settings
             xcrun simctl ui "$DEVICE" content_size large || true
             xcrun simctl ui "$DEVICE" increase_contrast enabled || true
-            show "screen=match" iphone-26-larger-contrast
+            PAGES="" show "screen=match" iphone-26-larger-contrast
             xcrun simctl ui "$DEVICE" increase_contrast disabled || true
           fi
           xcrun simctl ui "$DEVICE" appearance dark
