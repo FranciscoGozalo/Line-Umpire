@@ -1,4 +1,4 @@
-# Umpire
+# The Tennis Umpire
 
 An app for Apple Watch that keeps the score of a tennis match, which iPhone calls out loud in The Tennis Broker voice, with
 the players' names. Tap the side that won the point: "Fifteen–love." "Advantage Ana." "Game, Ben. Ben leads three games to
@@ -9,7 +9,8 @@ match score with an umpire that calls it, then for that to be an app of its own,
 with its technology and its look reworked where needed, and in The Tennis Broker voice and no other. The camera, the
 ball tracking, the live link and its site are gone from here and are in this repository's history (3d905f8); the scoring,
 the look, the voice's recordings of the game scores and the Watch are what it grew from. On the App Store and in Expo it
-is the same app (`com.franciscogozalo.lineumpire`).
+is the same app (`com.franciscogozalo.lineumpire`). Its whole name is The Tennis Umpire (Francisco, 27 December 2026: "Name and site like the
+tennis broker"), wherever it is given whole (`src/core/brand.js`); under its icon, and where there is room for one word, it is Umpire.
 
 ## How it is made
 
@@ -49,6 +50,32 @@ is the same app (`com.franciscogozalo.lineumpire`).
   begins it, from when its length is told (`Warm` in `Umpire.swift`, `from` in the match).
 - **Umpire on the Watch's face** (`targets/watch-face`, WidgetKit): the umpire's chair, which opens the app, in every place a face
   has for one, and in the Smart Stack. It shows nothing that changes.
+- **What a match's page has, from 1.4.0** (Francisco, 27 December 2026: "Build everything except 15. Also add build report like the
+  tennis broker… Every match should have a summary paragraph or two written in the same framework from the apple language model, just
+  before the stats. Also check for other useful metrics"):
+  - *In words* (`src/core/summary.js`, `src/ui/summary.js`): the facts are worked out from the points and said in Umpire's own sentences,
+    which stand by themselves. Where the iPhone has Apple's model on it, that is given the sentences to make a paragraph or two of
+    (`modules/umpire/ios/Teller.swift`), and what it writes is read against the match and used only where every number and result in it is
+    so. It sees no name, place or anything measured, and nothing leaves the iPhone.
+  - *Every Number* (`src/core/figures.js`, `src/core/stats.js`): when it mattered, serving under pressure, game by game, in a row, pace, set by set
+    and player by player, the same in the app, in the report and on the website.
+  - *Match Report* (`src/core/report.js`, `src/report.js`): a PDF of it all, made here by expo-print from pages laid out to fit, with the line
+    drawn as on the page. Never what Apple Watch measured.
+  - *Edit Match* (`src/screens/Edit.js`, `editMatch` in `src/core/match.js`): who played, the sets and how it ended. The points seen are kept as far
+    as they still fit; games put in have none, and are left out of the numbers (`filled`). On the Watch the score itself can be set (Set Score).
+- **Retired**: a match can end because one side couldn't go on, and the other has won it; one Not Finished counts for nobody.
+- **Records, months and Your Year** (`src/core/history.js`, `src/core/year.js`, `studio/year.js`): the matches by month, singles or doubles alone, the best
+  of each thing, and a year of them as a picture or a reel with music.
+- **Initials Only**, one choice for whatever is shared: a picture, a report, a reel, a link (`src/core/initials.js`).
+- **Court Time** (`until` in the match): the Watch taps the wrist with ten minutes to go, with five, and as the court's time is up.
+- **The score on the Lock Screen and in the Dynamic Island** (`targets/live`, `modules/umpire/ios/Live.swift`, `src/live.js`), a Live Activity that begins as a
+  match is opened here, and closes a while after it is over.
+- **iCloud** (`src/backup.js`, `modules/umpire/ios/Cloud.swift`): the matches, without what the Watch measured, in one's own iCloud, so that another iPhone of
+  one's own has them, with no account. A file goes through Apple's key-value store, a megabyte at most: the oldest are left out first.
+- **Your Account** (`src/account.js`, `src/core/sync.js`): the website's (below). Signed in, finished matches go there and come back by themselves.
+- **Larger Text and Increase Contrast** (`src/ui/theme.js`, `src/ui/kit.js`): words grow as far as each size can, rows put a value under its name at the
+  accessibility sizes, and the glass and lights give way to plain grounds. `node tools/preview.mjs --text 2.4 --contrast` draws both.
+- **Apple's rating prompt** (`src/review.js`, `src/core/review.js`) waits for the app to be on sale (`ON_SALE`), as Rate Umpire in Settings does.
 - **A match goes one way**, from the Watch to iPhone (`src/core/state.js`): as it stands now, of which only the latest
   matters, and once it is over by itself, queued by watchOS until iPhone has it, so a match played with iPhone at home is
   there afterwards. iPhone sends the names it knows, their recordings, and whether it is calling.
@@ -454,6 +481,13 @@ real umpire would"), as real umpires do it: the score itself is only ever worded
   here reaches both; the fault's fix is the Watch's own, and only this build has it. To be tried on a real Watch: a double pinch, and another
   within four seconds, with Faults on in iPhone's Settings.
 
+- **1.4.0**, everything but the languages in one build (Francisco: "Do it all first so single tea flight consumption"), with what 1.3.1 (15) was
+  to have, which was never sent by itself: Fault and Let as two buttons, Raised Arm as an option, a player's name edited, and the reel's photograph in
+  the colour chosen. A runtime of its own. The Lock Screen's score is an app of its own to Apple (`com.franciscogozalo.lineumpire.live`, made on 27
+  December 2026), and iCloud is on for the iPhone app's App ID since the same day, both by App Store Connect's API; the profiles were made again.
+  To be tried on real ones: a match followed on the Lock Screen and from its link; Set Score and Court Time on the Watch; the words Apple's model
+  writes; a passkey made at the new address; and another iPhone finding the matches in iCloud.
+
 ## The website (web/)
 
 Where a player's matches are kept and seen (Francisco, 27 December 2026: "We also need a website so player can check previous
@@ -470,7 +504,9 @@ for reading a players list (src/broker.js).
   match) and Netlify Database (netlify/database/migrations). `npm run build`, `npm test` (the server on a Postgres in memory), `npm start`
   after a build for the whole of it on this computer, and `node tools/walk.mjs`: two people go through it in a browser, with passkeys, at
   every size.
-- **Not yet.** It is nowhere on the web. A passkey belongs for good to the address it was made at, so the name (shared/site.js) and the
-  address come first, then the Privacy Policy's wording, a draft here until Francisco's yes. Then the app: signing in, sending what is
-  finished and taking in what has changed (GET /api/matches?since=, PUT /api/matches), which needs a build, as the address is among
-  its Associated Domains.
+- **A match followed live**: Match Link, made while it is played, shows its score as it goes, asked for every six seconds, and becomes the finished
+  match's own page when it is over (`live` in the migration; PUT /api/live). With Initials Only it names nobody.
+- **Not yet.** It is nowhere on the web. Its address is to be the-tennis-umpire.netlify.app (Francisco, 27 December 2026: "same domain style
+  except instead of the Tennis broker; Umpire instead"), which has to be ours before a build that names it goes out: a passkey belongs for
+  good to the address it was made at, and the address is among the app's Associated Domains. The Privacy Policy and the Terms of Service
+  (pages/) are drafts until Francisco's yes to both.
