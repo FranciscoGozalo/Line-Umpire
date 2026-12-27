@@ -15,19 +15,23 @@ import { playedIn, readRenames, renamed, renaming } from './core/rename';
 import { keptAs, linked, readLinks } from './core/groups';
 import { nameIds, recordingsOf } from './core/names';
 import { nextSetup, without } from './core/setup';
-import { calledOn, corrected, leftIn, letGo, letGoIfLeft, readEnded, readMatches, readStart, remember, saysOf, startOf, takeIn } from './core/state';
+import { PEOPLE_KEPT, calledOn, corrected, leftIn, letGo, letGoIfLeft, readEnded, readMatches, readStart, remember, saysOf, startOf, takeIn } from './core/state';
 import { fileStore } from './store';
 import { forgetSummary, prepareSummary } from './summary';
 import { previewed, previewNamed } from './preview';
 
 const kept = fileStore('umpire.json');
+/* The finished matches have a file of their own, written only when one of them changes: umpire.json is written at every point. Until 1.4.0
+   they were in it, and leave it once they are safely in theirs. */
+const played = fileStore('matches.json');
 const CAPTION_MS = 3200;
+const GONE = 2000; // the ids of those deleted, remembered so that they don't come back from elsewhere
 const OPENS_MS = 12000; // for the Watch to begin a match set up here, before iPhone says to open it by hand
 
 const asSetUp = (kept, matches) => ({ ...nextSetup(kept, matches), first: kept && (kept.first === 0 || kept.first === 1) ? kept.first : null });
 
 function first() {
-  const k = previewed || kept.read();
+  const k = previewed || { ...kept.read(), ...played.read() };
   const all = {
     match: readMatch(k.match), ended: readEnded(k.ended), matches: readMatches(k.matches), people: remember([], k.people), gone: Array.isArray(k.gone) ? k.gone : [],
     dropped: Array.isArray(k.dropped) ? k.dropped : [], links: readLinks(k.links), renames: readRenames(k.renames),
@@ -57,10 +61,12 @@ function set(patch) {
   state = { ...state, ...patch };
   for (const fn of listeners) fn();
 }
+let written = null; // the matches as their file has them
 function keep() {
   const { match, ended, matches, people, links, gone, dropped, renames, cleared, sound, calls: called, says, start, setup } = state;
   if (previewed) return;
-  kept.write({ match, ended, matches, people, links, gone, dropped, renames, cleared, sound, calls: called, says, start, setup });
+  if (matches !== written && played.write({ matches })) written = matches;
+  kept.write({ match, ended, matches: matches === written ? undefined : matches, people, links, gone, dropped, renames, cleared, sound, calls: called, says, start, setup });
   lookLater();
 }
 /* A match nobody is playing any more, and one the Watch never began, are let go of: when their time comes, or as the app is
@@ -282,8 +288,23 @@ export function correct(id, change) {
 
 export function forget(id) {
   forgetSummary(id);
-  set({ matches: state.matches.filter((m) => m.id !== id), gone: [...state.gone, id].slice(-60) });
+  set({ matches: state.matches.filter((m) => m.id !== id), gone: [...state.gone, id].slice(-GONE) });
   keep();
+}
+
+/* The same matches kept elsewhere (src/account.js, src/backup.js): what there is here, told of each change of it, and what has come from
+   there, taken in. */
+export const stateNow = () => state;
+export const listen = (fn) => { listeners.add(fn); return () => listeners.delete(fn); };
+export function takeMatches({ matches, gone, people = [] }) {
+  if (matches === state.matches && gone === state.gone && !people.length) return;
+  const still = new Set(matches.map((m) => m.id));
+  for (const m of state.matches) if (!still.has(m.id)) forgetSummary(m.id);
+  const known = new Set(state.people.map((n) => n.toLowerCase()));
+  const came = [...people, ...matches.slice(0, 40).flatMap((m) => m.setup.players.flat())].filter((n) => n && !known.has(n.toLowerCase()) && !state.dropped.includes(n) && known.add(n.toLowerCase()));
+  set({ matches, gone: gone.slice(-GONE), people: [...state.people, ...came].slice(0, PEOPLE_KEPT) });
+  keep();
+  if (came.length) share();
 }
 
 onHeard((theirs) => {

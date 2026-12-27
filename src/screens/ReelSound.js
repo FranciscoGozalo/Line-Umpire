@@ -130,7 +130,7 @@ export function Story({ story, setWriter, go }) {
       <Section title="Written By">
         <Rows>
           {writers.map((w) => (w.id === 'claude' && !w.set
-            ? <Row key={w.id} title={w.title} value={w.detail} opens onPress={() => go('settings')} label={`${w.title}, set up in Settings`} />
+            ? <Row key={w.id} title={w.title} value={w.detail} opens onPress={() => go('connect', w.id === 'claude' ? 'claude' : 'elevenlabs')} label={`${w.title}, set up in Settings`} />
             : <Row key={w.id} title={w.title} detail={w.detail} ticked={w.id === writer} disabled={!w.set || !!writing} onPress={() => setWriter(w.id)} label={`${w.title}. ${w.detail}`} />))}
         </Rows>
       </Section>
@@ -147,7 +147,7 @@ export function Teller({ style, setStyle, narrator, setNarrator, voiced, go }) {
       </Section>
       <Section footer={voiced ? 'In The Tennis Broker voice, with your ElevenLabs credits. Each line is recorded once.' : 'The Tennis Broker reads the words on screen. It needs an ElevenLabs key.'}>
         <Rows>
-          {voiced ? <SwitchRow title="Read Aloud" value={narrator} onChange={setNarrator} /> : <Row title="Read Aloud" value="Set Up in Settings" opens onPress={() => go('settings')} label="Read aloud, set up in Settings" />}
+          {voiced ? <SwitchRow title="Read Aloud" value={narrator} onChange={setNarrator} /> : <Row title="Read Aloud" value="Set Up in Settings" opens onPress={() => go('connect', 'elevenlabs')} label="Read aloud, set up in Settings" />}
         </Rows>
       </Section>
     </View>
@@ -204,7 +204,7 @@ export function useSongs({ music, setMusic, voiced, match, label, seconds, heari
       {keptSongs().length ? <Section title="Your songs"><Panel>{rows}</Panel></Section> : null}
       <Section title="Composed for this match" footer={voiced ? 'ElevenLabs composes the one you choose, with your credits, in a minute or two. Keep it to use it in other reels.' : 'ElevenLabs composes the one you choose. It needs your ElevenLabs key.'}>
         <Rows>
-          {voiced ? null : <Row title="ElevenLabs" value="Set Up in Settings" opens onPress={() => go('settings')} label="ElevenLabs key, set up in Settings" />}
+          {voiced ? null : <Row title="ElevenLabs" value="Set Up in Settings" opens onPress={() => go('connect', 'elevenlabs')} label="ElevenLabs key, set up in Settings" />}
           {SONGS.map((x) => {
             const on = music === x.id;
             const song = songFor(match, x.id);

@@ -450,7 +450,7 @@ test('a match the Watch no longer has, ended here or left, isn’t held on to, a
 
   // ended here
   const ended = letGo(on, m.at + 60000, true);
-  assert.deepEqual([ended.match, ended.matches.length, ended.ended], [null, 1, { id: m.id, at: m.at + 60000, asked: true }]);
+  assert.deepEqual([ended.match, ended.matches.length, ended.ended], [null, 1, { id: m.id, at: m.at + 60000, asked: true, retired: null }]);
   assert.equal(resultOf(ended.matches[0]).words, 'Ana v Ben 0–0, not finished');
   // the Watch's last word is told again each time the app opens
   const opened = takeIn(JSON.parse(JSON.stringify(ended)), word(m, m.at));

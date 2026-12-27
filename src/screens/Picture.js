@@ -14,6 +14,7 @@ import { Panel } from '../ui/card';
 import { Colours } from '../ui/colours';
 import { ShareIcon } from '../ui/icons';
 import { Go, Row, Rows, Section, Tx } from '../ui/kit';
+import { useNamed } from '../ui/named';
 import { Page, usePaneWidth, useShape } from '../ui/page';
 import { themed, useType } from '../ui/theme';
 import { dayOf, stampOf } from '../when';
@@ -32,8 +33,9 @@ function Of({ back, match }) {
   const [note, setNote] = useState('');
   const studio = useRef(null);
   const busy = useRef(false);
+  const { shown, row } = useNamed(match);
   const stats = useMemo(() => statsFor(match), [match]);
-  const picture = useMemo(() => pictureOf(match, stats, { day: dayOf(match.id), look: lookOf(paint.colour, paint.hue) }), [match, stats, paint]);
+  const picture = useMemo(() => pictureOf(shown, stats, { day: dayOf(match.id), look: lookOf(paint.colour, paint.hue) }), [shown, stats, paint]);
   const share = async () => {
     if (busy.current) return;
     busy.current = true;
@@ -64,7 +66,8 @@ function Of({ back, match }) {
           <Section title="Colour" footer="Your side wears it. The other stays white.">
             <Panel><Colours {...paint} onChange={(p) => { setPaint((was) => ({ ...was, ...p })); choose(p); }} /></Panel>
           </Section>
-          <Rows><Row title="Send as Text" step onPress={() => Share.share({ message: resultOf(match).words }).catch(() => {})} /></Rows>
+          {row}
+          <Rows><Row title="Send as Text" step onPress={() => Share.share({ message: resultOf(shown).words }).catch(() => {})} /></Rows>
         </View>
       )}
     />

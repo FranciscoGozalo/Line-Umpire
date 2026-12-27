@@ -243,7 +243,7 @@ export const percent = (won, of) => (of ? Math.round((won / of) * 100) : null);
 export const long = (minutes) => (minutes >= 60 ? `${Math.floor(minutes / 60)} h ${minutes % 60} min` : `${minutes} min`);
 // a longer time, to the nearest half hour once it is hours: "4½ h"
 export const hours = (minutes) => { if (minutes < 60) return `${minutes} min`; const n = Math.round(minutes / 30) / 2; return `${Math.floor(n)}${n % 1 ? '½' : ''} h`; };
-const setWords = (match, i) => (match.setup.format.sets === 1 ? wholeOf(match.setup.format) : ['first set', 'second set', 'final set'][i]);
+export const setWords = (match, i) => (match.setup.format.sets === 1 ? wholeOf(match.setup.format) : ['first set', 'second set', 'final set'][i]);
 
 /* The rows two sides are compared in: { title, values: [as shown], share: [0 to 1 of the row's bar] }. */
 export function rowsOf(stats) {

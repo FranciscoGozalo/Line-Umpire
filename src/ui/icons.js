@@ -164,3 +164,20 @@ export function ArrowsIcon({ size = 13, color: given }) {
   const color = useInk(given);
   return <Icon size={size}><Path d="m7 9 5-5 5 5M7 15l5 5 5-5" {...line(color, 2.8)} /></Icon>;
 }
+
+// What an account is for: matches kept, on the web, and by a link.
+export function CloudIcon({ size = 22, color: given }) {
+  const color = useInk(given);
+  const drawn = <Icon size={size}><Path d="M7 18.5h10a4 4 0 0 0 .6-8 5.8 5.8 0 0 0-11.2-.9A4.5 4.5 0 0 0 7 18.5z" {...line(color)} /></Icon>;
+  return <SF name="icloud" size={size} color={color} fill={0.86} drawn={drawn} />;
+}
+export function WebIcon({ size = 22, color: given }) {
+  const color = useInk(given);
+  const drawn = <Icon size={size}><Circle cx={12} cy={12} r={8.5} {...line(color)} /><Path d="M3.5 12h17M12 3.5c5 5 5 12 0 17c-5-5-5-12 0-17z" {...line(color, 1.7)} /></Icon>;
+  return <SF name="globe" size={size} color={color} fill={0.8} drawn={drawn} />;
+}
+export function LinkIcon({ size = 22, color: given }) {
+  const color = useInk(given);
+  const drawn = <Icon size={size}><Path d="M10 14a4 4 0 0 0 5.7 0l3-3A4 4 0 0 0 13 5.3l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3A4 4 0 0 0 11 18.7l1-1" {...line(color)} /></Icon>;
+  return <SF name="link" size={size} color={color} fill={0.82} drawn={drawn} />;
+}

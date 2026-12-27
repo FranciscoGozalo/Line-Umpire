@@ -46,6 +46,12 @@ export async function bytes(id) {
 export const keepName = async (id, uri) => { CLIPS[id] = uri; return true; };
 export const openWatch = async () => false;
 export const passkey = async () => ({ state: 'cancelled' });
+export const newPasskey = passkey;
+export const cloudStands = () => 'none';
+export const cloudKeep = () => false;
+export const cloudRead = () => null;
+export const onCloud = () => {};
+export const live = (score) => { if (typeof window !== 'undefined') window.umpireLive = score; };
 export const weatherHere = true;
 const HOUR = 3600000;
 export const places = async (words) => (/^x/i.test(words) ? null : /^zz/i.test(words) ? [] : [['Riverside Courts', 'Glasgow, Scotland', 55.87, -4.29], ['Riverside Park', 'Perth, Scotland', 56.39, -3.43], ['Riverside Drive', 'Dundee, Scotland', 56.45, -3.02]].map(([name, line, lat, lon]) => ({ name, line, lat, lon })));

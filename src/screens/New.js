@@ -6,6 +6,8 @@
 import React, { useEffect, useState } from 'react';
 import { AppState, StyleSheet, View } from 'react-native';
 import { watch } from '../../modules/umpire';
+import { useAccount } from '../account';
+import { useBackup } from '../backup';
 import { formatWords, isOver, sampleOf, sideLabels, voices } from '../core/match';
 import { statsFor } from '../core/players';
 import { formatItems, formatPicked, lengthWords, nobody, serveItems, serveIn, servePicked, serveWords } from '../core/setup';
@@ -53,11 +55,12 @@ function useWatch() {
 let asked = false; // who is playing, since the app opened: a match can be played without names
 
 // For somebody new, in place of a last match.
-function Welcome({ go }) {
+function Welcome({ go, inCloud, restore }) {
   const C = useColours();
   const line = (Icon, title, detail) => <Row key={title} left={<View style={s.icon}><Icon size={26} color={C.you} /></View>} title={title} detail={detail} label={`${title}. ${detail}`} />;
   return (
     <Rows>
+      {inCloud ? <Row title={`Restore ${inCloud} ${inCloud === 1 ? 'Match' : 'Matches'} from iCloud`} step onPress={restore} /> : null}
       {line(WatchIcon, 'Score on Apple Watch', 'Tap whoever won the point.')}
       {line(SpeakerIcon, 'Hear every call', 'This iPhone calls the score out loud.')}
       {line(ClockIcon, 'Look back on it', 'Each match is kept, with its numbers and a reel.')}
@@ -87,6 +90,8 @@ export default function New({ go }) {
   const trouble = useWatch();
   const stopped = useStopped();
   const heard = useSpeaker();
+  const { live: followed } = useAccount();
+  const { waiting: inCloud, restore } = useBackup();
   const trying = useHearing();
   useEffect(() => stopHearing, []);
   const unsaid = stopped ? [...setup.players.flat(), ...voices(setup)].find((n) => n && !hasName(n)) : null;
@@ -94,6 +99,7 @@ export default function New({ go }) {
   const [coin, setCoin] = useState(previewMenu === 'coin');
   const live = match && !isOver(match) ? match : null;
   const [end, asking] = useEnd(live);
+  const following = !!live && followed === live.id;
   const { kind, pad, h, mid } = sh;
   const pairs = setup.kind === 'doubles';
   const [left, right] = [usePaneWidth(true, false), usePaneWidth(true, true)];
@@ -130,15 +136,18 @@ export default function New({ go }) {
   const last = matches.slice(0, kind === 'open' ? 3 : kind === 'tall' ? 2 : kind === 'phone' && !pairs && h > (heard ? 900 : 780) ? 2 : 1);
   const rest = live ? (
     <View style={s.parts}>
-      <Rows><SwitchRow title="Call the Score" detail="With iPhone locked or another app open, too." value={calling()} onChange={callHere} /></Rows>
+      <Rows>
+        <SwitchRow title="Call the Score" detail="With iPhone locked or another app open, too." value={calling()} onChange={callHere} />
+        <Row title="Follow Live" detail="A link to watch the score." value={following ? 'On' : null} opens onPress={() => go('link', live.id)} label={`Follow live${following ? ', on' : ''}`} />
+      </Rows>
       <SoFar match={live} most={kind === 'open' ? 6 : 3} tight={right < 330} moments={kind === 'open'} />
     </View>
   ) : (
     <View style={s.parts}>
       {trouble ? <Rows><Row left={<View style={s.icon}><WatchIcon size={26} /></View>} title={trouble} /></Rows> : null}
       {chooses}
-      {unsaid ? <Rows><Row left={<View style={s.icon}><SpeakerIcon size={26} /></View>} title={`The umpire can’t say ${unsaid}`} detail={STOPPED[stopped]} opens onPress={() => go(['none', 'refused'].includes(stopped) ? 'settings' : 'names')} /></Rows> : null}
-      {last.length ? <Section title={last.length > 1 ? 'Recent matches' : 'Last match'}><Panel>{last.map((m, i) => <React.Fragment key={m.id}>{i ? <Rule inset /> : null}<Result match={m} tight={right < 300} onPress={() => go('match', m.id)} /></React.Fragment>)}</Panel></Section> : <Welcome go={go} />}
+      {unsaid ? <Rows><Row left={<View style={s.icon}><SpeakerIcon size={26} /></View>} title={`The umpire can’t say ${unsaid}`} detail={STOPPED[stopped]} opens onPress={() => (['none', 'refused'].includes(stopped) ? go('connect', 'elevenlabs') : go('names'))} /></Rows> : null}
+      {last.length ? <Section title={last.length > 1 ? 'Recent matches' : 'Last match'}><Panel>{last.map((m, i) => <React.Fragment key={m.id}>{i ? <Rule inset /> : null}<Result match={m} tight={right < 300} onPress={() => go('match', m.id)} /></React.Fragment>)}</Panel></Section> : <Welcome go={go} inCloud={inCloud} restore={restore} />}
     </View>
   );
   // two of a width, or where there is little each as wide as its words

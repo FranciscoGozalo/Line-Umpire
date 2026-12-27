@@ -8,7 +8,10 @@ import { StatusBar } from 'expo-status-bar';
 import { previewed, previewInset, previewScreen } from './preview';
 import { Sized } from './ui/page';
 import { useColours, useReduceMotion } from './ui/theme';
+import Account from './screens/Account';
 import Board from './screens/Board';
+import Connect from './screens/Connect';
+import Link from './screens/Link';
 import Match from './screens/Match';
 import Edit from './screens/Edit';
 import Matches from './screens/Matches';
@@ -18,18 +21,22 @@ import Numbers from './screens/Numbers';
 import Picture from './screens/Picture';
 import Player from './screens/Player';
 import Problem from './screens/Problem';
+import Report from './screens/Report';
 import Records from './screens/Records';
 import Reel from './screens/Reel';
 import Settings from './screens/Settings';
 import Who from './screens/Who';
 import { useNamesRecorded } from './names';
+import './account';
+import './backup';
+import { wentWrong } from './problems';
 import { TRIAL } from './trial';
 import { useUmpire } from './umpire';
 import { isOver } from './core/match';
 
-const SCREENS = { new: New, board: Board, matches: Matches, match: Match, numbers: Numbers, reel: Reel, picture: Picture, player: Player, edit: Edit, records: Records, settings: Settings, names: Names, who: Who };
+const SCREENS = { new: New, board: Board, matches: Matches, match: Match, numbers: Numbers, reel: Reel, picture: Picture, player: Player, edit: Edit, records: Records, report: Report, account: Account, connect: Connect, link: Link, settings: Settings, names: Names, who: Who };
 const FIRST = [{ at: 'new' }];
-const OF_A_MATCH = ['match', 'numbers', 'reel', 'picture', 'edit'];
+const OF_A_MATCH = ['match', 'numbers', 'reel', 'picture', 'edit', 'report'];
 
 // A page that fails says so in its own place, with a way on; the rest of the app is as it was.
 class Guard extends React.Component {
@@ -38,6 +45,7 @@ class Guard extends React.Component {
     this.state = { failed: false };
   }
   static getDerivedStateFromError() { return { failed: true }; }
+  componentDidCatch(error) { wentWrong(error, this.props.at); }
   render() {
     const { first, home, children } = this.props;
     return this.state.failed ? <Problem first={first} home={home} again={() => this.setState({ failed: false })} /> : children;
@@ -90,7 +98,7 @@ function Pages() {
   return (
     <View style={[s.fill, { backgroundColor: C.bg }]}>
       <StatusBar style={C.dark ? 'light' : 'dark'} />
-      <Animated.View style={[s.fill, previewScreen ? null : moved]}><Guard key={`${pages.length} ${at} ${about}`} first={at === 'new'} home={() => home()}><Screen go={go} back={back} home={home} id={about} /></Guard></Animated.View>
+      <Animated.View style={[s.fill, previewScreen ? null : moved]}><Guard key={`${pages.length} ${at} ${about}`} at={at} first={at === 'new'} home={() => home()}><Screen go={go} back={back} home={home} id={about} /></Guard></Animated.View>
     </View>
   );
 }

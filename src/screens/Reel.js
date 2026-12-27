@@ -34,6 +34,7 @@ import { Panel } from '../ui/card';
 import { Colours } from '../ui/colours';
 import { CloseIcon, ShareIcon } from '../ui/icons';
 import { Go, Row, Rows, Section, SwitchRow, Tx, useReduceMotion } from '../ui/kit';
+import { useNamed } from '../ui/named';
 import { Page, useShape } from '../ui/page';
 import { themed, useType } from '../ui/theme';
 import { useConditions } from '../weather';
@@ -93,14 +94,19 @@ function Of({ go, back, match }) {
   const { matches, recorded } = useUmpire();
   const minutes = useMemo(() => statsOf(match).minutes, [match]);
   const where = useConditions(match, minutes);
-  const plot = useMemo(() => plotOf(match, { matches, said: spokenNames(match.setup).slice(0, 2).map(hasName), scene: where.scene }), [match, recorded, where.scene]);
-  return plot ? <Build {...{ go, back, match, plot, where }} /> : null;
+  const { shown, initials, row } = useNamed(match);
+  // with initials, how they met before is still found by their names, and the umpire's calls are those that name nobody
+  const plot = useMemo(() => {
+    const full = plotOf(match, { matches, said: initials ? [false, false] : spokenNames(match.setup).slice(0, 2).map(hasName), scene: where.scene });
+    return full && initials ? { ...full, sides: plotOf(shown).sides } : full;
+  }, [match, shown, initials, recorded, where.scene]);
+  return plot ? <Build {...{ go, back, match: shown, plot, where, names: row }} /> : null;
 }
 
 const headOf = (id) => [dayOf(id), beganAt(id).time].filter(Boolean).join(', '); // the reel's header
 const mmss = (n) => `${Math.floor(n / 60)}:${String(Math.floor(n % 60)).padStart(2, '0')}`;
 
-function Build({ go, back, match, plot, where }) {
+function Build({ go, back, match, plot, where, names }) {
   const T = useType();
   const s = useS();
   const still = useReduceMotion();
@@ -252,6 +258,7 @@ function Build({ go, back, match, plot, where }) {
       <Section title="Background">
         <Panel><Backgrounds value={photo} look={look} onChange={set('photo', setPhoto)} /></Panel>
       </Section>
+      {names}
       <Section title="Story and sound" footer={costs || null}>
         <Rows>
           <Row title="Story" value={story.pasted ? 'By Your AI' : story.theirs ? `By ${NAMES[story.theirs]}` : story.due ? 'To Be Written' : 'Umpire’s Own'} opens onPress={() => setPane('story')} label={`Story, ${story.pasted ? 'written by your own AI' : story.theirs ? `written by ${NAMES[story.theirs]}` : story.due ? `to be written by ${NAMES[story.writer]}` : 'Umpire’s own'}`} />

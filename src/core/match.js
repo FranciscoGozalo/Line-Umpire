@@ -411,7 +411,7 @@ export function withSets(match, sets) {
 /* The same with who played: { players, sets, retired }, retired 0 or 1 where that side couldn't go on. It stays as long as it was
    played, and is newer than anything the Watch may still have to say of it. null where the sets make no match. */
 export const EDITED = 1000;
-export function editMatch(match, { players = match.setup.players, sets = null, retired = null } = {}) {
+export function editMatch(match, { players = match.setup.players, sets = null, retired = match.retired } = {}) {
   const points = sets ? withSets(match, sets) : {};
   if (!points || (sets && !points.won)) return null;
   const setup = setupOf({ ...match.setup, players });

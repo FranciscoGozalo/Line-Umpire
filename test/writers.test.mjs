@@ -59,5 +59,6 @@ test('the shape Apple’s model answers in has every part Claude’s has', () =>
   const swift = readFileSync(new URL('../modules/umpire/ios/Teller.swift', import.meta.url), 'utf8');
   for (const part of ['story', 'title', 'plan', 'lines', 'slot', 'adds', 'line', 'tone']) assert.ok(swift.includes(`("${part}"`), part);
   const app = JSON.parse(readFileSync(new URL('../app.json', import.meta.url), 'utf8')).expo;
-  assert.equal(app.ios.entitlements['com.apple.developer.private-cloud-compute'], true);
+  // Apple's leave for its server model goes with the switch for it: a build with one alone would crash, or never ask it
+  assert.equal(!!app.ios.entitlements['com.apple.developer.private-cloud-compute'], !!app.ios.infoPlist.UmpireServerModel);
 });

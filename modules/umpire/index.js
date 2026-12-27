@@ -17,6 +17,18 @@ export const keepName = (id, uri) => Native.keepName(id, uri).catch(() => false)
 export const openWatch = () => Native.openWatch().catch(() => false);
 // iPhone's own sheet for a passkey of the site: { state: 'ready' | 'cancelled' | 'failed', … } (ios/Passkey.swift)
 export const passkey = (site, challenge) => Native.passkey(site, challenge).catch(() => ({ state: 'failed' }));
+// A new passkey for the site, for somebody with no account yet: { state, credentialId, clientDataJSON, attestationObject }, from 1.4.0
+export const newPasskey = (site, challenge, name, user) => (typeof Native.newPasskey === 'function' ? Native.newPasskey(site, challenge, name, user).catch(() => ({ state: 'failed' })) : Promise.resolve({ state: 'failed' }));
+/* One's own iCloud (ios/Cloud.swift), from 1.4.0. cloudStands(): 'ready' or 'none'; cloudKeep(text): whether it fitted; cloudRead(): the text, or null;
+   onCloud(fn): called as another iPhone of the same person's changes it */
+const clouds = typeof Native.cloudRead === 'function';
+export const cloudStands = () => { try { return clouds ? Native.cloudStands() : 'none'; } catch (e) { return 'none'; } };
+export const cloudKeep = (text) => { try { return clouds && Native.cloudKeep(text); } catch (e) { return false; } };
+export const cloudRead = () => { try { return clouds ? Native.cloudRead() : null; } catch (e) { return null; } };
+export const onCloud = (fn) => { if (clouds) Native.addListener('onCloud', fn); };
+/* The score on the Lock Screen and in the Dynamic Island (ios/Live.swift), from 1.4.0: shown as it is given, or put away with null */
+const lives = typeof Native.live === 'function';
+export const live = (score) => { if (lives) Native.live(score || null).catch(() => {}); };
 // Places by name and the weather there (ios/Conditions.swift), from build 11: { name, line, lat, lon } and { at, c, kind, kmh, day }. null where Apple couldn't be reached
 export const weatherHere = typeof Native.weather === 'function';
 export const places = (words) => Native.places(words).catch(() => null);

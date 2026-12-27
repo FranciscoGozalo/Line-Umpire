@@ -97,6 +97,7 @@ function brokerFor(how) {
   if (how === 'ended') return { signedIn: false, trouble: how, groups };
   return { signedIn: true, name: 'Morag Dunn', groups, source: { 1: 'a', 2: 'b', long: 'a' }[how] || null };
 }
+const accountFor = (how, past) => (!how ? {} : how === 'trouble' ? { trouble: 'Umpire’s server couldn’t be reached. Try again in a moment.' } : { signedIn: true, name: 'Morag', at: AT, links: how === 'linked' && past.length ? { [past[0].id]: 'q0Zt5xSg4yPq3hT8mVb2Lw' } : {} });
 export function sampleFor(query) {
   const q = {};
   for (const part of String(query || '').replace(/^\?/, '').split('&')) {
@@ -114,7 +115,7 @@ export function sampleFor(query) {
     told: q.story === '1',
     writer: q.writer || null,
     apple: q.apple,
-    choices: { writer: q.by, colour: q.colour, style: q.style, music: q.music, photo: q.photo },
+    choices: { writer: q.by, colour: q.colour, style: q.style, music: q.music, photo: q.photo, initials: !!q.initials },
     menu: q.menu || null,
     keys: q.keys === '1',
     update: q.update || null,
@@ -129,8 +130,10 @@ export function sampleFor(query) {
       matches: past,
       setup: { ...setupOf({ kind: q.kind || (q.names === 'again' ? 'singles' : 'doubles'), players: q.names === '0' ? [] : q.names === 'again' ? [['Morag', ''], ['Sam', '']] : q.names === 'long' ? [['Alexandrina', 'Bartholomew'], ['Maximiliana', 'Christopher']] : [['Priya', 'Lewis'], ['Callum', 'Rhona']], server: 0, format: { sets: 3, final: 'tiebreak' } }), first: 0, ...(q.length ? { format: formatPicked({ format: { sets: 3 } }, q.length).format } : null) },
       start: q.start ? { id: new Date(AT).toISOString(), at: AT, setup: setupOf({ kind: 'doubles', players: [['Priya', 'Lewis'], ['Callum', 'Rhona']], server: 0 }), toss: null, first: 0, open: q.start !== 'away' } : null,
-      about: q.about === 'trial' ? '2026-01-01T10:32:00.007Z' : q.screen === 'who' ? q.about || null : ['player', 'records', 'year'].includes(q.screen) ? q.about || 'Morag' : past.length ? past[Number(q.about) || 0].id : null,
+      about: q.about === 'live' && now ? now.id : q.screen === 'connect' ? q.about : q.about === 'trial' ? '2026-01-01T10:32:00.007Z' : q.screen === 'who' ? q.about || null : ['player', 'records', 'year'].includes(q.screen) ? q.about || 'Morag' : past.length ? past[Number(q.about) || 0].id : null,
       broker: brokerFor(q.broker),
+      account: accountFor(q.account, past),
+      backup: q.cloud ? { at: q.cloud === 'kept' ? AT : 0, waiting: Number(q.cloud) || 0 } : null,
       warm: q.match === 'warm' ? { until: Date.now() + 272000 } : null,
       rest: q.match === 'rest' ? { until: Date.now() + REST.ends * 1000 - 6000, set: false } : null,
       people: q.past === '0' ? [] : ['Morag', 'Sam', 'Ewan', 'Priya', 'Fiona', 'Callum', 'Lewis', 'Rhona'],

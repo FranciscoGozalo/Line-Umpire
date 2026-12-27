@@ -60,7 +60,8 @@ export const warmOf = (w) => (w && typeof w === 'object' && Number(w.until) > 0 
 /* A finished match put right on its own page: who played, the sets, or how it ended (match.js editMatch). The list as it was where that
    makes no match of it. */
 export function corrected(matches, id, change) {
-  const to = editMatch(matches.find((m) => m.id === id), change);
+  const of = matches.find((m) => m.id === id);
+  const to = of ? editMatch(of, change) : null;
   return to ? matches.map((m) => (m.id === id ? to : m)) : matches;
 }
 

@@ -95,6 +95,7 @@ export default function Match({ go, back, id }) {
           {effort ? <Effort body={stats.body} /> : null}
           <Telling match={match} stats={stats} most={most} tight={low} onAll={() => go('numbers', id)} />
           <Rows>
+            {trial ? null : <Row title="Match Link" step opens onPress={() => go('link', id)} />}
             <Row title="Match Report" step opens onPress={() => go('report', id)} />
             {trial ? null : <Row title="Edit Match" step opens onPress={() => go('edit', id)} />}
           </Rows>

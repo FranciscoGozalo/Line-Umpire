@@ -1,7 +1,8 @@
 /* What the app remembers between openings: one small file in its Documents folder, read once and kept in memory, written
    whole on each change, and a copy of it written first (its name with a dot before it and .copy after). iPhone may stop the
    app half way through a write: one of the two is then still whole, and is what is read. Nothing here fails: with neither,
-   it starts as new, and a write that fails lasts for this opening. */
+   it starts as new, and a write that fails lasts for this opening: write answers whether it
+   was kept. A key given as undefined leaves the file. */
 import { File, Paths } from 'expo-file-system';
 
 export function fileStore(name) {
@@ -31,9 +32,10 @@ export function fileStore(name) {
         f.writeSync(text);
       } catch (e) {
         // it stays for this opening only
-        return;
+        return false;
       }
     }
+    return true;
   };
   return { read, write };
 }
