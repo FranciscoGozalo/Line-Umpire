@@ -79,13 +79,6 @@ enum Calls {
     /// "Ana leads", "Ana & Ben lead": on the screen; the recordings have only the one.
     private static func leads(_ name: String) -> String { "\(name) \(name.contains(" & ") ? "lead" : "leads")" }
 
-    /// The games of a pro set past where a set to six ends, as a tie-break's points are called: "Seven–four, Ana."
-    private static func beyond(_ who: Who, _ lead: Int, _ hi: Int, _ lo: Int) -> Line {
-        let full = hi == Format.usual || (hi == Format.usual + 1 && lo >= Format.usual - 1)
-        let plain = full ? Line("\(cap(number(hi))) games to \(love(lo)).", "games_\(hi)_\(lo)") : Line("\(cap(number(hi)))–\(number(lo)).", "tb_\(hi)_\(lo)")
-        return who.about(lead, lo > 0 ? Line("\(cap(number(hi)))–\(number(lo)), \(who.names[lead]).", "tb_\(hi)_\(lo)", "@\(lead)") : plain, plain)
-    }
-
     /// "First game.", "Three games all.", "Ana leads three games to two."; on the second wording the set is named too.
     private static func gamesLine(_ s: Score, _ who: Who, way: Int = 0) -> Line {
         let a = s.games[0], b = s.games[1], n = min(s.sets.count, 2)
@@ -98,10 +91,8 @@ enum Calls {
             return who.about(lead, n == 0 ? Line("\(words).", "@\(lead)+", "leads_1_0") : Line("\(words), \(inSet[n]).", "@\(lead)+", "leads_1_0_on", "in_set_\(n + 1)"), plain)
         }
         let tail = more ? ", \(inSet[n])." : ".", on = more ? "_on" : "", rest = more ? ["in_set_\(n + 1)"] : []
-        if a == b && a > Format.usual { return Line("\(cap(number(a)))–all.", "tb_all_\(a)") }
         if a == b { return Line(words: "\(cap(number(a))) \(a == 1 ? "game" : "games") all\(tail)", say: ["games_all_\(a)\(on)"] + rest) }
         let hi = s.games[lead], lo = s.games[1 - lead]
-        if hi > Format.usual || (hi == Format.usual && lo < Format.usual - 1) { return beyond(who, lead, hi, lo) }
         let words = "\(number(hi)) games to \(love(lo))\(tail)"
         return who.about(lead, Line(words: "\(leads(who.names[lead])) \(words)", say: ["@\(lead)+", "leads_\(hi)_\(lo)\(on)"] + rest), Line(words: cap(words), say: ["games_\(hi)_\(lo)\(on)"] + rest))
     }
@@ -117,14 +108,14 @@ enum Calls {
         name.isEmpty ? nil : Line(words: "\(name) to serve.", say: said ? ["@\(at)+", "to_serve"] : [])
     }
 
-    /// A finished set as the winner's result has it, and its recording: nil for one lost in a set to four, which isn't recorded.
-    private static func result(_ set: FinishedSet, _ winner: Int) -> (words: String, id: String?) {
+    /// A finished set as the winner's result has it, and its recording. A set to four or to eight has scores that one to six
+    /// never does: won, all but one to love are said with the same words from a tie-break; the rest have their own.
+    private static func result(_ set: FinishedSet, _ winner: Int) -> (words: String, id: String) {
         let x = set.shown[winner], y = set.shown[1 - winner]
+        let most = max(x, y)
+        let short = !set.match && most != Format.usual && most != Format.usual + 1
         let words = set.match ? "\(number(x))–\(number(y))" : "\(love(x))–\(love(y))"
-        if set.match || max(x, y) == Format.usual || max(x, y) == Format.usual + 1 { return (words, "result_\(x)_\(y)") }
-        if x < y { return (words, nil) }
-        if y > 0 { return (words, "tb_\(x)_\(y)") }
-        return x < Format.usual ? ("\(number(x)) games to love", "games_\(x)_0") : ("\(number(x))–\(number(0))", "tb_\(x)_0")
+        return (words, short && x > y && y > 0 ? "tb_\(x)_\(y)" : "result_\(x)_\(y)")
     }
 
     /// What the umpire says after a point. ends: whether "Change ends." is said. way: which wording. server: who serves
@@ -147,9 +138,7 @@ enum Calls {
             let (words, id) = second(way) ? ("Game, set, match", "match_b") : ("Game, set and match", "match")
             out.append(who.about(w, Line("\(words), \(who.names[w]).", id, "@\(w)"), Line("\(words).", id)))
             let results = s.sets.map { result($0, w) }
-            // where a set lost can't be said, the last of them is: the one that has just been won
-            let said = results.allSatisfy { $0.id != nil } ? results : Array(results.suffix(1))
-            out.append(Line(words: cap(results.map { $0.words }.joined(separator: ", ")) + ".", say: said.compactMap { $0.id }))
+            out.append(Line(words: cap(results.map { $0.words }.joined(separator: ", ")) + ".", say: results.map { $0.id }))
             return out
         }
         if let w = set, let last = s.sets.last {
@@ -172,9 +161,17 @@ enum Calls {
         return out
     }
 
+    /// What is to be played: "Best of three sets.", "One short set.", "Pro set. First to eight."
+    private static func length(_ format: Format) -> Line {
+        if format.games == 0 { return Line("Match tie-break. First to ten.", "tiebreak_match") }
+        if format.games > Format.usual { return Line("Pro set. First to eight.", "pro_set") }
+        if format.games < Format.usual { return format.sets == 1 ? Line("One short set.", "one_short_set") : Line("Best of three short sets.", "best_of_three_short") }
+        return format.sets == 1 ? Line("One set.", "one_set") : Line("Best of three sets.", "best_of_three")
+    }
+
     /// Before the first point: "Best of three sets. Ana to serve. Play." server: toServe's.
     static func opening(_ s: Score, _ server: Line?, way: Int = 0) -> [Line] {
-        [s.format.games == 0 ? Line("Match tie-break. First to ten.", "tiebreak_match") : s.format.sets == 1 ? Line("One set.", "one_set") : Line("Best of three sets.", "best_of_three"), server,
+        [length(s.format), server,
          second(way) ? Line("Ready? Play.", "play_b") : Line("Play.", "play")].compactMap { $0 }
     }
 

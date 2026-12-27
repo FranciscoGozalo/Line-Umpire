@@ -95,6 +95,36 @@ test('a name with no recording: on the screen all the same, and the call goes wi
   assert.equal(plain.said, 'Game. First game. Change ends.');
 });
 
+test('short sets and a pro set are said in full: how long, the games past six, and a set lost', () => {
+  const as = (format, players = setup.players) => ({ ...setup, players, format: { ...setup.format, ...format } });
+  const no = [['', ''], ['', '']];
+  const all = recordings();
+  const say = (won, s) => { const { m, said, say: ids } = run(games(won), [true, true], s, 0); for (const id of ids) assert.ok(all.has(id) || id.startsWith('@'), id); return { m, said, ids }; };
+  const opening = (format) => begin(startMatch(as(format), 0), [true, true]).call[0];
+  assert.deepEqual([{ sets: 3, games: 4 }, { sets: 1, games: 4 }, { sets: 1, games: 8 }, { sets: 1, games: 0 }].map((f) => [opening(f).words, opening(f).say[0]]), [
+    ['Best of three short sets.', 'best_of_three_short'], ['One short set.', 'one_short_set'], ['Pro set. First to eight.', 'pro_set'], ['Match tie-break. First to ten.', 'tiebreak_match']]);
+  // every score a pro set can stand at past where a set to six ends, for either side, named or not
+  const pro = { sets: 1, games: 8 };
+  for (let hi = 6; hi <= 8; hi++) for (let lo = hi === 8 ? 7 : 0; lo < hi; lo++) {
+    // level for as long as it goes, then the leader's games in a row
+    const order = `${'01'.repeat(lo)}${'0'.repeat(hi - lo)}`;
+    const words = `${['six', 'seven', 'eight'][hi - 6]} games to ${['love', 'one', 'two', 'three', 'four', 'five', 'six', 'seven'][lo]}.`;
+    const named = say(order, as(pro));
+    assert.ok(named.said.includes(`Ana leads ${words}`) && named.ids.includes(`leads_${hi}_${lo}`), named.said);
+    const plain = say(order, as(pro, no));
+    assert.ok(plain.said.toLowerCase().includes(words) && plain.ids.includes(`games_${hi}_${lo}`), plain.said);
+  }
+  assert.ok(say('01'.repeat(7), as(pro)).said.includes('Seven games all.'));
+  // the results, whoever won: with a set lost, and to love
+  const result = (won, format) => { const { said, ids } = say(won, as(format)); return [said.replace(/^.*? (Ana|Ben)\. /, ''), ids.filter((id) => /^(result|tb|games)_/.test(id))]; };
+  assert.deepEqual(result('0'.repeat(8), pro), ['Eight–love.', ['result_8_0']]);
+  assert.deepEqual(result('0101000000', pro), ['Eight–two.', ['tb_8_2']]);
+  const short = { sets: 3, games: 4, final: 'set' };
+  assert.deepEqual(result('00001111' + '0000', short), ['Four–love, love–four, four–love.', ['result_4_0', 'result_0_4', 'result_4_0']]);
+  assert.deepEqual(result('1' + '0000' + '0' + '1111' + '01' + '111', short), ['One–four, four–one, four–one.', ['result_1_4', 'tb_4_1', 'tb_4_1']]);
+  for (const id of ['result_2_4', 'result_3_5', 'result_4_5']) assert.ok(all.has(id));
+});
+
 test('every call of every match has its recordings on the list, in no other voice', () => {
   const all = recordings();
   for (const m of golden({ matches: 60, seed: 5 })) {

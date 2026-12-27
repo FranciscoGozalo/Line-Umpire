@@ -43,8 +43,8 @@ is the same app (`com.franciscogozalo.lineumpire`).
   a call it stops, and the Watch's next call wakes the app. Swiped away in the App Switcher, Umpire is silent until it is opened
   again. The call never waits for the JavaScript (`Link.swift` `say`, `Voice.swift`; `calling` and `follow` in `src/umpire.js`).
 - **Lengths for an hour's court** (the same day): best of three or one set, both also in short sets to four; a pro set to eight; and
-  a match tie-break by itself (`games` in the format: 6, 4, 8 or 0, the same in `score.js` and `Score.swift`). A set lost in short
-  sets, and games past six, have no recording of their own yet: what is said leaves them out or says the figures, never wrongly.
+  a match tie-break by itself (`games` in the format: 6, 4, 8 or 0, the same in `score.js` and `Score.swift`). From 1.3.1
+  each is called in full (The voice, below); 1.3.0 leaves out a set lost in short sets and says figures past six games.
 - **A warm-up of five minutes** counts down on the Watch, in Format, off to begin with: "Time." is felt and called, and Start Match
   begins it, from when its length is told (`Warm` in `Umpire.swift`, `from` in the match).
 - **Umpire on the Watch's face** (`targets/watch-face`, WidgetKit): the umpire's chair, which opens the app, in every place a face
@@ -287,7 +287,7 @@ real umpire would"), as real umpires do it: the score itself is only ever worded
 
 - **Nothing is ever said in another voice.** A sentence without all its recordings is left unsaid; a side whose name
   isn't recorded is called without it ("Advantage, server.").
-- **Every one is recorded, and every one with a delivery:** 469 recordings of 253 lines, in The Tennis Broker's male voice
+- **Every one is recorded, and every one with a delivery:** 518 recordings of 284 lines, in The Tennis Broker's male voice
   alone. What is asked of ElevenLabs (Eleven v4) always starts with one, as The Tennis Broker's own calls do: `[firm]
   Fifteen–love.`, `[calm] [unhurried] Change ends, please.` (Francisco, 25 December 2026: "Ensure all recordings use
   "emotion" tags like the tennis broker text does"; the 230 made without one the day before were made again). A tag is
@@ -296,6 +296,11 @@ real umpire would"), as real umpires do it: the score itself is only ever worded
   between rising numbers is read as a range ("fifteen to forty"), so those were asked for with a comma; `[measured]` can
   break a short score in two ("Six. Love."), where `[firm]` or `[clearly]` keeps it whole. Each was listened back to by a
   speech recogniser, and its pitch, pauses and length measured, before it was kept.
+- **The shorter matches in full** (Francisco, 27 December 2026: "Record the lines"): 49 recordings of 31 lines, made on The Tennis
+  Broker's server by a function put there for them and removed the same hour (767 credits, 56 takes). "Best of three short sets.",
+  "One short set.", "Pro set. First to eight."; a pro set's games past six ("Ana leads seven games to four.", "Seven games all."); and
+  a short set's results, one lost among them ("Four–love, love–four, four–love."). A win by any other score to four or to eight is the
+  same words as a tie-break's points, so it is said with those. They are in the app itself, so they reach an iPhone only with a build.
 - **Names** are recorded from iPhone with an ElevenLabs key of one's own (the key is kept in the Keychain), by themselves for whoever is
   chosen to play, everyone once before the other takes (`src/names.js`; Francisco, 26 December 2026: "The toss should announce the
   players; right now it says goes to you or goes to your opponent"), or in Settings › Players' Names. The toss waits a moment for one
@@ -397,3 +402,5 @@ real umpire would"), as real umpires do it: the score itself is only ever worded
   here was called throughout behind another app and the lock, and one nobody had opened never was (run 52035893036). To be tried on
   real ones: a locked iPhone beside a Bluetooth speaker with the Watch scoring, two matches running, and the button on a face. It is
   a runtime of its own: an update made for 1.2.0 doesn't reach it, nor one from here the builds before it.
+- **1.3.1** is what comes next, not built yet: the recordings above. Its number keeps an update from here off 1.3.0 (12), which hasn't
+  them and would leave those calls unsaid; one for 1.3.0 is made from 4d766d1.

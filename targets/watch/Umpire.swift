@@ -596,7 +596,7 @@ final class Umpire: NSObject, ObservableObject {
         // the first thing said, and a change of ends, which is what players need to see
         var words = call.first?.words ?? ""
         if words.hasPrefix("Correction."), call.count > 1 { words = call[1].words }
-        if words.hasPrefix("Best of") || words == "One set." || words.hasPrefix("Match tie-break") { words = call.dropFirst().first?.words ?? words }
+        if words.hasPrefix("Best of") || words.hasPrefix("One set.") || words.hasPrefix("One short set") || words.hasPrefix("Pro set") || words.hasPrefix("Match tie-break") { words = call.dropFirst().first?.words ?? words }
         if call.dropFirst().contains(where: { $0.words.hasPrefix("Change ends") }) { words += " Change ends." }
         guard !words.isEmpty else { return }
         if words.hasSuffix(".") { words.removeLast() }
