@@ -226,22 +226,32 @@ jobs:
           show "screen=matches" iphone-24-matches-dark
           show "screen=reel" iphone-25-reel-dark 8
           xcrun simctl ui "$DEVICE" appearance light
-          # a reel really made: filmed by iOS's own recorder, with its music
-          show "screen=reel&make=1&place=partlyCloudy,9,22" iphone-26-making 12
-          if wanted iphone-26-making; then
-          sleep 26
-          DATA=$(xcrun simctl get_app_container "$DEVICE" "$BUNDLE" data)
-          for TRY in 1 2 3 4 5 6; do
-            if find "$DATA/Library/Caches/reels" -name '*.mp4' -size +1000k 2>/dev/null | grep -q .; then break; fi
-            sleep 10
-          done
-          sleep 5
-          # and played there, with its sound: a few seconds further on in the second
-          xcrun simctl io "$DEVICE" screenshot sim-shots/iphone-27-made.png
-          sleep 4
-          xcrun simctl io "$DEVICE" screenshot sim-shots/iphone-28-made-later.png
-          find "$DATA/Library/Caches/reels" -name '*.mp4' -exec cp {} sim-shots/reel.mp4 \; || true
-          node --input-type=module -e "import { readFileSync } from 'node:fs'; import { secondsIn } from './studio/length.js'; const b = readFileSync('sim-shots/reel.mp4'); console.log('the reel: ' + secondsIn(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)) + ' seconds');" || true
+          # a reel really made: filmed by iOS's own recorder, with its music. pages "films": twice over a photograph and twice on the
+          # plain ground, one after another, to tell a slow Mac (its recorder can lose a film's end, with the app saying so) from the app
+          DATA() { xcrun simctl get_app_container "$DEVICE" "$BUNDLE" data; }
+          film() {
+            rm -rf "$(DATA)/Library/Caches/reels"
+            PAGES="" show "$1" "$2" 12
+            sleep 26
+            for TRY in 1 2 3 4 5 6; do
+              if find "$(DATA)/Library/Caches/reels" -name '*.mp4' -size +1000k 2>/dev/null | grep -q .; then break; fi
+              sleep 8
+            done
+            sleep 5
+            # and played there, with its sound
+            xcrun simctl io "$DEVICE" screenshot "sim-shots/$2-made.png"
+            find "$(DATA)/Library/Caches/reels" -name '*.mp4' -exec cp {} "sim-shots/$2.mp4" \; 2>/dev/null || true
+            if [ -f "sim-shots/$2.mp4" ]; then
+              node --input-type=module -e "import { readFileSync } from 'node:fs'; import { secondsIn } from './studio/length.js'; const b = readFileSync('sim-shots/$2.mp4'); console.log('the reel, $2: ' + secondsIn(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)).toFixed(1) + ' seconds');"
+            else echo "the reel, $2: NOT MADE"; MISSING=1; fi
+          }
+          if [[ " $PAGES " == *" films "* ]]; then
+            for N in 1 2; do
+              film "screen=reel&make=1&photo=racquet" "film-photograph-$N"
+              film "screen=reel&make=1&photo=plain" "film-plain-$N"
+            done
+          elif wanted iphone-26-making; then
+            film "screen=reel&make=1&place=partlyCloudy,9,22" iphone-26-making
           fi
           # a story written by a stand-in for Claude, a piece at a time: what is said of it comes as it does
           if wanted iphone-29-writing; then
@@ -254,13 +264,14 @@ jobs:
           echo "IPHONE_SIM=$DEVICE" >> "$GITHUB_ENV"
           echo "WATCH=$WATCH" >> "$GITHUB_ENV"
           echo "IPHONE_APP=$APP" >> "$GITHUB_ENV"
+          if [ -n "${MISSING:-}" ]; then echo "A reel was not made"; exit 1; fi
 
       # A match told of as the Watch tells it, a point and its call every five seconds (Link.swift pretend): with iPhone in the hand, with
       # another app in front, and behind the lock. The app is opened twice, as it opens on the scoreboard of a match in play. Then the
       # same match on an iPhone where nobody has opened it: the app is put away before a word of it comes, and isn't to say one. A
       # simulator may let an app run on where an iPhone would stop it: what iOS says of why it runs (runningboardd) is kept with the calls.
       - name: Call the score with iPhone away and locked
-        if: inputs.only != 'watch'
+        if: inputs.only != 'watch' && inputs.pages == ''
         run: |
           B=com.franciscogozalo.lineumpire
           asked() { xcrun simctl spawn "$IPHONE_SIM" log show --start "$1" --style compact --predicate 'process == "Umpire" AND eventMessage CONTAINS "[Umpire]"' | grep -v "^Timestamp" || true; }
