@@ -48,14 +48,14 @@ const compared = (r) => `<div class="cmp"><div class="num"><b>${esc(r.values[0])
 const part = (title, inside, foot) => `<div class="stack" style="gap:8px">${title ? `<h2 class="sub">${title}</h2>` : ''}<div class="panel">${inside}</div>${foot ? `<p class="foot">${foot}</p>` : ''}</div>`;
 const table = (rows, names) => `<div class="pair"><span>${esc(names[0])}</span><span>${esc(names[1])}</span></div>${rows.map(compared).join('')}`;
 // in doubles, how each of the four served, the best of them in full
-const four = ({ names, sides, rows }) => `<div class="fours"><table class="four num"><thead><tr><th><span class="unseen">On serve</span></th>${names.map((n, i) => `<th scope="col"${sides[i] ? '' : ' class="mine"'}>${esc(n)}</th>`).join('')}</tr></thead><tbody>${rows.map((r) => `<tr><th scope="row">${esc(r.title)}</th>${r.values.map((v, i) => `<td class="${r.best[i] ? 'best' : ''}${sides[i] ? '' : ' mine'}">${esc(v)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+const four = ({ names, sides, rows }) => `<div class="four num" role="table" aria-label="How each player served"><div role="row">${names.map((n, i) => `<span role="columnheader"${sides[i] ? '' : ' class="mine"'}>${esc(n)}</span>`).join('')}</div>${rows.map((r) => `<div role="row"><span role="rowheader">${esc(r.title)}</span>${r.values.map((v, i) => `<span role="cell" class="${r.best[i] ? 'best' : ''}${sides[i] ? '' : ' mine'}">${esc(v)}</span>`).join('')}</div>`).join('')}</div>`;
 
 /* A match being played, as the scoreboard has it, the first of the two first. */
 export function boardOf(m, said) {
   const { title, words, rows } = liveOf(m);
   const [top, foot] = [...rows].reverse();
   const row = (r) => `<div class="side${r.side ? '' : ' mine'}"><span class="who">${esc(r.name)}${r.serves ? '<i class="ball"></i>' : ''}</span>${r.sets.map((n) => `<span class="was">${n}</span>`).join('')}${r.games >= 0 ? `<span class="games">${r.games}</span>` : ''}<b class="${r.behind ? 'behind' : ''}">${esc(r.points)}</b></div>`;
-  return `<section class="card"><p class="sides"><i class="on"></i><b>Live</b> · ${esc(title)}</p><h1 class="unseen">${esc(rows[1].name)} v ${esc(rows[0].name)}</h1><p class="unseen" role="status">${esc(words)}</p>
+  return `<section class="card"><p class="sides"><i class="now"></i><b>Live</b> · ${esc(title)}</p><h1 class="unseen">${esc(rows[1].name)} v ${esc(rows[0].name)}</h1><p class="unseen" role="status">${esc(words)}</p>
     <div class="board num" aria-hidden="true">${row(top)}${row(foot)}</div>
     ${m.won ? `<div class="over num"><b id="flow-say">Point by point</b><span id="heard">${said}</span></div><div class="flow" id="flow" role="img" aria-label="The match so far, point by point"></div><div class="under" id="flow-sets" aria-hidden="true"></div>` : `<div class="over"><span id="heard">${said}</span></div>`}</section>`;
 }

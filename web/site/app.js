@@ -164,6 +164,21 @@ async function go(top = true) {
 }
 function to(address) { history.pushState(null, '', address); go(!(wide() && /^\/matches\//.test(address))); }
 
+/* Contact Us opened from the app: its version and what last went wrong come after the address's #, which no server is sent. They are shown,
+   and go with the message only while they are ticked. */
+function about() {
+  const box = $('about');
+  let words = '';
+  try { words = decodeURIComponent(location.hash.slice(1)).slice(0, 800); } catch { /* not one of the app's */ }
+  if (!box || !words) return;
+  box.hidden = false;
+  box.querySelector('p').textContent = words;
+  const [tick, sent] = [box.querySelector('input'), document.querySelector('[name=problem]')];
+  const put = () => { sent.value = tick.checked ? words : ''; };
+  tick.addEventListener('change', put);
+  put();
+}
+
 // the first page's match, to try
 function sample() { const at = $('sample'); if (at) { at.innerHTML = cardOf(SAMPLE); drawFlow(SAMPLE); } }
 
@@ -261,6 +276,7 @@ document.addEventListener('submit', (e) => {
 addEventListener('popstate', () => go(false));
 document.addEventListener('visibilitychange', hearMore);
 addEventListener('scroll', () => $('top').classList.toggle('on', scrollY > 12), { passive: true });
+about();
 let width = innerWidth;
 addEventListener('resize', () => { if (innerWidth !== width) { width = innerWidth; draw(); } });
 go(false);

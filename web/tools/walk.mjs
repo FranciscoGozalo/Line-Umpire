@@ -4,7 +4,7 @@
 import { mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { playedOut } from '../../src/core/sample.js';
-import { endMatch, startMatch } from '../../src/core/match.js';
+import { endMatch, give, startMatch } from '../../src/core/match.js';
 import { serve } from './serve.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
@@ -93,7 +93,7 @@ await step('only doubles, then only those with Fiona', async () => {
   await morag.page.getByRole('link', { name: 'Players' }).click();
   await morag.see('Head to head');
   await morag.shot('players');
-  await morag.page.getByRole('link', { name: /Fiona/ }).click();
+  await morag.page.locator('.face', { hasText: 'Fiona' }).click();
   await morag.see('With Fiona');
   await morag.page.waitForFunction(() => document.querySelectorAll('.row').length === 3);
 });
@@ -127,6 +127,45 @@ await step('Sam opens it with no account, and keeps it from Sam’s side of the 
   await sam.shot('kept-phone');
   await sam.open(link);
   await sam.see('This match is with yours.');
+});
+await step('a match followed from its link as it is played, by initials when Morag asks for them', async () => {
+  const now = Date.now();
+  let m = startMatch({ kind: 'singles', players: [['Morag', ''], ['Sam', '']], server: 0, format: {} }, now - 20 * 60000);
+  const points = (all) => { for (const side of all) m = give(m, Number(side), [], {}, m.at + 20000).match; m = { ...m, at: Date.now() }; };
+  const told = () => morag.page.evaluate((match) => fetch('/api/live', { method: 'PUT', body: JSON.stringify({ match }) }).then((r) => r.status), m);
+  m = { ...m, at: now };
+  await told();
+  const { link: to } = await morag.page.evaluate((match) => fetch('/api/links', { method: 'POST', body: JSON.stringify({ match, initials: false }) }).then((r) => r.json()), m.id);
+  const html = await (await fetch(`${address}/m/${to}`)).text();
+  if (!html.includes('content="Morag v Sam"')) throw new Error(/og:title" content="[^"]*/.exec(html)?.[0]);
+  const anyone = await person(PHONE);
+  await anyone.open(`/m/${to}`);
+  await anyone.see('The first point is on its way.');
+  points('0010110001011010010011110');
+  await told();
+  await anyone.page.waitForFunction(() => document.querySelector('.board .games')?.textContent === '2', null, { timeout: 9000 });
+  await anyone.shot('live-phone');
+  await morag.page.evaluate((match) => fetch('/api/links', { method: 'POST', body: JSON.stringify({ match, initials: true }) }), m.id);
+  await anyone.page.waitForFunction(() => document.querySelector('.board .who')?.textContent === 'M', null, { timeout: 9000 });
+  m = endMatch(m, Date.now(), 1).match;
+  await told();
+  await anyone.page.locator('.card h1', { hasText: 'M won' }).waitFor({ timeout: 9000 });
+  await anyone.see('Were you S?');
+  await anyone.shot('live-over-phone');
+  await morag.send([]);
+  await morag.page.evaluate((id) => fetch('/api/matches', { method: 'PUT', body: JSON.stringify({ gone: [id] }) }), m.id);
+  await anyone.open(`/m/${to}`);
+  await anyone.see('This Link Doesn’t Work');
+});
+await step('Contact Us from the app shows what it would send, and sends it only while ticked', async () => {
+  const kim = await person(PHONE);
+  await kim.open(`/contact#${encodeURIComponent('Version 1.4.0\nNothing to read (reel, 2026-12-27 10:00)')}`);
+  await kim.see('Nothing to read (reel');
+  const sent = () => kim.page.locator('[name=problem]').inputValue();
+  if (!(await sent()).startsWith('Version 1.4.0')) throw new Error('not in the message');
+  await kim.shot('contact-phone');
+  await kim.page.getByLabel('Include this with your message').uncheck();
+  if (await sent()) throw new Error('still in the message');
 });
 await step('signed out, then in again with the passkey', async () => {
   await sam.page.locator('#account').click();
@@ -190,7 +229,7 @@ await step('every page at every size, in light and dark', async () => {
   for (const [name, size, scheme] of [['small', { width: 320, height: 640 }, 'light'], ['phone', PHONE, 'dark'], ['mid', { width: 720, height: 960 }, 'light'], ['duo', { width: 951, height: 669 }, 'dark'], ['wide', { width: 1728, height: 1000 }, 'light']]) {
     await morag.page.setViewportSize(size);
     await morag.page.emulateMedia({ colorScheme: scheme });
-    for (const [at, path] of [['first', '/'], ['list', '/matches'], ['match', `/matches/${MATCHES[1].id.replace(/\D/g, '')}`], ['players', '/players'], ['help', '/help'], ['contact', '/contact'], ['privacy', '/privacy'], ['nothing', '/nowhere']]) {
+    for (const [at, path] of [['first', '/'], ['list', '/matches'], ['match', `/matches/${MATCHES[1].id.replace(/\D/g, '')}`], ['players', '/players'], ['help', '/help'], ['contact', '/contact'], ['privacy', '/privacy'], ['terms', '/terms'], ['accessibility', '/accessibility'], ['nothing', '/nowhere']]) {
       await morag.open(path);
       if (at === 'list' || at === 'match') await morag.page.locator('.row').first().waitFor({ state: 'attached' });
       if (at === 'players') await morag.see('Head to head');

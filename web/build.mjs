@@ -17,6 +17,7 @@ page('index', { main: words('first'), index: true, about: `${NAME} keeps the sco
 page('app', { title: 'Your Matches', about: 'Every match you’ve scored, point by point.' });
 for (const [name, title, about] of [
   ['help', 'Help', `Answers about your matches and your account in ${NAME}.`], ['contact', 'Contact Us', 'Write to us, and we’ll reply by email.'], ['privacy', 'Privacy Policy', `What ${NAME} keeps, where, and for how long.`],
+  ['terms', 'Terms of Service', `What you agree to when you use ${NAME}.`], ['accessibility', 'Accessibility', `What ${NAME} supports on iPhone and Apple Watch.`],
 ]) page(name, { title, about, main: words(name), index: true });
 page('thanks', { title: 'Message Sent', main: words('thanks') });
 page('404', { title: 'Page Not Found', main: words('404') });

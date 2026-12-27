@@ -35,7 +35,7 @@ ${script ? '<script src="/app.js" defer></script>\n' : ''}</head>
 <button id="account" class="plain" style="margin-left:auto" hidden></button>
 </div></header>
 <main class="wrap" id="page">${main}</main>
-<footer><div class="wrap"><span>${esc(NAME)} keeps the score on your Apple Watch.</span><a href="/help">Help</a><a href="/contact">Contact Us</a><a href="/privacy">Privacy Policy</a></div></footer>
+<footer><div class="wrap"><span>© 2026 Francisco Gozalo</span><a href="/help">Help</a><a href="/contact">Contact Us</a><a href="/accessibility">Accessibility</a><a href="/privacy">Privacy Policy</a><a href="/terms">Terms of Service</a></div></footer>
 </div>
 <dialog id="box"></dialog>
 <div class="toast" id="toast" role="status"></div>
