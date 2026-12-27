@@ -56,6 +56,8 @@ class Walk {
     if (said.told !== on || said.here !== on) throw new Error(`${on ? 'doesn’t call' : 'calls'} ${when}: ${JSON.stringify(said)}`);
   }
   async tap(label) { await this.page.getByRole('button', { name: label, exact: typeof label === 'string' }).last().click({ timeout: 4000 }); }
+  // a row that is ticked
+  async pick(label) { await this.page.getByRole('checkbox', { name: label }).first().click({ timeout: 4000 }); }
   async sees(what) {
     const it = typeof what === 'string' ? this.page.getByRole('header', { name: what, exact: true }).or(this.page.getByRole('heading', { name: what, exact: true })) : this.page.getByRole('button', { name: what.button, exact: true });
     try { await it.first().waitFor({ state: 'visible', timeout: 4000 }); } catch (e) { throw new Error(`doesn't show ${JSON.stringify(what)}, but: ${(await this.page.innerText('body')).replace(/\s+/g, ' ').slice(0, 160) || 'an empty page'}`); }
@@ -99,8 +101,11 @@ class Walk {
     await this.open();
     await this.page.evaluate(() => navigator.clipboard.writeText('sk_a_key_for_the_walks_0001'));
     await this.tap('Settings');
+    await this.tap(/^ElevenLabs/);
     await this.tap('Paste your ElevenLabs key');
     await this.page.getByText('sk_', { exact: false }).first().waitFor({ timeout: 4000 });
+    await this.tap('Back');
+    await this.sees('Settings');
     await this.tap('Back');
   }
   async players(names, kind) {
@@ -129,6 +134,8 @@ class Walk {
     await this.tap(/first$/);
     await this.page.getByText('Toss a Coin', { exact: true }).last().click({ timeout: 4000 });
   }
+  // a match with points in it, ended: as it stands, or because somebody couldn't go on
+  async ends(how = 'End as Not Finished') { await this.tap('End Match'); await this.tap(how); }
   // whoever the page says has won it
   async won() {
     await this.page.getByText('won the toss.', { exact: true }).waitFor({ timeout: 4000 });
@@ -240,8 +247,7 @@ const WALKS = {
     await w.open();
     await w.says({ match: played(5, await w.now() - 200000) });
     await w.sees(BOARD);
-    await w.tap('End Match');
-    await w.tap(/^End Match$/);
+    await w.ends();
     await w.sees('Morag v Sam');
     await w.calls(false, 'once ended here');
   },
@@ -280,8 +286,7 @@ const WALKS = {
     await w.tap('End Match');
     await w.tap('Cancel');
     await w.sees(BOARD);
-    await w.tap('End Match');
-    await w.tap('End Match');
+    await w.ends();
     await w.sees('Morag v Sam');
     const { ended } = await w.told();
     if (!ended || ended.id !== match.id) throw new Error('the Watch isn’t told');
@@ -297,8 +302,7 @@ const WALKS = {
     await w.sees(BOARD);
     await w.tap('Close the Scoreboard');
     await w.sees('Playing Now');
-    await w.tap('End Match');
-    await w.tap('End Match');
+    await w.ends();
     await w.sees('New Match');
     await w.says({ match: give(match, 1, [true, true], {}, (await w.now()) + 5000).match });
     await w.sees(BOARD);
@@ -360,8 +364,7 @@ const WALKS = {
     const { start } = await w.told();
     await w.says({ match: other, refused: start.id });
     await w.sees(BOARD);
-    await w.tap('End Match');
-    await w.tap('End Match');
+    await w.ends();
     await w.says({ match: endMatch(other, await w.now()).match });
     await w.sees('Morag v Sam');
   },
@@ -375,8 +378,7 @@ const WALKS = {
     await w.tap('Connect a Speaker');
     if (await w.page.getByRole('button', { name: 'Connect a Speaker', exact: true }).count()) throw new Error('still asks for a speaker on the scoreboard');
     await w.tap('Close the Scoreboard');
-    await w.tap('End Match');
-    await w.tap('End Match');
+    await w.ends();
     await w.tap('Connected to Courtside Speaker. Change Speaker');
     await w.sees({ button: 'Connect a Speaker' });
   },
@@ -477,7 +479,60 @@ const WALKS = {
     await w.open();
     await w.players(['Morag', 'Sam']);
     await w.tap(/^The umpire can’t say/);
-    await w.sees('Settings');
+    await w.sees('ElevenLabs');
+    await w.tap('Back');
+    await w.sees('New Match');
+  },
+  // Francisco, 27 December 2026: "Build everything except 15"
+  'a match ended because somebody couldn’t go on': async (w) => {
+    await w.open();
+    await w.says({ match: played(5, await w.now() - 200000) });
+    await w.sees(BOARD);
+    await w.ends('Sam Retired');
+    await w.sees('Morag won');
+    await w.page.getByText('Sam couldn’t go on.', { exact: false }).first().waitFor({ timeout: 4000 });
+    await w.tap('Edit Match');
+    await w.pick('Morag Retired');
+    await w.tap('Save');
+    await w.sees('Sam won');
+  },
+  'the court booked, and the Watch told until when': async (w) => {
+    await w.open();
+    await w.players(['Morag', 'Sam']);
+    await w.tap(/^Court Time/);
+    await w.sees('Court Time');
+    await w.pick(/^Until/);
+    await w.sees('New Match');
+    await w.tap('Start on Apple Watch');
+    const { start } = await w.told();
+    if (!(start.until > await w.now())) throw new Error(`the Watch was told ${start.until}`);
+  },
+  'the sample match, all the way in and out': async (w) => {
+    await w.open('?screen=new&past=0');
+    await w.tap(/Matches/);
+    await w.tap('See a Sample Match');
+    await w.tap('Every Number');
+    await w.tap('Back');
+    await w.tap('Match Report');
+    await w.sees({ button: 'Share' });
+    await w.tap('Back');
+    await w.tap('Make the Reel');
+    await w.tap('Back');
+    await w.tap('Back');
+    await w.sees('Matches');
+  },
+  'records and a year, and back': async (w) => {
+    await w.open('?screen=matches&past=year');
+    await w.tap(/^Records/);
+    await w.tap(/^Longest Match/);
+    await w.tap('Back');
+    await w.sees('Records');
+    await w.tap('Back');
+    await w.tap(/^Your Year/);
+    await w.page.getByText('Reel', { exact: true }).last().click({ timeout: 4000 });
+    await w.sees({ button: 'Make the Reel' });
+    await w.tap('Back');
+    await w.sees('Matches');
   },
   // every page there is has a button that leaves it
   'the way out of every page': async (w) => {

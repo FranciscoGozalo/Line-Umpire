@@ -109,7 +109,7 @@ export function setWords(match, stats, w) {
     // the last ends where the line does, and may start before its own part of it as far as the one before leaves room
     const from = i ? ends[i - 1] : 0;
     const room = i && i === last ? ends[i] - said - 14 : ends[i] - from - 10;
-    const names = decider && i === 2 ? ['Tie-break', 'TB'] : last ? [`${['First', 'Second', 'Third'][i]} set`, ['1st', '2nd', '3rd'][i]] : { 0: ['Match tie-break', 'Tie-break', 'TB'], 8: ['Pro set'] }[match.setup.format.games] || ['One set'];
+    const names = decider && i === 2 ? ['Tie-break', 'TB'] : last || match.setup.format.sets === 3 ? [`${['First', 'Second', 'Third'][i]} set`, ['1st', '2nd', '3rd'][i]] : { 0: ['Match tie-break', 'Tie-break', 'TB'], 8: ['Pro set'] }[match.setup.format.games] || ['One set'];
     const words = names.find((n) => n.length * 6.6 <= room);
     if (!words) return null;
     const left = from + (i ? 7 : 0);

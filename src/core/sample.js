@@ -1,7 +1,7 @@
 /* Made-up matches with invented names, for photographing the app in a browser (preview.web.js) and on a simulator
    (preview.js). Asked for as an address's query: screen=board&match=deuce. */
 import { hoursOf, placeFrom, readHours } from './conditions.js';
-import { boardOf, fault, give, isOver, setupOf, startMatch } from './match.js';
+import { boardOf, courtTimes, fault, give, isOver, setupOf, startMatch } from './match.js';
 import { REST } from './score.js';
 import { formatPicked } from './setup.js';
 
@@ -67,6 +67,9 @@ const PAST = [
   { at: '2026-12-09T18:00:00.000Z', players: [['', ''], ['', '']], seed: 9, edge: 0.02, faults: false },
 ];
 export const pastMatches = () => PAST.map(playedOut);
+// A year of them, and the end of the one before: against the same few, more in the summer.
+const WHEN = ['12-20', '12-13', '11-28', '10-17', '09-26', '09-12', '08-30', '08-22', '08-08', '07-25', '07-18', '07-11', '07-04', '06-27', '06-13', '06-06', '05-23', '05-09', '04-18', '03-21'];
+export const yearOfMatches = () => [...WHEN.map((d) => `2026-${d}`), '2025-11-15', '2025-10-04'].map((d, i) => playedOut({ at: `${d}T10:32:00.000Z`, players: [['Morag', ''], [['Sam', 'Fiona', 'Sam', 'Priya'][i % 4], '']], seed: 43 + i * 17, edge: 0.03, final: 'tiebreak', shots: true, body: PAST[0].body }));
 // The one to look at before a match has been played (src/trial.js), its id one no match of anybody's own has.
 export const trialMatch = () => ({ ...playedOut({ ...PAST[0], at: '2026-01-01T10:32:00.007Z' }) });
 
@@ -83,7 +86,7 @@ export function sampleConditions(match, minutes, how) {
    format; coin: the toss; speaker: iPhone's list of speakers; players, on Matches, its other list); start: a match on its way to the Watch (1), or one it has
    to be opened for (away); kind and names=0: how New Match stands; match: play, called, deuce, sudden, doubles, long,
    unnamed, tiebreak, third, rest, warm, pro, alone, over or none; length: what New Match is set to (setup.js); make=1: the reel is made at once; made=1: as it is once made;
-   pane: story, narrator, music or place, open; place: in, or its weather (rain,9,22,dark); speaker: the one connected; story=1: as whoever writes had written it; apple: how Apple's model stands (ready, limit, wait; real: as it does; ask: ready, and asked at once); by: who is chosen to write; writer: where a stand-in for Claude is (tools/pretend-claude.mjs); colour, style, music and photo: what it is set to; body=0: nothing measured; past=0: no past matches; about: which
+   pane: story, narrator, music or place, open; place: in, or its weather (rain,9,22,dark); speaker: the one connected; story=1: as whoever writes had written it; apple: how Apple's model stands (ready, limit, wait; real: as it does; ask: ready, and asked at once); by: who is chosen to write; writer: where a stand-in for Claude is (tools/pretend-claude.mjs); colour, style, music and photo: what it is set to; body=0: nothing measured; past=0: no past matches, year: a year of them; until: the court is booked, to one of the times offered; about: which
    past match (0 the latest), whose page, or the seat being filled (10); broker: signed in to The Tennis Broker, its first
    group chosen (1), its second (2), or its groups there but none chosen (0), long for long names, or a trouble's name;
    null when nothing is asked. */
@@ -106,7 +109,7 @@ export function sampleFor(query) {
   }
   if (!q.screen) return null;
   const now = q.match && q.match !== 'none' ? played(q.match) : null;
-  const past = [...(now && isOver(now) ? [now] : []), ...(q.past === '0' ? [] : pastMatches().map((m) => (q.body === '0' ? { ...m, body: null, pulse: [] } : m)))];
+  const past = [...(now && isOver(now) ? [now] : []), ...(q.past === '0' ? [] : (q.past === 'year' ? yearOfMatches() : pastMatches()).map((m) => (q.body === '0' ? { ...m, body: null, pulse: [] } : m)))];
   return {
     screen: q.screen,
     make: q.make === '1',
@@ -130,9 +133,9 @@ export function sampleFor(query) {
     state: {
       match: now,
       matches: past,
-      setup: { ...setupOf({ kind: q.kind || (q.names === 'again' ? 'singles' : 'doubles'), players: q.names === '0' ? [] : q.names === 'again' ? [['Morag', ''], ['Sam', '']] : q.names === 'long' ? [['Alexandrina', 'Bartholomew'], ['Maximiliana', 'Christopher']] : [['Priya', 'Lewis'], ['Callum', 'Rhona']], server: 0, format: { sets: 3, final: 'tiebreak' } }), first: 0, ...(q.length ? { format: formatPicked({ format: { sets: 3 } }, q.length).format } : null) },
+      setup: { ...setupOf({ kind: q.kind || (q.names === 'again' ? 'singles' : 'doubles'), players: q.names === '0' ? [] : q.names === 'again' ? [['Morag', ''], ['Sam', '']] : q.names === 'long' ? [['Alexandrina', 'Bartholomew'], ['Maximiliana', 'Christopher']] : [['Priya', 'Lewis'], ['Callum', 'Rhona']], server: 0, format: { sets: 3, final: 'tiebreak' } }), first: 0, until: q.until ? courtTimes()[Number(q.until)] : null, ...(q.length ? { format: formatPicked({ format: { sets: 3 } }, q.length).format } : null) },
       start: q.start ? { id: new Date(AT).toISOString(), at: AT, setup: setupOf({ kind: 'doubles', players: [['Priya', 'Lewis'], ['Callum', 'Rhona']], server: 0 }), toss: null, first: 0, open: q.start !== 'away' } : null,
-      about: q.about === 'live' && now ? now.id : q.screen === 'connect' ? q.about : q.about === 'trial' ? '2026-01-01T10:32:00.007Z' : q.screen === 'who' ? q.about || null : ['player', 'records', 'year'].includes(q.screen) ? q.about || 'Morag' : past.length ? past[Number(q.about) || 0].id : null,
+      about: q.about === 'live' && now ? now.id : q.screen === 'connect' ? q.about : q.about === 'trial' ? '2026-01-01T10:32:00.007Z' : q.screen === 'who' ? q.about || null : q.screen === 'year' ? q.about || '2026' : ['player', 'records'].includes(q.screen) ? q.about || 'Morag' : past.length ? past[Number(q.about) || 0].id : null,
       broker: brokerFor(q.broker),
       account: accountFor(q.account, past),
       backup: q.cloud ? { at: q.cloud === 'kept' ? AT : 0, waiting: Number(q.cloud) || 0 } : null,

@@ -2,9 +2,8 @@
    it still fits (core/match.js editMatch); games put in have no points, and the numbers say so. Nothing changes until Save. */
 import React, { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { formatWords, isOver, resultOf, sideLabels, stateOf } from '../core/match';
+import { cleanName, formatWords, isOver, resultOf, sideLabels, stateOf } from '../core/match';
 import { corrected } from '../core/state';
-import { cleanName } from '../core/match';
 import { rosterOf } from '../core/players';
 import { seat, seatOf, seatsOf, seatWords } from '../core/setup';
 import { correct, useUmpire } from '../umpire';
@@ -108,7 +107,7 @@ export default function Edit({ back, id }) {
             <Section title="How it ended">
               <Rows>
                 <Row title="Not Finished" ticked={retired == null} onPress={() => setRetired(null)} />
-                {labels.map((label, side) => <Row key={side} title={retiredWords(label)} detail={side === retired ? null : undefined} ticked={retired === side} onPress={() => setRetired(side)} />)}
+                {labels.map((label, side) => <Row key={side} title={retiredWords(label)} ticked={retired === side} onPress={() => setRetired(side)} />)}
               </Rows>
             </Section>
           )}

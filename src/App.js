@@ -27,6 +27,7 @@ import Records from './screens/Records';
 import Reel from './screens/Reel';
 import Settings from './screens/Settings';
 import Who from './screens/Who';
+import Year from './screens/Year';
 import { useNamesRecorded } from './names';
 import './account';
 import './backup';
@@ -36,7 +37,7 @@ import { TRIAL } from './trial';
 import { useUmpire } from './umpire';
 import { isOver } from './core/match';
 
-const SCREENS = { new: New, board: Board, matches: Matches, match: Match, numbers: Numbers, reel: Reel, picture: Picture, player: Player, edit: Edit, records: Records, report: Report, account: Account, connect: Connect, link: Link, court: Court, settings: Settings, names: Names, who: Who };
+const SCREENS = { new: New, board: Board, matches: Matches, match: Match, numbers: Numbers, reel: Reel, picture: Picture, player: Player, edit: Edit, records: Records, report: Report, account: Account, connect: Connect, link: Link, court: Court, year: Year, settings: Settings, names: Names, who: Who };
 const FIRST = [{ at: 'new' }];
 const OF_A_MATCH = ['match', 'numbers', 'reel', 'picture', 'edit', 'report'];
 

@@ -19,7 +19,7 @@ export const openWatch = () => Native.openWatch().catch(() => false);
 export const passkey = (site, challenge) => Native.passkey(site, challenge).catch(() => ({ state: 'failed' }));
 // A new passkey for the site, for somebody with no account yet: { state, credentialId, clientDataJSON, attestationObject }, from 1.4.0
 export const newPasskey = (site, challenge, name, user) => (typeof Native.newPasskey === 'function' ? Native.newPasskey(site, challenge, name, user).catch(() => ({ state: 'failed' })) : Promise.resolve({ state: 'failed' }));
-/* One's own iCloud (ios/Cloud.swift), from 1.4.0. cloudStands(): 'ready' or 'none'; cloudKeep(text): whether it fitted; cloudRead(): the text, or null;
+/* One's own iCloud (ios/Cloud.swift), from 1.4.0. cloudStands(): 'ready', 'maybe' (signed in, not yet heard from) or 'none'; cloudKeep(text): whether it fitted; cloudRead(): the text, or null;
    onCloud(fn): called as another iPhone of the same person's changes it */
 const clouds = typeof Native.cloudRead === 'function';
 export const cloudStands = () => { try { return clouds ? Native.cloudStands() : 'none'; } catch (e) { return 'none'; } };

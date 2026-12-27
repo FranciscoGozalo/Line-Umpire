@@ -43,7 +43,7 @@ import { Place, placeSaid } from './ReelPlace';
 import { Log, Story, Teller, UNSUNG, unwritten, useSongs } from './ReelSound';
 
 const there = (id) => have([id]).size === 1;
-const WRONG = {
+export const WRONG = {
   away: 'Umpire has to stay in front while the reel is made. Try again.',
   unsupported: 'This iPhone can’t make a reel. It needs iOS 16.4 or later.',
   full: 'The reel couldn’t be saved. Free some space on this iPhone, then try again.',

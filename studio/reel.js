@@ -4,6 +4,7 @@
    Every page is made the same way: its title, the narrator's line as its headline (a sentence at a time, as they are said),
    its figures, and at the foot what the umpire calls. Who is playing is on screen throughout, large as the reel opens and
    again at the result, small at the top between; each side has its own colour there and in every figure after. */
+import { NAME } from '../src/core/brand.js';
 import { bend, curve } from '../src/core/chart.js';
 import { BADGE, CREDIT } from './badge.js';
 import { APPLE, SKIES } from '../src/core/skies.js';
@@ -15,13 +16,13 @@ const APART = 40; // between one leaving and the next
 const PASSED = 340; // from a page the names travel on until they are clear of its title
 
 export const lengthOf = (reel) => reel.ms;
-function sceneAt(reel, ms) {
+export function sceneAt(reel, ms) {
   let i = 0;
   while (i < reel.scenes.length - 1 && ms >= reel.scenes[i + 1].at) i++;
   return reel.scenes[i];
 }
 // Shown still (Reduce Motion, and the preview's first picture): a page once it has all arrived, the second where there is one.
-export const stillMs = (reel) => { const s = reel.scenes[reel.scenes.length > 2 ? 1 : 0]; return s.at + s.ms - 900; };
+export const stillMs = (reel) => { const s = reel.scenes[reel.scenes.length > 2 && reel.of !== 'year' ? 1 : 0]; return s.at + s.ms - 900; };
 
 /* ---------- who is playing ---------- */
 
@@ -94,7 +95,7 @@ export function eyebrow(ctx, text, y) {
 }
 // The narrator's sentences, each as it is said, from `y` down, as large as three lines of them can be.
 const sentences = (text) => text.match(/[^.!?…]+[.!?…]+[”’]?|[^.!?…]+$/g).map((x) => x.trim());
-function headline(ctx, part, ms, y, out, { most = 88, rows = 3 } = {}) {
+export function headline(ctx, part, ms, y, out, { most = 88, rows = 3 } = {}) {
   const all = sentences(part.words);
   let size = most + 4;
   let set;
@@ -127,7 +128,7 @@ function headline(ctx, part, ms, y, out, { most = 88, rows = 3 } = {}) {
   });
 }
 // The whole numbers in a figure, counted up ("64%", "4 of 7": its first; "3.4").
-function counted(text, p) {
+export function counted(text, p) {
   if (p >= 1) return text;
   return String(text).replace(/\d+(\.\d)?/, (n) => (n.includes('.') ? (Number(n) * p).toFixed(1) : String(Math.round(Number(n) * p))));
 }
@@ -180,7 +181,7 @@ function compared(ctx, k, rows) {
     });
   });
 }
-function shared(ctx, share, y, p) {
+export function shared(ctx, share, y, p) {
   const room = INNER - (share[0] && share[1] ? 10 : 0);
   bar(ctx, PAD, y, room * share[0] * p, 12, BAR[0]);
   const right = room * share[1] * p;
@@ -188,7 +189,7 @@ function shared(ctx, share, y, p) {
 }
 // Two figures with a dash, each in its side's colour, from the left; how wide it is. sides: whose each is; lit: how much of the first,
 // the dash and the second is there.
-function score(ctx, pair, x, y, size, alpha = 1, sides = [0, 1], lit = [1, 1, 1]) {
+export function score(ctx, pair, x, y, size, alpha = 1, sides = [0, 1], lit = [1, 1, 1]) {
   font(ctx, size, 600);
   let at = x;
   [[String(pair[0]), SIDE[sides[0]]], ['–', C.soft], [String(pair[1]), SIDE[sides[1]]]].forEach(([t, colour], i) => {
@@ -202,7 +203,7 @@ function score(ctx, pair, x, y, size, alpha = 1, sides = [0, 1], lit = [1, 1, 1]
   return at - x;
 }
 // As large as the widest of these scores can be on one line, and no larger than a big figure.
-function scoreSize(ctx, pairs) {
+export function scoreSize(ctx, pairs) {
   font(ctx, 300, 600);
   return Math.min(300, (300 * INNER) / Math.max(...pairs.map(([a, b]) => ctx.measureText(`${a}–${b}`).width + 30)));
 }
@@ -493,6 +494,20 @@ export function blank(canvas, reel, ms, tall = H) {
   return ctx;
 }
 
+// How a page's pieces come and go: at is how far into it, goes when it starts to make way.
+export const pieces = (ctx, at, goes) => (start, out, draw, rise = 40) => {
+  if (at < start) return;
+  const o = 1 - prog(at, goes + out * APART, GOING);
+  if (o <= 0) return;
+  ctx.save();
+  ctx.globalAlpha *= easeOut(prog(at, start, MOVE)) * o;
+  ctx.translate(0, (1 - settle(prog(at, start, MOVE + 260))) * rise - 14 * (1 - o));
+  draw();
+  ctx.restore();
+};
+// When a page of so many pieces starts to make way for the next.
+export const leaves = (scene, out) => scene.ms - ((out + 1) * APART + GOING);
+
 export function drawFrame(canvas, reel, ms) {
   const ctx = blank(canvas, reel, ms);
   const s = sceneAt(reel, ms);
@@ -501,20 +516,8 @@ export function drawFrame(canvas, reel, ms) {
   const stays = 1 - prog(ending, -520, 380);
   const at = ms - s.at;
   // the first page's words are gone before the names come up through them
-  const goes = s.ms - ((page.out + 1) * APART + GOING) - (s.id === 'meet' ? 120 : 0);
-  const k = {
-    data: s.data, lands: s.lands, names: reel.names, at,
-    piece(start, out, draw, rise = 40) {
-      if (at < start) return;
-      const o = 1 - prog(at, goes + out * APART, GOING);
-      if (o <= 0) return;
-      ctx.save();
-      ctx.globalAlpha *= easeOut(prog(at, start, MOVE)) * o;
-      ctx.translate(0, (1 - settle(prog(at, start, MOVE + 260))) * rise - 14 * (1 - o));
-      draw();
-      ctx.restore();
-    },
-  };
+  const goes = leaves(s, page.out) - (s.id === 'meet' ? 120 : 0);
+  const k = { data: s.data, lands: s.lands, names: reel.names, at, piece: pieces(ctx, at, goes) };
   if (stays > 0) {
     ctx.save();
     ctx.globalAlpha = stays;
@@ -585,7 +588,7 @@ function appStore(ctx, p) {
 export function heading(ctx, day) {
   font(ctx, 40, 600);
   ctx.fillStyle = C.ink;
-  ctx.fillText('Umpire', PAD + 82, 162);
+  ctx.fillText(NAME, PAD + 82, 162);
   font(ctx, 34, 400);
   ctx.fillStyle = C.dim;
   ctx.textAlign = 'right';
@@ -594,7 +597,7 @@ export function heading(ctx, day) {
 }
 /* The header, there from the start; at the end its mark goes to the middle and becomes the last page's. ending: ms since
    the last page's start. */
-function bookends(ctx, day, ms, ending) {
+export function bookends(ctx, day, ms, ending) {
   const said = easeOut(prog(ms, 60, 520)) * (1 - prog(ending, -620, 240));
   if (said > 0) {
     ctx.save();
@@ -619,7 +622,7 @@ function bookends(ctx, day, ms, ending) {
       ctx.fillText(text, W / 2, y + (1 - p) * 40);
       ctx.restore();
     };
-    words('Umpire', 128, 800, 1060, 280, C.ink);
+    words(NAME, sizeFor(ctx, NAME, INNER, 108, 60, 800), 800, 1050, 280, C.ink);
     words('Keeps the score. Calls it out loud.', 46, 400, 1144, 440, C.dim);
     appStore(ctx, easeOut(prog(ending, 760, 480)));
   }

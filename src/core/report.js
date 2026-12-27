@@ -67,18 +67,19 @@ export function reportOf(match, { day = '', time = '', paragraphs = [] } = {}) {
   const running = `${names.join(' v ')}${day ? `, ${day}` : ''}`;
   const all = [
     cover({ match, stats, names, sets, winner, day, time }),
-    ...pages.map((of, i) => `<section class="page"><header>${ball(12)}<span>${esc(running)}</span></header><main>${of.map((b) => `<div class="part" style="height:${b.h}px">${b.html}</div>`).join('')}</main><footer><span>${esc(NAME)}</span><span>${i + 2} of ${pages.length + 1}</span></footer></section>`),
+    ...pages.map((of, i) => `<section class="page"><header>${mark(15)}<span>${esc(running)}</span></header><main>${of.map((b) => `<div class="part" style="height:${b.h}px">${b.html}</div>`).join('')}</main><footer><span>${esc(NAME)}</span><span>${i + 2} of ${pages.length + 1}</span></footer></section>`),
   ];
   return `<!doctype html><html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=${PAPER.w}"><title>${esc(running)}</title><style>${STYLE}</style></head><body>${all.join('')}</body></html>`;
 }
 
-const ball = (size, colour = LIME) => `<svg class="ball" width="${size}" height="${size}" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="${colour}" stroke="${colour === LIME ? GREEN : 'none'}" stroke-width="2"/></svg>`;
+// the umpire's chair, the app's mark (assets/icon.svg), in green on paper and in lime on the cover
+const mark = (size, colour = GREEN) => `<svg class="mark" width="${size}" height="${size}" viewBox="230 90 600 840" fill="none" stroke="${colour}" stroke-width="58" stroke-linecap="round" stroke-linejoin="round"><path d="M290 150V868M290 424H600M290 286H560V424M600 424L768 868M290 606H669M290 756H726"/></svg>`;
 
 function cover({ match, stats, names, sets, winner, day, time }) {
   const size = Math.min(46, Math.floor(300 / (Math.max(...names.map((n) => n.length)) * 0.56)));
   const side = (x) => `<div class="side${x ? '' : ' you'}"><b style="font-size:${size}px">${esc(names[x])}</b>${sets.map((g) => `<i class="${winner != null && g[x] < g[1 - x] ? 'lost' : ''}">${g[x]}</i>`).join('')}</div>`;
   const about = [[day, 'Played'], [time, 'Began'], [long(stats.minutes), 'On court'], [formatWords(match.setup.format).replace(' · ', ', ').replace(' · ', ', '), 'The match']].filter(([v]) => v);
-  return `<section class="page cover"><div class="glow"></div><div class="brand">${ball(16)}<span>${esc(NAME)}</span></div><div class="middle"><h1>Match Report</h1>${side(0)}${side(1)}<p>${esc(taleOf(match, stats))}</p></div><div class="about">${about.map(([v, k]) => `<div><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join('')}</div></section>`;
+  return `<section class="page cover"><div class="glow"></div><div class="brand">${mark(24, LIME)}<span>${esc(NAME)}</span></div><div class="middle"><h1>Match Report</h1>${side(0)}${side(1)}<p>${esc(taleOf(match, stats))}</p></div><div class="about">${about.map(([v, k]) => `<div><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join('')}</div></section>`;
 }
 
 const row = (r) => `<div class="row"><b class="you">${esc(r.values[0])}</b><span>${esc(r.title)}</span><b>${esc(r.values[1])}</b><div class="bars"><i style="flex:${Math.max(0.001, r.share[0]).toFixed(3)}"></i><i style="flex:${Math.max(0.001, r.share[1]).toFixed(3)}"></i></div></div>`;

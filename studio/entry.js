@@ -14,6 +14,11 @@ import { film, canFilm } from './film.js';
 import { arrived, take, waits } from './photograph.js';
 import { drawPicture } from './picture.js';
 import { drawFrame, lengthOf, stillMs } from './reel.js';
+import { drawYear, drawYearPicture } from './year.js';
+
+// a match, or a year of them
+const reelAt = (c, ms) => (c.of === 'year' ? drawYear : drawFrame)(canvas, c, ms);
+const pictured = (c) => (c.of === 'year' ? drawYearPicture : drawPicture)(canvas, c);
 
 const canvas = document.getElementById('view');
 const screen = document.getElementById('film');
@@ -36,11 +41,11 @@ function frame(now) {
   // one on its way: the reel before stays until it can be drawn
   if (!content || making || !screen.hidden || waits(content.photo)) return;
   if (still || content.picture) {
-    if (drawn !== content) { if (content.picture) drawPicture(canvas, content); else drawFrame(canvas, content, stillMs(content)); drawn = content; }
+    if (drawn !== content) { if (content.picture) pictured(content); else reelAt(content, stillMs(content)); drawn = content; }
     return;
   }
   if (!from) from = now;
-  drawFrame(canvas, content, (now - from) % (lengthOf(content) + 600));
+  reelAt(content, (now - from) % (lengthOf(content) + 600));
 }
 
 const said = (c) => c && JSON.stringify({ ...c, look: null, photo: null });
@@ -102,7 +107,7 @@ window.studio = {
       await arrived(content.photo);
       const filmed = await film({
         canvas, ms: lengthOf(content), music, cues,
-        draw: (ms) => drawFrame(canvas, content, ms),
+        draw: (ms) => reelAt(content, ms),
         onProgress: (p) => { if (p - last > 0.01 || p === 1) { last = p; tell({ type: 'progress', p }); } },
         cancelled: () => stop,
       });
@@ -115,7 +120,7 @@ window.studio = {
     from = 0;
   },
   picture() {
-    drawPicture(canvas, content);
+    pictured(content);
     canvas.toBlob((blob) => { (blob ? hand({ blob, ext: 'png' }) : Promise.reject(new Error('empty'))).catch((e) => tell({ type: 'error', why: e.message })); }, 'image/png');
   },
   play(wait) {

@@ -2,11 +2,12 @@
    Then the match in a paragraph or two, what Apple Watch measured, and the numbers that tell it, the rest of them a page away; its
    report, its reel, and the way to put it right. On an open iPhone Duo the first is one half and
    the second the other. */
-import React from 'react';
+import React, { useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { resultOf, sideLabels, winnerOf } from '../core/match';
 import { statsFor } from '../core/players';
 import { taleOf, tellingOf } from '../core/stats';
+import { askSoon } from '../review';
 import { useMatch } from '../trial';
 import { Card, Panel } from '../ui/card';
 import { Effort } from '../ui/effort';
@@ -73,6 +74,7 @@ export default function Match({ go, back, id }) {
   const { match, matches, trial } = useMatch(id);
   const { kind, h, mid, pad } = useShape();
   const room = usePaneWidth(true, false) - 42;
+  useEffect(() => (trial ? undefined : askSoon(match, matches)), [id]);
   if (!match) return null;
   const stats = statsFor(match);
   const over = kind === 'tall';
