@@ -84,13 +84,14 @@ struct MoreView: View {
             .buttonBorderShape(.capsule)
             .tint(Color.soft)
         }
-        .sheet(isPresented: $choosing) { ServerView { choosing = false; page = 0 } }
-        .sheet(isPresented: $putting) { if let match = umpire.match { SetScoreView(match: match) { putting = false; page = 0 } } }
-        .sheet(isPresented: $booking) { NavigationStack { CourtTimeView { booking = false } } }
+        // each sheet's own ✕ in grey: the app's lime would fill it, with its cross in white
+        .sheet(isPresented: $choosing) { ServerView { choosing = false; page = 0 }.tint(Color.key) }
+        .sheet(isPresented: $putting) { if let match = umpire.match { SetScoreView(match: match) { putting = false; page = 0 }.tint(Color.key) } }
+        .sheet(isPresented: $booking) { NavigationStack { CourtTimeView { booking = false } }.tint(Color.key) }
         .onAppear {
             switch umpire.shown {
             case "server": choosing = true
-            case "put": putting = true
+            case "put", "putting": putting = true
             case "court": booking = true
             case "ending": asking = true
             default: break

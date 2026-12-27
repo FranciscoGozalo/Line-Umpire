@@ -45,11 +45,13 @@ struct SetScoreView: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button(action: done) { Image(systemName: "xmark") }.accessibilityLabel("Cancel") }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button { umpire.put(games: games, points: points); done() } label: { Image(systemName: "checkmark") }
+                    Button { umpire.put(games: games, points: points); done() } label: { Image(systemName: "checkmark").foregroundStyle(stand ? Color.onLime : Color.soft) }
+                        .tint(stand ? Color.lime : Color.key)
                         .disabled(!stand)
                         .accessibilityLabel("Save")
                 }
             }
+            .onAppear { if umpire.shown == "putting" { points = [3, 1] } }
             .onChange(of: games) { _, _ in if changed || points.max()! > 4 { points = changed ? [0, 0] : SetScoreView.counted(match.score) } }
             // an advantage is over forty, and there is only one
             .onChange(of: points) { was, now in

@@ -45,7 +45,7 @@ struct CourtView: View {
                 ToolbarItem(placement: .topBarLeading) {
                     // the app's lime would fill the button, and draw the arrow in lime on it
                     Button { umpire.undo() } label: { Image(systemName: "arrow.uturn.backward").foregroundStyle(umpire.canUndo ? Color.white : Color.soft.opacity(0.6)) }
-                        .tint(Color(white: 0.25))
+                        .tint(Color.key)
                         .disabled(!umpire.canUndo)
                         .accessibilityLabel(umpire.canPutBack ? "Undo" : match.second ? "Undo the Fault" : "Undo the Last Point")
                 }

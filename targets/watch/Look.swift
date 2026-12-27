@@ -9,6 +9,8 @@ extension Color {
     static let soft = Color(white: 0.68)
     static let line = Color(white: 1, opacity: 0.18)
     static let control = Color(white: 0.2)
+    /// A small button at the top, its picture in white.
+    static let key = Color(white: 0.25)
     /// Yours, and the other side's.
     static func side(_ side: Int) -> Color { side == 0 ? .lime : .white }
 }

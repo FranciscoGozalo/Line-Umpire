@@ -852,7 +852,7 @@ enum Sample {
         // a rest with this much of it left
         func resting(_ left: TimeInterval) { rest = Rest(from: Date().addingTimeInterval(left - 90), until: Date().addingTimeInterval(left), set: false) }
         switch what {
-        case "match", "long", "more", "plain", "put", "court", "ending": games(first + "010"); points("001")
+        case "match", "long", "more", "plain", "put", "putting", "court", "ending": games(first + "010"); points("001")
         case "retired": games(first + "010"); points("001"); m.end(retired: 1)
         case "server", "doubles": games(first + "010"); points("001")
         case "names": games(first + "010"); points("001")
