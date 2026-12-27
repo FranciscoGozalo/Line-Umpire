@@ -3,7 +3,7 @@
    report, its reel, and the way to put it right. On an open iPhone Duo the first is one half and
    the second the other. */
 import React, { useEffect } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { resultOf, sideLabels, winnerOf } from '../core/match';
 import { statsFor } from '../core/players';
 import { taleOf, tellingOf } from '../core/stats';
@@ -37,22 +37,28 @@ export function Sets({ sets, size: most = 44, room, style }) {
 }
 
 /* What happened. h: the room for it and its line together, where that is all there is (above the fold); beside: the sets
-   stand beside the name. */
+   stand beside the name; over: something above it all; onPress: the words of it are pressed, the line left to the finger. */
 export function Story({ style, ...rest }) {
   return <Card style={[styles.card, style]}><Told {...rest} /></Card>;
 }
-function Told({ match, stats, h, beside, small, room, line = true }) {
+function Told({ match, stats, h, beside, small, room, line = true, over, onPress }) {
   const T = useType();
   const s = useS();
-  const { sets } = resultOf(match);
+  const { sets, words } = resultOf(match);
   const names = sideLabels(match.setup);
   const winner = winnerOf(match);
   const three = sets.length > 2;
   const title = <Tx style={[T.title, small && s.small, beside && { flex: 1 }]} accessibilityRole="header">{wonBy(names, winner)}</Tx>;
-  return (
-    <View>
+  const told = (
+    <>
+      {over || null}
       {beside ? <View style={s.beside}>{title}<Sets sets={sets} size={36} /></View> : <>{title}<Sets sets={sets} size={small ? 34 : three ? 42 : 50} room={room} style={s.under} /></>}
       <Tx style={[T.say, beside ? s.close : s.tale, small && s.less]}>{taleOf(match, stats)}</Tx>
+    </>
+  );
+  return (
+    <View>
+      {onPress ? <Pressable accessibilityRole="button" accessibilityLabel={`${words}. ${dayOf(match.id)}`} accessibilityHint="Opens the match." onPress={onPress} style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}>{told}</Pressable> : told}
       {line ? <Wide style={beside ? s.tight : s.line}>{(w) => <Flow match={match} stats={stats} w={w} h={h || 250} />}</Wide> : null}
     </View>
   );

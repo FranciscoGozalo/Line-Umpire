@@ -18,7 +18,7 @@ export default function Problem({ first, again, home }) {
       <Page
         title="Something Went Wrong"
         left={<Tx style={T.say}>This page couldn’t be opened. Your matches are all still here.</Tx>}
-        right={first && !live ? null : <Rows>{first ? null : <Row title="Go to New Match" step onPress={home} />}{live ? <Row title="End Match" danger onPress={end} /> : null}</Rows>}
+        right={first && !live ? null : <Rows>{first ? null : <Row title="Go to the First Page" step onPress={home} />}{live ? <Row title="End Match" danger onPress={end} /> : null}</Rows>}
         foot={<Go title="Try Again" onPress={again} />}
       />
       {asking}

@@ -7,7 +7,7 @@ import { curve, flowIn, marksOf, placed, setEnds, setWords, standing, through } 
 import { boardOf, formatOf, formatWords, give, playBegins, readMatch, resultOf, setupOf, startMatch, stateOf } from '../src/core/match.js';
 import { rivalryOf, rosterOf, tallyOf } from '../src/core/players.js';
 import { pastMatches, sampleFor } from '../src/core/sample.js';
-import { formatItems, formatPicked, emptySeat, lengthWords, named, nextSetup, nobody, seat, seatOf, seatsOf, serveIn, serveItems, servePicked, serveWords } from '../src/core/setup.js';
+import { afresh, emptySeat, firstOf, lengths, named, nobody, ruled, rules, seat, seatOf, seatsOf, serverPicked, servers } from '../src/core/setup.js';
 import { readStart, startOf, takeIn } from '../src/core/state.js';
 import { hours, statsOf } from '../src/core/stats.js';
 import { CAP, FIGURES, fitted, LINE, shapeFor, sizeFor, STATUS, widthOf } from '../src/ui/shape.js';
@@ -89,16 +89,18 @@ test('how things stood at any point of a match, in figures', () => {
 
 const setup = setupOf({ kind: 'doubles', players: [['Ana', 'Ben'], ['Cat', 'Dan']], server: 0, format: { sets: 3, final: 'tiebreak' } });
 
-test('who serves first is one of the players, or the coin', () => {
-  assert.equal(serveWords(setup, 0), 'Ana Serves');
-  assert.equal(serveWords(setup), 'Ana & Ben Serve');
-  assert.equal(serveWords(setupOf(null)), 'You Serve');
-  assert.equal(serveIn(setup, 0, 200), 'Ana Serves');
-  assert.equal(serveIn(setup, 0, 40), 'Ana');
-  assert.deepEqual(serveItems(setup, 1).map((x) => [x.name, x.on]), [['Ana', false], ['Ben', true], ['Cat', false], ['Dan', false], ['Toss a Coin', undefined]]);
-  assert.deepEqual(servePicked('11'), { server: 1, first: 1 });
-  assert.deepEqual(servePicked('0'), { server: 0, first: null });
-  assert.equal(servePicked('toss'), null);
+test('who serves first is one of the players', () => {
+  const on = (...of) => servers(...of).map((x) => [x.name, x.on]);
+  assert.deepEqual(on(setup, 1), [['Ana', false], ['Ben', true], ['Cat', false], ['Dan', false]]);
+  // the first of the pair until another is picked, but once a coin has said which pair, Apple Watch asks which of them
+  assert.deepEqual([on(setup)[0], firstOf(setup, null, false)], [['Ana', true], 0]);
+  assert.ok(on(setup, null, true).every((x) => !x[1]));
+  assert.equal(firstOf(setup, null, true), null);
+  assert.equal(firstOf({ ...setup, server: 1 }, 1, true), 1);
+  assert.deepEqual(on(setupOf(null)), [['You', true], ['Opponent', false]]);
+  assert.equal(firstOf(setupOf(null), null, false), null);
+  assert.deepEqual(serverPicked('11'), { server: 1, first: 1 });
+  assert.deepEqual(serverPicked('0'), { server: 0, first: null });
 });
 
 test('players are ticked into the seats one after another, and out again', () => {
@@ -134,35 +136,29 @@ test('a name is cleaned as it is kept', () => {
   assert.deepEqual(named(setup, 1, 0, 'Eve').players[0], ['Ana', 'Ben']);
 });
 
-test('the format’s menu ticks what is chosen and changes one thing at a time', () => {
-  assert.equal(lengthWords(setup), 'Best of Three');
-  const one = formatPicked(setup, 'one');
-  assert.equal(lengthWords(one), 'One Set');
-  assert.ok(!formatItems(one).some((x) => x.id === 'final'));
-  assert.equal(formatPicked(one, 'three').format.final, 'tiebreak');
-  assert.equal(formatPicked(setup, 'deciding').format.deciding, true);
-  assert.equal(formatPicked(setup, 'singles').kind, 'singles');
-  assert.equal(formatItems(setup).filter((x) => x.on).length, 3);
-});
-
 test('how long a match is: one of four, and with sets to play they can be short ones', () => {
-  const on = (x) => formatItems(x).filter((i) => i.on).map((i) => i.id);
-  const pick = (...ids) => ids.reduce((x, id) => setupOf(formatPicked(x, id)), setup);
-  const words = (...ids) => [lengthWords(pick(...ids)), formatWords(pick(...ids).format)];
-  assert.deepEqual(words('short'), ['Short Sets', 'Best of three short sets · match tie-break']);
-  assert.deepEqual(words('one', 'short'), ['One Short Set', 'One short set']);
-  assert.deepEqual(words('pro', 'deciding'), ['Pro Set', 'Pro set · sudden-death deuce']);
-  assert.deepEqual(words('deciding', 'tiebreak'), ['Tie-Break to 10', 'Match tie-break']);
-  assert.deepEqual(on(pick('tiebreak')), ['doubles', 'tiebreak']);
-  assert.ok(!formatItems(pick('tiebreak')).some((x) => ['short', 'final', 'deciding', 'timed'].includes(x.id)), 'nothing it has no use for');
-  assert.ok(!formatItems(pick('pro')).some((x) => ['short', 'final'].includes(x.id)));
+  const on = (x) => [...lengths(x), ...rules(x).score, ...rules(x).clock].filter((i) => i.on).map((i) => i.id);
+  const ids = (x) => [...rules(x).score, ...rules(x).clock].map((i) => i.id);
+  const pick = (...of) => of.reduce((x, id) => setupOf(ruled(x, id)), setup);
+  const words = (...of) => formatWords(pick(...of).format);
+  assert.equal(words('short'), 'Best of three short sets · match tie-break');
+  assert.equal(words('one', 'short'), 'One short set');
+  assert.equal(words('pro', 'deciding'), 'Pro set · sudden-death deuce');
+  assert.equal(words('deciding', 'tiebreak'), 'Match tie-break');
+  assert.deepEqual(on(setup), ['three', 'final']);
+  assert.deepEqual(on(pick('tiebreak')), ['tiebreak']);
+  // one thing changes at a time
+  assert.equal(ruled(ruled(setup, 'one'), 'three').format.final, 'tiebreak');
+  assert.deepEqual(on(pick('deciding', 'warm', 'timed')), ['three', 'final', 'deciding', 'warm', 'timed']);
+  // and nothing is asked that it has no use for
+  assert.deepEqual([ids(pick('one')), ids(pick('pro')), ids(pick('tiebreak'))], [['short', 'deciding', 'warm', 'timed'], ['deciding', 'warm', 'timed'], ['warm']]);
   assert.deepEqual([pick('short', 'one').format.games, pick('short', 'pro').format.games, pick('pro', 'three').format.games], [4, 8, 6]);
   // a match kept before there were any but sets to six, and what can’t be read
   for (const f of [{ sets: 1 }, { sets: 3, games: 8 }, { sets: 3, games: 0 }, { sets: 1, games: 5 }]) assert.equal(formatOf(f).games, 6);
 });
 
 test('the warm-up comes before a match, and is no part of how long it was', () => {
-  const warm = setupOf(formatPicked(setup, 'warm'));
+  const warm = setupOf(ruled(setup, 'warm'));
   assert.equal(warm.format.warm, true);
   assert.equal(formatWords(warm.format), formatWords(setup.format), 'nor of what kind it was');
   const t = Date.UTC(2026, 11, 26, 10, 0);
@@ -179,12 +175,10 @@ test('the warm-up comes before a match, and is no part of how long it was', () =
   assert.equal(takeIn(mine, { by: 'watch', sentAt: t + 100000 }).warm, null, 'nor without a match');
 });
 
-test('the next match starts from the last, with the other side serving', () => {
-  const last = pastMatches()[0];
-  assert.equal(nextSetup(null, [last]).server, 1 - last.setup.server);
-  assert.deepEqual(nextSetup(null, [last]).players, last.setup.players);
-  assert.deepEqual(nextSetup(setup, [last]).players, setup.players);
-  assert.equal(nextSetup(null, []).kind, 'singles');
+test('a new match has nobody in it, and is played as the last was', () => {
+  const next = afresh({ ...setup, server: 1, first: 1, until: 5, step: 2, format: { sets: 1, games: 8 } });
+  assert.ok(nobody(next));
+  assert.deepEqual([next.kind, next.server, next.format.games, next.first, next.until, next.step], ['doubles', 0, 8, undefined, undefined, undefined]);
 });
 
 test('a match set up here says which of a pair serves first, for the Watch not to ask', () => {
@@ -196,7 +190,7 @@ test('a match set up here says which of a pair serves first, for the Watch not t
 });
 
 test('every page photographed can be made from the sample', () => {
-  for (const q of ['screen=new&menu=serve', 'screen=board&match=third', 'screen=board&start=away', 'screen=match', 'screen=player', 'screen=voice']) assert.ok(sampleFor(q).state, q);
+  for (const q of ['screen=new&step=2', 'screen=board&match=third', 'screen=board&start=away', 'screen=match', 'screen=player', 'screen=voice']) assert.ok(sampleFor(q).state, q);
   assert.equal(sampleFor('match=play'), null);
 });
 

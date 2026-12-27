@@ -175,7 +175,8 @@ export default function Board({ go, home }) {
         {after || long ? null : <View style={s.rule} />}{words ? call : null}{!words || long ? null : <View style={s.rule} />}
       </View>
     );
-  const shut = waiting ? callOff : home;
+  // called off, it is back where it was set up, with everything as it was chosen
+  const shut = waiting ? () => { callOff(); go('new', null, true); } : home;
   const close = <Round icon={CloseIcon} label={waiting ? 'Call the Match Off' : 'Close the Scoreboard'} gone={!shown} onPress={shut} />;
   const speaker = waiting ? null : <Round icon={SpeakerIcon} picture={{ muted: !sound }} gone={!shown} label={sound ? 'Turn iPhone’s Calls Off' : 'Turn iPhone’s Calls On'} onPress={() => { touch(); setSound(!sound); }} />;
   const connect = quiet ? <SpeakerRound gone={!shown} /> : null;

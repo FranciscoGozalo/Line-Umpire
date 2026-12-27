@@ -1,41 +1,28 @@
-/* A match being set up on iPhone: what New Match says, who is playing, and what is in each menu that pours out of what is tapped.
-   A menu is a list of items, { id, name, section, on, stays, symbol, danger }: a line between one section and the next, a
-   tick by those that are on, and stays where the menu is left open for another. Plain rules, tested (test/look.test.mjs). */
+/* A match being set up on iPhone, a step at a time (screens/New.js): who is playing, how it is played, and who serves first. Plain rules,
+   tested (test/look.test.mjs). */
 import { cleanName, setupOf } from './match.js';
 
-const other = (side) => 1 - side;
 export const seats = (setup) => (setup.kind === 'doubles' ? [0, 1] : [0]);
 
 // where nobody is named yet
 export const seatWords = (setup, side, i) => (side ? 'Opponent' : i ? 'Partner' : 'You');
 const seated = (setup, side) => seats(setup).map((i) => setup.players[side][i]);
 
-/* Who serves first, in words: the player where one is known, else their side. first: which of the pair, or null. */
-export function serveWords(setup, first = null) {
-  const names = seated(setup, setup.server);
-  const both = names.length === 2 && names[0] && names[1];
-  const name = both && first != null ? names[first] : both ? names.join(' & ') : names.find(Boolean);
+/* Whoever can serve first, yours before theirs: each player where both of a pair are known, else their side. first: which of the pair, or
+   null; tossed: the coin has said which side it is, and not yet which of them. */
+export function servers(setup, first = null, tossed = false) {
   const two = setup.kind === 'doubles';
-  if (!name) return setup.server ? (two ? 'Opponents Serve' : 'Opponent Serves') : two ? 'We Serve' : 'You Serve';
-  return `${name} ${both && first == null ? 'Serve' : 'Serves'}`;
-}
-// The same where it has only so much room, in points: the name alone, which the ball beside it explains.
-export const serveIn = (setup, first, room) => { const words = serveWords(setup, first); return words.length * 8.2 > room ? words.replace(/ Serves?$/, '') : words; };
-export function serveItems(setup, first = null) {
-  const out = [];
-  for (const side of [0, 1]) {
+  return [0, 1].flatMap((side) => {
     const names = seated(setup, side);
-    const on = (i) => setup.server === side && (i == null || first === i || (first == null && i === 0));
-    if (names.length === 2 && names[0] && names[1]) names.forEach((name, i) => out.push({ id: `${side}${i}`, name, section: 0, on: on(i) }));
-    else out.push({ id: `${side}`, name: names.find(Boolean) || (side ? (setup.kind === 'doubles' ? 'Opponents' : 'Opponent') : setup.kind === 'doubles' ? 'Us' : 'You'), section: 0, on: on(null) });
-  }
-  return [...out, { id: 'toss', name: 'Toss a Coin', section: 1, symbol: 'circle.lefthalf.filled' }];
+    const on = setup.server === side;
+    if (names.length === 2 && names[0] && names[1]) return names.map((name, i) => ({ id: `${side}${i}`, side, name, on: on && (first == null && !tossed ? i === 0 : first === i) }));
+    return [{ id: `${side}`, side, name: names.find(Boolean) || (side ? (two ? 'Opponents' : 'Opponent') : two ? 'Us' : 'You'), on }];
+  });
 }
-// what was picked there: { server, first }, or null for the coin
-export function servePicked(id) {
-  if (id === 'toss') return null;
-  return { server: Number(id[0]), first: id.length > 1 ? Number(id[1]) : null };
-}
+// what was picked there
+export const serverPicked = (id) => ({ server: Number(id[0]), first: id.length > 1 ? Number(id[1]) : null });
+// which of the pair begins, where that is known: the first of them until another is picked, or null for Apple Watch to ask
+export function firstOf(setup, first, tossed) { const on = servers(setup, first, tossed).find((x) => x.on); return on && on.id.length > 1 ? Number(on.id[1]) : null; }
 
 /* Who is playing, picked from the players kept here (screens/Who.js), as The Tennis Broker's New Session has them: a seat is
    { side, i }, yours first, then beside you, then theirs. */
@@ -60,24 +47,25 @@ export const named = (setup, side, i, name) => setupOf({ ...setup, players: setu
 const LENGTHS = [['three', 'Best of Three'], ['one', 'One Set'], ['pro', 'Pro Set to 8'], ['tiebreak', 'Match Tie-Break to 10']];
 const lengthOf = ({ sets, games }) => (sets === 3 ? 'three' : games === 0 ? 'tiebreak' : games === 8 ? 'pro' : 'one');
 const short = (f) => f.games === 4;
-export const lengthWords = ({ format: f }) => ({ three: short(f) ? 'Short Sets' : 'Best of Three', one: short(f) ? 'One Short Set' : 'One Set', pro: 'Pro Set', tiebreak: 'Tie-Break to 10' }[lengthOf(f)]);
-export function formatItems(setup) {
-  const f = setup.format;
+export const lengths = ({ format }) => LENGTHS.map(([id, name]) => ({ id, name, on: lengthOf(format) === id }));
+/* The rules that go with it, only those it has a use for: how it is scored, then its clocks. */
+export function rules({ format: f }) {
   const length = lengthOf(f);
-  const sets = length === 'three' || length === 'one';
-  return [
-    { id: 'singles', name: 'Singles', section: 0, on: setup.kind !== 'doubles' },
-    { id: 'doubles', name: 'Doubles', section: 0, on: setup.kind === 'doubles' },
-    ...LENGTHS.map(([id, name]) => ({ id, name, section: 1, on: length === id, stays: true })),
-    ...(sets ? [{ id: 'short', name: 'Short Sets to 4', section: 2, on: short(f), stays: true }] : []),
-    ...(length === 'three' ? [{ id: 'final', name: 'Tie-Break at One All', section: 2, on: f.final === 'tiebreak', stays: true }] : []),
-    ...(length === 'tiebreak' ? [] : [{ id: 'deciding', name: 'Sudden-Death Deuce', section: 2, on: f.deciding, stays: true }, { id: 'timed', name: 'Timed Change of Ends', section: 2, on: f.timed, stays: true }]),
-    { id: 'warm', name: 'Five-Minute Warm-Up', section: 3, on: f.warm, stays: true },
-  ];
+  return {
+    score: [
+      length === 'three' || length === 'one' ? { id: 'short', name: 'Short Sets', detail: 'First to four games, not six.', on: short(f) } : null,
+      length === 'three' ? { id: 'final', name: 'Match Tie-Break', detail: 'First to ten at one set all.', on: f.final === 'tiebreak' } : null,
+      length === 'tiebreak' ? null : { id: 'deciding', name: 'Sudden-Death Deuce', detail: 'The next point wins the game.', on: f.deciding },
+    ].filter(Boolean),
+    clock: [
+      { id: 'warm', name: 'Warm-Up', detail: 'Five minutes before the first point.', on: f.warm },
+      length === 'tiebreak' ? null : { id: 'timed', name: 'Timed Change of Ends', detail: '90 seconds, then time is called.', on: f.timed },
+    ].filter(Boolean),
+  };
 }
-export function formatPicked(setup, id) {
+// a length chosen, or a rule turned on or off
+export function ruled(setup, id) {
   const f = setup.format;
-  if (id === 'singles' || id === 'doubles') return setupOf({ ...setup, kind: id });
   const games = short(f) ? 4 : 6;
   const patch = {
     one: { sets: 1, games }, three: { sets: 3, games }, pro: { sets: 1, games: 8 }, tiebreak: { sets: 1, games: 0 }, short: { games: short(f) ? 6 : 4 },
@@ -86,9 +74,6 @@ export function formatPicked(setup, id) {
   return patch ? { ...setup, format: { ...f, ...patch } } : setup;
 }
 
-/* The match New Match starts from: the one set up last, else the last one played, with the other side serving. */
-export function nextSetup(kept, matches) {
-  if (kept) return setupOf(kept);
-  const last = matches[0];
-  return last ? setupOf({ ...last.setup, server: other(last.setup.server) }) : setupOf(null);
-}
+/* A new match has nobody in it (Francisco, 27 December 2026: "a new match should always have empty players, right now it seems to be
+   starting from the last match's value"): only how it is played is as it was. */
+export const afresh = (setup) => setupOf({ ...setup, players: [['', ''], ['', '']], server: 0 });

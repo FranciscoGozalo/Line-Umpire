@@ -3,7 +3,7 @@
 import { hoursOf, placeFrom, readHours } from './conditions.js';
 import { boardOf, courtTimes, fault, give, isOver, setupOf, startMatch } from './match.js';
 import { REST } from './score.js';
-import { formatPicked } from './setup.js';
+import { ruled } from './setup.js';
 
 const AT = Date.UTC(2026, 11, 23, 14, 5);
 
@@ -82,8 +82,8 @@ export function sampleConditions(match, minutes, how) {
   return { place: placeFrom({ name: 'Riverside Courts', line: 'Glasgow, Scotland', lat: 55.87, lon: -4.29 }), hours: readHours(Array.from({ length: (to - from) / 3600000 }, (_, i) => ({ at: from + i * 3600000, c: Number(c), kind, kmh: Number(kmh), day: !dark }))) };
 }
 
-/* screen: new, board, matches, match, numbers, reel, player, settings, names or who; keys=1: both keys are there; menu: the one opened on New Match (serve or
-   format; coin: the toss; speaker: iPhone's list of speakers; players, on Matches, its other list); start: a match on its way to the Watch (1), or one it has
+/* screen: home, new, board, matches, match, numbers, reel, player, settings or names; step: which of New Match's it is at (0, 1 or 2); keys=1: both keys are there;
+   menu: what is opened on it (court: its times; coin: the toss; speaker: iPhone's list of speakers; players, on Matches, its other list); start: a match on its way to the Watch (1), or one it has
    to be opened for (away); kind and names=0: how New Match stands; match: play, called, deuce, sudden, doubles, long,
    unnamed, tiebreak, third, rest, warm, pro, alone, over or none; length: what New Match is set to (setup.js); make=1: the reel is made at once; made=1: as it is once made;
    pane: story, narrator, music or place, open; place: in, or its weather (rain,9,22,dark); speaker: the one connected; story=1: as whoever writes had written it; apple: how Apple's model stands (ready, limit, wait; real: as it does; ask: ready, and asked at once); by: who is chosen to write; writer: where a stand-in for Claude is (tools/pretend-claude.mjs); colour, style, music and photo: what it is set to; body=0: nothing measured; past=0: no past matches, year: a year of them; until: the court is booked, to one of the times offered; about: which
@@ -133,9 +133,9 @@ export function sampleFor(query) {
     state: {
       match: now,
       matches: past,
-      setup: { ...setupOf({ kind: q.kind || (q.names === 'again' ? 'singles' : 'doubles'), players: q.names === '0' ? [] : q.names === 'again' ? [['Morag', ''], ['Sam', '']] : q.names === 'long' ? [['Alexandrina', 'Bartholomew'], ['Maximiliana', 'Christopher']] : [['Priya', 'Lewis'], ['Callum', 'Rhona']], server: 0, format: { sets: 3, final: 'tiebreak' } }), first: 0, until: q.until ? courtTimes()[Number(q.until)] : null, ...(q.length ? { format: formatPicked({ format: { sets: 3 } }, q.length).format } : null) },
+      setup: { ...setupOf({ kind: q.kind || (q.names === 'again' ? 'singles' : 'doubles'), players: q.names === '0' ? [] : q.names === 'again' ? [['Morag', ''], ['Sam', '']] : q.names === 'long' ? [['Alexandrina', 'Bartholomew'], ['Maximiliana', 'Christopher']] : [['Priya', 'Lewis'], ['Callum', 'Rhona']], server: 0, format: { sets: 3, final: 'tiebreak' } }), first: 0, step: Number(q.step) || 0, until: q.until ? courtTimes()[Number(q.until)] : null, ...(q.length ? { format: ruled({ format: { sets: 3 } }, q.length).format } : null) },
       start: q.start ? { id: new Date(AT).toISOString(), at: AT, setup: setupOf({ kind: 'doubles', players: [['Priya', 'Lewis'], ['Callum', 'Rhona']], server: 0 }), toss: null, first: 0, open: q.start !== 'away' } : null,
-      about: q.about === 'live' && now ? now.id : q.screen === 'connect' ? q.about : q.about === 'trial' ? '2026-01-01T10:32:00.007Z' : q.screen === 'who' ? q.about || null : q.screen === 'year' ? q.about || '2026' : ['player', 'records'].includes(q.screen) ? q.about || 'Morag' : past.length ? past[Number(q.about) || 0].id : null,
+      about: q.about === 'live' && now ? now.id : q.screen === 'connect' ? q.about : q.about === 'trial' ? '2026-01-01T10:32:00.007Z' : q.screen === 'new' ? q.about || null : q.screen === 'year' ? q.about || '2026' : ['player', 'records'].includes(q.screen) ? q.about || 'Morag' : past.length ? past[Number(q.about) || 0].id : null,
       broker: brokerFor(q.broker),
       account: accountFor(q.account, past),
       backup: q.cloud ? { at: q.cloud === 'kept' ? AT : 0, waiting: Number(q.cloud) || 0 } : null,

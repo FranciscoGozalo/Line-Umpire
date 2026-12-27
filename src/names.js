@@ -136,8 +136,7 @@ function recordFor(list) {
 }
 
 /* What is wanted as things stand, looked at again as each point is played, on whichever page the app is and with iPhone locked. Not for
-   whoever is still being chosen (Who.js), as each change of mind would be another name, nor for a match that isn't called here. */
-let page = 'who';
+   whoever is still being chosen (New Match's first step), as each change of mind would be another name, nor for a match that isn't called here. */
 let last = '';
 function look(again) {
   if (previewScreen) return;
@@ -145,7 +144,7 @@ function look(again) {
   const playing = match && !isOver(match);
   const list = [
     ...(tossing && calling() ? tossing : []),
-    ...(start ? linesFor(start.setup, says) : playing ? (calling() ? linesAhead(match, says) : []) : page === 'who' ? [] : linesFor(setup, says)),
+    ...(start ? linesFor(start.setup, says) : playing ? (calling() ? linesAhead(match, says) : []) : setup.step ? linesFor(setup, says) : []),
   ];
   const key = list.map((l) => l.id).join();
   if (key === last && again !== true) return;
@@ -157,7 +156,7 @@ onUmpire(look);
 AppState.addEventListener('change', (to) => { if (to === 'active') look(true); });
 /* The page the app is on: New Match is looked at again each time it is, as a key may have been added since. */
 export function useNamesRecorded(at) {
-  useEffect(() => { page = at; look(at === 'new'); }, [at]);
+  useEffect(() => { look(at === 'new'); }, [at]);
 }
 
 /* A toss made here (Toss.js). ready(which of them): whether that much of it can be said, at once or after as long as `ms` while it is being

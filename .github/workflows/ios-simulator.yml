@@ -176,24 +176,25 @@ jobs:
             done
             echo "$2: photograph $TRY"
           }
-          show "screen=new&names=0&past=0" iphone-01-new-first 14
-          show "screen=new" iphone-02-new
-          show "screen=new&menu=serve" iphone-03-menu-serve
-          show "screen=new&menu=format" iphone-04-menu-format
-          show "screen=new&speaker=JBL%20Flip%206" iphone-04-speaker
-          show "screen=new&menu=speaker" iphone-04-speaker-list 12
-          show "screen=new&speaker=JBL%20Flip%206&hearing=speaker" iphone-04-speaker-heard
+          show "screen=home&past=0" iphone-01-home-first 14
+          show "screen=home" iphone-02-home
+          show "screen=new&names=0&kind=singles" iphone-03-players-empty
+          show "screen=new&step=1" iphone-04-rules
+          show "screen=new&step=1&until=5&menu=court" iphone-04-rules-court
+          show "screen=new&step=2" iphone-05-start
+          show "screen=new&step=2&names=again&speaker=JBL%20Flip%206" iphone-05-start-singles
+          show "screen=new&step=2&menu=speaker" iphone-05-speaker-list 12
+          show "screen=new&step=2&speaker=JBL%20Flip%206&hearing=speaker" iphone-05-speaker-heard
           show "screen=picture" iphone-19-picture 4
           # it makes the picture six seconds in, and hands it to iOS's share sheet
           show "screen=picture&about=1" iphone-19-picture-shared 14
           xcrun simctl spawn "$DEVICE" log show --last 2m --style compact --predicate 'process == "Umpire" AND eventMessage CONTAINS "[Umpire]"' | tee sim-shots/speaker.txt || true
-          show "screen=who&names=0&past=0" iphone-05-who-first
-          show "screen=who&about=10" iphone-05-who
-          show "screen=who&about=10&broker=1" iphone-05-who-group
-          show "screen=who&broker=0&menu=group" iphone-05-who-choose
-          show "screen=matches&menu=players" iphone-05-players
-          show "screen=new&match=play" iphone-06-playing
-          show "screen=new&names=again" iphone-06-again
+          show "screen=new&names=0&past=0" iphone-03-players-first
+          show "screen=new&about=10" iphone-03-players
+          show "screen=new&about=10&broker=1" iphone-03-players-group
+          show "screen=new&broker=0&menu=group" iphone-03-players-choose
+          show "screen=matches&menu=players" iphone-15-players
+          show "screen=home&match=play" iphone-06-playing
           show "screen=board&match=called" iphone-07-scoreboard
           show "screen=board&match=sudden" iphone-07-sudden
           show "screen=board&match=deuce" iphone-08-advantage
@@ -247,7 +248,10 @@ jobs:
           # Larger Text, one of the accessibility sizes, and Increase Contrast
           if wanted iphone-26-larger; then
             xcrun simctl ui "$DEVICE" content_size accessibility-large || true
-            PAGES="" show "screen=new&names=again" iphone-26-larger-new
+            PAGES="" show "screen=home" iphone-26-larger-home
+            PAGES="" show "screen=new&names=again" iphone-26-larger-players
+            PAGES="" show "screen=new&step=1" iphone-26-larger-rules
+            PAGES="" show "screen=new&step=2" iphone-26-larger-start
             PAGES="" show "screen=match" iphone-26-larger-match
             PAGES="" show "screen=settings" iphone-26-larger-settings
             xcrun simctl ui "$DEVICE" content_size large || true
@@ -256,9 +260,10 @@ jobs:
             xcrun simctl ui "$DEVICE" increase_contrast disabled || true
           fi
           xcrun simctl ui "$DEVICE" appearance dark
-          show "screen=new" iphone-20-new-dark
-          show "screen=new&match=play" iphone-20-playing-dark
-          show "screen=new&menu=format" iphone-21-menu-dark
+          show "screen=home" iphone-20-home-dark
+          show "screen=home&match=play" iphone-20-playing-dark
+          show "screen=new&step=1" iphone-21-rules-dark
+          show "screen=new&step=2" iphone-21-start-dark
           show "screen=board&match=called" iphone-22-scoreboard-dark
           show "screen=match" iphone-23-match-dark
           show "screen=matches" iphone-24-matches-dark

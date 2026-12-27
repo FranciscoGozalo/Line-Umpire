@@ -5,7 +5,7 @@
    links is who among people came from a group in The Tennis Broker (core/groups.js).
    calls is the id of the match called here since its scoreboard was opened (calling, below).
    start is a match on its way to the Watch: { id, setup, toss, first, open }, open false once the Watch has to be opened by
-   hand; setup what New Match stands at, with first, which of the serving pair goes first, or null. */
+   hand; setup what New Match stands at (asSetUp). */
 import { useSyncExternalStore } from 'react';
 import { AppState } from 'react-native';
 import { calls, have, hush, onHeard, openWatch, say, tell, watch } from '../modules/umpire';
@@ -15,7 +15,7 @@ import { playedIn, readRenames, renamed, renaming } from './core/rename';
 import { keptAs, linked, readLinks } from './core/groups';
 import { linesWith, tossLines } from './core/ahead';
 import { heardOf, idsOf, lineId } from './core/lines';
-import { nextSetup, without } from './core/setup';
+import { afresh, firstOf, without } from './core/setup';
 import { PEOPLE_KEPT, calledOn, corrected, leftIn, letGo, letGoIfLeft, readEnded, readMatches, readStart, remember, saysOf, startOf, takeIn } from './core/state';
 import { fileStore } from './store';
 import { forgetSummary, prepareSummary } from './summary';
@@ -29,14 +29,15 @@ const CAPTION_MS = 3200;
 const GONE = 2000; // the ids of those deleted, remembered so that they don't come back from elsewhere
 const OPENS_MS = 12000; // for the Watch to begin a match set up here, before iPhone says to open it by hand
 
-const asSetUp = (kept, matches) => ({ ...nextSetup(kept, matches), first: kept && (kept.first === 0 || kept.first === 1) ? kept.first : null, until: kept && Number(kept.until) > Date.now() ? Number(kept.until) : null });
+// as New Match has it: first, until (when the court is booked to) and step (which of its steps it is at) among it
+const asSetUp = (x) => ({ ...setupOf(x), first: x && (x.first === 0 || x.first === 1) ? x.first : null, until: x && Number(x.until) > Date.now() ? Number(x.until) : null, step: x && [1, 2].includes(x.step) ? x.step : 0 });
 
 function first() {
   const k = previewed || { ...kept.read(), ...played.read() };
   const all = {
     match: readMatch(k.match), ended: readEnded(k.ended), matches: readMatches(k.matches), people: remember([], k.people), gone: Array.isArray(k.gone) ? k.gone : [],
     dropped: Array.isArray(k.dropped) ? k.dropped : [], links: readLinks(k.links), renames: readRenames(k.renames),
-    cleared: typeof k.cleared === 'string' ? k.cleared : '', sound: k.sound !== false, calls: typeof k.calls === 'string' ? k.calls : '', says: saysOf(k.says), start: previewed ? previewed.start || null : readStart(k.start), setup: asSetUp(k.setup, readMatches(k.matches)), caption: (previewed && previewed.caption) || '', rest: (previewed && previewed.rest) || null, warm: (previewed && previewed.warm) || null, recorded: 0,
+    cleared: typeof k.cleared === 'string' ? k.cleared : '', sound: k.sound !== false, calls: typeof k.calls === 'string' ? k.calls : '', says: saysOf(k.says), start: previewed ? previewed.start || null : readStart(k.start), setup: asSetUp(k.setup), caption: (previewed && previewed.caption) || '', rest: (previewed && previewed.rest) || null, warm: (previewed && previewed.warm) || null, recorded: 0,
   };
   return previewed ? all : letGoIfLeft(all, Date.now());
 }
@@ -160,9 +161,8 @@ export function renamePlayer(name, typed) {
 
 /* ---------- a match set up here ---------- */
 
-// setup: as New Match has it, first and until (when the court is booked to) among it
 export function setUp(setup) {
-  set({ setup: { ...setupOf(setup), first: setup.first === 0 || setup.first === 1 ? setup.first : null, until: setup.until || null } });
+  set({ setup: asSetUp(setup) });
   keep();
 }
 /* The toss here: the coin is heard as it flies and whoever won it is named as it settles, then what they chose. No two tosses
@@ -198,7 +198,7 @@ export const hushToss = () => hush();
 /* Begun on the Watch, which is told of it and opened if it isn't already. It has begun once it comes back as the match
    (takeIn), which is what opens the scoreboard; its first call is made here, so the sound is on from now. */
 export async function begin(setup, toss = null) {
-  const start = { ...startOf(setup, toss, Date.now(), toss ? null : setup.first, setup.until), open: true };
+  const start = { ...startOf(setup, toss, Date.now(), firstOf(setup, setup.first, !!toss), setup.until), open: true };
   const names = start.setup.players.flat().filter(Boolean);
   set({ start, people: remember(state.people, names), dropped: state.dropped.filter((n) => !names.includes(n)) });
   keep();
@@ -316,8 +316,10 @@ onHeard((theirs) => {
   // told of a match left long ago, as the Watch's last word is each time the app opens; shown all the same where it is why another can't begin
   set(was && theirs.refused === was.id ? next : letGoIfLeft(next, Date.now()));
   if (shown() || calledOn(state, was)) follow();
-  keep();
   const { match } = state;
+  // the next one is chosen anew
+  if (match && (!before || before.id !== match.id)) set({ setup: asSetUp(afresh(state.setup)) });
+  keep();
   // a match begun, whose names may be recorded here; a start that has been taken in; or one over that was called to its end
   if ((match && (!before || before.id !== match.id)) || was !== state.start || called !== calling()) share();
   else tune();

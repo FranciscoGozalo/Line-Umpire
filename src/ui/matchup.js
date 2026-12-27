@@ -1,11 +1,11 @@
-/* The match a page is about, on the green card: being set up, its two sides large, each name tapped to choose who it is, with
+/* The match a page is about, on the green card: about to begin, its two sides large, each name tapped to choose somebody else, with
    how they have done against each other before; or in play, as a scoreboard. Theirs is over yours, or on the left of it. */
 import React from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { boardOf, formatWords, sideLabels, stateOf } from '../core/match';
 import { rivalryOf, statsFor } from '../core/players';
 import { isDecider } from '../core/score';
-import { nobody, seats, seatWords } from '../core/setup';
+import { seats, seatWords } from '../core/setup';
 import { long } from '../core/stats';
 import { Card } from './card';
 import { Flow } from './flow';
@@ -15,17 +15,12 @@ import { useColours, useType } from './theme';
 
 const PAD = 22;
 
-function Head({ left, right, onPress }) {
-  const C = useColours();
+export function Head({ left, right }) {
   const T = useType();
   return (
     <View style={s.row}>
       <Tx numberOfLines={1} maxFontSizeMultiplier={1.2} style={[T.soft, { flex: 1 }]}>{left}</Tx>
-      {right && onPress ? (
-        <Pressable accessibilityRole="button" onPress={onPress} hitSlop={14} style={({ pressed }) => ({ opacity: pressed ? 0.5 : 1 })}>
-          <Tx maxFontSizeMultiplier={1.2} style={[T.soft, { color: C.you, fontWeight: '600' }]}>{right}</Tx>
-        </Pressable>
-      ) : right ? <Tx maxFontSizeMultiplier={1.2} style={[T.soft, T.num]}>{right}</Tx> : null}
+      {right ? <Tx numberOfLines={1} maxFontSizeMultiplier={1.2} style={[T.soft, T.num]}>{right}</Tx> : null}
     </View>
   );
 }
@@ -48,19 +43,20 @@ function Before({ setup, matches }) {
   );
 }
 
-/* w: the card's width; most: the size of its names at most; apart: the sides beside each other; tall: its least height. */
+/* w: the card's width; most: the size of its names at most; apart: the sides beside each other; tall: its least height; without one, a pair
+   stands on one line. */
 export function Setting({ setup, matches, w, most, apart, tall, choose }) {
   const one = apart ? (w - 2 * PAD - 33) / 2 : w - 2 * PAD;
+  const flat = !apart && !tall;
   const lines = (side) => seats(setup).map((i) => ({ i, name: setup.players[side][i], words: setup.players[side][i] || seatWords(setup, side, i) }));
-  const size = Math.min(...[...lines(0), ...lines(1)].map((x) => fitted(x.words, one, most)));
-  const none = nobody(setup);
+  const size = Math.min(...[lines(0), lines(1)].flatMap((of) => (flat ? [of.map((x) => x.words).join(' & ')] : of.map((x) => x.words))).map((words) => fitted(words, one, most)));
   return (
     <Card style={[s.card, { minHeight: tall }]}>
-      <Head left={setup.kind === 'doubles' ? 'Doubles' : 'Singles'} right={none ? null : 'Change Players'} onPress={() => choose()} />
+      <Head left={setup.kind === 'doubles' ? 'Doubles' : 'Singles'} right={formatWords(setup.format).split(' · ')[0]} />
       <View style={[s.sides, s.under, apart && s.across]}>
-        <Side side={1} {...{ lines: lines(1), size, choose, apart }} />
+        <Side side={1} {...{ lines: lines(1), size, choose, apart, flat }} />
         <Between apart={apart} />
-        <Side side={0} {...{ lines: lines(0), size, choose, apart }} />
+        <Side side={0} {...{ lines: lines(0), size, choose, apart, flat }} />
       </View>
       <Before setup={setup} matches={matches} />
     </Card>
@@ -70,14 +66,18 @@ function Between({ apart }) {
   const C = useColours();
   return apart ? <View style={{ width: StyleSheet.hairlineWidth, backgroundColor: C.line, marginHorizontal: 16, marginVertical: 4 }} /> : <Rule />;
 }
-function Side({ side, lines, size, choose, apart }) {
+function Side({ side, lines, size, choose, apart, flat }) {
   const C = useColours();
+  const set = (name) => [s.name, { fontSize: size, lineHeight: Math.round(size * LINE), letterSpacing: -size * 0.032, color: name ? (side ? C.ink : C.you) : C.faint }];
   return (
-    <View style={[s.side, apart && s.apart]}>
+    <View style={[s.side, apart && s.apart, flat && s.flat]}>
       {lines.map(({ i, name, words }) => (
-        <Pressable key={i} accessibilityRole="button" accessibilityLabel={name ? `${name}, ${side ? 'the other side' : 'your side'}` : words} accessibilityHint="Chooses who is playing." onPress={() => choose(`${side}${i}`)} style={({ pressed }) => ({ opacity: pressed ? 0.5 : 1 })}>
-          <Tx maxFontSizeMultiplier={1} numberOfLines={1} style={[s.name, { fontSize: size, lineHeight: Math.round(size * LINE), letterSpacing: -size * 0.032, color: name ? (side ? C.ink : C.you) : C.faint }]}>{words}</Tx>
-        </Pressable>
+        <React.Fragment key={i}>
+          {flat && i ? <Tx maxFontSizeMultiplier={1} style={[set(name), { color: C.faint }]}>{' & '}</Tx> : null}
+          <Pressable accessibilityRole="button" accessibilityLabel={name ? `${name}, ${side ? 'the other side' : 'your side'}` : words} accessibilityHint="Chooses who is playing." onPress={() => choose(`${side}${i}`)} hitSlop={flat ? 8 : 0} style={({ pressed }) => ({ opacity: pressed ? 0.5 : 1 })}>
+            <Tx maxFontSizeMultiplier={1} numberOfLines={1} style={set(name)}>{words}</Tx>
+          </Pressable>
+        </React.Fragment>
       ))}
     </View>
   );
@@ -139,6 +139,7 @@ const s = StyleSheet.create({
   across: { flexDirection: 'row' },
   side: { flexGrow: 1, justifyContent: 'center', paddingVertical: 12 },
   apart: { flexBasis: 0, paddingVertical: 4 },
+  flat: { flexDirection: 'row', justifyContent: 'flex-start', alignItems: 'center' },
   scored: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   name: { fontWeight: '600', paddingRight: 3 }, // the last letter's own edge, which the tracking takes
   games: { flexDirection: 'row' },

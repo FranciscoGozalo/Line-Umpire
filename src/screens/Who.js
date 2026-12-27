@@ -1,4 +1,4 @@
-/* Who's Playing?, asked as a match is set up (Francisco, 25 December 2026: "it should ask for players when setting a match and
+/* Who's Playing?, the first step of New Match (Francisco, 25 December 2026: "it should ask for players when setting a match and
    store them as players (like the tennis broker)"). Its seats are at the top, the one being filled underlined; under them, or
    beside them where there is room, every player kept here, A to Z. A tap puts one in the seat and goes on to the next that
    is empty; a tap on one already in takes them out. A name typed is a new player, kept for the next match too.
@@ -10,12 +10,12 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { refresh, show, signIn, TROUBLE, useBroker } from '../broker';
 import { inOrder, keptAs } from '../core/groups';
 import { rosterOf } from '../core/players';
-import { emptySeat, seat, seatOf, seatsOf, seatWords } from '../core/setup';
+import { emptySeat, nobody, seat, seatOf, seatsOf, seatWords } from '../core/setup';
 import { addFrom, addPlayer, removePlayer, setUp, useUmpire } from '../umpire';
 import { Card, Panel } from '../ui/card';
 import { Choice, Disc, Go, Row, Rows, Rule, Section, Tx } from '../ui/kit';
 import { MenuCapsule } from '../ui/menu';
-import { Page, useShape, Wide } from '../ui/page';
+import { Body, useShape, Wide } from '../ui/page';
 import { AddPlayer, narrowed, REMOVE } from '../ui/players';
 import { sizeFor } from '../ui/shape';
 import { useSwipeList } from '../ui/swipeList';
@@ -47,15 +47,17 @@ export function Seats({ all, at, setup, onPick, w }) {
   return <>{line(1, w)}<View style={s.gap}><Rule /></View>{line(0, w)}</>;
 }
 
-// id: the seat tapped on New Match, side then place ("10")
-export default function Who({ back, id }) {
+// tapped: the seat tapped at a later step, side then place ("10"), or null; on: to the next step
+export default function Who({ tapped, back, on }) {
   const s = useS();
-  const { kind: shape, h } = useShape();
+  const low = useShape().kind === 'low';
   const { setup, people, links, matches } = useUmpire();
   const { signedIn, groups, source, busy, trouble } = useBroker();
   useEffect(() => { refresh(true); }, []);
   const [typed, setTyped] = useState('');
-  const [picked, setPicked] = useState(id ? { side: Number(id[0]), i: Number(id[1]), own: true } : null); // own: chosen by hand
+  const chosen = () => (tapped ? { side: Number(tapped[0]), i: Number(tapped[1]), own: true } : null); // own: chosen by hand
+  const [picked, setPicked] = useState(chosen);
+  useEffect(() => { if (tapped) setPicked(chosen()); }, [tapped]);
   const all = seatsOf(setup);
   const at = (picked && all.find((x) => x.side === picked.side && x.i === picked.i)) || emptySeat(setup) || all[0];
 
@@ -87,13 +89,18 @@ export default function Who({ back, id }) {
   const choose = groups.length ? <MenuCapsule name="group" title={group ? group.name : 'My Players'} items={from} onPick={(ref) => { show(ref || null); setTyped(''); }} label={`Players from ${group ? group.name : 'My Players'}`} arrows /> : null;
   return (
     <>
-      <Page
-        title="Who’s Playing?"
+      <Body
+        title={low ? null : 'Who’s Playing?'}
         onBack={back}
-        // up there, so that the players have the room under the seats
-        tool={<Choice label="Singles or doubles" value={setup.kind} onChange={kind} options={[['singles', 'Singles'], ['doubles', 'Doubles']]} style={s.kind} />}
         near
-        left={<Card style={s.card}><Wide>{(w) => <Seats {...{ all, at, setup, w }} onPick={setPicked} />}</Wide></Card>}
+        over
+        footRight
+        left={(
+          <View style={s.seats}>
+            <Choice label="Singles or doubles" value={setup.kind} onChange={kind} options={[['singles', 'Singles'], ['doubles', 'Doubles']]} style={s.kind} />
+            <Card style={s.card}><Wide>{(w) => <Seats {...{ all, at, setup, w }} onPick={setPicked} />}</Wide></Card>
+          </View>
+        )}
         right={(
           <View style={s.parts}>
             {choose}
@@ -110,8 +117,8 @@ export default function Who({ back, id }) {
             )}
           </View>
         )}
-        // on an iPhone on its side it would lie over the seats: Back does the same
-        foot={shape === 'low' && h < 440 ? null : <Go title="Done" onPress={back} />}
+        // a match can be played without names
+        foot={<Go title={nobody(setup) ? 'Continue Without Names' : 'Continue'} onPress={on} />}
       />
       {sheet}
     </>
@@ -120,6 +127,7 @@ export default function Who({ back, id }) {
 
 const useS = themed(() => StyleSheet.create({
   parts: { gap: 16 },
+  seats: { gap: 12 },
   kind: { height: 44 },
   card: { paddingTop: 10, paddingBottom: 18 },
   gap: { marginTop: 16, marginBottom: 6 },

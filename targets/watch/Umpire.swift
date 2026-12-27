@@ -123,7 +123,9 @@ final class Umpire: NSObject, ObservableObject {
         }
         let saved = UserDefaults.standard.dictionary(forKey: Umpire.key) ?? [:]
         match = Match(saved["match"] as? [String: Any])
-        setup = Setup(saved["setup"] as? [String: Any] ?? [:])
+        setup = Setup(saved["next"] as? [String: Any] ?? saved["setup"] as? [String: Any] ?? [:])
+        // until 1.4.0 ("setup") whoever played last stayed
+        if saved["next"] == nil, match == nil { setup = setup.afresh }
         settings = Settings(saved["settings"] as? [String: Any] ?? [:])
         people = saved["people"] as? [String] ?? []
         says = Says(saved["says"] as? [String: Any] ?? [:])
@@ -160,7 +162,7 @@ final class Umpire: NSObject, ObservableObject {
 
     private func keep() {
         guard shown == nil else { return }
-        var out: [String: Any] = ["setup": setup.plain, "settings": settings.plain, "people": people, "says": says.plain, "started": started, "cleared": cleared, "renamed": renamed]
+        var out: [String: Any] = ["next": setup.plain, "settings": settings.plain, "people": people, "says": says.plain, "started": started, "cleared": cleared, "renamed": renamed]
         if let match { out["match"] = match.plain }
         if let warm { out["warm"] = warm.until.timeIntervalSince1970 }
         if let booked { out["booked"] = booked.timeIntervalSince1970 }
@@ -607,7 +609,7 @@ final class Umpire: NSObject, ObservableObject {
         finish()
     }
 
-    /// Done with a match that is over: back to the start, set up as it was.
+    /// Done with a match that is over: back to the start, played the same way and with nobody in it yet.
     func done() {
         guard let over = match else { return }
         drop()
@@ -616,6 +618,7 @@ final class Umpire: NSObject, ObservableObject {
         hand(over)
         cleared = over.id
         match = nil
+        setup = setup.afresh
         watchCourt()
         keep()
         tell()

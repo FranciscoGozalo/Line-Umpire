@@ -1,5 +1,5 @@
-/* Umpire on iPhone: one page at a time (New Match, the scoreboard, Matches, a match, its numbers, its reel, the way to put it right, a player,
-   Settings, the players' names, Who's Playing?), over the state of src/umpire.js. New Match is always the first; Back is to the page a page was opened from.
+/* Umpire on iPhone: one page at a time (the first page, New Match, the scoreboard, Matches, a match, its numbers, its reel, the way to put it
+   right, a player, Settings, the players' names), over the state of src/umpire.js. Home is always the first; Back is to the page a page was opened from.
    No page is a dead end: one whose match has gone gives way to the one before it, and one that can't be drawn to Problem.js. */
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, BackHandler, Easing, Platform, StyleSheet, View } from 'react-native';
@@ -11,7 +11,7 @@ import { useColours, useReduceMotion } from './ui/theme';
 import Account from './screens/Account';
 import Board from './screens/Board';
 import Connect from './screens/Connect';
-import Court from './screens/Court';
+import Home from './screens/Home';
 import Link from './screens/Link';
 import Match from './screens/Match';
 import Edit from './screens/Edit';
@@ -26,7 +26,6 @@ import Report from './screens/Report';
 import Records from './screens/Records';
 import Reel from './screens/Reel';
 import Settings from './screens/Settings';
-import Who from './screens/Who';
 import Year from './screens/Year';
 import { useNamesRecorded } from './names';
 import './account';
@@ -37,8 +36,8 @@ import { TRIAL } from './trial';
 import { useUmpire } from './umpire';
 import { isOver } from './core/match';
 
-const SCREENS = { new: New, board: Board, matches: Matches, match: Match, numbers: Numbers, reel: Reel, picture: Picture, player: Player, edit: Edit, records: Records, report: Report, account: Account, connect: Connect, link: Link, court: Court, year: Year, settings: Settings, names: Names, who: Who };
-const FIRST = [{ at: 'new' }];
+const SCREENS = { home: Home, new: New, board: Board, matches: Matches, match: Match, numbers: Numbers, reel: Reel, picture: Picture, player: Player, edit: Edit, records: Records, report: Report, account: Account, connect: Connect, link: Link, year: Year, settings: Settings, names: Names };
+const FIRST = [{ at: 'home' }];
 const OF_A_MATCH = ['match', 'numbers', 'reel', 'picture', 'edit', 'report'];
 
 // A page that fails says so in its own place, with a way on; the rest of the app is as it was.
@@ -61,8 +60,8 @@ function Pages() {
   const { match, matches, start } = useUmpire();
   // a match being played, or on its way to the Watch, is what the app opens on
   const [pages, setPages] = useState(() => {
-    const at = previewScreen || (start || (match && !isOver(match)) ? 'board' : 'new');
-    return at === 'new' ? FIRST : [...FIRST, { at, id: previewed ? previewed.about : null }];
+    const at = previewScreen || (start || (match && !isOver(match)) ? 'board' : 'home');
+    return at === 'home' ? FIRST : [...FIRST, { at, id: previewed ? previewed.about : null }];
   });
   const { at, id: about } = pages[pages.length - 1];
   useNamesRecorded(at);
@@ -75,13 +74,13 @@ function Pages() {
   // id: the match a page is for, or the player's name; instead: it takes the place of the page it is opened from
   const go = (to, id = null, instead = false) => { if (SCREENS[to]) show([...(instead ? pages.slice(0, -1) : pages), { at: to, id }]); };
   const back = () => { if (pages.length > 1) show(pages.slice(0, -1)); };
-  // to New Match, or to the page `to` where that is among those opened on the way
+  // to the first page, or to the page `to` where that is among those opened on the way
   const home = (to) => { const i = pages.findIndex((p) => p.at === to); show(i > 0 ? pages.slice(0, i + 1) : FIRST); };
   // a match started on Apple Watch opens here
   const id = match && !isOver(match) ? match.id : null;
   const seen = useRef(id);
   useEffect(() => {
-    if (id && id !== seen.current && at === 'new') go('board');
+    if (id && id !== seen.current && ['home', 'new'].includes(at)) show([...FIRST, { at: 'board' }]);
     seen.current = id;
   }, [id]);
   // its last point taken back on the Watch, a match is being played again and has no page: on to its scoreboard
@@ -101,7 +100,7 @@ function Pages() {
   return (
     <View style={[s.fill, { backgroundColor: C.bg }]}>
       <StatusBar style={C.dark ? 'light' : 'dark'} />
-      <Animated.View style={[s.fill, previewScreen ? null : moved]}><Guard key={`${pages.length} ${at} ${about}`} at={at} first={at === 'new'} home={() => home()}><Screen go={go} back={back} home={home} id={about} /></Guard></Animated.View>
+      <Animated.View style={[s.fill, previewScreen ? null : moved]}><Guard key={`${pages.length} ${at} ${about}`} at={at} first={at === 'home'} home={() => home()}><Screen go={go} back={back} home={home} id={about} /></Guard></Animated.View>
     </View>
   );
 }

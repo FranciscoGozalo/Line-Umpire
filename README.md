@@ -29,12 +29,12 @@ tennis broker"), wherever it is given whole (`src/core/brand.js`); under its ico
   become repetitive"): the coin's sounds are made by `tools/coin.py`, the words are recordings like any other. A toss on the
   Watch is felt there, and iPhone names who won it where it is calling.
 - **Connect a Speaker** (Francisco, 26 December 2026: "add a bluetooth button on the app to remind the user to connect to a
-  speaker", "Do the native change a build from the onset") is on New Match, and on the scoreboard while there is none and its calls
+  speaker", "Do the native change a build from the onset") is on New Match's last step, and on the scoreboard while there is none and its calls
   are on. It opens iPhone's own list of speakers (`modules/umpire/ios/Speaker.swift`, Apple's AVRoutePickerView lying unseen over
   the button the app draws, `src/ui/speaker.js`), so a Bluetooth speaker already paired is one touch away, and says the name of the
   one connected. A new one is still paired in Settings › Bluetooth first. Its picture is a loudspeaker: Bluetooth's own mark is a
   trademark, and Apple has no symbol of it. From 1.3.0; a build before it has no such button, whatever its update. Beside it on
-  New Match a play button says a line as loud as in a match, to set the volume by.
+  that step a play button says a line as loud as in a match, to set the volume by.
 - **The calls go on with iPhone locked**, or with another app in front (the same day: "1 is critical"), so that it can lie in a bag
   beside the speaker. Opening a match's scoreboard starts them, Call the Score on Playing Now turns them off and on, and they end
   two minutes after the match does. One set up on iPhone is called from its start, and so is the next match begun within the hour of
@@ -67,7 +67,7 @@ tennis broker"), wherever it is given whole (`src/core/brand.js`); under its ico
 - **Records, months and Your Year** (`src/core/history.js`, `src/core/year.js`, `studio/year.js`): the matches by month, singles or doubles alone, the best
   of each thing, and a year of them as a picture or a reel with music.
 - **Initials Only**, one choice for whatever is shared: a picture, a report, a reel, a link (`src/core/initials.js`).
-- **Court Time** (`until` in the match): the Watch taps the wrist with ten minutes to go, with five, and as the court's time is up.
+- **Court Time** (`until` in the match, chosen among New Match's rules): the Watch taps the wrist with ten minutes to go, with five, and as the court's time is up.
 - **The score on the Lock Screen and in the Dynamic Island** (`targets/live`, `modules/umpire/ios/Live.swift`, `src/live.js`), a Live Activity that begins as a
   match is opened here, and closes a while after it is over.
 - **iCloud** (`src/backup.js`, `modules/umpire/ios/Cloud.swift`): the matches, without what the Watch measured, in one's own iCloud, so that another iPhone of
@@ -87,7 +87,7 @@ tennis broker"), wherever it is given whole (`src/core/brand.js`); under its ico
   The Watch says how things stand each time it opens. A match set up here and never begun there is let go of after ten
   minutes, as the Watch would no longer begin it.
 - **There is a way on from every page** (the same day: "Review the whole app for these issues"): a page whose match has gone
-  gives way to the one before it, and one that can't be drawn says so, with Try Again and New Match (`src/screens/Problem.js`).
+  gives way to the one before it, and one that can't be drawn says so, with Try Again and the first page (`src/screens/Problem.js`).
   Whatever is waited for has an end: a name's recording, a reel cancelled while its page doesn't answer. What the app keeps is
   written twice, so that being stopped half way through a write loses nothing (`src/store.js`). `tools/walk.mjs` holds it to this.
 - **The match on the Watch is a scoreboard** (Francisco, 25 December 2026: "pragmatic one; it's for a sport so needs to be
@@ -156,15 +156,25 @@ tennis broker"), wherever it is given whole (`src/core/brand.js`); under its ico
 
 ## How it looks
 
-Three screens, one after another, and nothing before them (Francisco, 25 December 2026, of the third design shown: "That looks
-great"; "polished, clean, minimalist where it counts, meaningful where it needs to"): **New Match**, whose names, server and
-format are changed where they stand; **the scoreboard**; and **the match**, told in a sentence, its points as one line, then its
-numbers. Matches and Players are behind one small button, Settings behind the other.
+Kept to what matters (Francisco, 25 December 2026, of the third design shown: "That looks great"; "polished, clean, minimalist where it
+counts, meaningful where it needs to"): **the first page** (`src/screens/Home.js`), the last match on its green card, those before it, and
+one button, New Match; **New Match**, a step at a time; **the scoreboard**; and **the match**, told in a sentence, its points as one line,
+then its numbers. Matches and Players are behind one small button, Settings behind the other.
 
+- **New Match is a journey of three steps** (Francisco, 27 December 2026: "The app should have a familiar journey like the tennis broker as in
+  with steps before the match, one of them being the rules and configuration of the match etc"; `src/screens/New.js`, `src/ui/journey.js`), with
+  The Tennis Broker's own numbered circles at the top, green with a tick once done, and the pages sliding across under them: **Players**
+  (Who's Playing?), **Rules** (how long it is, short sets, a match tie-break, sudden-death deuce, a warm-up, timed changes of ends, Court
+  Time; only what the length chosen has a use for) and **Start** (Who Serves First?, a coin to toss or a player to tap, the speaker, and Start on
+  Apple Watch). What was a page of menus is all in sight. Back is to the step before, a name tapped on the last step goes back to its seat,
+  and a match called off before the Watch has begun it is back at its last step.
+- **It starts with nobody in it** (the same day: "a new match should always have empty players, right now it seems to be starting from the
+  last match's value"), each time New Match is pressed, on the Watch too (`afresh` in `src/core/setup.js` and `Match.swift`): only how the
+  last was played stays, singles or doubles and its rules.
 - **The match stands on a green card, the rest on panels** (Francisco, once 1.1.0 (7) was on an iPhone: "The app interface looks
   barebones"; `src/ui/card.js`, `matchup.js`, `result.js`). One deep green card to a page, lit from its top corners as The Tennis
-  Broker's are, for what the page is about: the match being set up, with the two sides' head to head; the one being played, its
-  score, its line so far and its numbers under it; the one that is over; a player. Recent matches are on the first page, each with
+  Broker's are, for what the page is about: the match about to begin, with the two sides' head to head; the one being played, its
+  score, its line so far and its numbers under it; the one that is over; a player. Earlier matches are on the first page, each with
   its line drawn small, and Matches opens on how many were played and won. Every small word on the card is held to 4.5:1 with its
   lights at their strongest (`test/look.test.mjs`). The scoreboard stays bare: two scores, as large as they go.
 - **Your groups in The Tennis Broker** (the same day: "Can it connect to tennis broker groups to access players list, etc?", and
@@ -184,7 +194,7 @@ numbers. Matches and Players are behind one small button, Settings behind the ot
 - **iPhone Duo's status** is kept clear of (`src/ui/shape.js` `STATUS`, measured on Francisco's screenshots): the page's small
   buttons stand on its line, under the battery's ring, with an activity in the Dynamic Island or without.
 
-- **Who's Playing?** is asked as a match is set up (Francisco, the same evening: "Players name shouldn't be a menu, it should ask for
+- **Who's Playing?** is New Match's first step (Francisco, the evening of 25 December 2026: "Players name shouldn't be a menu, it should ask for
   players when setting a match and store them as players (like the tennis broker)"; `src/screens/Who.js`): the seats, and every
   player kept, A to Z. A tap seats one and goes on to the next empty seat, a tap on one already in takes them out, and a name
   typed is a new player, kept. There is one list of players for the whole app, with no groups; Players, beside Matches, is the
@@ -362,7 +372,7 @@ broker uses, what should vary, where required is the text"; "scores are always t
 - **Names** are recorded from iPhone with an ElevenLabs key of one's own (the key is kept in the Keychain), whole lines at a time and ahead
   of when they are wanted (`src/names.js`, `src/core/ahead.js`): the first game's for whoever is chosen to play, then whatever the next game can
   bring, as each point is played. One game ahead was always enough (400 matches played by a script). A line is kept for good, so a player's
-  first match asks for the most, some 50 lines and 1,000 credits, and a tenth some 17 lines and 340 (the same script). New Match says what
+  first match asks for the most, some 50 lines and 1,000 credits, and a tenth some 17 lines and 340 (the same script). Its last step says what
   stopped one; with no key, the score is called without names. A name can be heard, and recorded again, in Settings › Players' Names.
   In doubles that is each player's own name, for who serves, and the pair's together ("Ana and Ben"), for the score.
 

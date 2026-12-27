@@ -1,194 +1,166 @@
-/* The app's first page. A match to begin: who is playing (Who.js asks, from the players kept here), on the green card, with
-   how they have done against each other before; who serves and what kind of match, each tapped to change it; and one button.
-   Under them the last match played, or for somebody new what the app does. The match is begun on Apple Watch, which keeps
-   its score; while one is being played there, the page is that match: its score, its numbers so far, and the way to its
-   scoreboard. */
+/* New Match, a step at a time, as The Tennis Broker's New Session is (Francisco, 27 December 2026: "The app should have a familiar journey
+   like the tennis broker as in with steps before the match, one of them being the rules and configuration of the match etc"): who is
+   playing (Who.js), its rules, and who serves first, by hand or by the coin, with the speaker it will be called from. Its last button
+   begins it on Apple Watch, which keeps its score. It starts with nobody in it each time (Home.js); what has been chosen, and the step it
+   is at, are kept while something else is opened from it, and by a match called off before it began. */
 import React, { useEffect, useState } from 'react';
-import { AppState, StyleSheet, View } from 'react-native';
-import { watch } from '../../modules/umpire';
-import { useAccount } from '../account';
-import { useBackup } from '../backup';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { linesFor } from '../core/ahead';
-import { formatWords, isOver, sampleOf, sideLabels } from '../core/match';
-import { statsFor } from '../core/players';
-import { formatItems, formatPicked, lengthWords, nobody, serveItems, serveIn, servePicked, serveWords } from '../core/setup';
-import { momentsOf, tellingOf } from '../core/stats';
+import { courtTimes, sampleOf, sideLabels } from '../core/match';
+import { lengths, ruled, rules, serverPicked, servers } from '../core/setup';
 import { hear, stopHearing, useHearing } from '../hearing';
 import { STOPPED, useStopped } from '../names';
-import { previewMenu, previewScreen } from '../preview';
-import { TRIAL } from '../trial';
-import { begin, callHere, calling, canSay, canServe, setUp, useUmpire } from '../umpire';
+import { previewMenu } from '../preview';
+import { begin, canSay, canServe, setUp, useUmpire } from '../umpire';
 import { Panel } from '../ui/card';
-import { useEnd } from '../ui/end';
 import { HearRound } from '../ui/hear';
-import { ClockIcon, GearIcon, SpeakerIcon, WatchIcon } from '../ui/icons';
-import { Compared, Go, Round, Row, Rows, Rule, Section, SwitchRow, Tx } from '../ui/kit';
-import { Playing, Setting } from '../ui/matchup';
-import { MenuCapsule } from '../ui/menu';
-import { Page, usePaneWidth, useShape } from '../ui/page';
-import { Result } from '../ui/result';
+import { SpeakerIcon, WatchIcon } from '../ui/icons';
+import { Journey } from '../ui/journey';
+import { Disc, Go, Row, Rows, Rule, Section, SwitchRow, Tx } from '../ui/kit';
+import { Setting } from '../ui/matchup';
+import { Body, usePaneWidth, useShape } from '../ui/page';
 import { SpeakerCapsule, useSpeaker } from '../ui/speaker';
-import { useColours, useType, useBig } from '../ui/theme';
+import { themed, useBig, useColours, useType } from '../ui/theme';
+import { useWatch, WatchRow } from '../ui/watch';
 import { clockOf } from '../when';
 import Toss from './Toss';
+import Who from './Who';
 
-const LARGEST = { phone: [54, 40], closed: [48, 36], tall: [52, 44], open: [66, 52], low: [32, 28] }; // names, in singles and in doubles
+const STEPS = ['Players', 'Rules', 'Start'];
+const LARGEST = { phone: [46, 36], closed: [44, 34], tall: [52, 44], open: [66, 52], low: [32, 28] }; // names, in singles and in doubles
 
-// what stands in the way of the Watch, or null
-function watchTrouble() {
-  if (previewScreen) return null;
-  const w = watch();
-  if (!w.paired) return 'Pair an Apple Watch with this iPhone to keep score.';
-  if (!w.installed) return 'Install Umpire on Apple Watch, in the Watch app.';
-  return null;
-}
-function useWatch() {
-  const [trouble, setTrouble] = useState(watchTrouble);
-  useEffect(() => {
-    const look = () => setTrouble(watchTrouble());
-    // paired or installed while the app was away, or a moment after it opened
-    const later = setTimeout(look, 1500);
-    const sub = AppState.addEventListener('change', (now) => { if (now === 'active') look(); });
-    return () => { clearTimeout(later); sub.remove(); };
-  }, []);
-  return trouble;
-}
-
-let asked = false; // who is playing, since the app opened: a match can be played without names
-
-// For somebody new, in place of a last match.
-function Welcome({ go, inCloud, restore }) {
+/* When the court is booked to, if it is: with ten minutes to go, with five, and as it is up, Apple Watch taps the wrist and the umpire says
+   so. The times open under the row. It can be put in or changed on the Watch as they play. */
+function CourtTime({ until, onPick }) {
+  const T = useType();
   const C = useColours();
-  const line = (Icon, title, detail) => <Row key={title} left={<View style={s.icon}><Icon size={26} color={C.you} /></View>} title={title} detail={detail} label={`${title}. ${detail}`} />;
-  return (
-    <Rows>
-      {inCloud ? <Row title={`Restore ${inCloud} ${inCloud === 1 ? 'Match' : 'Matches'} from iCloud`} step onPress={restore} /> : null}
-      {line(WatchIcon, 'Score on Apple Watch', 'Tap whoever won the point.')}
-      {line(SpeakerIcon, 'Hear every call', 'This iPhone calls the score out loud.')}
-      {line(ClockIcon, 'Look back on it', 'Each match is kept, with its numbers and a reel.')}
-      <Row title="See a Sample Match" step opens onPress={() => go('match', TRIAL)} />
-    </Rows>
+  const s = useS();
+  const [open, setOpen] = useState(previewMenu === 'court');
+  const [times] = useState(() => { const all = courtTimes(); return !until || all.includes(until) ? all : [until, ...all].sort((a, b) => a - b); });
+  const pick = (at) => () => { onPick(at); setOpen(false); };
+  const one = (at, words, label) => (
+    <Pressable key={words} accessibilityRole="radio" accessibilityLabel={label} accessibilityState={{ checked: until === at }} onPress={pick(at)} style={({ pressed }) => [s.time, until === at && s.on, { opacity: pressed ? 0.5 : 1 }]}>
+      <Tx maxFontSizeMultiplier={1.4} style={[T.body, T.num, until === at && { color: C.onLime, fontWeight: '600' }]}>{words}</Tx>
+    </Pressable>
   );
-}
-
-function SoFar({ match, most, tight, moments }) {
-  const T = useType();
-  const stats = statsFor(match);
-  const names = sideLabels(match.setup);
-  if (!stats) return <Panel style={s.note}><Tx style={T.say}>Each point shows here as it’s played on Apple Watch.</Tx></Panel>;
-  const told = moments ? momentsOf(match, stats) : [];
-  return (
-    <View style={s.parts}>
-      <Section title="So far"><Panel>{tellingOf(stats).slice(0, most).map((r, i) => <React.Fragment key={r.title}>{i ? <Rule inset /> : null}<Compared {...r} names={names} tight={tight} /></React.Fragment>)}</Panel></Section>
-      {told.length ? <Section title="Moments"><Rows>{told.map((m) => <Row key={m.label} title={m.label} detail={m.line} value={m.big} />)}</Rows></Section> : null}
-    </View>
-  );
-}
-
-export default function New({ go }) {
-  const T = useType();
-  const sh = useShape();
-  const { match, matches, people, says, setup, warm } = useUmpire();
-  const trouble = useWatch();
-  const stopped = useStopped();
-  const heard = useSpeaker();
-  const { live: followed } = useAccount();
-  const { waiting: inCloud, restore } = useBackup();
-  const trying = useHearing();
-  useEffect(() => stopHearing, []);
-  const silent = stopped ? linesFor(setup, says).find((l) => l.own[1] && !canSay(l.words)) : null;
-  const unsaid = silent ? silent.own[1] : null;
-  const [toss, setToss] = useState(null);
-  const [coin, setCoin] = useState(previewMenu === 'coin');
-  const live = match && !isOver(match) ? match : null;
-  const [end, asking] = useEnd(live);
-  const following = !!live && followed === live.id;
-  const { kind, pad, h, mid } = sh;
-  const pairs = setup.kind === 'doubles';
-  const [left, right] = [usePaneWidth(true, false), usePaneWidth(true, true)];
-
-  const change = (next) => setUp({ ...setup, ...next });
-  const choose = (at = null) => { asked = true; go('who', at); };
-  const pickServe = (id) => { const x = servePicked(id); if (!x) { setCoin(true); return; } setToss(null); change(x); };
-  const start = () => { begin(setup, toss); setToss(null); go('board'); };
-
-  // as tall as its half of an open Duo, else as its words are
-  const head = pad.t + 61;
-  const tall = kind === 'open' ? h - head - pad.b : kind === 'tall' ? mid - head - 30 : kind === 'phone' ? 268 : 0;
-  const card = live
-    ? <Playing match={live} warm={!!warm} w={left} onPress={() => go('board')} tall={kind === 'open' || kind === 'tall' ? tall : 0} line={kind === 'open' ? h - head - pad.b - 250 : kind === 'phone' ? 190 : kind === 'closed' ? 160 : 0} short={kind === 'low'} />
-    : <Setting {...{ setup, matches, choose }} w={left} most={LARGEST[kind][pairs ? 1 : 0]} apart={kind === 'tall' || kind === 'low'} tall={tall} />;
-
-  const under = useBig() || right < 330;
-  const half = under ? right : (right - 10) / 2;
-  const chooses = (
-    <View style={s.under}>
-      <View style={under ? s.under : s.beside}>
-        <MenuCapsule name="serve" title={serveIn(setup, setup.first, half - 52)} ball items={serveItems(setup, setup.first)} onPick={pickServe} label={`${serveWords(setup, setup.first)} first`} style={under ? null : s.half} />
-        <MenuCapsule name="format" title={lengthWords(setup)} arrows items={formatItems(setup)} onPick={(id) => change(formatPicked(setup, id))} label={`The match: ${formatWords(setup.format)}`} style={under ? null : s.half} />
-      </View>
-      {heard ? (
-        <View style={s.beside}>
-          <View style={s.half}><SpeakerCapsule to={heard} w={right - 60} /></View>
-          <HearRound of={trying && trying.id === 'speaker' ? trying : null} title="the umpire" onPress={() => hear('speaker', sampleOf(says, [...setup.players.flat(), ...people].find(canServe)).recordings)} />
-        </View>
-      ) : null}
-    </View>
-  );
-  // as many of the last matches as there is room for
-  const last = matches.slice(0, kind === 'open' ? 3 : kind === 'tall' ? 2 : kind === 'phone' && !pairs && h > (heard ? 900 : 780) ? 2 : 1);
-  const rest = live ? (
-    <View style={s.parts}>
-      <Rows>
-        <SwitchRow title="Call the Score" detail="With iPhone locked or another app open, too." value={calling()} onChange={callHere} />
-        {live.until ? <Row title="Court Time" value={`Until ${clockOf(live.until)}`} /> : null}
-        <Row title="Follow Live" detail="A link to watch the score." value={following ? 'On' : null} opens onPress={() => go('link', live.id)} label={`Follow live${following ? ', on' : ''}`} />
-      </Rows>
-      <SoFar match={live} most={kind === 'open' ? 6 : 3} tight={right < 330} moments={kind === 'open'} />
-    </View>
-  ) : (
-    <View style={s.parts}>
-      {trouble ? <Rows><Row left={<View style={s.icon}><WatchIcon size={26} /></View>} title={trouble} /></Rows> : null}
-      {chooses}
-      {nobody(setup) && !asked ? null : <Rows><Row title="Court Time" value={setup.until ? `Until ${clockOf(setup.until)}` : 'Off'} opens onPress={() => go('court')} /></Rows>}
-      {unsaid ? <Rows><Row left={<View style={s.icon}><SpeakerIcon size={26} /></View>} title={`The umpire can’t say ${unsaid}`} detail={STOPPED[stopped]} opens onPress={() => (['none', 'refused'].includes(stopped) ? go('connect', 'elevenlabs') : go('names'))} /></Rows> : null}
-      {last.length ? <Section title={last.length > 1 ? 'Recent matches' : 'Last match'}><Panel>{last.map((m, i) => <React.Fragment key={m.id}>{i ? <Rule inset /> : null}<Result match={m} tight={right < 300} onPress={() => go('match', m.id)} /></React.Fragment>)}</Panel></Section> : <Welcome go={go} inCloud={inCloud} restore={restore} />}
-    </View>
-  );
-  // two of a width, or where there is little each as wide as its words
-  const foot = kind === 'low' ? s.words : s.half;
-  const button = live ? <View style={s.feet}><Go plain title="End Match" onPress={end} style={foot} /><Go title="Scoreboard" onPress={() => go('board')} style={foot} /></View>
-    : nobody(setup) && !asked ? <Go title="Choose Players" onPress={() => choose()} />
-    : <Go title={kind === 'low' ? 'Start on Watch' : 'Start on Apple Watch'} icon={WatchIcon} onPress={start} disabled={!!trouble} />;
   return (
     <>
-      <Page
-        title={live ? 'Playing Now' : 'New Match'}
-        actions={(
-          <>
-            <Round icon={ClockIcon} label="Matches" onPress={() => go('matches')} />
-            <Round icon={GearIcon} label="Settings" onPress={() => go('settings')} />
-          </>
-        )}
-        over
-        near
-        left={card}
-        right={rest}
-        foot={button}
-      />
-      {coin ? <Toss setup={setup} onClose={() => setCoin(false)} onChosen={(won, does) => { setCoin(false); setToss({ won, serve: does }); change({ server: does ? won : 1 - won, first: null }); }} /> : null}
-      {asking}
+      <Row title="Court Time" detail="Taps your wrist as it runs out." value={until ? clockOf(until) : 'Off'} onPress={() => setOpen(!open)} label={`Court Time, ${until ? `until ${clockOf(until)}` : 'off'}`} />
+      {open ? <View style={s.times} accessibilityRole="radiogroup" accessibilityLabel="The court is booked until">{one(null, 'Off', 'Off')}{times.map((at) => one(at, clockOf(at), `Until ${clockOf(at)}`))}</View> : null}
     </>
   );
 }
 
-const s = StyleSheet.create({
-  parts: { gap: 24 },
+function Rules({ setup, change, back, on }) {
+  const low = useShape().kind === 'low';
+  const big = useBig(); // too tall then to stand above the fold
+  const { score, clock } = rules(setup);
+  const turn = (id) => () => change(ruled(setup, id));
+  const switches = (list) => list.map((x) => <SwitchRow key={x.id} title={x.name} detail={x.detail} value={x.on} onChange={turn(x.id)} />);
+  return (
+    <Body
+      title={low ? null : 'The Rules'}
+      onBack={back}
+      near
+      over={!big}
+      footRight
+      left={<Rows>{lengths(setup).map((x) => <Row key={x.id} title={x.name} ticked={x.on} onPress={turn(x.id)} />)}</Rows>}
+      right={(
+        <View style={styles.parts}>
+          {score.length ? <Rows>{switches(score)}</Rows> : null}
+          <Panel>{switches(clock).map((row) => <React.Fragment key={row.key}>{row}<Rule inset /></React.Fragment>)}<CourtTime until={setup.until} onPick={(until) => change({ until })} /></Panel>
+        </View>
+      )}
+      foot={<Go title="Continue" onPress={on} />}
+    />
+  );
+}
+
+function Start({ setup, change, go, back, choose, toss, setToss, onCoin, start }) {
+  const { matches, people, says } = useUmpire();
+  const { kind, pad, h, mid } = useShape();
+  const trouble = useWatch();
+  const stopped = useStopped();
+  const speaker = useSpeaker();
+  const trying = useHearing();
+  useEffect(() => stopHearing, []);
+  const [left, right] = [usePaneWidth(true, false), usePaneWidth(true, true)];
+  const silent = stopped ? linesFor(setup, says).find((l) => l.own[1] && !canSay(l.words)) : null;
+  const unsaid = silent ? silent.own[1] : null;
+  const labels = sideLabels(setup);
+  const pick = (id) => () => {
+    const next = serverPicked(id);
+    // which of the pair the coin gave it to, or somebody else after all
+    if (toss && next.server !== setup.server) setToss(null);
+    change(next);
+  };
+  const low = kind === 'low';
+  // as tall as its half of an open Duo, else as its words are
+  const tall = kind === 'open' ? h - pad.t - 115 - pad.b : kind === 'tall' ? mid - pad.t - 115 - 30 : 0;
+  const pair = toss && setup.first == null && servers(setup, null, true).every((x) => !x.on);
+  return (
+    <Body
+      title={low ? null : 'Who Serves First?'}
+      onBack={back}
+      near
+      over
+      footRight
+      left={<Setting {...{ setup, matches, choose }} w={left} most={LARGEST[kind][setup.kind === 'doubles' ? 1 : 0]} apart={kind === 'tall' || low} tall={tall} />}
+      right={(
+        <View style={styles.parts}>
+          <Section footer={toss ? `${labels[toss.won]} won the toss and chose to ${toss.serve ? 'serve' : 'receive'}.${pair ? ' Apple Watch asks which of the pair begins, or choose here.' : ''}` : null}>
+            <Rows>
+              <Row title="Toss a Coin" step opens left={<View style={styles.coin} />} onPress={onCoin} />
+              {servers(setup, setup.first, !!toss).map((x) => <Row key={x.id} title={x.name} left={<Disc name={x.name} side={x.side} />} ticked={x.on} onPress={pick(x.id)} label={`${x.name} serves first`} />)}
+            </Rows>
+          </Section>
+          {speaker ? (
+            <View style={styles.beside}>
+              <View style={styles.half}><SpeakerCapsule to={speaker} w={right - 60} /></View>
+              <HearRound of={trying && trying.id === 'speaker' ? trying : null} title="the umpire" onPress={() => hear('speaker', sampleOf(says, [...setup.players.flat(), ...people].find(canServe)).recordings)} />
+            </View>
+          ) : null}
+          {unsaid ? <Rows><Row left={<View style={styles.icon}><SpeakerIcon size={26} /></View>} title={`The umpire can’t say ${unsaid}`} detail={STOPPED[stopped]} opens onPress={() => (['none', 'refused'].includes(stopped) ? go('connect', 'elevenlabs') : go('names'))} /></Rows> : null}
+          {trouble ? <Rows><WatchRow words={trouble} /></Rows> : null}
+        </View>
+      )}
+      foot={<Go title={low ? 'Start on Watch' : 'Start on Apple Watch'} icon={WatchIcon} onPress={start} disabled={!!trouble} />}
+    />
+  );
+}
+
+export default function New({ go, back, id }) {
+  const { setup } = useUmpire();
+  const { step } = setup;
+  const [toss, setToss] = useState(null);
+  const [coin, setCoin] = useState(previewMenu === 'coin');
+  const [tapped, setTapped] = useState(id); // the seat to fill, once a name has been tapped on the last step
+  const change = (next) => setUp({ ...setup, ...next });
+  const to = (next) => change({ step: next });
+  const before = () => { if (step) { setTapped(null); to(step - 1); } else back(); };
+  const on = () => to(step + 1);
+  const start = () => { begin(setup, toss); go('board', null, true); };
+  return (
+    <>
+      <Journey steps={STEPS} at={step} onBack={before}>
+        <Who tapped={tapped} back={before} on={on} />
+        <Rules {...{ setup, change, on }} back={before} />
+        <Start {...{ setup, change, go, toss, setToss, start }} back={before} choose={(seat) => { setTapped(seat); to(0); }} onCoin={() => setCoin(true)} />
+      </Journey>
+      {coin ? <Toss setup={setup} onClose={() => setCoin(false)} onChosen={(won, does) => { setCoin(false); setToss({ won, serve: does }); change({ server: does ? won : 1 - won, first: null }); }} /> : null}
+    </>
+  );
+}
+
+const styles = StyleSheet.create({
+  parts: { gap: 18 },
   beside: { flexDirection: 'row', gap: 10 },
-  under: { gap: 12 },
   half: { flex: 1 },
-  words: { flexGrow: 1 },
-  feet: { flexDirection: 'row', gap: 10 },
-  icon: { width: 32, alignItems: 'center' },
-  note: { padding: 18 },
+  icon: { width: 36, alignItems: 'center' },
+  coin: { width: 36, height: 36, borderRadius: 18, backgroundColor: '#D5DAD7', borderWidth: 3, borderColor: '#F1F4F2', boxShadow: '0 0 0 1px rgba(15, 21, 18, 0.18)' }, // the silver one it is (ui/coin.js)
 });
+const useS = themed((C) => StyleSheet.create({
+  times: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingHorizontal: 18, paddingBottom: 16 },
+  time: { minWidth: 76, height: 44, borderRadius: 22, paddingHorizontal: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: C.fill },
+  on: { backgroundColor: C.lime },
+}));

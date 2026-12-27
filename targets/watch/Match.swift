@@ -10,6 +10,14 @@ struct Setup: Equatable {
     var server = 0
     var format = Format()
 
+    /// Played the same way, with nobody in it yet: what a new match starts from (src/core/setup.js afresh).
+    var afresh: Setup {
+        var next = self
+        next.players = Setup().players
+        next.server = 0
+        return next
+    }
+
     static func clean(_ name: String) -> String {
         let one = name.split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
         return String(one.prefix(20)).trimmingCharacters(in: .whitespaces)

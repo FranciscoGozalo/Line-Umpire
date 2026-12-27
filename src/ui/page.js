@@ -2,13 +2,13 @@
    an iPhone; two halves where the sides of the screen can be apart, with nothing across an iPhone Duo's fold.
 
      title      large, at the head of the page         bar     a few words between the buttons at the top, soft
-     tool       a control beside the way back, in the words' place
      onBack     the way back, top left                 actions the page's small buttons, at the top, or in the Duo's column
      left right its two halves, one after the other in a column; only left, and it has the whole width
      near       its second half stands close under the first in a column, as one thing
      over       on an open Duo upright: left above the fold and right below it, instead of one long column
      foot       its main button: under the right half on an open Duo, under the left one where it is low, else at the foot
      footLeft   something at the foot of the left half (else at the foot)
+     footRight  true: the foot under the right half where it is low, too
      within     which of the page's own parts is open, for one that opens in its place: it starts at its head, and the page is
                 back where it was once it closes (null)
    */
@@ -102,53 +102,57 @@ function Pane({ box, pad, top, foot, back, children, still, within = null }) {
   );
 }
 
-export function Page({ title, bar, tool, onBack, actions, left, right, over, near, foot, footLeft, within }) {
+/* What a page is of, without its ground and the buttons at its top: one of the steps of a journey is that alone (journey.js). */
+export function Body({ title, onBack, left, right, over, near, foot, footLeft, footRight, within }) {
   const sh = useShape();
   const T = useType();
   const { w, h, pad, mid, kind } = sh;
-  const beside = Math.min(320, usePaneWidth(!!right, false) - 54);
   const two = sh.side && !!right;
   const fold = kind === 'tall' && over && !!right;
   const top = pad.t + (onBack ? 60 : 6);
   const head = title ? <Tx key="title" style={[T.title, s.title]} accessibilityRole="header">{title}</Tx> : null;
   const inside = { paddingLeft: pad.l, paddingRight: pad.r };
-  let panes;
-  let feet = [];
   if (two) {
     const gap = kind === 'open' ? 36 : 15;
     const at = [{ paddingLeft: pad.l, paddingRight: gap }, { paddingLeft: gap, paddingRight: pad.r }];
-    const own = [footLeft || (kind === 'low' && foot), kind === 'low' && !footLeft ? null : foot];
-    panes = (
+    const under = kind === 'low' && !footLeft && !footRight; // the foot is on the left
+    const own = [footLeft || (under && foot), under ? null : foot];
+    return (
       <>
         <Pane key="l" box={{ left: 0, top: 0, width: mid, height: h }} pad={at[0]} top={top} foot={!!own[0]} back={!!onBack}>{head}{left}</Pane>
         <Pane key="r" box={{ left: mid, top: 0, width: w - mid, height: h }} pad={at[1]} top={pad.t + 2} foot={!!own[1]} within={within}>{right}</Pane>
+        {own.map((x, i) => x && <View key={i} style={[s.at, { bottom: pad.b, left: i ? mid + gap : pad.l, width: i ? w - mid - gap - pad.r : mid - gap - pad.l }]}>{x}</View>)}
       </>
     );
-    feet = own.map((x, i) => x && <View key={i} style={[s.at, { bottom: pad.b, left: i ? mid + gap : pad.l, width: i ? w - mid - gap - pad.r : mid - gap - pad.l }]}>{x}</View>);
-  } else if (fold) {
-    panes = (
-      <>
-        <Pane key="l" box={{ left: 0, top: 0, width: w, height: mid }} pad={inside} top={top} back={!!onBack} still>{head}{left}</Pane>
-        <Pane key="r" box={{ left: 0, top: mid, width: w, height: h - mid }} pad={inside} top={18} foot={!!foot} within={within}>{right}</Pane>
-      </>
-    );
-  } else {
-    panes = <Pane key="l" box={{ left: 0, top: 0, width: w, height: h }} pad={inside} top={top} foot={!!(foot || footLeft)} back={!!onBack} within={within}>{head}{left}{right ? <View style={near ? s.near : s.next}>{right}</View> : null}</Pane>;
   }
-  if (!two && (foot || footLeft)) {
-    const wide = Math.min(w - pad.l - pad.r, 380);
-    feet = [<View key="f" style={[s.at, { bottom: pad.b, left: pad.l + (w - pad.l - pad.r - wide) / 2, width: wide }]}>{foot || footLeft}</View>];
-  }
+  const wide = Math.min(w - pad.l - pad.r, 380);
+  return (
+    <>
+      {fold ? (
+        <>
+          <Pane key="l" box={{ left: 0, top: 0, width: w, height: mid }} pad={inside} top={top} back={!!onBack} still>{head}{left}</Pane>
+          <Pane key="r" box={{ left: 0, top: mid, width: w, height: h - mid }} pad={inside} top={18} foot={!!foot} within={within}>{right}</Pane>
+        </>
+      ) : <Pane key="l" box={{ left: 0, top: 0, width: w, height: h }} pad={inside} top={top} foot={!!(foot || footLeft)} back={!!onBack} within={within}>{head}{left}{right ? <View style={near ? s.near : s.next}>{right}</View> : null}</Pane>}
+      {foot || footLeft ? <View style={[s.at, { bottom: pad.b, left: pad.l + (w - pad.l - pad.r - wide) / 2, width: wide }]}>{foot || footLeft}</View> : null}
+    </>
+  );
+}
+
+export function Page({ bar, actions, ...of }) {
+  const { onBack, right } = of;
+  const sh = useShape();
+  const T = useType();
+  const { w, h, pad, mid } = sh;
+  const two = sh.side && !!right;
   const buttons = React.Children.toArray(actions && actions.props ? actions.props.children : actions).filter(Boolean).length;
   // the words at the top stand clear of the buttons beside them
   const side = sh.side || sh.column ? null : 8 + Math.max(1, buttons) * 54;
   return (
     <View style={s.fill}>
       <Ground w={w} h={h} />
-      {panes}
-      {feet}
+      <Body {...of} />
       {onBack ? <View style={[s.at, { left: pad.l - 4, top: pad.t }]}><Round icon={Chevron} label="Back" onPress={onBack} /></View> : null}
-      {tool ? <View style={[s.at, { left: pad.l + 54, top: pad.t, width: beside }]}>{tool}</View> : null}
       {bar ? (
         <View style={[s.at, s.bar, side == null ? { left: pad.l + 52, top: pad.t, width: (two ? mid : w - pad.r) - pad.l - 60 } : { left: pad.l + side - 12, right: pad.r + side - 12, top: pad.t, alignItems: 'center' }]}>
           <Tx numberOfLines={1} maxFontSizeMultiplier={1.2} style={T.soft}>{bar}</Tx>
