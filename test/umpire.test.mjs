@@ -30,7 +30,7 @@ const PLAYED = [
   ['but not straight after anything else', '....f.r.0.r.', 'faults arm', [[1, 0, 'fault'], [3, 0, 'score_fifteen_love']], '0 first serve'],
   ['a name changed on iPhone, in the match in play', '0.n.0.', 'named', [[1, 0, 'score_fifteen_love'], [3, 0, 'score_thirty_love']], '00 first serve', 'named ["Anna", "Ben"] ["Anna", "Ben"] ["Anna", "Ben"]'],
   ['nor unless it was asked for', '....r..', 'faults', [], ' first serve'],
-  ['the score put right is called, and play goes on from it', '0.s.0..', 'quiet', [[1, 0, 'score_fifteen_love'], [2, 0, 'correction', 'score_fifteen_forty'], [3, 0, 'game', 'games_4_2']], '011110000111100000000 first serve'],
+  ['the score put right is called, and play goes on from it', '0.s.0..', 'quiet', [[1, 0, 'score_fifteen_love'], [2, 0, 'correction', 'score_fifteen_forty'], [3, 0, 'game', 'games_4_2']], '0000111100001111000001000 first serve'],
   ['and Undo takes the whole of it back', '0.s.u..', 'quiet', [[1, 0, 'score_fifteen_love'], [2, 0, 'correction', 'score_fifteen_forty']], '0 first serve'],
   ['the court’s time is up', 'c...', 'quiet', [[1, 1, 'time']], ' first serve'],
   ['but a point just given is called first', '0.c.....', 'quiet', [[1, 0, 'score_fifteen_love'], [2, 3, 'time']], '0 first serve'],

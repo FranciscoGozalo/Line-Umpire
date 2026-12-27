@@ -18,7 +18,7 @@ on:
         required: false
         default: everything
       pages:
-        description: "With watch or iphone: only these pages (match names long…; new-first who scoreboard making…), for a change to a few; none: all of them"
+        description: "With watch or iphone: only these pages (match names long…; new-first who scoreboard making…; live for the Lock Screen and the calls behind it), for a change to a few; none: all of them"
         required: false
         default: ""
       device:
@@ -130,6 +130,8 @@ jobs:
           test 0 = "$ON_WATCH" && test "$WANT" = "$ON_PHONE"
           # what goes on the Watch's face is inside the Watch's app
           test -d "$WATCHAPP/PlugIns/UmpireFace.appex" || { echo "Nothing for the Watch's face"; ls -R "$WATCHAPP" | head -40; exit 1; }
+          # and what goes on iPhone's Lock Screen inside iPhone's
+          test -d "$APP/PlugIns/UmpireLive.appex" || { echo "Nothing for the Lock Screen"; ls -R "$APP/PlugIns" 2>/dev/null | head -40; exit 1; }
           for KEY in CFBundleIdentifier CFBundleShortVersionString CFBundleVersion WKCompanionAppBundleIdentifier WKRunsIndependentlyOfCompanionApp WKBackgroundModes; do
             echo "Watch app $KEY: $(/usr/libexec/PlistBuddy -c "Print :$KEY" "$WATCHAPP/Info.plist" 2>/dev/null | tr '\n' ' ')"
           done
@@ -201,7 +203,13 @@ jobs:
           show "screen=board&match=pro" iphone-10-pro-set
           show "screen=board&start=away" iphone-11-waiting
           show "screen=board&match=over" iphone-12-over
+          show "screen=court" iphone-12-court
           show "screen=matches" iphone-13-matches
+          show "screen=records" iphone-13-records
+          show "screen=edit" iphone-14-edit
+          show "screen=report" iphone-14-report 14
+          show "screen=account" iphone-18-account
+          show "screen=connect&about=elevenlabs" iphone-18-connect
           show "screen=match" iphone-14-match
           show "screen=match&about=1" iphone-15-match-doubles
           show "screen=numbers" iphone-16-numbers
@@ -288,7 +296,7 @@ jobs:
       # same match on an iPhone where nobody has opened it: the app is put away before a word of it comes, and isn't to say one. A
       # simulator may let an app run on where an iPhone would stop it: what iOS says of why it runs (runningboardd) is kept with the calls.
       - name: Call the score with iPhone away and locked
-        if: inputs.only != 'watch' && inputs.pages == ''
+        if: inputs.only != 'watch' && (inputs.pages == '' || contains(inputs.pages, 'live'))
         run: |
           B=com.franciscogozalo.lineumpire
           asked() { xcrun simctl spawn "$IPHONE_SIM" log show --start "$1" --style compact --predicate 'process == "Umpire" AND eventMessage CONTAINS "[Umpire]"' | grep -v "^Timestamp" || true; }
