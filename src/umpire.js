@@ -15,8 +15,9 @@ import { playedIn, readRenames, renamed, renaming } from './core/rename';
 import { keptAs, linked, readLinks } from './core/groups';
 import { nameIds, recordingsOf } from './core/names';
 import { nextSetup, without } from './core/setup';
-import { calledOn, leftIn, letGo, letGoIfLeft, readEnded, readMatches, readStart, remember, saysOf, startOf, takeIn } from './core/state';
+import { calledOn, corrected, leftIn, letGo, letGoIfLeft, readEnded, readMatches, readStart, remember, saysOf, startOf, takeIn } from './core/state';
 import { fileStore } from './store';
+import { forgetSummary, prepareSummary } from './summary';
 import { previewed, previewNamed } from './preview';
 
 const kept = fileStore('umpire.json');
@@ -95,7 +96,7 @@ function share() {
     people, dropped, renames, says, board: calling(), sentAt: Date.now(),
     named: [...have([...new Set(names)].flatMap(recordingsFor))],
     ...(start ? { start: { id: start.id, at: start.at, setup: start.setup, toss: start.toss, first: start.first } } : {}),
-    ...(ended && ended.asked ? { ended: { id: ended.id, at: ended.at } } : {}),
+    ...(ended && ended.asked ? { ended: { id: ended.id, at: ended.at, ...(ended.retired == null ? {} : { retired: ended.retired }) } } : {}),
   });
 }
 
@@ -209,10 +210,11 @@ export function callOff() {
 
 /* ---------- the end of it ---------- */
 
-// Ended here, as it stands: the Watch, which keeps the score, is told to end it too (targets/watch/Start.swift Ended).
-export function end() {
+/* Ended here, as it stands: the Watch, which keeps the score, is told to end it too (targets/watch/Start.swift Ended). retired: the side
+   that couldn't go on, whose other side then won it, or null for a match not finished. */
+export function end(retired = null) {
   if (!state.match || isOver(state.match)) return;
-  set(letGo(state, Date.now(), true));
+  set(letGo(state, Date.now(), true, retired));
   keep();
   share();
 }
@@ -267,13 +269,25 @@ function show(match) {
 
 /* ---------- finished matches ---------- */
 
+// change: { players, sets, retired }, as match.js editMatch has them. Whether anything was changed.
+export function correct(id, change) {
+  const matches = corrected(state.matches, id, change);
+  if (matches === state.matches) return false;
+  const { setup } = matches.find((m) => m.id === id);
+  const used = setup.players.flat().filter(Boolean);
+  set({ matches, people: [...state.people, ...used.filter((n) => !state.people.includes(n))], dropped: state.dropped.filter((n) => !used.includes(n)) });
+  keep();
+  return true;
+}
+
 export function forget(id) {
+  forgetSummary(id);
   set({ matches: state.matches.filter((m) => m.id !== id), gone: [...state.gone, id].slice(-60) });
   keep();
 }
 
 onHeard((theirs) => {
-  const { match: before, start: was } = state;
+  const { match: before, start: was, matches: [had] } = state;
   const called = calling();
   const next = takeIn(state, theirs);
   // told of a match left long ago, as the Watch's last word is each time the app opens; shown all the same where it is why another can't begin
@@ -285,6 +299,7 @@ onHeard((theirs) => {
   if ((match && (!before || before.id !== match.id)) || was !== state.start || called !== calling()) share();
   else tune();
   if (match && !isOver(match) && match.won && (!before || before.won !== match.won)) show(match);
+  if (state.matches[0] && (!had || state.matches[0].id !== had.id)) prepareSummary(state.matches[0]);
 });
 // the names this iPhone knows, for a Watch app opened since
 share();

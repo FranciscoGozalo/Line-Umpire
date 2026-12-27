@@ -8,7 +8,7 @@ import { pictureOf, saidOf } from '../core/picture';
 import { statsFor } from '../core/players';
 import { choices, choose } from '../narrator';
 import { previewScreen } from '../preview';
-import { useUmpire } from '../umpire';
+import { useMatch } from '../trial';
 import { Studio } from '../ui/Studio';
 import { Panel } from '../ui/card';
 import { Colours } from '../ui/colours';
@@ -19,8 +19,7 @@ import { themed, useType } from '../ui/theme';
 import { dayOf, stampOf } from '../when';
 
 export default function Picture({ back, id }) {
-  const { matches } = useUmpire();
-  const match = matches.find((m) => m.id === id);
+  const { match } = useMatch(id);
   return match ? <Of key={id} {...{ back, match }} /> : null;
 }
 function Of({ back, match }) {

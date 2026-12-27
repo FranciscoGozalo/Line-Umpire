@@ -444,7 +444,7 @@ export function numbersIn(line) {
 }
 
 // What a line can't have in it. The first of them, whatever else is right about it; the rest are asked to be put right.
-const NEVER = [
+export const NEVER = [
   [/\b(aces?|forehands?|backhands?|volleys?|smash(es)?|lobs?|drop shots?|rall(y|ies)|down the line|cross-?court|net cord|baseline|passing shots?|shots?|footwork)\b/i, 'says how a point was played, which the score doesn’t show'],
   [/\b(crowds?|spectators?|sweat|tired|exhausted|legs|lungs|injur\w+|nerves?|nervous|hearts?|tears|smil\w+|scream\w*|shout\w*|roar\w*)\b/i, 'says something nobody measured'],
   [/\b(he|she|him|her|his|hers|himself|herself)\b/i, 'says he or she: use the names, or “they”'],
@@ -452,7 +452,7 @@ const NEVER = [
   [/\b(crush\w*|destroy\w*|humiliat\w*|thrash\w*|demolish\w*|embarrass\w*|chok(e|ed|ing)|bottled|hopeless|pathetic|useless|no match for|outclass\w*|no answers?)\b/i, 'is unkind to whoever lost'],
   [/[[\]<>*_#]|https?:/, 'has marks that can’t be read out'],
 ];
-const STOCK = [
+export const STOCK = [
   [/\b(in a world|epic|legend\w*|unforgettable|warriors?|gladiators?|destiny|glory|thrill\w*|nail-?biter|rollercoaster|edge of (your|their) seat|buckle up|david and goliath|heroes|heroic|for the ages)\b/i, 'is a trailer cliché'],
   [/\b(what a match|what a (game|finish|set)|this is it|here we go|there it is|let’s have it|this is why we play|game on|the rest is history|momentum|when it matter(s|ed) most|numbers don’t lie|(tell|tells|told) (the|a|its own) story|moment of truth)\b/i, 'could be said of any match'],
 ];

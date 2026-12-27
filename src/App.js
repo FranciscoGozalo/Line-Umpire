@@ -1,4 +1,4 @@
-/* Umpire on iPhone: one page at a time (New Match, the scoreboard, Matches, a match, its numbers, its reel, a player,
+/* Umpire on iPhone: one page at a time (New Match, the scoreboard, Matches, a match, its numbers, its reel, the way to put it right, a player,
    Settings, the players' names, Who's Playing?), over the state of src/umpire.js. New Match is always the first; Back is to the page a page was opened from.
    No page is a dead end: one whose match has gone gives way to the one before it, and one that can't be drawn to Problem.js. */
 import React, { useEffect, useRef, useState } from 'react';
@@ -10,6 +10,7 @@ import { Sized } from './ui/page';
 import { useColours, useReduceMotion } from './ui/theme';
 import Board from './screens/Board';
 import Match from './screens/Match';
+import Edit from './screens/Edit';
 import Matches from './screens/Matches';
 import Names from './screens/Names';
 import New from './screens/New';
@@ -17,16 +18,18 @@ import Numbers from './screens/Numbers';
 import Picture from './screens/Picture';
 import Player from './screens/Player';
 import Problem from './screens/Problem';
+import Records from './screens/Records';
 import Reel from './screens/Reel';
 import Settings from './screens/Settings';
 import Who from './screens/Who';
 import { useNamesRecorded } from './names';
+import { TRIAL } from './trial';
 import { useUmpire } from './umpire';
 import { isOver } from './core/match';
 
-const SCREENS = { new: New, board: Board, matches: Matches, match: Match, numbers: Numbers, reel: Reel, picture: Picture, player: Player, settings: Settings, names: Names, who: Who };
+const SCREENS = { new: New, board: Board, matches: Matches, match: Match, numbers: Numbers, reel: Reel, picture: Picture, player: Player, edit: Edit, records: Records, settings: Settings, names: Names, who: Who };
 const FIRST = [{ at: 'new' }];
-const OF_A_MATCH = ['match', 'numbers', 'reel', 'picture'];
+const OF_A_MATCH = ['match', 'numbers', 'reel', 'picture', 'edit'];
 
 // A page that fails says so in its own place, with a way on; the rest of the app is as it was.
 class Guard extends React.Component {
@@ -71,7 +74,7 @@ function Pages() {
     seen.current = id;
   }, [id]);
   // its last point taken back on the Watch, a match is being played again and has no page: on to its scoreboard
-  const lost = OF_A_MATCH.includes(at) && !matches.some((m) => m.id === about);
+  const lost = OF_A_MATCH.includes(at) && about !== TRIAL && !matches.some((m) => m.id === about);
   useEffect(() => {
     if (!lost) return;
     const rest = pages.filter((p) => !(OF_A_MATCH.includes(p.at) && p.id === about));

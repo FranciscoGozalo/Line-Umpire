@@ -27,8 +27,7 @@
       },
       "entitlements": {
         "com.apple.developer.healthkit": true,
-        "com.apple.developer.weatherkit": true,
-        "com.apple.developer.private-cloud-compute": true
+        "com.apple.developer.weatherkit": true
       },
       "infoPlist": {
         "UIBackgroundModes": ["audio"],

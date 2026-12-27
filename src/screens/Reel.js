@@ -26,6 +26,7 @@ import { keyNow } from '../elevenlabs';
 import { choices, choose, forgetLines, recordedFor, recordingOf, recordLine, tidy, useStory } from '../narrator';
 import { previewHearing, previewKeys, previewMade, previewMake, previewPane, previewScreen } from '../preview';
 import { composeSong, composing, keepSong, keptSongs, songById, songData, songFor } from '../songs';
+import { useMatch } from '../trial';
 import { hasName, useUmpire } from '../umpire';
 import { Studio } from '../ui/Studio';
 import { Backgrounds } from '../ui/backgrounds';
@@ -85,7 +86,7 @@ function useTracks() {
 }
 
 export default function Reel({ go, back, id }) {
-  const match = useUmpire().matches.find((m) => m.id === id);
+  const { match } = useMatch(id);
   return match ? <Of key={id} {...{ go, back, match }} /> : null;
 }
 function Of({ go, back, match }) {

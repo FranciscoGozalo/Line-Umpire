@@ -11,10 +11,10 @@
    be on the phone"), whose id the match then has (modules/umpire, targets/watch/Start.swift).
    A match can be ended here too, and one the Watch no longer has isn't held on to (Francisco, 26 December 2026: "every time
    I'm opening the app, I'm stuck on a match that doesn't exist"): letGo and takeIn, below. */
-import { endMatch, isOver, newer, readMatch, setupOf } from './match.js';
+import { editMatch, endMatch, isOver, newer, readMatch, setupOf } from './match.js';
 import { asNamed } from './rename.js';
 
-export const MATCHES_KEPT = 300; // a player's page goes back over them (players.js)
+export const MATCHES_KEPT = 3000; // a player's page goes back over them (players.js)
 export const PEOPLE_KEPT = 60; // the players, on the Watch too (Umpire.swift)
 
 const names = (list) => (Array.isArray(list) ? list.filter((n) => typeof n === 'string' && n) : []);
@@ -41,12 +41,13 @@ export function remember(people, used) {
   return [...now, ...names(people).filter((n) => !now.includes(n))].slice(0, PEOPLE_KEPT);
 }
 
-// Finished matches, the latest first, one copy of each; a match without a point isn't kept.
+/* Finished matches, the latest first, one copy of each; a match without a point isn't kept. One corrected here stands over what the
+   Watch says of it, but for what Apple Watch measured, which may come after. */
 export function withMatch(matches, match) {
   const list = Array.isArray(matches) ? matches : [];
   if (!match || !match.won || !isOver(match)) return list;
   const before = list.find((m) => m.id === match.id);
-  if (before && newer(before, match) === before) return list;
+  if (before && newer(before, match) === before) return match.body && !before.body ? list.map((m) => (m === before ? { ...m, body: match.body } : m)) : list;
   return [match, ...list.filter((m) => m.id !== match.id)].sort((a, b) => (a.id < b.id ? 1 : -1)).slice(0, MATCHES_KEPT);
 }
 
@@ -56,18 +57,25 @@ export const restOf = (r) => (r && typeof r === 'object' && Number(r.until) > 0 
 // The warm-up before a match, until it is begun: { until (ms) }, which may be past, as nobody has tapped Start Match yet.
 export const warmOf = (w) => (w && typeof w === 'object' && Number(w.until) > 0 ? { until: Number(w.until) } : null);
 
+/* A finished match put right on its own page: who played, the sets, or how it ended (match.js editMatch). The list as it was where that
+   makes no match of it. */
+export function corrected(matches, id, change) {
+  const to = editMatch(matches.find((m) => m.id === id), change);
+  return to ? matches.map((m) => (m.id === id ? to : m)) : matches;
+}
+
 /* The match being played, let go of here as it stands: kept with the finished ones, if a point was played, as long as it
-   was played. ended is what is remembered of it, { id, at, asked }: what the Watch tells again of how it stood before then
+   was played. retired: the side that couldn't go on, 0 or 1. ended is what is remembered of it, { id, at, asked, retired }: what the Watch tells again of how it stood before then
    doesn't bring it back, and asked, somebody here having ended it, is what tells the Watch to end it too. */
-export function letGo(mine, now, asked = false) {
+export function letGo(mine, now, asked = false, retired = null) {
   const { match } = mine;
   if (!match) return mine;
   const out = { ...mine, match: null, rest: null, warm: null };
   if (isOver(match)) return out;
-  if (!names(mine.gone).includes(match.id)) out.matches = withMatch(mine.matches, endMatch(match, match.at).match);
-  return { ...out, ended: { id: match.id, at: now, asked } };
+  if (!names(mine.gone).includes(match.id)) out.matches = withMatch(mine.matches, endMatch(match, match.at, retired).match);
+  return { ...out, ended: { id: match.id, at: now, asked, retired } };
 }
-export const readEnded = (e) => (e && typeof e === 'object' && typeof e.id === 'string' && e.id && Number(e.at) > 0 ? { id: e.id, at: Number(e.at), asked: e.asked === true } : null);
+export const readEnded = (e) => (e && typeof e === 'object' && typeof e.id === 'string' && e.id && Number(e.at) > 0 ? { id: e.id, at: Number(e.at), asked: e.asked === true, retired: e.retired === 0 || e.retired === 1 ? e.retired : null } : null);
 
 /* Nobody has scored for this long: the match was left, and iPhone lets it go by itself. The Watch isn't told, and a point
    scored there brings it back. Start.swift's too, for a match left on the Watch. */
@@ -133,7 +141,7 @@ export function takeIn(mine, theirs) {
   if (!out.match) { out.rest = null; out.warm = null; }
   if (told) {
     if (isOver(told)) keep(told);
-    else if (here) keep(endMatch(told, told.at).match);
+    else if (here) keep(endMatch(told, told.at, ended.retired).match);
     else out.matches = (out.matches || []).filter((m) => m.id !== told.id || newer(m, told) === m);
   }
   // sent as it was won, and perhaps passed on the way by news that its last point was taken back

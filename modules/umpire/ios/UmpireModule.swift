@@ -86,6 +86,15 @@ public class UmpireModule: Module {
     AsyncFunction("weather") { (lat: Double, lon: Double, from: Double, to: Double) async -> [[String: Any]]? in
       return await Conditions.hours(lat: lat, lon: lon, from: from, to: to)
     }
+    // Apple's model on this iPhone, for the words on a match's page (Teller.swift).
+    Function("writesHere") { () -> String in
+      return Teller.here()
+    }
+    AsyncFunction("summarise") { (rules: String, asked: String) async -> [String: Any] in
+      let got = await Teller.summarise(rules: rules, asked: asked)
+      if let why = got["why"] { NSLog("%@", "[Umpire] no summary: \(why)") }
+      return got
+    }
     // Apple's model on its servers, for a reel's story (Teller.swift): how it stands, and the story asked of it, "onTold" as it comes.
     Function("teller") { () -> [String: Any] in
       let stands = Teller.stands()

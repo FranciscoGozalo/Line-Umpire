@@ -1,19 +1,21 @@
 /* A match once it is over. What happened: who won, the sets, a sentence, and the whole of it as one line, point by point.
-   Then what Apple Watch measured, and the numbers that tell it, the rest of them a page away; and its reel. On an open iPhone Duo the first is one half and
+   Then the match in a paragraph or two, what Apple Watch measured, and the numbers that tell it, the rest of them a page away; its
+   report, its reel, and the way to put it right. On an open iPhone Duo the first is one half and
    the second the other. */
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
 import { resultOf, sideLabels, winnerOf } from '../core/match';
 import { statsFor } from '../core/players';
 import { taleOf, tellingOf } from '../core/stats';
-import { useUmpire } from '../umpire';
+import { useMatch } from '../trial';
 import { Card, Panel } from '../ui/card';
 import { Effort } from '../ui/effort';
 import { Flow } from '../ui/flow';
 import { ShareIcon } from '../ui/icons';
-import { Compared, Go, Round, Row, Rule, Tx } from '../ui/kit';
+import { Compared, Go, Round, Row, Rows, Rule, Tx } from '../ui/kit';
 import { Page, usePaneWidth, useShape, Wide } from '../ui/page';
 import { LINE } from '../ui/shape';
+import { Summary } from '../ui/summary';
 import { themed, useType } from '../ui/theme';
 import { dayOf } from '../when';
 
@@ -68,10 +70,9 @@ export function Telling({ match, stats, most = 3, tight, onAll }) {
 }
 
 export default function Match({ go, back, id }) {
-  const { matches } = useUmpire();
+  const { match, matches, trial } = useMatch(id);
   const { kind, h, mid, pad } = useShape();
   const room = usePaneWidth(true, false) - 42;
-  const match = matches.find((m) => m.id === id);
   if (!match) return null;
   const stats = statsFor(match);
   const over = kind === 'tall';
@@ -84,14 +85,19 @@ export default function Match({ go, back, id }) {
   return (
     <Page
       onBack={back}
-      bar={dayOf(id)}
+      bar={trial ? 'Sample Match' : dayOf(id)}
       actions={<Round icon={ShareIcon} label="Share the Score" onPress={() => go('picture', id)} />}
       left={<Story match={match} stats={stats} small={low} room={room} line={!low} beside={over} h={open ? Math.max(230, h - pad.t - 60 - pad.b - 236) : over ? mid - pad.t - 60 - 148 : kind === 'closed' && effort ? 164 : 252} />}
       right={(
         <View style={styles.parts}>
           {low ? <Panel style={styles.card}><Wide>{(x) => <Flow match={match} stats={stats} w={x} h={210} />}</Wide></Panel> : null}
+          <Summary match={match} />
           {effort ? <Effort body={stats.body} /> : null}
           <Telling match={match} stats={stats} most={most} tight={low} onAll={() => go('numbers', id)} />
+          <Rows>
+            <Row title="Match Report" step opens onPress={() => go('report', id)} />
+            {trial ? null : <Row title="Edit Match" step opens onPress={() => go('edit', id)} />}
+          </Rows>
         </View>
       )}
       over

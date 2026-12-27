@@ -22,7 +22,7 @@ import { useSwipeList } from '../ui/swipeList';
 import { themed, useColours, useType } from '../ui/theme';
 
 // The seats of the match, theirs over yours: a tap chooses the one to fill.
-function Seats({ all, at, setup, onPick, w }) {
+export function Seats({ all, at, setup, onPick, w }) {
   const T = useType();
   const C = useColours();
   const s = useS();

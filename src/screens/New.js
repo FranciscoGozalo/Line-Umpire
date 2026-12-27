@@ -13,6 +13,7 @@ import { momentsOf, tellingOf } from '../core/stats';
 import { hear, stopHearing, useHearing } from '../hearing';
 import { STOPPED, useStopped } from '../names';
 import { previewMenu, previewScreen } from '../preview';
+import { TRIAL } from '../trial';
 import { begin, callHere, calling, hasName, setUp, useUmpire } from '../umpire';
 import { Panel } from '../ui/card';
 import { useEnd } from '../ui/end';
@@ -52,7 +53,7 @@ function useWatch() {
 let asked = false; // who is playing, since the app opened: a match can be played without names
 
 // For somebody new, in place of a last match.
-function Welcome() {
+function Welcome({ go }) {
   const C = useColours();
   const line = (Icon, title, detail) => <Row key={title} left={<View style={s.icon}><Icon size={26} color={C.you} /></View>} title={title} detail={detail} label={`${title}. ${detail}`} />;
   return (
@@ -60,6 +61,7 @@ function Welcome() {
       {line(WatchIcon, 'Score on Apple Watch', 'Tap whoever won the point.')}
       {line(SpeakerIcon, 'Hear every call', 'This iPhone calls the score out loud.')}
       {line(ClockIcon, 'Look back on it', 'Each match is kept, with its numbers and a reel.')}
+      <Row title="See a Sample Match" step opens onPress={() => go('match', TRIAL)} />
     </Rows>
   );
 }
@@ -136,7 +138,7 @@ export default function New({ go }) {
       {trouble ? <Rows><Row left={<View style={s.icon}><WatchIcon size={26} /></View>} title={trouble} /></Rows> : null}
       {chooses}
       {unsaid ? <Rows><Row left={<View style={s.icon}><SpeakerIcon size={26} /></View>} title={`The umpire can’t say ${unsaid}`} detail={STOPPED[stopped]} opens onPress={() => go(['none', 'refused'].includes(stopped) ? 'settings' : 'names')} /></Rows> : null}
-      {last.length ? <Section title={last.length > 1 ? 'Recent matches' : 'Last match'}><Panel>{last.map((m, i) => <React.Fragment key={m.id}>{i ? <Rule inset /> : null}<Result match={m} tight={right < 300} onPress={() => go('match', m.id)} /></React.Fragment>)}</Panel></Section> : <Welcome />}
+      {last.length ? <Section title={last.length > 1 ? 'Recent matches' : 'Last match'}><Panel>{last.map((m, i) => <React.Fragment key={m.id}>{i ? <Rule inset /> : null}<Result match={m} tight={right < 300} onPress={() => go('match', m.id)} /></React.Fragment>)}</Panel></Section> : <Welcome go={go} />}
     </View>
   );
   // two of a width, or where there is little each as wide as its words

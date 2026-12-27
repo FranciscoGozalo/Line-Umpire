@@ -30,6 +30,10 @@ export function onSpeaker(fn) {
   const sub = Native.addListener('onSpeaker', fn);
   return () => sub.remove();
 }
+/* Apple's model on this iPhone (ios/Teller.swift), from 1.4.0: 'ready', 'wait' or 'none', and what it writes, { text } or { state }. */
+const summing = typeof Native.summarise === 'function';
+export const writesHere = () => { try { return summing ? Native.writesHere() : 'none'; } catch (e) { return 'none'; } };
+export const summarise = ({ rules, content }) => (summing ? Native.summarise(rules, content).catch(() => ({ state: 'failed' })) : Promise.resolve({ state: 'failed' }));
 /* Apple's model on its servers (ios/Teller.swift), from 1.4.0. appleStands(): { state: 'ready' | 'limit' | 'wait' | 'none', until };
    appleWrites({ rules, content, slots, tones, onText(all of it so far) }): { text } or { state } */
 const telling = typeof Native.writeStory === 'function';

@@ -29,8 +29,8 @@ export function partsOf(match, stats) {
     },
     { id: 'pressure', title: 'Serving under pressure', footer: 'On break points and at deuce. Double Faults is how many of them came then.', rows: pressure },
     {
-      id: 'games', title: 'Game by game',
-      rows: [share('Won After Taking the First Point', opened), count('Won to Love', love), count('Won from Love–Forty Down', fromLove), outOf('Held Straight After a Break', backed), outOf('Broke Straight Back', replied)],
+      id: 'games', title: 'Game by game', footer: opened.of[0] + opened.of[1] >= 8 ? 'Won After First Point is how many of the games they began by winning a point they went on to win.' : null,
+      rows: [share('Won After First Point', opened), count('Won to Love', love), count('Won from Love–Forty', fromLove), outOf('Held After a Break', backed), outOf('Broke Straight Back', replied)],
     },
     { id: 'runs', title: 'In a row', rows: [count('Most Points', runs.points), count('Most Games', runs.games), played >= 20 && front[0] + front[1] ? { ...share('Spent Ahead', { won: front, of: [played, played] }), title: 'Time Spent Ahead' } : null] },
     { id: 'pace', title: 'Pace', footer: stats.gap ? `A point went by every ${stats.gap} seconds or so.` : null, rows: [taken[0] && taken[1] ? { title: 'A Service Game Took', values: taken.map(clock), share: shareOf(taken) } : null] },

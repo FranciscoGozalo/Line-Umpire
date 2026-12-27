@@ -1,18 +1,57 @@
-// A reel's story written by Apple's own model on its servers (Private Cloud Compute), from iOS 27 on an iPhone with Apple Intelligence:
+// Apple's two models, as Umpire asks them.
+//
+// On this iPhone (SystemLanguageModel, from iOS 26 on an iPhone with Apple Intelligence): the paragraph or two on a match's page
+// (src/core/summary.js). It needs nobody's leave, no key and no connection, and nothing leaves the iPhone.
+//
+// And a reel's story written by its model on its servers (Private Cloud Compute), from iOS 27 on an iPhone with Apple Intelligence:
 // no key and no account, a daily limit of the person's own. It is given what Claude is given (src/core/brief.js): the score, no
-// name, and nothing the Watch measured. The app needs Apple's leave for it (com.apple.developer.private-cloud-compute).
+// name, and nothing the Watch measured. The app needs Apple's leave for it: the entitlement com.apple.developer.private-cloud-compute, and beside
+// it in app.json's infoPlist UmpireServerModel, without which it is never asked here, and never offered.
 
 import Foundation
-#if canImport(FoundationModels) && compiler(>=6.4)
+#if canImport(FoundationModels) && compiler(>=6.2)
 import FoundationModels
 #endif
 
 enum Teller {
+  // Whether the one on this iPhone can be asked: 'ready', 'wait' (Apple Intelligence is still being made ready) or 'none'.
+  static func here() -> String {
+    #if canImport(FoundationModels) && compiler(>=6.2)
+    if #available(iOS 26.0, macOS 26.0, *) {
+      switch SystemLanguageModel.default.availability {
+      case .available: return "ready"
+      case .unavailable(.modelNotReady): return "wait"
+      default: return "none"
+      }
+    }
+    #endif
+    return "none"
+  }
+
+  // Asks it: { text }, or { state: 'failed', why }.
+  static func summarise(rules: String, asked: String) async -> [String: Any] {
+    #if canImport(FoundationModels) && compiler(>=6.2)
+    if #available(iOS 26.0, macOS 26.0, *), here() == "ready" {
+      do {
+        let session = LanguageModelSession(instructions: rules)
+        let answer = try await session.respond(to: asked, options: GenerationOptions(temperature: 0.6, maximumResponseTokens: 420))
+        return ["text": answer.content]
+      } catch {
+        return ["state": "failed", "why": "\(error)"]
+      }
+    }
+    #endif
+    return ["state": "failed", "why": "not here"]
+  }
+
+  // Whether this build has Apple's leave to ask the one on its servers.
+  static var allowed: Bool { return Bundle.main.object(forInfoDictionaryKey: "UmpireServerModel") as? Bool ?? false }
+
   // Whether it can be asked here: { state: 'ready' | 'limit' (used up for now, until: when it is there again, ms) | 'wait' (Apple
   // Intelligence isn't ready yet) | 'none' (not on this iPhone, or this version of iOS), built: whether this build has it at all }
   static func stands() -> [String: Any] {
     #if canImport(FoundationModels) && compiler(>=6.4)
-    if #available(iOS 27.0, *) {
+    if allowed, #available(iOS 27.0, *) {
       let model = PrivateCloudComputeLanguageModel()
       switch model.availability {
       case .available:
@@ -37,7 +76,7 @@ enum Teller {
   // be in the shape asked for. told: all of it so far, as it comes.
   static func write(rules: String, asked: String, slots: [String], tones: [String], told: @escaping (String) -> Void) async -> [String: Any] {
     #if canImport(FoundationModels) && compiler(>=6.4)
-    if #available(iOS 27.0, *) {
+    if allowed, #available(iOS 27.0, *) {
       do {
         let session = LanguageModelSession(model: PrivateCloudComputeLanguageModel(), instructions: rules)
         var last = ""

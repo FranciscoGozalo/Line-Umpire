@@ -16,6 +16,7 @@ import { useColours, useType } from '../ui/theme';
 import { dayOf } from '../when';
 
 const LINE_MOST = 12; // matches on the chart, the latest
+const FORM = 8; // the last results shown, a dot each
 export const wonWords = ({ played, won }) => (played ? `Won ${won} of ${played}` : 'No matches yet');
 
 function About({ p, line, whole }) {
@@ -28,6 +29,12 @@ function About({ p, line, whole }) {
           {whole ? <Tx style={T.name} accessibilityRole="header">{p.name}</Tx> : null}
           <Tx style={T.soft}>{p.played === 1 ? 'Match won' : 'Matches won'}</Tx>
           <Tx maxFontSizeMultiplier={1.2} style={[s.won, T.num, { color: C.ink }]}><Tx style={{ color: C.you }}>{p.won}</Tx>{` of ${p.played}`}</Tx>
+          {p.form.length > 2 ? (
+            <View style={s.form} accessible accessibilityLabel={`Latest results, the last one first: ${p.form.slice(0, FORM).map((x) => (x ? 'won' : 'lost')).join(', ')}`}>
+              {p.form.slice(0, FORM).reverse().map((x, i) => <View key={i} style={[s.dot, x ? { backgroundColor: C.you } : { borderWidth: 2, borderColor: C.faint }]} />)}
+              {p.run > 1 ? <Tx style={T.foot}>{`${p.form[0] ? 'Won' : 'Lost'} the last ${p.run}`}</Tx> : null}
+            </View>
+          ) : null}
         </View>
         <Disc name={p.name} side={0} size={58} />
       </View>
@@ -57,6 +64,7 @@ export function PlayerParts({ name, go, part, whole }) {
           <Rows>{p.rows.map((r) => <Row key={r.title} title={r.title} detail={r.last && r.last !== '–' ? `Last match ${r.last}` : null} value={r.value} label={`${r.title}: ${r.value}${r.last && r.last !== '–' ? `. Last match ${r.last}` : ''}`} />)}</Rows>
         </Section>
       ) : null}
+      {p.more.length ? <Section title="In all their matches" footer={p.matches.some((m) => m.setup.kind === 'doubles') ? 'In doubles, their pair’s.' : null}><Rows>{p.more.map((r) => <Row key={r.title} title={r.title} value={r.value} />)}</Rows></Section> : null}
       {p.opponents.length ? <Section title="Head to head"><Rows>{p.opponents.map((x) => <Row key={x.name.toLowerCase()} left={<Disc name={x.name} />} title={x.name} detail={`Last ${x.last.words}`} value={wonWords(x)} label={`Against ${x.name}: ${wonWords(x)}. Last ${x.last.words}, ${dayOf(x.last.id)}`} />)}</Rows></Section> : null}
       {p.partners.length ? <Section title="Partners"><Rows>{p.partners.map((x) => <Row key={x.name.toLowerCase()} left={<Disc name={x.name} />} title={x.name} value={wonWords(x)} />)}</Rows></Section> : null}
       <Section title="Matches">
@@ -83,5 +91,7 @@ const s = StyleSheet.create({
   about: { flexDirection: 'row', alignItems: 'center', gap: 16 },
   words: { flex: 1, gap: 2 },
   won: { fontSize: 38, lineHeight: 46, fontWeight: '600', letterSpacing: -1.2 },
+  form: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 8 },
+  dot: { width: 11, height: 11, borderRadius: 6 },
   served: { marginTop: 18, gap: 4 },
 });

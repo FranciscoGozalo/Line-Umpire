@@ -153,6 +153,12 @@ export function PlusIcon({ size = 24, color: given }) {
   return <SF name="plus" size={size} color={color} fill={0.66} weight="semibold" drawn={drawn} />;
 }
 
+export function MinusIcon({ size = 24, color: given }) {
+  const color = useInk(given);
+  const drawn = <Icon size={size}><Path d="M5 12h14" {...line(color, 2.2)} /></Icon>;
+  return <SF name="minus" size={size} color={color} fill={0.66} weight="semibold" drawn={drawn} />;
+}
+
 // A choice among a few, where iOS doesn't draw it itself (menu.js).
 export function ArrowsIcon({ size = 13, color: given }) {
   const color = useInk(given);

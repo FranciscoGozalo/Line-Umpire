@@ -67,6 +67,8 @@ const PAST = [
   { at: '2026-12-09T18:00:00.000Z', players: [['', ''], ['', '']], seed: 9, edge: 0.02, faults: false },
 ];
 export const pastMatches = () => PAST.map(playedOut);
+// The one to look at before a match has been played (src/trial.js), its id one no match of anybody's own has.
+export const trialMatch = () => ({ ...playedOut({ ...PAST[0], at: '2026-01-01T10:32:00.007Z' }) });
 
 // Where a match was, and in what: in (indoors), or a kind of weather, its degrees and wind, and dark after it ("rain,9,22,dark").
 export function sampleConditions(match, minutes, how) {
@@ -127,7 +129,7 @@ export function sampleFor(query) {
       matches: past,
       setup: { ...setupOf({ kind: q.kind || (q.names === 'again' ? 'singles' : 'doubles'), players: q.names === '0' ? [] : q.names === 'again' ? [['Morag', ''], ['Sam', '']] : q.names === 'long' ? [['Alexandrina', 'Bartholomew'], ['Maximiliana', 'Christopher']] : [['Priya', 'Lewis'], ['Callum', 'Rhona']], server: 0, format: { sets: 3, final: 'tiebreak' } }), first: 0, ...(q.length ? { format: formatPicked({ format: { sets: 3 } }, q.length).format } : null) },
       start: q.start ? { id: new Date(AT).toISOString(), at: AT, setup: setupOf({ kind: 'doubles', players: [['Priya', 'Lewis'], ['Callum', 'Rhona']], server: 0 }), toss: null, first: 0, open: q.start !== 'away' } : null,
-      about: q.screen === 'who' ? q.about || null : q.screen === 'player' ? q.about || 'Morag' : past.length ? past[Number(q.about) || 0].id : null,
+      about: q.about === 'trial' ? '2026-01-01T10:32:00.007Z' : q.screen === 'who' ? q.about || null : ['player', 'records', 'year'].includes(q.screen) ? q.about || 'Morag' : past.length ? past[Number(q.about) || 0].id : null,
       broker: brokerFor(q.broker),
       warm: q.match === 'warm' ? { until: Date.now() + 272000 } : null,
       rest: q.match === 'rest' ? { until: Date.now() + REST.ends * 1000 - 6000, set: false } : null,

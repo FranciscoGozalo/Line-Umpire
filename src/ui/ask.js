@@ -4,7 +4,7 @@
    does it, and Cancel apart under them; touching the dimmed screen is Cancel, as it is on iPhone.
 
      const [ask, sheet] = useAsk();
-     ask({ title, message, confirm, onConfirm, onCancel });
+     ask({ title, message, confirm, onConfirm, also: [{ words, onPress }], onCancel });
      ... and {sheet} last over the screen, so it lies over everything. */
 import React, { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
@@ -20,7 +20,7 @@ export function useAsk() {
   const ask = useCallback((next) => setQ((now) => now || next), []);
   const answer = (yes) => {
     setQ(null);
-    const then = q && (yes ? q.onConfirm : q.onCancel);
+    const then = q && (typeof yes === 'number' ? q.also[yes].onPress : yes ? q.onConfirm : q.onCancel);
     if (then) then();
   };
   return [ask, q ? <Sheet q={q} onAnswer={answer} /> : null];
@@ -46,6 +46,14 @@ function Sheet({ q, onAnswer }) {
           <Pressable accessibilityRole="button" accessibilityLabel={q.confirm} onPress={() => onAnswer(true)} style={({ pressed }) => [s.option, pressed && s.pressed]}>
             <Tx style={[s.optionText, s.destructive]} numberOfLines={1}>{q.confirm}</Tx>
           </Pressable>
+          {(q.also || []).map(({ words }, i) => (
+            <React.Fragment key={words}>
+              <View style={s.rule} />
+              <Pressable accessibilityRole="button" accessibilityLabel={words} onPress={() => onAnswer(i)} style={({ pressed }) => [s.option, pressed && s.pressed]}>
+                <Tx style={[s.optionText, s.plain]} numberOfLines={1}>{words}</Tx>
+              </Pressable>
+            </React.Fragment>
+          ))}
         </View>
         <Pressable accessibilityRole="button" accessibilityLabel="Cancel" onPress={() => onAnswer(false)} style={({ pressed }) => [s.group, s.option, pressed && s.pressed]}>
           <Tx style={[s.optionText, s.cancel]} numberOfLines={1}>Cancel</Tx>
@@ -68,6 +76,7 @@ const useS = themed((C) => StyleSheet.create({
   option: { height: 56, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },
   optionText: { fontSize: 18, lineHeight: 23 },
   destructive: { color: C.dark ? '#FF453A' : '#FF3B30' },
+  plain: { color: C.dark ? '#0A84FF' : '#007AFF' },
   cancel: { color: C.dark ? '#0A84FF' : '#007AFF', fontWeight: '600' },
   pressed: { backgroundColor: C.dark ? '#323836' : '#E9ECE6' },
 }));

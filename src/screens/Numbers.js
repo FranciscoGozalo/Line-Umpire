@@ -1,10 +1,12 @@
-/* Every number of a match: the two sides beside each other, in doubles each of the four, what stood out, and what Apple
+/* Every number of a match (core/figures.js): the two sides beside each other, in doubles each of the four, what stood out, and what Apple
    Watch measured; and at the end, the match deleted. */
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
 import { formatWords, resultOf, sideLabels } from '../core/match';
-import { bySetRows, decidersRow, long, momentsOf, playersTable, pressureRows, rowsOf, serveRows, statsOf } from '../core/stats';
-import { forget, useUmpire } from '../umpire';
+import { partsOf, unseenWords } from '../core/figures';
+import { long, momentsOf, playersTable, statsOf } from '../core/stats';
+import { useMatch } from '../trial';
+import { forget } from '../umpire';
 import { useAsk } from '../ui/ask';
 import { Panel } from '../ui/card';
 import { Effort } from '../ui/effort';
@@ -58,17 +60,17 @@ function PlayerByPlayer({ table, tight }) {
 export default function Numbers({ back, home, id }) {
   const s = useS();
   const T = useType();
-  const { matches } = useUmpire();
+  const { match, trial } = useMatch(id);
   const tight = useShape().kind === 'low';
   const [ask, sheet] = useAsk();
-  const match = matches.find((m) => m.id === id);
   if (!match) return null;
   const stats = statsOf(match);
   const names = sideLabels(match.setup);
   const moments = momentsOf(match, stats);
   const table = playersTable(stats);
-  const compared = [...rowsOf(stats), ...(table ? [] : serveRows(stats)), decidersRow(stats)].filter(Boolean);
-  const [pressure, bySet] = [pressureRows(stats), bySetRows(stats, match)];
+  const [all, ...parts] = partsOf(match, stats);
+  const unseen = unseenWords(stats);
+  const calm = stats.calm;
   const { words } = resultOf(match);
   const remove = () => ask({ title: 'Delete This Match?', message: words, confirm: 'Delete', onConfirm: () => { home('matches'); forget(id); } });
   return (
@@ -78,18 +80,18 @@ export default function Numbers({ back, home, id }) {
         onBack={back}
         left={(
           <View style={s.near}>
-            <Sides names={names} rows={compared} tight={tight} />
+            <Sides names={names} rows={all.rows} tight={tight} />
             {stats.tapped.some(Boolean) ? null : <Panel><Tx style={[T.soft, s.missed]}>{MISSED}</Tx></Panel>}
+            {unseen ? <Panel><Tx style={[T.soft, s.missed]}>{unseen}</Tx></Panel> : null}
           </View>
         )}
         right={(
           <View style={s.parts}>
             {table ? <PlayerByPlayer table={table} tight={tight} /> : null}
-            {pressure.length ? <Section title="Serving under pressure" footer="On break points and at deuce. Double Faults is how many of them came then."><Sides names={names} rows={pressure} tight={tight} /></Section> : null}
-            {bySet.length ? <Section title="First serves in, set by set"><Sides names={names} rows={bySet} tight={tight} /></Section> : null}
+            {parts.map((p) => <Section key={p.id} title={p.title} footer={p.footer}><Sides names={names} rows={p.rows} tight={tight} /></Section>)}
             {moments.length ? <Section title="Moments"><Rows>{moments.map((m) => <Row key={m.label} title={m.label} detail={m.line} value={m.big} />)}</Rows></Section> : null}
-            <Effort body={stats.body} match={match} stats={stats} footer="Seen by you alone, unless you put it in the reel." />
-            <Section footer={`${whenWords(id)} · ${long(stats.minutes)} · ${formatWords(match.setup.format)}`}><Rows><Row title="Delete Match" danger onPress={remove} /></Rows></Section>
+            <Effort body={stats.body} match={match} stats={stats} footer={`${calm ? `Your heart was at ${calm.big} on break points and at deuce, and ${calm.rest} on the rest. ` : ''}Seen by you alone, unless you put it in the reel.`} />
+            <Section footer={`${trial ? 'Sample match' : whenWords(id)} · ${long(stats.minutes)} · ${formatWords(match.setup.format)}`}>{trial ? null : <Rows><Row title="Delete Match" danger onPress={remove} /></Rows>}</Section>
           </View>
         )}
       />
