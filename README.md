@@ -512,7 +512,9 @@ broker uses, what should vary, where required is the text"; "scores are always t
   the colour chosen. A runtime of its own. The Lock Screen's score is an app of its own to Apple (`com.franciscogozalo.lineumpire.live`, made on 27
   December 2026), and iCloud is on for the iPhone app's App ID since the same day, both by App Store Connect's API; the profiles were made again.
   To be tried on real ones: a match followed on the Lock Screen and from its link; Set Score and Court Time on the Watch; the words Apple's model
-  writes; a passkey made at the new address; and another iPhone finding the matches in iCloud.
+  writes; a passkey made at the new address; and another iPhone finding the matches in iCloud. Built as **1.4.0 (15)** on 27 December 2026
+  (EAS build `f165750a-b788-429a-80f4-d34eee4f4c46`, from `claude/umpire` 40f64cc) and in TestFlight at 22:52 UTC, with its notes; the 13th
+  of December's 15 iPhone builds. JavaScript changes after it go as updates from `claude/umpire` (runtime 1.4.0), on Francisco's word.
 
 ## The website (web/)
 
