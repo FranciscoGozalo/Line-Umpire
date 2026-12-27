@@ -1,0 +1,139 @@
+/* A match that has begun and has yet to be played (Francisco, 27 December 2026: "Shouldn't toss a coin be part of the match itself?"; "Warm
+   up is before toss"), in the scoreboard's place, on iPhone as on Apple Watch, whichever is nearer: its warm-up, if it has one, with the
+   speaker to connect meanwhile; then who serves first, by the coin or by tapping whoever it is; and after a toss, once they are in their
+   places, play. What is said here the Watch does (umpire.js opening), and what is said there is shown here. */
+import React, { useEffect, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
+import { asks, formatWords, sampleOf, sideLabels } from '../core/match';
+import { serverPicked, servers } from '../core/setup';
+import { hear, stopHearing, useHearing } from '../hearing';
+import { previewMenu } from '../preview';
+import { canServe, opening, setSound, useUmpire } from '../umpire';
+import { Card } from '../ui/card';
+import { HearRound } from '../ui/hear';
+import { FlagIcon, SpeakerIcon } from '../ui/icons';
+import { Disc, Go, Round, Row, Rows, Section, Tx } from '../ui/kit';
+import { Head, Setting } from '../ui/matchup';
+import { Page, usePaneWidth, useShape } from '../ui/page';
+import { SpeakerCapsule, useSpeaker } from '../ui/speaker';
+import { LINE } from '../ui/shape';
+import { useColours } from '../ui/theme';
+import Toss from './Toss';
+
+const LARGEST = { phone: [46, 36], closed: [44, 34], tall: [52, 44], open: [66, 52], low: [32, 28] }; // names, in singles and in doubles
+
+// How much of the warm-up is left, "4:32", drawn again each second; then Time, until somebody ends it.
+function useLeft(until) {
+  const left = Math.ceil((until - Date.now()) / 1000);
+  const [, tick] = useState(0);
+  useEffect(() => {
+    if (left <= 0) return undefined;
+    const next = setTimeout(() => tick((n) => n + 1), Math.max(50, until - Date.now() - (left - 1) * 1000));
+    return () => clearTimeout(next);
+  });
+  return left > 0 ? `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}` : 'Time';
+}
+function Left({ until, size }) {
+  const C = useColours(); // the card's own: it is asked for within it
+  const words = useLeft(until);
+  return (
+    <View style={s.clock} accessible accessibilityRole="timer" accessibilityLabel={words === 'Time' ? 'Time' : `Warm-up, ${words} left`}>
+      <Tx maxFontSizeMultiplier={1} numberOfLines={1} style={{ color: C.you, fontSize: size, lineHeight: Math.round(size * LINE), fontWeight: '600', letterSpacing: -size * 0.045, fontVariant: ['tabular-nums'] }}>{words}</Tx>
+    </View>
+  );
+}
+const Clock = ({ until, setup, w, tall, low }) => (
+  <Card style={[s.card, { minHeight: tall }]}>
+    <Head left={sideLabels(setup).join(' v ')} right={formatWords(setup.format).split(' · ')[0]} />
+    <Left until={until} size={Math.min(low ? 84 : tall ? tall * 0.5 : 130, 170, Math.floor((w - 50) / 2.4))} />
+  </Card>
+);
+
+// The speaker the umpire will be heard from, and a line to set its volume by.
+function Speaker({ names, w }) {
+  const { says, people } = useUmpire();
+  const to = useSpeaker();
+  const trying = useHearing();
+  useEffect(() => stopHearing, []);
+  if (!to) return null;
+  return (
+    <View style={s.beside}>
+      <View style={s.half}><SpeakerCapsule to={to} w={w - 60} /></View>
+      <HearRound of={trying && trying.id === 'speaker' ? trying : null} title="the umpire" onPress={() => hear('speaker', sampleOf(says, [...names, ...people].find(canServe)).recordings)} />
+    </View>
+  );
+}
+
+const several = (setup, side) => (setup.kind === 'doubles' && /&/.test(sideLabels(setup)[side])) || ['You', 'Us', 'Them'].includes(sideLabels(setup)[side]);
+const spoken = (setup, side) => ({ Us: 'We', Them: 'They' }[sideLabels(setup)[side]] || sideLabels(setup)[side]);
+
+export default function Opening({ match, warm, home, end }) {
+  const { matches, sound } = useUmpire();
+  const { kind, pad, h, mid } = useShape();
+  const [coin, setCoin] = useState(previewMenu === 'coin');
+  const [left, right] = [usePaneWidth(true, false), usePaneWidth(true, true)];
+  const { setup, waits, toss } = match;
+  // tossed on the Watch meanwhile, or said there who serves
+  useEffect(() => { if (waits !== 'server') setCoin(false); }, [waits]);
+  const low = kind === 'low';
+  // as tall as its half of an open Duo, else as its words are
+  const tall = kind === 'open' ? h - pad.t - 115 - pad.b : kind === 'tall' ? mid - pad.t - 115 - 30 : 0;
+  const pair = asks(match); // after a toss, whose two it is still between
+  const choosing = waits === 'server' || pair != null;
+  const said = toss ? `${spoken(setup, toss.won)} won the toss and chose to ${toss.serve ? 'serve' : 'receive'}.` : null;
+  const page = warm ? {
+    title: 'Warm-Up',
+    left: <Clock until={warm.until} setup={setup} w={left} tall={tall} low={low} />,
+    foot: <Go title="End Warm-Up" onPress={() => opening({ warm: true })} />,
+  } : {
+    title: choosing ? 'Who Serves First?' : 'Ready to Play?',
+    left: <Setting {...{ setup, matches }} serves={choosing ? null : setup.server} w={left} most={LARGEST[kind][setup.kind === 'doubles' ? 1 : 0]} apart={kind === 'tall' || low} tall={tall} />,
+    foot: choosing ? null : <Go title="Play" onPress={() => opening({ play: true })} />,
+  };
+  return (
+    <>
+      <Page
+        {...page}
+        title={low ? null : page.title}
+        onBack={home}
+        shut="Close the Scoreboard"
+        near
+        over
+        footRight
+        actions={(
+          <>
+            <Round icon={SpeakerIcon} picture={{ muted: !sound }} label={sound ? 'Turn iPhone’s Calls Off' : 'Turn iPhone’s Calls On'} onPress={() => setSound(!sound)} />
+            <Round icon={FlagIcon} label="End Match" onPress={end} />
+          </>
+        )}
+        right={(
+          <View style={s.parts}>
+            {warm ? null : choosing ? (
+              <Section footer={said}>
+                <Rows>
+                  {waits === 'server' ? <Row title="Toss a Coin" step opens left={<View style={s.coin} />} onPress={() => setCoin(true)} /> : null}
+                  {servers(setup).filter((x) => pair == null || x.side === pair).map((x) => <Row key={x.id} title={x.name} left={<Disc name={x.name} side={x.side} />} onPress={() => opening(serverPicked(x.id))} label={`${x.name} serves first`} />)}
+                </Rows>
+              </Section>
+            ) : (
+              <Section footer={said}>
+                <Rows><Row title={`${spoken(setup, setup.server)} ${several(setup, setup.server) ? 'serve' : 'serves'} first`} left={<Disc name={sideLabels(setup)[setup.server]} side={setup.server} />} /></Rows>
+              </Section>
+            )}
+            <Speaker names={setup.players.flat()} w={right} />
+          </View>
+        )}
+      />
+      {coin && waits === 'server' ? <Toss setup={setup} onClose={() => setCoin(false)} onChosen={(won, serve) => { setCoin(false); opening({ toss: { won, serve } }); }} /> : null}
+    </>
+  );
+}
+
+const s = StyleSheet.create({
+  parts: { gap: 18 },
+  card: { paddingHorizontal: 22, paddingTop: 16, paddingBottom: 15 },
+  clock: { flexGrow: 1, alignItems: 'center', justifyContent: 'center' },
+  beside: { flexDirection: 'row', gap: 10 },
+  half: { flex: 1 },
+  coin: { width: 36, height: 36, borderRadius: 18, backgroundColor: '#D5DAD7', borderWidth: 3, borderColor: '#F1F4F2', boxShadow: '0 0 0 1px rgba(15, 21, 18, 0.18)' }, // the silver one it is (ui/coin.js)
+});

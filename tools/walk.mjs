@@ -10,7 +10,8 @@ import { execSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { extname, join, resolve } from 'node:path';
-import { endMatch, give, startMatch, takeBack } from '../src/core/match.js';
+import { endMatch, give, serverOf, startMatch, takeBack, waiting } from '../src/core/match.js';
+import { asOpened } from '../src/core/state.js';
 import { STATES } from './preview.mjs';
 
 const require = createRequire(import.meta.url);
@@ -113,7 +114,7 @@ class Walk {
     await this.sees('Settings');
     await this.tap('Back');
   }
-  // New Match, as far as its last step, with whoever is named
+  // New Match, as far as its rules, with whoever is named
   async players(names, kind) {
     await this.tap('New Match');
     await this.sees('Who’s Playing?');
@@ -121,11 +122,25 @@ class Walk {
     for (const name of names) {
       await this.page.getByRole('textbox').first().fill(name);
       await this.page.keyboard.press('Enter');
+      await this.page.getByRole('button', { name: new RegExp(`, ${name}$`) }).first().waitFor({ timeout: 4000 }); // in their seat
     }
     await this.tap(names.length ? 'Continue' : 'Continue Without Names');
     await this.sees('The Rules');
-    await this.tap('Continue');
+  }
+  // the same, begun on the Watch, which waits for who serves first
+  async begin() {
+    await this.tap('Start on Apple Watch');
+    const { start } = await this.told();
+    this.match = { ...waiting(startMatch(start.setup, await this.now())), id: start.id };
+    await this.says({ match: this.match });
     await this.sees('Who Serves First?');
+  }
+  // the Watch does what was said here of how it opens, and says so
+  async does(more) {
+    const { opens } = await this.told();
+    this.match = asOpened({ match: this.match, warm: null, opens }).match;
+    await this.says({ match: { ...this.match, rev: this.match.rev + 1 }, opened: opens.at, ...more });
+    return opens;
   }
   async player(name) {
     if (!await this.page.getByRole('header', { name: 'Players', exact: true }).or(this.page.getByRole('heading', { name: 'Players', exact: true })).count()) {
@@ -260,22 +275,79 @@ const WALKS = {
     await w.sees('Morag v Sam');
     await w.calls(false, 'once ended here');
   },
-  'a warm-up, then the match': async (w) => {
+  // Francisco, 27 December 2026: "Shouldn't toss a coin be part of the match itself?"; "Warm up is before toss"
+  'a warm-up, the toss, then the match': async (w) => {
     await w.open();
     const t = await w.now();
-    const match = played(0, t);
-    await w.says({ match, warm: { until: t + 300000 } });
-    await w.sees(BOARD);
+    w.match = waiting(played(0, t));
+    const warm = { until: t + 300000 };
+    await w.says({ match: w.match, warm });
+    await w.sees('Warm-Up');
     await w.calls(true, 'for "Time."');
-    await w.page.getByText(/^Warm-?.?up [45]:\d\d$/).waitFor({ timeout: 4000 });
+    await w.page.getByText(/^[45]:\d\d$/).waitFor({ timeout: 4000 });
     await w.tap('Close the Scoreboard');
     await w.sees('Playing Now');
     await w.tap('Scoreboard');
     await w.later(301000);
     await w.page.getByText('Time', { exact: true }).waitFor({ timeout: 4000 });
-    await w.says({ match: { ...match, rev: 2, from: t + 301000 } });
+    // ended here: shown at once, whatever the Watch has yet to hear
+    await w.tap('End Warm-Up');
+    await w.sees('Who Serves First?');
+    await w.says({ match: w.match, warm });
+    await w.sees('Who Serves First?');
+    if (!(await w.does()).warm) throw new Error('the Watch isn’t told that the warm-up is over');
+    await w.toss();
+    const won = await w.won();
+    await w.tap('Receive');
+    await w.sees('Ready to Play?');
+    await w.does();
+    await w.page.getByText(`${won} won the toss and chose to receive.`).waitFor({ timeout: 4000 });
+    await w.tap('Play');
+    await w.sees({ button: 'Turn iPhone’s Calls Off' });
+    const { opens } = await w.told();
+    if (!opens.play || opens.toss || opens.id !== w.match.id) throw new Error(`the Watch is told ${JSON.stringify(opens)}`);
+    await w.does();
+    if (w.match.waits || w.match.setup.server !== (won === 'Morag' ? 1 : 0)) throw new Error('the wrong side serves');
+    if (await w.page.getByText('Who Serves First?').count()) throw new Error('still asks who serves');
+  },
+  // all of it on the Watch, with iPhone looking on
+  'opened on the Watch': async (w) => {
+    await w.open();
+    const m = waiting(played(0, await w.now()));
+    await w.says({ match: m, warm: { until: await w.now() + 300000 } });
+    await w.sees('Warm-Up');
+    await w.says({ match: m });
+    await w.sees('Who Serves First?');
+    await w.tap('Toss a Coin');
+    await w.won();
+    // tossed there meanwhile
+    const tossed = { ...m, rev: 2, waits: 'play', toss: { won: 1, serve: true }, setup: { ...m.setup, server: 1 } };
+    await w.says({ match: tossed });
+    await w.sees('Ready to Play?');
+    await w.page.getByText('Sam won the toss and chose to serve.').waitFor({ timeout: 4000 });
+    await w.says({ match: { ...m, rev: 3 } }); // Undo there
+    await w.sees('Who Serves First?');
+    await w.says({ match: { ...tossed, rev: 4, waits: null, from: await w.now() } });
+    await w.page.getByText('Who Serves First?').waitFor({ state: 'detached', timeout: 4000 });
     await w.sees(BOARD);
-    if (await w.page.getByText('Time', { exact: true }).count()) throw new Error('still says Time');
+  },
+  'who serves first in doubles, by the coin and by hand': async (w) => {
+    await w.open();
+    await w.players(['Morag', 'Sam', 'Isla', 'Callum'], 'Doubles');
+    await w.begin();
+    for (const name of ['Morag', 'Sam', 'Isla', 'Callum']) await w.sees({ button: `${name} serves first` });
+    await w.toss();
+    const won = await w.won();
+    await w.tap('Serve');
+    // which of the pair, and nobody else
+    const [one, two] = won.split(' & ');
+    await w.sees({ button: `${two} serves first` });
+    const left = await w.page.getByRole('button', { name: / serves first$/ }).count();
+    if (left !== 2) throw new Error(`asks between ${left}`);
+    await w.tap(`${one} serves first`);
+    const opens = await w.does();
+    if (opens.player !== 0 || w.match.waits || serverOf(w.match) !== 0) throw new Error(`the Watch is told ${JSON.stringify(opens)}`);
+    await w.sees(BOARD);
   },
   // the match that stayed for ever
   'the Watch has no match any more': async (w) => {
@@ -361,8 +433,6 @@ const WALKS = {
     await w.tap('Start on Apple Watch');
     await w.tap('Call the Match Off');
     // back where it was set up
-    await w.sees('Who Serves First?');
-    await w.tap('Back');
     await w.sees('The Rules');
     await w.tap('Back');
     await w.sees('Who’s Playing?');
@@ -392,6 +462,7 @@ const WALKS = {
     await w.tap('Close the Scoreboard');
     await w.ends();
     await w.players([]);
+    await w.begin();
     await w.tap('Connected to Courtside Speaker. Change Speaker');
     await w.sees({ button: 'Connect a Speaker' });
   },
@@ -450,6 +521,7 @@ const WALKS = {
   'a toss as soon as who is playing is chosen': async (w) => {
     await w.voice();
     await w.players(['Morag', 'Sam']);
+    await w.begin();
     await w.toss();
     const won = await w.won();
     await w.hears((x) => x.some((line) => line.includes(won)), `${won} named`);
@@ -462,6 +534,7 @@ const WALKS = {
     await w.page.emulateMedia({ reducedMotion: 'no-preference' });
     await w.voice('slow');
     await w.players(['Morag', 'Sam']);
+    await w.begin();
     await w.toss();
     const won = await w.won();
     await w.hears((x) => x.some((line) => line.includes(won)), `${won} named`);
@@ -470,6 +543,7 @@ const WALKS = {
   'a toss in doubles names both of a pair': async (w) => {
     await w.voice();
     await w.players(['Morag', 'Sam', 'Isla', 'Callum'], 'Doubles');
+    await w.begin();
     await w.toss();
     const won = (await w.won()).replace(' & ', ' and ');
     await w.hears((x) => x.some((line) => line.includes(won)), `${won} named`);
@@ -482,11 +556,12 @@ const WALKS = {
     await w.voice('spent');
     await w.players(['Morag', 'Sam']);
     await w.page.getByText('Your ElevenLabs account has no credits left.').waitFor({ timeout: 4000 });
-    await w.toss();
-    await w.hears((x) => x.some((id) => /^toss_(you|to_you|opponent|to_opponent)/.test(id)), 'whoever won, without a name');
-    await w.tap('Serve');
     await w.tap(/^The umpire can’t say/);
     await w.sees('Players’ Names');
+    await w.tap('Back');
+    await w.begin();
+    await w.toss();
+    await w.hears((x) => x.some((id) => /^toss_(you|to_you|opponent|to_opponent)/.test(id)), 'whoever won, without a name');
   },
   // Francisco, 27 December 2026: "a new match should always have empty players"
   'a new match with nobody in it': async (w) => {
@@ -517,19 +592,22 @@ const WALKS = {
   'the steps of a new match, there and back': async (w) => {
     await w.open();
     await w.players(['Morag', 'Sam']);
-    // a name tapped on the last step is chosen again on the first
-    await w.tap(/^Sam, the other side/);
+    // back for somebody else
+    await w.tap('Back');
     await w.sees('Who’s Playing?');
+    await w.tap('Opponent, Sam');
     await w.page.getByRole('textbox').first().fill('Priya');
     await w.page.keyboard.press('Enter');
     await w.tap('Continue');
     await w.pick('One Set');
     await w.page.getByRole('switch', { name: 'Sudden-Death Deuce' }).click({ timeout: 4000 });
-    await w.tap('Continue');
-    await w.pick('Priya serves first');
-    await w.tap('Start on Apple Watch');
-    const { setup } = (await w.told()).start;
-    if (String(setup.players) !== 'Morag,,Priya,' || setup.server !== 1 || setup.format.sets !== 1 || !setup.format.deciding) throw new Error(`the Watch was told ${JSON.stringify(setup)}`);
+    await w.begin();
+    const { setup } = w.match;
+    if (String(setup.players) !== 'Morag,,Priya,' || setup.format.sets !== 1 || !setup.format.deciding) throw new Error(`the Watch was told ${JSON.stringify(setup)}`);
+    // who serves first, by hand: play begins with it
+    await w.tap('Priya serves first');
+    await w.sees(BOARD);
+    if ((await w.does()).server !== 1 || w.match.waits || w.match.setup.server !== 1) throw new Error('the wrong side serves');
   },
   'names with no key': async (w) => {
     await w.open();
@@ -537,7 +615,7 @@ const WALKS = {
     await w.tap(/^The umpire can’t say/);
     await w.sees('ElevenLabs');
     await w.tap('Back');
-    await w.sees('Who Serves First?');
+    await w.sees('The Rules');
   },
   // Francisco, 27 December 2026: "Build everything except 15"
   'a match ended because somebody couldn’t go on': async (w) => {
@@ -555,10 +633,8 @@ const WALKS = {
   'the court booked, and the Watch told until when': async (w) => {
     await w.open();
     await w.players(['Morag', 'Sam']);
-    await w.tap('Back');
     await w.tap(/^Court Time/);
     await w.page.getByRole('radio', { name: /^Until/ }).first().click({ timeout: 4000 });
-    await w.tap('Continue');
     await w.tap('Start on Apple Watch');
     const { start } = await w.told();
     if (!(start.until > await w.now())) throw new Error(`the Watch was told ${start.until}`);

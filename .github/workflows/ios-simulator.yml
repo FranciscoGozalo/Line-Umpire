@@ -181,10 +181,14 @@ jobs:
           show "screen=new&names=0&kind=singles" iphone-03-players-empty
           show "screen=new&step=1" iphone-04-rules
           show "screen=new&step=1&until=5&menu=court" iphone-04-rules-court
-          show "screen=new&step=2" iphone-05-start
-          show "screen=new&step=2&names=again&speaker=JBL%20Flip%206" iphone-05-start-singles
-          show "screen=new&step=2&menu=speaker" iphone-05-speaker-list 12
-          show "screen=new&step=2&speaker=JBL%20Flip%206&hearing=speaker" iphone-05-speaker-heard
+          show "screen=board&match=warm" iphone-05-warm-up
+          show "screen=board&match=first" iphone-05-first
+          show "screen=board&match=first2" iphone-05-first-doubles
+          show "screen=board&match=first&menu=coin" iphone-05-first-coin
+          show "screen=board&match=ready&speaker=JBL%20Flip%206" iphone-05-ready
+          show "screen=board&match=pair" iphone-05-ready-pair
+          show "screen=board&match=first&menu=speaker" iphone-05-speaker-list 12
+          show "screen=board&match=first&speaker=JBL%20Flip%206&hearing=speaker" iphone-05-speaker-heard
           show "screen=picture" iphone-19-picture 4
           # it makes the picture six seconds in, and hands it to iOS's share sheet
           show "screen=picture&about=1" iphone-19-picture-shared 14
@@ -200,7 +204,6 @@ jobs:
           show "screen=board&match=deuce" iphone-08-advantage
           show "screen=board&match=long" iphone-09-long-names
           show "screen=board&match=rest" iphone-10-change-of-ends
-          show "screen=board&match=warm" iphone-10-warm-up
           show "screen=board&match=pro" iphone-10-pro-set
           show "screen=board&start=away" iphone-11-waiting
           show "screen=board&match=over" iphone-12-over
@@ -250,7 +253,7 @@ jobs:
             PAGES="" show "screen=home" iphone-26-larger-home
             PAGES="" show "screen=new&names=again" iphone-26-larger-players
             PAGES="" show "screen=new&step=1" iphone-26-larger-rules
-            PAGES="" show "screen=new&step=2" iphone-26-larger-start
+            PAGES="" show "screen=board&match=first2" iphone-26-larger-first
             PAGES="" show "screen=match" iphone-26-larger-match
             PAGES="" show "screen=settings" iphone-26-larger-settings
             xcrun simctl ui "$DEVICE" content_size large || true
@@ -262,7 +265,7 @@ jobs:
           show "screen=home" iphone-20-home-dark
           show "screen=home&match=play" iphone-20-playing-dark
           show "screen=new&step=1" iphone-21-rules-dark
-          show "screen=new&step=2" iphone-21-start-dark
+          show "screen=board&match=first" iphone-21-first-dark
           show "screen=board&match=called" iphone-22-scoreboard-dark
           show "screen=match" iphone-23-match-dark
           show "screen=matches" iphone-24-matches-dark
@@ -386,7 +389,7 @@ jobs:
           W=com.franciscogozalo.lineumpire.watchkitapp
           WATCHAPP="$IPHONE_APP/Watch/UmpireWatch.app"
           pages() {
-            for PAGE in start toss tossing tossed players format deuce options faults match fault let second double called advantage sudden rest time warm warmed warmup alone pro tiebreak serves doubles names long plain more server over; do
+            for PAGE in start warm warmed first pair toss tossing tossed which ready players format deuce options faults match fault let second double called advantage sudden rest time warmup alone pro tiebreak serves doubles names long plain more server over; do
               xcrun simctl terminate "$1" "$W" 2>/dev/null || true
               xcrun simctl launch "$1" "$W" -umpireShow "$PAGE"
               sleep 4

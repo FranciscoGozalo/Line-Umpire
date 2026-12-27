@@ -7,6 +7,7 @@ import { useBackup } from '../backup';
 import { isOver, sideLabels } from '../core/match';
 import { statsFor } from '../core/players';
 import { afresh } from '../core/setup';
+import { asOpened } from '../core/state';
 import { long, momentsOf, tellingOf } from '../core/stats';
 import { TRIAL } from '../trial';
 import { callHere, calling, setUp, useUmpire } from '../umpire';
@@ -63,7 +64,8 @@ function Welcome({ go }) {
 
 export default function Home({ go }) {
   const { kind, pad, h, mid } = useShape();
-  const { match, matches, setup, warm } = useUmpire();
+  const { match: told, matches, setup, warm: warming, opens } = useUmpire();
+  const { match, warm } = asOpened({ match: told, warm: warming, opens });
   const trouble = useWatch();
   const { live: followed } = useAccount();
   const live = match && !isOver(match) ? match : null;

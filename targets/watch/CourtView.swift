@@ -5,13 +5,13 @@
 // again. While a change of ends is timed, the time left is shown there. Held down rather than tapped, a half says how the point was won (Held). Undo is at the top left, where a tap meant for the score never lands.
 //
 // In doubles the server is asked for by name, once for each pair, as its first game begins (WhoServes); after that the
-// ball is beside the name serving.
+// ball is beside the name serving. Before any of it, who serves first at all (Opening.swift).
 
 import SwiftUI
 import UIKit
 
 /// Sizes by the Watch's own width: from the smallest there is, 158 points inside its margins, to a 46 mm one.
-private struct Fit {
+struct Fit {
     let t: CGFloat
     let width: CGFloat
     init(_ width: CGFloat) { self.width = width; t = min(1.1, max(0, (width - 158) / 40)) }
@@ -22,34 +22,47 @@ struct CourtView: View {
     @EnvironmentObject private var umpire: Umpire
     /// Whether this page is the one on screen: the double pinch is Fault's only then.
     let front: Bool
+    @State private var tossing = false
 
     var body: some View {
         if let match = umpire.match {
             GeometryReader { room in
                 let fit = Fit(room.size.width)
                 ZStack(alignment: .top) {
-                    if let side = umpire.asks {
+                    if match.waits == .server {
+                        FirstView(match: match, fit: fit) { tossing = true }
+                    } else if let side = umpire.asks {
                         WhoServes(match: match, side: side, fit: fit)
+                    } else if match.waits == .play {
+                        ReadyView(match: match, fit: fit)
                     } else {
                         board(match, fit, room.size.height)
                         Strip(match: match, fit: fit)
                     }
                 }
                 .animation(.easeOut(duration: 0.2), value: umpire.asks)
+                .animation(.easeOut(duration: 0.2), value: match.waits)
             }
             // up to the foot of the Undo button, and down to the end of the screen
             .padding(.top, -8)
             .padding(.horizontal, 2)
             .ignoresSafeArea(edges: .bottom)
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    // the app's lime would fill the button, and draw the arrow in lime on it
-                    Button { umpire.undo() } label: { Image(systemName: "arrow.uturn.backward").foregroundStyle(umpire.canUndo ? Color.white : Color.soft.opacity(0.6)) }
-                        .tint(Color.key)
-                        .disabled(!umpire.canUndo)
-                        .accessibilityLabel(umpire.canPutBack ? "Undo" : match.second ? "Undo the Fault" : "Undo the Last Point")
+                if match.waits != .server {
+                    ToolbarItem(placement: .topBarLeading) {
+                        // the app's lime would fill the button, and draw the arrow in lime on it
+                        Button { umpire.undo() } label: { Image(systemName: "arrow.uturn.backward").foregroundStyle(umpire.canUndo ? Color.white : Color.soft.opacity(0.6)) }
+                            .tint(Color.key)
+                            .disabled(!umpire.canUndo)
+                            .accessibilityLabel(umpire.canPutBack ? "Undo" : match.second ? "Undo the Fault" : "Undo the Last Point")
+                    }
                 }
             }
+            // its own ✕ in grey, as the others' (RootView's)
+            .sheet(isPresented: $tossing) { NavigationStack { TossView { tossing = false } }.tint(Color.key) }
+            // tossed on iPhone meanwhile, or said there who serves
+            .onChange(of: match.waits) { _, waits in if waits != .server { tossing = false } }
+            .onAppear { if let shown = umpire.shown, ["toss", "tossing", "tossed"].contains(shown) { tossing = true } }
         }
     }
 

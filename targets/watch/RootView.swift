@@ -1,4 +1,4 @@
-// The Watch app's pages: before a match, setting it up (StartView); its warm-up, if it has one; in it, the court, and below it (turn the Digital
+// The Watch app's pages: before a match, setting it up (StartView); as it opens, its warm-up and who serves first (Opening.swift); in it, the court, and below it (turn the Digital
 // Crown, or swipe up) the few things that aren't a point (MoreView); after it, the result.
 
 import SwiftUI
@@ -28,35 +28,6 @@ struct RootView: View {
     }
 }
 
-/// The warm-up: what is left of its five minutes, as large as it goes, then Time; and at any moment the way on.
-struct WarmView: View {
-    @EnvironmentObject private var umpire: Umpire
-    @Environment(\.isLuminanceReduced) private var dimmed
-    let warm: Warm
-
-    var body: some View {
-        VStack(spacing: 4) {
-            Spacer(minLength: 0)
-            TimelineView(.periodic(from: warm.from, by: 1)) { clock in
-                let left = max(0, Int(warm.until.timeIntervalSince(clock.date).rounded(.up)))
-                VStack(spacing: 0) {
-                    if left > 0 { Text("Warm-Up").font(.system(size: 16, weight: .medium)).foregroundStyle(Color.soft) }
-                    // with the wrist down it may be drawn too seldom for seconds
-                    Text(left == 0 ? "Time" : dimmed ? "\((left + 59) / 60) min" : "\(left / 60):\(left % 60 < 10 ? "0" : "")\(left % 60)")
-                        .font(.system(size: 64, weight: .semibold))
-                        .monospacedDigit()
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.6)
-                }
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(left == 0 ? "Time" : "Warm-up, \(left / 60) minutes \(left % 60) seconds left")
-            }
-            Spacer(minLength: 0)
-            MainButton(title: "Start Match") { umpire.play() }
-        }
-    }
-}
-
 /// In a match, what isn't a point.
 struct MoreView: View {
     @EnvironmentObject private var umpire: Umpire
@@ -71,12 +42,14 @@ struct MoreView: View {
             VStack(spacing: 6) {
                 PulseView()
                 // from iPhone, where it is calling: the Watch itself never makes a sound
-                if umpire.warm == nil && (umpire.board || umpire.shown != nil) { row("Say It Again", "megaphone.fill") { umpire.sayAgain() } }
-                if umpire.warm == nil { row("Set Score", "plusminus") { putting = true } }
-                // in singles there is only the other one; in doubles, whoever it is by name
-                row("Change Server", "tennisball.fill") {
-                    guard let match = umpire.match else { return }
-                    if match.setup.isPair(0) || match.setup.isPair(1) { choosing = true } else { umpire.serves(1 - match.score.turnNow.side); page = 0 }
+                if playing && (umpire.board || umpire.shown != nil) { row("Say It Again", "megaphone.fill") { umpire.sayAgain() } }
+                if playing {
+                    row("Set Score", "plusminus") { putting = true }
+                    // in singles there is only the other one; in doubles, whoever it is by name
+                    row("Change Server", "tennisball.fill") {
+                        guard let match = umpire.match else { return }
+                        if match.setup.isPair(0) || match.setup.isPair(1) { choosing = true } else { umpire.serves(1 - match.score.turnNow.side); page = 0 }
+                    }
                 }
                 Button { booking = true } label: { label("Court Time", "clock", value: umpire.courtUntil.map { "Until \(CourtTimeView.words($0))" }) }
                 Button(role: .destructive) { asking = true } label: { label("End Match", "flag.checkered", .red) }
@@ -111,6 +84,8 @@ struct MoreView: View {
     }
 
     private var played: Bool { umpire.match?.won.isEmpty == false }
+    /// Not while it opens: there is no score yet, and who serves first is asked on the page above.
+    private var playing: Bool { umpire.match?.waits == nil }
 
     private func row(_ title: String, _ symbol: String, _ action: @escaping () -> Void) -> some View {
         Button(action: action) { label(title, symbol) }

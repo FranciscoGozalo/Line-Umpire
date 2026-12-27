@@ -1,4 +1,5 @@
-/* A match being set up on iPhone, a step at a time (screens/New.js): who is playing, how it is played, and who serves first. Plain rules,
+/* A match being set up on iPhone, a step at a time (screens/New.js): who is playing and how it is played; and who can serve first, which is
+   said once it has begun (screens/Opening.js). Plain rules,
    tested (test/look.test.mjs). */
 import { cleanName, setupOf } from './match.js';
 
@@ -8,21 +9,17 @@ export const seats = (setup) => (setup.kind === 'doubles' ? [0, 1] : [0]);
 export const seatWords = (setup, side, i) => (side ? 'Opponent' : i ? 'Partner' : 'You');
 const seated = (setup, side) => seats(setup).map((i) => setup.players[side][i]);
 
-/* Whoever can serve first, yours before theirs: each player where both of a pair are known, else their side. first: which of the pair, or
-   null; tossed: the coin has said which side it is, and not yet which of them. */
-export function servers(setup, first = null, tossed = false) {
+/* Whoever can serve first, yours before theirs: each player where both of a pair are known, else their side. */
+export function servers(setup) {
   const two = setup.kind === 'doubles';
   return [0, 1].flatMap((side) => {
     const names = seated(setup, side);
-    const on = setup.server === side;
-    if (names.length === 2 && names[0] && names[1]) return names.map((name, i) => ({ id: `${side}${i}`, side, name, on: on && (first == null && !tossed ? i === 0 : first === i) }));
-    return [{ id: `${side}`, side, name: names.find(Boolean) || (side ? (two ? 'Opponents' : 'Opponent') : two ? 'Us' : 'You'), on }];
+    if (names.length === 2 && names[0] && names[1]) return names.map((name, i) => ({ id: `${side}${i}`, side, name }));
+    return [{ id: `${side}`, side, name: names.find(Boolean) || (side ? (two ? 'Opponents' : 'Opponent') : two ? 'Us' : 'You') }];
   });
 }
-// what was picked there
-export const serverPicked = (id) => ({ server: Number(id[0]), first: id.length > 1 ? Number(id[1]) : null });
-// which of the pair begins, where that is known: the first of them until another is picked, or null for Apple Watch to ask
-export function firstOf(setup, first, tossed) { const on = servers(setup, first, tossed).find((x) => x.on); return on && on.id.length > 1 ? Number(on.id[1]) : null; }
+// what was picked there: the side, and which of its two, or null
+export const serverPicked = (id) => ({ server: Number(id[0]), player: id.length > 1 ? Number(id[1]) : null });
 
 /* Who is playing, picked from the players kept here (screens/Who.js), as The Tennis Broker's New Session has them: a seat is
    { side, i }, yours first, then beside you, then theirs. */

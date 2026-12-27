@@ -1,0 +1,123 @@
+// A match that has begun and has yet to be played (Francisco, 27 December 2026: "Shouldn't toss a coin be part of the match itself?"; "Warm
+// up is before toss"): its warm-up, if it has one; then who serves first, by the coin or by a tap on whoever it is; and after a toss, once
+// they are in their places, Play. In doubles which of the pair serves is asked between the two, as it always is (CourtView's WhoServes).
+// All of it can be said on iPhone instead (src/screens/Opening.js), whichever is nearer.
+
+import SwiftUI
+
+/// The warm-up: what is left of its five minutes, as large as it goes, then Time; and at any moment the way on.
+struct WarmView: View {
+    @EnvironmentObject private var umpire: Umpire
+    @Environment(\.isLuminanceReduced) private var dimmed
+    let warm: Warm
+
+    var body: some View {
+        VStack(spacing: 4) {
+            Spacer(minLength: 0)
+            TimelineView(.periodic(from: warm.from, by: 1)) { clock in
+                let left = max(0, Int(warm.until.timeIntervalSince(clock.date).rounded(.up)))
+                VStack(spacing: 0) {
+                    if left > 0 { Text("Warm-Up").font(.system(size: 16, weight: .medium)).foregroundStyle(Color.soft) }
+                    // with the wrist down it may be drawn too seldom for seconds
+                    Text(left == 0 ? "Time" : dimmed ? "\((left + 59) / 60) min" : "\(left / 60):\(left % 60 < 10 ? "0" : "")\(left % 60)")
+                        .font(.system(size: 64, weight: .semibold))
+                        .monospacedDigit()
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(left == 0 ? "Time" : "Warm-up, \(left / 60) minutes \(left % 60) seconds left")
+            }
+            Spacer(minLength: 0)
+            MainButton(title: "End Warm-Up") { umpire.warmed() }
+        }
+    }
+}
+
+/// Who serves first: the two sides as the scoreboard will have them, theirs on top, each a button; and between them the coin.
+struct FirstView: View {
+    @EnvironmentObject private var umpire: Umpire
+    let match: Match
+    let fit: Fit
+    let toss: () -> Void
+
+    var body: some View {
+        VStack(spacing: fit(4, 5)) {
+            Text("Who serves first?")
+                .font(.system(size: fit(17, 20), weight: .semibold))
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+                .frame(height: fit(22, 27))
+                .accessibilityAddTraits(.isHeader)
+            half(1)
+            Button(action: toss) {
+                Text("Toss a Coin")
+                    .font(.system(size: fit(17, 19), weight: .semibold))
+                    .foregroundStyle(Color.onLime)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: fit(36, 42))
+                    .background(Capsule().fill(Color.lime))
+            }
+            .buttonStyle(.plain)
+            half(0)
+        }
+    }
+
+    private func half(_ side: Int) -> some View {
+        let names = match.setup.isPair(side) ? match.setup.players[side] : [match.setup.labels[side]]
+        return Button { umpire.first(side) } label: {
+            VStack(spacing: 0) {
+                ForEach(Array(names.enumerated()), id: \.offset) { _, name in
+                    Text(name)
+                        .font(.system(size: names.count == 1 ? fit(24, 30) : fit(17, 21), weight: .semibold))
+                        .foregroundStyle(Color.side(side))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.5)
+                }
+            }
+            .padding(.horizontal, 14)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .modifier(Glassy(shape: shape(side)))
+            .contentShape(shape(side))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(match.setup.labels[side])
+        .accessibilityHint("Serves first.")
+    }
+
+    private func shape(_ side: Int) -> UnevenRoundedRectangle {
+        let small: CGFloat = fit(18, 22), foot: CGFloat = side == 0 ? fit(27, 36) : small
+        return UnevenRoundedRectangle(topLeadingRadius: small, bottomLeadingRadius: foot, bottomTrailingRadius: foot, topTrailingRadius: small, style: .continuous)
+    }
+}
+
+/// The toss has said who serves first, and play begins once they are in their places.
+struct ReadyView: View {
+    @EnvironmentObject private var umpire: Umpire
+    let match: Match
+    let fit: Fit
+
+    var body: some View {
+        let side = match.setup.server
+        VStack(spacing: 4) {
+            Spacer(minLength: 0)
+            VStack(spacing: 0) {
+                Text("Serving first").font(.system(size: 16, weight: .medium)).foregroundStyle(Color.soft)
+                HStack(spacing: 8) {
+                    Text(match.setup.labels[side])
+                        .font(.system(size: fit(34, 42), weight: .semibold))
+                        .foregroundStyle(Color.side(side))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.45)
+                    Ball(size: fit(10, 12))
+                }
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Serving first, \(match.setup.labels[side])")
+            Spacer(minLength: 0)
+            MainButton(title: "Play") { umpire.play() }
+        }
+        .padding(.horizontal, 4)
+        .padding(.bottom, fit(6, 10))
+    }
+}

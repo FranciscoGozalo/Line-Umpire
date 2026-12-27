@@ -108,8 +108,12 @@ struct Match: Equatable {
     var id: String
     var rev = 1
     var at: Double
-    /// After a warm-up, when play began (ms): how long the match was, and when each point came, is counted from there.
+    /// When play began (ms), after the warm-up and the toss: how long the match was, and when each point came, is counted from there.
     private(set) var from: Double? = nil
+    /// What it waits for before its first point: for somebody to say who serves first, by the coin or by hand (Francisco, 27 December
+    /// 2026: "Shouldn't toss a coin be part of the match itself?"; "Warm up is before toss"); then, after a toss, for the players to be in their places.
+    enum Wait: String { case server, play }
+    private(set) var waits: Wait? = nil
     var setup: Setup
     private(set) var won: String
     /// When each point was given, in seconds from the start of play; empty when it isn't known for all of them.
@@ -128,7 +132,7 @@ struct Match: Equatable {
     /// In doubles, which of each pair serves first, set by set: "01" is side 0's first player and side 1's second, "-" one
     /// nobody has said. A set nobody has said anything of goes as the one before it.
     private(set) var order = ""
-    var toss: Toss? = nil
+    private(set) var toss: Toss? = nil
     private(set) var body: Measured? = nil
     var ended: Double? = nil
     /// The side that couldn't go on in a match so ended: the other has won it.
@@ -154,7 +158,7 @@ struct Match: Equatable {
         return h
     }
 
-    init(_ setup: Setup, toss: Toss? = nil, at time: Double = Match.now()) {
+    init(_ setup: Setup, waits: Wait? = nil, at time: Double = Match.now()) {
         let f = ISO8601DateFormatter()
         f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
         id = f.string(from: Date(timeIntervalSince1970: time / 1000))
@@ -162,7 +166,7 @@ struct Match: Equatable {
         self.setup = setup
         won = ""
         when = []
-        self.toss = toss
+        self.waits = waits
         score = Match.play(setup, "")
     }
 
@@ -200,6 +204,7 @@ struct Match: Equatable {
             if let side = (dict["retired"] as? NSNumber)?.intValue, side == 0 || side == 1 { retired = side }
         }
         if let booked = (dict["until"] as? NSNumber)?.doubleValue, booked > 0 { until = booked }
+        if won.isEmpty, ended == nil { waits = Wait(rawValue: dict["waits"] as? String ?? "") }
         score = Match.play(self.setup, won)
     }
 
@@ -211,6 +216,7 @@ struct Match: Equatable {
         if let ended { out["ended"] = ended }
         if let retired { out["retired"] = retired }
         if let from { out["from"] = from }
+        if let waits { out["waits"] = waits.rawValue }
         if let until { out["until"] = until }
         return out
     }
@@ -249,7 +255,7 @@ struct Match: Equatable {
     }
 
     /// The side whose server has to be asked for before the next point: once for each pair, as its first game begins.
-    var asks: Int? { !isOver && setup.isPair(score.turnNow.side) && server == nil ? score.turnNow.side : nil }
+    var asks: Int? { !isOver && waits != .server && setup.isPair(score.turnNow.side) && server == nil ? score.turnNow.side : nil }
 
     /// "Priya to serve.": the player's own name, or the side's where that is all there is; nil while it has to be asked, and
     /// for a side with no name.
@@ -281,10 +287,39 @@ struct Match: Equatable {
         won.isEmpty ? opening() : [server ? serving : nil].compactMap { $0 }
     }
 
-    /// The warm-up is over: play begins now.
+    // MARK: Before the first point
+
+    /// The toss: whoever won it chose to serve, or not. Play begins once they are in their places.
+    mutating func toss(_ made: Toss, at time: Double = Match.now()) {
+        guard waits == .server else { return }
+        toss = made
+        setup.server = made.server
+        score = Match.play(setup, won)
+        waits = .play
+        changed(time)
+    }
+
+    /// Whoever serves first, said by hand, or after a toss which of the pair: play begins, unless it is still to be said which of them.
+    mutating func servesFirst(_ side: Int, _ player: Int? = nil, at time: Double = Match.now()) {
+        guard waits != nil else { return }
+        serves(side, player, at: time)
+        waits = .play
+        if asks == nil { plays(at: time) }
+    }
+
+    /// It is to be said again who serves first.
+    mutating func unsaid(at time: Double = Match.now()) {
+        guard waits == .play else { return }
+        toss = nil
+        waits = .server
+        changed(time)
+    }
+
+    /// Play begins now.
     mutating func plays(at time: Double = Match.now()) {
         guard won.isEmpty else { return }
         from = time
+        waits = nil
         changed(time)
     }
 
@@ -401,6 +436,7 @@ struct Match: Equatable {
         guard !isOver else { return }
         ended = time
         retired = side
+        waits = nil
         changed(time)
     }
 

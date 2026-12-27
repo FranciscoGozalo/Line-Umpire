@@ -1,4 +1,4 @@
-// The coin toss: one tap flicks the coin up, and it comes down and settles on one side. Each side's initials are on it, so nobody
+// The coin toss, as a match opens: one tap flicks the coin up, and it comes down and settles on one side. Each side's initials are on it, so nobody
 // has to call heads or tails. It is felt as it goes, iPhone names whoever won where it is calling, and the winner chooses
 // to serve or to receive, as in any match. Coin.swift has how it flies.
 
@@ -8,8 +8,8 @@ import WatchKit
 
 struct TossView: View {
     @EnvironmentObject private var umpire: Umpire
-    @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var still
+    let done: () -> Void
     // when it was tossed, the face it was on and the one it settles on
     @State private var began: Date? = nil
     @State private var from = 0
@@ -17,11 +17,12 @@ struct TossView: View {
     @State private var winner: Int? = nil
 
     private var tossing: Bool { began != nil && winner == nil }
+    private var setup: Setup { umpire.match?.setup ?? umpire.setup }
 
     var body: some View {
         VStack(spacing: 6) {
             TimelineView(.animation(minimumInterval: 1 / 60, paused: began == nil)) { now in
-                CoinView(spot: spot(now.date), from: began == nil ? side : from, letters: Coin.letters(umpire.setup.players, doubles: umpire.setup.doubles))
+                CoinView(spot: spot(now.date), from: began == nil ? side : from, letters: Coin.letters(setup.players, doubles: setup.doubles))
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .contentShape(Rectangle())
@@ -65,7 +66,7 @@ struct TossView: View {
 
     private var title: String {
         guard let winner else { return "The winner chooses." }
-        let name = umpire.setup.labels[winner]
+        let name = setup.labels[winner]
         let several = name == "You" || name == "Us" || name == "Them" || name.contains("&")
         return name == "Us" ? "We win the toss" : name == "Them" ? "They win the toss" : "\(name) \(several ? "win" : "wins") the toss"
     }
@@ -112,7 +113,7 @@ struct TossView: View {
     private func choose(serve: Bool) {
         guard let winner else { return }
         umpire.tossed(winner, serve: serve)
-        dismiss()
+        done()
     }
 }
 

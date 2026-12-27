@@ -33,7 +33,7 @@ export function liveOf(match) {
     games: over && state.over ? -1 : now.games ? now.games[side] : -1,
     points: over ? '' : now.points[side] || '40',
     behind: !over && !now.points[side], // the other side has the advantage
-    serves: !over && now.server === side,
+    serves: !over && match.waits !== 'server' && now.server === side,
     won: won === side,
   }));
   const said = rows.map((r) => [r.name, r.won ? 'won' : r.serves ? 'serving' : '', ...r.sets.map(String), r.games >= 0 ? `${r.games} ${r.games === 1 ? 'game' : 'games'}` : '', r.points === 'Ad' ? 'advantage' : r.points].filter(Boolean).join(', '));

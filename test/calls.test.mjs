@@ -536,7 +536,7 @@ test('a match the Watch no longer has, ended here or left, isn’t held on to, a
   const back = takeIn(ended, word(further, further.at));
   assert.deepEqual([back.match.won, back.matches.length, back.ended], [further.won, 0, null]);
   // still in play there, it is what another couldn't begin for
-  const busy = takeIn({ ...ended, start: startOf(setup, null, m.at + 70000) }, word(m, m.at + 71000, { refused: new Date(m.at + 70000).toISOString() }));
+  const busy = takeIn({ ...ended, start: startOf(setup, m.at + 70000) }, word(m, m.at + 71000, { refused: new Date(m.at + 70000).toISOString() }));
   assert.deepEqual([busy.start, busy.match.id, busy.matches.length], [null, m.id, 0]);
   // deleted since, it stays so
   assert.equal(takeIn({ ...ended, matches: [], gone: [m.id] }, word(m, m.at)).matches.length, 0);
@@ -550,7 +550,7 @@ test('a match the Watch no longer has, ended here or left, isn’t held on to, a
   assert.equal(takeIn(left, word(next, next.at)).match.won, next.won);
   assert.equal(letGoIfLeft(none, at), none);
   // and a match set up here is waited for no longer than the Watch would begin it
-  const start = startOf(setup, null, at);
+  const start = startOf(setup, at);
   const waits = { ...none, start };
   assert.equal(letGoIfLeft(waits, at + START_FRESH - 1), waits);
   assert.equal(letGoIfLeft(waits, at + START_FRESH).start, null);
@@ -568,14 +568,13 @@ test('the matches the Watch is held to are the ones these rules play (npm run go
 
 test('a match set up on iPhone is on its way until the Watch has it', () => {
   const none = { match: null, matches: [], people: [], cleared: '' };
-  const start = startOf({ ...setup, players: [[' Ana ', ''], ['Ben', '']] }, { won: 1, serve: false }, 5000);
+  const start = startOf({ ...setup, players: [[' Ana ', ''], ['Ben', '']] }, 5000);
   assert.equal(start.id, new Date(5000).toISOString());
   assert.deepEqual(start.setup.players, [['Ana', ''], ['Ben', '']]);
-  assert.equal(start.setup.server, 0, 'who won the toss chose to receive');
-  assert.equal(startOf(setup, null, 5000).toss, null);
+  assert.deepEqual([startOf(setup, 5000, 4000).until, startOf(setup, 5000, 6000).until], [null, 6000]);
   const on = { ...none, start };
   // begun: it comes back under the same id
-  const begun = { ...startMatch(start.setup, 9000, start.toss), id: start.id };
+  const begun = { ...startMatch(start.setup, 9000), id: start.id };
   const now = takeIn(on, { match: begun });
   assert.equal(now.start, null);
   assert.equal(now.match.id, start.id);
@@ -627,8 +626,8 @@ test('a match nobody has opened is called only if it was set up here, or follows
   assert.equal(calledOn({ match: first, matches: [], calls: '' }, null), false, 'the Watch’s own');
   assert.equal(calledOn({ match: first, matches: [], calls: first.id }, null), false, 'called already');
   assert.equal(calledOn({ match: null, matches: [over], calls: over.id }, null), false);
-  assert.equal(calledOn({ match: first, matches: [], calls: '' }, startOf(setup, null, at)), true, 'set up here');
-  assert.equal(calledOn({ match: first, matches: [], calls: '' }, startOf(setup, null, at + 1000)), false, 'another, in play when one was set up');
+  assert.equal(calledOn({ match: first, matches: [], calls: '' }, startOf(setup, at)), true, 'set up here');
+  assert.equal(calledOn({ match: first, matches: [], calls: '' }, startOf(setup, at + 1000)), false, 'another, in play when one was set up');
   assert.equal(calledOn({ match: next, matches: [over], calls: over.id }, null), true, 'the next one');
   assert.equal(calledOn({ match: startMatch(setup, over.at + SOON), matches: [over], calls: over.id }, null), false, 'an hour later');
   assert.equal(calledOn({ match: next, matches: [over], calls: '' }, null), false, 'after one that wasn’t called');

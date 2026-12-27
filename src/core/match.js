@@ -2,9 +2,12 @@
    and it is worked out again from them (score.js): taking a point back is dropping the last one, and a match reads
    back exactly wherever it is sent.
 
-     { v: 2, id, rev, at, from, setup, won, when, faults, shots, pulse, filled, second, order, toss, body, ended, retired }
+     { v: 2, id, rev, at, from, waits, setup, won, when, faults, shots, pulse, filled, second, order, toss, body, ended, retired }
        id      when it began (an ISO time): what tells one match from another
-       from    null, or after a warm-up when play began (ms): how long it was, and when each point came, is counted from there
+       from    null, or when play began (ms), after its warm-up and its toss: how long it was, and when each point came, is counted from there
+       waits   null, or what it waits for before its first point: 'server', for somebody to say who serves first, by the coin or by
+               hand (Francisco, 27 December 2026: "Shouldn't toss a coin be part of the match itself?"; "Warm up is before toss"); then,
+               after a toss, 'play', for the players to be in their places (tossIs, servesFirst, playBegins)
        rev     how many times it has been changed: of two copies of one match, the higher is the newer
        at      when it was last changed (ms)
        won     who won each point, in order: '0110…'
@@ -96,13 +99,25 @@ export function bodyOf(b) {
 }
 
 export function startMatch(setup, now = Date.now(), toss = null) {
-  return { v: 2, id: new Date(now).toISOString(), rev: 1, at: now, from: null, setup: setupOf(setup), won: '', when: [], faults: '', shots: '', pulse: [], filled: '', second: false, order: '', toss: tossOf(toss), body: null, ended: null, retired: null, until: null };
+  return { v: 2, id: new Date(now).toISOString(), rev: 1, at: now, from: null, waits: null, setup: setupOf(setup), won: '', when: [], faults: '', shots: '', pulse: [], filled: '', second: false, order: '', toss: tossOf(toss), body: null, ended: null, retired: null, until: null };
 }
 
 // When its play began (ms).
 export const startOfPlay = (match) => match.from || Date.parse(match.id);
-// The warm-up is over: play begins now.
-export const playBegins = (match, now = Date.now()) => (match.won ? match : { ...match, rev: match.rev + 1, at: now, from: now });
+/* What comes before the first point, once the match has been begun and its warm-up is over: who serves first, and play. */
+export const waiting = (match) => ({ ...match, waits: 'server' });
+export const playBegins = (match, now = Date.now()) => (match.won ? match : { ...match, rev: match.rev + 1, at: now, from: now, waits: null });
+// The toss: whoever won it chose to serve, or not. Play begins once they are in their places.
+export function tossIs(match, toss, now = Date.now()) {
+  if (match.waits !== 'server') return match;
+  return changed(match, { toss: tossOf(toss), waits: 'play', setup: { ...match.setup, server: toss.serve ? toss.won : 1 - toss.won } }, now);
+}
+/* Whoever serves first, said by hand, or after a toss which of the pair: play begins, unless it is still to be said which of them. */
+export function servesFirst(match, side, player = null, now = Date.now()) {
+  if (!match.waits) return match;
+  const next = { ...serves(match, side, player, now).match, waits: 'play' };
+  return asks(next) == null ? playBegins(next, now) : next;
+}
 
 // A match as it was kept or sent, or null if it isn't one.
 export function readMatch(m) {
@@ -111,6 +126,7 @@ export function readMatch(m) {
   const pulse = Array.isArray(m.pulse) && m.pulse.length === m.won.length ? m.pulse.map(beatOf) : [];
   return {
     v: 2, id: m.id, rev: Number(m.rev) > 0 ? Math.floor(m.rev) : 1, at: Number(m.at) || 0, from: Number(m.from) > 0 ? Number(m.from) : null,
+    waits: !m.won && !(Number(m.ended) > 0) && ['server', 'play'].includes(m.waits) ? m.waits : null,
     setup: setupOf(m.setup), won: m.won, when, faults: faultsOf(m), shots: shotsOf(m), pulse, filled: filledOf(m), second: m.second === true, order: orderOf(m.order), toss: tossOf(m.toss), body: bodyOf(m.body), ended: Number(m.ended) > 0 ? Number(m.ended) : null,
     retired: Number(m.ended) > 0 && (m.retired === 0 || m.retired === 1) ? m.retired : null,
     until: Number(m.until) > 0 ? Number(m.until) : null,
@@ -165,7 +181,7 @@ export function serverOf(match, s = stateOf(match)) {
 }
 // The side whose server has to be asked for before the next point, or null: once for each pair, as its first game begins.
 export function asks(match) {
-  if (isOver(match)) return null;
+  if (isOver(match) || match.waits === 'server') return null;
   const { side } = turnNow(stateOf(match));
   return isPair(match.setup, side) && serverOf(match) == null ? side : null;
 }
@@ -271,7 +287,7 @@ export const sayAgain = (match) => ({ match, call: say(stateOf(match), whoFor(si
 export const timeUp = (match, options = {}) => ({ match, call: time(options.server ? serving(match, stateOf(match)) : null, wayOf(match)) });
 
 // Ended as it stands. retired: the side that couldn't go on, or null where it is only stopped.
-export const endMatch = (match, now = Date.now(), retired = null) => ({ match: isOver(match) ? match : changed(match, { ended: now, retired: retired === 0 || retired === 1 ? retired : null }, now), call: [] });
+export const endMatch = (match, now = Date.now(), retired = null) => ({ match: isOver(match) ? match : changed(match, { ended: now, waits: null, retired: retired === 0 || retired === 1 ? retired : null }, now), call: [] });
 
 /* ---------- a score put right ---------- */
 

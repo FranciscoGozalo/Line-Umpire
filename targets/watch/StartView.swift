@@ -1,5 +1,5 @@
-// Before a match. It is set up as the last one was, so the next is one tap; the coin toss, who plays, who serves and the
-// format are below. With no names typed the sides are Us and Them, and the umpire calls the score without names.
+// Before a match. It is set up as the last one was, so the next is one tap; who plays and the format
+// are below, and who serves first is said once it has begun, by the coin or by hand (Opening.swift). With no names typed the sides are Us and Them, and the umpire calls the score without names.
 
 import SwiftUI
 
@@ -24,13 +24,9 @@ struct StartView: View {
                     .padding(.horizontal, 6)
                     .padding(.bottom, 4)
                     .accessibilityElement(children: .ignore)
-                    .accessibilityLabel("\(umpire.setup.labels[0]) against \(umpire.setup.labels[1]). \(umpire.setup.labels[umpire.setup.server]) to serve. \(format)")
+                    .accessibilityLabel("\(umpire.setup.labels[0]) against \(umpire.setup.labels[1]). \(format)")
                     MainButton(title: "Start Match") { umpire.start() }
-                    row("Coin Toss", "circle.lefthalf.filled", "toss")
                     row("Players", "person.2.fill", "players")
-                    Button { umpire.setup.server = 1 - umpire.setup.server } label: {
-                        line("Serves First", "tennisball.fill", umpire.setup.labels[umpire.setup.server])
-                    }
                     row("Format", "list.number", "format")
                     NavigationLink(value: "court") { line("Court Time", "clock", umpire.booked.map { "Until \(CourtTimeView.words($0))" } ?? "Off") }
                     row("Options", "gearshape.fill", "options")
@@ -41,7 +37,6 @@ struct StartView: View {
             .navigationTitle("New Match")
             .navigationDestination(for: String.self) { page in
                 switch page {
-                case "toss": TossView()
                 case "players": PlayersView()
                 case "format": FormatView()
                 case "court": CourtTimeView { path.removeLast() }
@@ -49,20 +44,17 @@ struct StartView: View {
                 }
             }
         }
-        .onAppear { if let shown = umpire.shown, ["players", "format", "options", "faults", "arm", "deuce", "warmup", "toss", "tossing", "tossed"].contains(shown) { path = [["tossed": "toss", "tossing": "toss", "faults": "options", "arm": "options", "deuce": "format", "warmup": "format"][shown] ?? shown] } }
+        .onAppear { if let shown = umpire.shown, ["players", "format", "options", "faults", "arm", "deuce", "warmup"].contains(shown) { path = [["faults": "options", "arm": "options", "deuce": "format", "warmup": "format"][shown] ?? shown] } }
     }
 
     private var format: String { umpire.setup.formatWords + (umpire.setup.format.warm ? " · warm-up" : "") }
 
     private func name(_ side: Int) -> some View {
-        HStack(spacing: 6) {
-            Text(umpire.setup.labels[side])
-                .font(.system(size: 23, weight: .semibold))
-                .foregroundStyle(Color.side(side))
-                .lineLimit(1)
-                .minimumScaleFactor(0.6)
-            if umpire.setup.server == side { Ball(size: 9) }
-        }
+        Text(umpire.setup.labels[side])
+            .font(.system(size: 23, weight: .semibold))
+            .foregroundStyle(Color.side(side))
+            .lineLimit(1)
+            .minimumScaleFactor(0.6)
     }
 
     private func row(_ title: String, _ symbol: String, _ page: String) -> some View {

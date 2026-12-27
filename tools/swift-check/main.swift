@@ -123,17 +123,34 @@ if two != Measured(kcal: 400, heart: 135, peak: 171, metres: 2800) || Measured(k
 }
 
 // a match set up on iPhone: begun once, never over one in play, and only set up when it comes late
-let asked = Start(["id": "2026-12-25T10:00:00.000Z", "at": 1000.0, "setup": ["kind": "doubles", "players": [["Ana", "Ben"], ["Cat", "Dan"]], "server": 1, "format": ["sets": 1]] as [String: Any],
-                   "toss": ["won": 0, "serve": false] as [String: Any]])!
-if asked.setup.names != ["Ana & Ben", "Cat & Dan"] || asked.setup.format.sets != 1 || asked.toss?.server != asked.setup.server { print("a match set up on iPhone is read as another"); exit(1) }
-// which of the pair serves first is asked here unless iPhone said
-var said = ["id": "x", "at": 1000.0, "setup": ["kind": "doubles", "players": [["Ana", "Ben"], ["Cat", "Dan"]], "server": 1] as [String: Any]] as [String: Any]
-if asked.first != nil || Start(said)?.first != nil { print("a server nobody chose"); exit(1) }
-said["first"] = 1
-if Start(said)?.first != 1 { print("the server chosen on iPhone is lost"); exit(1) }
-var opening = Match(Start(said)!.setup, toss: nil)
-opening.serves(1, 1)
-if opening.server != 1 || opening.score.serverNow != 1 { print("the server chosen on iPhone doesn't serve"); exit(1) }
+let asked = Start(["id": "2026-12-25T10:00:00.000Z", "at": 1000.0, "setup": ["kind": "doubles", "players": [["Ana", "Ben"], ["Cat", "Dan"]], "server": 0, "format": ["sets": 1]] as [String: Any]])!
+if asked.setup.names != ["Ana & Ben", "Cat & Dan"] || asked.setup.format.sets != 1 { print("a match set up on iPhone is read as another"); exit(1) }
+var said = ["id": "x", "at": 1000.0, "setup": ["kind": "doubles", "players": [["Ana", "Ben"], ["Cat", "Dan"]], "server": 0] as [String: Any]] as [String: Any]
+
+// how it opens: who serves first, by the coin or by hand, and then play; said here, or on iPhone, all of it at once if it was away
+var opened = Match(Start(said)!.setup, waits: .server, at: 1000)
+if opened.asks != nil || Match(opened.plain) != opened { print("who serves first is asked before anything else"); exit(1) }
+opened.toss(Toss(won: 0, serve: false), at: 2000)
+if opened.waits != .play || opened.setup.server != 1 || opened.asks != 1 || Match(opened.plain) != opened { print("a toss, and which of the pair is still to be said"); exit(1) }
+let tossed = opened
+opened.servesFirst(1, 1, at: 3000)
+if opened.waits != nil || opened.server != 1 || opened.score.serverNow != 1 || opened.from != 3000 || opened.toss?.won != 0 { print("play begins with whoever serves first"); exit(1) }
+var again = tossed
+again.unsaid(at: 4000)
+if again.waits != .server || again.toss != nil { print("who serves first is said again"); exit(1) }
+again.end(at: 5000)
+if again.waits != nil { print("a match over waits for nothing"); exit(1) }
+var one = Match(Start(["id": "y", "at": 1.0, "setup": ["kind": "singles", "players": [["Ana", ""], ["Ben", ""]], "server": 0] as [String: Any]])!.setup, waits: .server, at: 1000)
+one.id = "y"
+func opens(_ more: [String: Any]) -> Opens { Opens(["id": "y", "at": 9000.0].merging(more) { $1 })! }
+if opens(["warm": true]).done(one) != one || !opens(["warm": true]).warm || !opens(["server": 1]).warm || opens([:]).warm { print("a warm-up ended on iPhone"); exit(1) }
+let picked = opens(["server": 1]).done(one, at: 7000)
+if picked.waits != nil || picked.setup.server != 1 || picked.from != 7000 { print("who serves first, said on iPhone"); exit(1) }
+let flipped = opens(["warm": true, "toss": ["won": 1, "serve": true] as [String: Any]]).done(one, at: 7000)
+if flipped.waits != .play || flipped.setup.server != 1 || flipped.from != nil { print("a toss made on iPhone"); exit(1) }
+let away = opens(["toss": ["won": 1, "serve": false] as [String: Any], "play": true]).done(one, at: 8000)
+if away.waits != nil || away.setup.server != 0 || away.from != 8000 { print("a toss and play, heard of at once"); exit(1) }
+if opens(["server": 0]).done(picked) != picked || Opens(["id": "z", "at": 1.0, "server": 0])!.done(one) != one || Opens(nil) != nil || Opens(["id": "y"]) != nil { print("a match in play, or another, opened again"); exit(1) }
 let before = "2026-12-25T09:59:59.999Z"
 let told: [(Start.What, Start.What)] = [
     (asked.what(now: 2000, last: "", playing: false), .begin), (asked.what(now: 2000, last: before, playing: false), .begin),
@@ -150,7 +167,7 @@ if Start(said)?.until != 9000 { print("the court's time chosen on iPhone is lost
 // the times a court can be booked to, and the one chosen, kept with the match
 let quarters = Match.courtTimes(1_798_000_000_000)
 if quarters.map({ "\(Int($0))" }).joined(separator: ",") != CommandLine.arguments[4] { print("the times a court can be booked to: \(quarters)"); exit(1) }
-var booked = Match(Start(said)!.setup, toss: nil)
+var booked = Match(Start(said)!.setup)
 booked.court(until: quarters[1], at: 5000)
 if booked.until != quarters[1] || Match(booked.plain) != booked || booked.at != 5000 { print("the court's time, kept with the match"); exit(1) }
 if [10, 5, 0].map({ Calls.words(Calls.courtLeft($0)) }) != ["Ten minutes remaining.", "Five minutes remaining.", "Time."] { print("the court's time as it is called"); exit(1) }

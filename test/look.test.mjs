@@ -4,11 +4,11 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import test from 'node:test';
 import { curve, flowIn, marksOf, placed, setEnds, setWords, standing, through } from '../src/core/chart.js';
-import { boardOf, formatOf, formatWords, give, playBegins, readMatch, resultOf, setupOf, startMatch, stateOf } from '../src/core/match.js';
+import { asks, boardOf, endMatch, formatOf, formatWords, give, playBegins, readMatch, resultOf, serverOf, servesFirst, setupOf, startMatch, stateOf, tossIs, waiting } from '../src/core/match.js';
 import { rivalryOf, rosterOf, tallyOf } from '../src/core/players.js';
 import { pastMatches, sampleFor } from '../src/core/sample.js';
-import { afresh, emptySeat, firstOf, lengths, named, nobody, ruled, rules, seat, seatOf, seatsOf, serverPicked, servers } from '../src/core/setup.js';
-import { readStart, startOf, takeIn } from '../src/core/state.js';
+import { afresh, emptySeat, lengths, named, nobody, ruled, rules, seat, seatOf, seatsOf, serverPicked, servers } from '../src/core/setup.js';
+import { asOpened, opens, takeIn } from '../src/core/state.js';
 import { hours, statsOf } from '../src/core/stats.js';
 import { CAP, FIGURES, fitted, LINE, shapeFor, sizeFor, STATUS, widthOf } from '../src/ui/shape.js';
 import { SHAPES } from '../tools/preview.mjs';
@@ -90,17 +90,66 @@ test('how things stood at any point of a match, in figures', () => {
 const setup = setupOf({ kind: 'doubles', players: [['Ana', 'Ben'], ['Cat', 'Dan']], server: 0, format: { sets: 3, final: 'tiebreak' } });
 
 test('who serves first is one of the players', () => {
-  const on = (...of) => servers(...of).map((x) => [x.name, x.on]);
-  assert.deepEqual(on(setup, 1), [['Ana', false], ['Ben', true], ['Cat', false], ['Dan', false]]);
-  // the first of the pair until another is picked, but once a coin has said which pair, Apple Watch asks which of them
-  assert.deepEqual([on(setup)[0], firstOf(setup, null, false)], [['Ana', true], 0]);
-  assert.ok(on(setup, null, true).every((x) => !x[1]));
-  assert.equal(firstOf(setup, null, true), null);
-  assert.equal(firstOf({ ...setup, server: 1 }, 1, true), 1);
-  assert.deepEqual(on(setupOf(null)), [['You', true], ['Opponent', false]]);
-  assert.equal(firstOf(setupOf(null), null, false), null);
-  assert.deepEqual(serverPicked('11'), { server: 1, first: 1 });
-  assert.deepEqual(serverPicked('0'), { server: 0, first: null });
+  const on = (x) => servers(x).map((one) => one.name);
+  assert.deepEqual(on(setup), ['Ana', 'Ben', 'Cat', 'Dan']);
+  assert.deepEqual(on(setupOf(null)), ['You', 'Opponent']);
+  assert.deepEqual(on({ ...setup, players: [['Ana', ''], ['', '']] }), ['Ana', 'Opponents'], 'a pair not both known, as a side');
+  assert.deepEqual(serverPicked('11'), { server: 1, player: 1 });
+  assert.deepEqual(serverPicked('0'), { server: 0, player: null });
+});
+
+// Francisco, 27 December 2026: "Shouldn't toss a coin be part of the match itself?"; "Warm up is before toss"
+test('a match begun waits for who serves first, by the coin or by hand, and then for play', () => {
+  const t = Date.UTC(2026, 11, 27, 10, 0);
+  const one = setupOf({ players: [['Ana', ''], ['Ben', '']] });
+  const kept = (m) => readMatch(JSON.parse(JSON.stringify(m)));
+  const begun = waiting(startMatch(one, t));
+  assert.deepEqual([kept(begun).waits, asks(begun)], ['server', null]);
+  // the coin: what they chose, and play once they are in their places, which is when its time begins
+  const tossed = tossIs(begun, { won: 0, serve: false }, t + 60000);
+  assert.deepEqual([tossed.waits, tossed.setup.server, kept(tossed).toss], ['play', 1, { won: 0, serve: false }]);
+  assert.equal(tossIs(tossed, { won: 1, serve: false }), tossed, 'once');
+  const on = playBegins(tossed, t + 90000);
+  assert.deepEqual([on.waits, on.from, kept(on).waits], [null, t + 90000, null]);
+  // by hand, all of it at once
+  const said = servesFirst(begun, 1, null, t + 5000);
+  assert.deepEqual([said.waits, said.setup.server, said.toss, said.from], [null, 1, null, t + 5000]);
+  // in doubles, after a toss which of the pair is still to be said; said by name there is nothing more to ask
+  const two = tossIs(waiting(startMatch(setup, t)), { won: 1, serve: true }, t);
+  assert.equal(asks(two), 1);
+  const which = servesFirst(two, 1, 1, t + 9000);
+  assert.deepEqual([which.waits, serverOf(which), which.toss], [null, 1, { won: 1, serve: true }]);
+  const side = servesFirst(waiting(startMatch(setup, t)), 0, null, t);
+  assert.deepEqual([side.waits, asks(side)], ['play', 0], 'a side alone, as the Watch has it');
+  assert.equal(servesFirst(waiting(startMatch(setup, t)), 0, 1, t).waits, null);
+  // a match over, or with a point in it, waits for nothing
+  assert.equal(kept(endMatch(begun, t).match).waits, null);
+  assert.equal(readMatch({ ...on, waits: 'server', won: '0' }).waits, null);
+  assert.equal(readMatch({ ...begun, waits: 'anything' }).waits, null);
+});
+
+test('what is said here of how a match opens is shown at once, and goes to the Watch until it is done', () => {
+  const t = Date.UTC(2026, 11, 27, 10, 0);
+  const begun = waiting(startMatch(setupOf({ ...setup, kind: 'singles', format: { warm: true } }), t));
+  const warm = { until: t + 300000 };
+  // said while the Watch was away, one after another: it hears all of it at once
+  let said = opens(null, begun, { warm: true }, t + 1000);
+  assert.deepEqual(asOpened({ match: begun, warm, opens: said }), { match: begun, warm: null });
+  said = opens(said, begun, { toss: { won: 1, serve: true } }, t + 2000);
+  assert.deepEqual([asOpened({ match: begun, warm, opens: said }).match.waits, asOpened({ match: begun, warm, opens: said }).match.setup.server], ['play', 1]);
+  said = opens(said, begun, { play: true }, t + 3000);
+  assert.deepEqual(said, { warm: true, toss: { won: 1, serve: true }, play: true, id: begun.id, at: t + 3000 });
+  assert.equal(asOpened({ match: begun, warm, opens: said }).match.waits, null);
+  // nothing of one match is said of another, nor once it is being played
+  assert.deepEqual(opens(said, { ...begun, id: 'x' }, { warm: true }, 5), { warm: true, id: 'x', at: 5 });
+  assert.equal(asOpened({ match: playBegins(begun, t), warm: null, opens: said }).match.waits, null);
+  // forgotten once the Watch has done it, or has another match, or none
+  const mine = { match: begun, matches: [], people: [], warm, opens: said };
+  const word = (match, more) => ({ by: 'watch', match, sentAt: t + 4000, ...more });
+  assert.equal(takeIn(mine, word(begun, { opened: t + 2000, warm })).opens, said, 'an earlier one');
+  assert.equal(takeIn(mine, word(begun, { opened: t + 3000 })).opens, null);
+  assert.equal(takeIn(mine, word(startMatch(setup, t + 60000))).opens, null);
+  assert.equal(takeIn(mine, word(null)).opens, null);
 });
 
 test('players are ticked into the seats one after another, and out again', () => {
@@ -176,21 +225,13 @@ test('the warm-up comes before a match, and is no part of how long it was', () =
 });
 
 test('a new match has nobody in it, and is played as the last was', () => {
-  const next = afresh({ ...setup, server: 1, first: 1, until: 5, step: 2, format: { sets: 1, games: 8 } });
+  const next = afresh({ ...setup, server: 1, until: 5, step: 1, format: { sets: 1, games: 8 } });
   assert.ok(nobody(next));
-  assert.deepEqual([next.kind, next.server, next.format.games, next.first, next.until, next.step], ['doubles', 0, 8, undefined, undefined, undefined]);
-});
-
-test('a match set up here says which of a pair serves first, for the Watch not to ask', () => {
-  const now = Date.now();
-  assert.equal(startOf(setup, null, now, 1).first, 1);
-  assert.equal(startOf(setup, null, now).first, null);
-  assert.equal(startOf(setup, null, now, 7).first, null);
-  assert.equal(readStart(JSON.parse(JSON.stringify(startOf(setup, null, now, 0))), now).first, 0);
+  assert.deepEqual([next.kind, next.server, next.format.games, next.until, next.step], ['doubles', 0, 8, undefined, undefined]);
 });
 
 test('every page photographed can be made from the sample', () => {
-  for (const q of ['screen=new&step=2', 'screen=board&match=third', 'screen=board&start=away', 'screen=match', 'screen=player', 'screen=voice']) assert.ok(sampleFor(q).state, q);
+  for (const q of ['screen=new&step=1', 'screen=board&match=ready', 'screen=board&match=third', 'screen=board&start=away', 'screen=match', 'screen=player', 'screen=voice']) assert.ok(sampleFor(q).state, q);
   assert.equal(sampleFor('match=play'), null);
 });
 

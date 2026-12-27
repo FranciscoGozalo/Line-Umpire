@@ -1,11 +1,11 @@
 /* What iPhone knows of the umpire. The score is kept on the Watch alone (targets/watch/Umpire.swift): here a match is set
-   up and begun there (begin), shown as it stands, called out loud and ended (end); the finished ones are kept, and names recorded.
+   up and begun there (begin), opened, with who serves first said on either (opening), shown as it stands, called out loud and ended (end); the finished ones are kept, and names recorded.
 
-   useUmpire() answers { match, matches, people, links, caption, rest, warm, sound, says, recorded, start, setup, calls }, and redraws with it.
+   useUmpire() answers { match, matches, people, links, caption, rest, warm, opens, sound, says, recorded, start, setup, calls }, and redraws with it.
    links is who among people came from a group in The Tennis Broker (core/groups.js).
    calls is the id of the match called here since its scoreboard was opened (calling, below).
-   start is a match on its way to the Watch: { id, setup, toss, first, open }, open false once the Watch has to be opened by
-   hand; setup what New Match stands at (asSetUp). */
+   start is a match on its way to the Watch: { id, setup, until, open }, open false once the Watch has to be opened by hand; opens what
+   has been said here of how the match opens and the Watch is yet to do (core/state.js); setup what New Match stands at (asSetUp). */
 import { useSyncExternalStore } from 'react';
 import { AppState } from 'react-native';
 import { calls, have, hush, onHeard, openWatch, say, tell, watch } from '../modules/umpire';
@@ -15,8 +15,8 @@ import { playedIn, readRenames, renamed, renaming } from './core/rename';
 import { keptAs, linked, readLinks } from './core/groups';
 import { linesWith, tossLines } from './core/ahead';
 import { heardOf, idsOf, lineId } from './core/lines';
-import { afresh, firstOf, without } from './core/setup';
-import { PEOPLE_KEPT, calledOn, corrected, leftIn, letGo, letGoIfLeft, readEnded, readMatches, readStart, remember, saysOf, startOf, takeIn } from './core/state';
+import { afresh, without } from './core/setup';
+import { PEOPLE_KEPT, calledOn, corrected, leftIn, letGo, letGoIfLeft, opens, readEnded, readMatches, readStart, remember, saysOf, startOf, takeIn } from './core/state';
 import { fileStore } from './store';
 import { forgetSummary, prepareSummary } from './summary';
 import { previewed, previewNamed } from './preview';
@@ -29,15 +29,15 @@ const CAPTION_MS = 3200;
 const GONE = 2000; // the ids of those deleted, remembered so that they don't come back from elsewhere
 const OPENS_MS = 12000; // for the Watch to begin a match set up here, before iPhone says to open it by hand
 
-// as New Match has it: first, until (when the court is booked to) and step (which of its steps it is at) among it
-const asSetUp = (x) => ({ ...setupOf(x), first: x && (x.first === 0 || x.first === 1) ? x.first : null, until: x && Number(x.until) > Date.now() ? Number(x.until) : null, step: x && [1, 2].includes(x.step) ? x.step : 0 });
+// as New Match has it: until (when the court is booked to) and step (which of its steps it is at) among it
+const asSetUp = (x) => ({ ...setupOf(x), until: x && Number(x.until) > Date.now() ? Number(x.until) : null, step: x && x.step === 1 ? 1 : 0 });
 
 function first() {
   const k = previewed || { ...kept.read(), ...played.read() };
   const all = {
     match: readMatch(k.match), ended: readEnded(k.ended), matches: readMatches(k.matches), people: remember([], k.people), gone: Array.isArray(k.gone) ? k.gone : [],
     dropped: Array.isArray(k.dropped) ? k.dropped : [], links: readLinks(k.links), renames: readRenames(k.renames),
-    cleared: typeof k.cleared === 'string' ? k.cleared : '', sound: k.sound !== false, calls: typeof k.calls === 'string' ? k.calls : '', says: saysOf(k.says), start: previewed ? previewed.start || null : readStart(k.start), setup: asSetUp(k.setup), caption: (previewed && previewed.caption) || '', rest: (previewed && previewed.rest) || null, warm: (previewed && previewed.warm) || null, recorded: 0,
+    cleared: typeof k.cleared === 'string' ? k.cleared : '', sound: k.sound !== false, calls: typeof k.calls === 'string' ? k.calls : '', says: saysOf(k.says), start: previewed ? previewed.start || null : readStart(k.start), setup: asSetUp(k.setup), caption: (previewed && previewed.caption) || '', rest: (previewed && previewed.rest) || null, warm: (previewed && previewed.warm) || null, opens: null, recorded: 0,
   };
   return previewed ? all : letGoIfLeft(all, Date.now());
 }
@@ -98,10 +98,11 @@ function tune() {
 function share() {
   tune();
   if (previewed) return;
-  const { people, dropped, renames, says, start, ended } = state;
+  const { people, dropped, renames, says, start, ended, opens: said } = state;
   tell({
     people, dropped, renames, says, board: calling(), sentAt: Date.now(),
-    ...(start ? { start: { id: start.id, at: start.at, setup: start.setup, toss: start.toss, first: start.first, until: start.until } } : {}),
+    ...(start ? { start: { id: start.id, at: start.at, setup: start.setup, until: start.until } } : {}),
+    ...(said ? { opens: said } : {}),
     ...(ended && ended.asked ? { ended: { id: ended.id, at: ended.at, ...(ended.retired == null ? {} : { retired: ended.retired }) } } : {}),
   });
 }
@@ -197,8 +198,8 @@ export const hushToss = () => hush();
 
 /* Begun on the Watch, which is told of it and opened if it isn't already. It has begun once it comes back as the match
    (takeIn), which is what opens the scoreboard; its first call is made here, so the sound is on from now. */
-export async function begin(setup, toss = null) {
-  const start = { ...startOf(setup, toss, Date.now(), firstOf(setup, setup.first, !!toss), setup.until), open: true };
+export async function begin(setup) {
+  const start = { ...startOf(setup, Date.now(), setup.until), open: true };
   const names = start.setup.players.flat().filter(Boolean);
   set({ start, people: remember(state.people, names), dropped: state.dropped.filter((n) => !names.includes(n)) });
   keep();
@@ -214,6 +215,14 @@ export function callOff() {
   set({ start: null });
   keep();
   scoreboard(false);
+}
+
+/* How it opens, said here (screens/Opening.js), which the Watch does: { warm: true } for its warm-up over, { toss: { won, serve } }, { server,
+   player } for who serves first, and { play: true }. */
+export function opening(step) {
+  if (!playing() || !state.match.waits) return;
+  set({ opens: opens(state.opens, state.match, step) });
+  share();
 }
 
 /* ---------- the end of it ---------- */

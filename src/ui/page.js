@@ -3,6 +3,7 @@
 
      title      large, at the head of the page         bar     a few words between the buttons at the top, soft
      onBack     the way back, top left                 actions the page's small buttons, at the top, or in the Duo's column
+     shut       its words, for a page that is closed rather than gone back from
      left right its two halves, one after the other in a column; only left, and it has the whole width
      near       its second half stands close under the first in a column, as one thing
      over       on an open Duo upright: left above the fold and right below it, instead of one long column
@@ -16,7 +17,7 @@ import React, { createContext, useContext, useEffect, useMemo, useRef, useState 
 import { Animated, Platform, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Fade, Ground } from './ground';
-import { Chevron } from './icons';
+import { Chevron, CloseIcon } from './icons';
 import { Round, Tx } from './kit';
 import { shapeFor } from './shape';
 import { useType } from './theme';
@@ -139,7 +140,7 @@ export function Body({ title, onBack, left, right, over, near, foot, footLeft, f
   );
 }
 
-export function Page({ bar, actions, ...of }) {
+export function Page({ bar, actions, shut, ...of }) {
   const { onBack, right } = of;
   const sh = useShape();
   const T = useType();
@@ -152,7 +153,7 @@ export function Page({ bar, actions, ...of }) {
     <View style={s.fill}>
       <Ground w={w} h={h} />
       <Body {...of} />
-      {onBack ? <View style={[s.at, { left: pad.l - 4, top: pad.t }]}><Round icon={Chevron} label="Back" onPress={onBack} /></View> : null}
+      {onBack ? <View style={[s.at, { left: pad.l - 4, top: pad.t }]}><Round icon={shut ? CloseIcon : Chevron} label={shut || 'Back'} onPress={onBack} /></View> : null}
       {bar ? (
         <View style={[s.at, s.bar, side == null ? { left: pad.l + 52, top: pad.t, width: (two ? mid : w - pad.r) - pad.l - 60 } : { left: pad.l + side - 12, right: pad.r + side - 12, top: pad.t, alignItems: 'center' }]}>
           <Tx numberOfLines={1} maxFontSizeMultiplier={1.2} style={T.soft}>{bar}</Tx>

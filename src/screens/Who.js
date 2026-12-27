@@ -47,7 +47,7 @@ export function Seats({ all, at, setup, onPick, w }) {
   return <>{line(1, w)}<View style={s.gap}><Rule /></View>{line(0, w)}</>;
 }
 
-// tapped: the seat tapped at a later step, side then place ("10"), or null; on: to the next step
+// tapped: the seat to fill first, side then place ("10"), or null for the first that is empty; on: to the next step
 export default function Who({ tapped, back, on }) {
   const s = useS();
   const low = useShape().kind === 'low';

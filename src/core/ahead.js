@@ -6,7 +6,7 @@
    Each is as calls.js has it, with the id it goes by (lines.js). */
 import { toServe, tossWon, tossed, whoFor } from './calls.js';
 import { lineId } from './lines.js';
-import { WAYS, answered, asks, begin, give, isOver, serves, sideNames, startMatch, startingOn, stateOf } from './match.js';
+import { WAYS, answered, asks, begin, give, isOver, serves, sideNames, startMatch, startingOn, stateOf, waiting } from './match.js';
 
 export const FAR = 1; // game, or a tie-break's point: the next is minutes away, and none was ever late in 400 matches played out
 
@@ -26,6 +26,8 @@ function won(match, side, says, keep) {
 }
 
 export function linesAhead(match, says = {}, far = FAR) {
+  // nobody has said yet who serves first: it may be either side
+  if (match && match.waits === 'server') return [...new Map([0, 1].flatMap((side) => linesAhead({ ...match, waits: null, setup: { ...match.setup, server: side } }, says, far)).map((l) => [l.id, l])).values()];
   const out = new Map();
   const keep = (l) => { if (l.own) out.set(lineId(l.words), { ...l, id: lineId(l.words) }); };
   if (!match || isOver(match)) return [];
@@ -53,7 +55,7 @@ export function linesAhead(match, says = {}, far = FAR) {
 }
 // Before there is a match: what may be said of whoever is chosen, on whichever wording it starts.
 const STARTS = Array.from({ length: WAYS }, (_, way) => startingOn(way));
-export const linesFor = (setup, says) => [...new Map(STARTS.flatMap((at) => linesAhead(startMatch(setup, at), says)).map((l) => [l.id, l])).values()];
+export const linesFor = (setup, says) => [...new Map(STARTS.flatMap((at) => linesAhead(waiting(startMatch(setup, at)), says)).map((l) => [l.id, l])).values()];
 
 // A toss, in the wording it will have: whoever may win it, and once the coin has gone up whoever has, then what they may choose.
 export function tossLines(setup, way, won = null) {

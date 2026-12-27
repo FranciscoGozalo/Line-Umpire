@@ -28,13 +28,20 @@ tennis broker"), wherever it is given whole (`src/core/brand.js`); under its ico
   umpire says who won it, in one of many ways ("Add fx sound and audio that announces the winner. Variations so it doesn't
   become repetitive"): the coin's sounds are made by `tools/coin.py`, the words are recordings like any other. A toss on the
   Watch is felt there, and iPhone names who won it where it is calling.
+- **The toss is part of the match itself** (Francisco, 27 December 2026: "Shouldn't toss a coin be part of the match itself?"; "Warm up is
+  before toss"): a match once started has its warm-up, if it is on, then Who Serves First?, by the coin or by a tap on whoever it is, then,
+  after a toss, Play, once they are in their places; its first call and its time begin with play, and there is no score, fault or double
+  pinch before it. All of it is on the Watch (`targets/watch/Opening.swift`, `TossView.swift`) and on iPhone (`src/screens/Opening.js`)
+  alike, whichever is nearer: `waits` in a match says what it waits for (`src/core/match.js`, `Match.swift`), and what is said on iPhone goes to the
+  Watch, which does it once (`opens` in `src/core/state.js`, `Opens` in `Start.swift`). In doubles, tapping a pair on the Watch, or a toss, asks
+  which of the two; iPhone lists all four. Undo on the Watch goes back to it for as long as no point has been played.
 - **Connect a Speaker** (Francisco, 26 December 2026: "add a bluetooth button on the app to remind the user to connect to a
-  speaker", "Do the native change a build from the onset") is on New Match's last step, and on the scoreboard while there is none and its calls
+  speaker", "Do the native change a build from the onset") is on the match's page as it opens, and on the scoreboard while there is none and its calls
   are on. It opens iPhone's own list of speakers (`modules/umpire/ios/Speaker.swift`, Apple's AVRoutePickerView lying unseen over
   the button the app draws, `src/ui/speaker.js`), so a Bluetooth speaker already paired is one touch away, and says the name of the
   one connected. A new one is still paired in Settings › Bluetooth first. Its picture is a loudspeaker: Bluetooth's own mark is a
-  trademark, and Apple has no symbol of it. From 1.3.0; a build before it has no such button, whatever its update. Beside it on
-  that step a play button says a line as loud as in a match, to set the volume by.
+  trademark, and Apple has no symbol of it. From 1.3.0; a build before it has no such button, whatever its update. Beside it, as
+  a match opens, a play button says a line as loud as in a match, to set the volume by.
 - **The calls go on with iPhone locked**, or with another app in front (the same day: "1 is critical"), so that it can lie in a bag
   beside the speaker. Opening a match's scoreboard starts them, Call the Score on Playing Now turns them off and on, and they end
   two minutes after the match does. One set up on iPhone is called from its start, and so is the next match begun within the hour of
@@ -46,8 +53,8 @@ tennis broker"), wherever it is given whole (`src/core/brand.js`); under its ico
 - **Lengths for an hour's court** (the same day): best of three or one set, both also in short sets to four; a pro set to eight; and
   a match tie-break by itself (`games` in the format: 6, 4, 8 or 0, the same in `score.js` and `Score.swift`). From 1.3.1
   each is called in full (The voice, below); 1.3.0 leaves out a set lost in short sets and says figures past six games.
-- **A warm-up of five minutes** counts down on the Watch, in Format, off to begin with: "Time." is felt and called, and Start Match
-  begins it, from when its length is told (`Warm` in `Umpire.swift`, `from` in the match).
+- **A warm-up of five minutes** counts down on the Watch, in Format, off to begin with: "Time." is felt and called, and End Warm-Up
+  goes on to who serves first, at any moment (`Warm` in `Umpire.swift`).
 - **Umpire on the Watch's face** (`targets/watch-face`, WidgetKit): the umpire's chair, which opens the app, in every place a face
   has for one, and in the Smart Stack. It shows nothing that changes.
 - **What a match's page has, from 1.4.0** (Francisco, 27 December 2026: "Build everything except 15. Also add build report like the
@@ -144,7 +151,7 @@ tennis broker"), wherever it is given whole (`src/core/brand.js`); under its ico
   for the Watch and has watchOS open Umpire there, which is Apple's way for a workout begun from iPhone and so asks for
   Health on iPhone. The match begins by itself within ten minutes of Start; opened later than that, the Watch has it set
   up with Start to tap; and one in play on the Watch is never put away for it (`targets/watch/Start.swift`). The Watch
-  still does all of it alone. Where iPhone said which of a pair serves first, the Watch doesn't ask it (`first`).
+  still does all of it alone.
 - **A match as a workout** (`targets/watch/Workout.swift`): a tennis workout in Fitness, with the heart rate, calories
   and distance kept with the match. It pauses after 15 minutes without a tap and ends after an hour, so a match nobody
   ended isn't hours of tennis; it is taken up again by the next tap, or after the app has stopped. There is only ever
@@ -165,9 +172,9 @@ then its numbers. Matches and Players are behind one small button, Settings behi
   with steps before the match, one of them being the rules and configuration of the match etc"; `src/screens/New.js`, `src/ui/journey.js`), with
   The Tennis Broker's own numbered circles at the top, green with a tick once done, and the pages sliding across under them: **Players**
   (Who's Playing?), **Rules** (how long it is, short sets, a match tie-break, sudden-death deuce, a warm-up, timed changes of ends, Court
-  Time; only what the length chosen has a use for) and **Start** (Who Serves First?, a coin to toss or a player to tap, the speaker, and Start on
-  Apple Watch). What was a page of menus is all in sight. Back is to the step before, a name tapped on the last step goes back to its seat,
-  and a match called off before the Watch has begun it is back at its last step.
+  Time; only what the length chosen has a use for) and **Start**, which is the match itself: Start on Apple Watch at the foot of its rules, as The
+  Tennis Broker's New Session starts at the foot of This Session. What was a page of menus is all in sight. Back is to the step before, and a
+  match called off before the Watch has begun it is back at its rules.
 - **It starts with nobody in it** (the same day: "a new match should always have empty players, right now it seems to be starting from the
   last match's value"), each time New Match is pressed, on the Watch too (`afresh` in `src/core/setup.js` and `Match.swift`): only how the
   last was played stays, singles or doubles and its rules.

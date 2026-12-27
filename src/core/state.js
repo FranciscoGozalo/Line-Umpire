@@ -2,17 +2,17 @@
    December 2026: "The score tracking during the match needs to exist only on the watch, not the phone"): iPhone shows
    the match as a scoreboard, calls it, keeps the finished ones and makes their reels. So a match goes one way, from the Watch:
 
-     { match, cleared, people, finished, rest, warm, refused, renamed, toss }
+     { match, cleared, people, finished, rest, warm, refused, renamed, opened, toss }
 
    match is the one being played or just won, cleared the id of the one last put away, finished a match over, sent by
    itself so that it arrives even if iPhone was at home, rest a change of ends being timed, warm the warm-up before its first point, refused a match set up here that couldn't begin for another in
-   play there, renamed the last change of a player's name it has heard of (rename.js), and toss a coin toss being made there: { setup, way, won, once it is known }. iPhone tells the Watch the names it knows, whether it is calling, and a match
+   play there, renamed the last change of a player's name it has heard of (rename.js), opened the last word from here on how a match opens (opens, below) it has done, and toss a coin toss being made there: { setup, way, won, once it is known }. iPhone tells the Watch the names it knows, whether it is calling, and a match
    set up here for the Watch to begin (startOf; Francisco, 25 December 2026: "I would like the initial setup for a match to
    be on the phone"), whose id the match then has (modules/umpire, targets/watch/Start.swift).
    A match can be ended here too, and one the Watch no longer has isn't held on to (Francisco, 26 December 2026: "every time
    I'm opening the app, I'm stuck on a match that doesn't exist"): letGo and takeIn, below. */
 import { tossLines } from './ahead.js';
-import { editMatch, endMatch, isOver, newer, readMatch, setupOf } from './match.js';
+import { editMatch, endMatch, isOver, newer, playBegins, readMatch, servesFirst, setupOf, tossIs } from './match.js';
 import { asNamed } from './rename.js';
 
 export const MATCHES_KEPT = 3000; // a player's page goes back over them (players.js)
@@ -20,17 +20,28 @@ export const PEOPLE_KEPT = 60; // the players, on the Watch too (Umpire.swift)
 
 const names = (list) => (Array.isArray(list) ? list.filter((n) => typeof n === 'string' && n) : []);
 
-/* A match set up here, to be begun on the Watch: { id, at, setup, toss, first, until }, first being which of a pair serves first
-   (0 or 1), or null for the Watch to ask, and until when the court is booked to (ms), or null. It waits there for the Watch to open, and
+/* A match set up here, to be begun on the Watch: { id, at, setup, until }, until being when the court is booked to (ms), or null. Who serves
+   first is said once it has begun. It waits there for the Watch to open, and
    begins by itself for ten minutes (START_FRESH, Start.swift's too); after that it is only set up there, and is let go here. */
 export const START_FRESH = 10 * 60 * 1000;
-export function startOf(setup, toss = null, now = Date.now(), first = null, until = null) {
-  const won = toss && (toss.won === 0 || toss.won === 1) ? { won: toss.won, serve: toss.serve !== false } : null;
-  return { id: new Date(now).toISOString(), at: now, setup: { ...setupOf(setup), ...(won ? { server: won.serve ? won.won : 1 - won.won } : {}) }, toss: won, first: first === 0 || first === 1 ? first : null, until: Number(until) > now ? Number(until) : null };
-}
+export const startOf = (setup, now = Date.now(), until = null) => ({ id: new Date(now).toISOString(), at: now, setup: setupOf(setup), until: Number(until) > now ? Number(until) : null });
 export function readStart(s, now = Date.now()) {
   if (!s || typeof s !== 'object' || typeof s.id !== 'string' || !(Number(s.at) > now - START_FRESH) || !s.setup) return null;
-  return startOf(s.setup, s.toss, Number(s.at), s.first, s.until);
+  return startOf(s.setup, Number(s.at), s.until);
+}
+
+/* How a match opens, where that is said here rather than on the Watch (screens/Opening.js): { id, at, warm, toss, server, player, play }, each
+   thing said since the Watch was last heard from: its warm-up is over, who won the toss and what they chose, or who serves first, and
+   play. All of it goes together, as only the latest word reaches a Watch that was away; it does it once (Start.swift Opens), and says so
+   (opened). Until then it is shown here as it will be (asOpened). */
+export const opens = (was, match, step, now = Date.now()) => ({ ...(was && was.id === match.id ? was : null), ...step, id: match.id, at: now });
+export function asOpened({ match, warm, opens: said }) {
+  if (!said || !match || said.id !== match.id || !match.waits) return { match, warm };
+  let m = match;
+  if (said.toss) m = tossIs(m, said.toss, m.at);
+  if (said.server != null) m = servesFirst(m, said.server, said.player, m.at);
+  if (said.play && m.waits === 'play') m = playBegins(m, m.at);
+  return { match: m, warm: said.warm || said.toss || said.server != null ? null : warm };
 }
 
 // What is called besides the score: a change of ends, who serves as a game begins, and faults.
@@ -55,7 +66,7 @@ export function withMatch(matches, match) {
 // A change of ends being timed, or the longer rest between sets: { until (ms), set }; null for none.
 export const restOf = (r) => (r && typeof r === 'object' && Number(r.until) > 0 ? { until: Number(r.until), set: r.set === true } : null);
 
-// The warm-up before a match, until it is begun: { until (ms) }, which may be past, as nobody has tapped Start Match yet.
+// The warm-up before a match, until it is ended: { until (ms) }, which may be past, as nobody has tapped End Warm-Up yet.
 export const warmOf = (w) => (w && typeof w === 'object' && Number(w.until) > 0 ? { until: Number(w.until) } : null);
 
 /* A finished match put right on its own page: who played, the sets, or how it ended (match.js editMatch). The list as it was where that
@@ -72,7 +83,7 @@ export function corrected(matches, id, change) {
 export function letGo(mine, now, asked = false, retired = null) {
   const { match } = mine;
   if (!match) return mine;
-  const out = { ...mine, match: null, rest: null, warm: null };
+  const out = { ...mine, match: null, rest: null, warm: null, opens: null };
   if (isOver(match)) return out;
   if (!names(mine.gone).includes(match.id)) out.matches = withMatch(mine.matches, endMatch(match, match.at, retired).match);
   return { ...out, ended: { id: match.id, at: now, asked, retired } };
@@ -141,6 +152,7 @@ export function takeIn(mine, theirs) {
     out.warm = on && !told.won ? warmOf(theirs.warm) : null;
   }
   if (!out.match) { out.rest = null; out.warm = null; }
+  if (out.opens && (!out.match || out.match.id !== out.opens.id || Number(theirs.opened) >= out.opens.at)) out.opens = null;
   if (told) {
     if (isOver(told)) keep(told);
     else if (here) keep(endMatch(told, told.at, ended.retired).match);

@@ -32,9 +32,27 @@ const PLAYED = [
   ['nor unless it was asked for', '....r..', 'faults', [], ' first serve'],
   ['the score put right is called, and play goes on from it', '0.s.0..', 'quiet', [[1, 0, 'score_fifteen_love'], [2, 0, 'correction', 'score_fifteen_forty'], [3, 0, 'game', 'games_4_2']], '0000111100001111000001000 first serve'],
   ['and Undo takes the whole of it back', '0.s.u..', 'quiet', [[1, 0, 'score_fifteen_love'], [2, 0, 'correction', 'score_fifteen_forty']], '0 first serve'],
-  ['the court’s time is up', 'c...', 'quiet', [[1, 1, 'time']], ' first serve'],
+  ['the court’s time is up', '.....c...', 'quiet', [[1, 1, 'time']], ' first serve'],
   ['but a point just given is called first', '0.c.....', 'quiet', [[1, 0, 'score_fifteen_love'], [2, 3, 'time']], '0 first serve'],
   ['ended on iPhone, as the other side couldn’t go on', '0.e.', 'quiet', [[1, 0, 'score_fifteen_love']], '0 first serve', undefined, 'over Won 0–0, retired'],
+];
+
+/* And as it opens (Francisco: "Shouldn't toss a coin be part of the match itself?"; "Warm up is before toss"): w the warm-up ended; A and B who
+   serves first, by hand; x and y which of the pair; t the coin settled on side 1, S and R what they chose; p Play; u Undo; and said on iPhone,
+   W, T and P each with what went before, or b for side 1. How many times iPhone was asked to say something, at which taps, and where it stands. */
+const OPENED = [
+  ['begun, it waits for who serves first, and nothing is called or scored', '0.f.', 'opening', [], 'server 0'],
+  ['by hand, and play begins with its first call', 'B.0.', 'opening', [1, 2], 'play begun 1'],
+  ['the warm-up is first, and then who serves', 'B.w.', 'opening warm', [], 'server 0'],
+  ['the coin says who won it and what they chose, and Play begins', 't..R..p.', 'opening named', [1, 2, 3], 'play begun 0 toss 1 false'],
+  ['no point before play', 't..S..0.', 'opening named', [1, 2], 'play 1 toss 1 true'],
+  ['Undo is another toss, or another server', 't..S..u.', 'opening named', [1, 2], 'server 1'],
+  ['and one tapped by mistake can be said again', 'B.u.A.', 'opening', [1, 3], 'play begun 0'],
+  ['in doubles which of the pair is asked too', 'B.y.', 'opening pairs', [2], 'play begun 1 1'],
+  ['and after a toss, which is Play itself', 't..S..x.', 'opening pairs', [1, 2, 3], 'play begun 1 0 toss 1 true'],
+  ['said on iPhone, a step at a time', 'W.T.P.', 'opening warm', [3], 'play begun 1 toss 1 true'],
+  ['or by hand there', 'W.b.', 'opening warm', [2], 'play begun 1'],
+  ['but not once it is being played', 'A.0.b.', 'opening', [1, 2], 'play begun 0'],
 ];
 
 test('faults, lets and a raised arm, as they are called', { skip: there ? false : 'no Swift compiler here' }, async (t) => {
@@ -44,7 +62,7 @@ test('faults, lets and a raised arm, as they are called', { skip: there ? false 
     const own = join(dir, 'Umpire.swift'), play = join(dir, 'play');
     writeFileSync(own, readFileSync(join(root, 'targets/watch/Umpire.swift'), 'utf8').replace(/^import (Accessibility|SwiftUI|WatchConnectivity|WatchKit)$/gm, ''));
     execFileSync(swiftc, ['tools/swift-check/match/main.swift', 'tools/swift-check/match/apple.swift', own, ...['Score', 'Calls', 'Match', 'Start', 'Coin'].map((f) => `targets/watch/${f}.swift`), '-o', play], { cwd: root, stdio: 'pipe' });
-    const said = await Promise.all(PLAYED.map(([, taps, says], n) => new Promise((ok, no) => {
+    const said = await Promise.all([...PLAYED, ...OPENED].map(([, taps, says], n) => new Promise((ok, no) => {
       const home = join(dir, `home${n}`);
       mkdirSync(home); // each keeps its own match
       execFile(play, [taps, says], { env: { ...process.env, HOME: home, CFFIXED_USER_HOME: home }, timeout: 60000 }, (e, out) => (e ? no(e) : ok(out.trim().split('\n'))));
@@ -57,6 +75,13 @@ test('faults, lets and a raised arm, as they are called', { skip: there ? false 
         assert.equal(said[n].find((l) => l.startsWith('named')), names);
         assert.equal(said[n].find((l) => l.startsWith('over')), over);
         assert.ok(!said[n].some((l) => l.startsWith('the arm')), said[n].join('; '));
+      });
+    }
+    for (const [n, [what, , , calls, stands]] of OPENED.entries()) {
+      await t.test(what, () => {
+        const lines = said[PLAYED.length + n];
+        assert.deepEqual([...new Set(lines.filter((l) => /^\d/.test(l)).map((l) => Number(l.split(' ')[0])))], calls, lines.join('; '));
+        assert.equal(lines.find((l) => l.startsWith('opens')).replace(/^opens| {2,}|\s+$/g, ' ').replace(/ +/g, ' ').trim(), stands);
       });
     }
   } finally {

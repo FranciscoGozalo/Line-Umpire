@@ -14,9 +14,6 @@ struct Start: Equatable {
     let id: String
     let at: Double
     let setup: Setup
-    let toss: Toss?
-    /// Which of a pair serves first, where iPhone said; nil and it is asked here, as it always is for the other pair.
-    let first: Int?
     /// When the court is booked to (ms), where iPhone said.
     let until: Double?
 
@@ -28,8 +25,6 @@ struct Start: Equatable {
         self.id = id
         self.at = at
         self.setup = Setup(setup)
-        toss = Toss(dict["toss"] as? [String: Any])
-        first = (dict["first"] as? NSNumber).map { $0.intValue == 1 ? 1 : 0 }
         until = (dict["until"] as? NSNumber)?.doubleValue
     }
 
@@ -38,6 +33,40 @@ struct Start: Equatable {
         if id <= last { return .leave }
         if playing { return .refuse }
         return now - at < Start.fresh ? .begin : .setUp
+    }
+}
+
+/// How a match opens, where that is said on iPhone (src/core/state.js opens): each thing said since it last heard from here, all of it
+/// together, as only the latest word reaches a Watch that was away. It is done once, and iPhone told so.
+struct Opens: Equatable {
+    let id: String
+    let at: Double
+    /// Its warm-up is over, which who serves first says too.
+    let warm: Bool
+    private let toss: Toss?
+    private let server: Int?
+    private let player: Int?
+    private let play: Bool
+
+    init?(_ dict: [String: Any]?) {
+        guard let dict, let id = dict["id"] as? String, !id.isEmpty, let at = (dict["at"] as? NSNumber)?.doubleValue else { return nil }
+        self.id = id
+        self.at = at
+        toss = Toss(dict["toss"] as? [String: Any])
+        server = (dict["server"] as? NSNumber).flatMap { [0, 1].contains($0.intValue) ? $0.intValue : nil }
+        player = (dict["player"] as? NSNumber).flatMap { [0, 1].contains($0.intValue) ? $0.intValue : nil }
+        play = (dict["play"] as? NSNumber)?.boolValue ?? false
+        warm = (dict["warm"] as? NSNumber)?.boolValue ?? false || toss != nil || server != nil
+    }
+
+    /// The match once it is done (asOpened).
+    func done(_ match: Match, at time: Double = Match.now()) -> Match {
+        guard match.id == id, match.waits != nil else { return match }
+        var next = match
+        if let toss { next.toss(toss, at: time) }
+        if let server { next.servesFirst(server, player, at: time) }
+        if play, next.waits == .play { next.plays(at: time) }
+        return next
     }
 }
 
