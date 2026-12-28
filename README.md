@@ -681,6 +681,13 @@ broker uses, what should vary, where required is the text"; "scores are always t
   Watch's pages photographed (run 52359613795) and a finger's taps, holds and swipes played on the largest and the smallest Watch
   (run 52362327432). The 15th of December's 15 iPhone builds: the next is from 1 January. The same runtime as 1.5.0 (16), so an update
   from `claude/umpire` reaches both.
+- **The third update to 1.5.0**, sent on 28 December 2026 at 19:26 UTC to builds 16 and 17 (update group
+  `55132e33-f3a6-45d8-879e-24e73e01c882`, from `claude/umpire` 084dbd8; JavaScript only): Home, Players and History as three places,
+  New Match as a lime disc among Home's actions, Players with Add Player among its own, and a page that no longer fades in where
+  iPhone draws Liquid Glass (How it looks). Checked here: 330 tests with the Watch's Swift twin, 37 walks, the changed pages at the six
+  shapes in light, dark and at Larger Text. Sent before a Mac had photographed it on real iOS: GitHub's Macs were hours behind that
+  day, and what an update carries is checked in a browser here; the photographs follow it. The App Store's draft screenshots and the
+  website's pictures still show Matches as it was, and are made again once Francisco has seen the new pages on his own iPhone.
 
 ## The website (web/)
 
