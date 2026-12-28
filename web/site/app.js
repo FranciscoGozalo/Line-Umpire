@@ -162,7 +162,9 @@ async function go(top = true) {
   if (mine) document.title = `${what === 'players' ? 'Players' : 'Your Matches'} – ${NAME}`;
   if (top) scrollTo(0, 0);
 }
-function to(address) { history.pushState(null, '', address); go(!(wide() && /^\/matches\//.test(address))); }
+/* swapped: this page's own words have given way to your matches, so going back to its address means asking for the page again. */
+let swapped = false;
+function to(address) { swapped = true; history.pushState(null, '', address); go(!(wide() && /^\/matches\//.test(address))); }
 
 /* Contact Us opened from the app: its version and what last went wrong come after the address's #, which no server is sent. They are shown,
    and go with the message only while they are ticked. */
@@ -273,7 +275,7 @@ document.addEventListener('submit', (e) => {
   const name = new FormData(e.target).get('name').trim();
   if (name) doing(e.target.querySelector('.go'), async () => { const passkey = await make(await ask('POST', 'passkey', { new: true, name })); if (!passkey) return; await ask('POST', 'join', { name, passkey }); await entered(); });
 });
-addEventListener('popstate', () => go(false));
+addEventListener('popstate', () => { if (swapped && !/^\/(matches|players|m)(\/|$)/.test(location.pathname)) location.reload(); else go(false); });
 document.addEventListener('visibilitychange', hearMore);
 addEventListener('scroll', () => $('top').classList.toggle('on', scrollY > 12), { passive: true });
 about();

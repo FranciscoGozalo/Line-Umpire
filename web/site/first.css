@@ -1,0 +1,172 @@
+/* The first page (pages/first.html): what Umpire does, in the order a match is played. The look is the rest of the site's (style.css):
+   the app's ground, its green and lime, white panels. Two bands are dark in either appearance, as the Watch's own screen is.
+
+   Devices are Apple's own images with the app's screens inside, shown as they are: no shadows, tilts or overlaps. Where two stand
+   together they keep their true sizes beside each other: Apple Watch at 0.533 of iPhone's width, and iPhone Duo closed at 219 to
+   430 of it open on its side. On a phone, iPhone stands alone beside words, and a row of iPhones is swiped across. */
+.first{display:grid;gap:clamp(76px,11vw,148px);padding-block:clamp(20px,4.4vw,60px) clamp(64px,9vw,120px)}
+.first section{scroll-margin-top:84px}
+/* a section centred by its margins is as wide as its words unless it's told its width */
+.first>.wrap{width:100%}
+.first h1,.first h2{text-wrap:balance;font-weight:700}
+.first h1{font-size:clamp(42px,12vw,80px);line-height:.98;letter-spacing:-.05em}
+.first h2{font-size:clamp(32px,5.4vw,52px);line-height:1.04;letter-spacing:-.042em}
+.kicker{font-size:15px;line-height:1.3;font-weight:600;color:var(--you);margin-bottom:10px}
+.lead{font-size:clamp(19px,2.1vw,23px);line-height:1.4;color:var(--soft);text-wrap:pretty}
+.chapter-text{max-width:34em}
+.chapter-text>p:not(.kicker):not(.more){font-size:clamp(17px,1.7vw,20px);line-height:1.45;color:var(--soft);margin-top:16px;text-wrap:pretty}
+.first figure{margin:0}
+.first figure img{display:block;width:100%;height:auto}
+.first figcaption{font-size:14px;line-height:1.3;font-weight:500;color:var(--soft);text-align:center;margin-top:12px}
+
+/* the opening: the promise, the way to the App Store, and the app on both devices */
+.hero{display:grid;gap:clamp(34px,6vw,56px);justify-items:center;text-align:center}
+.hero .lead{margin:20px auto 0;max-width:31ch}
+.store{margin-top:26px}
+.soon{font-size:17px;line-height:1.3;font-weight:600}
+.store-note{font-size:14px;color:var(--soft);margin-top:6px}
+.badge{display:inline-block;border-radius:9px;transition:opacity .15s}.badge:hover{opacity:.82}
+.badge img{display:block;height:48px;width:auto}
+.devices{--gap:clamp(16px,3.6vw,44px);display:flex;justify-content:center;align-items:flex-end;gap:var(--gap);width:100%}
+.device{flex:none}
+.device.iphone{width:clamp(200px,58vw,270px)}
+.device.watch{display:none}
+.hero-devices .iphone{width:clamp(200px,60vw,300px)}
+/* from here iPhone has Apple Watch beside it (a duet), or another iPhone (a pair): each as large as its room allows, at one scale */
+@media(min-width:600px){
+ .device.watch{display:block}
+ .devices.duet .iphone{width:min(270px,calc((100% - var(--gap))*.652))}
+ .devices.duet .watch{width:min(144px,calc((100% - var(--gap))*.348))}
+ .hero-devices.duet .iphone{width:min(300px,calc((100% - var(--gap))*.652))}
+ .hero-devices.duet .watch{width:min(160px,calc((100% - var(--gap))*.348))}
+ .devices.pair .iphone{width:min(270px,calc((100% - var(--gap))/2))}
+}
+@media(min-width:900px){
+ .hero{grid-template-columns:minmax(0,1.12fr) minmax(0,1fr);text-align:left;justify-items:start;align-items:center;min-height:min(640px,calc(100svh - 150px))}
+ .hero h1{font-size:min(80px,6.1vw)}
+ .hero .lead{margin-inline:0}
+ .hero-devices{justify-self:center}
+}
+
+/* one sentence between the opening and the chapters */
+.say p{font-size:clamp(30px,5.8vw,64px);line-height:1.04;letter-spacing:-.045em;font-weight:700;text-align:center;text-wrap:balance}
+/* each sentence is kept whole where it fits: a line breaks between the two, not inside one */
+.say span{display:inline-block}
+.say span+span{color:var(--you)}
+
+/* a chapter: its words beside its devices */
+.chapter{display:grid;gap:clamp(34px,6vw,56px);align-items:center}
+.points{display:grid;gap:18px;margin-top:28px}
+.points dt{font-size:17px;line-height:1.3;font-weight:600}
+.points dd{font-size:16px;line-height:1.45;color:var(--soft);margin-top:3px;text-wrap:pretty}
+.more{margin-top:22px;font-size:17px}
+.text-link{display:inline-flex;align-items:center;gap:6px;min-height:44px;color:var(--you);font-weight:600;text-decoration:none!important}
+.text-link::after{content:'';width:8px;height:8px;border-top:2px solid;border-right:2px solid;transform:rotate(45deg);margin-top:1px}
+.text-link:hover{text-decoration:underline!important;text-underline-offset:3px}
+@media(min-width:900px){
+ .chapter{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(40px,6vw,88px)}
+ .chapter.roomy{grid-template-columns:minmax(0,.86fr) minmax(0,1.14fr)}
+ .chapter.flip .chapter-text{order:2}
+ .chapter.roomy.flip{grid-template-columns:minmax(0,1.14fr) minmax(0,.86fr)}
+}
+/* on a phone, a row of iPhones is swiped across: the first in the middle, the next showing at the edge */
+@media(max-width:599px){
+ .devices.pair,.devices.trio{justify-content:flex-start;gap:16px;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x mandatory;scrollbar-width:none;width:auto;margin-inline:calc(-1*max(18px,env(safe-area-inset-left))) calc(-1*max(18px,env(safe-area-inset-right)));padding-inline:calc((100vw - clamp(200px,58vw,270px))/2)}
+ .devices.pair::-webkit-scrollbar,.devices.trio::-webkit-scrollbar{display:none}
+ .devices.pair .device,.devices.trio .device{scroll-snap-align:center}
+}
+
+/* the two dark bands: Apple Watch, and what's made to be shared */
+.band{color-scheme:dark;color:var(--ink);background:radial-gradient(70% 46% at 50% 0,rgba(47,107,79,.36),transparent 72%),#0B110E;border-block:1px solid rgba(255,255,255,.07);padding-block:clamp(68px,9vw,124px)}
+.band>.wrap{display:grid;gap:clamp(40px,6vw,64px)}
+.band .chapter-text,.duo .chapter-text,.privacy .chapter-text{max-width:40em;margin-inline:auto;text-align:center}
+.watches{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:30px 16px;justify-items:center;width:100%;max-width:940px;margin-inline:auto}
+.watches figure{width:clamp(124px,36vw,172px)}
+.points.cols3,.points.cols4{margin-top:0}
+@media(min-width:620px){.points.cols3,.points.cols4{grid-template-columns:repeat(2,minmax(0,1fr));gap:28px 40px}}
+@media(min-width:720px){.watches{grid-template-columns:repeat(4,minmax(0,1fr))}.watches figure{width:min(172px,100%)}}
+@media(min-width:860px){.points.cols3{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(min-width:980px){.points.cols4{grid-template-columns:repeat(4,minmax(0,1fr));gap:28px 32px}}
+@media(min-width:600px){.devices.trio .iphone{width:min(250px,calc((100% - 2*var(--gap))/3))}}
+
+/* Hear a Call: five of the umpire's own calls, each one's words lit as it's said */
+.hear{display:grid;gap:12px;justify-items:start;margin-top:28px}
+.hear-button{display:inline-flex;align-items:center;gap:12px;min-height:54px;padding:6px 24px 6px 7px;border-radius:27px;background:var(--panel);border:1px solid var(--edge);box-shadow:0 5px 18px var(--shade);font-size:17px;font-weight:600;transition:background .15s}
+.hear-button:hover{background:var(--fill)}
+.hear-disc{width:40px;height:40px;border-radius:50%;background:var(--lime);color:var(--onLime);display:grid;place-items:center}
+.hear-disc svg{width:20px;height:20px;fill:currentColor}
+.hear-button .stop,.hear-button.playing .play{display:none}.hear-button.playing .stop{display:block}
+.hear-words{font-size:16px;line-height:1.55;color:var(--soft);text-wrap:pretty}
+.hear-words span{transition:color .18s}.hear-words span.now{color:var(--ink)}
+.hear-trouble{font-size:15px;color:var(--danger)}.hear-trouble:empty{display:none}
+.hear audio{width:min(100%,340px)}
+
+/* the sample match to slide along */
+.demo{display:grid;gap:28px;align-items:center}
+@media(min-width:900px){.demo{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:clamp(40px,6vw,72px)}}
+
+/* iPhone Duo, closed and open at one scale */
+.chapter.duo{grid-template-columns:minmax(0,1fr);justify-items:center}
+.duo-pair{display:grid;gap:26px;justify-items:center;width:100%;max-width:880px}
+.duo-closed{width:50.9%}.duo-open{width:100%}
+@media(min-width:600px){.duo-pair{grid-template-columns:219fr 430fr;align-items:end;gap:clamp(18px,3.4vw,44px)}.duo-closed{width:100%}}
+
+/* privacy, in four plain statements */
+.privacy{display:grid;gap:clamp(28px,4vw,44px)}
+.privacy .more{margin-top:0;text-align:center}
+
+/* everything else, and the questions */
+.more-of,.questions{display:grid;gap:clamp(24px,4vw,40px)}
+.more-of h2,.questions h2{text-align:center}
+.tiles{display:grid;gap:14px}
+.tiles li{background:var(--panel);border:1px solid var(--edge);border-radius:24px;box-shadow:0 5px 18px var(--shade);padding:20px 22px 22px}
+.tiles h3{font-size:18px;line-height:1.25;font-weight:600;letter-spacing:-.015em}
+.tiles p{font-size:16px;line-height:1.45;color:var(--soft);margin-top:6px;text-wrap:pretty}
+@media(min-width:620px){.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(min-width:980px){.tiles{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.questions{justify-items:center}
+.asked{width:100%;max-width:760px;background:var(--panel);border:1px solid var(--edge);border-radius:24px;box-shadow:0 5px 18px var(--shade);overflow:hidden}
+.asked details+details{border-top:1px solid var(--line)}
+.asked summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:60px;padding:14px 22px;font-size:18px;line-height:1.3;font-weight:600;letter-spacing:-.015em}
+.asked summary::-webkit-details-marker{display:none}
+.asked summary::after{content:'';flex:none;width:10px;height:10px;border-right:2px solid var(--soft);border-bottom:2px solid var(--soft);transform:translateY(-3px) rotate(45deg);transition:transform .2s}
+.asked details[open] summary::after{transform:translateY(3px) rotate(-135deg)}
+.asked summary:hover{background:var(--fill)}
+.asked summary:focus-visible{outline-offset:-4px;border-radius:24px}
+.asked details p{padding:0 22px 20px;font-size:17px;line-height:1.5;color:var(--soft);text-wrap:pretty;max-width:62ch}
+.questions .more{margin-top:0;color:var(--soft);text-align:center}
+
+/* who makes it */
+.maker{display:grid;justify-items:center}
+.maker-card{width:100%;max-width:760px;background:var(--panel);border:1px solid var(--edge);border-radius:32px;box-shadow:0 5px 18px var(--shade);padding:clamp(26px,4.4vw,48px)}
+.eyebrow{font-size:14px;font-weight:600;color:var(--you);margin-bottom:10px}
+.first .maker-card h2{font-size:clamp(26px,3.6vw,38px);line-height:1.08;letter-spacing:-.035em}
+.maker-card>p:not(.eyebrow){font-size:18px;line-height:1.5;color:var(--soft);margin-top:14px;text-wrap:pretty}
+.signed{display:flex;align-items:center;gap:14px;margin-top:26px}
+.monogram{flex:none;width:48px;height:48px;border-radius:50%;background:linear-gradient(#255A45,#1A4331);color:#D7F24A;display:grid;place-items:center;font-size:17px;font-weight:600;letter-spacing:0}
+.signed-name{display:grid;line-height:1.3}.signed-name b{font-weight:600}.signed-name span{font-size:14px;color:var(--soft)}
+
+/* the close: the promise again, and the way to the App Store */
+.end{display:grid;justify-items:center;text-align:center;padding-block:clamp(8px,3vw,40px)}
+.first .end h2{font-size:clamp(38px,8.6vw,84px);line-height:.98;letter-spacing:-.05em}
+.end .lead{margin-top:18px}
+
+/* a very wide screen: the page and every device on it grow together, a tenth larger, so the app isn't lost in the middle */
+@media(min-width:1600px){
+ :root{--wrap:1280px}
+ .first h2{font-size:57px}
+ .hero h1{font-size:88px}
+ .say p{font-size:70px}
+ .lead{font-size:25px}
+ .device.iphone{width:297px}
+ .devices.duet .iphone,.devices.pair .iphone{width:min(297px,calc((100% - var(--gap))*.652))}
+ .devices.pair .iphone{width:min(297px,calc((100% - var(--gap))/2))}
+ .devices.duet .watch{width:min(158px,calc((100% - var(--gap))*.348))}
+ .hero-devices.duet .iphone{width:min(330px,calc((100% - var(--gap))*.652))}
+ .hero-devices.duet .watch{width:min(176px,calc((100% - var(--gap))*.348))}
+ .devices.trio .iphone{width:min(275px,calc((100% - 2*var(--gap))/3))}
+ .watches{max-width:1040px}
+ .watches figure{width:min(190px,100%)}
+ .duo-pair{max-width:968px}
+ .first .end h2{font-size:92px}
+}

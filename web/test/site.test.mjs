@@ -1,0 +1,166 @@
+/* The site as it is built (build.mjs), held to what every page owes its reader: the one frame (the bar, Skip to the content, the foot
+   with Apple's credit line), pictures that keep their room and say what they show, nothing a page isn't allowed to load, nobody's email
+   address, no price, and the way to the App Store in both its states: words until the app is on sale, Apple's own badge after. Built
+   twice into folders of its own, so dist/ is left as it was. */
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { after, before, test } from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { recordings } from '../../src/core/calls.js';
+import { FOOT, shell } from '../shared/shell.js';
+import { NAME, PROMISE, SITE } from '../shared/site.js';
+import { APP_STORE } from '../shared/store.js';
+
+const web = fileURLToPath(new URL('..', import.meta.url));
+const ADDRESS = 'https://apps.apple.com/app/id6840455085';
+let soon; let sale; let room;
+const built = (store) => {
+  const dir = join(room, store ? 'sale' : 'soon');
+  execFileSync(process.execPath, ['build.mjs'], { cwd: web, env: { ...process.env, OUT: dir, APP_STORE: store, NODE_NO_WARNINGS: '1' }, stdio: 'pipe' });
+  return dir;
+};
+before(() => { room = mkdtempSync(join(tmpdir(), 'umpire-site-')); soon = built(''); sale = built(ADDRESS); });
+after(() => rmSync(room, { recursive: true, force: true }));
+
+const pagesOf = (dir) => readdirSync(dir).filter((f) => f.endsWith('.html'));
+const read = (dir, file) => readFileSync(join(dir, file), 'utf8');
+const text = (html) => html.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>|<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ');
+const tags = (html, name) => [...html.matchAll(new RegExp(`<${name}\\b([^>]*)>`, 'g'))].map((m) => Object.fromEntries([...m[1].matchAll(/([a-z-]+)(?:="([^"]*)")?/g)].map((a) => [a[1], a[2] ?? ''])));
+
+function framed(html, where) {
+  assert.match(html, /^<!DOCTYPE html>\n<html lang="en-GB">/, `${where}: its language`);
+  assert.match(html, /<body>\n<a class="skip" href="#page">Skip to the content<\/a>/, `${where}: Skip to the content comes first`);
+  assert.match(html, /<header id="top">[\s\S]*?<a class="brand" href="\/"[^>]*>[\s\S]*?<button id="account"[\s\S]*?<\/header>/, `${where}: the bar, with the name and the account`);
+  assert.match(html, /<main class="(wrap|bare)" id="page" tabindex="-1">/, `${where}: its content, where Skip to the content lands`);
+  const foot = /<footer>([\s\S]*?)<\/footer>/.exec(html)?.[1];
+  assert.ok(foot, `${where}: the foot`);
+  for (const [to, words] of FOOT) assert.ok(foot.includes(`<a href="${to}">${words}</a>`), `${where}: ${words} in the foot`);
+  assert.match(foot, /© 2026 /, `${where}: whose it is`);
+  assert.match(text(foot), /Apple Watch, .*iPhone, .*are trademarks of Apple Inc\., registered in the U\.S\. and other countries and regions\. App Store is a service mark of Apple Inc\./, `${where}: Apple's credit line`);
+  assert.match(html, /<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">/, `${where}: fits a phone`);
+  assert.match(html, /<title>[^<]+<\/title>/);
+  assert.match(html, /<meta name="description" content="[^"]{20,}">/, `${where}: says what it is`);
+  assert.ok(html.includes(`<meta property="og:image" content="${SITE}/og-v1.jpg">`), `${where}: a picture for its link`);
+}
+
+test('every page is in the one frame: the bar, Skip to the content, and the foot with Apple’s credit line', () => {
+  const pages = pagesOf(soon);
+  for (const must of ['index.html', 'app.html', 'help.html', 'contact.html', 'accessibility.html', 'privacy.html', 'terms.html', 'thanks.html', '404.html']) assert.ok(pages.includes(must), `${must} is built`);
+  for (const dir of [soon, sale]) for (const file of pagesOf(dir)) framed(read(dir, file), file);
+  framed(shell({ title: 'Morag v Sam', about: 'Morag won 2–6 6–4 12–10, from a set down.' }), 'the page a match’s link opens');
+});
+
+test('a page loads only what the site’s rules allow: its own scripts and styles, nothing written into it', () => {
+  for (const dir of [soon, sale]) for (const file of pagesOf(dir)) {
+    const html = read(dir, file);
+    for (const s of [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)]) {
+      assert.match(s[1], /\bsrc="\/[^/"][^"]*"/, `${file}: a script from the site itself`);
+      assert.equal(s[2].trim(), '', `${file}: no script written into the page`);
+    }
+    assert.doesNotMatch(html, /<[^>]+\son[a-z]+="/, `${file}: nothing run from an attribute`);
+    for (const l of tags(html, 'link').filter((t) => t.rel === 'stylesheet')) assert.match(l.href, /^\/[^/]/, `${file}: a stylesheet from the site itself`);
+    for (const el of [...tags(html, 'img'), ...tags(html, 'audio'), ...tags(html, 'source')]) for (const src of [el.src, ...(el.srcset || '').split(',').map((s) => s.trim().split(' ')[0])].filter(Boolean)) {
+      assert.match(src, /^\/[^/]/, `${file}: ${src} is the site's own`);
+      assert.ok(existsSync(join(dir, src)), `${file}: ${src} is there`);
+    }
+  }
+});
+
+test('nobody’s email address is on a page, and nothing says a price', () => {
+  for (const dir of [soon, sale]) for (const file of [...pagesOf(dir), 'robots.txt', 'sitemap.xml']) {
+    const html = read(dir, file);
+    assert.doesNotMatch(html, /[A-Z0-9._%+-]+@[A-Z0-9-]+\.[A-Z]{2,}/i, `${file}: no email address`);
+    assert.doesNotMatch(html, /mailto:/i, `${file}: no link that writes an email`);
+  }
+  for (const dir of [soon, sale]) assert.doesNotMatch(text(read(dir, 'index.html')), /[£$€]|\bprice|\bbuy\b|\bpurchase|\bsubscri|\bpaid\b|\bfree of charge/i, 'the first page leaves the price to the App Store');
+});
+
+test('the first page: the promise, a match in order, and pictures that keep their room and say what they show', () => {
+  const html = read(soon, 'index.html');
+  assert.ok(html.includes(`<title>${NAME}: ${PROMISE}</title>`), 'its title is the name, then the promise');
+  assert.match(html, /<h1 id="promise">Your score, called out&nbsp;loud\.<\/h1>/);
+  assert.equal(PROMISE, 'Your score, called out loud.');
+  const order = ['set-up', 'toss', 'apple-watch', 'calls', 'after', 'try', 'share', 'kept', 'iphone-duo', 'privacy', 'more', 'questions', 'about', 'get'];
+  const found = [...html.matchAll(/<section class="[^"]*" id="([a-z-]+)"/g)].map((m) => m[1]);
+  assert.deepEqual(found, order, 'its chapters, in the order a match is played');
+  assert.equal((html.match(/<h1\b/g) || []).length, 1, 'one headline');
+  for (const id of order) assert.match(html, new RegExp(`<section class="[^"]*" id="${id}" aria-labelledby="[a-z-]+-title"`), `${id} is named by its heading`);
+  const imgs = tags(html, 'img');
+  assert.ok(imgs.length >= 20, 'its pictures');
+  for (const i of imgs) {
+    assert.ok(Number(i.width) > 0 && Number(i.height) > 0, `${i.src} keeps its room`);
+    assert.ok(i.alt.length > 30, `${i.src} says what it shows`);
+    assert.match(i.src, /^\/site\/(iphone|watch|duo)-[a-z-]+\.webp$/);
+  }
+  assert.deepEqual(imgs.filter((i) => !('loading' in i)).map((i) => i.src), ['/site/iphone-board-light.webp', '/site/watch-score.webp'], 'only the opening’s two pictures are asked for at once');
+  for (const i of imgs.filter((x) => 'loading' in x)) assert.equal(i.loading, 'lazy');
+  // an iPhone or iPhone Duo follows the reader's appearance, except in the dark band
+  const followed = [...html.matchAll(/<picture><source srcset="([^"]+)" media="\(prefers-color-scheme: dark\)"><img src="([^"]+)"/g)];
+  assert.ok(followed.length >= 10);
+  for (const [, dark, light] of followed) assert.equal(dark, light.replace('-light.webp', '-dark.webp'));
+  assert.match(html, /<a class="text-link" href="\/matches">See Your Matches<\/a>/, 'the way to your matches');
+  assert.match(html, /<div id="sample"><\/div>/, 'the match to slide along');
+  assert.match(html, /href="https:\/\/the-tennis-broker\.netlify\.app\/"/, 'The Tennis Broker, by the same developer');
+  assert.ok(Buffer.byteLength(html) < 40 * 1024, 'the page itself is light');
+  const heavy = readdirSync(join(soon, 'site')).filter((f) => statSync(join(soon, 'site', f)).size > 130 * 1024);
+  assert.deepEqual(heavy, [], 'no picture is heavy');
+});
+
+test('Hear a Call says the app’s own words, from a recording kept with the site', () => {
+  const html = read(soon, 'index.html');
+  const said = [...html.matchAll(/<span data-at="([\d.]+)">“([^”]+)”<\/span>/g)].map((m) => [Number(m[1]), m[2]]);
+  const own = new Set(recordings().values());
+  assert.equal(said.length, 5);
+  for (const [, words] of said) assert.ok(own.has(words), `“${words}” is one of the umpire's recordings`);
+  assert.deepEqual(said.map(([at]) => at), [...said.map(([at]) => at)].sort((a, b) => a - b), 'in the order they are heard');
+  assert.equal(said[0][0], 0);
+  const recording = readFileSync(join(soon, 'site/hear-a-call.mp3'));
+  assert.ok(recording.length > 30 * 1024 && recording.length < 200 * 1024, 'the recording is there, and light');
+  assert.match(html, /<button class="hear-button" id="hear" type="button" hidden>/, 'the button waits for the page’s script');
+  assert.match(html, /<noscript><audio controls preload="none" src="\/site\/hear-a-call\.mp3"><\/audio><\/noscript>/, 'and without it, the recording can still be played');
+  assert.doesNotMatch(read(soon, 'first.js'), /elevenlabs|\/api\//i, 'nothing is made as someone listens');
+});
+
+test('until the app is on sale the page says so in words; once it is, Apple’s own badge stands there', () => {
+  assert.equal(APP_STORE, '', 'the setting is empty until the app is on the App Store (then this line changes with it)');
+  const [before, onSale] = [read(soon, 'index.html'), read(sale, 'index.html')];
+  assert.equal((before.match(/<p class="store soon">Coming soon to the App&nbsp;Store\.<\/p>/g) || []).length, 2, 'at the opening and at the close');
+  assert.doesNotMatch(before, /app-store-badge|apps\.apple\.com|class="badge"/);
+  assert.ok(!existsSync(join(soon, 'app-store-badge.svg')), 'no badge is published before there is somewhere for it to lead');
+  assert.doesNotMatch(text(before), /the Apple logo/, 'Apple’s logo isn’t credited where it isn’t shown');
+  const badges = [...onSale.matchAll(/<p class="store"><a class="badge" href="([^"]+)"><img src="\/app-store-badge\.svg" alt="Download on the App Store" width="120" height="40"><\/a><\/p>/g)];
+  assert.deepEqual(badges.map((b) => b[1]), [ADDRESS, ADDRESS], 'one badge at the opening and one at the close, a page of chapters apart');
+  assert.doesNotMatch(onSale, /Coming soon/);
+  assert.deepEqual(readFileSync(join(sale, 'app-store-badge.svg')), readFileSync(join(web, 'public/app-store-badge.svg')), 'Apple’s artwork, unaltered');
+  assert.match(text(onSale), /Apple, the Apple logo, /, 'and its logo is credited with it');
+});
+
+test('search engines are told what may be listed: the pages anyone may read, never somebody’s matches', () => {
+  const map = [...read(soon, 'sitemap.xml').matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
+  assert.deepEqual(map, ['/', '/help', '/contact', '/privacy', '/terms', '/accessibility'].map((p) => SITE + p));
+  const robots = read(soon, 'robots.txt');
+  assert.ok(robots.includes(`Sitemap: ${SITE}/sitemap.xml`));
+  for (const kept of ['/m/', '/api/', '/matches', '/players']) assert.ok(robots.includes(`Disallow: ${kept}`), `${kept} is kept from them`);
+  for (const file of pagesOf(soon)) {
+    const html = read(soon, file);
+    const listed = map.includes(SITE + (file === 'index.html' ? '/' : `/${file.replace('.html', '')}`));
+    assert.equal(/<meta name="robots" content="noindex">/.test(html), !listed, `${file}: ${listed ? 'listed' : 'not listed'}`);
+    if (listed) assert.match(html, new RegExp(`<link rel="canonical" href="${SITE}/[a-z]*">`), `${file}: its one address`);
+  }
+});
+
+test('a link to the site shows the promise: a picture 1200 by 630, and light enough for a message', () => {
+  const b = readFileSync(join(soon, 'og-v1.jpg'));
+  assert.equal(b.readUInt16BE(0), 0xffd8, 'a JPEG');
+  let at = 2; let size = null;
+  while (at < b.length && !size) {
+    const marker = b.readUInt16BE(at); const length = b.readUInt16BE(at + 2);
+    if (marker >= 0xffc0 && marker <= 0xffcf && ![0xffc4, 0xffc8, 0xffcc].includes(marker)) size = [b.readUInt16BE(at + 7), b.readUInt16BE(at + 5)];
+    at += 2 + length;
+  }
+  assert.deepEqual(size, [1200, 630]);
+  assert.ok(b.length < 300 * 1024);
+});
