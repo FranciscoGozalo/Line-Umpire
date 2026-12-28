@@ -99,8 +99,6 @@ final class Umpire: NSObject, ObservableObject {
     let shown: String?
     /// The page on screen in a match: the court, or what is below it (RootView). A half slid upwards turns to it too (CourtView).
     @Published var page = 0
-    /// The half a finger is on, for its look while it is (CourtView).
-    @Published var down: Int? = nil
     private static let key = "umpire"
     private var lastTap = Date.distantPast
     private var captionWork: DispatchWorkItem? = nil
@@ -415,7 +413,6 @@ final class Umpire: NSObject, ObservableObject {
         heldWork = []
         letGo = down ? nil : held.map { ($0, Date()) }
         held = nil
-        if down { self.down = side } else if self.down == side { self.down = nil }
         guard down, settings.shots, let match, !match.isOver else { return }
         let shots: [Shot] = match.score.serverNow == side ? [.ace, .winner] : [.winner]
         for (n, shot) in shots.enumerated() {

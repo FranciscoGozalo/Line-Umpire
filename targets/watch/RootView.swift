@@ -18,8 +18,6 @@ struct RootView: View {
                         MoreView(page: $umpire.page).tag(1)
                     }
                     .tabViewStyle(.verticalPage)
-                    // the court's halves are touched from over the pages, where the court is to be played on (CourtView's Pads)
-                    .overlay { if umpire.page == 0, umpire.warm == nil, umpire.asks == nil, match.waits != .server, match.waits != .play { Pads() } }
                     .onChange(of: umpire.page) { _, page in if Sample.touching { NSLog("[Umpire] touch: page %d", page) } }
                 }
             }

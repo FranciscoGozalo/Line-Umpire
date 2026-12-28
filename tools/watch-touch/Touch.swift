@@ -48,6 +48,41 @@ final class Touch: XCTestCase {
         app.terminate()
     }
 
+    // The page below and back, five times over, by the page's own swipe from Let and no half touched: on the largest Watch's
+    // simulator a later visit would not swipe back, with the halves as 1.5.0 (16)'s buttons too (run 52311209433). Told, not
+    // judged, with whether the Digital Crown brings the court back where a swipe did not.
+    func testVisits() { visits("visits") }
+
+    private func visits(_ how: String) {
+        tag = "[\(how)] "
+        strict = false
+        app = XCUIApplication()
+        app.launchArguments = ["-umpireTouch", "YES", "-umpireSwipe", how]
+        app.launch()
+        guard mine.waitForExistence(timeout: 40) else { return print("TOUCH \(tag)VERDICT no court") }
+        wait(2)
+        var told: [String] = []
+        for visit in 1...5 {
+            let from = app.buttons["Let"].exists ? app.buttons["Let"] : app.buttons["Fault"]
+            from.swipeUp(); wait(2)
+            let came = !court
+            var swipes = 0
+            while swipes < 3 && !court { app.swipeDown(); wait(2); swipes += 1 }
+            var crown = ""
+            if !court {
+                XCUIDevice.shared.rotateDigitalCrown(delta: -1); wait(2)
+                if court { crown = ", the Crown turned one way brought it" } else {
+                    XCUIDevice.shared.rotateDigitalCrown(delta: 2); wait(2)
+                    crown = court ? ", the Crown turned the other way brought it" : ", nor the Crown"
+                }
+            }
+            told.append("\(visit) \(came ? "came" : "did not come"), back \(court ? "after \(swipes)" : "not after \(swipes)")\(crown)")
+            if !court { break }
+        }
+        print("TOUCH \(tag)\(told.joined(separator: "; "))")
+        app.terminate()
+    }
+
     func testTouches() {
         app = XCUIApplication()
         app.launchArguments = ["-umpireTouch", "YES"]
@@ -124,7 +159,7 @@ final class Touch: XCTestCase {
         return there
     }
 
-    /// The court is on screen: told by Fault, a button of its own in the page (a half's touches are a pad's, laid over the pages).
+    /// The court is on screen: told by Fault, a button of its own in the page.
     private var court: Bool {
         let fault = app.buttons["Fault"]
         return fault.exists && fault.isHittable
