@@ -18,6 +18,7 @@ struct RootView: View {
                         MoreView(page: $umpire.page).tag(1)
                     }
                     .tabViewStyle(.verticalPage)
+                    .onChange(of: umpire.page) { _, page in if Sample.touching { NSLog("[Umpire] touch: page %d", page) } }
                 }
             }
             .onAppear { umpire.page = ["more", "morearm", "server", "put", "court", "ending"].contains(umpire.shown) ? 1 : 0 }

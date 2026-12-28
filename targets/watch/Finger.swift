@@ -10,25 +10,20 @@ struct Finger: Equatable {
 
     let began: Date
     private(set) var touch = Touch.on
-    // it left while a swipe would still be starting, not after holding
-    private var quick = false
 
     /// Held down, it drifts, and may by this much.
     static let drift: CGFloat = 28
     /// In its first moments it may move less: a swipe is already moving then, and a hold is not.
     static let soon: TimeInterval = 0.3, nudge: CGFloat = 14
-    /// A swipe has left within this long of touching, and gone this far upwards: later, it is a hold let go of by sliding away.
-    static let quickly: TimeInterval = 0.5, swipe: CGFloat = 32
+    /// A swipe has gone this far upwards, whenever it began: a finger dragged upwards from a half always turned the page.
+    static let swipe: CGFloat = 32
 
     init(at began: Date) { self.began = began }
 
     /// It is now this far from where it came down.
     mutating func moved(_ by: CGSize, at: Date) {
         let after = at.timeIntervalSince(began)
-        if touch == .on, (by.width * by.width + by.height * by.height).squareRoot() > (after < Finger.soon ? Finger.nudge : Finger.drift) {
-            touch = .off
-            quick = after < Finger.quickly
-        }
-        if touch == .off, quick, by.height <= -Finger.swipe, abs(by.height) > abs(by.width) * 1.5 { touch = .swiped }
+        if touch == .on, (by.width * by.width + by.height * by.height).squareRoot() > (after < Finger.soon ? Finger.nudge : Finger.drift) { touch = .off }
+        if touch == .off, by.height <= -Finger.swipe, abs(by.height) > abs(by.width) * 1.5 { touch = .swiped }
     }
 }

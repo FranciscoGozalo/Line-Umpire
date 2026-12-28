@@ -141,7 +141,12 @@ private struct Row: View {
             .opacity(finger?.touch == .on && held == nil ? 0.75 : 1)
             .gesture(touch)
             // what it is held for is counted from the moment a finger is on it, and dropped when it has gone, lifted or slid off
-            .onChange(of: finger?.touch) { _, touch in umpire.press(side, touch == .on) }
+            .onChange(of: finger?.touch) { _, touch in
+                if Sample.touching { NSLog("[Umpire] touch: half %d %@", side, touch.map { "\($0)" } ?? "gone") }
+                umpire.press(side, touch == .on)
+                // taken from the half before it lifted, a swipe upwards is still one
+                if touch == nil, last.finger?.touch == .swiped { last.finger = nil; below() }
+            }
             // taken away with a finger still on it, what it was held for goes with it (and only then: a half that comes and goes
             // as the page is laid out has nothing of its own to drop)
             .onDisappear { if last.finger != nil { last.finger = nil; umpire.press(side, false) } }
@@ -177,10 +182,14 @@ private struct Row: View {
                 var lifted = last.finger ?? Finger(at: now.time)
                 last.finger = nil
                 lifted.moved(now.translation, at: now.time)
+                if Sample.touching { NSLog("[Umpire] touch: lifted %d %@ after %.2f at %.0f, %.0f", side, "\(lifted.touch)", now.time.timeIntervalSince(lifted.began), Double(now.translation.width), Double(now.translation.height)) }
                 if lifted.touch == .on { umpire.point(side) }
-                if lifted.touch == .swiped { withAnimation { umpire.page = 1 } }
+                if lifted.touch == .swiped { below() }
             }
     }
+
+    /// The page below the court, as a swipe upwards turns to.
+    private func below() { withAnimation { umpire.page = 1 } }
 
     private var face: some View {
         HStack(spacing: 0) {
