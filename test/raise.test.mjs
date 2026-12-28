@@ -21,8 +21,8 @@ try { execFileSync(swiftc, ['--version'], { stdio: 'ignore' }); } catch (e) { th
 const ARMS = [
   ['thrown up from the side', '-70 1 80:0.3 1 -70:0.5 1', 1],
   ['thrown up from hanging in front', '-50 1 82:0.33 1 -50:0.5 1', 1],
-  ['thrown up from the ready position', '10 1 84:0.17 1 10:0.4 1', 1],
-  ['thrown up with a bend left in it', '0 1 66:0.17 1 0:0.4 1', 1],
+  ['thrown up with a bend left in it', '-70 1 66:0.3 1 -70:0.4 1', 1],
+  ['thrown up from the side with the elbow a little bent to begin with', '-40 1 82:0.3 1 -40:0.4 1', 1],
   ['thrown past straight up, and settling', '-70 1 88:0.3 78:0.3 1 -70:0.5 1', 1],
   ['a little unsteady once it is up', '-70 1 80:0.3 0.2 76:0.5 80:0.5 77:0.5 0.6 -70:0.5 1', 1],
   ['up for under half a second is enough', '-70 1 80:0.3 0.45 -70:0.4 1', 1],
@@ -34,6 +34,9 @@ const ARMS = [
   // not fast enough, or not stopped
   ['raised from the side, briskly but not thrown', '-70 1 80:0.5 1.4 -70:0.5 1', 0],
   ['raised from the ready position, briskly but not thrown', '10 1 84:0.27 1.4 10:0.4 1', 0],
+  // not from the side: an arm that goes up from level, in front, is a toss flicked up, a racquet got ready or a hand put up to a partner
+  ['thrown up from the ready position, however fast', '10 1 84:0.17 1 10:0.4 1', 0],
+  ['thrown up from the waist, however fast', '-20 1 85:0.2 1 -20:0.4 1', 0],
   ['thrown up and down again at once', '-70 1 80:0.3 0.1 -70:0.3 1', 0],
   // a serve, on the arm that tosses
   ['the toss of a serve', '-60 1 78:0.7 0.5 -20:0.25 1', 0],
@@ -42,12 +45,16 @@ const ARMS = [
   ['a toss from the waist', '-20 1 80:0.45 0.8 -20:0.25 1', 0],
   ['an easy toss, and the arm up for longer than most', '-60 1 80:0.9 1.3 -20:0.25 1', 0],
   ['a toss caught again', '-60 1 78:0.7 0.4 20:0.5 0.5 -60:0.6 1', 0],
+  ['a toss flicked up from the elbow, and the arm left up for the ball', '-60 1 -5:0.5 78:0.2 0.6 -20:0.25 1', 0],
+  ['a toss flicked harder still, from level', '-60 1 0:0.4 80:0.17 0.5 -20:0.25 1', 0],
   // a serve and a smash, on the arm that hits: up to the ball faster than any raise, and straight through
   ['a serve hit', '-40 1 30:0.4 0.3 85:0.12 -50:0.3 1', 0],
   ['a serve hit after the racquet drops behind the back', '-40 1 60:0.5 0.2 -60:0.17 85:0.1 -50:0.27 1', 0],
   ['a smash hit, the racquet held up for the lob first', '10 1 70:0.3 0.8 -50:0.17 85:0.1 -40:0.3 1', 0],
   ['a smash, on the other arm: pointing at the lob', '10 1 70:0.3 0.6 60:0.4 0.2 -30:0.25 1', 0],
   ['pointing at a lob in a hurry', '10 1 72:0.23 0.9 -30:0.25 1', 0],
+  ['a racquet snapped up for a smash and held there, then the hit', '10 1 80:0.17 0.9 -50:0.17 85:0.1 -40:0.3 1', 0],
+  ['a hand shot up at a lob as fast as an arm goes', '0 1 85:0.17 0.9 -30:0.25 1', 0],
   ['a ball thrown overarm', '-30 1 40:0.3 0.1 -70:0.13 80:0.1 -60:0.2 1', 0],
   // a stroke that finishes with the arm up swings round far more than it rises
   ['a forehand finishing over the shoulder', '-10 1 -20:0.3:-60 62:0.3:170 0.4 10:0.4 1', 0],
@@ -62,11 +69,14 @@ const ARMS = [
   ['hanging, on the right wrist', '-80 8,right', 0],
   ['walking', '-70 1 -30:0.4 -70:0.4 -30:0.4 -70:0.4 -30:0.4 -70:0.4 1', 0],
   ['running', '-50 1 -10:0.33 -50:0.33 -10:0.33 -50:0.33 -10:0.33 -50:0.33 1', 0],
-  // what it can't tell from a raise, as it is one: straight up, fast, and stopped
-  ['a fist pumped and kept up is taken for one', '10 1 80:0.17 0.6 10:0.3 1', 1],
+  ['a fist pumped and kept up', '10 1 80:0.17 0.6 10:0.3 1', 0],
+  // what it can't tell from a raise, as it is one: from the side, straight up, fast, and stopped
+  ['an arm thrown up from the side for anything else is taken for one', '-75 1 82:0.33 0.6 -75:0.4 1', 1],
   // as iPhone can set it
   ['told to be easier, a brisk raise counts', '-70 1 80:0.5 1 -70:0.5 1,quick=8,within=0.6', 1],
-  ['told to be as it was until 1.5.0, it waits a second', '-70 1 80:0.4 1.4 -70:0.5 1,quick=6,within=0.6,held=1,still=0.75,straight=0,gives=2.5', 1],
+  ['told to be as it was until 1.5.0, it waits a second', '-70 1 80:0.4 1.4 -70:0.5 1,quick=6,within=0.6,held=1,still=0.75,straight=0,gives=2.5,down=0.35', 1],
+  ['told to be as it was until 1.5.0, from the ready position too', '10 1 84:0.3 1.4 10:0.4 1,quick=6,within=0.6,held=1,still=0.75,straight=0,gives=2.5,down=0.35', 1],
+  ['told it may begin anywhere low, a raise from the ready position counts again', '10 1 84:0.17 1 10:0.4 1,down=0.35', 1],
 ];
 
 test('an arm thrown up, told from every other', { skip: there ? false : 'no Swift compiler here' }, async (t) => {
@@ -92,6 +102,9 @@ test('an arm thrown up, told from every other', { skip: there ? false : 'no Swif
       const wild = feel(',quick=0,held=99,straight=7,high=2,low=5,within=-1,calm=nan,still=x,gives=0');
       assert.deepEqual(wild, { ...ARM_FEEL, quick: 3, held: 2, straight: 0.95, high: 0.98, low: 0.6, within: 0.15, gives: 2.2 });
       assert.deepEqual(feel(',quick=9.5'), { ...ARM_FEEL, quick: 9.5 });
+      // where it has to begin is never above where it counts as low, nor so far down that no arm hangs there
+      assert.deepEqual(feel(',down=5'), { ...ARM_FEEL, down: 0.35 });
+      assert.deepEqual(feel(',down=-3'), { ...ARM_FEEL, down: -0.95 });
     });
   } finally {
     rmSync(dir, { recursive: true, force: true });

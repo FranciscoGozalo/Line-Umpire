@@ -151,23 +151,26 @@ tennis broker"), wherever it is given whole (`src/core/brand.js`); under its ico
     motion and pick up quicker", then "Ensure the raised arma only picks a really fast movement that raises the arm (not to be
     confused with serves or smashes)"). From the build after 1.5.0 (16) it is told by how it moves, not by how long it stays
     (`targets/watch/Raise.swift`):
-    - from rest and low to up within three tenths of a second;
+    - from rest with the arm hanging (the forearm 30° or more below level) to up within three tenths of a second;
     - turning faster on the way than a ball can be tossed at (11 radians a second over two moments together: a straight arm
       tossing that fast would send the ball metres up);
     - nearly all of its swing a lift (a stroke that finishes over the shoulder swings round far more than it rises);
     - and stopped there for a third of a second (a serve or a smash hit with that arm goes straight through and down again).
 
     The wrist is tapped about a third of a second after the arm arrives, where it was a second and more. In practice it is the arm
-    swung up from the side in under half a second; from the waist it has to be quicker (three tenths), and from in front of the
-    chest almost nothing passes, which is why Options says "from your side". `test/raise.test.mjs` plays 41 arms through the
-    Watch's own code: raises, tosses, serves, smashes, strokes and the rest. They are drawn, not measured, and so are the numbers.
-    What it can't tell from a raise is anything else thrown straight up and stopped: a fist pumped with that arm and kept up, a
-    toss flicked from the elbow rather than lifted with a straight arm, a stroke that finishes straight up and is held by whoever
-    wears the Watch on the arm that hits. So the numbers can be told from iPhone, and reach the Watch with an update rather than
-    a build: `FEEL` in `src/core/arm.js` (`{ quick: 9.5 }` asks a little less of the arm; the test has the set that makes it as
-    it was until 1.5.0), each kept by the Watch within what makes sense. It is not listened to for three seconds after anything
-    else was done, nor while ends are changed. With the wrist down it needs Match as a Workout, which keeps the app running. The
-    motion is read on the Watch, thirty times a second, only during a match and only with this on; none of it is kept or sent.
+    thrown up from the side in under half a second (0.47 from hanging straight down, 0.4 from hanging a little in front). It has to
+    begin hanging because of what else goes up fast and stays: a toss flicked up from the elbow with the arm left up for the ball,
+    a racquet snapped up and held for a smash, a hand shot up at a lob. Each begins level, in front, and each was taken for a
+    fault until this was asked of it; a raise from the waist or the ready position counts no more than they do, which is why
+    Options says "from your side". `test/raise.test.mjs` plays 50 arms through the Watch's own code: raises, tosses, serves,
+    smashes, strokes and the rest. They are drawn, not measured, and so are the numbers. What it can't tell from a raise is an arm
+    thrown up from the side and stopped for anything else: a wave to the next court, or a stroke that begins low, finishes
+    straight up and is held, by whoever wears the Watch on the arm that hits. So the numbers can be told from iPhone, and reach
+    the Watch with an update rather than a build: `FEEL` in `src/core/arm.js` (`{ quick: 9.5 }` asks a little less of the arm,
+    `{ down: 0.35 }` lets it begin anywhere low; the test has the set that makes it as it was until 1.5.0), each kept by the Watch
+    within what makes sense. It is not listened to for three seconds after anything else was done, nor while ends are changed.
+    With the wrist down it needs Match as a Workout, which keeps the app running. The motion is read on the Watch, thirty times a
+    second, only during a match and only with this on; none of it is kept or sent.
 
     It is on or off in three places, the later word standing in all of them (`src/core/arm.js`; the Watch's `armAt`): Options;
     the page under the court during a match (Francisco: "On the watch, after a match starts, theres no way to enable/disable

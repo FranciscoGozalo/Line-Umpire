@@ -4,7 +4,8 @@
 // It began as an arm raised quickly and held for a second, which was sure but slow (Francisco, 28 December 2026: "The raised arm should
 // require a more abrupt motion and pick up quicker", and "only picks a really fast movement that raises the arm (not to be confused with
 // serves or smashes)"). So it is told by how it moves, not by how long it stays:
-//   · it starts from rest, low, and is up within a moment: a toss takes longer, however it ends;
+//   · it starts from rest with the arm hanging, and is up within a moment: a toss takes longer, however it ends, and one flicked
+//     up from the elbow begins level, in front, as a racquet lifted for a smash does;
 //   · its fastest turn is faster than a ball can be tossed at (a toss as fast would send the ball metres up);
 //   · all of its swing goes into lifting: a stroke that finishes over the shoulder swings round far more than it rises;
 //   · it stops there: a serve or a smash hit with that arm goes straight through and down again.
@@ -18,6 +19,8 @@ struct Raise {
     struct Feel: Equatable {
         /// How far up the hand points, 1 straight up, 0 level and -1 straight down: raised from here on, and lowered below the other.
         var high = 0.85, low = 0.35
+        /// Where the lift has to have begun: the arm hanging, the hand pointing at least this far down.
+        var down = -0.5
         /// From rest to raised within this long, turning at least this quick on the way (radians a second, over two moments together).
         var within: TimeInterval = 0.3, quick = 11.0
         /// At rest: turning no faster than this. And how much of the swing since then has to have been lift.
@@ -34,6 +37,7 @@ struct Raise {
             }
             high = one("high", high, 0.6, 0.98)
             low = one("low", low, -0.5, min(0.6, high - 0.2))
+            down = one("down", down, -0.95, low)
             within = one("within", within, 0.15, 1.5)
             quick = one("quick", quick, 3, 30)
             calm = one("calm", calm, 0.5, 8)
@@ -42,7 +46,7 @@ struct Raise {
             still = one("still", still, 0.3, 8)
             gives = one("gives", gives, held + 0.2, 5)
         }
-        var plain: [String: Any] { ["high": high, "low": low, "within": within, "quick": quick, "calm": calm, "straight": straight, "held": held, "still": still, "gives": gives] }
+        var plain: [String: Any] { ["high": high, "low": low, "down": down, "within": within, "quick": quick, "calm": calm, "straight": straight, "held": held, "still": still, "gives": gives] }
     }
 
     var feel = Feel()
@@ -80,13 +84,13 @@ struct Raise {
         return false
     }
 
-    /// Whether what has just brought it up was one fast, straight lift from rest.
+    /// Whether what has just brought it up was one fast, straight lift from rest, the arm hanging.
     private func thrown() -> Bool {
         guard let top = seen.last else { return false }
         // back to where it was last at rest and low, which is where the lift began
         guard let from = seen.lastIndex(where: { $0.turn <= feel.calm && $0.hand < feel.low }) else { return false }
         let rest = seen[from]
-        guard top.at - rest.at <= feel.within else { return false }
+        guard rest.hand <= feel.down, top.at - rest.at <= feel.within else { return false }
         // how fast it got, over two moments together: a knock on the wrist, which is one, counts for half
         var swung = 0.0, fastest = 0.0
         for i in (from + 1)..<seen.count {
