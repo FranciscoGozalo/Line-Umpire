@@ -141,7 +141,8 @@ jobs:
             grep -E "TOUCH |error:|XCTAssert|Test Case|Executed|\*\* TEST|Testing failed" "sim-shots/touch-$1-xcodebuild.txt" | tee "sim-shots/touch-$1.txt" || true
             xcrun simctl spawn "$SIM" log show --last 20m --style compact --predicate 'process == "UmpireWatch" AND eventMessage CONTAINS "[Umpire] touch"' | tee "sim-shots/touch-$1-log.txt" || true
             xcrun simctl io "$SIM" screenshot "sim-shots/touch-$1-end.png" || true
-            GOT=$(sed -n 's/.*\[Umpire\] touch: point \(.*\)$/\1/p' "sim-shots/touch-$1-log.txt" | tr '\n' ',')
+            # the app's own way alone: the launches that try another say so as they begin
+            GOT=$(awk '/\[Umpire\] touch: begun/ { own = /begun$/ } own' "sim-shots/touch-$1-log.txt" | sed -n 's/.*\[Umpire\] touch: point \(.*\)$/\1/p' | tr '\n' ',')
             echo "$1: $GOT"
             grep -q "\*\* TEST SUCCEEDED \*\*" "sim-shots/touch-$1-xcodebuild.txt" || { tail -n 60 "sim-shots/touch-$1-xcodebuild.txt"; echo "$1: the touches did not all come to what they should"; return 1; }
             [ "$GOT" = "$WANT" ] || { echo "$1: the log tells of other points than $WANT"; return 1; }

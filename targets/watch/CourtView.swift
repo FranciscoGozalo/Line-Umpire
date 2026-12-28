@@ -113,6 +113,16 @@ private struct Strip: View {
 /// A finger on a half as of its latest move (Row.last).
 private final class Last { var finger: Finger? = nil }
 
+/// A half's own gesture, taken before the page's or alongside it.
+private struct Touched<Touch: Gesture>: ViewModifier {
+    let touch: Touch
+    let alongside: Bool
+
+    func body(content: Content) -> some View {
+        if alongside { content.simultaneousGesture(touch) } else { content.gesture(touch) }
+    }
+}
+
 /// One half of the scoreboard, all of it to be tapped or held: who they are, its games, and its points, the largest thing there is.
 private struct Row: View {
     @EnvironmentObject private var umpire: Umpire
@@ -139,7 +149,7 @@ private struct Row: View {
     var body: some View {
         face
             .opacity(finger?.touch == .on && held == nil ? 0.75 : 1)
-            .gesture(touch)
+            .modifier(Touched(touch: touch, alongside: Sample.swipe == "native"))
             // what it is held for is counted from the moment a finger is on it, and dropped when it has gone, lifted or slid off
             .onChange(of: finger?.touch) { _, touch in
                 if Sample.touching { NSLog("[Umpire] touch: half %d %@", side, touch.map { "\($0)" } ?? "gone") }
@@ -189,7 +199,13 @@ private struct Row: View {
     }
 
     /// The page below the court, as a swipe upwards turns to.
-    private func below() { withAnimation { umpire.page = 1 } }
+    private func below() {
+        switch Sample.swipe {
+        case "plain", "native": break
+        case "late": DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { withAnimation { umpire.page = 1 } }
+        default: withAnimation { umpire.page = 1 }
+        }
+    }
 
     private var face: some View {
         HStack(spacing: 0) {

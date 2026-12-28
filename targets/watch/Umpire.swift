@@ -939,6 +939,8 @@ enum Sample {
     /// A match begun by itself, you to serve, for the test that then touches it as a finger does (tools/watch-touch, -umpireTouch YES):
     /// what each touch came to is in the log.
     static let touching = UserDefaults.standard.bool(forKey: "umpireTouch")
+    /// For that test alone, another way of handing a swipe upwards from a half to the page (-umpireSwipe): none, the app's own.
+    static let swipe = touching ? UserDefaults.standard.string(forKey: "umpireSwipe") ?? "" : ""
     static func touch(_ umpire: Umpire) {
         guard touching else { return }
         DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
@@ -946,7 +948,7 @@ enum Sample {
             umpire.change { $0.workout = false }
             umpire.start()
             umpire.first(0)
-            NSLog("[Umpire] touch: begun")
+            NSLog("[Umpire] touch: begun%@", swipe.isEmpty ? "" : " " + swipe)
         }
     }
 
