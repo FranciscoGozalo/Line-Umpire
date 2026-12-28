@@ -7,6 +7,7 @@ import FoundationModels
 setvbuf(stdout, nil, _IONBF, 0)
 print("on this Mac:", Teller.here(), await Teller.summarise(rules: "You write two short paragraphs about a tennis match.", asked: "Alder beat Birch 6–4 6–3 in 58 minutes."))
 print("stands:", Teller.stands(), "allowed:", Teller.allowed)
+print("a summary from its servers:", await Teller.summariseThere(rules: "You write two short paragraphs about a tennis match.", asked: "Alder beat Birch 6–4 6–3 in 58 minutes."))
 let slots = ["meet", "sets", "turn", "turned", "after"]
 let shape = try Teller.shape(slots, ["still", "warm", "sharp"])
 let json = String(decoding: try JSONEncoder().encode(shape), as: UTF8.self)

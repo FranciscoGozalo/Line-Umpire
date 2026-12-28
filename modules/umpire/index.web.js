@@ -77,6 +77,7 @@ export function onHeard(fn) {
 // Apple's model on this iPhone, played in a browser by whoever looks at the app there (tools/walk.mjs): window.umpireWrites(what is asked) → its words
 export const writesHere = () => (typeof window !== 'undefined' && window.umpireWrites ? 'ready' : 'none');
 export const summarise = async (what) => { const text = await window.umpireWrites(what); return text ? { text } : { state: 'failed' }; };
+export const summariseThere = async () => ({ state: 'failed' });
 // no Apple Intelligence in a browser (preview.web.js says how it stands there)
 export const appleStands = () => ({ state: 'none' });
 export const appleWrites = async () => ({ state: 'failed' });

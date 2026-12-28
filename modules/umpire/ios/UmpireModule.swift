@@ -127,6 +127,12 @@ public class UmpireModule: Module {
       if let why = got["why"] { NSLog("%@", "[Umpire] no summary: \(why)") }
       return got
     }
+    // The same asked of Apple's model on its servers, in a build that has Apple's leave for it (Teller.swift).
+    AsyncFunction("summariseThere") { (rules: String, asked: String) async -> [String: Any] in
+      let got = await Teller.summariseThere(rules: rules, asked: asked)
+      if let why = got["why"] { NSLog("%@", "[Umpire] no summary from Apple's servers: \(why)") }
+      return got
+    }
     // Apple's model on its servers, for a reel's story (Teller.swift): how it stands, and the story asked of it, "onTold" as it comes.
     Function("teller") { () -> [String: Any] in
       let stands = Teller.stands()

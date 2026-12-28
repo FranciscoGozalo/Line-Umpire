@@ -132,3 +132,52 @@ test('initials tell the players apart, and nobody’s name is left in what is sh
     assert.ok(!/heart|calorie|bpm/i.test(html));
   }
 });
+
+// Francisco, 27 December 2026: "the smarter model should also write the match summary"
+test('a summary is asked of Apple’s larger model first where it is there, and of the one on this iPhone wherever that one doesn’t answer', async () => {
+  const { writtenBy, TRIES } = await import('../src/core/summary.js');
+  const m = all[0];
+  const good = inParagraphs(summaryOf(m, undefined)).join('\n\n');
+  const own = () => { const { first, second } = summaryOf(m, [{ is: 'Alder', poss: 'Alder’s' }, { is: 'Birch', poss: 'Birch’s' }]); return [first.join(' '), second.join(' ')].filter(Boolean).join('\n\n'); };
+  const fine = readSummary(own(), m).problems.length === 0 ? own() : good;
+  assert.deepEqual(readSummary(fine, m).problems, []);
+  const asked = [];
+  const writer = (who, answers) => async (what) => { asked.push(who); const next = answers.shift(); return next === undefined ? { state: 'failed' } : next; };
+
+  // the larger one writes it
+  let got = await writtenBy(m, { there: writer('there', [{ text: fine }]), here: writer('here', [{ text: fine }]) });
+  assert.equal(got.by, 'server');
+  assert.deepEqual(asked.splice(0), ['there']);
+  assert.ok(got.paragraphs.length >= 1);
+
+  // it doesn't answer (its day's use is up, or no connection): the one on this iPhone does, and it isn't asked again
+  got = await writtenBy(m, { there: writer('there', [{ state: 'limit' }]), here: writer('here', [{ text: 'Alder won 6–0 6–0, and she never looked back.' }, { text: fine }]) });
+  assert.equal(got.by, 'here');
+  assert.deepEqual(asked.splice(0), ['there', 'here', 'here']);
+
+  // what it wrote wrong is said back to it
+  const seen = [];
+  got = await writtenBy(m, { there: async (what) => { seen.push(what.content); return { text: seen.length === 1 ? 'Alder won 6–0 6–0 without losing a game, and she never looked back.' : fine }; }, here: null });
+  assert.equal(got.by, 'server');
+  assert.equal(seen.length, 2);
+  assert.ok(!seen[0].includes('It can’t be used') && seen[1].includes('It can’t be used'));
+
+  // not there at all: as it has always been
+  got = await writtenBy(m, { there: null, here: writer('here', [{ text: fine }]) });
+  assert.equal(got.by, 'here');
+  assert.deepEqual(asked.splice(0), ['here']);
+
+  // neither can write it, or neither gets it right: Umpire's own words stand
+  assert.equal(await writtenBy(m, { there: null, here: null }), null);
+  assert.equal(await writtenBy(m, { there: writer('there', []), here: writer('here', []) }), null);
+  asked.splice(0);
+  const wrong = { text: 'Alder won 6–0 6–0 without losing a game, and she never looked back.' };
+  assert.equal(await writtenBy(m, { there: writer('there', [wrong, wrong, wrong, wrong]), here: writer('here', [wrong]) }), null);
+  assert.equal(asked.length, TRIES);
+
+  // nothing of it is in a build until Apple gives its leave: the two are set together, or neither (test/writers.test.mjs)
+  const { readFileSync } = await import('node:fs');
+  const app = JSON.parse(readFileSync(new URL('../app.json', import.meta.url), 'utf8')).expo;
+  assert.equal(!!app.ios.infoPlist.UmpireServerModel, false);
+  assert.equal(!!app.ios.entitlements['com.apple.developer.private-cloud-compute'], false);
+});

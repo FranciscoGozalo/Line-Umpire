@@ -13,6 +13,7 @@ import { claudeKey, writingAny } from '../narrator';
 import { previewKeys, previewScreen, previewUpdate } from '../preview';
 import { contactAddress } from '../problems';
 import { composingAny } from '../songs';
+import { largerOffered, largerOn, setLarger } from '../summary';
 import { canServe, hasName, setSays, useUmpire } from '../umpire';
 import { useUpdate, VERSION } from '../updates';
 import { HearDisc } from '../ui/hear';
@@ -54,6 +55,18 @@ const UNCHECKED = {
   none: 'This version doesn’t take updates.',
   stuck: 'Umpire couldn’t restart. Close it, then open it again, and the update is there.',
 };
+/* Apple's larger model, on its servers, for a match's summary: only in a build that has Apple's leave for it, on an iPhone that has it
+   (summary.js). On until it is turned off. */
+function Larger() {
+  const [on, setOn] = useState(largerOn);
+  if (!largerOffered()) return null;
+  return (
+    <Section title="Apple Intelligence" footer="Apple’s larger model writes each match’s summary on Apple’s servers. It’s sent the score and the match’s statistics, and never a name. When this is off, summaries are written on this iPhone.">
+      <Rows><SwitchRow title="Private Cloud Compute" value={on} onChange={(v) => { setLarger(v); setOn(v); }} /></Rows>
+    </Section>
+  );
+}
+
 function Version() {
   const C = useColours();
   const T = useType();
@@ -128,6 +141,7 @@ export default function Settings({ go, back }) {
           <Section title="A reel’s story" footer="Umpire writes the story of each reel. With your own key, Claude can write it instead.">
             <Rows><Row title="Claude" value={claude} opens onPress={() => go('connect', 'claude')} /></Rows>
           </Section>
+          <Larger />
           <Section>
             <Rows>
               <Row title="Help" opens onPress={site('help')} />

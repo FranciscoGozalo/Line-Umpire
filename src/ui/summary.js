@@ -35,7 +35,8 @@ export function Summary({ match }) {
           {paragraphs.map((p, i) => <Tx key={i} selectable style={[T.body, s.words]}>{p}</Tx>)}
         </Animated.View>
       )}
-      {writing || apple ? <Tx style={[T.foot, s.by]}>{writing ? 'Apple Intelligence is writing this on your iPhone.' : 'Written on this iPhone by Apple Intelligence.'}</Tx> : null}
+      {/* whose words they are: where they were written is said only where that is this iPhone */}
+      {writing || apple ? <Tx style={[T.foot, s.by]}>{writing ? (writing === 'server' ? 'Apple Intelligence is writing this.' : 'Apple Intelligence is writing this on your iPhone.') : apple === 'server' ? 'Written by Apple Intelligence.' : 'Written on this iPhone by Apple Intelligence.'}</Tx> : null}
     </Panel>
   );
 }

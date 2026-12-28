@@ -170,6 +170,31 @@ You are given what happened, in order, and what explains it. Turn them into two 
 - Use the names exactly as they are given. Never write he or she.
 - Plain British English in the past tense, as a good newspaper would write it. No heading, no list, no exclamation mark.`;
 
+/* Has a summary written, and checked against the match: the larger of Apple's models first, where it is there to be asked, and the one on
+   this iPhone wherever that one doesn't answer (Francisco, 27 December 2026: "the smarter model should also write the match summary").
+   What is wrong with an answer is said back to whoever wrote it, TRIES times at most.
+
+     there(what), here(what)   each asks one of them: → { text }, or anything else where it couldn't; null where it isn't to be asked
+     → { paragraphs, by: 'server' | 'here' }, or null where neither wrote what can be used: Umpire's own words stand then */
+export async function writtenBy(match, { there = null, here = null }) {
+  let larger = there;
+  let problems = [];
+  let before = '';
+  for (let n = 0; n < TRIES; n++) {
+    const what = askSummary(match, problems, before);
+    let got = larger ? await larger(what) : null;
+    let by = 'server';
+    // it answers or it isn't asked again for this match
+    if (!got || !got.text) { larger = null; got = here ? await here(what) : null; by = 'here'; }
+    if (!got || !got.text) return null;
+    const read = readSummary(got.text, match);
+    if (!read.problems.length) return { paragraphs: read.paragraphs, by };
+    problems = read.problems;
+    before = read.paragraphs.join('\n\n');
+  }
+  return null;
+}
+
 export function askSummary(match, problems = [], written = '') {
   const { first, second, spare } = summaryOf(match, standIns(match));
   const parts = [`What happened, in order:\n${first.map((t) => `- ${t}`).join('\n')}`];

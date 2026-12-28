@@ -48,7 +48,10 @@ export function onSpeaker(fn) {
 const summing = typeof Native.summarise === 'function';
 export const writesHere = () => { try { return summing ? Native.writesHere() : 'none'; } catch (e) { return 'none'; } };
 export const summarise = ({ rules, content }) => (summing ? Native.summarise(rules, content).catch(() => ({ state: 'failed' })) : Promise.resolve({ state: 'failed' }));
-/* Apple's model on its servers (ios/Teller.swift), from 1.4.0. appleStands(): { state: 'ready' | 'limit' | 'wait' | 'none', until };
+// The same asked of Apple's model on its servers, where a build has Apple's leave for it (appleStands().allowed), from 1.5.0: { text } or { state }.
+const summingThere = typeof Native.summariseThere === 'function';
+export const summariseThere = ({ rules, content }) => (summingThere ? Native.summariseThere(rules, content).catch(() => ({ state: 'failed' })) : Promise.resolve({ state: 'failed' }));
+/* Apple's model on its servers (ios/Teller.swift), from 1.4.0. appleStands(): { state: 'ready' | 'limit' | 'wait' | 'none', until, allowed (whether this build has Apple's leave: from 1.5.0) };
    appleWrites({ rules, content, slots, tones, onText(all of it so far) }): { text } or { state } */
 const telling = typeof Native.writeStory === 'function';
 let asked = 0;

@@ -2,56 +2,62 @@
    against the match and kept with it; and otherwise Umpire's own words, which every match has. It is written once, as the match is
    over or its page is first opened, and again only if the match itself is corrected.
 
-     useSummary(match)   { paragraphs, writing, apple }: writing while it is, and whose words they are */
+   In a build that has Apple's leave for its larger model, on its servers (modules/umpire/ios/Teller.swift), that one is asked first
+   (Francisco, 27 December 2026: "the smarter model should also write the match summary"), unless it is turned off in Settings
+   (largerOffered, setLarger): it is sent what the one on this iPhone is given, which has no name in it. No build has that leave yet.
+
+     useSummary(match)   { paragraphs, writing, apple }: writing while it is ('server' or 'here': who is asked first), and whose words
+                         they are ('server', 'here', or false for Umpire's own) */
 import { useEffect, useMemo, useState } from 'react';
 import { AppState } from 'react-native';
-import { summarise, writesHere } from '../modules/umpire';
+import { appleStands, summarise, summariseThere, writesHere } from '../modules/umpire';
 import { wordsHash } from './core/phrases';
-import { TRIES, askSummary, inParagraphs, readSummary, shownIn, summaryOf } from './core/summary';
+import { inParagraphs, shownIn, summaryOf, writtenBy } from './core/summary';
 import { winnerOf } from './core/match';
 import { previewScreen } from './preview';
 import { fileStore } from './store';
 
-const kept = fileStore('summaries.json'); // { by: { [the match's id]: { of, paragraphs } } }
+const kept = fileStore('summaries.json'); // { by: { [the match's id]: { of, paragraphs, by: 'server' where Apple's larger model wrote it } }, larger: false once it is turned off }
 const MOST = 400; // the oldest let go
 const WAIT = 25000; // for one asking: past it the page has Umpire's own words
+const WAIT_THERE = 60000; // for the larger model, which thinks before it writes
 const all = () => { if (previewScreen) return {}; const { by } = kept.read(); return by && typeof by === 'object' ? by : {}; };
+
+/* Apple's larger model, for summaries: offered where this build has Apple's leave and this iPhone has it at all; on until it is turned
+   off; asked where it stands ready, which it doesn't once the day's use is up. */
+const stands = () => { if (previewScreen) return { state: 'none' }; const s = appleStands(); return s && s.allowed === true ? s : { state: 'none' }; };
+export const largerOffered = () => stands().state !== 'none';
+export const largerOn = () => kept.read().larger !== false;
+export const setLarger = (on) => { if (!previewScreen) kept.write({ larger: !!on }); };
+const larger = () => largerOn() && stands().state === 'ready';
 
 /* What a summary was written of: the score, how it ended and who has a name, but not the names, which are put in as it is shown. */
 export const ofWhat = (match) => wordsHash([match.won, match.filled || '', winnerOf(match), match.setup.kind, match.setup.server, JSON.stringify(match.setup.format), match.setup.players.map((p) => p.map((n) => (n ? 1 : 0)).join('')).join()].join('|'));
-const keptOf = (match) => { const one = all()[match.id]; return one && one.of === ofWhat(match) && Array.isArray(one.paragraphs) && one.paragraphs.length ? one.paragraphs : null; };
+// What is kept of it: { paragraphs, by: 'server' | 'here' }, or null.
+const keptOf = (match) => { const one = all()[match.id]; return one && one.of === ofWhat(match) && Array.isArray(one.paragraphs) && one.paragraphs.length ? { paragraphs: one.paragraphs, by: one.by === 'server' ? 'server' : 'here' } : null; };
 
 const asking = new Map(); // by match, whichever page is open
 const given = new Set(); // what it couldn't write since the app was opened: not asked again until it is next
-export const canWrite = (match) => !previewScreen && writesHere() === 'ready' && !given.has(`${match.id} ${ofWhat(match)}`);
+export const canWrite = (match) => !previewScreen && (writesHere() === 'ready' || larger()) && !given.has(`${match.id} ${ofWhat(match)}`);
 
-const within = (promise) => Promise.race([promise, new Promise((ok) => { setTimeout(() => ok({ state: 'failed' }), WAIT); })]);
-async function written(match) {
-  let problems = [];
-  let before = '';
-  for (let n = 0; n < TRIES; n++) {
-    const { text } = await within(summarise(askSummary(match, problems, before)));
-    if (!text) return null;
-    const read = readSummary(text, match);
-    if (!read.problems.length) return read.paragraphs;
-    problems = read.problems;
-    before = read.paragraphs.join('\n\n');
-  }
-  return null;
-}
-/* Has it written, once however many ask: → its paragraphs, or null where Umpire's own stand. */
+const within = (promise, wait = WAIT) => Promise.race([promise, new Promise((ok) => { setTimeout(() => ok({ state: 'failed' }), wait); })]);
+const written = (match) => writtenBy(match, {
+  there: larger() ? (what) => within(summariseThere(what), WAIT_THERE) : null,
+  here: writesHere() === 'ready' ? (what) => within(summarise(what)) : null,
+});
+/* Has it written, once however many ask: → { paragraphs, by }, or null where Umpire's own stand. */
 export function writeSummary(match) {
   const own = `${match.id} ${ofWhat(match)}`;
   const had = keptOf(match);
   if (had) return Promise.resolve(had);
   if (!canWrite(match)) return Promise.resolve(null);
   if (!asking.has(own)) {
-    asking.set(own, written(match).catch(() => null).then((paragraphs) => {
+    asking.set(own, written(match).catch(() => null).then((got) => {
       asking.delete(own);
-      if (!paragraphs) { given.add(own); return null; }
-      const by = { ...all(), [match.id]: { of: ofWhat(match), paragraphs } };
+      if (!got) { given.add(own); return null; }
+      const by = { ...all(), [match.id]: { of: ofWhat(match), paragraphs: got.paragraphs, ...(got.by === 'server' ? { by: 'server' } : null) } };
       kept.write({ by: Object.fromEntries(Object.entries(by).sort(([a], [b]) => (a < b ? 1 : -1)).slice(0, MOST)) });
-      return paragraphs;
+      return got;
     }));
   }
   return asking.get(own);
@@ -63,15 +69,15 @@ export const forgetSummary = (id) => { const { [id]: gone, ...rest } = all(); if
 export function useSummary(match) {
   const of = `${match.id} ${ofWhat(match)}`;
   const own = useMemo(() => inParagraphs(summaryOf(match)), [match]);
-  const [had, setHad] = useState({}); // by `of`: its paragraphs, or false once it is known there are none
+  const [had, setHad] = useState({}); // by `of`: { paragraphs, by }, or false once it is known there are none
   const here = of in had ? had[of] : keptOf(match);
   const writing = here == null && canWrite(match);
   useEffect(() => {
     if (!writing) return undefined;
     let open = true;
-    writeSummary(match).then((paragraphs) => { if (open) setHad((x) => ({ ...x, [of]: paragraphs || false })); });
+    writeSummary(match).then((got) => { if (open) setHad((x) => ({ ...x, [of]: got || false })); });
     return () => { open = false; };
   }, [of, writing]);
-  const shown = useMemo(() => (here ? shownIn(here, match) : own), [here, own, match]);
-  return { paragraphs: shown, writing, apple: !!here };
+  const shown = useMemo(() => (here ? shownIn(here.paragraphs, match) : own), [here, own, match]);
+  return { paragraphs: shown, writing: writing ? (larger() ? 'server' : 'here') : false, apple: here ? here.by : false };
 }
