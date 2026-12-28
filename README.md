@@ -555,7 +555,11 @@ broker uses, what should vary, where required is the text"; "scores are always t
   names whole in every row, pairs on two lines; the home page's title clear of its buttons at Larger Text; and a match's summary asked of
   Apple's larger model first, in a build that has Apple's leave, which this one hasn't. A runtime of its own, so 1.4.0 (15) gets none of it.
   Checked here: 261 tests with the Watch's Swift twin, 35 walks, every page photographed at the six shapes, light, dark and at Larger Text,
-  the Watch's pages on a Mac (run 52193120493) and Apple's model's Swift under Xcode 27 (run 52196538511).
+  the Watch's pages on a Mac (run 52193120493) and Apple's model's Swift under Xcode 27 (run 52196538511). Built as **1.5.0 (16)** on
+  28 December 2026 (EAS build `9392278d-c2d9-4ade-85d9-c49231aeb7e0`, from `claude/umpire` 4892464, after the iPhone app built on a Mac
+  too, run 52197229461) and in TestFlight at 01:09 UTC, with its notes; the 14th of December's 15 iPhone builds. It is the build chosen
+  for the App Store's version, which is 1.5.0 as the build is. JavaScript changes after it go as updates from `claude/umpire` (runtime
+  1.5.0), on Francisco's word.
 
 ## The website (web/)
 
@@ -594,6 +598,14 @@ for reading a players list (src/broker.js).
   review's notes and contact, the age rating's answers (none of any of it; Health or Wellness Topics is answered No, since the app shows
   what Apple Watch measured and recommends nothing), third-party content declared (Apple Weather, the voice) and the sixteen screenshots.
   Nothing is submitted. The price, App Privacy's answers and sending it for review are Francisco's.
+- **App Privacy's answers**, worked out from the Privacy Policy and the code on 28 December 2026 for Francisco to give (App Store
+  Connect's API can't): no analytics, crash-reporting or advertising library, and nothing used to track. Linked to you, for App
+  Functionality alone: Contact Info → Name (the account's first name; who played, in matches kept in an account); User Content → Other
+  User Content (finished matches point by point, a match followed live, the links shared); Identifiers → User ID (the account and its
+  passkey). Not linked to you: Identifiers → Device ID (the random identifier Expo receives when the app checks for updates). Not
+  collected: health (what Apple Watch measured stays on iPhone and Apple Watch), location (a place is typed, and goes straight to Apple),
+  contacts, photos, audio, financial info, browsing, search, purchases, usage data and diagnostics (Contact Us shows what last went
+  wrong beside a tick box, and sends it only with a message the person chooses to send: Apple's optional disclosure).
 - **A match followed live**: Follow Live, a link made while it is played, shows its score as it goes, asked for every six seconds, and becomes the finished
   match's own page when it is over (`live` in the migration; PUT /api/live). With Initials it names nobody.
 - **Live** at the-tennis-umpire.netlify.app since 27 December 2026 (Francisco: "same domain style except instead of the Tennis broker;
