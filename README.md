@@ -726,9 +726,11 @@ broker uses, what should vary, where required is the text"; "scores are always t
   Settings, a player and a match's share as sheets, and More from the Developer. The website went out with it (deploy
   `6b32c7fefd8efcc6eadc1e1b`), its footer naming The Tennis Broker. Checked here: 330 tests with the Watch's Swift twin, 39 walks,
   every page at the six shapes in light, the sheets in dark and at Larger Text, and the app bundled for iOS. Sent before a Mac had
-  photographed it on real iOS (run 52378870241 was still waiting for a Mac), so iOS's own sheet, real Liquid Glass under the group
-  and a real finger on it were Francisco's iPhone's to show first: the TestFlight notes of both builds say so and ask for those four
-  first. What an update can't carry waits for the next build on `claude/umpire-name`: Tennis Umpire under the icon.
+  photographed it on real iOS, and the TestFlight notes of both builds say so and ask for those four first. The Mac's photographs
+  came twenty minutes later (run 52378870241, on 2e07e82, the commit before a put-away sheet lets go of its page): the group's glass
+  and its lime disc, the tabs' lens, iOS's own sheet with Close and its own safe areas for Settings, a player and Share, and the
+  glass on a page opened from another, all drawn, in light and dark. A real finger on any of it, and an iPhone Duo, stay Francisco's
+  own to show. What an update can't carry waits for the next build on `claude/umpire-name`: Tennis Umpire under the icon.
   **A second Expo account was offered for more builds and declined**: Expo's Terms (2.3) allow one account for a person unless paid
   for, and may end the service without notice (7.2); The Tennis Broker's builds and updates run through the same account. The next
   build is 1 January's, or Expo's paid plan's: Francisco's call.
