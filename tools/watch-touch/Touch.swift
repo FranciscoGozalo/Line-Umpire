@@ -93,8 +93,10 @@ final class Touch: XCTestCase {
         stands("begun", "love", "love")
         // Undo is the court's own, drawn where a toolbar's button would be: it has to take a finger there
         tap(mine); stands("a tap, to be undone", "15", "love")
+        // (a finger where it is drawn, and what the score then shows: the test's own "hittable" says no of a button drawn above
+        // its page's frame, which takes the finger all the same, run 52331031951)
         let undo = app.buttons["undo"]
-        XCTAssertTrue(undo.exists && undo.isHittable, "Undo is not there to touch")
+        XCTAssertTrue(undo.exists, "Undo is not there to touch")
         if undo.exists { undo.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() }
         stands("Undo", "love", "love")
         tap(mine); stands("a tap", "15", "love")

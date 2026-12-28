@@ -187,10 +187,24 @@ tennis broker"), wherever it is given whole (`src/core/brand.js`); under its ico
   that drifts as it holds: on a Mac's simulator a hold with 16 points of drift gave neither the shot nor the point
   (`tools/watch-touch`, run 52263221356), and a real finger on a wrist drifts that far. Now a finger within 28 points of where it
   came down is still on the half (14 in its first three tenths of a second, when a swipe is already moving and a hold is not);
-  slid off, it gives nothing, which is how a hold is taken back; and swiped upwards it turns to the page below as it lifts,
-  since the half has taken the swipe that would have. How long a half is held can be told from iPhone too (`hold` and `next`
-  in `src/core/arm.js`). `test/finger.test.mjs` holds the Watch's own judgement of a finger, and the touch test below the app
-  itself, on the largest and the smallest Watch (TOUCHRUN).
+  slid off, it gives nothing, which is how a hold is taken back; and flicked upwards, over within 0.45 seconds of touching, it
+  turns to the page below as it lifts, since the half has taken the swipe that would have (the page can't follow a finger a half
+  has, alongside it or not: run 52282715429). A slow drag upwards is a hold taken back and turns nothing; the Digital Crown, and
+  a swipe from Fault or Let, turn the page as ever. How long a half is held can be told from iPhone too (`hold` and `next` in
+  `src/core/arm.js`). `test/finger.test.mjs` holds the Watch's own judgement of a finger, and the touch test below the app
+  itself, on the largest and the smallest Watch (run 52331031951).
+- **Undo is the court's own button, and no page of a match has a toolbar** (28 December 2026). Looking for why the largest
+  Watch's simulator would not swipe back to the court after a drag on a half, the same was found with 1.5.0 (16) as it was and
+  no half touched: from a second visit to the page below on, a swipe down went to the court and came straight back, three times
+  in three, while the Digital Crown brought the court back each time and the smallest Watch never failed (runs 52311209433,
+  52320582827). Left out one at a time, the court's toolbar button for Undo and the page below's scrolling each ended it; the
+  selection unbound, the court inside the safe area, its top padding, Double Tap and a page that only bounces when it must
+  changed nothing; and any toolbar button while the page below shows, the pages' own or an unseen one, made the first visit
+  stick too (run 52325354861, branch `claude/umpire-bisect`). So Undo is drawn by the court (`CourtView.swift` `UndoButton`)
+  where the toolbar's stood, as large (30 points across on the smallest Watch, 35 on the largest) and level with the sets, and
+  the touch test taps it there and visits the page below five times over. Whether a real Watch ever stuck is not known: nobody
+  said so. Two other ways with a half's finger were tried and dropped before this was found, when the sticking was taken for
+  theirs: the page turned after any drag upwards, and the halves' touches as pads laid over the pages (run 52301994821).
 - **The heart rate at each point** is kept beside it too (`pulse`), where the match is a workout. It is the wearer's alone:
   Every Number draws it, a reel has it only with Your Effort ticked, and it is no part of what an AI is asked (`test/reel.test.mjs`).
 - **How each side served** (the same list; Francisco: "are we tracking serve faults? I don't see that metric anywhere?"): every serve
@@ -479,8 +493,8 @@ broker uses, what should vary, where required is the text"; "scores are always t
 - Actions › iPhone simulator builds both apps on a Mac, photographs every page of each, and has the Watch play and call a
   match by itself; with `only` watch and `pages`, only those pages of the Watch, in about ten minutes; with `only` touch, the
   Watch app is touched as a finger touches it (`tools/watch-touch`, an XCUITest put into the project for the run): taps, holds,
-  holds that drift, a finger that slides off, and swipes to the page below and back, each of which has to come to what it
-  should on the screen and in the app's own log. When GitHub has no
+  holds that drift, a finger that slides off, Undo, swipes to the page below and back, and that page visited five times
+  over, each of which has to come to what it should on the screen and in the app's own log. When GitHub has no
   Mac free a run ends as cancelled after 15 minutes with nothing done: ask again. The simulators don't join the two apps, so the link between Watch and iPhone shows only on real ones.
 
 ## Before a build for TestFlight
