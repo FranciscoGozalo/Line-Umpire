@@ -776,6 +776,11 @@ broker uses, what should vary, where required is the text"; "scores are always t
   shapes in light, dark and at Larger Text. Sent before a Mac had photographed it on real iOS: GitHub's Macs were hours behind that
   day, and what an update carries is checked in a browser here; the photographs follow it. The App Store's draft screenshots and the
   website's pictures still show Matches as it was, and are made again once Francisco has seen the new pages on his own iPhone.
+- **The fifth update to 1.5.0**, sent on 28 December 2026 at 22:15 UTC to builds 16 and 17 (update group
+  `b36523c8-04e7-4c69-a011-6cbd823650d0`, from `claude/umpire` 83c7fd9; JavaScript only), on Francisco's "Yes": the reel's story
+  (The reel, "A story a listener can follow"). Checked here: 332 tests with the Watch's Swift twin, and the app bundled for iOS.
+  How a model writes from the last additions to the brief is heard only in a reel made again on an iPhone, and the TestFlight
+  notes of both builds ask for one.
 - **The fourth update to 1.5.0**, sent on 28 December 2026 at 20:33 UTC to builds 16 and 17 (update group
   `bab1be60-e632-4aec-8456-5a55b0e48559`, from `claude/umpire` 9a96c55; JavaScript only), on Francisco's "Do all": one family with
   The Tennis Broker (How it looks). A page's actions as one group of glass that grows with their names when held, tabs that slide,
