@@ -261,8 +261,18 @@ export function plotOf(match, { matches = [], heard = () => false, scene = null 
     const s = states[i];
     return !s.sets.length && !s.tiebreak && s.games[0] + s.games[1] === 0 ? ' (in the first game)' : ` (last ${where(i)})`;
   };
+  // when the lead changed hands: told only "3 times", an AI put all three before a moment two of them came after
+  const changed = () => {
+    const at = (stats.lead.at || []).filter((i) => i > 0 && i < states.length);
+    if (at.length < 2 || at.length !== stats.lead.changes) return '';
+    const part = (i) => { const s = states[i]; return s.tiebreak && s.tiebreak.match ? 'the match tie-break' : match.setup.format.sets === 1 ? '' : `the ${SETS[s.sets.length]}`; };
+    const parts = at.map(part);
+    if (parts.some((x) => !x)) return '';
+    const said = [...new Set(parts)].map((x) => { const n = parts.filter((y) => y === x).length; return `${n === 1 ? 'once' : n === 2 ? 'twice' : `${n} times`} in ${x}`; });
+    return ` (${said.join(', ')})`;
+  };
   const firstIs = A === '{A}' ? ' Scores are {A}’s first' : '';
-  fact('lead', stats.ahead === 1 ? `${A} led from the first point to the last` : `the lead in points changed hands ${stats.lead.changes} ${stats.lead.changes === 1 ? 'time' : 'times'}; ${A} was at most ${pts(stats.lead.most[a])} ahead${most(a)}, ${B} at most ${stats.lead.most[b]}${most(b)}.${most(a) || most(b) ? firstIs : ''}`, [1, stats.lead.changes, ...stats.lead.most, ...[a, b].flatMap((side) => numbersIn(most(side)))]);
+  fact('lead', stats.ahead === 1 ? `${A} led from the first point to the last` : `the lead in points changed hands ${stats.lead.changes} ${stats.lead.changes === 1 ? 'time' : 'times'}${changed()}; ${A} was at most ${pts(stats.lead.most[a])} ahead${most(a)}, ${B} at most ${stats.lead.most[b]}${most(b)}.${most(a) || most(b) ? firstIs : ''}`, [1, stats.lead.changes, ...stats.lead.most, ...[a, b].flatMap((side) => numbersIn(most(side))), ...numbersIn(changed())]);
 
   const arc = retired ? 'retired' : !over ? 'unfinished'
     : saved.length ? 'escape'
@@ -527,7 +537,7 @@ export function checked(script, plot, slots, known) {
     if (bad.length) amiss(`${bad[0]} isn’t a number from this match: use one you were given, or leave it out`, true);
     if (/\bhours?\b/i.test(x.line) && plot.minutes < 60) amiss(`the match lasted ${plot.minutes} minutes, not an hour`, true);
     // how near a side came ("three points from victory") is the story, and says nothing of who won
-    if (plot.secret && x.slot !== 'after' && GIVES.test(x.line.replace(/\b(from|short of|away from) victory\b/gi, ''))) amiss('it gives the ending away: keep that for the umpire’s last call', true);
+    if (plot.secret && x.slot !== 'after' && GIVES.test(x.line.replace(/\b((from|short of|away from) victory|(points?|games?) of victory)\b/gi, ''))) amiss('it gives the ending away: keep that for the umpire’s last call', true);
   });
   const without = slots.filter((id) => !heard.has(id));
   if (without.length) problems.push(`There is no line for ${without.join(', ')}.`);

@@ -548,6 +548,24 @@ highlights", not a report). One reel, in place of the plain one and the trailer 
   who was ahead named as the place for how the match went. A semicolon or a colon in a line is asked to be put right, as a stock
   phrase is (`UNHEARD` in `src/core/story.js`), the app's own two opening lines that had one included; and a telling has twelve
   words a line to spend where it had ten (`wordsFor`), so a reel of every section is about ten seconds longer.
+  He then put the tightened request to three models ("I'll do both + Chat GPT"), and each answer was held to the same check and
+  read against the match. None had a semicolon or a colon left, and all said how near the losers came and who won the longest
+  game. Claude Opus 5.6, the model the app asks, wrote six tellings that were six different stories, each opened and closed on
+  one idea, and found two true things in the games it was never told (the longest game gave the winners their first lead in
+  either set; each run of three games had one break in it). What the three showed was still wrong, and what was done:
+  - **The clock was read out.** Given "began at 13:18", two of the three opened every telling on it ("At thirteen eighteen
+    indoors…"). The writer is told the part of the day and never the hour (`factsIn` in `src/core/conditions.js`).
+  - **All three changes of lead were put before a moment two of them came after.** The writer was told how often the lead in
+    points changed hands and not when. It is told both ("once in the first set, twice in the match tie-break"; `lead.at` in
+    `src/core/stats.js`).
+  - **Both pairs were named in nearly every line**, up to 23 times in 14 lines. A pair is named where it comes in and where the
+    listener could lose track; in between, "they".
+  - **A hint gave the ending away.** One telling opened "{B} won more points than {A}. That usually settles it." The brief says a
+    hint tells it too. No check catches one.
+  - **The check sent back the story itself.** "Three points from victory", said of the pair who lost, was taken for the ending
+    given away. How near a side came is not who won (`GIVES`).
+  - Live Commentary had an exclamation mark on 10 of its 14 lines; its style asks for two or three at most.
+  These last additions have been read by no model yet.
 
 Before the App Store, both keys have to become a service of ours, with its line in the Privacy Policy. `npm run studio` after a
 change in `studio/`. `node tools/film.mjs` films a reel here from an invented match, with any sections, style, colour and photograph.

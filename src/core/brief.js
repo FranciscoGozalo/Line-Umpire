@@ -24,7 +24,7 @@ const FALLBACK = 'server-side-fallback-2026-07-01';
 const settingFor = (scene) => {
   const { weather, part, indoors } = scene || {};
   if (weather) return `You are told the weather, by the hour, and the time of day. Let them in: this match happened somewhere, and one good touch early on puts the listener there. If it earns it, come back to it at the end. Say only what you were given of it, and never that it did anything to a point, a game or a player: nobody measured that.`;
-  if (part) return `You are told the time of day${indoors ? ', and that it was indoors' : ''}: one touch of it, early on, puts the listener there. Say nothing about the weather.`;
+  if (part) return `You are told the part of the day${indoors ? ', and that it was indoors' : ''}: one touch of it, early on, puts the listener there ("one afternoon"). Say nothing about the weather.`;
   return 'Say nothing about the weather, and give no time of day.';
 };
 
@@ -45,6 +45,7 @@ The lines:
 - Say a number with what it counts and whose it is: "never more than one point ahead", not "peaked at one". If the story hangs on a number or a phrase that comes back at the end, the listener has to know what it meant the first time they hear it.
 - A moment has its place in the match. Say when it was, the set and the score where that helps, so that the listener always knows where they are.
 - Each one picks up where the last left off: answers it, doubts it, or pays it off. Speak as people do when they tell a story: "but", "so", "and then", "still", "they", "that was". A joining word has to be true: "so" and "because" only where the games show one thing leading to the other, "then" only for what came next. A page of figures counts the whole match: it didn't happen "then", and nothing follows from it "hence" or "therefore". What you raise early has to come back: the last line lands on the first.
+- Name a pair where they come in, and again where the listener could lose track of who is meant. In between, "they" will do: both pairs named in every line is a list of names.
 - Say who, and say what happened. Most lines should be ones that only this match could have. Never write a line that would fit any match ("What a match", "This is it", "Now those are numbers", "Where is this going?"): on the page it is a caption with nothing in it.
 - The figures are on the screen, so don't read the table out. Over a page of figures, take the one that matters to your story and say what it meant for these players; leave the rest to the eye. A line that lists two or three figures is the table read out. A score, or a count that makes the point, is welcome when the story needs it: "Six chances to break, and none of them taken."
 - "turn" and "turned" are one moment in two halves. "turn" says where the match stood, who had what in their hands, and what it would have meant. Then the umpire is heard, and the point is played. "turned" is a few words: what happened.
@@ -116,7 +117,7 @@ export function askFor(plot, { pages, games }, { turn = 0, before = [], style } 
     `The match, game by game:\n${games.join('\n')}`,
     `More that is true of it:\n${plot.facts.map((f) => `- ${f.text}`).join('\n')}`,
     `A place to start, unless you find a better one: ${arc.title}. ${arc.how}`,
-    plot.retired ? RETIRED : !plot.over ? STOPPED : plot.secret ? 'Nobody watching knows who won until the umpire’s last call, and the pages before it don’t show it. Only “after” may say it.' : 'The pages show who won early on, so that is no secret. The story is in how.',
+    plot.retired ? RETIRED : !plot.over ? STOPPED : plot.secret ? 'Nobody watching knows who won until the umpire’s last call, and the pages before it don’t show it. Only “after” may say it, and a hint says it too: “that usually settles it” or “or so it seemed”, said of one side, tells the listener who lost.' : 'The pages show who won early on, so that is no secret. The story is in how.',
     `This reel’s pages, in the order they are seen:\n${pages.map((p) => `- ${p.title}. It shows: ${p.shows}${/[.”]$/.test(p.shows) ? '' : '.'}${p.calls.length ? ` The umpire is heard${p.slots.length === 1 && p.id !== 'result' ? ' after your line' : ''}: ${p.calls.map((c) => `“${c}”`).join(' ')}` : ''}\n  Your ${p.slots.length > 1 ? 'lines' : 'line'}: ${p.slots.map((s) => `${s}${SAYS[s] || ''}`).join(', then ')}`).join('\n')}`,
     `The style: ${title}. For this telling: ${ways[(seedOf(plot) + turn) % ways.length]}`,
     used.length ? `Already told to these people. Tell this one differently:\n${used.join('\n')}` : '',

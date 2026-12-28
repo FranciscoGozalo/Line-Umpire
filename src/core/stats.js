@@ -39,7 +39,7 @@ const LONG = 10; // points in a game that make it a long one
      list       every game: { side: whoever won it, server, set, before: games before it, points: [won by each], deuces,
                 seconds, tiebreak: false, 'set' or 'match', from and to: its first point's number and its last's }
      runs       { points, games }: the most in a row for each side, games within one set
-     lead       { most: the furthest ahead each side was, in points; changes: how often the lead changed hands }
+     lead       { most: the furthest ahead each side was, in points; changes: how often the lead changed hands; at: after which point each time }
      deuce      the games that went to deuce, won by each side
      love       games won to love; opened { won, of }: games won having won their first point; level: points won at thirty all, at deuce
                 and where the next point decides it; fromLove: games won from love–forty
@@ -54,7 +54,7 @@ export function statsOf(match) {
   if (!match || !match.won) return null;
   const timed = match.when && match.when.length === match.won.length ? match.when : null;
   const pair = () => ({ won: [0, 0], of: [0, 0] });
-  const out = { played: 0, unseen: 0, points: [0, 0], games: [0, 0], serve: pair(), held: pair(), breaks: pair(), flow: [0], marks: [], run: { side: 0, points: 0 }, game: null, saved: 0, brink: null, back: null, ahead: null, sets: [], first: pair(), second: pair(), doubles: [0, 0], missed: [0, 0], big: { first: [0, 0], second: [0, 0], doubles: [0, 0] }, bySet: [], shots: { aces: [0, 0], winners: [0, 0] }, pulse: null, tapped: [false, false], deciders: [0, 0], players: [], list: [], runs: { points: [0, 0], games: [0, 0] }, lead: { most: [0, 0], changes: 0 }, deuce: [0, 0], body: match.body || null, love: [0, 0], opened: pair(), level: [0, 0], fromLove: [0, 0], setPoints: pair(), matchPoints: pair(), backed: pair(), replied: pair(), front: [0, 0], gap: 0, taken: [0, 0], calm: null };
+  const out = { played: 0, unseen: 0, points: [0, 0], games: [0, 0], serve: pair(), held: pair(), breaks: pair(), flow: [0], marks: [], run: { side: 0, points: 0 }, game: null, saved: 0, brink: null, back: null, ahead: null, sets: [], first: pair(), second: pair(), doubles: [0, 0], missed: [0, 0], big: { first: [0, 0], second: [0, 0], doubles: [0, 0] }, bySet: [], shots: { aces: [0, 0], winners: [0, 0] }, pulse: null, tapped: [false, false], deciders: [0, 0], players: [], list: [], runs: { points: [0, 0], games: [0, 0] }, lead: { most: [0, 0], changes: 0, at: [] }, deuce: [0, 0], body: match.body || null, love: [0, 0], opened: pair(), level: [0, 0], fromLove: [0, 0], setPoints: pair(), matchPoints: pair(), backed: pair(), replied: pair(), front: [0, 0], gap: 0, taken: [0, 0], calm: null };
   let s = newScore({ server: match.setup.server, format: match.setup.format });
   let run = 0;
   let deuces = 0;
@@ -134,7 +134,7 @@ export function statsOf(match) {
     if (by1) {
       const ahead = by1 > 0 ? 0 : 1;
       out.lead.most[ahead] = Math.max(out.lead.most[ahead], Math.abs(by1));
-      if (leader != null && leader !== ahead) out.lead.changes++;
+      if (leader != null && leader !== ahead) { out.lead.changes++; out.lead.at.push(i + 1); }
       leader = ahead;
     }
 

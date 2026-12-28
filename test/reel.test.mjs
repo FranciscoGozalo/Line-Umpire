@@ -135,7 +135,13 @@ test('a match decided by a tie-break turned before it, unless it was nearly lost
   // how near the losers came can be said before the end (an AI's line, 28 December 2026, was sent back for "three points from victory"); who won can't
   const early = (line) => checked({ lines: [{ slot: 'turn', line, tone: 'still' }] }, p, ['turn', 'after'], tell.known).wrong;
   assert.deepEqual(early('{B} stood three points from victory at five–four.'), []);
+  assert.deepEqual(early('{B} came within three points of victory at four–five.'), []);
   assert.deepEqual(early('And that was victory for {A}.'), ['turn']);
+  // when the lead changed hands, so that nobody puts all three before a moment two of them came after
+  assert.match(p.facts.find((f) => f.id === 'lead').text, /changed hands 3 times \(once in the first set, twice in the match tie-break\)/);
+  assert.match(rules, /"they" will do/);
+  assert.match(requestFor('', tell.slots, 'k', 'live', null).body.system, /An exclamation mark on two or three lines at most/);
+  assert.match(askFor(p, tell), /a hint says it too/);
   // twelve words a line, so that a moment has room for where it was
   assert.match(rules, /no more than 164 in all 13 of them/);
   assert.ok(!rules.includes('use its line to carry the listener on to the next'));

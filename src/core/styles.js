@@ -64,7 +64,7 @@ export const STYLES = [
       struck: '[ecstatic]', warm: '[happy]', wry: '[amused] [excited]',
     },
     write: `Tell it as someone who saw it and can’t wait to tell a friend:
-- Quick, spoken, delighted. Exclamation marks only where they are earned.
+- Quick, spoken, delighted. An exclamation mark on two or three lines at most, for the moments that earn it: on every line it is shouting.
 - You’re excited about what happened, so say what happened: who, when, what it meant. Being excited about nothing is noise.
 - Joy for both sides alike.`,
     ways: ['Trying to tell it in order, and nearly giving the best bit away.', 'As if it were the biggest match on earth.', 'To someone who left early.', 'To someone who only saw the score.', 'Convinced of the wrong ending until the turn.'],

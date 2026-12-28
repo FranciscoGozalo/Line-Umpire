@@ -117,10 +117,9 @@ export function factsIn(scene) {
   if (!scene) return [];
   const { part, time, indoors, weather: w } = scene;
   const out = [];
-  const clock = (String(time).match(/\d+/g) || []).map(Number);
-  // an hour said as people say it: 19:30 is half past seven
-  const said = clock.length ? [...clock, clock[0] % 12 || 12, (clock[0] % 12) + 1] : [];
-  if (part) out.push({ id: 'when', text: `it was played in the ${part}${time ? `, and began at ${time}` : ''}`, numbers: said });
+  // the part of the day and not the clock: given "began at 13:18", two AIs out of three opened every telling on it
+  // ("At thirteen eighteen indoors…", 28 December 2026). Nobody can read out an hour they were never given
+  if (part) out.push({ id: 'when', text: `it was played in the ${part}`, numbers: [] });
   if (indoors) out.push({ id: 'indoors', text: 'it was played indoors, so there was no weather in it', numbers: [] });
   if (w) out.push({ id: 'weather', text: `it was played outdoors, in ${w.said}, at ${w.temp} degrees, with a wind of ${w.wind} ${w.unit}${w.later ? `; by the end it was ${w.later.said} and ${w.later.temp} degrees` : ''}`, numbers: [w.temp, w.wind, ...(w.later ? [w.later.temp] : [])].map(Math.abs) });
   return out;

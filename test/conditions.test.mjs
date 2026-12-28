@@ -69,8 +69,10 @@ test('the story is asked for with the conditions, and is held to them', () => {
   const tell = tellable(m, plot, chosen);
   const content = askFor(plot, tell);
   assert.match(content, /it was played outdoors, in rain, at 9 degrees/i);
-  assert.match(content, /played in the evening, and began at 7:30pm/i);
-  assert.ok(tell.known.has(9) && tell.known.has(22) && tell.known.has(7));
+  // the part of the day and never the clock, which an AI reads out ("At thirteen eighteen indoors…")
+  assert.match(content, /it was played in the evening\n/i);
+  assert.ok(!/7:30|began at/.test(content));
+  assert.ok(tell.known.has(9) && tell.known.has(22));
   // the place's name is on this iPhone alone
   const whole = askedPlainly(content, tell.slots, 'trailer', plot.scene);
   assert.ok(!/Riverside|Glasgow|55\.87|4\.29/.test(whole + JSON.stringify(requestFor(content, tell.slots, 'k', 'trailer', plot.scene))));
