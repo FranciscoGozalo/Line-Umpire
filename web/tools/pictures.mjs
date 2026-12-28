@@ -189,7 +189,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   };
   const photograph = async (shape, state, more, scheme, status) => {
     const [, width, height, inset] = SHAPES.find(([n]) => n === shape);
-    const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 3, colorScheme: scheme });
+    const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 3, colorScheme: scheme, locale: 'en-GB' }); // the site's language: dates as a British iPhone writes them
     const page = await context.newPage();
     const query = `${stateOf(state)}${more ? `&${more}` : ''}`;
     await page.goto(`http://localhost:${server.address().port}/?${query}&inset=${inset.join(',')}`);
