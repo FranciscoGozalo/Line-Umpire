@@ -27,5 +27,6 @@ export const previewSpeaker = (sample && sample.speaker) || null; // the speaker
 export const previewPlace = (sample && sample.place) || null; // where the match was played, and in what (weather.js)
 export const previewThen = (sample && sample.then) || null; // the page to open from the one shown, as the app opens it (App.js)
 export const previewFade = (sample && sample.fade) || null; // how a page comes in, where a photograph asks: veil or opacity (App.js)
-export const previewGround = null;
+export const previewGround = (sample && sample.ground) || null; // the light on the ground moving, where a photograph is not what is wanted: calm or lively (ui/ground.js)
+export const previewEdge = !!(sample && sample.edge); // a page's top edge as it is once scrolled (ui/page.js)
 export const previewInset = null;

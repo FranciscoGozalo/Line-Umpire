@@ -336,7 +336,18 @@ jobs:
             PAGES="" show "screen=match" iphone-26-larger-contrast
             xcrun simctl ui "$DEVICE" increase_contrast disabled || true
           fi
+          # the light on the ground (ui/ground.js): a page's own top edge drawn over it as it is once scrolled, which must not show
+          # against it; and the light moving, photographed twice from the same start, some seconds apart (pages: ground)
+          show "screen=match&edge=1" iphone-28-ground-edge
+          show "screen=home&match=play&edge=1" iphone-28-ground-edge-playing
+          show "screen=home&ground=lively" iphone-28-ground 5
+          show "screen=home&ground=lively" iphone-28-ground-later 15
+          show "screen=home&then=settings&ground=calm" iphone-28-ground-sheet 12
           xcrun simctl ui "$DEVICE" appearance dark
+          show "screen=match&edge=1" iphone-28-ground-edge-dark
+          show "screen=home&match=play&edge=1" iphone-28-ground-edge-playing-dark
+          show "screen=home&ground=lively" iphone-28-ground-dark 5
+          show "screen=home&ground=lively" iphone-28-ground-later-dark 15
           show "screen=home" iphone-20-home-dark
           show "screen=home&match=play" iphone-20-playing-dark
           show "screen=new&step=1" iphone-21-rules-dark

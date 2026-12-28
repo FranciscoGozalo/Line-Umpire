@@ -152,6 +152,8 @@ export function sampleFor(query) {
     fade: q.fade || null,
     // the light on the ground moving as it does in use (ground=calm or lively): a photograph is of it at rest (ui/ground.js)
     ground: q.ground || null,
+    // a page's top edge as it is once the page has been scrolled, where no finger can scroll it (edge=1; ui/page.js)
+    edge: !!q.edge,
     state: {
       match: now,
       matches: past,
