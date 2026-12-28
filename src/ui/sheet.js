@@ -42,7 +42,8 @@ export function Sheet({ visible, onClose, still, children }) {
   if (native) {
     return (
       <Modal visible={visible} presentationStyle="pageSheet" animationType={still ? 'none' : 'slide'} allowSwipeDismissal onRequestClose={onClose} supportedOrientations={EVERY_WAY_UP}>
-        <SafeAreaProvider style={[s.fill, { backgroundColor: C.bg }]}>{children}</SafeAreaProvider>
+        {/* until iOS has told the sheet its own safe areas, a frame later: the screen's without its top, which a sheet starts below */}
+        <SafeAreaProvider initialSafeAreaInsets={{ ...outer, top: 0 }} style={[s.fill, { backgroundColor: C.bg }]}>{children}</SafeAreaProvider>
       </Modal>
     );
   }
