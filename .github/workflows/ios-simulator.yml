@@ -199,6 +199,19 @@ jobs:
           show "screen=new&broker=0&menu=group" iphone-03-players-choose
           show "screen=matches&menu=players" iphone-15-players
           show "screen=home&match=play" iphone-06-playing
+          # everyone under a whole name of four words: nothing may be drawn for a short name alone (pages: full-home full-playing …)
+          show "screen=home&who=full" iphone-20-full-home
+          show "screen=home&match=play&who=full" iphone-20-full-playing
+          show "screen=board&match=warm&who=full" iphone-20-full-warm
+          show "screen=board&match=called&who=full" iphone-20-full-scoreboard
+          show "screen=new&names=again&who=full" iphone-20-full-who
+          show "screen=matches&who=full" iphone-20-full-matches
+          show "screen=matches&menu=players&who=full" iphone-20-full-players
+          show "screen=match&about=1&who=full" iphone-20-full-match
+          show "screen=numbers&about=1&who=full" iphone-20-full-numbers
+          show "screen=player&who=full" iphone-20-full-player
+          show "screen=picture&who=full" iphone-20-full-picture 6
+          show "screen=picture&who=full&names=full&shape=post" iphone-20-full-picture-names 6
           show "screen=board&match=called" iphone-07-scoreboard
           show "screen=board&match=sudden" iphone-07-sudden
           show "screen=board&match=deuce" iphone-08-advantage

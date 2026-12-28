@@ -27,7 +27,7 @@ const all = () => { if (previewScreen) return {}; const { by } = kept.read(); re
    off; asked where it stands ready, which it doesn't once the day's use is up. */
 const stands = () => { if (previewScreen) return { state: 'none' }; const s = appleStands(); return s && s.allowed === true ? s : { state: 'none' }; };
 export const largerOffered = () => stands().state !== 'none';
-export const largerOn = () => kept.read().larger !== false;
+export const largerOn = () => previewScreen || kept.read().larger !== false;
 export const setLarger = (on) => { if (!previewScreen) kept.write({ larger: !!on }); };
 const larger = () => largerOn() && stands().state === 'ready';
 

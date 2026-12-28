@@ -34,6 +34,7 @@
       "infoPlist": {
         "UIBackgroundModes": ["audio"],
         "NSSupportsLiveActivities": true,
+        "NSPhotoLibraryAddUsageDescription": "Umpire saves a reel or a picture to Photos when you choose Save in the share sheet.",
         "NSHealthShareUsageDescription": "Umpire shows your heart rate, calories and distance for the match, on iPhone and in its reel if you choose.",
         "NSHealthUpdateUsageDescription": "Umpire adds your match to Fitness as a tennis workout, which is also how it opens on Apple Watch when you start a match here."
       }

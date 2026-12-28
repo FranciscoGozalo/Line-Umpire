@@ -58,8 +58,9 @@ const UNCHECKED = {
 /* Apple's larger model, on its servers, for a match's summary: only in a build that has Apple's leave for it, on an iPhone that has it
    (summary.js). On until it is turned off. */
 function Larger() {
-  const [on, setOn] = useState(largerOn);
-  if (!largerOffered()) return null;
+  const offered = largerOffered();
+  const [on, setOn] = useState(() => offered && largerOn());
+  if (!offered) return null;
   return (
     <Section title="Apple Intelligence" footer="Apple’s larger model writes each match’s summary on Apple’s servers. It’s sent the score and the match’s statistics, and never a name. When this is off, summaries are written on this iPhone.">
       <Rows><SwitchRow title="Private Cloud Compute" value={on} onChange={(v) => { setLarger(v); setOn(v); }} /></Rows>

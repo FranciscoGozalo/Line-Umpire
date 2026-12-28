@@ -24,8 +24,8 @@ function Sides({ names, rows, tight }) {
   return (
     <Panel>
       <View style={s.names}>
-        <Tx style={[T.head, s.you, s.side]} numberOfLines={2}>{names[0]}</Tx>
-        <Tx style={[T.head, s.side, s.right]} numberOfLines={2}>{names[1]}</Tx>
+        <Tx style={[T.head, s.you, s.side]} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.7}>{names[0]}</Tx>
+        <Tx style={[T.head, s.side, s.right]} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.7}>{names[1]}</Tx>
       </View>
       {rows.map((r) => <React.Fragment key={r.title}><Rule inset /><Compared {...r} names={names} tight={tight} /></React.Fragment>)}
     </Panel>

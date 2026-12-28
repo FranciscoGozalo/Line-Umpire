@@ -205,9 +205,9 @@ export function Compared({ title, values, share, names, tight: narrow }) {
     <View style={b.box} accessible accessibilityLabel={`${title}: ${names[0]} ${said[0]}, ${names[1]} ${said[1]}`}>
       {tight ? <Tx {...(big ? null : oneLine(0.75))} maxFontSizeMultiplier={big ? 1.8 : 1.2} style={[T.foot, b.over]}>{title}</Tx> : null}
       <View style={b.line}>
-        <Tx numberOfLines={1} maxFontSizeMultiplier={1.2} style={[b.value, T.num, b.you, less]}>{values[0]}</Tx>
+        <Tx {...oneLine(0.75)} maxFontSizeMultiplier={1.2} style={[b.value, T.num, b.you, less]}>{values[0]}</Tx>
         {tight ? null : <Tx {...oneLine(0.75)} maxFontSizeMultiplier={1.2} style={T.soft}>{title}</Tx>}
-        <Tx numberOfLines={1} maxFontSizeMultiplier={1.2} style={[b.value, T.num, b.right, less]}>{values[1]}</Tx>
+        <Tx {...oneLine(0.75)} maxFontSizeMultiplier={1.2} style={[b.value, T.num, b.right, less]}>{values[1]}</Tx>
       </View>
       <View style={b.bars}>
         <View style={[b.bar, b.first, { flex: Math.max(0.001, share[0]) }]} />

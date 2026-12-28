@@ -21,7 +21,8 @@ export function Result({ match, picked, onPress, actions, onAction, tight }) {
   const two = sets.some((g) => Math.max(...g) > 9);
   const line = (side) => (
     <View style={s.line}>
-      <Tx {...oneLine(0.7)} style={[s.name, !side && s.you]}>{names[side]}</Tx>
+      {/* a pair too long for the line goes on to two, each name whole; one name is made smaller to fit */}
+      <Tx {...(names[side].includes(' & ') ? { numberOfLines: 2, adjustsFontSizeToFit: true, minimumFontScale: 0.8 } : oneLine(0.7))} style={[s.name, !side && s.you]}>{names[side]}</Tx>
       {sets.map((g, i) => <Tx key={i} maxFontSizeMultiplier={1.2} style={[s.figure, two && s.wide, T.num, !side && s.you, over && g[side] < g[1 - side] && s.lost]}>{g[side]}</Tx>)}
     </View>
   );

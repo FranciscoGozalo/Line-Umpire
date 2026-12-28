@@ -75,3 +75,9 @@ test('the three things a match is shared as stand on each one’s page, and the 
   // the page that takes another's place does so with nothing moving
   assert.match(read('src/App.js'), /const go = \(to, id = null, instead = false, still = false\)/);
 });
+
+test('a reel or a picture can be saved to Photos from the share sheet', () => {
+  // iOS leaves Save Video and Save Image out of the share sheet of an app that doesn't say why it adds to Photos
+  const { NSPhotoLibraryAddUsageDescription: why } = JSON.parse(read('app.json')).expo.ios.infoPlist;
+  assert.ok(why && /^Umpire .*\.$/.test(why) && why.length < 120, why);
+});

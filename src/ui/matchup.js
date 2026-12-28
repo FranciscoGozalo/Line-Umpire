@@ -9,7 +9,7 @@ import { seats, seatWords } from '../core/setup';
 import { long } from '../core/stats';
 import { Card } from './card';
 import { Flow } from './flow';
-import { Ball, Rule, Tx } from './kit';
+import { Ball, oneLine, Rule, Tx } from './kit';
 import { fitted, LINE } from './shape';
 import { useColours, useType } from './theme';
 
@@ -19,7 +19,7 @@ export function Head({ left, right }) {
   const T = useType();
   return (
     <View style={s.row}>
-      <Tx numberOfLines={1} maxFontSizeMultiplier={1.2} style={[T.soft, { flex: 1 }]}>{left}</Tx>
+      <Tx {...oneLine(0.75)} maxFontSizeMultiplier={1.2} style={[T.soft, { flex: 1 }]}>{left}</Tx>
       {right ? <Tx numberOfLines={1} maxFontSizeMultiplier={1.2} style={[T.soft, T.num]}>{right}</Tx> : null}
     </View>
   );
