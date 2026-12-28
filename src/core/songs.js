@@ -4,6 +4,7 @@
    with the key and credits of whoever's iPhone it is, and kept for others where they say so.
 
    What a reel is set to is one of: 'own' (the app's track), a style's id, 'song:<id>' (one that was kept), or 'none'. */
+import { scoreWords } from './soundtrack.js';
 export const OWN = { id: 'own', title: 'Home Court', line: 'Warm and quietly proud.' };
 export const SONGS = [
   { id: 'grass', title: 'Grass Court', line: 'Strings and a light piano.', sound: 'Elegant and playful chamber pop: plucked and bowed strings, bright upright piano, light brushed drums and a dancing bass line, 116 BPM, major key, poised and full of quiet joy' },
@@ -16,17 +17,47 @@ export const SONGS = [
 export const songStyle = (id) => (id === OWN.id ? OWN : SONGS.find((s) => s.id === id) || null);
 
 const MODEL = 'music_v2_5';
-/* What is asked of ElevenLabs for a song so many seconds long. A reel has no room for a slow start, and its last page comes on the
-   last chord: The Tennis Broker's tracks are asked for in the same way. */
-export function songRequest(id, seconds) {
+const MUSIC = 'https://api.elevenlabs.io/v1/music';
+const AS_BEFORE = '?output_format=mp3_44100_128';
+/* What is asked of ElevenLabs for a song so many seconds long, in the ways there are to ask, the best first (way: 0, 1, 2):
+
+     0  scored to the reel it is for (soundtrack.js: score), in the model's own format, which is 48 kHz at 192 kbit/s for this one
+     1  the same, in the format songs were asked for before (44.1 kHz at 128 kbit/s)
+     2  as songs were asked for until 28 December 2026: the style alone, one groove from the first beat to the last
+
+   A later way is only for an earlier one that ElevenLabs wouldn't take as it was written (songRetry): nothing is charged for a request
+   it refuses. With no score there is only the style to ask for, so 0 and 1 ask for that. A reel has no room for a slow start, and its
+   last page comes on the last chord. */
+export const SONG_WAYS = 3;
+export function songRequest(id, seconds, score = null, way = 0) {
   const { sound } = songStyle(id);
+  const plain = `${sound}. Instrumental, no vocals. The full groove plays from the very first beat at full level: no intro, no build-up. It is continuous all the way through, with no breaks, stops, pauses or drops to silence. It ends on one resolved final chord exactly at the end, with no pause before it and no fade-out.`;
+  const scored = score && way < 2 ? `${sound}. Instrumental only. ${scoreWords({ ...score, seconds: Math.round(seconds) })}` : plain;
   return {
-    url: 'https://api.elevenlabs.io/v1/music?output_format=mp3_44100_128',
-    body: {
-      prompt: `${sound}. Instrumental, no vocals. The full groove plays from the very first beat at full level: no intro, no build-up. It is continuous all the way through, with no breaks, stops, pauses or drops to silence. It ends on one resolved final chord exactly at the end, with no pause before it and no fade-out.`,
-      music_length_ms: Math.round(seconds * 1000), force_instrumental: true, model_id: MODEL,
-    },
+    url: `${MUSIC}${way === 0 ? '' : AS_BEFORE}`,
+    body: { prompt: scored, music_length_ms: Math.round(seconds * 1000), force_instrumental: true, model_id: MODEL },
   };
+}
+// Whether a request that came back so is worth asking another way: one ElevenLabs couldn't read, never one it refused for the key, the
+// credits or the plan (songTrouble), which would be refused again.
+export const songRetry = (status, text = '') => (status === 400 || status === 422) && songTrouble(status, text) === 'failed';
+
+/* How long an MP3 plays, from its first frame's own bit rate (ElevenLabs' are at one rate all through): seconds, or 0 where it can't be
+   read. A song's length was taken from its size at 128 kbit/s, which is wrong for any other. */
+const RATES = { 3: [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320], 2: [0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160] };
+export function mp3Length(data) {
+  if (!data || data.length < 16) return 0;
+  // past a tag at its start
+  let i = data[0] === 0x49 && data[1] === 0x44 && data[2] === 0x33 ? 10 + ((data[6] & 127) << 21 | (data[7] & 127) << 14 | (data[8] & 127) << 7 | (data[9] & 127)) : 0;
+  for (const end = Math.min(data.length - 4, i + 8192); i < end; i++) {
+    if (data[i] !== 0xff || (data[i + 1] & 0xe0) !== 0xe0) continue;
+    const version = (data[i + 1] >> 3) & 3; // 3: MPEG 1, 2: MPEG 2, 0: MPEG 2.5
+    const layer = (data[i + 1] >> 1) & 3; // 1: layer III
+    const rate = (RATES[version === 3 ? 3 : 2] || [])[data[i + 2] >> 4];
+    if (version === 1 || layer !== 1 || !rate || ((data[i + 2] >> 2) & 3) === 3) continue;
+    return ((data.length - i) * 8) / (rate * 1000);
+  }
+  return 0;
 }
 
 /* What stopped a song: 'refused' (the key), 'closed' (the key isn't allowed music), 'spent' (the credits), 'plan' (the account's plan

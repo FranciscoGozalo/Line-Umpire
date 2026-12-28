@@ -6,6 +6,7 @@
    the latest first. */
 import { Directory, File, Paths } from 'expo-file-system';
 import { mp3Seconds } from './core/phrases';
+import { mp3Length } from './core/songs';
 import { compose as ask } from './elevenlabs';
 import { previewKeys, previewScreen } from './preview';
 import { fileStore } from './store';
@@ -31,19 +32,20 @@ function forget(song) {
   try { fileOf(song).delete(); } catch (e) { /* gone already */ }
 }
 /* Composes one: { state: 'ready', song }, or { state } with what stopped it (elevenlabs.js compose, or 'full'). Asked for again
-   while it is being composed, it is the same one: whoever paid for a song and left the page finds it there. */
+   while it is being composed, it is the same one: whoever paid for a song and left the page finds it there. score: what the reel
+   it is for asks of its music, moment by moment (core/soundtrack.js). */
 const now = new Map();
 export const composing = (match, style) => now.has(`${match} ${style}`);
 export const composingAny = () => now.size > 0;
-export function composeSong(style, seconds, about) {
+export function composeSong(style, seconds, about, score = null) {
   const at = `${about.match} ${style}`;
-  if (!now.has(at)) now.set(at, make(style, seconds, about).finally(() => now.delete(at)));
+  if (!now.has(at)) now.set(at, make(style, seconds, about, score).finally(() => now.delete(at)));
   return now.get(at);
 }
-async function make(style, seconds, { match, label }) {
-  const { state, data } = await ask(style, seconds);
+async function make(style, seconds, { match, label }, score) {
+  const { state, data } = await ask(style, seconds, score);
   if (state !== 'ready') return { state };
-  const long = mp3Seconds(data.length);
+  const long = mp3Length(data) || mp3Seconds(data.length);
   if (long < 5) return { state: 'failed' };
   const song = { id: String(Date.now()), style, seconds: Math.round(long), match, label, kept: false };
   try {

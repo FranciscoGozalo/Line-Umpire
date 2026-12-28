@@ -4,7 +4,7 @@
    records nothing. */
 import { fetch } from 'expo/fetch';
 import { keyFrom, keyShown, pickBrokerVoice, speechRequest } from './core/phrases';
-import { songRequest, songTrouble } from './core/songs';
+import { SONG_WAYS, songRequest, songRetry, songTrouble } from './core/songs';
 import { patiently } from './patient';
 import { getSecret, setSecret } from './secure';
 
@@ -92,15 +92,21 @@ export async function speech(words, output) {
   }
 }
 
-/* A song of a style (core/songs.js), so many seconds long: { state: 'ready', data (an MP3's bytes) }, or { state }: 'none' (no key),
-   songTrouble's, or 'offline'. */
-export async function compose(style, seconds) {
+/* A song of a style (core/songs.js), so many seconds long, scored to the reel it is for where there is a score (core/soundtrack.js):
+   { state: 'ready', data (an MP3's bytes) }, or { state }: 'none' (no key), songTrouble's, or 'offline'. */
+export async function compose(style, seconds, score = null) {
   const key = await getSecret(KEY);
   if (!key) return { state: 'none' };
-  const { url, body } = songRequest(style, seconds);
   try {
-    const { status, data } = await patiently(url, { 'xi-api-key': key, 'Content-Type': 'application/json', Accept: 'audio/mpeg' }, JSON.stringify(body), { bytes: true });
-    return status === 200 ? { state: 'ready', data } : { state: songTrouble(status, String.fromCharCode(...data.slice(0, 2000))) };
+    // asked the best way first, and another way only where ElevenLabs couldn't take that one as it was written
+    for (let way = 0; ; way++) {
+      const { url, body } = songRequest(style, seconds, score, way);
+      const { status, data } = await patiently(url, { 'xi-api-key': key, 'Content-Type': 'application/json', Accept: 'audio/mpeg' }, JSON.stringify(body), { bytes: true });
+      if (status === 200) return { state: 'ready', data };
+      const said = String.fromCharCode(...data.slice(0, 2000));
+      if (way + 1 < SONG_WAYS && songRetry(status, said)) continue;
+      return { state: songTrouble(status, said) };
+    }
   } catch (e) {
     return { state: 'offline' };
   }

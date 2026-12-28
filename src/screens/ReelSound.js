@@ -155,8 +155,9 @@ export function Teller({ style, setStyle, narrator, setNarrator, voiced, go }) {
 }
 
 /* music: what the reel is set to; seconds: how long it is; match, label: the match's id, and what a song composed for it is
-   called; hearing: the one playing now, { id, ms }; hear(which): plays it, or stops it. */
-export function useSongs({ music, setMusic, voiced, match, label, seconds, hearing, hear, go }) {
+   called; score(): what the reel as it stands asks of its music (core/soundtrack.js); hearing: the one playing now, { id, ms };
+   hear(which): plays it, or stops it. */
+export function useSongs({ music, setMusic, voiced, match, label, seconds, score = () => null, hearing, hear, go }) {
   const T = useType();
   const [, again] = useState(0);
   const [trouble, setTrouble] = useState(null);
@@ -168,7 +169,7 @@ export function useSongs({ music, setMusic, voiced, match, label, seconds, heari
   const choose = (id) => { setTrouble(null); setMusic(id); };
   const compose = async (id) => {
     setTrouble(null);
-    const asked = composeSong(id, seconds, { match, label });
+    const asked = composeSong(id, seconds, { match, label }, score());
     again((n) => n + 1);
     const { state } = await asked;
     if (state !== 'ready') setTrouble(state);
@@ -202,7 +203,7 @@ export function useSongs({ music, setMusic, voiced, match, label, seconds, heari
         </Rows>
       </Section>
       {keptSongs().length ? <Section title="Your songs"><Panel>{rows}</Panel></Section> : null}
-      <Section title="Composed for this match" footer={voiced ? 'ElevenLabs composes the one you choose, with your credits, in a minute or two. Keep it to use it in other reels.' : 'ElevenLabs composes the one you choose. It needs your ElevenLabs key.'}>
+      <Section title="Composed for this match" footer={voiced ? 'ElevenLabs composes the one you choose to follow this reel’s story, page by page, with your credits. It takes a minute or two. Keep it to use it in other reels.' : 'ElevenLabs composes the one you choose to follow this reel’s story. It needs your ElevenLabs key.'}>
         <Rows>
           {voiced ? null : <Row title="ElevenLabs" value="Set Up in Settings" opens onPress={() => go('connect', 'elevenlabs')} label="ElevenLabs key, set up in Settings" />}
           {SONGS.map((x) => {

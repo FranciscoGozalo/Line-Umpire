@@ -2,17 +2,24 @@
 // new reel starts with.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { OWN, SONGS, silenceIn, songRequest, songStyle, songToStart, songTrouble } from '../src/core/songs.js';
+import { OWN, SONGS, SONG_WAYS, mp3Length, silenceIn, songRequest, songRetry, songStyle, songToStart, songTrouble } from '../src/core/songs.js';
 
 test('six styles, each asked for as an instrumental of the reel’s own length', () => {
   assert.equal(new Set(SONGS.map((s) => s.id)).size, 6);
   for (const s of SONGS) {
+    // with nothing known of the reel it is for, the style alone; in the model's own format first, then as songs were always asked for
     const { url, body } = songRequest(s.id, 47.36);
-    assert.equal(url, 'https://api.elevenlabs.io/v1/music?output_format=mp3_44100_128');
+    assert.equal(url, 'https://api.elevenlabs.io/v1/music');
     assert.deepEqual([body.music_length_ms, body.force_instrumental, body.model_id], [47360, true, 'music_v2_5']);
     for (const must of [s.sound, 'no vocals', 'from the very first beat', 'resolved final chord exactly at the end', 'no fade-out']) assert.ok(body.prompt.includes(must), must);
     assert.ok(s.line.length <= 30, s.line);
+    for (const way of [1, 2]) {
+      const later = songRequest(s.id, 47.36, null, way);
+      assert.equal(later.url, 'https://api.elevenlabs.io/v1/music?output_format=mp3_44100_128');
+      assert.deepEqual(later.body, body);
+    }
   }
+  assert.equal(SONG_WAYS, 3);
   assert.equal(songStyle('own'), OWN);
   assert.equal(songStyle('gone'), null);
 });
@@ -52,4 +59,40 @@ test('a new reel starts with music that is here, and never with a song to pay fo
   assert.equal(songToStart('hard', null, kept), 'own');
   assert.equal(songToStart('song:7', null, kept), 'song:7');
   assert.equal(songToStart('song:8', null, kept), 'own', 'deleted since');
+});
+
+// Francisco, 27 December 2026: "The music prompts should use the text output to support the story"
+test('asked another way only where ElevenLabs couldn’t take the first as it was written', () => {
+  const said = (what) => JSON.stringify({ detail: what });
+  assert.equal(songRetry(422, said({ status: 'invalid_prompt', message: 'The prompt could not be read.' })), true);
+  assert.equal(songRetry(400, ''), true);
+  // never one refused for the key, the credits or the plan, nor one the servers failed at
+  assert.equal(songRetry(401, said({ status: 'invalid_api_key' })), false);
+  assert.equal(songRetry(400, said({ status: 'quota_exceeded' })), false);
+  assert.equal(songRetry(422, said({ status: 'limited_access', message: 'Upgrade your subscription' })), false);
+  assert.equal(songRetry(429), false);
+  assert.equal(songRetry(500), false);
+  assert.equal(songRetry(200), false);
+});
+
+test('a song’s length is read from the song itself, whatever its bit rate', () => {
+  // a frame's first four bytes: MPEG 1 layer III at so many kbit/s and 48 or 44.1 kHz, then nothing that matters
+  const mp3 = (kbit, seconds, { tag = 0, hz = 48000 } = {}) => {
+    const rates = [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320];
+    const body = new Uint8Array(Math.round((kbit * 1000 * seconds) / 8));
+    body.set([0xff, 0xfb, (rates.indexOf(kbit) << 4) | (hz === 48000 ? 4 : 0), 0x64]);
+    if (!tag) return body;
+    const all = new Uint8Array(10 + tag + body.length);
+    all.set([0x49, 0x44, 0x33, 4, 0, 0, (tag >> 21) & 127, (tag >> 14) & 127, (tag >> 7) & 127, tag & 127]);
+    all.set(body, 10 + tag);
+    return all;
+  };
+  assert.equal(Math.round(mp3Length(mp3(192, 40))), 40);
+  assert.equal(Math.round(mp3Length(mp3(128, 40, { hz: 44100 }))), 40);
+  assert.equal(Math.round(mp3Length(mp3(192, 30, { tag: 300 }))), 30);
+  assert.equal(Math.round(mp3Length(mp3(320, 15))), 15);
+  // what isn't one
+  assert.equal(mp3Length(new Uint8Array(4000)), 0);
+  assert.equal(mp3Length(null), 0);
+  assert.equal(mp3Length(new TextEncoder().encode('{"detail":"no"}'.repeat(40))), 0);
 });
