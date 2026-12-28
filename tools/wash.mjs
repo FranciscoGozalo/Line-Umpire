@@ -1,6 +1,7 @@
 /* The pictures of the light on the ground (src/core/wash.js), for the app and for the website:
 
      node tools/wash.mjs           writes assets/ground/ and web/public/site/ground/: top, patches and foot, light and dark
+                                   (the website's at half the size each way: a page is sent them, and they are all soft)
      node tools/wash.mjs --check   says whether the pictures kept are the ones the numbers make, and writes nothing
 
    A picture is its wash's colour, the same at every strength, and how strong the wash is there as how far it can be seen through
@@ -12,7 +13,8 @@ import { deflateSync } from 'node:zlib';
 import { LOOKS, PARTS, SIZES, pointOf } from '../src/core/wash.js';
 
 const here = (path) => new URL(path, import.meta.url).pathname;
-export const KEPT = ['../assets/ground', '../web/public/site/ground'];
+// where they are kept, and how many times smaller each way
+export const KEPT = [['../assets/ground', 1], ['../web/public/site/ground', 2]];
 // how rough, in the picture's own steps of strength: more where the wash's colour is nearer its ground's, and each step shows less
 const ROUGH = { light: 1, dark: 3 };
 
@@ -32,8 +34,8 @@ const rough = (x, y, n) => {
   return one(1) - one(2);
 };
 
-export function picture(look, part) {
-  const [w, h] = SIZES[part];
+export function picture(look, part, small = 1) {
+  const [w, h] = SIZES[part].map((n) => n / small);
   const raw = Buffer.alloc(h * (1 + w * 4));
   for (let y = 0; y < h; y++) {
     const row = y * (1 + w * 4);
@@ -59,12 +61,12 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const check = process.argv.includes('--check');
   let wrong = 0;
   for (const { look, part, file } of names()) {
-    const made = picture(look, part);
-    for (const dir of KEPT) {
+    for (const [dir, small] of KEPT) {
+      const made = picture(look, part, small);
       const at = here(`${dir}/${file}`);
       if (check) { if (!existsSync(at) || !readFileSync(at).equals(made)) { wrong++; console.log(`${at} is not what the numbers make`); } } else { mkdirSync(here(dir), { recursive: true }); writeFileSync(at, made); }
+      console.log(`${dir.replace('../', '')}/${file}  ${SIZES[part].map((n) => n / small).join(' by ')}  ${Math.round(made.length / 1024)} KB  ${createHash('sha256').update(made).digest('hex').slice(0, 12)}`);
     }
-    console.log(`${file}  ${SIZES[part].join(' by ')}  ${Math.round(made.length / 1024)} KB  ${createHash('sha256').update(made).digest('hex').slice(0, 12)}`);
   }
   if (wrong) process.exit(1);
 }

@@ -132,11 +132,11 @@ test('a word that explains reads on the wash at its strongest: 4.5:1 on the grou
 test('the pictures kept are the ones the numbers make, for the app and for the website', () => {
   const app = readFileSync('src/ui/ground.js', 'utf8');
   for (const { look, part, file } of names()) {
-    const made = picture(look, part);
-    assert.deepEqual([made.readUInt32BE(16), made.readUInt32BE(20)], SIZES[part]);
     // small enough for iPhone to keep ready once it has been read (React Native keeps pictures of up to 2 MB as drawn)
     assert.ok(SIZES[part][0] * SIZES[part][1] * 4 < 2 * 1024 * 1024);
-    for (const dir of KEPT) {
+    for (const [dir, small] of KEPT) {
+      const made = picture(look, part, small);
+      assert.deepEqual([made.readUInt32BE(16), made.readUInt32BE(20)], SIZES[part].map((n) => n / small));
       const at = new URL(`${dir}/${file}`, new URL('../tools/', import.meta.url)).pathname;
       assert.ok(existsSync(at), `${at} is not there: node tools/wash.mjs`);
       assert.ok(readFileSync(at).equals(made), `${at} is not what the numbers make: node tools/wash.mjs`);

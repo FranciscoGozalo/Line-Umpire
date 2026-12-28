@@ -156,8 +156,36 @@ test('the ground’s fine lines are the app’s own: a ball’s seam from the to
   const css = readFileSync(join(web, 'site', 'style.css'), 'utf8');
   assert.ok(css.includes(`.ground i{position:absolute;right:0;top:0;width:calc(var(--measure)*${made.wide});aspect-ratio:${made.shape.join('/')};`), 'laid at the top right at the app’s own size');
   assert.ok(css.includes(`.ground i+i{right:auto;top:auto;left:0;bottom:0;rotate:180deg;opacity:${String(made.echo).replace(/^0/, '')}}`), 'and turned over at the foot, fainter, as the app’s echo is');
-  assert.match(css, /@media\(prefers-contrast:more\)\{\.ground i\{display:none\}\}/, 'none where more contrast is asked for');
-  for (const page of pagesOf(soon)) assert.match(read(soon, page), /<div class="ground"><i><\/i><i><\/i><\/div>/, `${page}: the ground and its lines`);
+  assert.match(css, /@media\(prefers-contrast:more\)\{\.ground i,\.ground b\{display:none\}\}/, 'none where more contrast is asked for');
+  for (const page of pagesOf(soon)) assert.match(read(soon, page), /<div class="ground"><b><\/b><b><\/b><b><\/b><i><\/i><i><\/i><\/div>/, `${page}: the ground, its light and its lines`);
+});
+
+test('the light on the ground is the app’s own, and moves as the app’s does', async () => {
+  const { LIVELY, LONG, PARTS, PERIOD } = await import('../../src/core/wash.js');
+  const css = readFileSync(join(web, 'site', 'style.css'), 'utf8');
+  const short = (n) => String(Number(n.toFixed(4))).replace(/^0\./, '.');
+  // each picture as long as the app's, for as much of a screen's height, sliding by its period in the app's own time, from where it rests
+  assert.ok(css.includes(`.ground b{position:absolute;left:0;width:${LONG * 100}%;`));
+  const far = `-${(PERIOD / LONG) * 100}%`;
+  assert.ok(css.includes(`@keyframes wash-left{from{transform:translateX(0)}to{transform:translateX(${far})}}`));
+  assert.ok(css.includes(`@keyframes wash-right{from{transform:translateX(${far})}to{transform:translateX(0)}}`));
+  assert.ok(css.includes(`transform:translateX(calc(${far}*var(--lies)))`), 'where it rests is where it lies with no motion');
+  for (const [i, [name, part]] of Object.entries(PARTS).entries()) {
+    const lies = part.left ? part.rest : 1 - part.rest;
+    const where = name === 'foot' ? `bottom:0;height:calc(var(--screen)*${short(part.tall)})` : `top:${part.top ? `calc(var(--screen)*${short(part.top)})` : '0'};height:calc(var(--screen)*${short(part.tall)})`;
+    assert.ok(css.includes(`.ground b:nth-of-type(${i + 1}){${where};--wash:url(/site/ground/${name}-light.png);--way:wash-${part.left ? 'left' : 'right'};--takes:${part.seconds}s;--rest:${short(part.rest)};--lies:${short(lies)}}`), `${name}: ${where}`);
+    assert.ok(css.includes(`.ground b:nth-of-type(${i + 1}){--wash:url(/site/ground/${name}-dark.png)}`), `${name} in dark`);
+    for (const look of ['light', 'dark']) assert.ok(existsSync(join(web, 'public', 'site', 'ground', `${name}-${look}.png`)), `${name}-${look}.png (the app's node tools/wash.mjs)`);
+  }
+  // still where less motion is asked for: nothing on a page moves then
+  assert.match(css, /@media\(prefers-reduced-motion:reduce\)\{\*\{transition:none!important;animation:none!important\}/);
+  // livelier while a match is being played, by as much as in the app, from wherever it is
+  const js = readFileSync(join(web, 'site', 'app.js'), 'utf8');
+  assert.match(js, /import \{ LIVELY \} from '\.\.\/\.\.\/src\/core\/wash\.js';/);
+  assert.match(js, /a\.updatePlaybackRate\(lively \? LIVELY : 1\)/);
+  assert.match(js, /drawFlow\(m\);\n  pace\(true\);\n\}/, 'a match being played');
+  assert.match(js, /if \(link\.live\) \{ livePage\(\); return; \}\n  pace\(false\);/, 'and calm again once it is over');
+  assert.ok(LIVELY > 1);
 });
 
 test('Hear a Call says the app’s own words, from a recording kept with the site', () => {

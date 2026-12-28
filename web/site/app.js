@@ -2,6 +2,7 @@
    address of its own; the first page and the words to read are pages already, and it only puts your account in their bar. */
 import { hours } from '../../src/core/stats.js';
 import { recordsOf } from '../../src/core/history.js';
+import { LIVELY } from '../../src/core/wash.js';
 import { playerOf, tallyOf } from '../../src/core/players.js';
 import { esc } from '../shared/shell.js';
 import { NAME } from '../shared/site.js';
@@ -87,8 +88,15 @@ function playersPage() {
   if (p.line.length > 1) drawLine(p.line);
 }
 
+/* The light on the ground (style.css .ground b) is livelier while the page shows a match being played, as it is in the app: faster
+   from wherever it is, never from the start again. */
+function pace(lively) {
+  try { for (const a of document.querySelector('.ground').getAnimations({ subtree: true })) if (/^wash-/.test(a.animationName)) a.updatePlaybackRate(lively ? LIVELY : 1); } catch { /* a browser from before this: the light stays calm */ }
+}
+
 function linkPage() {
   if (link.live) { livePage(); return; }
+  pace(false);
   const m = toAnyone(link.match);
   const others = seatsIn(link.match).filter((s) => s.side || s.i);
   const one = others.length === 1;
@@ -114,6 +122,7 @@ function livePage() {
   page.className = 'wrap open';
   page.innerHTML = `<div class="stack" style="max-width:860px;margin:0 auto">${boardOf(m, said)}${m.won.length >= 8 ? figuresOf(m) : ''}<p class="foot">Each point comes here as it’s scored on Apple Watch. Afterwards this link shows the match.</p></div>`;
   drawFlow(m);
+  pace(true);
 }
 async function hearMore() {
   clearTimeout(next);
@@ -154,6 +163,7 @@ async function go(top = true) {
     if (what === 'm' && link?.token !== which) { page.innerHTML = '<div class="wait"></div>'; link = { token: which, ...(await ask('GET', `shared/${encodeURIComponent(which)}`)) }; }
     if (!me && (was.in || (mine && !go.asked))) { go.asked = true; await load().catch((e) => { if (e.status !== 401 && mine) throw e; }); }
     draw = what === 'm' ? linkPage : !mine ? sample : !me ? signedOutPage : what === 'players' ? playersPage : () => matchesPage(which, new URLSearchParams(search));
+    if (what !== 'm') pace(false);
     draw();
   } catch (e) { draw = () => {}; troublePage(e); }
   bar();

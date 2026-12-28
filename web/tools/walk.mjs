@@ -141,6 +141,9 @@ await step('a match followed from its link as it is played, by initials when Mor
   const anyone = await person(PHONE);
   await anyone.open(`/m/${to}`);
   await anyone.see('The first point is on its way.');
+  // the light on the ground: three pictures moving, livelier while the match is played
+  const light = () => anyone.page.evaluate(() => document.querySelector('.ground').getAnimations({ subtree: true }).filter((a) => /^wash-/.test(a.animationName)).map((a) => `${a.playState} ${a.playbackRate}`).join(', '));
+  if (await light() !== 'running 2.6, running 2.6, running 2.6') throw new Error(`the light while a match is played: ${await light()}`);
   points('0010110001011010010011110');
   await told();
   await anyone.page.waitForFunction(() => document.querySelector('.board .games')?.textContent === '2', null, { timeout: 9000 });
@@ -151,6 +154,7 @@ await step('a match followed from its link as it is played, by initials when Mor
   await told();
   await anyone.page.locator('.card h1', { hasText: 'M won' }).waitFor({ timeout: 9000 });
   await anyone.see('Were you S?');
+  if (await light() !== 'running 1, running 1, running 1') throw new Error(`the light once the match is over: ${await light()}`);
   await anyone.shot('live-over-phone');
   await morag.send([]);
   await morag.page.evaluate((id) => fetch('/api/matches', { method: 'PUT', body: JSON.stringify({ gone: [id] }) }), m.id);

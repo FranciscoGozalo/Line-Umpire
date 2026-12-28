@@ -111,7 +111,7 @@ tennis broker"), wherever it is given whole (`src/core/brand.js`); under its ico
   one's own has them, with no account. A file goes through Apple's key-value store, a megabyte at most: the oldest are left out first.
 - **Your Account** (`src/account.js`, `src/core/sync.js`): the website's (below). Signed in, finished matches go there and come back by themselves.
 - **Larger Text and Increase Contrast** (`src/ui/theme.js`, `src/ui/kit.js`): words grow as far as each size can, rows put a value under its name at the
-  accessibility sizes, and the glass and lights give way to plain grounds. `node tools/preview.mjs --text 2.4 --contrast` draws both.
+  accessibility sizes, and the glass and the ground's light and lines give way to plain grounds. `node tools/preview.mjs --text 2.4 --contrast` draws both.
 - **Apple's rating prompt** (`src/review.js`, `src/core/review.js`) waits for the app to be on sale (`ON_SALE`), as Rate Umpire in Settings does.
 - **A match goes one way**, from the Watch to iPhone (`src/core/state.js`): as it stands now, of which only the latest
   matters, and once it is over by itself, queued by watchOS until iPhone has it, so a match played with iPhone at home is
@@ -367,6 +367,32 @@ and **the match**, told in a sentence, its points as one line, then its numbers.
   works the lines out (a ball's seam is one curve on a sphere, turned and laid flat), `src/ui/ground.js` draws them, sized by the
   page's measure so they are the same on iPhone and both of the Duo's shapes, in the theme's own green (lime in dark), none with
   Increase Contrast. Held by `test/ground.test.mjs`. The website has the same lines (below).
+- **The ground moves** (Francisco, 28 December 2026, of a screen recording of another app's ground: "I like this background animation
+  for the app. Use as inspiration, mock here first?"; of the mock, Court, "calm on Home, livelier while a match is on, and still with
+  Reduce Motion", and "Ensure this exists on the website too"): in place of the lights at its corners, a wash of light falls from the
+  top of every page, lime going to mint and back, its lower edge hanging in slow waves a little over half way down, and a fainter
+  one rises from the foot, half a turn of the colours away. Both drift, all the time: calm, 2.6 times as fast while a match is on,
+  still with Reduce Motion (each where it rests), and not there at all with Increase Contrast. The fine lines stay where they are.
+  - How: three pictures (`src/core/wash.js` is the numbers, `tools/wash.mjs` makes the PNGs in `assets/ground/`, light and dark:
+    the top's wash, what drifts inside it, the foot's), each five screens long and the same again after four, slid sideways by
+    iPhone itself (`src/ui/ground.js`: React Native's own animation, moved off the app's thread, nothing drawn again as they go).
+    The top's goes left and the other two right, so the edge changes shape instead of only travelling: after two seconds it has
+    moved about 19 points, and no sideways shift of the edge before accounts for it. One clock for each picture, the app's own
+    (`useGroundPace` in `App.js`), so every surface shows the same light: it lies once under the app's pages, once under a sheet's
+    and once under the toss, and in the veil a page comes in under, so it goes on unbroken as one page gives way to the next. A
+    page's own top and foot edges (`Fade`) draw the same light as a row of its colours under its fall, which is the picture exactly
+    wherever the wash is the same all the way along (the top of every page, and the foot's everywhere: the pictures are made so,
+    and `test/wash.test.mjs` holds them to it), and slide with it. The first time its pictures are read the light comes up over
+    half a second.
+  - What it had to give up: the mock's dark wash was far too bright for the app's own rule. Under it a word that explains read at
+    about 2:1 and a title at under 3:1. The colours are now the strongest that keep such a word at 4.5:1 at the wash's fullest, on
+    the bare ground and on a panel, and at 4:1 where a hairline of a letter lies on one of the fine lines: in light, the mock's
+    lime and paler greens; in dark, a deep green glow about as strong as the lights it replaces were at their peak. The scoreboard
+    keeps a quieter ground (0.6), as before.
+  - Why pictures and not iOS's own gradient: it could go to iPhones as an update. The same thing drawn by iOS itself (a mesh
+    gradient, or a shader) would change shape more freely, each part of the edge on its own, and needs a build.
+  - `node tools/preview.mjs` photographs it at rest; `&ground=calm` or `lively` in a page's address lets it move, and `&edge=1`
+    shows a page's top edge as it is once scrolled. On real iOS the Mac's check photographs both (pages `ground…`).
 - **It is made for iPhone Duo first** ("build from day 0 as an iPhone Duo App"), then for iPhone. `src/ui/shape.js` works out the
   layout from the window's size and safe areas alone, never the device: open on its side, two halves with nothing across the
   fold, each side of the match on its own; open upright, one half over the other; closed, the page's buttons in the
@@ -834,6 +860,13 @@ for reading a players list (src/broker.js).
   fainter, at the bottom left. `tools/ground.mjs` writes them once from the app's own rule (`public/site/ground-lines.svg`, the ball as it
   is at the app's widest); `site/style.css` lays them as a mask in the theme's green, sized by the page's measure; none with more
   contrast asked for. `test/site.test.mjs` fails if the drawing is no longer the app's.
+- **And its light moves as the app's does** (Francisco, 28 December 2026: "Ensure this exists on the website too"): the two lamps at
+  a page's corners gave way to the app's three pictures (the same numbers, written at half the size each way for a page to be sent:
+  about 100 KB), the top's wash over the first screen of every page and its echo at the page's foot, sliding by CSS alone
+  (`site/style.css` `.ground b`). Calm; 2.6 times as fast while the page shows a match being played, from wherever the light is
+  (`pace` in `site/app.js`), and calm again once it is over; still where less motion is asked for, each picture where it rests in the
+  app; none with more contrast asked for. Light or dark by the browser's own. `test/site.test.mjs` holds every figure to the app's,
+  and `tools/walk.mjs` checks the pace on a match followed live.
 - **The toss chapter plays the app's own toss** ("Animate the whole thing as the app would"): `tools/films.mjs` steps the app's web
   export through a toss a frame at a time (62.5 a second) and lays each frame into iPhone's screen as `tools/pictures.mjs` does, light
   and dark (`public/site/toss-iphone-*.mp4`, about 200 KB each, 3.3 seconds, no sound). `site/first.js` plays it once when the chapter is
