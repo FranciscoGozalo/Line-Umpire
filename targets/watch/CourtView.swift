@@ -127,9 +127,55 @@ private struct Row: View {
     private var lit: Bool { umpire.lit == side && !dimmed }
     private var serving: Bool { !match.score.over && match.score.serverNow == side }
     private var points: String { match.score.shownPoints[side] }
+    /// How far a finger on this half has moved from where it came down: nil with none on it.
+    @GestureState private var finger: CGSize? = nil
+    /// A finger held down drifts, and may by this much: further is a slide, and gives nothing.
+    private static let drift: CGFloat = 22
 
     var body: some View {
-        Button { umpire.point(side) } label: {
+        Group {
+            if Umpire.way == "a" || Umpire.way == "b" {
+                Button { umpire.point(side) } label: { face }
+                    .buttonStyle(Holding(dims: held == nil) { umpire.press(side, $0) })
+            } else {
+                face
+                    .opacity(finger != nil && held == nil ? 0.75 : 1)
+                    .gesture(touch)
+                    .onChange(of: finger != nil) { _, down in umpire.press(side, down) }
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityAddTraits(.isButton)
+                    .accessibilityAction { umpire.point(side) }
+            }
+        }
+        .animation(still ? nil : .easeOut(duration: 0.2), value: umpire.lit)
+        .animation(still ? nil : .easeOut(duration: 0.12), value: held)
+        .accessibilityLabel(label)
+        .accessibilityActions {
+            if umpire.settings.shots && !match.isOver {
+                if serving { Button("Ace") { umpire.point(side, .ace) } }
+                Button("Winner") { umpire.point(side, .winner) }
+            }
+        }
+        .accessibilityHint("Gives the point to \(match.setup.labels[side]).")
+        .accessibilityIdentifier("half\(side)")
+    }
+
+    /// The finger itself, rather than a button's word for it: a button under a page that swipes loses a finger that drifts.
+    private var touch: some Gesture {
+        DragGesture(minimumDistance: 0, coordinateSpace: .local)
+            .updating($finger) { now, moved, _ in moved = now.translation }
+            .onEnded { now in
+                let moved = now.translation
+                if hypot(moved.width, moved.height) <= Row.drift {
+                    // let go on it: the point is given, as whatever it was held for
+                    if CGRect(x: 0, y: 0, width: fit.width, height: tall).insetBy(dx: -8, dy: -8).contains(now.location) { umpire.point(side) }
+                } else if Umpire.way == "c", moved.height < -Row.drift, abs(moved.height) > abs(moved.width) * 1.5 {
+                    umpire.page = 1
+                }
+            }
+    }
+
+    private var face: some View {
             HStack(spacing: 0) {
                 who.frame(maxWidth: .infinity, alignment: .leading)
                 Text(games.map { "\($0)" } ?? "")
@@ -165,18 +211,6 @@ private struct Row: View {
                 }
             }
             .contentShape(shape)
-        }
-        .buttonStyle(Holding(dims: held == nil) { umpire.press(side, $0) })
-        .animation(still ? nil : .easeOut(duration: 0.2), value: umpire.lit)
-        .animation(still ? nil : .easeOut(duration: 0.12), value: held)
-        .accessibilityLabel(label)
-        .accessibilityActions {
-            if umpire.settings.shots && !match.isOver {
-                if serving { Button("Ace") { umpire.point(side, .ace) } }
-                Button("Winner") { umpire.point(side, .winner) }
-            }
-        }
-        .accessibilityHint("Gives the point to \(match.setup.labels[side]).")
     }
 
     private var size: CGFloat { (points == "Ad" ? fit(45, 60) : fit(52, 69)) * (long ? Row.less : 1) }

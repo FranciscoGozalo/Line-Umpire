@@ -86,6 +86,12 @@ final class Umpire: NSObject, ObservableObject {
 
     /// What a screenshot on the simulator asked to be shown, or nil.
     let shown: String?
+    /// The page on screen in a match: the court, or what is below it (RootView).
+    @Published var page = 0
+    /// A finger is down on a half of the court.
+    @Published private(set) var pressing = false
+    /// How a half takes a finger, while that is being tried on a Mac (tools/watch-touch): a as it was, b and c two ways of mending it.
+    static let way = UserDefaults.standard.string(forKey: "umpireHold") ?? "a"
     private static let key = "umpire"
     private var lastTap = Date.distantPast
     private var captionWork: DispatchWorkItem? = nil
@@ -118,6 +124,7 @@ final class Umpire: NSObject, ObservableObject {
             Sample.set(shown, self)
             return
         }
+        if Sample.touching { UserDefaults.standard.removeObject(forKey: Umpire.key) }
         let saved = UserDefaults.standard.dictionary(forKey: Umpire.key) ?? [:]
         match = Match(saved["match"] as? [String: Any])
         setup = Setup(saved["next"] as? [String: Any] ?? saved["setup"] as? [String: Any] ?? [:])
@@ -137,6 +144,7 @@ final class Umpire: NSObject, ObservableObject {
             WCSession.default.activate()
         }
         Sample.play(self)
+        Sample.touch(self)
         watchArm()
         watchCourt()
         // opened with a match in play: its workout goes on, unless it has been left for longer than one lasts
@@ -391,6 +399,7 @@ final class Umpire: NSObject, ObservableObject {
         heldWork = []
         letGo = down ? nil : held.map { ($0, Date()) }
         held = nil
+        if pressing != down { pressing = down }
         guard down, settings.shots, let match, !match.isOver else { return }
         let shots: [Shot] = match.score.serverNow == side ? [.ace, .winner] : [.winner]
         for (n, shot) in shots.enumerated() {
@@ -419,6 +428,7 @@ final class Umpire: NSObject, ObservableObject {
         match = next
         light(side)
         landed(was, call, shot: shot)
+        if Sample.touching { NSLog("[Umpire] touch %@: point %d %@", Umpire.way, side, shot?.words ?? "plain") }
     }
 
     /// Fault, tapped or pinched for: a serve that has missed; and while a change of ends is timed, that they are ready to play.
@@ -885,6 +895,19 @@ enum Sample {
                     DispatchQueue.main.asyncAfter(deadline: .now() + long) { umpire.point(side); umpire.press(side, false) }
                 }
             }
+        }
+    }
+
+    /// A match begun by itself, you to serve, for the test that then touches it as a finger does (tools/watch-touch, -umpireTouch YES).
+    static let touching = UserDefaults.standard.bool(forKey: "umpireTouch")
+    static func touch(_ umpire: Umpire) {
+        guard touching else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
+            umpire.setup.players = [["Morag", ""], ["Sam", ""]]
+            umpire.change { $0.workout = false }
+            umpire.start()
+            umpire.first(0)
+            NSLog("[Umpire] touch %@: begun", Umpire.way)
         }
     }
 

@@ -14,7 +14,7 @@ on:
         required: false
         default: macos-latest
       only:
-        description: "watch: the Watch app alone, built and photographed at its largest and smallest (about ten minutes, for a change to its pages); iphone: the iPhone app alone, with no Watch beside it to slow it; anything else: everything"
+        description: "watch: the Watch app alone, built and photographed at its largest and smallest (about ten minutes, for a change to its pages); touch: the Watch app touched as a finger touches it; iphone: the iPhone app alone, with no Watch beside it to slow it; anything else: everything"
         required: false
         default: everything
       pages:
@@ -48,10 +48,12 @@ jobs:
         run: npm ci
 
       - name: The reels' music
+        if: inputs.only != 'touch'
         run: npm run music
 
       # the Watch's rules are held to the iPhone's here too, by Xcode's own Swift
       - name: Tests
+        if: inputs.only != 'touch'
         run: npm test
 
       - name: The native project
@@ -69,6 +71,7 @@ jobs:
 
       # The Watch app on its own: a mistake in its Swift shows here, apart from the rest.
       - name: Build the Watch app for the watchOS simulator
+        if: inputs.only != 'touch'
         run: |
           PROJECT=$(ls -d ios/*.xcodeproj | head -1)
           set -o pipefail
@@ -118,8 +121,32 @@ jobs:
           shoot small '4[012]mm'
 
       # The iPhone app, with the Watch app inside it as it ships (each target for its own simulator: so no -sdk here).
+      # The Watch app touched as a finger touches it (tools/watch-touch): what a tap, a hold, a hold that drifts and a swipe each
+      # come to, in the ways named in pages (a b c …; none: the test's own list). Its log and what it read off the screen are kept.
+      - name: Touch the Watch app
+        if: inputs.only == 'touch'
+        env:
+          TEST_RUNNER_UMPIRE_WAYS: ${{ inputs.pages }}
+        run: |
+          PROJECT=$(ls -d ios/*.xcodeproj | head -1)
+          ruby tools/watch-touch/add.rb "$PROJECT"
+          read RUNTIME KIND < <(node tools/simulator.cjs watchOS 'Series.*46mm')
+          SIM=$(xcrun simctl create "Umpire touched" "$KIND" "$RUNTIME")
+          xcrun simctl boot "$SIM" || true
+          xcrun simctl bootstatus "$SIM" -b
+          mkdir -p sim-shots
+          [ -n "$TEST_RUNNER_UMPIRE_WAYS" ] || unset TEST_RUNNER_UMPIRE_WAYS
+          xcodebuild test -project "$PROJECT" -scheme WatchTouch -destination "platform=watchOS Simulator,id=$SIM" \
+            -derivedDataPath build-touch -parallel-testing-enabled NO \
+            CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=YES COMPILER_INDEX_STORE_ENABLE=NO > sim-shots/touch-xcodebuild.txt 2>&1 || echo "xcodebuild test: $?"
+          grep -E "TOUCH |error:|Test Case|Executed|\*\* TEST|Testing failed|Test Suite" sim-shots/touch-xcodebuild.txt | tee sim-shots/touch.txt || true
+          tail -n 40 sim-shots/touch-xcodebuild.txt
+          xcrun simctl spawn "$SIM" log show --last 20m --style compact --predicate 'process == "UmpireWatch" AND eventMessage CONTAINS "[Umpire] touch"' | tee sim-shots/touch-log.txt || true
+          xcrun simctl io "$SIM" screenshot sim-shots/touch-end.png || true
+          grep -q "TOUCH " sim-shots/touch.txt
+
       - name: Build for the simulator
-        if: inputs.only != 'watch'
+        if: inputs.only != 'watch' && inputs.only != 'touch'
         run: |
           WORKSPACE=$(ls -d ios/*.xcworkspace | head -1)
           SCHEME=$(basename "$WORKSPACE" .xcworkspace)
@@ -146,7 +173,7 @@ jobs:
           done
 
       - name: Photograph the iPhone app
-        if: inputs.only != 'watch'
+        if: inputs.only != 'watch' && inputs.only != 'touch'
         env:
           ONLY: ${{ inputs.only }}
           PAGES: ${{ inputs.pages }}
@@ -350,7 +377,7 @@ jobs:
       # same match on an iPhone where nobody has opened it: the app is put away before a word of it comes, and isn't to say one. A
       # simulator may let an app run on where an iPhone would stop it: what iOS says of why it runs (runningboardd) is kept with the calls.
       - name: Call the score with iPhone away and locked
-        if: inputs.only != 'watch' && (inputs.pages == '' || contains(inputs.pages, 'live'))
+        if: inputs.only != 'watch' && inputs.only != 'touch' && (inputs.pages == '' || contains(inputs.pages, 'live'))
         run: |
           B=com.franciscogozalo.lineumpire
           asked() { xcrun simctl spawn "$IPHONE_SIM" log show --start "$1" --style compact --predicate 'process == "Umpire" AND eventMessage CONTAINS "[Umpire]"' | grep -v "^Timestamp" || true; }
@@ -416,7 +443,7 @@ jobs:
       # A simulator that can't be made or paired doesn't fail the run (the builds above are what must pass); what
       # happened is in sim-shots/log.txt.
       - name: Photograph the Watch app, and play a match on it
-        if: inputs.only != 'watch' && inputs.only != 'iphone'
+        if: inputs.only != 'watch' && inputs.only != 'iphone' && inputs.only != 'touch'
         continue-on-error: true
         run: |
           set -x
@@ -461,7 +488,7 @@ jobs:
       # Signed for this Mac alone, so that it has its Health entitlement: a match as a workout, as far as Health's question,
       # which only a person can answer. The run doesn't depend on it.
       - name: Ask Health on the Watch
-        if: inputs.only != 'watch' && inputs.only != 'iphone'
+        if: inputs.only != 'watch' && inputs.only != 'iphone' && inputs.only != 'touch'
         continue-on-error: true
         run: |
           set -x

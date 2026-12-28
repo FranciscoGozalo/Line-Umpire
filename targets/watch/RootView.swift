@@ -6,7 +6,6 @@ import WatchKit
 
 struct RootView: View {
     @EnvironmentObject private var umpire: Umpire
-    @State private var page = 0
 
     var body: some View {
         if let match = umpire.match {
@@ -14,14 +13,15 @@ struct RootView: View {
                 if umpire.isOver {
                     ResultView(match: match)
                 } else {
-                    TabView(selection: $page) {
-                        if let warm = umpire.warm { WarmView(warm: warm).tag(0) } else { CourtView(front: page == 0).tag(0) }
-                        MoreView(page: $page).tag(1)
+                    TabView(selection: $umpire.page) {
+                        if let warm = umpire.warm { WarmView(warm: warm).tag(0) } else { CourtView(front: umpire.page == 0).tag(0) }
+                        MoreView(page: $umpire.page).tag(1)
                     }
                     .tabViewStyle(.verticalPage)
+                    .scrollDisabled(Umpire.way == "b" && umpire.pressing)
                 }
             }
-            .onAppear { page = ["more", "server", "put", "court", "ending"].contains(umpire.shown) ? 1 : 0 }
+            .onAppear { umpire.page = ["more", "server", "put", "court", "ending"].contains(umpire.shown) ? 1 : 0 }
         } else {
             StartView()
         }
