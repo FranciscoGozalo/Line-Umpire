@@ -104,14 +104,15 @@ function Pane({ box, pad, top, foot, back, children, still, within = null }) {
 }
 
 /* What a page is of, without its ground and the buttons at its top: one of the steps of a journey is that alone (journey.js). */
-export function Body({ title, onBack, left, right, over, near, foot, footLeft, footRight, within }) {
+export function Body({ title, onBack, left, right, over, near, foot, footLeft, footRight, within, beside }) {
   const sh = useShape();
   const T = useType();
   const { w, h, pad, mid, kind } = sh;
   const two = sh.side && !!right;
   const fold = kind === 'tall' && over && !!right;
   const top = pad.t + (onBack ? 60 : 6);
-  const head = title ? <Tx key="title" style={[T.title, s.title]} accessibilityRole="header">{title}</Tx> : null;
+  // beside: the buttons at the top are on the title's own line, so with Larger Text it grows a little and stops short of them
+  const head = title ? <Tx key="title" maxFontSizeMultiplier={beside ? 1.15 : undefined} style={[T.title, s.title]} accessibilityRole="header">{title}</Tx> : null;
   const inside = { paddingLeft: pad.l, paddingRight: pad.r };
   if (two) {
     const gap = kind === 'open' ? 36 : 15;
@@ -152,7 +153,7 @@ export function Page({ bar, actions, shut, ...of }) {
   return (
     <View style={s.fill}>
       <Ground w={w} h={h} />
-      <Body {...of} />
+      <Body {...of} beside={side != null && !onBack && !!actions} />
       {onBack ? <View style={[s.at, { left: pad.l - 4, top: pad.t }]}><Round icon={shut ? CloseIcon : Chevron} label={shut || 'Back'} onPress={onBack} /></View> : null}
       {bar ? (
         <View style={[s.at, s.bar, side == null ? { left: pad.l + 52, top: pad.t, width: (two ? mid : w - pad.r) - pad.l - 60 } : { left: pad.l + side - 12, right: pad.r + side - 12, top: pad.t, alignItems: 'center' }]}>

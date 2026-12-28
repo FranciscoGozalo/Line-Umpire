@@ -547,6 +547,15 @@ broker uses, what should vary, where required is the text"; "scores are always t
   writes; a passkey made at the new address; and another iPhone finding the matches in iCloud. Built as **1.4.0 (15)** on 27 December 2026
   (EAS build `f165750a-b788-429a-80f4-d34eee4f4c46`, from `claude/umpire` 40f64cc) and in TestFlight at 22:52 UTC, with its notes; the 13th
   of December's 15 iPhone builds. JavaScript changes after it go as updates from `claude/umpire` (runtime 1.4.0), on Francisco's word.
+- **1.5.0**, the build for his last pass before the App Store (Francisco, 27 December 2026: "Fix everything you can, review, see missing
+  features you would want to add… Best practice and polishing"; "App must be ready for full distribution then after i do i final pass on
+  testflight"). What it has that 1.4.0 (15) hasn't, each in its own entry: a whole name kept and a short one read and heard, on Apple Watch too;
+  Share as one button for a reel, a picture or a report, a picture as a Sticker, a Post or a Story; a composed song scored to its reel; the rally
+  paced like tennis; Save to Photos from the share sheet (its own line in the app's settings, or iOS closes the app when it's chosen); long
+  names whole in every row, pairs on two lines; the home page's title clear of its buttons at Larger Text; and a match's summary asked of
+  Apple's larger model first, in a build that has Apple's leave, which this one hasn't. A runtime of its own, so 1.4.0 (15) gets none of it.
+  Checked here: 261 tests with the Watch's Swift twin, 35 walks, every page photographed at the six shapes, light, dark and at Larger Text,
+  the Watch's pages on a Mac (run 52193120493) and Apple's model's Swift under Xcode 27 (run 52196538511).
 
 ## The website (web/)
 
