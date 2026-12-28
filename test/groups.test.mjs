@@ -2,7 +2,7 @@
 // how they are said.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { inOrder, keptAs, linked, readGroups, readLinks, saidAs } from '../src/core/groups.js';
+import { inOrder, keptAs, linked, readGroups, readLinks, readSayings, saidAs, withSaying } from '../src/core/groups.js';
 import { linesWith } from '../src/core/ahead.js';
 import { saidOf } from '../src/core/lines.js';
 
@@ -60,4 +60,28 @@ test('a name is recorded as it is said, under the name it is kept by', () => {
   assert.equal(saidAs('Morag', links), 'Morag');
   assert.equal(saidOf(linesWith('Priya')[0], () => 'Pree-ya'), 'Game, Pree-ya.');
   assert.equal(linesWith('Priya')[0].words, 'Game, Priya.', 'known by the name as it is written');
+});
+
+test('Say It As: a name typed the way it sounds is what the voice is asked for', () => {
+  const links = { priya: { full: 'Priya Shah', say: 'Pree-ya Shah' }, 'sam l.': { full: 'Sam Lewis', say: null } };
+  let sayings = withSaying({}, 'Siobhan', '  Shiv-awn ');
+  assert.deepEqual(sayings, { siobhan: 'Shiv-awn' });
+  assert.equal(saidAs('Siobhan', links, sayings), 'Shiv-awn');
+  assert.equal(saidAs('Morag and Siobhan', links, sayings), 'Morag and Shiv-awn', 'in a pair too');
+  assert.equal(saidOf(linesWith('Siobhan')[0], (n) => saidAs(n, links, sayings)), 'Game, Shiv-awn.');
+  assert.equal(linesWith('Siobhan')[0].words, 'Game, Siobhan.', 'and its recording is still known by the name as it is written');
+  // what is typed here comes before what The Tennis Broker has, for a name with an initial as well
+  sayings = withSaying(withSaying(sayings, 'Priya', 'Pree-yah'), 'Sam L.', 'Sam Loo-iss');
+  assert.equal(saidAs('Priya', links, sayings), 'Pree-yah');
+  assert.equal(saidAs('Sam L.', links, sayings), 'Sam Loo-iss');
+  assert.equal(saidAs('Priya', links), 'Pree-ya', 'without it, as before');
+  // typed as it is written, or not at all, it is said as it is written again
+  assert.deepEqual(withSaying(sayings, 'Siobhan', 'siobhan'), { priya: 'Pree-yah', 'sam l.': 'Sam Loo-iss' });
+  assert.deepEqual(withSaying({ siobhan: 'Shiv-awn' }, 'Siobhan', ''), {});
+  // nothing the voice would take for a direction, and nothing longer than a name
+  assert.deepEqual(withSaying({}, 'Ana', '[shouting] <b>Ah-na</b>'), { ana: 'shouting b Ah-na /b' });
+  assert.equal(withSaying({}, 'Ana', 'a'.repeat(90)).ana.length, 40);
+  assert.deepEqual(readSayings(JSON.parse(JSON.stringify(sayings))), sayings);
+  assert.deepEqual(readSayings({ Ana: ' Ah-na ', b: '', c: 3, '': 'x' }), { ana: 'Ah-na' });
+  for (const odd of [null, [], 'x', 4]) assert.deepEqual(readSayings(odd), {});
 });

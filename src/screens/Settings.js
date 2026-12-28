@@ -1,7 +1,7 @@
 /* Settings, behind the first page's gear: your account and iCloud, what the umpire calls besides the score, the players' names it can say (Names.js), what
    Umpire is connected to (Connect.js), and help. Last, the version, which opens onto the update running and Check for Updates (src/updates.js). */
 import React, { useEffect, useState } from 'react';
-import { AccessibilityInfo, Linking, StyleSheet, View } from 'react-native';
+import { AccessibilityInfo, AppState, Linking, StyleSheet, View } from 'react-native';
 import { useAccount } from '../account';
 import { useBackup } from '../backup';
 import { useBroker } from '../broker';
@@ -13,7 +13,7 @@ import { claudeKey, writingAny } from '../narrator';
 import { previewKeys, previewScreen, previewUpdate } from '../preview';
 import { contactAddress } from '../problems';
 import { composingAny } from '../songs';
-import { largerOffered, largerOn, setLarger } from '../summary';
+import { largerOffered, largerOn, setLarger, writesState } from '../summary';
 import { canServe, hasName, setSays, useUmpire } from '../umpire';
 import { useUpdate, VERSION } from '../updates';
 import { HearDisc } from '../ui/hear';
@@ -55,6 +55,25 @@ const UNCHECKED = {
   none: 'This version doesn’t take updates.',
   stuck: 'Umpire couldn’t restart. Close it, then open it again, and the update is there.',
 };
+/* Whether Apple Intelligence writes a match's summary on this iPhone, said where it would be looked for (Francisco, 27 December 2026:
+   "How can I tell if the apple ai model is working?"): its own words appear at once and Apple's take seconds, so the two were hard to
+   tell apart but for the line under a summary. Looked at again as the app comes back, since it is turned on in the Settings app. */
+const WRITES = {
+  ready: ['Ready', 'Apple Intelligence writes each match’s summary on this iPhone, and the summary says so under it. Nothing is sent anywhere.'],
+  wait: ['Getting Ready', 'Apple Intelligence is still getting ready on this iPhone. Until it is, Umpire writes each match’s summary.'],
+  none: ['Not Available', 'Umpire writes each match’s summary. Apple Intelligence writes it where iPhone has it turned on, with iOS 26 or later.'],
+};
+function Writes() {
+  const [state, setState] = useState(writesState);
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (now) => { if (now === 'active') setState(writesState()); });
+    return () => sub.remove();
+  }, []);
+  const [value, footer] = WRITES[state] || WRITES.none;
+  // where Apple's larger model may write it too, the section after this one says what is sent
+  const said = state === 'ready' && largerOffered() ? footer.replace(' Nothing is sent anywhere.', '') : footer;
+  return <Section title="A match’s summary" footer={said}><Rows><Row title="Apple Intelligence" value={value} /></Rows></Section>;
+}
 /* Apple's larger model, on its servers, for a match's summary: only in a build that has Apple's leave for it, on an iPhone that has it
    (summary.js). On until it is turned off. */
 function Larger() {
@@ -142,6 +161,7 @@ export default function Settings({ go, back }) {
           <Section title="A reel’s story" footer="Umpire writes the story of each reel. With your own key, Claude can write it instead.">
             <Rows><Row title="Claude" value={claude} opens onPress={() => go('connect', 'claude')} /></Rows>
           </Section>
+          <Writes />
           <Larger />
           <Section>
             <Rows>

@@ -56,7 +56,12 @@ class Walk {
     const said = await this.page.evaluate(() => ({ told: window.umpireTold.board, here: window.umpireCalls.on }));
     if (said.told !== on || said.here !== on) throw new Error(`${on ? 'doesn’t call' : 'calls'} ${when}: ${JSON.stringify(said)}`);
   }
-  async tap(label) { await this.page.getByRole('button', { name: label, exact: typeof label === 'string' }).last().click({ timeout: 4000 }); }
+  async tap(label) {
+    try { await this.page.getByRole('button', { name: label, exact: typeof label === 'string' }).last().click({ timeout: 4000 }); } catch (e) {
+      const there = await this.page.evaluate(() => [...document.querySelectorAll('[role=button]')].map((b) => b.getAttribute('aria-label') || b.textContent).filter(Boolean).slice(0, 14).join(' · ')).catch(() => '');
+      throw new Error(`can't tap ${label}; there is: ${there || 'nothing to tap'}`);
+    }
+  }
   // a row that is ticked
   async pick(label) { await this.page.getByRole('checkbox', { name: label }).first().click({ timeout: 4000 }); }
   async sees(what) {
@@ -466,6 +471,39 @@ const WALKS = {
     await w.begin();
     await w.tap('Connected to Courtside Speaker. Change Speaker');
     await w.sees({ button: 'Connect a Speaker' });
+  },
+  // Say It As (28 December 2026): a name the voice got wrong is typed the way it sounds, recorded again that way, and put back as it is written
+  'a name typed the way it sounds': async (w) => {
+    await w.voice();
+    await w.players(['Morag', 'Sam']);
+    await w.quiet();
+    await w.tap('Back');
+    await w.tap('Close');
+    await w.tap('Settings');
+    await w.tap(/^Players’ names/);
+    await w.sees('Players’ Names');
+    await w.tap('Hear Morag');
+    await w.hears((x) => x.some((line) => /Morag/.test(line)), 'Morag as it was recorded');
+    let from = w.asked.length;
+    await w.tap('Say Morag as');
+    await w.page.getByRole('textbox', { name: 'Say It As' }).fill('Moh-rag');
+    await w.tap('Record');
+    await w.page.getByRole('button', { name: 'Say Morag as, Moh-rag', exact: true }).waitFor({ timeout: 8000 });
+    await w.quiet();
+    let since = w.asked.slice(from);
+    if (!since.includes('Game, Moh-rag.') || since.some((line) => /Morag/.test(line))) throw new Error(`asked for ${since.join(' + ') || 'nothing'}`);
+    // heard under the name as it is written, which is how the match asks for it
+    w.heard.length = 0;
+    await w.tap('Hear Morag');
+    await w.hears((x) => x.some((line) => /Moh-rag/.test(line)), 'Morag as it was typed');
+    from = w.asked.length;
+    await w.tap('Say Morag as, Moh-rag');
+    await w.page.getByRole('textbox', { name: 'Say It As' }).fill('Morag');
+    await w.tap('Record');
+    await w.page.getByRole('button', { name: 'Say Morag as', exact: true }).waitFor({ timeout: 8000 });
+    await w.quiet();
+    since = w.asked.slice(from);
+    if (!since.includes('Game, Morag.') || since.some((line) => /Moh-rag/.test(line))) throw new Error(`asked again for ${since.join(' + ') || 'nothing'}`);
   },
   // Francisco, 27 December 2026: "i would also like to be able to edit the player's name"
   'a name edited, in the match being played too': async (w) => {

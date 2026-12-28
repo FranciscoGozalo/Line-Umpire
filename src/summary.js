@@ -30,6 +30,9 @@ export const largerOffered = () => stands().state !== 'none';
 export const largerOn = () => previewScreen || kept.read().larger !== false;
 export const setLarger = (on) => { if (!previewScreen) kept.write({ larger: !!on }); };
 const larger = () => largerOn() && stands().state === 'ready';
+/* How Apple Intelligence stands on this iPhone, said in Settings (Francisco, 27 December 2026: "How can I tell if the apple ai model is
+   working?"): 'ready', 'wait' while iPhone is still making it ready, or 'none'. A page drawn to be looked at has it ready. */
+export const writesState = () => (previewScreen ? 'ready' : writesHere());
 
 /* What a summary was written of: the score, how it ended and who has a name, but not the names, which are put in as it is shown. */
 export const ofWhat = (match) => wordsHash([match.won, match.filled || '', winnerOf(match), match.setup.kind, match.setup.server, JSON.stringify(match.setup.format), match.setup.players.map((p) => p.map((n) => (n ? 1 : 0)).join('')).join()].join('|'));

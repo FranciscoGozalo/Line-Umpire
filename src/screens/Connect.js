@@ -89,7 +89,7 @@ function ElevenLabs({ ask }) {
   const voice = useKey({ now: keyNow, keep: keepKey, check: checkKey, forget: forgetKey }, { key: 'sk_…4f2a', state: 'ready' });
   return (
     <View style={s.parts}>
-      <KeyPart who="ElevenLabs" of={voice} ask={ask} from="https://elevenlabs.io/app/developers/api-keys" what="Records your players’ names, and the narrator of a reel, in The Tennis Broker voice. Recording uses your ElevenLabs credits." kept="What’s already recorded stays on this iPhone." />
+      <KeyPart who="ElevenLabs" of={voice} ask={ask} from="https://elevenlabs.io/app/developers/api-keys" what="ElevenLabs records your players’ names and a reel’s narrator in The Tennis Broker voice, and composes a reel’s music, with your ElevenLabs credits. It’s sent the names, the reel’s words and a description of the music." kept="What’s already recorded stays on this iPhone." />
       <Section title="The voice" footer="Your ElevenLabs account needs a voice called The Tennis Broker. Copy its description from the page that opens, and paste it into Voice Design. You only do this once.">
         <Rows><Row title="Make the Voice" step onPress={() => Linking.openURL(VOICES).catch(() => {})} /></Rows>
       </Section>
@@ -98,7 +98,7 @@ function ElevenLabs({ ask }) {
 }
 function Claude({ ask }) {
   const claude = useKey({ now: claudeKey, keep: keepClaudeKey, check: checkClaudeKey, forget: forgetClaudeKey }, { key: 'sk-…9c1e', state: 'ready' });
-  return <KeyPart who="Claude" of={claude} ask={ask} from="https://platform.claude.com/settings/keys" what="Claude can write the story of a reel. It’s sent the score, never a name. It uses Claude API credit, which is separate from a Claude subscription." kept="The stories already written stay on this iPhone." />;
+  return <KeyPart who="Claude" of={claude} ask={ask} from="https://platform.claude.com/settings/keys" what="Claude can write the story of a reel, with Claude API credit, which is separate from a Claude subscription. It’s sent the match’s score and numbers, the time of day and the weather, and never a name." kept="The stories already written stay on this iPhone." />;
 }
 
 const PAGES = { broker: ['The Tennis Broker', Broker], elevenlabs: ['ElevenLabs', ElevenLabs], claude: ['Claude', Claude] };

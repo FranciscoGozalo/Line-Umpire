@@ -10,6 +10,9 @@ import { usePaneWidth } from './page';
 import { useType } from './theme';
 
 const TITLE = 'From Apple Watch';
+/* Under the figures on a match's page, where nothing else is said of them: App Review asks an app that works with Health to say so on
+   its own pages too (guideline 2.5.1). Every Number says who can see them there. */
+const SAVED = 'Apple Watch saves the match to Health as a tennis workout.';
 const MISSED = 'Heart rate and calories weren’t measured in this match. To measure your next one, turn on Match as a Workout in Options on Apple Watch, and allow Umpire in Settings › Privacy & Security › Health on iPhone.';
 
 export const effortOf = (body) => [
@@ -27,7 +30,7 @@ export function Effort({ body, footer, match, stats }) {
   const lines = of.length > 3 && narrow ? [of.slice(0, 2), of.slice(2)] : of.length ? [of] : [];
   const heart = match && stats.pulse;
   return (
-    <Section title={TITLE} footer={of.length || heart ? footer : null}>
+    <Section title={TITLE} footer={of.length || heart ? footer || SAVED : null}>
       <Panel>{of.length || heart ? lines.map((line, i) => <React.Fragment key={line[0][1]}>{i ? <Rule inset /> : null}<View style={s.of}><Figures of={line} close /></View></React.Fragment>) : <Tx style={[T.soft, s.missed]}>{MISSED}</Tx>}{heart ? <>{lines.length ? <Rule inset /> : null}<View style={s.heart}><Heart match={match} stats={stats} /></View></> : null}</Panel>
     </Section>
   );

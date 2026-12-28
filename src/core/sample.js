@@ -157,6 +157,8 @@ export function sampleFor(query) {
       warm: q.match === 'warm' ? { until: Date.now() + 272000 } : q.match === 'warmed' ? { until: Date.now() - 4000 } : null,
       rest: q.match === 'rest' ? { until: Date.now() + REST.ends * 1000 - 6000, set: false } : null,
       people: q.past === '0' ? [] : ['Morag', 'Sam', 'Ewan', 'Priya', 'Fiona', 'Callum', 'Lewis', 'Rhona'],
+      // said=Priya:Pree-ya: a name typed the way it sounds (Say It As)
+      sayings: q.said ? Object.fromEntries(q.said.split(',').map((p) => p.split(':')).filter((p) => p.length === 2).map(([k, v]) => [k.toLowerCase(), v])) : {},
       caption: q.match === 'called' ? 'Thirty–all' : q.match === 'deuce' ? 'Advantage Morag' : '',
     },
   };

@@ -12,7 +12,7 @@ import { calls, have, hush, onHeard, openWatch, say, tell, watch } from '../modu
 import { TOSS_WAYS, coins, tossWon, tossed, whoFor, words } from './core/calls';
 import { cleanName, isOver, readMatch, sayAgain, setupOf, sideNames } from './core/match';
 import { playedIn, readRenames, renamed, renaming } from './core/rename';
-import { keptAs, linked, readLinks } from './core/groups';
+import { keptAs, linked, readLinks, readSayings, withSaying } from './core/groups';
 import { linesWith, tossLines } from './core/ahead';
 import { heardOf, idsOf, lineId } from './core/lines';
 import { afresh, without } from './core/setup';
@@ -36,7 +36,7 @@ function first() {
   const k = previewed || { ...kept.read(), ...played.read() };
   const all = {
     match: readMatch(k.match), ended: readEnded(k.ended), matches: readMatches(k.matches), people: remember([], k.people), gone: Array.isArray(k.gone) ? k.gone : [],
-    dropped: Array.isArray(k.dropped) ? k.dropped : [], links: readLinks(k.links), renames: readRenames(k.renames),
+    dropped: Array.isArray(k.dropped) ? k.dropped : [], links: readLinks(k.links), sayings: readSayings(k.sayings), renames: readRenames(k.renames),
     cleared: typeof k.cleared === 'string' ? k.cleared : '', sound: k.sound !== false, calls: typeof k.calls === 'string' ? k.calls : '', says: saysOf(k.says), start: previewed ? previewed.start || null : readStart(k.start), setup: asSetUp(k.setup), caption: (previewed && previewed.caption) || '', rest: (previewed && previewed.rest) || null, warm: (previewed && previewed.warm) || null, opens: null, recorded: 0,
   };
   return previewed ? all : letGoIfLeft(all, Date.now());
@@ -65,10 +65,10 @@ function set(patch) {
 }
 let written = null; // the matches as their file has them
 function keep() {
-  const { match, ended, matches, people, links, gone, dropped, renames, cleared, sound, calls: called, says, start, setup } = state;
+  const { match, ended, matches, people, links, sayings, gone, dropped, renames, cleared, sound, calls: called, says, start, setup } = state;
   if (previewed) return;
   if (matches !== written && played.write({ matches })) written = matches;
-  kept.write({ match, ended, matches: matches === written ? undefined : matches, people, links, gone, dropped, renames, cleared, sound, calls: called, says, start, setup });
+  kept.write({ match, ended, matches: matches === written ? undefined : matches, people, links, sayings, gone, dropped, renames, cleared, sound, calls: called, says, start, setup });
   lookLater();
 }
 /* A match nobody is playing any more, and one the Watch never began, are let go of: when their time comes, or as the app is
@@ -256,6 +256,11 @@ function hold(on) {
 function follow() {
   if (!playing() || state.calls === state.match.id) return;
   set({ calls: state.match.id });
+  keep();
+}
+// how a name is said, where it isn't as it is written (core/groups.js withSaying): kept on this iPhone, as its recordings are
+export function setSaying(spoken, typed) {
+  set({ sayings: withSaying(state.sayings, spoken, typed) });
   keep();
 }
 // what is called besides the score (state.js saysOf)

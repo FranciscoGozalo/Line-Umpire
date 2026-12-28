@@ -54,9 +54,24 @@ export function linked(links, people, name, { name: full, say }) {
 }
 export const readLinks = (l) => (l && typeof l === 'object' && !Array.isArray(l) ? Object.fromEntries(Object.entries(l).filter(([, v]) => v && text(v.full)).map(([k, v]) => [k, { full: text(v.full), say: text(v.say) || null, ...(v.own === true ? { own: true } : null) }])) : {});
 
+/* Say It As (Players' Names): how a name is said, typed out by whoever heard the voice get it wrong, as The Tennis Broker has for its
+   players. sayings is { [the name as the umpire says it, in small letters]: how it sounds }, so everyone of one name is said one way.
+   Anything the voice would take for a direction (its delivery is in square brackets) is left out. */
+const SAY_MOST = 40;
+const sound = (typed) => (typeof typed === 'string' ? text(typed.replace(/[\[\]<>{}]/g, ' '), SAY_MOST) : '');
+export const readSayings = (s) => (s && typeof s === 'object' && !Array.isArray(s)
+  ? Object.fromEntries(Object.entries(s).map(([k, v]) => [small(text(k)), sound(v)]).filter(([k, v]) => k && v)) : {});
+// sayings with this name said so: as it is written again where nothing is typed, or only the name itself
+export function withSaying(sayings, spoken, typed) {
+  const { [small(spoken)]: had, ...rest } = sayings;
+  const to = sound(typed);
+  return to && small(to) !== small(spoken) ? { ...rest, [small(spoken)]: to } : rest;
+}
+
 /* What the voice is asked for, for a name or a pair's ("Ana and Sam L."): how it is said where that is known, and the whole
-   name for one with an initial, which no umpire would read out. */
-export const saidAs = (spoken, links) => spoken.split(' and ').map((name) => {
+   name for one with an initial, which no umpire would read out. What was typed here (sayings) comes before what The Tennis Broker has. */
+export const saidAs = (spoken, links, sayings = {}) => spoken.split(' and ').map((name) => {
+  if (sayings[small(name)]) return sayings[small(name)];
   const who = links[small(name)];
   if (!who || who.own) return name;
   const whole = small(name) !== small(firstOf(who.full));

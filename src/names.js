@@ -21,7 +21,7 @@ import { MOST, RATE, partsOf, passageOf, wavOf } from './core/passage';
 import { keyNow, speech } from './elevenlabs';
 import { keepBytes } from './keep';
 import { previewScreen } from './preview';
-import { calling, linesChanged, listen as onUmpire, nextToss, stateNow } from './umpire';
+import { calling, linesChanged, listen as onUmpire, nextToss, setSaying, stateNow } from './umpire';
 
 const AT_ONCE = 2; // as many as ElevenLabs takes from any account
 const TRIES = 2; // of one recording by itself, for as long as the app is open: a fault here never spends anyone's credits
@@ -58,7 +58,7 @@ export const STOPPED = {
 async function read(lines) {
   for (const l of lines) busy.add(l.id);
   try {
-    const words = passageOf(lines, (name) => saidAs(name, stateNow().links));
+    const words = passageOf(lines, (name) => saidAs(name, stateNow().links, stateNow().sayings));
     let got = await speech(words, `pcm_${RATE}`);
     for (const ms of [1500, 4000]) {
       if (got.state !== 'busy_there') break;
@@ -100,6 +100,16 @@ export async function recordName(spoken, again) {
     changed();
     recordAll();
   }
+}
+
+/* Say It As: a name typed the way it sounds, for one the voice got wrong. Everything recorded with that name in it is let go of, the pairs it
+   is in too (listed: every name and pair on the page), and the name is recorded again as recordName does; the rest is recorded anew as it
+   is next wanted. Answers as recordName does. */
+export async function sayAs(spoken, typed, listed = []) {
+  if (now) return null;
+  setSaying(spoken, typed);
+  forgetLines(listed.filter((s) => s !== spoken && s.split(' and ').includes(spoken)).flatMap((s) => linesOf(s).map((l) => lineId(l.words))));
+  return recordName(spoken, true);
 }
 
 /* ---------- by themselves ---------- */
