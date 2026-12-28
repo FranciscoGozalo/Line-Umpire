@@ -45,11 +45,11 @@ struct CourtView: View {
                 .animation(.easeOut(duration: 0.2), value: match.waits)
             }
             // up to the foot of the Undo button, and down to the end of the screen
-            .padding(.top, -8)
+            .padding(.top, Sample.swipe.contains("flat") ? 0 : -8)
             .padding(.horizontal, 2)
-            .ignoresSafeArea(edges: .bottom)
+            .ignoresSafeArea(edges: Sample.swipe.contains("safe") ? [] : .bottom)
             .toolbar {
-                if match.waits != .server {
+                if match.waits != .server && !Sample.swipe.contains("notools") {
                     ToolbarItem(placement: .topBarLeading) {
                         // the app's lime would fill the button, and draw the arrow in lime on it
                         Button { umpire.undo() } label: { Image(systemName: "arrow.uturn.backward").foregroundStyle(umpire.canUndo ? Color.white : Color.soft.opacity(0.6)) }

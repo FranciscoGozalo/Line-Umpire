@@ -23,8 +23,8 @@ final class Touch: XCTestCase {
 
     // The same swipes with the app doing otherwise with them (Sample.swipe in the Watch app), each told with its verdict: never
     // turning the page itself, where the page's own swipe, from Fault, is tried after each; and turning it after a slow drag too.
-    func testSwipesPlain() { another("plain") }
-    func testSwipesSlow() { another("slow") }
+    func skipSwipesPlain() { another("plain") }
+    func skipSwipesSlow() { another("slow") }
 
     private func another(_ how: String) {
         tag = "[\(how)] "
@@ -52,6 +52,12 @@ final class Touch: XCTestCase {
     // simulator a later visit would not swipe back, with the halves as 1.5.0 (16)'s buttons too (run 52311209433). Told, not
     // judged, with whether the Digital Crown brings the court back where a swipe did not.
     func testVisits() { visits("visits") }
+    func testVisitsFlat() { visits("visits flat") }
+    func testVisitsFront() { visits("visits front") }
+    func testVisitsNobind() { visits("visits nobind") }
+    func testVisitsNotools() { visits("visits notools") }
+    func testVisitsSafe() { visits("visits safe") }
+    func testVisitsStill() { visits("visits still") }
 
     private func visits(_ how: String) {
         tag = "[\(how)] "
@@ -83,7 +89,7 @@ final class Touch: XCTestCase {
         app.terminate()
     }
 
-    func testTouches() {
+    func skipTouches() {
         app = XCUIApplication()
         app.launchArguments = ["-umpireTouch", "YES"]
         app.launch()

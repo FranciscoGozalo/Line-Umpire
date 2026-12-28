@@ -7,15 +7,21 @@ import WatchKit
 struct RootView: View {
     @EnvironmentObject private var umpire: Umpire
 
+    // BISECT ONLY (claude/umpire-bisect): the pages with one thing left out at a time, to find what keeps the largest Watch's
+    // page below from swiping back
+    @ViewBuilder private var pages: some View {
+        if let warm = umpire.warm { WarmView(warm: warm).tag(0) } else { CourtView(front: Sample.swipe.contains("front") || umpire.page == 0).tag(0) }
+        if Sample.swipe.contains("still") { Text("Below").frame(maxWidth: .infinity, maxHeight: .infinity).tag(1) } else { MoreView(page: $umpire.page).tag(1) }
+    }
+
     var body: some View {
         if let match = umpire.match {
             NavigationStack {
                 if umpire.isOver {
                     ResultView(match: match)
                 } else {
-                    TabView(selection: $umpire.page) {
-                        if let warm = umpire.warm { WarmView(warm: warm).tag(0) } else { CourtView(front: umpire.page == 0).tag(0) }
-                        MoreView(page: $umpire.page).tag(1)
+                    Group {
+                        if Sample.swipe.contains("nobind") { TabView { pages } } else { TabView(selection: $umpire.page) { pages } }
                     }
                     .tabViewStyle(.verticalPage)
                     .onChange(of: umpire.page) { _, page in if Sample.touching { NSLog("[Umpire] touch: page %d", page) } }
