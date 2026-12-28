@@ -29,14 +29,16 @@ export function hideFloat(key) {
   tell();
 }
 
-export function FloatHost() {
+// on: it is there to be seen (a sheet's own is not once the sheet has been put away, whatever is still kept of it)
+export function FloatHost({ on = true }) {
   const there = useSyncExternalStore(hear, now, now);
   const ref = useRef(null);
   const [me] = useState(() => ({ frame: null }));
   useEffect(() => {
+    if (!on) return undefined;
     layers.push(me);
     return () => { const i = layers.indexOf(me); if (i >= 0) layers.splice(i, 1); };
-  }, [me]);
+  }, [me, on]);
   const measure = () => { if (ref.current && ref.current.measureInWindow) ref.current.measureInWindow((x, y, w, h) => { me.frame = { x, y, w, h }; }); };
   const front = layers[layers.length - 1] === me;
   return <View ref={ref} collapsable={false} onLayout={measure} style={[StyleSheet.absoluteFill, { pointerEvents: 'none' }]}>{there && front ? there.node : null}</View>;

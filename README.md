@@ -277,6 +277,38 @@ and **the match**, told in a sentence, its points as one line, then its numbers.
   fade either. `tools/walk.mjs` walks through a page that came in under the veil (`fade=veil`), and the Mac photographs a page opened
   from another both ways (`then=new`, `fade=opacity` for the way it was).
 
+- **One family with The Tennis Broker** (Francisco, 28 December 2026: "The tennis broker and the tennis umpire should look like a suite of
+  apps from the same family"; "I'm looking for consistency between the 2 apps"; of five differences listed to him, "Do all"). The two
+  icons already pair (a black line drawing on lime: the ball, the umpire's chair). What Umpire took from The Tennis Broker:
+  - **A page's actions are one group of glass** (`src/ui/actions.js`, a layer over the app for it in `src/ui/float.js`). A tap uses the
+    one tapped; pressed and held, or slid along, the group grows where it is, each picture with its short name under it and a lens under
+    the finger; letting go on one uses it, and away from the group nothing. It never goes past the screen's edge. New Match stays a lime
+    disc in it. In the Duo's column and at the end of an iPhone on its side the group stands upright.
+  - **The tabs slide** (`src/ui/tabs.js`): the place chosen sits on a lens, and a finger pressed on the bar takes the lens along it, as iOS
+    26's tab bars do. Along the foot of an iPhone they share its width, a picture over each name; along the top of an open Duo upright
+    they are names, only as wide as themselves, so nothing of them lies over the page's actions beside them (the first try did, and a
+    tap on Settings there went to nothing). In the Duo's column they are a group that grows with their names.
+  - **Settings, a player and a match's share are sheets** (`src/ui/sheet.js`, `sheetFrom` in `src/App.js`): iOS's own page sheet, which
+    React Native's `Modal` presents (`presentationStyle="pageSheet"`, `allowSwipeDismissal`), so it came by update and needed no build.
+    What is opened from a sheet is the same sheet's next page, never a sheet over a sheet; its first page has Close where Back stood.
+    Its pages are laid out to the sheet's own size and safe areas (`Sized sheet`), one column unless the sheet is as wide as a screen on
+    its side (`shapeFor`'s `single`): in the middle of an open Duo a sheet has no fold to keep clear of. A sheet put away lets go of its
+    page and of its layer a moment later, whether or not iOS says it has gone (after a pull down React Native may never say so).
+    In a browser, where the app is photographed and walked, a sheet is drawn over the page as iOS draws one, near enough to lay its
+    pages out by; not in a browser's own dialog, which moves the focus and so takes a touch away from whatever is held.
+  - **Each names the other.** Settings has More from the Developer, The Tennis Broker on the App Store, and the website's footer its
+    site (`BROKER` in `src/core/brand.js`). The Tennis Broker names Umpire once Umpire is on the App Store: until then there is nothing
+    to send its players to, and its words go through three languages and Francisco's yes for the live site.
+  - **Under its icon, Tennis Umpire**, as The Tennis Broker is Tennis Broker under its own: `app.json`'s `CFBundleDisplayName` and the
+    Watch target's `displayName`, on the branch `claude/umpire-name`, merged when the next build is made (a native setting: never an
+    update). Thirteen letters, as Tennis Broker has; not yet seen on a Home Screen.
+  What it rules out: nothing of glass under an ancestor whose opacity is animated where iPhone draws Liquid Glass (the grown group
+  scales, and what is inside its glass fades). Still its own: large titles in its sheets, and its own ground behind them.
+  Proved here by `tools/walk.mjs` (a tap, a hold and a slide on the actions and the tabs at an iPhone, an open Duo upright and a closed
+  Duo; a sheet opened, gone into, come back from and put away, its action held, and the page's own held after it) and by
+  `tools/preview.mjs` at the six shapes in light, dark and at Larger Text. A real finger, real Liquid Glass and iOS's own sheet are
+  the Mac's photographs' and Francisco's iPhone's to show; an iPhone Duo only his own.
+
 - **New Match is a journey of three steps** (Francisco, 27 December 2026: "The app should have a familiar journey like the tennis broker as in
   with steps before the match, one of them being the rules and configuration of the match etc"; `src/screens/New.js`, `src/ui/journey.js`), with
   The Tennis Broker's own numbered circles at the top, green with a tick once done, and the pages sliding across under them: **Players**

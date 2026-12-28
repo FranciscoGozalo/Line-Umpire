@@ -20,6 +20,8 @@ export const useSheet = () => useContext(In);
 export const InSheet = In.Provider;
 
 const native = Platform.OS !== 'web';
+// a sheet turns with the app, whichever way up it is held
+const EVERY_WAY_UP = ['portrait', 'portrait-upside-down', 'landscape', 'landscape-left', 'landscape-right'];
 
 // A browser's stand-in: where a sheet lies on a screen of this size, and the safe areas it then has of its own.
 export function sheetOn(w, h, inset) {
@@ -39,7 +41,7 @@ export function Sheet({ visible, onClose, still, children }) {
   const outer = useSafeAreaInsets();
   if (native) {
     return (
-      <Modal visible={visible} presentationStyle="pageSheet" animationType={still ? 'none' : 'slide'} allowSwipeDismissal onRequestClose={onClose}>
+      <Modal visible={visible} presentationStyle="pageSheet" animationType={still ? 'none' : 'slide'} allowSwipeDismissal onRequestClose={onClose} supportedOrientations={EVERY_WAY_UP}>
         <SafeAreaProvider style={[s.fill, { backgroundColor: C.bg }]}>{children}</SafeAreaProvider>
       </Modal>
     );

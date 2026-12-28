@@ -801,6 +801,16 @@ const WALKS = {
     await w.tap('Close');
     await w.sees('Umpire');
     if ((await named()).includes('Close')) throw new Error('the sheet is still there');
+    // the page's own actions grow over the page again, not in the sheet that has gone
+    await w.later(900);
+    const gear = await w.page.getByRole('button', { name: 'Settings', exact: true }).last().boundingBox();
+    await w.page.mouse.move(gear.x + gear.width / 2, gear.y + gear.height / 2);
+    await w.page.mouse.down();
+    await w.later(300);
+    try { await w.page.getByText('New Match', { exact: true }).first().waitFor({ state: 'visible', timeout: 4000 }); } catch (e) { throw new Error('after a sheet, the page’s actions show no names'); }
+    await w.page.mouse.move(120, 600, { steps: 4 });
+    await w.page.mouse.up();
+    await w.later(300);
     // a player's: its action held shows its name, in the sheet
     await w.player('Morag');
     const edit = await w.page.getByRole('button', { name: 'Edit Morag’s name', exact: true }).last().boundingBox();

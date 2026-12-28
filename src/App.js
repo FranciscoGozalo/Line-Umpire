@@ -124,6 +124,13 @@ function Pages() {
   const kept = useRef(null);
   if (cut >= 0) kept.current = { at, id: about, deep: pages.length, first: pages.length - 1 === cut };
   const over = kept.current;
+  // and let go of once it has gone, so that no page is left living where nobody sees it
+  const [, gone] = useState(0);
+  useEffect(() => {
+    if (cut >= 0 || !kept.current) return undefined;
+    const soon = setTimeout(() => { kept.current = null; gone((n) => n + 1); }, 700);
+    return () => clearTimeout(soon);
+  }, [cut]);
   const Over = over ? SCREENS[over.at] : null;
   const away = () => { const from = sheetFrom(pages); if (from >= 0) show(pages.slice(0, from)); };
   /* A page comes up a little as it comes into view. Where iPhone draws Liquid Glass it never fades itself: iOS leaves glass out of
@@ -160,7 +167,7 @@ function Pages() {
               <Animated.View style={[s.fill, posed ? null : comes(comeIn)]}><Guard key={`${over.deep} ${over.at} ${over.id}`} at={over.at} home={() => home()}><Over go={go} back={back} home={home} tab={tab} root={false} id={over.id} /></Guard></Animated.View>
               {veil(comeIn)}
             </InSheet>
-            <FloatHost />
+            <FloatHost on={cut >= 0} />
           </Sized>
         ) : null}
       </Sheet>
