@@ -2,11 +2,14 @@
   "name": "umpire-web",
   "private": true,
   "type": "module",
-  "description": "Umpire's website: a player's matches, kept on a server of their own, and a link to each.",
+  "description": "Umpire's website: what the app does and where to get it, a player's matches kept on a server of their own, and a link to each.",
   "scripts": {
     "build": "node build.mjs",
     "start": "node tools/serve.mjs",
-    "test": "node --test --test-timeout=60000 test/*.test.mjs"
+    "test": "node --test --test-timeout=60000 test/*.test.mjs",
+    "look": "node tools/look.mjs",
+    "walk": "node tools/walk.mjs",
+    "try": "node tools/try.mjs"
   },
   "dependencies": {
     "@netlify/database": "1.1.0",
