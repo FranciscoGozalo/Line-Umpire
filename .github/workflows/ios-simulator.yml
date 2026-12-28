@@ -92,6 +92,15 @@ jobs:
             xcrun simctl install "$SIM" build-watch/Release-watchsimulator/UmpireWatch.app
             for PAGE in $PAGES; do
               xcrun simctl terminate "$SIM" "$W" 2>/dev/null || true
+              if [ "$PAGE" = tossfilm ]; then
+                # the toss as it is played, filmed for the website (web/tools/films.mjs): it tosses by itself a moment after it opens
+                xcrun simctl io "$SIM" recordVideo --codec h264 --force "sim-shots/watch-$1-toss.mov" & REC=$!
+                sleep 3
+                xcrun simctl launch "$SIM" "$W" -umpireShow tossfilm
+                sleep 11
+                kill -INT $REC; wait $REC || true
+                continue
+              fi
               xcrun simctl launch "$SIM" "$W" -umpireShow "$PAGE"
               sleep 4
               xcrun simctl io "$SIM" screenshot "sim-shots/watch-$1-$PAGE.png"

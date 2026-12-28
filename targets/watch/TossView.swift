@@ -51,6 +51,8 @@ struct TossView: View {
             if umpire.shown == "tossed" { side = 1; winner = 1 }
             // photographed as it turns, at the top of its flight
             if umpire.shown == "tossing" { side = 1 }
+            // filmed for the website (.github/workflows/ios-simulator.yml, tossfilm): it tosses by itself, and the second side wins
+            if umpire.shown == "tossfilm" { DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { toss(to: 1) } }
             umpire.tossOpen(true)
         }
         .onDisappear { umpire.tossOpen(false) }
@@ -84,11 +86,11 @@ struct TossView: View {
         .buttonStyle(.plain)
     }
 
-    private func toss() {
+    private func toss(to fixed: Int? = nil) {
         guard began == nil else { return }
         let now = Date()
         from = side
-        side = Bool.random() ? 1 : 0
+        side = fixed ?? (Bool.random() ? 1 : 0)
         winner = nil
         began = now
         umpire.flicked(to: side)

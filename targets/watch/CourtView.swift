@@ -62,7 +62,7 @@ struct CourtView: View {
             .sheet(isPresented: $tossing) { NavigationStack { TossView { tossing = false } }.sheetLook() }
             // tossed on iPhone meanwhile, or said there who serves
             .onChange(of: match.waits) { _, waits in if waits != .server { tossing = false } }
-            .onAppear { if let shown = umpire.shown, ["toss", "tossing", "tossed"].contains(shown) { tossing = true } }
+            .onAppear { if let shown = umpire.shown, ["toss", "tossing", "tossed", "tossfilm"].contains(shown) { tossing = true } }
         }
     }
 
