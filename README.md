@@ -586,7 +586,14 @@ for reading a players list (src/broker.js).
   anything is wider than its screen), `tools/try.mjs` tries Hear a Call and the bar before and after the app is on sale, `tools/og.mjs`
   makes the link's picture, and `test/site.test.mjs` fails on any page without the bar, the footer or the skip link. No price is on it.
 - **The App Store page's words** are `docs/app-store-listing/en.json` (the name's subtitle, the promotional text, the description, the
-  keywords, the review notes), held to Apple's limits by `docs/app-store-listing/check.mjs`.
+  keywords, the review notes), held to Apple's limits by `docs/app-store-listing/check.mjs`. Its screenshots are made by
+  `tools/store-shots.mjs`: each of the listing's ten headlines over Apple's own iPhone image with the app's real screen inside (1320 by
+  2868, a British iPhone's dates; the second is Apple Watch twice, the site's own pictures of it), and Apple Watch's own set, six of the
+  simulator's pictures as they are (416 by 496). Put on the page as a draft on 28 December 2026 (Francisco, 27 December: "App must be
+  ready for full distribution… Fill forms as requires"): the words and addresses, Sports with Health & Fitness second, the copyright, the
+  review's notes and contact, the age rating's answers (none of any of it; Health or Wellness Topics is answered No, since the app shows
+  what Apple Watch measured and recommends nothing), third-party content declared (Apple Weather, the voice) and the sixteen screenshots.
+  Nothing is submitted. The price, App Privacy's answers and sending it for review are Francisco's.
 - **A match followed live**: Follow Live, a link made while it is played, shows its score as it goes, asked for every six seconds, and becomes the finished
   match's own page when it is over (`live` in the migration; PUT /api/live). With Initials it names nobody.
 - **Live** at the-tennis-umpire.netlify.app since 27 December 2026 (Francisco: "same domain style except instead of the Tennis broker;

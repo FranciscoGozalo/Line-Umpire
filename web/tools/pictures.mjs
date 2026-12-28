@@ -44,7 +44,7 @@ export const WATCH = {
 const wanted = (name) => !only || only.split(',').includes(name);
 
 /* What iOS draws along the top of iPhone, which a browser doesn't: the time Apple's own pictures show, and the signal, Wi-Fi and battery. */
-const statusBar = (ink) => {
+export const statusBar = (ink) => {
   const d = document.createElement('div');
   d.style.cssText = `position:fixed;left:0;top:0;right:0;height:54px;z-index:2147483647;pointer-events:none;color:${ink}`;
   d.innerHTML = `<span style="position:absolute;left:0;width:139px;top:19px;text-align:center;font:600 17px/22px -apple-system,'SF Pro Text',Inter,system-ui,sans-serif;letter-spacing:-.3px">9:41</span>
