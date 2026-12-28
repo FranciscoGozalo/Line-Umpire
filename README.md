@@ -564,8 +564,22 @@ for reading a players list (src/broker.js).
   match) and Netlify Database (netlify/database/migrations). `npm run build`, `npm test` (the server on a Postgres in memory), `npm start`
   after a build for the whole of it on this computer, and `node tools/walk.mjs`: two people go through it in a browser, with passkeys, at
   every size.
+- **Its first page sells the app** (Francisco, 27 December 2026, of the first: "The website is very amateurish. I would expect the same
+  level of attention and care as the tennis broker one"; then "by morning I want a fully polished website too, ready for sales"): one page
+  that follows a match (set it up, toss, tap who won the point, hear every call, every match told, a reel a picture a report, keep every
+  match, iPhone Duo, privacy, And more, Questions, About the Developer), in the app's own screens inside Apple's own device images, shown as
+  they are. It is `pages/first.html` with `site/first.css` and `site/first.js`; every page and a match's link share one frame
+  (`shared/shell.js`: the frosted bar, Skip to the content, the footer with Apple's credit line). Where the app is sold is one setting,
+  `shared/store.js`: empty, the page says "Coming soon to the App Store."; set, Apple's badge stands at the opening and the close, and the
+  bar offers Get the App between them. `public/site/` is made by `tools/pictures.mjs` from the app's web export, the Watch simulator's
+  pictures and Apple's device images, which are Apple's and not kept here. Hear a Call plays five of the app's own recordings joined
+  (`public/site/hear-a-call.mp3`). `tools/look.mjs` photographs and measures every page at seven widths, light and dark (it fails if
+  anything is wider than its screen), `tools/try.mjs` tries Hear a Call and the bar before and after the app is on sale, `tools/og.mjs`
+  makes the link's picture, and `test/site.test.mjs` fails on any page without the bar, the footer or the skip link. No price is on it.
+- **The App Store page's words** are `docs/app-store-listing/en.json` (the name's subtitle, the promotional text, the description, the
+  keywords, the review notes), held to Apple's limits by `docs/app-store-listing/check.mjs`.
 - **A match followed live**: Follow Live, a link made while it is played, shows its score as it goes, asked for every six seconds, and becomes the finished
-  match's own page when it is over (`live` in the migration; PUT /api/live). With Initials Only it names nobody.
+  match's own page when it is over (`live` in the migration; PUT /api/live). With Initials it names nobody.
 - **Live** at the-tennis-umpire.netlify.app since 27 December 2026 (Francisco: "same domain style except instead of the Tennis broker;
   Umpire instead"). A passkey belongs for good to the address it was made at, and the address is among the app's Associated Domains, so it
   never changes. The Privacy Policy and the Terms of Service (pages/) have Francisco's yes (27 December 2026: "Terms and privacy are ok"); a
