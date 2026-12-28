@@ -150,6 +150,11 @@ test('the app moves it one way everywhere: one clock a picture, still with Reduc
   // nothing is drawn again as it moves: iPhone slides the pictures itself
   assert.match(app, /useNativeDriver: NATIVE/);
   assert.doesNotMatch(app, /useNativeDriver: false|setInterval|requestAnimationFrame/);
+  // React Native stops a value's animation when the last view moved by it goes, and its own loop never says it was stopped: so each
+  // turn is an animation of its own that says how it ended, and whatever shows the light next sets a stopped picture going again
+  assert.doesNotMatch(app, /Animated\.loop/);
+  assert.match(app, /if \(!finished\) \{ going\[n\] = false; return; \}/);
+  assert.match(app, /useEffect\(\(\) => \{ wake\(\); \}, \[\]\);/);
   assert.match(app, /const to = previewScreen && !previewGround \? null : reduce \? null : \(previewGround \|\| \(lively \? 'lively' : 'calm'\)\);/);
   // livelier while a match is on, and only then (App.js)
   const pages = readFileSync('src/App.js', 'utf8');

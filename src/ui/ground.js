@@ -32,22 +32,40 @@ const QUIET = 0.6;
 
 /* How far along each picture is, of its PERIOD: 0 to 1 and round again. */
 const along = Object.fromEntries(NAMES.map((n) => [n, new Animated.Value(PARTS[n].rest)]));
-let pace = null;
+let pace = null; // 'calm', 'lively', or null for still
+const going = {}; // which pictures are moving now
+// one turn of a picture, from wherever it is to its end, and then another: a picture is the same at its end as at its start
+function turn(n, to, from) {
+  const v = along[n];
+  const whole = (PARTS[n].seconds * 1000) / (to === 'lively' ? LIVELY : 1);
+  going[n] = true;
+  Animated.timing(v, { toValue: 1, duration: Math.max(1, whole * (1 - from)), easing: Easing.linear, isInteraction: false, useNativeDriver: NATIVE }).start(({ finished }) => {
+    if (pace !== to) return; // another pace has it now
+    // React Native stops whatever moves a value once nothing on the screen is moved by it (as when light gives way to dark and every
+    // picture is replaced), and says so here: wake() sets it going again
+    if (!finished) { going[n] = false; return; }
+    v.setValue(0);
+    turn(n, to, 0);
+  });
+}
+function start(n) {
+  const to = pace;
+  const v = along[n];
+  v.stopAnimation((at) => {
+    if (pace !== to) return;
+    if (!to) { going[n] = false; v.setValue(PARTS[n].rest); return; }
+    turn(n, to, at);
+  });
+}
 /* Sets the light moving: 'calm', 'lively', or null for still, which is each picture where it rests. From wherever each picture is. */
 export function drift(to) {
   if (to === pace) return;
   pace = to;
-  for (const n of NAMES) {
-    const v = along[n];
-    v.stopAnimation((at) => {
-      if (pace !== to) return;
-      if (!to) { v.setValue(PARTS[n].rest); return; }
-      const whole = (PARTS[n].seconds * 1000) / (to === 'lively' ? LIVELY : 1);
-      const once = (from, then) => Animated.timing(v, { toValue: 1, duration: Math.max(1, whole * (1 - from)), easing: Easing.linear, isInteraction: false, useNativeDriver: NATIVE }).start(({ finished }) => { if (finished && pace === to) then(); });
-      // to the end of this turn, and then round and round: a picture is the same at its end as at its start
-      once(at, () => { v.setValue(0); Animated.loop(Animated.timing(v, { toValue: 1, duration: whole, easing: Easing.linear, isInteraction: false, useNativeDriver: NATIVE })).start(); });
-    });
-  }
+  for (const n of NAMES) start(n);
+}
+/* Whatever shows the light says so as it appears: a picture that was stopped for want of anything to show it goes on again. */
+function wake() {
+  if (pace) for (const n of NAMES) if (!going[n]) start(n);
 }
 /* The app's own say in it, once: lively while a match is on. A photograph is of the light at rest, unless it asks. */
 export function useGroundPace(lively) {
@@ -85,6 +103,7 @@ const Lights = memo(function Lights({ look, w, h }) {
   const one = () => { here.current += 1; if (here.current >= NAMES.length) rise(); };
   // a picture that can't be read holds nothing up
   useEffect(() => { const late = setTimeout(rise, 1500); return () => clearTimeout(late); }, []);
+  useEffect(() => { wake(); }, []);
   return (
     <Animated.View style={{ position: 'absolute', left: 0, top: 0, width: w, height: h, opacity: up }}>
       {NAMES.map((n) => {

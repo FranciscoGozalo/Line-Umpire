@@ -384,6 +384,12 @@ and **the match**, told in a sentence, its points as one line, then its numbers.
     wherever the wash is the same all the way along (the top of every page, and the foot's everywhere: the pictures are made so,
     and `test/wash.test.mjs` holds them to it), and slide with it. The first time its pictures are read the light comes up over
     half a second.
+  - It keeps going. React Native stops whatever moves a value once nothing on the screen is moved by it (every picture replaced as
+    light gives way to dark in a browser; no picture at all while Increase Contrast is on), and its own loop never says it was
+    stopped: after dark and back the light stood still. So each turn of a picture is an animation of its own that says how it
+    ended, and whatever shows the light next sets a stopped picture going again (`turn`, `wake`). A picture is the same at its end
+    as at its start, so a new turn begins unseen. Proved in the app in a browser: moving after dark and after light again, through the
+    end of a turn at the same pace, and still, each picture where it rests, once the app has read that Reduce Motion is on.
   - What it had to give up: the mock's dark wash was far too bright for the app's own rule. Under it a word that explains read at
     about 2:1 and a title at under 3:1. The colours are now the strongest that keep such a word at 4.5:1 at the wash's fullest, on
     the bare ground and on a panel, and at 4:1 where a hairline of a letter lies on one of the fine lines: in light, the mock's
