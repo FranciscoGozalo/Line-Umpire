@@ -150,6 +150,8 @@ export function sampleFor(query) {
     // a page opened from the one shown, as the app itself opens it (then=new); fade: how it comes in, where that is asked for (App.js)
     then: q.then || null,
     fade: q.fade || null,
+    // the light on the ground moving as it does in use (ground=calm or lively): a photograph is of it at rest (ui/ground.js)
+    ground: q.ground || null,
     state: {
       match: now,
       matches: past,

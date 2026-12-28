@@ -11,7 +11,7 @@ import { previewWon } from '../preview';
 import { callToss, canName, hushToss, sayToss } from '../umpire';
 import { Coin } from '../ui/coin';
 import { liquidGlass } from '../ui/glass';
-import { Ground } from '../ui/ground';
+import { Ground, Wash } from '../ui/ground';
 import { CloseIcon } from '../ui/icons';
 import { Go, Round, Tx, useReduceMotion } from '../ui/kit';
 import { Corner, useShape } from '../ui/page';
@@ -107,6 +107,7 @@ export default function Toss({ setup, onChosen, onClose }) {
   };
   return (
     <View style={[StyleSheet.absoluteFill, { backgroundColor: C.bg }]} accessibilityViewIsModal>
+      <Wash w={w} h={h} />
       <Ground w={w} h={h} />
       <Coin o={frame} from={from} letters={lettersOf(setup)} r={r} rise={rise} x={x} y={y} />
       <Animated.View accessibilityLiveRegion="polite" style={[s.at, half, side ? { top: 0, bottom: pad.b + 70, justifyContent: 'center' } : { top: mid + 10 }, { opacity: come, transform: [{ translateY: come.interpolate({ inputRange: [0, 1], outputRange: [still.current ? 0 : 12, 0] }) }] }]}>

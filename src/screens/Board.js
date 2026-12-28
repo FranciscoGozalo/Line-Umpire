@@ -189,7 +189,7 @@ export default function Board({ go, home }) {
   return (
     <Pressable style={s.fill} onPress={touch} accessible={false}>
       <StatusBar style={C.dark ? 'light' : 'dark'} hidden={kind === 'phone' || (kind === 'low' && !sh.column)} />
-      <Ground w={w} h={h} calm />
+      <Ground w={w} h={h} quiet />
       {half(1)}
       {half(0)}
       {beside && !open ? <View style={[s.at, s.fold, { left: mid, top: '22%', bottom: '22%' }]} /> : null}

@@ -80,18 +80,11 @@ test('a word that explains still reads where it lies on the strongest line', () 
     const bg = parse(theme.match(/bg: '(#\w+)'/)[1]);
     const soft = parse(theme.match(/soft: '(#\w+)'/)[1]);
     const [, colour, strength] = theme.match(/lines: \['(#\w+)', ([\d.]+)\]/);
-    const lights = [...theme.match(/lights: \[(.+)\],/)[1].matchAll(/\['(#\w+)', ([\d.]+)\]/g)].map((m) => [parse(m[1]), Number(m[2])]);
     // on the plain ground, where nearly every such word lies: 4.5:1
     const plain = contrast(soft, mix(parse(colour), Number(strength), bg));
     assert.ok(plain >= 4.5, `${name}: ${plain.toFixed(2)}:1 on the plain ground`);
-    // and under a light at the most a word can meet of it (0.7 of its strongest, clear of the corners the system keeps), where
-    // only a hairline of each letter is ever on a line: 4:1
-    for (const [lamp, at] of [lights[0], lights[1]]) {
-      const lit = mix(lamp, at * 0.7, bg);
-      const under = contrast(soft, mix(parse(colour), Number(strength) * (lamp === lights[1][0] ? GROUND.echo : 1), lit));
-      assert.ok(under >= 4, `${name}: ${under.toFixed(2)}:1 under a light`);
-    }
   }
+  // under the light that falls from the top of a page, where only a hairline of each letter is ever on a line: test/wash.test.mjs
   // with Increase Contrast there are no lines at all
-  assert.match(code, /const more = \{ plain: true, lights: \[\], lines: null, glass: null \}/);
+  assert.match(code, /const more = \{ plain: true, lines: null, glass: null \}/);
 });

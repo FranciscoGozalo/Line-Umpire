@@ -11,7 +11,8 @@ import { StatusBar } from 'expo-status-bar';
 import { previewed, previewFade, previewInset, previewScreen, previewThen } from './preview';
 import { FloatHost } from './ui/float';
 import { liquidGlass } from './ui/glass';
-import { Sized } from './ui/page';
+import { useGroundPace, Wash } from './ui/ground';
+import { Sized, useShape } from './ui/page';
 import { InSheet, Sheet } from './ui/sheet';
 import { isTab } from './ui/tabs';
 import { useColours, useReduceMotion } from './ui/theme';
@@ -65,6 +66,13 @@ class Guard extends React.Component {
   }
 }
 
+// The light on the ground (ui/ground.js), as large as whatever it is in: the screen, or a sheet. It lies under every page, once, so
+// that it is there before a page is and goes on as one page gives way to the next.
+function Lit({ quiet }) {
+  const { w, h } = useShape();
+  return <Wash w={w} h={h} quiet={quiet} />;
+}
+
 function Pages() {
   const C = useColours();
   const reduce = useReduceMotion();
@@ -99,6 +107,8 @@ function Pages() {
   const tab = (to) => { if (isTab(to)) show([{ at: to }], true); };
   // a match started on Apple Watch opens here
   const id = match && !isOver(match) ? match.id : null;
+  // the light on the ground is livelier while a match is on
+  useGroundPace(!!id);
   const seen = useRef(id);
   useEffect(() => {
     if (id && id !== seen.current && ['home', 'new'].includes(at)) show([...FIRST, { at: 'board' }]);
@@ -137,15 +147,15 @@ function Pages() {
      anything nearly unseen and never puts it in again (expo-glass-effect's GlassView.swift says so, and waits for a page to be a fiftieth
      seen before it asks, a number "chosen through trial and error"), so now and then a page that faded in kept none of its glass
      (Francisco's Duo, 28 December 2026: New Match with no glass under its Close button, its group's menu or Continue, whose dark words
-     were left on the dark ground). So there the ground's colour lies over the page and fades away instead, and the page is whole from
-     the start. */
+     were left on the dark ground). So there the ground itself, its light too, lies over the page and fades away instead, and the page
+     is whole from the start. */
   // fade=veil: the veil where there is no Liquid Glass, so that a browser can be shown it (tools/walk.mjs); fade=opacity: the old way
   const veiled = (liquidGlass || previewFade === 'veil') && previewFade !== 'opacity';
   const comes = (it) => {
     const rise = { transform: [{ translateY: it.interpolate({ inputRange: [0, 1], outputRange: [reduce ? 0 : 10, 0] }) }] };
     return veiled ? rise : { opacity: it, ...rise };
   };
-  const veil = (it) => (veiled && !posed ? <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: C.bg, pointerEvents: 'none', opacity: it.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }) }]} /> : null);
+  const veil = (it, quiet) => (veiled && !posed ? <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: C.bg, pointerEvents: 'none', opacity: it.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }) }]}><Lit quiet={quiet} /></Animated.View> : null);
   // shown for a photograph, a page is as it is at rest: unless it is to open another, which then comes in as it does in use
   const posed = previewScreen && !previewThen;
   const walk = useRef(go);
@@ -158,12 +168,14 @@ function Pages() {
   return (
     <View style={[s.fill, { backgroundColor: C.bg }]}>
       <StatusBar style={C.dark ? 'light' : 'dark'} />
+      <Lit quiet={page.at === 'board'} />
       <Animated.View style={[s.fill, posed ? null : comes(come)]}><Guard key={`${under.length} ${page.at} ${page.id}`} at={page.at} first={page.at === 'home'} home={() => home()}><Screen go={go} back={back} home={home} tab={tab} root={under.length === 1} id={page.id} /></Guard></Animated.View>
-      {veil(come)}
+      {veil(come, page.at === 'board')}
       <Sheet visible={cut >= 0} onClose={away} still={!!posed}>
         {over ? (
           <Sized sheet>
             <InSheet value={over}>
+              <Lit />
               <Animated.View style={[s.fill, posed ? null : comes(comeIn)]}><Guard key={`${over.deep} ${over.at} ${over.id}`} at={over.at} home={() => home()}><Over go={go} back={back} home={home} tab={tab} root={false} id={over.id} /></Guard></Animated.View>
               {veil(comeIn)}
             </InSheet>
