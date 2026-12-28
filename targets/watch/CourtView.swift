@@ -170,6 +170,7 @@ private struct Row: View {
         .animation(still ? nil : .easeOut(duration: 0.2), value: umpire.lit)
         .animation(still ? nil : .easeOut(duration: 0.12), value: held)
         .accessibilityLabel(label)
+        .accessibilityIdentifier("half\(side)")
         .accessibilityActions {
             if umpire.settings.shots && !match.isOver {
                 if serving { Button("Ace") { umpire.point(side, .ace) } }
