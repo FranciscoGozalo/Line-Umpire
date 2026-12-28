@@ -1,27 +1,29 @@
-/* The app's first page: the match being played, its score, its numbers so far and the way to its scoreboard; else the last one, told on
-   the green card, with those before it under it, or for somebody new what the app does. One button: a new match (New.js). */
+/* The app's first page, and the first of its three places (ui/tabs.js): the match being played, its score, its numbers so far and the
+   way to its scoreboard; else how you have done, on the green card, and whom you have played most; or for somebody new what the app
+   does. A new match is the lime plus among the page's buttons, as The Tennis Broker's New Session is (Francisco, 28 December 2026: "When
+   opening the app, i should not open on the last match, starting a match should be like the tennis broker, a button on the side"); the
+   very first one is the page's main button, where there is nothing else yet. The matches themselves are History's (Matches.js). */
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useAccount } from '../account';
 import { useBackup } from '../backup';
-import { isOver, sideLabels } from '../core/match';
-import { statsFor } from '../core/players';
+import { isOver, sideLabels, winnerOf } from '../core/match';
+import { rosterOf, statsFor, tallyOf } from '../core/players';
 import { afresh } from '../core/setup';
 import { asOpened } from '../core/state';
-import { long, momentsOf, tellingOf } from '../core/stats';
+import { hours, momentsOf, tellingOf } from '../core/stats';
 import { TRIAL } from '../trial';
 import { callHere, calling, setUp, useUmpire } from '../umpire';
 import { Card, Panel } from '../ui/card';
 import { useEnd } from '../ui/end';
-import { ClockIcon, GearIcon, SpeakerIcon, WatchIcon } from '../ui/icons';
-import { Compared, Go, Round, Row, Rows, Rule, Section, SwitchRow, Tx } from '../ui/kit';
-import { Head, Playing } from '../ui/matchup';
+import { ClockIcon, GearIcon, PlusIcon, SpeakerIcon, WatchIcon } from '../ui/icons';
+import { Compared, Disc, Go, Round, Row, Rows, Rule, Section, SwitchRow, Tx } from '../ui/kit';
+import { Playing } from '../ui/matchup';
 import { Page, usePaneWidth, useShape } from '../ui/page';
-import { Result } from '../ui/result';
 import { useColours, useType } from '../ui/theme';
 import { useWatch, WatchRow } from '../ui/watch';
 import { clockOf, dayOf } from '../when';
-import { Story } from './Match';
+import { wonWords } from './Player';
 
 function SoFar({ match, most, tight, moments }) {
   const T = useType();
@@ -37,7 +39,32 @@ function SoFar({ match, most, tight, moments }) {
   );
 }
 
-// For somebody new, in place of a last match.
+/* How you have done over every match kept, as a player's page says how they have (Player.js): the matches won of those played, the
+   latest of them as dots, the last one last, and how the last few went; then when you last played, and how long you have been on
+   court in all. */
+const LATEST = 5;
+function Form({ matches }) {
+  const T = useType(); // the card's own: it is asked for within it
+  const C = useColours();
+  const { played, won, minutes } = tallyOf(matches);
+  const form = matches.map(winnerOf).filter((w) => w != null).map((w) => w === 0); // the latest first
+  const run = form.findIndex((x) => x !== form[0]) < 0 ? form.length : form.findIndex((x) => x !== form[0]);
+  return (
+    <>
+      <Tx style={T.soft}>{played === 1 ? 'Match won' : 'Matches won'}</Tx>
+      <Tx maxFontSizeMultiplier={1.2} style={[s.won, T.num, { color: C.ink }]} accessibilityRole="header" accessibilityLabel={`${won} of ${played} ${played === 1 ? 'match' : 'matches'} won`}><Tx style={{ color: C.you }}>{won}</Tx>{` of ${played}`}</Tx>
+      {form.length > 1 ? (
+        <View style={s.form} accessible accessibilityLabel={`Latest results, the last one first: ${form.slice(0, LATEST).map((x) => (x ? 'won' : 'lost')).join(', ')}`}>
+          {form.slice(0, LATEST).reverse().map((x, i) => <View key={i} style={[s.dot, x ? { backgroundColor: C.you } : { borderWidth: 2, borderColor: C.faint }]} />)}
+          {run > 1 ? <Tx style={T.foot}>{`${form[0] ? 'Won' : 'Lost'} the last ${run}`}</Tx> : null}
+        </View>
+      ) : null}
+      <Tx style={[T.foot, s.last]}>{`Last played ${dayOf(matches[0].id)}${minutes ? ` · ${hours(minutes)} on court` : ''}`}</Tx>
+    </>
+  );
+}
+
+// For somebody new, in place of how they have done.
 function Said() {
   const T = useType(); // the card's own: it is asked for within it
   return (
@@ -63,9 +90,9 @@ function Welcome({ go }) {
   );
 }
 
-export default function Home({ go }) {
+export default function Home({ go, tab }) {
   const { kind, pad, h, mid } = useShape();
-  const { match: told, matches, setup, warm: warming, opens } = useUmpire();
+  const { match: told, matches, people, setup, warm: warming, opens } = useUmpire();
   const { match, warm } = asOpened({ match: told, warm: warming, opens });
   const trouble = useWatch();
   const { live: followed } = useAccount();
@@ -73,12 +100,13 @@ export default function Home({ go }) {
   const [end, asking] = useEnd(live);
   const following = !!live && followed === live.id;
   const [left, right] = [usePaneWidth(true, false), usePaneWidth(true, true)];
-  const last = matches[0];
+  // a match with a result: until there is one, the page is as it is for somebody new
+  const decided = matches.some((m) => winnerOf(m) != null);
   // empty each time, played as the last was
   const start = () => { setUp(afresh(setup)); go('new'); };
 
   // as tall as its half of an open Duo, else as its words are
-  const head = pad.t + 61;
+  const head = pad.t + 61 + (kind === 'tall' ? 54 : 0); // on an open Duo upright the app's places stand over the title
   const tall = kind === 'open' ? h - head - pad.b : kind === 'tall' ? mid - head - 30 : 0;
   let card;
   let rest;
@@ -95,17 +123,14 @@ export default function Home({ go }) {
       </View>
     );
   } else {
-    const stats = last ? statsFor(last) : null;
-    const low = kind === 'low';
-    const line = kind === 'open' ? h - head - pad.b - 270 : kind === 'tall' ? mid - head - 200 : 190;
-    card = last ? <Story match={last} stats={stats} small={low} room={left - 42} line={!low} beside={kind === 'tall'} h={line} over={<View style={s.day}><Head left={dayOf(last.id)} right={low ? long(stats.minutes) : null} /></View>} onPress={() => go('match', last.id)} /> : <Card style={s.card}><Said /></Card>;
-    // as many of those before it as there is room for
-    const more = matches.slice(1, kind === 'open' ? 5 : kind === 'closed' ? 2 : 3);
+    card = <Card style={s.card}>{decided ? <Form matches={matches} /> : <Said />}</Card>;
+    // whoever you have played most, as many as there is room for: each the way to their page
+    const most = rosterOf(people, matches).filter((p) => p.played).sort((a, b) => b.played - a.played).slice(0, kind === 'open' ? 5 : 3);
     rest = (
       <View style={s.parts}>
         {trouble ? <Rows><WatchRow words={trouble} /></Rows> : null}
-        {more.length ? <Section title="Earlier matches"><Panel>{more.map((m, i) => <React.Fragment key={m.id}>{i ? <Rule inset /> : null}<Result match={m} tight={right < 300} onPress={() => go('match', m.id)} /></React.Fragment>)}</Panel></Section> : null}
-        {last ? null : <Welcome go={go} />}
+        {decided && most.length ? <Section title="Played most"><Rows>{most.map((p) => <Row key={p.name} title={p.name} value={right < 330 ? `${p.won} of ${p.played}` : wonWords(p)} label={`${p.name}, won ${p.won} of ${p.played}`} left={<Disc name={p.name} />} opens onPress={() => go('player', p.name)} />)}</Rows></Section> : null}
+        {decided ? null : <Welcome go={go} />}
       </View>
     );
   }
@@ -115,17 +140,18 @@ export default function Home({ go }) {
     <>
       <Page
         title={live ? 'Playing Now' : 'Umpire'}
+        tabs={{ at: 'home', pick: tab }}
         actions={(
           <>
-            <Round icon={ClockIcon} label="Matches" onPress={() => go('matches')} />
+            {live || !decided ? null : <Round lime icon={PlusIcon} label="New Match" onPress={start} />}
             <Round icon={GearIcon} label="Settings" onPress={() => go('settings')} />
           </>
         )}
-        over
+        over={!!live}
         near
         left={card}
         right={rest}
-        foot={live ? <View style={s.feet}><Go plain title="End Match" onPress={end} style={foot} /><Go title="Scoreboard" onPress={() => go('board')} style={foot} /></View> : <Go title="New Match" onPress={start} />}
+        foot={live ? <View style={s.feet}><Go plain title="End Match" onPress={end} style={foot} /><Go title="Scoreboard" onPress={() => go('board')} style={foot} /></View> : decided ? null : <Go title="New Match" onPress={start} />}
       />
       {asking}
     </>
@@ -136,7 +162,10 @@ const s = StyleSheet.create({
   parts: { gap: 24 },
   card: { paddingHorizontal: 22, paddingVertical: 22 },
   under: { marginTop: 8 },
-  day: { marginBottom: 10 },
+  won: { fontSize: 46, lineHeight: 56, fontWeight: '600', letterSpacing: -1.4, marginTop: 4 },
+  form: { flexDirection: 'row', alignItems: 'center', gap: 7, marginTop: 10 },
+  dot: { width: 12, height: 12, borderRadius: 6 },
+  last: { marginTop: 14 },
   half: { flex: 1 },
   words: { flexGrow: 1 },
   feet: { flexDirection: 'row', gap: 10 },

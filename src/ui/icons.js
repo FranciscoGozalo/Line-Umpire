@@ -93,10 +93,45 @@ export function WatchIcon({ size = 24, color: given }) {
 }
 
 // The matches played.
-export function ClockIcon({ size = 24, color: given }) {
+// filled: as a tab's picture is, The Tennis Broker's History among them
+export function ClockIcon({ size = 24, color: given, filled }) {
   const color = useInk(given);
-  const drawn = <Icon size={size}><Circle cx={12} cy={12} r={8.5} {...line(color, 1.9)} /><Path d="M12 7.3V12l3.2 2" {...line(color, 1.9)} /></Icon>;
-  return <SF name="clock" size={size} color={color} fill={0.78} drawn={drawn} />;
+  const C = useColours();
+  const drawn = filled
+    ? <Icon size={size}><Circle cx={12} cy={12} r={9.2} fill={color} /><Path d="M12 7.3V12l3.2 2" {...line(C.bg, 1.9)} /></Icon>
+    : <Icon size={size}><Circle cx={12} cy={12} r={8.5} {...line(color, 1.9)} /><Path d="M12 7.3V12l3.2 2" {...line(color, 1.9)} /></Icon>;
+  return <SF name={filled ? 'clock.fill' : 'clock'} size={size} color={color} fill={0.78} drawn={drawn} />;
+}
+
+/* The app's places, as The Tennis Broker's tabs have them: a house is where the app opens, two people the players. */
+export function HouseIcon({ size = 24, color: given }) {
+  const color = useInk(given);
+  const drawn = <Icon size={size}><Path d="M12 3.4 2.9 11.2h2.3v8.2c0 .6.5 1.1 1.1 1.1h3.6v-5.6h4.2v5.6h3.6c.6 0 1.1-.5 1.1-1.1v-8.2h2.3z" fill={color} stroke={color} strokeWidth={1} strokeLinejoin="round" /></Icon>;
+  return <SF name="house.fill" size={size} color={color} fill={0.8} drawn={drawn} />;
+}
+export function PeopleIcon({ size = 24, color: given }) {
+  const color = useInk(given);
+  const drawn = (
+    <Icon size={size}>
+      <Circle cx={8.6} cy={8.3} r={3.5} fill={color} />
+      <Path d="M1.8 19.3c0-3.7 3-6.3 6.8-6.3s6.8 2.6 6.8 6.3c0 .5-.4.9-.9.9H2.7c-.5 0-.9-.4-.9-.9z" fill={color} />
+      <Circle cx={17.1} cy={9.2} r={2.8} fill={color} />
+      <Path d="M17 13.6c3 0 5.4 2 5.4 5 0 .5-.4.9-.9.9h-4.3c.1-.3.1-.6.1-.9 0-1.9-.7-3.6-2-4.8.5-.1 1.1-.2 1.7-.2z" fill={color} />
+    </Icon>
+  );
+  return <SF name="person.2.fill" size={size} color={color} fill={0.9} drawn={drawn} />;
+}
+// Somebody new to the players.
+export function AddPersonIcon({ size = 24, color: given }) {
+  const color = useInk(given);
+  const drawn = (
+    <Icon size={size}>
+      <Circle cx={10} cy={8} r={3.6} {...line(color, 1.9)} />
+      <Path d="M3.2 19.6c0-3.6 3-6.2 6.8-6.2 1.5 0 2.9.4 4 1.1" {...line(color, 1.9)} />
+      <Path d="M18.2 14.2v6.4M15 17.4h6.4" {...line(color, 2)} />
+    </Icon>
+  );
+  return <SF name="person.badge.plus" size={size} color={color} fill={0.84} drawn={drawn} />;
 }
 
 // The end of a match, as on Apple Watch (RootView.swift).

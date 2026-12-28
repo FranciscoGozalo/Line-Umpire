@@ -242,7 +242,7 @@ jobs:
           show "screen=new&about=10" iphone-03-players
           show "screen=new&about=10&broker=1" iphone-03-players-group
           show "screen=new&broker=0&menu=group" iphone-03-players-choose
-          show "screen=matches&menu=players" iphone-15-players
+          show "screen=players" iphone-15-players
           show "screen=home&match=play" iphone-06-playing
           # a page opened from another, as in use: its glass is there once it has come in (App.js). "faded": as a page came in before
           show "screen=home&then=new&names=again" iphone-27-walked 12
@@ -254,7 +254,7 @@ jobs:
           show "screen=board&match=called&who=full" iphone-20-full-scoreboard
           show "screen=new&names=again&who=full" iphone-20-full-who
           show "screen=matches&who=full" iphone-20-full-matches
-          show "screen=matches&menu=players&who=full" iphone-20-full-players
+          show "screen=players&who=full" iphone-20-full-players
           show "screen=match&about=1&who=full" iphone-20-full-match
           show "screen=numbers&about=1&who=full" iphone-20-full-numbers
           show "screen=player&who=full" iphone-20-full-player

@@ -12,6 +12,8 @@
      footRight  true: the foot under the right half where it is low, too
      within     which of the page's own parts is open, for one that opens in its place: it starts at its head, and the page is
                 back where it was once it closes (null)
+     tabs       { at, pick }: the page is one of the app's places (tabs.js), which are drawn with it; what floats at its foot
+                stands over them, and its title under them where they lie along the top
    */
 import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Platform, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
@@ -20,6 +22,7 @@ import { Fade, Ground } from './ground';
 import { Chevron, CloseIcon } from './icons';
 import { Round, Tx } from './kit';
 import { shapeFor } from './shape';
+import { Tabs, TABS_LIFT, tabsLie } from './tabs';
 import { useType } from './theme';
 
 /* The size everything is laid out to is the size the app's own view really has, measured as it is laid out: the window's
@@ -55,7 +58,8 @@ export function Corner({ children, shape: sh }) {
 const Hold = createContext(() => {});
 export const useHold = () => useContext(Hold); // useHold()(true): the page stays still while a finger slides along something
 
-function Pane({ box, pad, top, foot, back, children, still, within = null }) {
+// foot: its main button floats over its foot. lift: so do the app's tabs, by this much
+function Pane({ box, pad, top, foot, back, children, still, within = null, lift = 0 }) {
   const sh = useShape();
   const list = useRef(null);
   const at = useRef(0); // how far down the page itself is
@@ -77,7 +81,8 @@ function Pane({ box, pad, top, foot, back, children, still, within = null }) {
     gone.current = now;
     Animated.timing(far, { toValue: now ? 1 : 0, duration: 200, useNativeDriver: Platform.OS !== 'web' }).start();
   };
-  const under = sh.pad.b + 56;
+  const below = lift + (foot ? 56 : 0); // what floats over the page's foot
+  const under = sh.pad.b + below;
   const head = back ? top - 6 : Math.max(sh.inset.top, 0) + 14;
   return (
     <View style={[s.pane, box]}>
@@ -92,25 +97,28 @@ function Pane({ box, pad, top, foot, back, children, still, within = null }) {
           automaticallyAdjustKeyboardInsets
           contentInsetAdjustmentBehavior="never"
           showsVerticalScrollIndicator={false}
-          contentContainerStyle={[pad, { paddingTop: top, paddingBottom: foot ? under + 30 : sh.pad.b + 12 }]}
+          contentContainerStyle={[pad, { paddingTop: top, paddingBottom: below ? under + 30 : sh.pad.b + 12 }]}
         >
           <Hold.Provider value={hold}>{children}</Hold.Provider>
         </ScrollView>
       )}
       <Animated.View style={[s.top, { opacity: far, pointerEvents: 'none' }]}><Fade screen={sh} box={{ left: box.left, top: box.top, width: box.width, height: Math.round(head + 10) }} solid={0.6} /></Animated.View>
-      {foot ? <View style={[s.bottom, { pointerEvents: 'none' }]}><Fade screen={sh} box={{ left: box.left, top: box.top + box.height - under - 44, width: box.width, height: under + 44 }} foot solid={0.52} /></View> : null}
+      {below ? <View style={[s.bottom, { pointerEvents: 'none' }]}><Fade screen={sh} box={{ left: box.left, top: box.top + box.height - under - 44, width: box.width, height: under + 44 }} foot solid={0.52} /></View> : null}
     </View>
   );
 }
 
 /* What a page is of, without its ground and the buttons at its top: one of the steps of a journey is that alone (journey.js). */
-export function Body({ title, onBack, left, right, over, near, foot, footLeft, footRight, within, beside }) {
+export function Body({ title, onBack, left, right, over, near, foot, footLeft, footRight, within, beside, tabs }) {
   const sh = useShape();
   const T = useType();
   const { w, h, pad, mid, kind } = sh;
   const two = sh.side && !!right;
   const fold = kind === 'tall' && over && !!right;
-  const top = pad.t + (onBack ? 60 : 6);
+  const lie = tabs ? tabsLie(sh) : null;
+  const lift = lie === 'foot' ? TABS_LIFT : 0;
+  const headed = !!onBack || lie === 'top'; // something stands along the top, and the title under it
+  const top = pad.t + (headed ? 60 : 6);
   // beside: the buttons at the top are on the title's own line, so with Larger Text it grows a little and stops short of them
   const head = title ? <Tx key="title" maxFontSizeMultiplier={beside ? 1.15 : undefined} style={[T.title, s.title]} accessibilityRole="header">{title}</Tx> : null;
   const inside = { paddingLeft: pad.l, paddingRight: pad.r };
@@ -121,7 +129,7 @@ export function Body({ title, onBack, left, right, over, near, foot, footLeft, f
     const own = [footLeft || (under && foot), under ? null : foot];
     return (
       <>
-        <Pane key="l" box={{ left: 0, top: 0, width: mid, height: h }} pad={at[0]} top={top} foot={!!own[0]} back={!!onBack}>{head}{left}</Pane>
+        <Pane key="l" box={{ left: 0, top: 0, width: mid, height: h }} pad={at[0]} top={top} foot={!!own[0]} back={headed}>{head}{left}</Pane>
         <Pane key="r" box={{ left: mid, top: 0, width: w - mid, height: h }} pad={at[1]} top={pad.t + 2} foot={!!own[1]} within={within}>{right}</Pane>
         {own.map((x, i) => x && <View key={i} style={[s.at, { bottom: pad.b, left: i ? mid + gap : pad.l, width: i ? w - mid - gap - pad.r : mid - gap - pad.l }]}>{x}</View>)}
       </>
@@ -132,17 +140,17 @@ export function Body({ title, onBack, left, right, over, near, foot, footLeft, f
     <>
       {fold ? (
         <>
-          <Pane key="l" box={{ left: 0, top: 0, width: w, height: mid }} pad={inside} top={top} back={!!onBack} still>{head}{left}</Pane>
-          <Pane key="r" box={{ left: 0, top: mid, width: w, height: h - mid }} pad={inside} top={18} foot={!!foot} within={within}>{right}</Pane>
+          <Pane key="l" box={{ left: 0, top: 0, width: w, height: mid }} pad={inside} top={top} back={headed} still>{head}{left}</Pane>
+          <Pane key="r" box={{ left: 0, top: mid, width: w, height: h - mid }} pad={inside} top={18} foot={!!foot} lift={lift} within={within}>{right}</Pane>
         </>
-      ) : <Pane key="l" box={{ left: 0, top: 0, width: w, height: h }} pad={inside} top={top} foot={!!(foot || footLeft)} back={!!onBack} within={within}>{head}{left}{right ? <View style={near ? s.near : s.next}>{right}</View> : null}</Pane>}
-      {foot || footLeft ? <View style={[s.at, { bottom: pad.b, left: pad.l + (w - pad.l - pad.r - wide) / 2, width: wide }]}>{foot || footLeft}</View> : null}
+      ) : <Pane key="l" box={{ left: 0, top: 0, width: w, height: h }} pad={inside} top={top} foot={!!(foot || footLeft)} lift={lift} back={headed} within={within}>{head}{left}{right ? <View style={near ? s.near : s.next}>{right}</View> : null}</Pane>}
+      {foot || footLeft ? <View style={[s.at, { bottom: pad.b + lift, left: pad.l + (w - pad.l - pad.r - wide) / 2, width: wide }]}>{foot || footLeft}</View> : null}
     </>
   );
 }
 
 export function Page({ bar, actions, shut, ...of }) {
-  const { onBack, right } = of;
+  const { onBack, right, tabs } = of;
   const sh = useShape();
   const T = useType();
   const { w, h, pad, mid } = sh;
@@ -153,7 +161,7 @@ export function Page({ bar, actions, shut, ...of }) {
   return (
     <View style={s.fill}>
       <Ground w={w} h={h} />
-      <Body {...of} beside={side != null && !onBack && !!actions} />
+      <Body {...of} beside={side != null && !onBack && !!actions && !(tabs && tabsLie(sh) === 'top')} />
       {onBack ? <View style={[s.at, { left: pad.l - 4, top: pad.t }]}><Round icon={shut ? CloseIcon : Chevron} label={shut || 'Back'} onPress={onBack} /></View> : null}
       {bar ? (
         <View style={[s.at, s.bar, side == null ? { left: pad.l + 52, top: pad.t, width: (two ? mid : w - pad.r) - pad.l - 60 } : { left: pad.l + side - 12, right: pad.r + side - 12, top: pad.t, alignItems: 'center' }]}>
@@ -161,6 +169,7 @@ export function Page({ bar, actions, shut, ...of }) {
         </View>
       ) : null}
       {actions ? <Corner shape={sh}>{actions.props && actions.type === React.Fragment ? actions.props.children : actions}</Corner> : null}
+      {tabs ? <Tabs {...tabs} shape={sh} /> : null}
     </View>
   );
 }

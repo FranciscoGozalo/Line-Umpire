@@ -8,6 +8,7 @@ import { StatusBar } from 'expo-status-bar';
 import { previewed, previewFade, previewInset, previewScreen, previewThen } from './preview';
 import { liquidGlass } from './ui/glass';
 import { Sized } from './ui/page';
+import { isTab } from './ui/tabs';
 import { useColours, useReduceMotion } from './ui/theme';
 import Account from './screens/Account';
 import Board from './screens/Board';
@@ -22,6 +23,7 @@ import New from './screens/New';
 import Numbers from './screens/Numbers';
 import Picture from './screens/Picture';
 import Player from './screens/Player';
+import Players from './screens/Players';
 import Problem from './screens/Problem';
 import Report from './screens/Report';
 import Records from './screens/Records';
@@ -37,7 +39,7 @@ import { TRIAL } from './trial';
 import { useUmpire } from './umpire';
 import { isOver } from './core/match';
 
-const SCREENS = { home: Home, new: New, board: Board, matches: Matches, match: Match, numbers: Numbers, reel: Reel, picture: Picture, player: Player, edit: Edit, records: Records, report: Report, account: Account, connect: Connect, link: Link, year: Year, settings: Settings, names: Names };
+const SCREENS = { home: Home, new: New, board: Board, matches: Matches, match: Match, numbers: Numbers, reel: Reel, picture: Picture, player: Player, players: Players, edit: Edit, records: Records, report: Report, account: Account, connect: Connect, link: Link, year: Year, settings: Settings, names: Names };
 const FIRST = [{ at: 'home' }];
 const OF_A_MATCH = ['match', 'numbers', 'reel', 'picture', 'edit', 'report'];
 
@@ -62,7 +64,7 @@ function Pages() {
   // a match being played, or on its way to the Watch, is what the app opens on
   const [pages, setPages] = useState(() => {
     const at = previewScreen || (start || (match && !isOver(match)) ? 'board' : 'home');
-    return at === 'home' ? FIRST : [...FIRST, { at, id: previewed ? previewed.about : null }];
+    return isTab(at) ? [{ at }] : [...FIRST, { at, id: previewed ? previewed.about : null }];
   });
   const { at, id: about } = pages[pages.length - 1];
   useNamesRecorded(at);
@@ -77,8 +79,10 @@ function Pages() {
   // moving, as one of several things side by side on a page does (ui/shared.js)
   const go = (to, id = null, instead = false, still = false) => { if (SCREENS[to]) show([...(instead ? pages.slice(0, -1) : pages), { at: to, id }], still); };
   const back = () => { if (pages.length > 1) show(pages.slice(0, -1)); };
-  // to the first page, or to the page `to` where that is among those opened on the way
-  const home = (to) => { const i = pages.findIndex((p) => p.at === to); show(i > 0 ? pages.slice(0, i + 1) : FIRST); };
+  // to the first page, or to the page `to` where that is among those opened on the way, or one of the app's places (ui/tabs.js)
+  const home = (to) => { const i = pages.findIndex((p) => p.at === to); show(i >= 0 ? pages.slice(0, i + 1) : isTab(to) ? [{ at: to }] : FIRST); };
+  // another of the app's places, in the place of this one: nothing moves, as nothing does between a tab bar's
+  const tab = (to) => { if (isTab(to)) show([{ at: to }], true); };
   // a match started on Apple Watch opens here
   const id = match && !isOver(match) ? match.id : null;
   const seen = useRef(id);
@@ -105,7 +109,8 @@ function Pages() {
      (Francisco's Duo, 28 December 2026: New Match with no glass under its Close button, its group's menu or Continue, whose dark words
      were left on the dark ground). So there the ground's colour lies over the page and fades away instead, and the page is whole from
      the start. */
-  const veiled = liquidGlass && previewFade !== 'opacity';
+  // fade=veil: the veil where there is no Liquid Glass, so that a browser can be shown it (tools/walk.mjs); fade=opacity: the old way
+  const veiled = (liquidGlass || previewFade === 'veil') && previewFade !== 'opacity';
   const rise = { transform: [{ translateY: come.interpolate({ inputRange: [0, 1], outputRange: [reduce ? 0 : 10, 0] }) }] };
   const moved = veiled ? rise : { opacity: come, ...rise };
   // shown for a photograph, a page is as it is at rest: unless it is to open another, which then comes in as it does in use
@@ -120,7 +125,7 @@ function Pages() {
   return (
     <View style={[s.fill, { backgroundColor: C.bg }]}>
       <StatusBar style={C.dark ? 'light' : 'dark'} />
-      <Animated.View style={[s.fill, posed ? null : moved]}><Guard key={`${pages.length} ${at} ${about}`} at={at} first={at === 'home'} home={() => home()}><Screen go={go} back={back} home={home} id={about} /></Guard></Animated.View>
+      <Animated.View style={[s.fill, posed ? null : moved]}><Guard key={`${pages.length} ${at} ${about}`} at={at} first={at === 'home'} home={() => home()}><Screen go={go} back={back} home={home} tab={tab} root={pages.length === 1} id={about} /></Guard></Animated.View>
       {veiled && !posed ? <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: C.bg, pointerEvents: 'none', opacity: come.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }) }]} /> : null}
     </View>
   );

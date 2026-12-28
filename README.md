@@ -249,9 +249,33 @@ tennis broker"), wherever it is given whole (`src/core/brand.js`); under its ico
 ## How it looks
 
 Kept to what matters (Francisco, 25 December 2026, of the third design shown: "That looks great"; "polished, clean, minimalist where it
-counts, meaningful where it needs to"): **the first page** (`src/screens/Home.js`), the last match on its green card, those before it, and
-one button, New Match; **New Match**, a step at a time; **the scoreboard**; and **the match**, told in a sentence, its points as one line,
-then its numbers. Matches and Players are behind one small button, Settings behind the other.
+counts, meaningful where it needs to"): **the first page** (`src/screens/Home.js`); **New Match**, a step at a time; **the scoreboard**;
+and **the match**, told in a sentence, its points as one line, then its numbers.
+
+- **Three places, as The Tennis Broker has its tabs** (Francisco, 28 December 2026: "History and players should be separate buttons and
+  once players section is open add player should be a button like it is on the tennis broker app. When opening the app, i should not
+  open on the last match, starting a match should be like the tennis broker, a button on the side"; "The tennis broker and the tennis
+  umpire should look like a suite of apps from the same family"; `src/ui/tabs.js`): **Home · Players · History**, a house, two people
+  and a clock, filled, as The Tennis Broker's are. On an iPhone a glass bar at the foot; on iPhone Duo closed, and on an iPhone
+  sideways, a glass column of pictures at the foot of the side, under the page's actions; on iPhone Duo open and upright, a glass bar
+  of names along the top. A place is a page of its own, never one over another (`tab` in `src/App.js`), so none has a way back.
+  - **Home** says how you have done, never the last match: the matches won of those played, the latest five as dots, when you last
+    played and how long on court, then Played most, each opening the player's page. **New Match is a lime disc with a plus among the
+    page's actions**, where The Tennis Broker has New Session, with Settings' gear beside it. Somebody new still has the promise, what
+    the app does in three lines and New Match as the button at the foot; while a match is on, the page is Playing Now, as before.
+  - **Players** (`src/screens/Players.js`) is the list, each with their matches won, and **Add Player is a button among its actions**
+    (a person with a plus), asking for the name in iOS's own alert. A swipe removes one; on an open Duo the list and the player picked
+    stand side by side, with the pencil to change the name.
+  - **History** (`src/screens/Matches.js`) is what Matches was without its players: Singles and Doubles, the figures, Records, Your
+    Year, then every match by month.
+- **A page never fades in where iPhone draws Liquid Glass** (Francisco's screenshot, 28 December 2026, of Who's Playing? on iPhone Duo
+  in dark mode: Close, the group's menu and Continue had no glass under them at all). Each page came in by its own opacity going from
+  nothing to whole, and `expo-glass-effect`'s own view says "UIKit silently skips the glass effect when the view's opacity is low, and
+  never installs it again": it waits until what is over it is past 2% before it draws, a figure "chosen through trial and error", so
+  now and then a page's glass was left out for good. Now the page is whole from its first frame and a veil of the ground's colour over
+  it fades away (`Pages` in `src/App.js`); New Match's steps with Reduce Motion, and the toss's two buttons, no longer stand under a
+  fade either. `tools/walk.mjs` walks through a page that came in under the veil (`fade=veil`), and the Mac photographs a page opened
+  from another both ways (`then=new`, `fade=opacity` for the way it was).
 
 - **New Match is a journey of three steps** (Francisco, 27 December 2026: "The app should have a familiar journey like the tennis broker as in
   with steps before the match, one of them being the rules and configuration of the match etc"; `src/screens/New.js`, `src/ui/journey.js`), with
@@ -649,6 +673,14 @@ broker uses, what should vary, where required is the text"; "scores are always t
   Checked: 262 tests with the Watch's Swift twin, 36 walks, the changed pages at the six shapes, and the pictures with long names and
   with ordinary ones, which are drawn as before. The timed tests (`test/umpire.test.mjs`) fail when an export runs beside them: they
   are run alone.
+
+- **1.5.0 (17)**, built on 28 December 2026 on Francisco's "Do all that's needed" (EAS build `ed13c828-3982-4116-ad10-cf4f6fd3e599`,
+  from `claude/umpire` 616dcbb) and in TestFlight at 19:14 UTC, with its notes: Raised Arm among a match's rules on iPhone and on the
+  page under the court on the Watch, told by how the arm moves; the Watch's halves read by one gesture each, so a hold is an ace or a
+  winner every time and the page below swipes back; Undo re-placed; the Watch's own words. Checked on a Mac before it was built: the
+  Watch's pages photographed (run 52359613795) and a finger's taps, holds and swipes played on the largest and the smallest Watch
+  (run 52362327432). The 15th of December's 15 iPhone builds: the next is from 1 January. The same runtime as 1.5.0 (16), so an update
+  from `claude/umpire` reaches both.
 
 ## The website (web/)
 

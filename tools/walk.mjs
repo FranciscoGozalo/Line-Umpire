@@ -62,6 +62,8 @@ class Walk {
       throw new Error(`can't tap ${label}; there is: ${there || 'nothing to tap'}`);
     }
   }
+  // one of the app's places, along its foot (ui/tabs.js)
+  async tab(name) { await this.page.getByRole('tab', { name, exact: true }).first().click({ timeout: 4000 }); }
   // a row that is ticked
   async pick(label) { await this.page.getByRole('checkbox', { name: label }).first().click({ timeout: 4000 }); }
   async sees(what) {
@@ -150,8 +152,7 @@ class Walk {
   }
   async player(name) {
     if (!await this.page.getByRole('header', { name: 'Players', exact: true }).or(this.page.getByRole('heading', { name: 'Players', exact: true })).count()) {
-      await this.tap('Matches');
-      await this.page.getByText('Players', { exact: true }).last().click({ timeout: 4000 });
+      await this.tab('Players');
     }
     await this.page.getByRole('button', { name: new RegExp(`^${name}\\b`) }).first().click({ timeout: 4000 });
     await this.sees(name);
@@ -412,7 +413,7 @@ const WALKS = {
     await w.open();
     const won = played(WON, (await w.now()) - WON * 30000);
     await w.says({ match: won });
-    await w.tap('Matches');
+    await w.tab('History');
     await w.page.getByRole('button', { name: /Morag/ }).first().click();
     await w.sees('Morag won');
     await w.tap('Every Number');
@@ -680,7 +681,7 @@ const WALKS = {
   },
   'the sample match, all the way in and out': async (w) => {
     await w.open('?screen=home&past=0');
-    await w.tap(/Matches/);
+    await w.tab('History');
     await w.tap('See a Sample Match');
     await w.tap('Every Number');
     await w.tap('Back');
@@ -706,7 +707,7 @@ const WALKS = {
     await w.tap('Back');
     await w.sees({ button: 'Every Number' });
     await w.tap('Back');
-    await w.sees('Matches');
+    await w.sees('History');
   },
   'records and a year, and back': async (w) => {
     await w.open('?screen=matches&past=year');
@@ -719,7 +720,26 @@ const WALKS = {
     await w.page.getByText('Reel', { exact: true }).last().click({ timeout: 4000 });
     await w.sees({ button: 'Make the Reel' });
     await w.tap('Back');
-    await w.sees('Matches');
+    await w.sees('History');
+  },
+  /* Where iPhone draws Liquid Glass a page comes in whole, under a veil of the ground's colour that fades away (App.js): shown here as a
+     browser draws it. Once it has gone nothing lies over the page, and a finger reaches it. */
+  'a page that comes in under the veil is whole': async (w) => {
+    await w.open('?screen=home&then=new&names=again&fade=veil');
+    await w.later(1600);
+    await w.sees('Who’s Playing?');
+    await w.later(600);
+    const veil = await w.page.evaluate(() => [...document.querySelectorAll('div')].filter((d) => { const r = d.getBoundingClientRect(); const c = getComputedStyle(d); return r.width >= window.innerWidth && r.height >= window.innerHeight && c.pointerEvents === 'none' && c.position === 'absolute' && c.backgroundColor !== 'rgba(0, 0, 0, 0)'; }).map((d) => Number(getComputedStyle(d).opacity)));
+    if (!veil.length) throw new Error('no veil was drawn');
+    if (veil.some((o) => o > 0.01)) throw new Error(`the veil is still there: ${veil.join(' ')}`);
+    await w.tap('Continue');
+    await w.sees('The Rules');
+    await w.tap('Back');
+    await w.tap('Close');
+    await w.sees('Umpire');
+    await w.later(600);
+    await w.tab('Players');
+    await w.sees('Players');
   },
   // every page there is has a button that leaves it
   'the way out of every page': async (w) => {
@@ -728,7 +748,9 @@ const WALKS = {
     for (const [state, query] of STATES.filter(([, q]) => !/screen=home(&|$)/.test(q))) {
       await w.open(`?${query}`);
       const labels = await w.page.evaluate(() => [...document.querySelectorAll('[role=button]')].filter((b) => b.getAttribute('aria-disabled') !== 'true' && b.getBoundingClientRect().width).map((b) => b.getAttribute('aria-label') || b.textContent));
-      if (!labels.some((l) => OUT.includes(l))) stuck.push(state);
+      // one of the app's places is left by its tabs
+      const tabs = await w.page.evaluate(() => [...document.querySelectorAll('[role=tab]')].filter((b) => b.getBoundingClientRect().width).length);
+      if (!labels.some((l) => OUT.includes(l)) && tabs < 2) stuck.push(state);
     }
     if (stuck.length) throw new Error(`no way out of ${stuck.join(', ')}`);
   },
