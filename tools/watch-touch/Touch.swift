@@ -15,31 +15,37 @@ final class Touch: XCTestCase {
 
     /// What is printed begins with it, where the app was asked to hand a swipe to the page another way.
     private var tag = ""
+    /// What came out other than it should have. Only the app's own way is judged; the others are told.
+    private var misses: [String] = []
+    private var strict = true
 
     override func setUp() { continueAfterFailure = true }
 
-    // The same swipes with the app handing them to the page in other ways: nothing asserted, only told.
-    func testSwipesLate() { another("late") }
-    func testSwipesNative() { another("native") }
+    // The same swipes with the app handing them to the page in other ways (Sample.swipe in the Watch app), each told with its verdict.
     func testSwipesPlain() { another("plain") }
+    func testSwipesRebuild() { another("rebuild") }
+    func testSwipesSlowNoPinch() { another("slow nopinch") }
+    func testSwipesSlowRebuild() { another("slow rebuild") }
 
     private func another(_ how: String) {
         tag = "[\(how)] "
+        strict = false
         app = XCUIApplication()
         app.launchArguments = ["-umpireTouch", "YES", "-umpireSwipe", how]
         app.launch()
-        guard mine.waitForExistence(timeout: 40) else { return print("TOUCH \(tag)no court") }
+        guard mine.waitForExistence(timeout: 40) else { return print("TOUCH \(tag)VERDICT no court") }
         wait(2)
-        mine.tap(); says("a tap, to 15")
-        theirs.tap(); says("theirs, to 15")
-        held(mine, 0, -16); says("held, drifting 16 up, to 30")
-        theirs.tap(); says("theirs, to 30")
-        held(mine, 0, -26); says("held, drifting 26 up, to 40")
-        theirs.tap(); says("theirs, to 40")
-        held(mine, 17, 17); says("held, drifting 24 down and across, to advantage")
-        theirs.tap(); says("theirs, to 40")
-        swipes(strict: false)
-        mine.tap(); says("and a tap, to advantage")
+        mine.tap(); wait(); theirs.tap(); wait()
+        held(mine, 0, -16); wait(); theirs.tap(); wait()
+        held(mine, 0, -26); wait(); theirs.tap(); wait()
+        held(mine, 17, 17); says("a tap and three drifting holds, each answered: advantage")
+        hold(mine.label.contains(", advantage, "), "a tap and three drifting holds: \(mine.label)")
+        theirs.tap(); wait()
+        if swipes(how) {
+            mine.tap(); says("and a tap: advantage")
+            hold(mine.label.contains(", advantage, "), "and a tap: \(mine.label)")
+        }
+        print("TOUCH \(tag)VERDICT \(misses.isEmpty ? "as it should be" : "not: \(misses)")")
         app.terminate()
     }
 
@@ -66,49 +72,63 @@ final class Touch: XCTestCase {
         mine.press(forDuration: 1.9); stands("held longer, for a winner", "advantage", "40")
         theirs.press(forDuration: 0.8); stands("theirs held, for a winner", "40", "40")
 
-        swipes(strict: true)
-        mine.tap(); stands("and a tap still gives the point", "advantage", "40")
+        if swipes("") { mine.tap(); stands("and a tap still gives the point", "advantage", "40") }
         app.terminate()
     }
 
-    /// The page below, and back. A quick swipe upwards from either half turns to it. A slow drag that stops before it lifts may
-    /// turn to it or not, as the page itself would have it: either way one swipe down, or none, is the court again.
-    private func swipes(strict: Bool) {
-        theirs.swipeUp(); back("swiped up from the upper half", below("swiped up from the upper half", must: strict), strict)
-        drag(theirs, 60); back("dragged 60 up from the upper half", below("dragged 60 up from the upper half", must: false), strict)
-        drag(mine, 60); back("dragged 60 up from the lower half", below("dragged 60 up from the lower half", must: false), strict)
-        drag(mine, 120); back("dragged 120 up from the lower half", below("dragged 120 up from the lower half", must: false), strict)
-        mine.swipeUp(); back("swiped up from the lower half", below("swiped up from the lower half", must: strict), strict)
-        says("back on the court")
+    /// The page below, and back. A flick upwards from either half turns to it; a slow drag upwards is a hold taken back, and
+    /// turns nothing. From the page below one swipe down is the court again. how: another way the app was asked to do it, where
+    /// what should come of each differs ("plain": the app turns no page, and the page's own swipe, from Fault, is tried after each).
+    private func swipes(_ how: String) -> Bool {
+        let plain = how.contains("plain"), slow = how.contains("slow")
+        let touches: [(String, Bool, () -> Void)] = [
+            ("flicked up from the upper half", true, { self.theirs.swipeUp() }),
+            ("dragged 60 up from the upper half in 0.6 s", false, { self.drag(self.theirs, 60, 150, 0.1) }),
+            ("dragged 60 up from the upper half in 0.3 s", true, { self.drag(self.theirs, 60, 300, 0) }),
+            ("dragged 60 up from the lower half in 0.6 s", false, { self.drag(self.mine, 60, 150, 0.1) }),
+            ("dragged 120 up from the lower half in 1 s", false, { self.drag(self.mine, 120, 150, 0.1) }),
+            ("flicked up from the lower half", true, { self.mine.swipeUp() }),
+            ("flicked up from the lower half again", true, { self.mine.swipeUp() }),
+        ]
+        for (what, flick, touch) in touches {
+            touch()
+            guard turned(what, !plain && (flick || slow)) else { return false }
+            if plain {
+                app.buttons["Fault"].swipeUp()
+                guard turned("\(what), then swiped up from Fault", true) else { return false }
+            }
+        }
+        return true
     }
 
-    /// A finger down on a half, dragged slowly upwards, and stopped before it lifts.
-    private func drag(_ half: XCUIElement, _ up: CGFloat) {
+    /// A finger down on a half, dragged upwards at that many points a second, and stopped for that long before it lifts.
+    private func drag(_ half: XCUIElement, _ up: CGFloat, _ speed: CGFloat, _ stop: TimeInterval) {
         let from = half.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-        from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: -up)), withVelocity: XCUIGestureVelocity(rawValue: 150), thenHoldForDuration: 0.1)
+        from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: -up)), withVelocity: XCUIGestureVelocity(rawValue: speed), thenHoldForDuration: stop)
     }
 
-    /// Whether the page below the court is on screen.
-    private func below(_ what: String, must: Bool) -> Bool {
+    /// The page below is on screen, or not, as it should be; and from it one swipe down is the court again, from the court
+    /// none. Whether the court is there to go on with.
+    private func turned(_ what: String, _ should: Bool) -> Bool {
         wait(2)
         let more = app.buttons["Set Score"]
-        let there = more.exists && more.isHittable
-        print("TOUCH \(tag)\(what): the page below in reach \(there)")
-        if must { XCTAssertTrue(there, "\(what): the page below") }
-        return there
-    }
-
-    /// From the page below one swipe down is the court again, and from the court none is needed: how many it took is said, and
-    /// what is on screen if it never came.
-    private func back(_ what: String, _ wasBelow: Bool, _ strict: Bool) {
+        let below = more.exists && more.isHittable
         var swipes = 0
         while swipes < 3 && !(mine.exists && mine.isHittable) {
             app.swipeDown(); wait(2)
             swipes += 1
         }
         let there = mine.exists && mine.isHittable
-        print("TOUCH \(tag)\(what), then back: the court \(there ? "after \(swipes)" : "not after \(swipes)")\(there ? "" : "; on screen \(app.buttons.allElementsBoundByIndex.map { "\($0.label) \(Int($0.frame.minY))" })")")
-        if strict { XCTAssertTrue(there && swipes == (wasBelow ? 1 : 0), "\(what): the court again in \(wasBelow ? 1 : 0), not \(swipes)") }
+        print("TOUCH \(tag)\(what): the page below \(below ? "came" : "did not come"), the court \(there ? "after \(swipes)" : "not after \(swipes)")\(there ? "" : "; on screen \(app.buttons.allElementsBoundByIndex.map { "\($0.label) \(Int($0.frame.minY))" })")")
+        hold(below == should, "\(what): the page below \(below ? "came" : "did not come")")
+        hold(there && swipes == (below ? 1 : 0), "\(what): the court \(there ? "after \(swipes)" : "not after \(swipes)")")
+        return there
+    }
+
+    /// It is as it should be: judged for the app's own way, noted for the others.
+    private func hold(_ right: Bool, _ what: String) {
+        if !right { misses.append(what) }
+        if strict { XCTAssertTrue(right, what) }
     }
 
     /// What each half now shows, told and not judged.

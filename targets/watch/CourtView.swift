@@ -113,16 +113,6 @@ private struct Strip: View {
 /// A finger on a half as of its latest move (Row.last).
 private final class Last { var finger: Finger? = nil }
 
-/// A half's own gesture, taken before the page's or alongside it.
-private struct Touched<Touch: Gesture>: ViewModifier {
-    let touch: Touch
-    let alongside: Bool
-
-    func body(content: Content) -> some View {
-        if alongside { content.simultaneousGesture(touch) } else { content.gesture(touch) }
-    }
-}
-
 /// One half of the scoreboard, all of it to be tapped or held: who they are, its games, and its points, the largest thing there is.
 private struct Row: View {
     @EnvironmentObject private var umpire: Umpire
@@ -149,13 +139,13 @@ private struct Row: View {
     var body: some View {
         face
             .opacity(finger?.touch == .on && held == nil ? 0.75 : 1)
-            .modifier(Touched(touch: touch, alongside: Sample.swipe == "native"))
+            .gesture(touch)
             // what it is held for is counted from the moment a finger is on it, and dropped when it has gone, lifted or slid off
             .onChange(of: finger?.touch) { _, touch in
                 if Sample.touching { NSLog("[Umpire] touch: half %d %@", side, touch.map { "\($0)" } ?? "gone") }
                 umpire.press(side, touch == .on)
-                // taken from the half before it lifted, a swipe upwards is still one
-                if touch == nil, last.finger?.touch == .swiped { last.finger = nil; below() }
+                // taken from the half before it lifted, a flick upwards is still one
+                if touch == nil, let was = last.finger, was.touch == .swiped { last.finger = nil; below(was, at: Date()) }
             }
             // taken away with a finger still on it, what it was held for goes with it (and only then: a half that comes and goes
             // as the page is laid out has nothing of its own to drop)
@@ -178,8 +168,9 @@ private struct Row: View {
     }
 
     /// The finger itself, from the moment it comes down. Lifted while still on the half, it gives the point, as whatever it was
-    /// held for; lifted from a swipe upwards, it turns to the page below (only then: turned under a finger still down, that page
-    /// took the rest of the swipe for its own).
+    /// held for; lifted from a flick upwards, it turns to the page below (only then: turned under a finger still down, that page
+    /// took the rest of the swipe for its own). The page can't follow the finger by itself: a half that takes the finger keeps
+    /// it from the page, alongside it or not (tools/watch-touch, run 52282715429).
     private var touch: some Gesture {
         DragGesture(minimumDistance: 0, coordinateSpace: .global)
             .updating($finger) { now, finger, _ in
@@ -194,16 +185,16 @@ private struct Row: View {
                 lifted.moved(now.translation, at: now.time)
                 if Sample.touching { NSLog("[Umpire] touch: lifted %d %@ after %.2f at %.0f, %.0f", side, "\(lifted.touch)", now.time.timeIntervalSince(lifted.began), Double(now.translation.width), Double(now.translation.height)) }
                 if lifted.touch == .on { umpire.point(side) }
-                if lifted.touch == .swiped { below() }
+                if lifted.touch == .swiped { below(lifted, at: now.time) }
             }
     }
 
-    /// The page below the court, as a swipe upwards turns to.
-    private func below() {
-        switch Sample.swipe {
-        case "plain", "native": break
-        case "late": DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { withAnimation { umpire.page = 1 } }
-        default: withAnimation { umpire.page = 1 }
+    /// The page below the court, as a flick upwards turns to.
+    private func below(_ finger: Finger, at lifted: Date) {
+        guard finger.turns(at: lifted) || Sample.swipe.contains("slow"), !Sample.swipe.contains("plain") else { return }
+        withAnimation {
+            umpire.page = 1
+            if Sample.swipe.contains("rebuild") { umpire.turned += 1 }
         }
     }
 
