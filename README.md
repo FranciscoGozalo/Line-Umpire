@@ -560,6 +560,30 @@ broker uses, what should vary, where required is the text"; "scores are always t
   too, run 52197229461) and in TestFlight at 01:09 UTC, with its notes; the 14th of December's 15 iPhone builds. It is the build chosen
   for the App Store's version, which is 1.5.0 as the build is. JavaScript changes after it go as updates from `claude/umpire` (runtime
   1.5.0), on Francisco's word.
+- **The first update to 1.5.0 (16)**, sent on 28 December 2026 at 07:00 UTC (update group `87a77ba3-f98a-43d8-8204-bb78c029472a`,
+  from `claude/umpire` 6237a02; JavaScript only), under Francisco's "Fix everything you can, review, see missing features you would
+  want to add (you have authorisation to do it)" and "App must be ready for full distribution":
+  - **Say It As.** Players' Names: play a name, and under it, beside Record Again, Say It As takes the name typed the way it sounds
+    ("Shiv-awn" for Siobhan) and records it again that way, with the person's own ElevenLabs credits, as The Tennis Broker has for its
+    players. Kept on this iPhone (`sayings` in the app's own file; `core/groups.js` `withSaying`, `saidAs`; `names.js` `sayAs`). A
+    recording is still known by the name as written, so nothing else changes; the pairs that name is in are recorded anew as they are
+    next wanted; a name from a group of The Tennis Broker's keeps the group's own Say It As until one is typed here. Brackets are taken
+    out of what is typed (they would be read as directions to the voice), and it is 40 letters at most. Not heard against the real
+    ElevenLabs here: a walk plays it against a stand-in.
+  - **Is Apple's model working?** (Francisco: "How can I tell if the apple ai model ia working?") Settings has A Match's Summary:
+    Apple Intelligence, Ready, Getting Ready or Not Available, asked again each time the app comes back (`summary.js` `writesState`). A
+    summary Apple's model wrote already says so under it.
+  - **The Health app is named** where App Review looks for it (guideline 2.5.1): under From Apple Watch on a match's page ("Apple Watch
+    saves the match to Health as a tennis workout.") and in the App Store description, which is on the App Store's page.
+  - **What each company is sent**, in full, on the two Connect pages: ElevenLabs the names, a reel's words and a description of its
+    music; Claude a match's score and numbers, the time of day and the weather, and never a name.
+  - **A long name is whole in a picture and a reel.** A text is measured at the size it is drawn at (`studio/draw.js` `fits`): large type
+    is set tighter than small, so a size worked out from the width at another size ran past its room just under 48 points, and the name
+    was cut for it. One long name shared in full stands on two lines, as a pair does, and where one side does the other does too. Found
+    on the Mac's photographs of the long-name pages on real iOS (run 52197229461), which were otherwise as they should be.
+  Checked: 262 tests with the Watch's Swift twin, 36 walks, the changed pages at the six shapes, and the pictures with long names and
+  with ordinary ones, which are drawn as before. The timed tests (`test/umpire.test.mjs`) fail when an export runs beside them: they
+  are run alone.
 
 ## The website (web/)
 
