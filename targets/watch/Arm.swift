@@ -10,13 +10,15 @@ final class Arm {
     private let motion = CMMotionManager()
     private var raise = Raise()
     private var worn = Worn()
+    /// How it has to move: the Watch's own, or as iPhone says (Umpire.feels).
+    var feel = Raise.Feel() { didSet { raise.feel = feel } }
     private var left = true
 
     /// Watches for a raised arm, or no longer.
     func watch(_ on: Bool, then: @escaping () -> Void) {
         guard on != motion.isDeviceMotionActive, motion.isDeviceMotionAvailable else { return }
         guard on else { return motion.stopDeviceMotionUpdates() }
-        raise = Raise()
+        raise = Raise(feel)
         left = WKInterfaceDevice.current().wristLocation == .left
         motion.deviceMotionUpdateInterval = 1 / 30
         motion.startDeviceMotionUpdates(to: .main) { [weak self] seen, _ in

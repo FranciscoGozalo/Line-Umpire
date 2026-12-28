@@ -18,7 +18,6 @@ struct RootView: View {
                         MoreView(page: $umpire.page).tag(1)
                     }
                     .tabViewStyle(.verticalPage)
-                    .scrollDisabled(Umpire.way == "b" && umpire.pressing)
                 }
             }
             .onAppear { umpire.page = ["more", "server", "put", "court", "ending"].contains(umpire.shown) ? 1 : 0 }
@@ -50,6 +49,18 @@ struct MoreView: View {
                         guard let match = umpire.match else { return }
                         if match.setup.isPair(0) || match.setup.isPair(1) { choosing = true } else { umpire.serves(1 - match.score.turnNow.side); page = 0 }
                     }
+                }
+                // a fault with no hand on the screen, turned on or off as they play (Francisco, 28 December 2026: "after a match starts,
+                // theres no way to enable/disable it"): only where faults are recorded at all
+                if umpire.settings.faults {
+                    // where an arm can't be watched for, what it needs stands in place of a state it couldn't keep to
+                    let state = !umpire.canArm ? "Requires Match as a Workout" : umpire.settings.arm ? "On" : "Off"
+                    Button { umpire.change { $0.arm.toggle() } } label: { label("Raised Arm", "hand.raised.fill", value: state, lit: umpire.canArm && umpire.settings.arm) }
+                        .disabled(!umpire.canArm)
+                        .accessibilityLabel("Raised Arm")
+                        .accessibilityValue(state)
+                        .accessibilityHint("Raise your arm sharply to record a fault.")
+                        .accessibilityAddTraits(.isToggle)
                 }
                 Button { booking = true } label: { label("Court Time", "clock", value: umpire.courtUntil.map { "Until \(CourtTimeView.words($0))" }) }
                 Button(role: .destructive) { asking = true } label: { label("End Match", "flag.checkered", .red) }
@@ -91,12 +102,13 @@ struct MoreView: View {
         Button(action: action) { label(title, symbol) }
     }
 
-    private func label(_ title: String, _ symbol: String, _ colour: Color? = nil, value: String? = nil) -> some View {
+    /// lit: its value in the app's lime, as something that is on.
+    private func label(_ title: String, _ symbol: String, _ colour: Color? = nil, value: String? = nil, lit: Bool = false) -> some View {
         HStack(spacing: 8) {
             Image(systemName: symbol).frame(width: 21).foregroundStyle(colour ?? Color.soft)
             VStack(alignment: .leading, spacing: 0) {
                 Text(title).foregroundStyle(colour ?? Color.white).lineLimit(1).minimumScaleFactor(0.7)
-                if let value { Text(value).font(.system(size: 13)).foregroundStyle(Color.soft).lineLimit(1) }
+                if let value { Text(value).font(.system(size: 13)).foregroundStyle(lit ? Color.lime : Color.soft).lineLimit(2).fixedSize(horizontal: false, vertical: true) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }

@@ -12,6 +12,7 @@
    A match can be ended here too, and one the Watch no longer has isn't held on to (Francisco, 26 December 2026: "every time
    I'm opening the app, I'm stuck on a match that doesn't exist"): letGo and takeIn, below. */
 import { tossLines } from './ahead.js';
+import { armHeard } from './arm.js';
 import { editMatch, endMatch, isOver, newer, playBegins, readMatch, servesFirst, setupOf, tossIs } from './match.js';
 import { asNamed } from './rename.js';
 
@@ -164,5 +165,7 @@ export function takeIn(mine, theirs) {
   // a toss being made there: what may be said of it
   if (theirs.sentAt) out.tossing = theirs.toss ? tossLines(setupOf(theirs.toss.setup), Number(theirs.toss.way) || 0, [0, 1].includes(theirs.toss.won) ? theirs.toss.won : null) : null;
   if (theirs.people) out.people = remember(out.people, names(theirs.people).filter((n) => !names(out.dropped).includes(n)));
+  // Raised Arm as the Watch has it, if that is the later word on it
+  if (theirs.arm) out.arm = armHeard(out.arm, theirs.arm);
   return out;
 }

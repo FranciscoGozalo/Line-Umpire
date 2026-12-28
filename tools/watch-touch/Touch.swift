@@ -1,55 +1,74 @@
 // The Watch app touched as a finger touches it, on a Mac's simulator (tools/watch-touch/add.rb puts this in the Xcode project;
-// .github/workflows/ios-simulator.yml, only: touch): a tap, a half held, a half held with the finger drifting as a real one does, and
-// a swipe to the page below. The app begins a match by itself (-umpireTouch), you to serve, and says in its log what it made of
-// each touch; what is read back from the screen is printed here, each line beginning TOUCH.
+// .github/workflows/ios-simulator.yml, only: touch): a tap, a half held, a half held with the finger drifting as a real one does, a
+// finger that slides away, and a swipe to the page below and back. The app begins a match by itself (-umpireTouch), you to serve,
+// and says in its log what it made of each touch; what is read back from the screen is printed here, each line beginning TOUCH.
+//
+// It was written to find why a hold only sometimes took (Francisco, 28 December 2026): with each half a button, a finger that
+// drifted 16 points gave neither the shot nor the point, here as on a wrist. Each of yours is followed by one of theirs, so that
+// the game stays at deuce and you serve throughout: held, your half says Ace, and held for longer, Winner.
 import XCTest
 
 final class Touch: XCTestCase {
+    private var app: XCUIApplication!
+    private var mine: XCUIElement { app.descendants(matching: .any).matching(identifier: "half0").firstMatch }
+    private var theirs: XCUIElement { app.descendants(matching: .any).matching(identifier: "half1").firstMatch }
+
     override func setUp() { continueAfterFailure = true }
 
     func testTouches() {
-        let ways = (ProcessInfo.processInfo.environment["UMPIRE_WAYS"] ?? "a b c e").split(separator: " ").map(String.init)
-        for way in ways { play(way) }
-    }
-
-    private func play(_ way: String) {
-        let app = XCUIApplication()
-        app.launchArguments = ["-umpireTouch", "YES", "-umpireHold", way]
+        app = XCUIApplication()
+        app.launchArguments = ["-umpireTouch", "YES"]
         app.launch()
-        let mine = app.descendants(matching: .any).matching(identifier: "half0").firstMatch
-        let theirs = app.descendants(matching: .any).matching(identifier: "half1").firstMatch
-        guard mine.waitForExistence(timeout: 30) else {
-            print("TOUCH \(way) no court")
-            XCTFail("no court, \(way)")
-            return app.terminate()
-        }
+        guard mine.waitForExistence(timeout: 40) else { return XCTFail("no court") }
         wait(2)
-        func said(_ what: String) { print("TOUCH \(way) \(what): \(mine.label) | \(theirs.label)") }
-        said("begun")
-        // deuce is kept to, so that you serve throughout: each of yours is followed by one of theirs
-        mine.tap(); wait(); said("a tap")
-        theirs.tap(); wait(); said("a tap on theirs")
-        mine.press(forDuration: 0.9); wait(); said("held still, for an ace")
-        theirs.tap(); wait()
-        drift(mine, 0, -6); wait(); said("held, drifting 6 up")
-        theirs.tap(); wait()
-        drift(mine, 0, -16); wait(); said("held, drifting 16 up")
-        theirs.tap(); wait()
-        drift(mine, 16, 0); wait(); said("held, drifting 16 across")
-        theirs.tap(); wait()
-        mine.press(forDuration: 1.9); wait(); said("held longer, for a winner")
-        theirs.press(forDuration: 0.9); wait(); said("theirs held, for a winner")
-        mine.swipeUp(); wait(2)
-        let more = app.buttons["End Match"]
-        print("TOUCH \(way) swiped up from a half: End Match there \(more.exists), in reach \(more.exists && more.isHittable) | \(mine.exists ? mine.label : "no half")")
+        stands("begun", "love", "love")
+        mine.tap(); stands("a tap", "15", "love")
+        theirs.tap(); stands("a tap on theirs", "15", "15")
+        mine.press(forDuration: 0.8); stands("held still, for an ace", "30", "15")
+        theirs.tap(); stands("theirs", "30", "30")
+        held(mine, 0, -6); stands("held, drifting 6 up", "40", "30")
+        theirs.tap(); stands("theirs", "40", "40")
+        held(mine, 0, -16); stands("held, drifting 16 up", "advantage", "40")
+        theirs.tap(); stands("theirs", "40", "40")
+        held(mine, 16, 0); stands("held, drifting 16 across", "advantage", "40")
+        theirs.tap(); stands("theirs", "40", "40")
+        held(mine, 17, 17); stands("held, drifting 24 down and across", "advantage", "40")
+        theirs.tap(); stands("theirs", "40", "40")
+        held(mine, 45, 0); stands("slid 45 across: nothing", "40", "40")
+        mine.press(forDuration: 1.9); stands("held longer, for a winner", "advantage", "40")
+        theirs.press(forDuration: 0.8); stands("theirs held, for a winner", "40", "40")
+
+        // the page below: a quick swipe from a half, and back; then a slower one, from the lower half, which has the room
+        let more = app.buttons["Set Score"]
+        theirs.swipeUp(); wait(2)
+        print("TOUCH swiped up from a half: the page below in reach \(more.exists && more.isHittable)")
+        XCTAssertTrue(more.exists && more.isHittable, "a swipe up from a half opens the page below")
+        app.swipeDown(); wait(2)
+        XCTAssertTrue(mine.exists && mine.isHittable, "and a swipe down is the court again")
+        stands("back on the court", "40", "40")
+        let from = theirs.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: -60)), withVelocity: XCUIGestureVelocity(rawValue: 150), thenHoldForDuration: 0.1); wait(2)
+        print("TOUCH dragged up from a half: the page below in reach \(more.exists && more.isHittable)")
+        XCTAssertTrue(more.exists && more.isHittable, "a slower drag up from a half opens it too")
+        app.swipeDown(); wait(2)
+        stands("back on the court again", "40", "40")
+        mine.tap(); stands("and a tap still gives the point", "advantage", "40")
         app.terminate()
-        wait()
     }
 
-    /// A finger down in the middle of a half, drifting a few points, and staying down: long enough in all for an ace.
-    private func drift(_ half: XCUIElement, _ across: CGFloat, _ down: CGFloat) {
+    /// A finger down in the middle of a half, then drifting that far as it stays down: about a second in all, which is an ace's hold.
+    private func held(_ half: XCUIElement, _ across: CGFloat, _ down: CGFloat) {
         let from = half.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-        from.press(forDuration: 0.25, thenDragTo: from.withOffset(CGVector(dx: across, dy: down)), withVelocity: XCUIGestureVelocity(rawValue: 40), thenHoldForDuration: 0.9)
+        from.press(forDuration: 0.3, thenDragTo: from.withOffset(CGVector(dx: across, dy: down)), withVelocity: XCUIGestureVelocity(rawValue: 80), thenHoldForDuration: 0.4)
+    }
+
+    /// The points each half now shows, once the touch has been taken.
+    private func stands(_ what: String, _ yours: String, _ theirs: String) {
+        wait()
+        let now = (mine.exists ? mine.label : "no half", self.theirs.exists ? self.theirs.label : "no half")
+        print("TOUCH \(what): \(now.0) | \(now.1)")
+        XCTAssertTrue(now.0.contains(", \(yours), "), "\(what): yours \(now.0), not \(yours)")
+        XCTAssertTrue(now.1.contains(", \(theirs), "), "\(what): theirs \(now.1), not \(theirs)")
     }
 
     private func wait(_ seconds: TimeInterval = 1.3) { Thread.sleep(forTimeInterval: seconds) }

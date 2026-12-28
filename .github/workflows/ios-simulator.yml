@@ -120,31 +120,37 @@ jobs:
           grep -q "won 01010001, shots 20112012" sim-shots/log.txt
           shoot small '4[012]mm'
 
-      # The iPhone app, with the Watch app inside it as it ships (each target for its own simulator: so no -sdk here).
-      # The Watch app touched as a finger touches it (tools/watch-touch): what a tap, a hold, a hold that drifts and a swipe each
-      # come to, in the ways named in pages (a b c …; none: the test's own list). Its log and what it read off the screen are kept.
+      # The Watch app touched as a finger touches it (tools/watch-touch): a tap, a hold, a hold that drifts, a finger that slides away,
+      # and a swipe to the page below and back, on its largest and its smallest. Each has to come to what it should on the screen, and
+      # the app's own log has to tell of the same points in the same order.
       - name: Touch the Watch app
         if: inputs.only == 'touch'
-        env:
-          TEST_RUNNER_UMPIRE_WAYS: ${{ inputs.pages }}
         run: |
           PROJECT=$(ls -d ios/*.xcodeproj | head -1)
           ruby tools/watch-touch/add.rb "$PROJECT"
-          read RUNTIME KIND < <(node tools/simulator.cjs watchOS 'Series.*46mm')
-          SIM=$(xcrun simctl create "Umpire touched" "$KIND" "$RUNTIME")
-          xcrun simctl boot "$SIM" || true
-          xcrun simctl bootstatus "$SIM" -b
           mkdir -p sim-shots
-          [ -n "$TEST_RUNNER_UMPIRE_WAYS" ] || unset TEST_RUNNER_UMPIRE_WAYS
-          xcodebuild test -project "$PROJECT" -scheme WatchTouch -destination "platform=watchOS Simulator,id=$SIM" \
-            -derivedDataPath build-touch -parallel-testing-enabled NO \
-            CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=YES COMPILER_INDEX_STORE_ENABLE=NO > sim-shots/touch-xcodebuild.txt 2>&1 || echo "xcodebuild test: $?"
-          grep -E "TOUCH |error:|Test Case|Executed|\*\* TEST|Testing failed|Test Suite" sim-shots/touch-xcodebuild.txt | tee sim-shots/touch.txt || true
-          tail -n 40 sim-shots/touch-xcodebuild.txt
-          xcrun simctl spawn "$SIM" log show --last 20m --style compact --predicate 'process == "UmpireWatch" AND eventMessage CONTAINS "[Umpire] touch"' | tee sim-shots/touch-log.txt || true
-          xcrun simctl io "$SIM" screenshot sim-shots/touch-end.png || true
-          grep -q "TOUCH " sim-shots/touch.txt
+          WANT="0 plain,1 plain,0 Ace,1 plain,0 Ace,1 plain,0 Ace,1 plain,0 Ace,1 plain,0 Ace,1 plain,0 Winner,1 Winner,0 plain,"
+          touch_it() {
+            read RUNTIME KIND < <(node tools/simulator.cjs watchOS "$2")
+            SIM=$(xcrun simctl create "Umpire touched $1" "$KIND" "$RUNTIME")
+            xcrun simctl boot "$SIM" || true
+            xcrun simctl bootstatus "$SIM" -b
+            xcodebuild test -project "$PROJECT" -scheme WatchTouch -destination "platform=watchOS Simulator,id=$SIM" \
+              -derivedDataPath build-touch -parallel-testing-enabled NO \
+              CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=YES COMPILER_INDEX_STORE_ENABLE=NO > "sim-shots/touch-$1-xcodebuild.txt" 2>&1 || echo "xcodebuild test: $?"
+            grep -E "TOUCH |error:|XCTAssert|Test Case|Executed|\*\* TEST|Testing failed" "sim-shots/touch-$1-xcodebuild.txt" | tee "sim-shots/touch-$1.txt" || true
+            xcrun simctl spawn "$SIM" log show --last 20m --style compact --predicate 'process == "UmpireWatch" AND eventMessage CONTAINS "[Umpire] touch"' | tee "sim-shots/touch-$1-log.txt" || true
+            xcrun simctl io "$SIM" screenshot "sim-shots/touch-$1-end.png" || true
+            GOT=$(sed -n 's/.*\[Umpire\] touch: point \(.*\)$/\1/p' "sim-shots/touch-$1-log.txt" | tr '\n' ',')
+            echo "$1: $GOT"
+            grep -q "\*\* TEST SUCCEEDED \*\*" "sim-shots/touch-$1-xcodebuild.txt" || { tail -n 60 "sim-shots/touch-$1-xcodebuild.txt"; echo "$1: the touches did not all come to what they should"; return 1; }
+            [ "$GOT" = "$WANT" ] || { echo "$1: the log tells of other points than $WANT"; return 1; }
+            xcrun simctl shutdown "$SIM" || true
+          }
+          touch_it large 'Series.*4[56]mm'
+          touch_it small '4[012]mm'
 
+      # The iPhone app, with the Watch app inside it as it ships (each target for its own simulator: so no -sdk here).
       - name: Build for the simulator
         if: inputs.only != 'watch' && inputs.only != 'touch'
         run: |

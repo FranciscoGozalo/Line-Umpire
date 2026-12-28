@@ -28,8 +28,10 @@ final class WCSession {
     /// What iPhone has been asked to say, and when; and the match as it was last told.
     var asked: [(say: [String], at: Date)] = []
     var match: [String: Any] = [:]
+    /// And all of what it was last told.
+    var told: [String: Any] = [:]
     func activate() { delegate?.session(self, activationDidCompleteWith: .activated, error: nil) }
-    func updateApplicationContext(_ context: [String: Any]) throws { match = context["match"] as? [String: Any] ?? [:] }
+    func updateApplicationContext(_ context: [String: Any]) throws { match = context["match"] as? [String: Any] ?? [:]; told = context }
     func transferUserInfo(_ info: [String: Any]) {}
     func sendMessage(_ message: [String: Any], replyHandler: (([String: Any]) -> Void)?, errorHandler: ((Error) -> Void)?) {
         if let say = message["say"] as? [[String]] { asked.append((say.flatMap { $0 }, Date())) }
@@ -38,7 +40,7 @@ final class WCSession {
 
 final class Workout {
     static let shared = Workout(), ends: Double = 3600
-    let running = false
+    let running = false, refused = false
     func start() {}
     func stop() {}
     func stop(_ done: @escaping (Measured?) -> Void) { done(nil) }
@@ -53,6 +55,7 @@ final class Pulse {
 final class Arm {
     static let shared = Arm()
     private(set) var on = false
+    var feel = Raise.Feel()
     func watch(_ on: Bool, then: @escaping () -> Void) { self.on = on }
     func tapped() {}
 }

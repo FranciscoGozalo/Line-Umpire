@@ -40,6 +40,18 @@ const PLAYED = [
 /* And as it opens (Francisco: "Shouldn't toss a coin be part of the match itself?"; "Warm up is before toss"): w the warm-up ended; A and B who
    serves first, by hand; x and y which of the pair; t the coin settled on side 1, S and R what they chose; p Play; u Undo; and said on iPhone,
    W, T and P each with what went before, or b for side 1. How many times iPhone was asked to say something, at which taps, and where it stands. */
+/* Raised Arm on or off, which New Match on iPhone has too (src/core/arm.js): a and o turned on and off there; q as iPhone had it long ago; O it and
+   F Record Faults turned off on the Watch; r an arm raised. How the Watch then has it, and what it last told iPhone: on or off, "since" once it has
+   been changed on either, and "cannot" as no workout here keeps the Watch awake to it. (The Watch tells iPhone when it is changed there, and with
+   every call.) */
+const ARMED = [
+  ['turned on from iPhone, and an arm raised is a fault', 'a...r..', 'quiet', 'arm on faults told on since cannot', ' second serve'],
+  ['and off again from there', 'a.o.r..', 'quiet', 'arm off faults told off as it was cannot', ' first serve'],
+  ['what iPhone had before it was last changed here is not gone back to', 'O.q.r..', 'quiet arm', 'arm off faults told off since cannot', ' first serve'],
+  ['turned on from iPhone, the faults it is for are on too', 'F.a...r..', 'quiet', 'arm on faults told on since cannot', ' second serve'],
+  ['and with those turned off on the Watch, iPhone hears that it is off', 'a.F.r..', 'quiet', 'arm on no faults told off since cannot', ' first serve'],
+];
+
 const OPENED = [
   ['begun, it waits for who serves first, and nothing is called or scored', '0.f.', 'opening', [], 'server 0'],
   ['by hand, and play begins with its first call', 'B.0.', 'opening', [1, 2], 'play begun 1'],
@@ -61,8 +73,8 @@ test('faults, lets and a raised arm, as they are called', { skip: there ? false 
     // its own code, without the names of Apple's parts
     const own = join(dir, 'Umpire.swift'), play = join(dir, 'play');
     writeFileSync(own, readFileSync(join(root, 'targets/watch/Umpire.swift'), 'utf8').replace(/^import (Accessibility|SwiftUI|WatchConnectivity|WatchKit)$/gm, ''));
-    execFileSync(swiftc, ['tools/swift-check/match/main.swift', 'tools/swift-check/match/apple.swift', own, ...['Score', 'Calls', 'Match', 'Start', 'Coin'].map((f) => `targets/watch/${f}.swift`), '-o', play], { cwd: root, stdio: 'pipe' });
-    const said = await Promise.all([...PLAYED, ...OPENED].map(([, taps, says], n) => new Promise((ok, no) => {
+    execFileSync(swiftc, ['tools/swift-check/match/main.swift', 'tools/swift-check/match/apple.swift', own, ...['Score', 'Calls', 'Match', 'Start', 'Coin', 'Raise'].map((f) => `targets/watch/${f}.swift`), '-o', play], { cwd: root, stdio: 'pipe' });
+    const said = await Promise.all([...PLAYED, ...OPENED, ...ARMED].map(([, taps, says], n) => new Promise((ok, no) => {
       const home = join(dir, `home${n}`);
       mkdirSync(home); // each keeps its own match
       execFile(play, [taps, says], { env: { ...process.env, HOME: home, CFFIXED_USER_HOME: home }, timeout: 60000 }, (e, out) => (e ? no(e) : ok(out.trim().split('\n'))));
@@ -82,6 +94,13 @@ test('faults, lets and a raised arm, as they are called', { skip: there ? false 
         const lines = said[PLAYED.length + n];
         assert.deepEqual([...new Set(lines.filter((l) => /^\d/.test(l)).map((l) => Number(l.split(' ')[0])))], calls, lines.join('; '));
         assert.equal(lines.find((l) => l.startsWith('opens')).replace(/^opens| {2,}|\s+$/g, ' ').replace(/ +/g, ' ').trim(), stands);
+      });
+    }
+    for (const [n, [what, , , arm, stands]] of ARMED.entries()) {
+      await t.test(what, () => {
+        const lines = said[PLAYED.length + OPENED.length + n];
+        assert.equal(lines.find((l) => l.startsWith('arm')), arm, lines.join('; '));
+        assert.equal(lines.find((l) => l.startsWith('match')), `match ${stands}`, lines.join('; '));
       });
     }
   } finally {

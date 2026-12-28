@@ -1,0 +1,40 @@
+/* The arm thrown up for a fault on Apple Watch (targets/watch/Raise.swift): whether it is on, which both keep, and how it has to move.
+
+   Raised Arm is the Watch's own option, and part of a match's rules here too (Francisco, 28 December 2026: "The raised arm option
+   should be part of the match setup on the phone"): { on, at, known }, at being when it was last turned on or off (ms), on either.
+   The later stands on both, and at the same moment the Watch's does, as it is the Watch that acts on it. known: the Watch has said
+   it has it; one from before 1.6.0 says nothing of it, and takes nothing of it, so it isn't offered here until then. can: the Watch
+   can watch for an arm at all, which it does only while the match is a workout there. */
+export const armOf = (a) => ({ on: !!a && a.on === true, at: a && Number(a.at) > 0 ? Number(a.at) : 0, known: !!a && a.known === true, can: !a || a.can !== false });
+// turned on or off here
+export const armTurned = (arm, on, now) => ({ ...armOf(arm), on: !!on, at: Math.max(Number(now) || 0, armOf(arm).at + 1) });
+// what the Watch says of it taken in: theirs is { on, at }, or nothing from a Watch that doesn't have it
+export function armHeard(mine, theirs) {
+  const a = armOf(mine);
+  if (!theirs || typeof theirs !== 'object' || typeof theirs.on !== 'boolean') return a;
+  const at = Number(theirs.at) > 0 ? Number(theirs.at) : 0;
+  const can = theirs.can !== false;
+  return at >= a.at ? { on: theirs.on, at, known: true, can } : { ...a, known: true, can };
+}
+// what the Watch is told of it
+export const armTold = (arm) => ({ on: armOf(arm).on, at: armOf(arm).at });
+
+/* How it has to move, as the Watch has it built in, and what iPhone tells the Watch of that. The numbers were reasoned from how
+   arms move, not measured on one, so they can be changed here and reach the Watch with an update of iPhone's app, without a new
+   build: whatever FEEL names stands over the Watch's own.
+
+   high, low: how far up the hand points (1 straight up, 0 level) to count as raised, and as lowered. within, quick: from rest to
+   raised within this many seconds, its fastest turn at least this many radians a second. calm: at rest, turning no faster than this.
+   straight: how much of its swing has to be lift. held, still: stopped there this long, turning no faster than this. gives: given up
+   if it hasn't stopped after this long. */
+export const ARM_FEEL = { high: 0.85, low: 0.35, within: 0.3, quick: 11, calm: 3, straight: 0.8, held: 0.35, still: 2.5, gives: 1.2 };
+/* And a half held down for an ace or a winner (Umpire.swift Holds): hold, how many seconds before it says the first thing it can, and
+   next, how many more before the second. */
+export const HOLD_FEEL = { hold: 0.5, next: 0.8 };
+const OWN = { ...ARM_FEEL, ...HOLD_FEEL };
+
+// What is changed from those, if anything: { quick: 9.5 } would ask a little less of the arm, { hold: 0.6 } a longer hold of the finger.
+const FEEL = {};
+
+// What the Watch is told: only numbers it knows, and only where they differ from its own.
+export const armFeel = (feel = FEEL) => Object.fromEntries(Object.entries(feel).filter(([k, v]) => k in OWN && Number.isFinite(v) && v !== OWN[k]));

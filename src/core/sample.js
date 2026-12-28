@@ -162,6 +162,8 @@ export function sampleFor(query) {
       // said=Priya:Pree-ya: a name typed the way it sounds (Say It As)
       sayings: q.said ? Object.fromEntries(q.said.split(',').map((p) => p.split(':')).filter((p) => p.length === 2).map(([k, v]) => [k.toLowerCase(), v])) : {},
       caption: q.match === 'called' ? 'Thirty–all' : q.match === 'deuce' ? 'Advantage Morag' : '',
+      // Raised Arm as the Watch has it: arm=1 on, arm=none a Watch from before it
+      arm: q.arm === 'none' ? null : { on: q.arm === '1', at: 0, known: true },
     },
   };
 }

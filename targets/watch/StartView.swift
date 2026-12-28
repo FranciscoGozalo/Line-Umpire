@@ -187,8 +187,8 @@ struct OptionsView: View {
                     }
                 }
                 Toggle(isOn: Binding(get: { umpire.settings.arm }, set: { on in umpire.change { $0.arm = on } })) {
-                    words("Raised Arm", "Quickly raise the arm you wear Apple Watch on, and hold it straight up until you feel a tap."
-                        + (umpire.settings.workout && !Workout.shared.refused ? "" : " Requires Match as a Workout."))
+                    words("Raised Arm", "Swing the arm you wear Apple Watch on sharply up from your side, and hold it straight up until you feel a tap."
+                        + (umpire.canArm ? "" : " Requires Match as a Workout."))
                 }
                 .id("arm")
             }
