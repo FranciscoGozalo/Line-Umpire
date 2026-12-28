@@ -20,7 +20,7 @@ struct RootView: View {
                     .tabViewStyle(.verticalPage)
                 }
             }
-            .onAppear { umpire.page = ["more", "server", "put", "court", "ending"].contains(umpire.shown) ? 1 : 0 }
+            .onAppear { umpire.page = ["more", "morearm", "server", "put", "court", "ending"].contains(umpire.shown) ? 1 : 0 }
         } else {
             StartView()
         }
@@ -37,36 +37,41 @@ struct MoreView: View {
     @State private var booking = false
 
     var body: some View {
-        ScrollView {
-            VStack(spacing: 6) {
-                PulseView()
-                // from iPhone, where it is calling: the Watch itself never makes a sound
-                if playing && (umpire.board || umpire.shown != nil) { row("Say It Again", "megaphone.fill") { umpire.sayAgain() } }
-                if playing {
-                    row("Set Score", "plusminus") { putting = true }
-                    // in singles there is only the other one; in doubles, whoever it is by name
-                    row("Change Server", "tennisball.fill") {
-                        guard let match = umpire.match else { return }
-                        if match.setup.isPair(0) || match.setup.isPair(1) { choosing = true } else { umpire.serves(1 - match.score.turnNow.side); page = 0 }
+        ScrollViewReader { reader in
+            ScrollView {
+                VStack(spacing: 6) {
+                    PulseView()
+                    // from iPhone, where it is calling: the Watch itself never makes a sound
+                    if playing && (umpire.board || umpire.shown != nil) { row("Say It Again", "megaphone.fill") { umpire.sayAgain() } }
+                    if playing {
+                        row("Set Score", "plusminus") { putting = true }
+                        // in singles there is only the other one; in doubles, whoever it is by name
+                        row("Change Server", "tennisball.fill") {
+                            guard let match = umpire.match else { return }
+                            if match.setup.isPair(0) || match.setup.isPair(1) { choosing = true } else { umpire.serves(1 - match.score.turnNow.side); page = 0 }
+                        }
                     }
+                    // a fault with no hand on the screen, turned on or off as they play (Francisco, 28 December 2026: "after a match starts,
+                    // theres no way to enable/disable it"): only where faults are recorded at all
+                    if umpire.settings.faults {
+                        // where an arm can't be watched for, what it needs stands in place of a state it couldn't keep to
+                        let state = !umpire.canArm ? "Requires Match as a Workout" : umpire.settings.arm ? "On" : "Off"
+                        Button { umpire.change { $0.arm.toggle() } } label: { label("Raised Arm", "hand.raised.fill", value: state, lit: umpire.canArm && umpire.settings.arm) }
+                            .disabled(!umpire.canArm)
+                            .accessibilityLabel("Raised Arm")
+                            .accessibilityValue(state)
+                            .accessibilityHint("Raise your arm sharply to record a fault.")
+                            .accessibilityAddTraits(.isToggle)
+                            .id("arm")
+                    }
+                    Button { booking = true } label: { label("Court Time", "clock", value: umpire.courtUntil.map { "Until \(CourtTimeView.words($0))" }) }
+                    Button(role: .destructive) { asking = true } label: { label("End Match", "flag.checkered", .red) }
                 }
-                // a fault with no hand on the screen, turned on or off as they play (Francisco, 28 December 2026: "after a match starts,
-                // theres no way to enable/disable it"): only where faults are recorded at all
-                if umpire.settings.faults {
-                    // where an arm can't be watched for, what it needs stands in place of a state it couldn't keep to
-                    let state = !umpire.canArm ? "Requires Match as a Workout" : umpire.settings.arm ? "On" : "Off"
-                    Button { umpire.change { $0.arm.toggle() } } label: { label("Raised Arm", "hand.raised.fill", value: state, lit: umpire.canArm && umpire.settings.arm) }
-                        .disabled(!umpire.canArm)
-                        .accessibilityLabel("Raised Arm")
-                        .accessibilityValue(state)
-                        .accessibilityHint("Raise your arm sharply to record a fault.")
-                        .accessibilityAddTraits(.isToggle)
-                }
-                Button { booking = true } label: { label("Court Time", "clock", value: umpire.courtUntil.map { "Until \(CourtTimeView.words($0))" }) }
-                Button(role: .destructive) { asking = true } label: { label("End Match", "flag.checkered", .red) }
+                .buttonBorderShape(.capsule)
+                .tint(Color.soft)
             }
-            .buttonBorderShape(.capsule)
-            .tint(Color.soft)
+            // for its photograph (Sample): the foot of the page, where Raised Arm is
+            .onAppear { if umpire.shown == "morearm" { reader.scrollTo("arm", anchor: .center) } }
         }
         // each sheet's own ✕ in grey: the app's lime would fill it, with its cross in white
         .sheet(isPresented: $choosing) { ServerView { choosing = false; page = 0 }.sheetLook() }
