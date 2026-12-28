@@ -132,6 +132,10 @@ test('a match decided by a tie-break turned before it, unless it was nearly lost
   const marked = (line) => checked({ lines: [{ slot: 'meet', line, tone: 'plain' }] }, p, ['meet'], tell.known).problems;
   assert.deepEqual(marked('{B} took the first set; {A} took the second.'), ['meet: it has a mark nobody can hear: make it two sentences, or join them with a word.']);
   assert.deepEqual(marked('{B} took the first set. {A} took the second.'), []);
+  // how near the losers came can be said before the end (an AI's line, 28 December 2026, was sent back for "three points from victory"); who won can't
+  const early = (line) => checked({ lines: [{ slot: 'turn', line, tone: 'still' }] }, p, ['turn', 'after'], tell.known).wrong;
+  assert.deepEqual(early('{B} stood three points from victory at five–four.'), []);
+  assert.deepEqual(early('And that was victory for {A}.'), ['turn']);
   // twelve words a line, so that a moment has room for where it was
   assert.match(rules, /no more than 164 in all 13 of them/);
   assert.ok(!rules.includes('use its line to carry the listener on to the next'));

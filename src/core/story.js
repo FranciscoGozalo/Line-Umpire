@@ -526,7 +526,8 @@ export function checked(script, plot, slots, known) {
     const bad = numbersIn(x.line).filter((v) => !known.has(v));
     if (bad.length) amiss(`${bad[0]} isn’t a number from this match: use one you were given, or leave it out`, true);
     if (/\bhours?\b/i.test(x.line) && plot.minutes < 60) amiss(`the match lasted ${plot.minutes} minutes, not an hour`, true);
-    if (plot.secret && x.slot !== 'after' && GIVES.test(x.line)) amiss('it gives the ending away: keep that for the umpire’s last call', true);
+    // how near a side came ("three points from victory") is the story, and says nothing of who won
+    if (plot.secret && x.slot !== 'after' && GIVES.test(x.line.replace(/\b(from|short of|away from) victory\b/gi, ''))) amiss('it gives the ending away: keep that for the umpire’s last call', true);
   });
   const without = slots.filter((id) => !heard.has(id));
   if (without.length) problems.push(`There is no line for ${without.join(', ')}.`);
