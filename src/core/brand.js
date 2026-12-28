@@ -1,5 +1,7 @@
 /* What the app is called wherever its whole name is given (Francisco, 27 December 2026: "Name and site like the tennis broker, so same
-   domain style except instead of the Tennis broker; Umpire instead"). Under its icon, and where there is room for one word, it is Umpire. */
+   domain style except instead of the Tennis broker; Umpire instead"). Under its icon it is Tennis Umpire, as The Tennis Broker
+   is Tennis Broker under its own (Francisco, 28 December 2026: "The tennis broker and the tennis umpire should look like a suite of apps from the same
+   family"; app.json's CFBundleDisplayName and the Watch target's displayName, so it comes with a build); where there is room for one word, Umpire. */
 export const NAME = 'The Tennis Umpire';
 export const SITE = 'https://the-tennis-umpire.netlify.app';
 // the app's page on the App Store, once there is one to rate

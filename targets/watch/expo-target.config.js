@@ -6,7 +6,8 @@
 module.exports = () => ({
   type: 'watch',
   name: 'UmpireWatch',
-  displayName: 'Umpire',
+  // under its icon, as under iPhone's (app.json CFBundleDisplayName): beside Tennis Broker, the two read as one family
+  displayName: 'Tennis Umpire',
   bundleIdentifier: '.watchkitapp',
   deploymentTarget: '10.0',
   icon: '../../assets/icon.png',
