@@ -43,22 +43,13 @@ struct CourtView: View {
                 }
                 .animation(.easeOut(duration: 0.2), value: umpire.asks)
                 .animation(.easeOut(duration: 0.2), value: match.waits)
+                // Undo, above the court's left where a toolbar's button would stand: the court's own (UndoButton)
+                .overlay(alignment: .topLeading) { if match.waits != .server { UndoButton(match: match, fit: fit) } }
             }
             // up to the foot of the Undo button, and down to the end of the screen
             .padding(.top, -8)
             .padding(.horizontal, 2)
             .ignoresSafeArea(edges: .bottom)
-            .toolbar {
-                if match.waits != .server {
-                    ToolbarItem(placement: .topBarLeading) {
-                        // the app's lime would fill the button, and draw the arrow in lime on it
-                        Button { umpire.undo() } label: { Image(systemName: "arrow.uturn.backward").foregroundStyle(umpire.canUndo ? Color.white : Color.soft.opacity(0.6)) }
-                            .tint(Color.key)
-                            .disabled(!umpire.canUndo)
-                            .accessibilityLabel(umpire.canPutBack ? "Undo" : match.second ? "Undo the Fault" : "Undo the Last Point")
-                    }
-                }
-            }
             // its own ✕ in grey, as the others' (RootView's)
             .sheet(isPresented: $tossing) { NavigationStack { TossView { tossing = false } }.sheetLook() }
             // tossed on iPhone meanwhile, or said there who serves
@@ -79,6 +70,39 @@ struct CourtView: View {
             Row(match: match, side: 0, fit: fit, tall: tall, long: long)
         }
         .overlay { if !middle { Caption(tall: fit(28, 32), size: fit(15, 17)).padding(.horizontal, 3) } }
+    }
+}
+
+/// Undo, above the court's left where a toolbar's button would stand, and looking as one. It is the court's own because a
+/// toolbar's button there, with a page below that scrolls, kept the largest Watch from swiping back to the court after its
+/// first visit to that page: on a Mac's simulator, and with 1.5.0 (16) as it was (tools/watch-touch, runs 52320582827 and
+/// 52325354861, where the Digital Crown still brought the court back). No page of the match has a toolbar now.
+private struct UndoButton: View {
+    @EnvironmentObject private var umpire: Umpire
+    @Environment(\.isLuminanceReduced) private var dimmed
+    let match: Match
+    let fit: Fit
+
+    var body: some View {
+        // as a toolbar's was: 30 points across on the smallest Watch and 35 on the largest, its middle level with the sets'
+        let across = fit(30, 34.5)
+        Button { umpire.undo() } label: {
+            Image(systemName: "arrow.uturn.backward")
+                .font(.system(size: fit(14.5, 16.8), weight: .semibold))
+                .foregroundStyle(umpire.canUndo ? Color.white : Color.soft.opacity(0.6))
+                .frame(width: across, height: across)
+                .background(Circle().fill(Color(white: 0.25)))
+                .overlay(Circle().strokeBorder(Color.white.opacity(0.14), lineWidth: 1))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(!umpire.canUndo)
+        .opacity(dimmed ? 0.6 : 1)
+        .offset(x: fit(22.5, 29.8) - across / 2, y: 10 + fit(-24, -29) - across / 2)
+        .accessibilityLabel(umpire.canPutBack ? "Undo" : match.second ? "Undo the Fault" : "Undo the Last Point")
+        // for the test that touches it (tools/watch-touch)
+        .accessibilityIdentifier("undo")
+        .accessibilitySortPriority(1)
     }
 }
 

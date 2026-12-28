@@ -49,8 +49,8 @@ final class Touch: XCTestCase {
     }
 
     // The page below and back, five times over, by the page's own swipe from Let and no half touched: on the largest Watch's
-    // simulator a later visit would not swipe back, with the halves as 1.5.0 (16)'s buttons too (run 52311209433). Told, not
-    // judged, with whether the Digital Crown brings the court back where a swipe did not.
+    // simulator a later visit would not swipe back while the court had a toolbar's button for Undo, with the halves as 1.5.0
+    // (16)'s buttons too (runs 52311209433, 52320582827). Where a swipe does not bring the court back, the Digital Crown is tried.
     func testVisits() { visits("visits") }
 
     private func visits(_ how: String) {
@@ -80,6 +80,7 @@ final class Touch: XCTestCase {
             if !court { break }
         }
         print("TOUCH \(tag)\(told.joined(separator: "; "))")
+        XCTAssertTrue(told.count == 5 && told.allSatisfy { $0.hasSuffix("came, back after 1") }, "the page below and back, five times over: \(told)")
         app.terminate()
     }
 
@@ -90,6 +91,12 @@ final class Touch: XCTestCase {
         guard mine.waitForExistence(timeout: 40) else { return XCTFail("no court") }
         wait(2)
         stands("begun", "love", "love")
+        // Undo is the court's own, drawn where a toolbar's button would be: it has to take a finger there
+        tap(mine); stands("a tap, to be undone", "15", "love")
+        let undo = app.buttons["undo"]
+        XCTAssertTrue(undo.exists && undo.isHittable, "Undo is not there to touch")
+        if undo.exists { undo.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() }
+        stands("Undo", "love", "love")
         tap(mine); stands("a tap", "15", "love")
         tap(theirs); stands("a tap on theirs", "15", "15")
         press(mine, 0.8); stands("held still, for an ace", "30", "15")

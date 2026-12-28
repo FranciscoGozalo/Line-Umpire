@@ -129,7 +129,7 @@ jobs:
           PROJECT=$(ls -d ios/*.xcodeproj | head -1)
           ruby tools/watch-touch/add.rb "$PROJECT"
           mkdir -p sim-shots
-          WANT="0 plain,1 plain,0 Ace,1 plain,0 Ace,1 plain,0 Ace,1 plain,0 Ace,1 plain,0 Ace,1 plain,0 Winner,1 Winner,0 plain,"
+          WANT="0 plain,0 plain,1 plain,0 Ace,1 plain,0 Ace,1 plain,0 Ace,1 plain,0 Ace,1 plain,0 Ace,1 plain,0 Winner,1 Winner,0 plain,"
           touch_it() {
             read RUNTIME KIND < <(node tools/simulator.cjs watchOS "$2")
             SIM=$(xcrun simctl create "Umpire touched $1" "$KIND" "$RUNTIME")
