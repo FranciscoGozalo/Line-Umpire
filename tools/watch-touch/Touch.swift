@@ -38,22 +38,38 @@ final class Touch: XCTestCase {
         mine.press(forDuration: 1.9); stands("held longer, for a winner", "advantage", "40")
         theirs.press(forDuration: 0.8); stands("theirs held, for a winner", "40", "40")
 
-        // the page below: a quick swipe from a half, and back; then a slower one, from the lower half, which has the room
-        let more = app.buttons["Set Score"]
-        theirs.swipeUp(); wait(2)
-        print("TOUCH swiped up from a half: the page below in reach \(more.exists && more.isHittable)")
-        XCTAssertTrue(more.exists && more.isHittable, "a swipe up from a half opens the page below")
-        app.swipeDown(); wait(2)
-        XCTAssertTrue(mine.exists && mine.isHittable, "and a swipe down is the court again")
+        // the page below: a quick swipe from a half, and back; a slower one, from the lower half, which has the room; and a quick one again
+        theirs.swipeUp(); below("swiped up from a half")
+        back("a swipe down")
         stands("back on the court", "40", "40")
         let from = theirs.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-        from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: -60)), withVelocity: XCUIGestureVelocity(rawValue: 150), thenHoldForDuration: 0.1); wait(2)
-        print("TOUCH dragged up from a half: the page below in reach \(more.exists && more.isHittable)")
-        XCTAssertTrue(more.exists && more.isHittable, "a slower drag up from a half opens it too")
-        app.swipeDown(); wait(2)
+        from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: -60)), withVelocity: XCUIGestureVelocity(rawValue: 150), thenHoldForDuration: 0.1); below("dragged up from a half")
+        back("a swipe down after it")
         stands("back on the court again", "40", "40")
+        mine.swipeUp(); below("swiped up from the other half")
+        back("a third swipe down")
         mine.tap(); stands("and a tap still gives the point", "advantage", "40")
         app.terminate()
+    }
+
+    /// The page below the court is on screen.
+    private func below(_ what: String) {
+        wait(2)
+        let more = app.buttons["Set Score"]
+        print("TOUCH \(what): the page below in reach \(more.exists && more.isHittable)")
+        XCTAssertTrue(more.exists && more.isHittable, "\(what): the page below")
+    }
+
+    /// One swipe down is the court again: how many it took is said, and what is on screen if it never came.
+    private func back(_ what: String) {
+        var swipes = 0
+        while swipes < 3 && !(mine.exists && mine.isHittable) {
+            app.swipeDown(); wait(2)
+            swipes += 1
+        }
+        let there = mine.exists && mine.isHittable
+        print("TOUCH \(what): the court \(there ? "after \(swipes)" : "not after \(swipes)"); on screen \(app.buttons.allElementsBoundByIndex.map { "\($0.label) \(Int($0.frame.minY))" })")
+        XCTAssertTrue(there && swipes == 1, "\(what): the court again in one, not \(swipes)")
     }
 
     /// A finger down in the middle of a half, then drifting that far as it stays down: about a second in all, which is an ace's hold.

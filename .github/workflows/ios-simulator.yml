@@ -147,8 +147,10 @@ jobs:
             [ "$GOT" = "$WANT" ] || { echo "$1: the log tells of other points than $WANT"; return 1; }
             xcrun simctl shutdown "$SIM" || true
           }
-          touch_it large 'Series.*4[56]mm'
-          touch_it small '4[012]mm'
+          # both, whatever the first comes to
+          touch_it large 'Series.*4[56]mm' || FAILED=large
+          touch_it small '4[012]mm' || FAILED="$FAILED small"
+          [ -z "$FAILED" ] || { echo "not as it should be: $FAILED"; exit 1; }
 
       # The iPhone app, with the Watch app inside it as it ships (each target for its own simulator: so no -sdk here).
       - name: Build for the simulator

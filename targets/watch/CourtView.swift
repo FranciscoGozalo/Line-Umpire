@@ -140,11 +140,8 @@ private struct Row: View {
         face
             .opacity(finger?.touch == .on && held == nil ? 0.75 : 1)
             .gesture(touch)
-            .onChange(of: finger?.touch) { _, touch in
-                // what it is held for is counted from the moment a finger is on it, and dropped when it has gone, lifted or slid off
-                umpire.press(side, touch == .on)
-                if touch == .swiped { withAnimation { umpire.page = 1 } }
-            }
+            // what it is held for is counted from the moment a finger is on it, and dropped when it has gone, lifted or slid off
+            .onChange(of: finger?.touch) { _, touch in umpire.press(side, touch == .on) }
             .onDisappear { umpire.press(side, false) }
             .animation(still ? nil : .easeOut(duration: 0.2), value: umpire.lit)
             .animation(still ? nil : .easeOut(duration: 0.12), value: held)
@@ -164,7 +161,8 @@ private struct Row: View {
     }
 
     /// The finger itself, from the moment it comes down. Lifted while still on the half, it gives the point, as whatever it was
-    /// held for.
+    /// held for; lifted from a swipe upwards, it turns to the page below (only then: turned under a finger still down, that page
+    /// took the rest of the swipe for its own).
     private var touch: some Gesture {
         DragGesture(minimumDistance: 0, coordinateSpace: .global)
             .updating($finger) { now, finger, _ in
@@ -176,11 +174,9 @@ private struct Row: View {
             .onEnded { now in
                 var lifted = last.finger ?? Finger(at: now.time)
                 last.finger = nil
-                let was = lifted.touch
                 lifted.moved(now.translation, at: now.time)
                 if lifted.touch == .on { umpire.point(side) }
-                // a swipe too quick to have been seen on its way
-                if lifted.touch == .swiped, was != .swiped { withAnimation { umpire.page = 1 } }
+                if lifted.touch == .swiped { withAnimation { umpire.page = 1 } }
             }
     }
 
