@@ -3,7 +3,6 @@
 // and yours below in lime, as on iPhone. Each half is a button: tap whoever won the point. Between them are two more: Fault, for a serve that misses, which a
 // double pinch (Double Tap) and a raised arm (Raise.swift) press too, with no hand on the screen; and Let, for one that is played
 // again. While a change of ends is timed, the time left is shown there. Held down rather than tapped, a half says how the point was won (Held). Undo is at the top left, where a tap meant for the score never lands.
-// A half takes the finger itself, so that one that drifts as it holds is still holding (Finger.swift).
 //
 // In doubles the server is asked for by name, once for each pair, as its first game begins (WhoServes); after that the
 // ball is beside the name serving. Before any of it, who serves first at all (Opening.swift).
@@ -110,93 +109,7 @@ private struct Strip: View {
     }
 }
 
-/// A finger on a half as of its latest move (Pad.last).
-private final class Last { var finger: Finger? = nil }
-
-/// Where each half is on screen, for the pads that take its touches (Pads): told by the halves as they are laid out.
-private final class Halves: ObservableObject {
-    static let shared = Halves()
-    @Published var frames: [Int: CGRect] = [:]
-}
-
-/// The halves' touches, laid over the pages and not inside them (RootView). A half is to be tapped, held, and held with a
-/// finger that drifts (Francisco, 28 December 2026: "the tap and hold for winner/ace seems to sometimes trigger"), and inside
-/// a page that swipes it can't be: as a button it lost a finger that drifted 16 points to the page's own swipe, giving neither
-/// the shot nor the point; taking the finger itself there, it kept the page from following a swipe, and after a slow drag
-/// upwards the largest Watch's page below would not swipe back to the court, however that page had been turned to
-/// (tools/watch-touch, runs 52263221356 and 52291433016). Over the pages, a finger on a half never reaches them.
-struct Pads: View {
-    @ObservedObject private var halves = Halves.shared
-
-    var body: some View {
-        GeometryReader { room in
-            let from = room.frame(in: .global).origin
-            ForEach(halves.frames.keys.sorted(), id: \.self) { side in
-                if let frame = halves.frames[side] {
-                    Pad(side: side)
-                        .frame(width: frame.width, height: frame.height)
-                        .position(x: frame.midX - from.x, y: frame.midY - from.y)
-                }
-            }
-        }
-        // VoiceOver has the halves themselves
-        .accessibilityHidden(true)
-    }
-}
-
-/// One half's touches (Finger.swift).
-private struct Pad: View {
-    @EnvironmentObject private var umpire: Umpire
-    let side: Int
-    /// A finger on this half: nil with none on it, and back to nil by itself if the touch is taken away.
-    @GestureState private var finger: Finger? = nil
-    /// The same as of its latest move, for the moment it lifts: a gesture's own state has gone by then.
-    @State private var last = Last()
-
-    var body: some View {
-        Color.clear
-            .contentShape(Rectangle())
-            .gesture(touch)
-            // what it is held for is counted from the moment a finger is on it, and dropped when it has gone, lifted or slid off
-            .onChange(of: finger?.touch) { _, touch in
-                if Sample.touching { NSLog("[Umpire] touch: half %d %@", side, touch.map { "\($0)" } ?? "gone") }
-                umpire.press(side, touch == .on)
-                // taken from the half before it lifted, a flick upwards is still one
-                if touch == nil, let was = last.finger, was.touch == .swiped { last.finger = nil; below(was, at: Date()) }
-            }
-            // taken away with a finger still on it, what it was held for goes with it
-            .onDisappear { if last.finger != nil { last.finger = nil; umpire.press(side, false) } }
-    }
-
-    /// The finger itself, from the moment it comes down. Lifted while still on the half, it gives the point, as whatever it was
-    /// held for; lifted from a flick upwards, it turns to the page below, which can't follow a finger that never reaches it.
-    private var touch: some Gesture {
-        DragGesture(minimumDistance: 0, coordinateSpace: .global)
-            .updating($finger) { now, finger, _ in
-                var moved = finger ?? Finger(at: now.time)
-                moved.moved(now.translation, at: now.time)
-                finger = moved
-                last.finger = moved
-            }
-            .onEnded { now in
-                var lifted = last.finger ?? Finger(at: now.time)
-                last.finger = nil
-                lifted.moved(now.translation, at: now.time)
-                if Sample.touching { NSLog("[Umpire] touch: lifted %d %@ after %.2f at %.0f, %.0f", side, "\(lifted.touch)", now.time.timeIntervalSince(lifted.began), Double(now.translation.width), Double(now.translation.height)) }
-                if lifted.touch == .on { umpire.point(side) }
-                if lifted.touch == .swiped { below(lifted, at: now.time) }
-            }
-    }
-
-    /// The page below the court, as a flick upwards turns to.
-    private func below(_ finger: Finger, at lifted: Date) {
-        guard finger.turns(at: lifted) || Sample.swipe.contains("slow"), !Sample.swipe.contains("plain") else { return }
-        withAnimation { umpire.page = 1 }
-    }
-}
-
-/// One half of the scoreboard, all of it to be tapped or held (its touches are Pads'): who they are, its games, and its points,
-/// the largest thing there is.
+/// One half of the scoreboard, all of it a button: who they are, its games, and its points, the largest thing there is.
 private struct Row: View {
     @EnvironmentObject private var umpire: Umpire
     @Environment(\.isLuminanceReduced) private var dimmed
@@ -216,71 +129,54 @@ private struct Row: View {
     private var points: String { match.score.shownPoints[side] }
 
     var body: some View {
-        face
-            .opacity(umpire.down == side && held == nil ? 0.75 : 1)
-            // where it is, for the pad that takes its touches
-            .background {
-                GeometryReader { room in
-                    let frame = room.frame(in: .global)
-                    Color.clear
-                        .onAppear { Halves.shared.frames[side] = frame }
-                        .onChange(of: frame) { _, now in Halves.shared.frames[side] = now }
-                        .onDisappear { Halves.shared.frames[side] = nil }
-                }
-            }
-            .animation(still ? nil : .easeOut(duration: 0.2), value: umpire.lit)
-            .animation(still ? nil : .easeOut(duration: 0.12), value: held)
-            .accessibilityElement(children: .ignore)
-            .accessibilityAddTraits(.isButton)
-            .accessibilityLabel(label)
-            .accessibilityAction { umpire.point(side) }
-            .accessibilityActions {
-                if umpire.settings.shots && !match.isOver {
-                    if serving { Button("Ace") { umpire.point(side, .ace) } }
-                    Button("Winner") { umpire.point(side, .winner) }
-                }
-            }
-            .accessibilityHint("Gives the point to \(match.setup.labels[side]).")
-            // for the test that touches it (tools/watch-touch)
-            .accessibilityIdentifier("half\(side)")
-    }
-
-    private var face: some View {
-        HStack(spacing: 0) {
-            who.frame(maxWidth: .infinity, alignment: .leading)
-            Text(games.map { "\($0)" } ?? "")
-                .font(.system(size: fit(24, 32), weight: .semibold))
-                .foregroundStyle(Color.side(side))
-                .frame(minWidth: fit(15, 20))
-                .padding(.horizontal, long ? fit(2, 3) : fit(3, 5))
-            // with an advantage the other side is still at 40, fainter
-            Text(points.isEmpty ? "40" : points)
-                .font(.system(size: size, weight: .semibold))
-                .tracking(-size * 0.035)
-                .foregroundStyle(Color.side(side).opacity(points.isEmpty ? 0.4 : 1))
-                .lineLimit(1)
-                .minimumScaleFactor(0.6)
-                .contentTransition(still ? .identity : .numericText())
-                .frame(width: Row.forPoints(fit) * (long ? Row.less : 1), alignment: .trailing)
-        }
-        .monospacedDigit()
-        .padding(.leading, fit(9, 13))
-        .padding(.trailing, fit(9, 12))
-        // the figures' own line is taller than they are, and a row has no room for that air
-        .frame(height: tall)
-        .frame(maxWidth: .infinity)
-        .opacity(held == nil ? 1 : 0)
-        .background { shape.fill(Color.side(side).opacity(held != nil ? 1 : lit ? 0.26 : 0)) }
-        // all of it, as a finger is over most of it
-        .overlay {
-            if let held {
-                Text(held.words)
-                    .font(.system(size: fit(36, 46), weight: .semibold))
-                    .foregroundStyle(Color.onLime)
+        Button { umpire.point(side) } label: {
+            HStack(spacing: 0) {
+                who.frame(maxWidth: .infinity, alignment: .leading)
+                Text(games.map { "\($0)" } ?? "")
+                    .font(.system(size: fit(24, 32), weight: .semibold))
+                    .foregroundStyle(Color.side(side))
+                    .frame(minWidth: fit(15, 20))
+                    .padding(.horizontal, long ? fit(2, 3) : fit(3, 5))
+                // with an advantage the other side is still at 40, fainter
+                Text(points.isEmpty ? "40" : points)
+                    .font(.system(size: size, weight: .semibold))
+                    .tracking(-size * 0.035)
+                    .foregroundStyle(Color.side(side).opacity(points.isEmpty ? 0.4 : 1))
                     .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+                    .contentTransition(still ? .identity : .numericText())
+                    .frame(width: Row.forPoints(fit) * (long ? Row.less : 1), alignment: .trailing)
+            }
+            .monospacedDigit()
+            .padding(.leading, fit(9, 13))
+            .padding(.trailing, fit(9, 12))
+            // the figures' own line is taller than they are, and a row has no room for that air
+            .frame(height: tall)
+            .frame(maxWidth: .infinity)
+            .opacity(held == nil ? 1 : 0)
+            .background { shape.fill(Color.side(side).opacity(held != nil ? 1 : lit ? 0.26 : 0)) }
+            // all of it, as a finger is over most of it
+            .overlay {
+                if let held {
+                    Text(held.words)
+                        .font(.system(size: fit(36, 46), weight: .semibold))
+                        .foregroundStyle(Color.onLime)
+                        .lineLimit(1)
+                }
+            }
+            .contentShape(shape)
+        }
+        .buttonStyle(Holding(dims: held == nil) { umpire.press(side, $0) })
+        .animation(still ? nil : .easeOut(duration: 0.2), value: umpire.lit)
+        .animation(still ? nil : .easeOut(duration: 0.12), value: held)
+        .accessibilityLabel(label)
+        .accessibilityActions {
+            if umpire.settings.shots && !match.isOver {
+                if serving { Button("Ace") { umpire.point(side, .ace) } }
+                Button("Winner") { umpire.point(side, .winner) }
             }
         }
-        .contentShape(shape)
+        .accessibilityHint("Gives the point to \(match.setup.labels[side]).")
     }
 
     private var size: CGFloat { (points == "Ad" ? fit(45, 60) : fit(52, 69)) * (long ? Row.less : 1) }
@@ -344,6 +240,18 @@ private struct Row: View {
         parts.append(points == "Ad" ? "advantage" : points.isEmpty ? "40" : points == "0" && match.score.tiebreak == nil ? "love" : points)
         if let games { parts.append("\(games) \(games == 1 ? "game" : "games")") }
         return parts.joined(separator: ", ")
+    }
+}
+
+/// A button that also says when a finger is down on it, and when it has gone, lifted or slid away.
+private struct Holding: ButtonStyle {
+    let dims: Bool
+    let pressed: (Bool) -> Void
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .opacity(configuration.isPressed && dims ? 0.75 : 1)
+            .onChange(of: configuration.isPressed) { _, down in pressed(down) }
     }
 }
 
