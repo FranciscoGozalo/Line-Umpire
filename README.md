@@ -63,7 +63,12 @@ tennis broker"), wherever it is given whole (`src/core/brand.js`); under its ico
   - *In words* (`src/core/summary.js`, `src/ui/summary.js`): the facts are worked out from the points and said in Umpire's own sentences,
     which stand by themselves. Where the iPhone has Apple's model on it, that is given the sentences to make a paragraph or two of
     (`modules/umpire/ios/Teller.swift`), and what it writes is read against the match and used only where every number and result in it is
-    so. It sees no name, place or anything measured, and nothing leaves the iPhone.
+    so. It sees no name, place or anything measured, and nothing leaves the iPhone. The page says whose words they are: "Written on this
+    iPhone by Apple Intelligence." under Apple's, nothing under Umpire's own, which are there at once. Apple's larger model, on its servers,
+    can write it too (Francisco, 27 December 2026: "the smarter model should also write the match summary"): `Teller.summariseThere` is asked
+    first and the one on iPhone wherever it doesn't answer (`writtenBy` in `src/core/summary.js`), each held to the same check, with a switch
+    in Settings (Apple Intelligence › Private Cloud Compute) that is there only in a build with Apple's leave. No build has it yet (The reel,
+    below: "It needs Apple's leave"), and a test holds the entitlement and `UmpireServerModel` to being set together or not at all.
   - *Every Number* (`src/core/figures.js`, `src/core/stats.js`): when it mattered, serving under pressure, game by game, in a row, pace, set by set
     and player by player, the same in the app, in the report and on the website.
   - *Match Report* (`src/core/report.js`, `src/report.js`): a PDF of it all, made here by expo-print from pages laid out to fit, with the line
@@ -81,12 +86,24 @@ tennis broker"), wherever it is given whole (`src/core/brand.js`); under its ico
     have here on claude when opening an artefact. Just make it tennis inspired"): where a report or a reel will be, a rally: one ball over a net,
     struck, landing and rising to be struck back, in the colour chosen, on the ground the thing will have. Two parabolas under one gravity, a
     short tail, a shadow; nothing else drawn. It fades away as the thing arrives, its words first. With Reduce Motion the ball rests over the net.
+    It is paced as tennis is (the same day, of the first: "too fast it should be paced like tennis"): the ball falls and rises under a real
+    gravity for its size, each stroke a second and two thirds to a little over two seconds from one racket to the other, the bounce where a
+    ball lands, so nothing hurries.
   - *Edit Match* (`src/screens/Edit.js`, `editMatch` in `src/core/match.js`): who played, the sets and how it ended. The points seen are kept as far
     as they still fit; games put in have none, and are left out of the numbers (`filled`). On the Watch the score itself can be set (Set Score).
 - **Retired**: a match can end because one side couldn't go on, and the other has won it; one Not Finished counts for nobody.
 - **Records, months and Your Year** (`src/core/history.js`, `src/core/year.js`, `studio/year.js`): the matches by month, singles or doubles alone, the best
   of each thing, and a year of them as a picture or a reel with music.
-- **Initials Only**, one choice for whatever is shared: a picture, a report, a reel, a link (`src/core/initials.js`).
+- **A whole name is the record; what is read and heard is shorter** (Francisco, 27 December 2026: "the app breaks with long names like
+  mine", then "there's no need to keep repeating a players full name. If same player names use first name and initial. The full name record
+  should appear just on the app. Reels, etc, should use first name + initial (see tennis broker approach)"; `src/core/naming.js`). A player
+  is kept under the whole name, to sixty letters, and that is what the players' list and their own page show. In play it is the first name
+  (the scoreboard, the Watch, the calls, a match's page, the summary and a reel's story), with the surname's initial only where two in the
+  match share it ("Sam L", "Sam O": `namesInPlay`; the Watch's twin in `Match.swift`). On what is shared (a reel, a picture, a report, a
+  link) Names chooses, one choice for all four: First Name and Initial ("Morag D.", to begin with), Full Name, or Initials
+  (`NAME_STYLES`, `sharedNames`; the server keeps the choice with the link, `links.names`). Nothing is drawn for a short name alone: a pair
+  too long for a row goes on to two lines, one name shrinks to fit, and every page is photographed under whole names of four words
+  (`tools/preview.mjs --who full`, and a dozen of them on real iOS in the Mac run).
 - **Court Time** (`until` in the match, chosen among New Match's rules): the Watch taps the wrist with ten minutes to go, with five, and as the court's time is up.
 - **The score on the Lock Screen and in the Dynamic Island** (`targets/live`, `modules/umpire/ios/Live.swift`, `src/live.js`), a Live Activity that begins as a
   match is opened here, and closes a while after it is over.
@@ -249,10 +266,15 @@ Made on iPhone from a finished match, and built by whoever makes it (Francisco, 
 information. See like the tennis broker where you can pick sections to build your own reel"; the narrator "more like trailer
 highlights", not a report). One reel, in place of the plain one and the trailer there were before:
 
-- **The result is a picture too** (Francisco, 26 December 2026), from Share the Score on a match's page: 1080 by 1350, still, in the
-  reel's look and whichever of its colours is chosen: who played, the sets, how it was won, who led from the first point to the
-  last, and three figures (`src/core/picture.js`, `studio/picture.js`, `src/screens/Picture.js`). Nothing the Watch measured is on
-  it, nor where it was. Send as Text sends the score in words, as Share the Score did before.
+- **Share is one button** (Francisco, 27 December 2026: "Share should mean reel, sticker, report (see how tennis broker handles it)"):
+  a match's page has Share at its foot, which opens the kind chosen last, and Reel · Picture · Report stand side by side across the top of
+  all three (`src/ui/shared.js` `KINDS`, `useKinds`), each page keeping its own choices; Edit Match is the pencil at the top.
+- **The result is a picture too** (Francisco, 26 December 2026): still, in the reel's look and whichever of its colours is chosen: who
+  played, the sets, how it was won, who led from the first point to the last, and three figures (`src/core/picture.js`,
+  `studio/picture.js`, `src/screens/Picture.js`). In one of three shapes (`SHAPES`): a Sticker, the result on a round card with nothing
+  behind it, to copy from the share sheet and paste on to a photograph or a story; a Post, 1080 by 1350; a Story, 1080 by 1920. Nothing
+  the Watch measured is on it, nor where it was. Send as Text sends the score in words. The share sheet has Save Image and Save Video
+  (`NSPhotoLibraryAddUsageDescription`, without which iOS leaves them out).
 - **Sections to tick** (`src/core/reel.js` `SECTIONS`; `src/screens/Reel.js`): The Match-Up, Set by Set, How It Went, The
   Numbers, On Serve, Player by Player, Under Pressure, In a Row, Your Effort, The Longest Game, The Turning Point and The Last
   Game, always ending on the result. Only those a match has something for are listed, each with its seconds. What was ticked is
@@ -297,6 +319,15 @@ highlights", not a report). One reel, in place of the plain one and the trailer 
   Songs for any reel; not kept, it stays with its match, so one style can be tried against another, until a few have come after it. A new reel never starts set to one that has to be paid for. A
   song longer than its reel is heard from part of the way in, so that both end on its last chord, and one that falls quiet in
   the middle is said to.
+- **A composed song is scored to its reel** (Francisco, 27 December 2026: "The music prompts should use the text output to support the
+  story, right now the music quality is very poor"; `src/core/soundtrack.js`). What ElevenLabs is asked for is no longer the style alone:
+  it is the style, the shape of this match's story (its arc: a comeback, a runaway, a close one), how the narrator tells it, and what the
+  music does at each page's own moment ("At 17 seconds, drop to just a soft pulse and one held note…", "At 31 seconds, the turning point:
+  one bold accent, then the full band"), six cues at most, ending on one resolved chord at the reel's last second. It is a description of
+  music: never a name, a score or a sentence of the story. It had been asked of ElevenLabs' newest model in words written for its first,
+  which forbade any change of level, at 128 kbit/s; it is asked for now in the model's own format (48 kHz, 192 kbit/s), and where
+  ElevenLabs refuses a request the same is asked in the older format, then in the plain words as before (`SONG_WAYS`, `songRetry`). Not
+  heard yet: ElevenLabs can't be reached from where this was written, so the first songs made on an iPhone are the test.
 - **Once made it is watched there**, with its sound and iPhone's own controls ("once itself ready, allow me to watch it with sound
   on the app"), then shared. Record the Narrator Again lets that reel's recordings go, for a line that came out wrong.
 - **Its words are one story** (Francisco, 26 December 2026, of a reel told with the app's own lines: "what is being narrated makes
