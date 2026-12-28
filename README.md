@@ -146,17 +146,48 @@ tennis broker"), wherever it is given whole (`src/core/brand.js`); under its ico
     next build, as the site and the App Store page already call it). It is the one gesture of the kind an app may have, and one
     button to a screen. watchOS 11, on Series 9, SE 3, Ultra 2 and later.
   - *Raised Arm*, off to begin with, to be tried (first set aside, as it "can false trigger"; then "reinstate the fast hand up for a
-    fault as an option so I can test it"): the arm with the Watch raised quickly, straight up, and held still for a second, until the wrist
-    is tapped. `targets/watch/Raise.swift` has what counts, and `test/raise.test.mjs` plays arms of every kind through it: it is the
-    second it is held that tells it from the arm that tosses the ball. A toss held up as long and as still, after as quick a lift, would be
-    taken for one. The arms in the test are drawn, not measured: the figures at the top of Raise.swift are the ones to change
-    once a real one has been tried. It is not listened to for three seconds after anything else was done, nor while ends
-    are changed. With the wrist down it needs Match as a Workout, which keeps the app running. The motion is read on the Watch, thirty
-    times a second, only during a match and only with this on; none of it is kept or sent.
+    fault as an option so I can test it"). It began as an arm raised quickly and held still for a second, the second being what told
+    it from the arm that tosses the ball: sure, but slow (Francisco, 28 December 2026: "The raised arm should require a more abrupt
+    motion and pick up quicker", then "Ensure the raised arma only picks a really fast movement that raises the arm (not to be
+    confused with serves or smashes)"). From the build after 1.5.0 (16) it is told by how it moves, not by how long it stays
+    (`targets/watch/Raise.swift`):
+    - from rest and low to up within three tenths of a second;
+    - turning faster on the way than a ball can be tossed at (11 radians a second over two moments together: a straight arm
+      tossing that fast would send the ball metres up);
+    - nearly all of its swing a lift (a stroke that finishes over the shoulder swings round far more than it rises);
+    - and stopped there for a third of a second (a serve or a smash hit with that arm goes straight through and down again).
+
+    The wrist is tapped about a third of a second after the arm arrives, where it was a second and more. In practice it is the arm
+    swung up from the side in under half a second; from the waist it has to be quicker (three tenths), and from in front of the
+    chest almost nothing passes, which is why Options says "from your side". `test/raise.test.mjs` plays 41 arms through the
+    Watch's own code: raises, tosses, serves, smashes, strokes and the rest. They are drawn, not measured, and so are the numbers.
+    What it can't tell from a raise is anything else thrown straight up and stopped: a fist pumped with that arm and kept up, a
+    toss flicked from the elbow rather than lifted with a straight arm, a stroke that finishes straight up and is held by whoever
+    wears the Watch on the arm that hits. So the numbers can be told from iPhone, and reach the Watch with an update rather than
+    a build: `FEEL` in `src/core/arm.js` (`{ quick: 9.5 }` asks a little less of the arm; the test has the set that makes it as
+    it was until 1.5.0), each kept by the Watch within what makes sense. It is not listened to for three seconds after anything
+    else was done, nor while ends are changed. With the wrist down it needs Match as a Workout, which keeps the app running. The
+    motion is read on the Watch, thirty times a second, only during a match and only with this on; none of it is kept or sent.
+
+    It is on or off in three places, the later word standing in all of them (`src/core/arm.js`; the Watch's `armAt`): Options;
+    the page under the court during a match (Francisco: "On the watch, after a match starts, theres no way to enable/disable
+    it"), where it says what it requires instead, where the match is no workout; and The Rules of New Match on iPhone ("The raised
+    arm option should be part of the match setup on the phone"). iPhone has the row only once the Watch has said it has the
+    option, so an iPhone app ahead of its Watch app shows nothing, and turning it on there turns Record Faults on with it.
+    `test/arm.test.mjs` holds iPhone's side, and the Raised Arm cases of `test/umpire.test.mjs` the Watch's.
 - **A half held down says how the point was won** (Francisco, 26 December: "Do 1 to 7", of a list with aces and winners, "hold
   instead of tap when giving the point, so it costs no extra tap"). After half a second the server's half says Ace, held for
   longer Winner; the other side's says Winner. The wrist is tapped at each, letting go gives the point, sliding off gives
   nothing, and a tap is a tap as before. Kept in `shots`, beside `won`. Options › Aces and Winners takes it away.
+  A half takes the finger itself (`targets/watch/Finger.swift`; Francisco, 28 December 2026: "the tap and hold for winner/ace
+  seems to sometimes trigger"). Up to 1.5.0 (16) each half was a button, on a page that swipes, and such a button loses a finger
+  that drifts as it holds: on a Mac's simulator a hold with 16 points of drift gave neither the shot nor the point
+  (`tools/watch-touch`, run 52263221356), and a real finger on a wrist drifts that far. Now a finger within 28 points of where it
+  came down is still on the half (14 in its first three tenths of a second, when a swipe is already moving and a hold is not);
+  slid off, it gives nothing, which is how a hold is taken back; and swiped upwards it turns to the page below as it lifts,
+  since the half has taken the swipe that would have. How long a half is held can be told from iPhone too (`hold` and `next`
+  in `src/core/arm.js`). `test/finger.test.mjs` holds the Watch's own judgement of a finger, and the touch test below the app
+  itself, on the largest and the smallest Watch (TOUCHRUN).
 - **The heart rate at each point** is kept beside it too (`pulse`), where the match is a workout. It is the wearer's alone:
   Every Number draws it, a reel has it only with Your Effort ticked, and it is no part of what an AI is asked (`test/reel.test.mjs`).
 - **How each side served** (the same list; Francisco: "are we tracking serve faults? I don't see that metric anywhere?"): every serve
@@ -443,7 +474,10 @@ broker uses, what should vary, where required is the text"; "scores are always t
 - `npm run walk` goes through the app in a browser as somebody would, with an Apple Watch played by the script: a match ended
   on either, left, taken back or never begun, and the way out of every page.
 - Actions › iPhone simulator builds both apps on a Mac, photographs every page of each, and has the Watch play and call a
-  match by itself; with `only` watch and `pages`, only those pages of the Watch, in about ten minutes. When GitHub has no
+  match by itself; with `only` watch and `pages`, only those pages of the Watch, in about ten minutes; with `only` touch, the
+  Watch app is touched as a finger touches it (`tools/watch-touch`, an XCUITest put into the project for the run): taps, holds,
+  holds that drift, a finger that slides off, and swipes to the page below and back, each of which has to come to what it
+  should on the screen and in the app's own log. When GitHub has no
   Mac free a run ends as cancelled after 15 minutes with nothing done: ask again. The simulators don't join the two apps, so the link between Watch and iPhone shows only on real ones.
 
 ## Before a build for TestFlight
@@ -544,8 +578,8 @@ broker uses, what should vary, where required is the text"; "scores are always t
 - **Every page read again before 1.4.0** (Francisco, 27 December 2026: "Do a final assessment on the UX/UI. Everything needs purpose…
   Texts, explanations must be like apples's own language"). What it set for what comes: a result says the winner's games first, your side in
   its colour whichever it is; a figure is counted one way wherever it is said (a winner is never an ace too); a button that can't be used is
-  whole glass with faint words, never see-through; an explanation is one or two whole sentences that say what a thing does ("Quickly raise
-  the arm you wear Apple Watch on, and hold it straight up until you feel a tap."), the same on Apple Watch and iPhone; and a figure whose
+  whole glass with faint words, never see-through; an explanation is one or two whole sentences that say what a thing does ("Raise the arm
+  you wear Apple Watch on sharply from your side, and hold it straight up until you feel a tap."), the same on Apple Watch and iPhone; and a figure whose
   name needs explaining gets a better name first ("Won at Deuce or 30–All" was "Won When Level", with a note under it).
 - **1.4.0**, everything but the languages in one build (Francisco: "Do it all first so single tea flight consumption"), with what 1.3.1 (15) was
   to have, which was never sent by itself: Fault and Let as two buttons, Raised Arm as an option, a player's name edited, and the reel's photograph in
