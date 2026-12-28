@@ -808,6 +808,15 @@ broker uses, what should vary, where required is the text"; "scores are always t
   shapes in light, dark and at Larger Text. Sent before a Mac had photographed it on real iOS: GitHub's Macs were hours behind that
   day, and what an update carries is checked in a browser here; the photographs follow it. The App Store's draft screenshots and the
   website's pictures still show Matches as it was, and are made again once Francisco has seen the new pages on his own iPhone.
+- **The sixth update to 1.5.0**, sent on 28 December 2026 at 23:34 UTC to builds 16 and 17 (update group
+  `cada4f3d-2c5d-4956-8b95-66be6811519a`, from `claude/umpire` bfd3194; JavaScript and six pictures), on Francisco's word for the
+  proposal as it stood ("Court, calm on Home, livelier while a match is on, and still with Reduce Motion"): the ground moves (How
+  it looks, "The ground moves"). Checked here: 340 tests with the Watch's Swift twin, 39 walks, 888 photographs in light and 888 in
+  dark at the six shapes, the app bundled for iOS, and in a browser the light moving, at rest, and going on after light gives way
+  to dark. Sent before a Mac had photographed it on real iOS (its first run that evening was never given a machine); the
+  photographs followed at 23:58 UTC, of the code sent (run 52409228148): the light on every page asked for, in light and dark, under
+  a sheet too; the same page 5 and 15 seconds after it opened differing where the light lies and nowhere a level seam where a page's
+  edge is drawn over it; nothing of it with Increase Contrast. The website has the same light (deploy `6b32ef1cbf442c66b5ba7d55`).
 - **The fifth update to 1.5.0**, sent on 28 December 2026 at 22:15 UTC to builds 16 and 17 (update group
   `b36523c8-04e7-4c69-a011-6cbd823650d0`, from `claude/umpire` 83c7fd9; JavaScript only), on Francisco's "Yes": the reel's story
   (The reel, "A story a listener can follow"). Checked here: 332 tests with the Watch's Swift twin, and the app bundled for iOS.
