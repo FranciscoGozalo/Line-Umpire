@@ -145,10 +145,15 @@ const PAGES = {
     const was = k.was(turn.side === k.side ? 'A' : 'B');
     const [x, y] = turn.from;
     const one = turn.else && `One point here would have made it ${score([...turn.else].sort((p, q) => q - p))}.`;
+    /* A break point is somewhere in the match, and a listener has to know where: "At five–all in the second set, a break
+       point." Whose it was is on the page, and in what is said once it has been played. */
+    const set = k.one ? 'the set' : ['the first set', 'the second set', 'the final set'][turn.set];
+    const [mine, theirs] = turn.games || [];
+    const point = turn.games && set && mine + theirs > 0 ? `At ${score([mine, theirs].sort((p, q) => q - p))} in ${set}, a break point.` : null;
     return {
       saved: [`${cap(Y)} had match point${turn.count > 1 ? `, for the ${NTH[turn.count] || 'umpteenth'} time` : ''}.`],
-      held: [`${cap(Y)} had a point to break serve.`, !turn.won && one],
-      broke: [`${cap(X)} had a point to break serve.`],
+      held: [point || `${cap(Y)} had a point to break serve.`, !turn.won && one],
+      broke: [point || `${cap(X)} had a point to break serve.`],
       back: [`${cap(X)} ${was} ${score([y, x])} down.`],
       tie: [x < y ? `In the tie-break, ${X} ${was} ${score([y, x])} down.` : `It came to a tie-break, and it stood at ${score([x, y])}.`],
       games: [`It stood at ${score([x, y].sort((p, q) => q - p))}${x < y ? ` to ${Y}` : ''}.`],
@@ -157,7 +162,8 @@ const PAGES = {
   turned: (k) => {
     const { turn } = k.plot;
     // a pair the line before was about is “they”
-    const same = turn.kind === 'broke' || turn.kind === 'back' || (turn.kind === 'tie' && turn.from[0] < turn.from[1]);
+    const placed = turn.games && turn.games[0] + turn.games[1] > 0; // a break point said by where it was, and nobody named
+    const same = (turn.kind === 'broke' && !placed) || turn.kind === 'back' || (turn.kind === 'tie' && turn.from[0] < turn.from[1]);
     const X = same && k.plot.sides[turn.side === k.side ? 'A' : 'B'].name && k.was(turn.side === k.side ? 'A' : 'B') === 'were' ? 'They' : cap(k.who(turn.side));
     return [f(null, {
       saved: turn.count > 1 ? `${X} saved that one too.` : `${X} saved it.`, held: `${X} saved it.`, broke: `${X} took it.`,
@@ -216,6 +222,7 @@ export function ownTelling(match, plot, chosen, { turn = 0, style = USUAL_STYLE 
     versus: named ? `${who(0)} against ${who(1)}` : plot.doubles ? 'one pair against another' : 'one friend against another',
     how: howLong(match.setup.format),
     sets: plot.sets,
+    one: match.setup.format.sets === 1, // a match of one set
   };
   const from = seedOf(plot) + turn;
   const slots = pages.flatMap((p) => p.slots);

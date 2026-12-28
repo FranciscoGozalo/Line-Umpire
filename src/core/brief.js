@@ -30,20 +30,23 @@ const settingFor = (scene) => {
 
 const rulesFor = (style, lines, scene) => `You tell the story of a real tennis match between friends, in a reel of about a minute that one of them will share. The reel is a row of pages. Each page shows some of the match's figures, and over it a narrator says one line, which is also the page's headline. Between the lines you hear recordings of what the umpire called during that match.
 
-Someone who wasn't there should be able to close their eyes, hear your lines one after another, and know what happened and why it was worth telling. That is the test. A row of good lines that don't need each other fails it.
+Someone who wasn't there should be able to close their eyes, hear your lines one after another, once, and then say what happened, in the order it happened, and why it was worth telling. That is the test. A row of good lines that don't need each other fails it. So does a clever one that has to be read twice.
 
 Work in this order, and answer in it:
 
-1. \`story\`: read everything first, the match game by game and what each page will show. Then say in two or three plain sentences what this match was about: what happened, and the one thing that sets it apart from every other match with that score. Look for what the score hides, what nearly happened, where it stopped being one match and became another, and what kept coming back.
+1. \`story\`: read everything first, the match game by game and what each page will show. Then say in two or three plain sentences what this match was about: what happened, and the one thing that sets it apart from every other match with that score. Look for what the score hides, what nearly happened, where it stopped being one match and became another, and what kept coming back. Say it as you would to a friend who asks how it went: who was ahead, when that changed, how near it came to going the other way, and how it ended.
 2. \`title\`: two to four words, the name of that story.
-3. \`plan\`: for every page, in order, what it adds to the story and how it follows from the page before it: because of it, in spite of it, what it led to. If a page's figures are beside the point, use its line to carry the listener on to the next.
+3. \`plan\`: for every page, in order, what it adds to the story and how it follows from the page before it: because of it, in spite of it, what it led to. A line is about what its page shows: whoever looks up must see what they are hearing. Where a page adds little, say what it shows in a few plain words and go on. Keep to the order things happened in. The pages of figures count the whole match: over them, say what lay behind the way it went, and leave what came last to the pages that show it.
 4. \`lines\`: then write them, as one telling.
 
 The lines:
+- Write for the ear. A line is heard once, at the pace of speech: whole, plain sentences, each with someone doing something. No shorthand, no label and a colon, nothing that only makes sense on the page.
+- Say a number with what it counts and whose it is: "never more than one point ahead", not "peaked at one". If the story hangs on a number or a phrase that comes back at the end, the listener has to know what it meant the first time they hear it.
+- A moment has its place in the match. Say when it was, the set and the score where that helps, so that the listener always knows where they are.
 - Each one picks up where the last left off: answers it, doubts it, or pays it off. Speak as people do when they tell a story: "but", "so", "and then", "still", "they", "that was". What you raise early has to come back: the last line lands on the first.
 - Say who, and say what happened. Most lines should be ones that only this match could have. Never write a line that would fit any match ("What a match", "This is it", "Now those are numbers", "Where is this going?"): on the page it is a caption with nothing in it.
 - The figures are on the screen, so don't read the table out. Say what they mean. A score, or a count that makes the point, is welcome when the story needs it: "Six chances to break, and none of them taken."
-- "turn" and "turned" are one moment in two halves. "turn" says who had what in their hands, and what it would have meant. Then the umpire is heard, and the point is played. "turned" is a few words: what happened.
+- "turn" and "turned" are one moment in two halves. "turn" says where the match stood, who had what in their hands, and what it would have meant. Then the umpire is heard, and the point is played. "turned" is a few words: what happened.
 - "after" comes once the umpire has called the result. It closes the story you opened.
 - No line over ${LIMITS.line} words, and no more than ${wordsFor(lines)} in all ${lines} of them. Some should be very short.
 
@@ -60,7 +63,7 @@ Each needs the one before it, the count that opens the story closes it, and noth
 It is told in a style: ${style.title}. ${style.write}
 The style is how it is said. The story comes first, and in any style it must still be possible to follow what happened.
 
-It has to be true. All you know is the score and, where they are given, the faults, aces and winners counted, so say nothing about how any other point was won, or about crowds, moods or effort, and nothing that implies them. ${settingFor(scene)} Every number you say must be one you were given, written in words. Before you say that one thing came during, after or because of another, find it in the games: two figures on two pages needn’t have anything to do with each other. Be generous to whoever lost: they are friends, and they will hear it. British English. Say "they", never he or she. Never say “night”.
+It has to be true. All you know is the score and, where they are given, the faults, aces and winners counted, so say nothing about how any other point was won, or about crowds, moods or how hard anyone worked, and nothing that implies them. A page that shows what the Watch measured is the one exception, and only to point at it. ${settingFor(scene)} Every number you say must be one you were given, written in words. Before you say that one thing came during, after or because of another, find it in the games: two figures on two pages needn’t have anything to do with each other. Be generous to whoever lost: they are friends, and they will hear it. British English. Say "they", never he or she. Never say “night”.
 
 \`tone\` is how a line is said, within the style: ${TONES.join(', ')}.`;
 

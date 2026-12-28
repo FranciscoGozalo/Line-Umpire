@@ -22,6 +22,7 @@ import { drawFrame } from '../studio/reel.js';
 import { pictureOf, saidOf as pictureSaid } from '../src/core/picture.js';
 import { crossing, wordsOn } from './support/page.mjs';
 import { SLOTS, TELL, escape, good, n, plot } from './support/story.mjs';
+import { BEHIND, shaped } from './support/shape.mjs';
 
 const FOUR = [['Priya', 'Lewis'], ['Callum', 'Rhona']];
 const ALL = SECTIONS.map((x) => x.id);
@@ -107,6 +108,56 @@ test('the match is given to Claude game by game, as it was', () => {
   }
 });
 
+test('a match decided by a tie-break turned before it, unless it was nearly lost there', () => {
+  // a set down and 4–5, then 7–5, and a tie-break led 8–3 and won 10–8: it turned at 5–5, not after the tie-break's first point
+  const m = shaped();
+  const p = plotOf(m, { matches: [], heard: () => true });
+  assert.deepEqual([p.arc, p.turn.kind, p.turn.set, p.turn.games, p.turn.next], ['comeback', 'broke', 1, [5, 5], [6, 5]]);
+  const fact = (id) => p.facts.find((f) => f.id === id).text;
+  // what nearly happened, and when each side was furthest ahead: a comeback can't be told without them
+  assert.match(fact('near'), /^\{B\} never had a match point, and came nearest to winning at 4–5 in the second set, \{A\} serving: 3 points from the match/);
+  assert.match(fact('lead'), /\{A\} was at most 1 point ahead \(last at 8–3 in the match tie-break\), \{B\} at most 14 \(last at 4–5 in the second set\)/);
+  const tell = tellable(m, p, ALL);
+  const shows = (id) => tell.pages.find((x) => x.id === id).shows;
+  assert.match(shows('sets'), /Match tie-break, with no score shown \(To decide it\)$/);
+  assert.match(shows('turn'), /at 5–5 in the second set/);
+  // nobody is told what the Watch measured, and its page is still spoken of: a line there used to turn away from it ("Leave the watch.")
+  assert.match(shows('body'), /you aren’t told\. Point at them, with no number and no guess/);
+  const rules = requestFor('', tell.slots, 'k', 'trailer', null).body.system;
+  for (const said of ['Write for the ear.', 'Say a number with what it counts', 'A line is about what its page shows', 'Keep to the order things happened in']) assert.ok(rules.includes(said), said);
+  assert.ok(!rules.includes('use its line to carry the listener on to the next'));
+  for (const style of ['trailer', 'record', 'dry']) {
+    const own = ownTelling(m, p, ALL, { style });
+    assert.ok(checked(own, p, tell.slots, tell.known).ok, `${style}: the app’s own telling of it is true`);
+    // and says where the break point was, as a writer is asked to
+    assert.match(['turn', 'turned'].map((slot) => named(own.lines.find((l) => l.slot === slot).line, p)).join(' '), / At five–all in the second set, a break point\. Morag and Ewan took it\.$/);
+  }
+  // but one in which whoever won was 2–7 down had nowhere worse to turn from
+  const q = plotOf(shaped({ tiebreak: BEHIND }), { matches: [], heard: () => true });
+  assert.deepEqual([q.turn.kind, q.turn.set, q.turn.from, q.turn.to], ['tie', 'match', [2, 7], [10, 8]]);
+});
+
+test('the moments come in the order they happened', () => {
+  let after = 0;
+  let before = 0;
+  for (const { seed, m, plot: q, slots } of kinds) {
+    if (!q) continue;
+    const { scenes } = reelOf(m, q, { chosen: ALL, lines: ownTelling(m, q, ALL).lines });
+    const ids = scenes.map((x) => x.id);
+    // the lines are asked for, and checked, in the order their pages come
+    assert.deepEqual(slots, ids.flatMap((id) => ({ turn: ['turn', 'turned'], result: ['after'] }[id] || [id])), `${seed}`);
+    assert.deepEqual(tellable(m, q, ALL).slots, slots);
+    const [long, turn] = ['longest', 'turn'].map((id) => ids.indexOf(id));
+    if (long < 0 || turn < 0 || !q.turn) continue;
+    const from = scenes[long].data.from;
+    assert.equal(long > turn, from > q.turn.at, `${seed}: the longest game began after ${from} points, it turned after ${q.turn.at}`);
+    if (long > turn) after++; else before++;
+    // and nothing else has moved
+    assert.deepEqual(ids.filter((id) => id !== 'longest'), [...ALL.filter((id) => ids.includes(id) && id !== 'longest'), 'result']);
+  }
+  assert.ok(after && before, `${after} after, ${before} before`);
+});
+
 test('a match turns where one point moved it most, never at its start', () => {
   const p = plotFor(easy);
   assert.deepEqual([p.turn.kind, p.turn.from.join('–'), p.turn.next, p.turn.else], ['broke', '40–40', [2, 0], [1, 1]]);
@@ -184,7 +235,8 @@ test('the sections are those a match has something for, and the figures are its 
   const r = reelOf(escape, plot, { chosen: ALL, lines: own(escape, plot) });
   const page = (id) => r.scenes.find((s) => s.id === id).data;
   // the last set stays as it stood until the end
-  assert.deepEqual(page('sets').rows.map((x) => [x.score.join('–'), x.open]), [['4–6', false], ['6–4', false], ['11–10', true]]);
+  // a match tie-break whose ending is kept has no score there: one point from its end is the ending all but told
+  assert.deepEqual(page('sets').rows.map((x) => [x.score && x.score.join('–'), x.open, x.line.replace(/^\d.*/, '')]), [['4–6', false, ''], ['6–4', false, ''], [null, true, 'To decide it']]);
   assert.deepEqual(page('result').sets.map((x) => x.map(Number)), [[4, 6], [6, 4], [12, 10]]);
   assert.deepEqual(page('last').steps.at(-1).points.map(Number), [11, 10]);
   assert.equal(page('turn').from, '9–10');

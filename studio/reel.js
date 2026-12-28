@@ -326,6 +326,8 @@ const PAGES = {
         font(ctx, 38, 400);
         ctx.fillStyle = C.soft;
         ctx.fillText(r.line, PAD, y + 20);
+        // a set whose score is kept back has none, and nothing to share out
+        if (!r.score) return;
         font(ctx, 132, 600);
         const wide = ctx.measureText(`${r.score[0]}–${r.score[1]}`).width + 13;
         score(ctx, r.score, PAD + INNER - wide, y + 18, 132, r.open ? 0.66 : 1);

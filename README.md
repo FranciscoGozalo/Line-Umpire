@@ -510,6 +510,34 @@ highlights", not a report). One reel, in place of the plain one and the trailer 
   player's from match to match are drawn as the reel's is, with its soft light and the ball at its end (`src/core/chart.js`).
 - A request Claude declines is answered by another of its models (`fallbacks`). A song is waited for up to four minutes, and a
   story eight for each time it is asked for (`src/patient.js`).
+- **A story a listener can follow** (Francisco, 28 December 2026, of a reel of his own match with every section ticked: "I'm not
+  convinced. I'm not sure the story is being told correctly but I can be wrong"). He was right. The match was a first set lost 3–6, a
+  second won 7–5 from 4–5 down, and a match tie-break led 8–3 and won 10–8, fewer points won than lost. Every figure the reel said
+  was true, and nobody hearing it could have said what happened. What was wrong, and what was done:
+  - **The turning point was the tie-break's first point.** A deciding tie-break is one game, which takes whoever wins it from
+    about evens to the match, so it moved the chance most, and was shown "from where it looked worst": 0–1. The last game is the
+    turning point now only where it nearly went the other way, the winner less likely than not there and less likely than at any
+    moment before it (2–7 down in it, say). Otherwise the match turned earlier, here at the break point at 5–5 in the second set
+    (`turnIn` in `src/core/story.js`).
+  - **The comeback was not among the facts.** The writer was told how far behind in points the winners had been, and not when; nor
+    how near the losers came, since they never had a match point. It is told both: where each side's lead in points was greatest
+    ("last at 4–5 in the second set") and how few points the losers were from the match, and where (`lead`, `near`).
+  - **Set by Set gave the ending away.** With the ending kept, a match tie-break was shown as it stood a point from its end, "9–8 ·
+    Still going", a minute and a half before the reel reached it. It has no score there now ("To decide it"; "First to 10" where it
+    is the whole match); a set is still shown as it stood before its last game (`PAGES.sets` in `src/core/reel.js`).
+  - **Lines that only made sense on paper.** The brief asked for a through-line, and got one in fragments: a label and a colon, a
+    number with nothing it counted, a line that turned away from its own page. It asks now for the ear: whole plain sentences heard
+    once, a number said with what it counts and whose it is, every moment given its place in the match, and a line that is always
+    about what its page shows (the rule that a line could "carry the listener on to the next" is gone). Over Your Effort, whose
+    figures the writer is never told, it points at them with no number and no guess; the rule against speaking of effort used to
+    contradict that page (`rulesFor` in `src/core/brief.js`, `inPages`).
+  - **The moments went back in time.** The longest game was always shown before the turning point. It is shown after it where it
+    was played after it (`pagesOf`); the lines are asked for, and checked, in the pages' order (`slotsFor`).
+  - The app's own telling says where a break point was too ("At five–all in the second set, a break point.").
+  A match of that shape, built point by point with invented names, is in the tests (`test/support/shape.mjs`), and
+  `node tools/film.mjs --shaped --lines told.json --still pages` draws its pages with a telling given to it, held to the same truth
+  check first. What that proves: the turning point, the facts, the pages and what the writer is asked. What it can't: how a model
+  writes from the new brief, which is only heard in a reel made on an iPhone.
 
 Before the App Store, both keys have to become a service of ours, with its line in the Privacy Policy. `npm run studio` after a
 change in `studio/`. `node tools/film.mjs` films a reel here from an invented match, with any sections, style, colour and photograph.

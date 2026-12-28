@@ -1,10 +1,13 @@
 /* A past match's reel as a film, drawn by the app's own studio/ in Chromium, frame by frame, with its sound: to look at
    without an iPhone.
 
-     node tools/film.mjs [--match 0] [--sections meet,sets,turn | --sections all] [--turn 0] [--style trailer] [--colour lime] [--hue 300] [--photo racquet] [--narrator <folder>] [--place rain,9,22]
+     node tools/film.mjs [--match 0 | --shaped] [--lines told.json] [--sections meet,sets,turn | --sections all] [--turn 0] [--style trailer] [--colour lime] [--hue 300] [--photo racquet] [--narrator <folder>] [--place rain,9,22]
                          [--still 2000,6000] --out reel.mp4
 
-   --match is one of the sample matches (src/core/sample.js); --sections those ticked (src/core/reel.js), the usual ones
+   --match is one of the sample matches (src/core/sample.js), --shaped the match built point by point for the tests
+   (test/support/shape.mjs: a set down, 7–5, then a match tie-break); --lines a telling written by hand or by an AI, as
+   { "lines": [{ "slot", "line", "tone" }] }, held to the app's own truth check before it is drawn (the app's own telling
+   without it); --still pages draws every page once it has settled; --sections those ticked (src/core/reel.js), the usual ones
    without it; --turn how many times Write Another was tapped. --narrator is a folder of the lines recorded, each by its slot
    (meet.mp3, turned.mp3…); without it they are only on the screen. --place is where it was and in what (src/core/sample.js sampleConditions). --still writes pictures of those moments instead (ms).
    The music is npm run music's; the umpire's calls are the app's own recordings. */
@@ -21,7 +24,8 @@ import { cuesOf, reelOf, SECTIONS, USUAL } from '../src/core/reel.js';
 import { sceneOf } from '../src/core/conditions.js';
 import { pastMatches, sampleConditions } from '../src/core/sample.js';
 import { statsOf } from '../src/core/stats.js';
-import { plotOf } from '../src/core/story.js';
+import { checked, plotOf } from '../src/core/story.js';
+import { tellable } from '../src/core/brief.js';
 import { levels, playings } from '../studio/film.js';
 
 const require = createRequire(import.meta.url);
@@ -30,17 +34,25 @@ const args = process.argv.slice(2);
 const arg = (name, or) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : or; };
 const out = resolve(arg('--out', 'reel.mp4'));
 const past = pastMatches();
-const match = past[Number(arg('--match', 0))];
+const match = args.includes('--shaped') ? (await import('../test/support/shape.mjs')).shaped() : past[Number(arg('--match', 0))];
 const day = new Date(match.id).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
 const long = (f) => Number(execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', f], { encoding: 'utf8' }));
 
 const { minutes } = statsOf(match);
 const time = new Date(match.id).toLocaleTimeString(arg('--region', 'en-GB'), { hour: 'numeric', minute: '2-digit' });
 const scene = sceneOf(match, minutes, { ...sampleConditions(match, minutes, arg('--place', '')), units: { mph: true }, time });
-const plot = plotOf(match, { matches: past, scene });
+const plot = plotOf(match, { matches: args.includes('--shaped') ? [] : past, scene });
 const asked = arg('--sections', '');
 const chosen = asked === 'all' ? SECTIONS.map((x) => x.id) : asked ? asked.split(',') : USUAL;
-const { lines, title } = ownTelling(match, plot, chosen, { turn: Number(arg('--turn', 0)), style: arg('--style', undefined) });
+const given = arg('--lines', '');
+const own = () => ownTelling(match, plot, chosen, { turn: Number(arg('--turn', 0)), style: arg('--style', undefined) });
+const { lines, title } = given ? (() => {
+  const tell = tellable(match, plot, chosen);
+  const script = JSON.parse(readFileSync(resolve(given), 'utf8'));
+  const { ok, problems, lines: kept } = checked(script, plot, tell.slots, tell.known);
+  if (!ok) { console.error(problems.join('\n')); process.exit(1); }
+  return { lines: kept || script.lines, title: script.title || own().title };
+})() : own();
 const told = arg('--narrator', '');
 const files = (part) => (part.who === 'umpire' ? part.say.map((id) => join(root, `assets/voice/${id}.wav`)) : [join(told, `${part.slot}.mp3`)]).filter(existsSync);
 const seconds = (part) => files(part).reduce((n, f) => n + long(f), 0) || null;
@@ -71,7 +83,9 @@ const still = arg('--still');
 if (still) {
   mkdirSync(out, { recursive: true });
   const page = await pageOf();
-  for (const t of still.split(',')) writeFileSync(join(out, `${t.padStart(6, '0')}.png`), await frame(page, Number(t), 'image/png'));
+  // every page once it has settled: nine tenths of the way through it
+  const when = still === 'pages' ? content.scenes.map((s) => [String(Math.round(s.at + s.ms * 0.9)), s.id]) : still.split(',').map((t) => [t, '']);
+  for (const [t, id] of when) writeFileSync(join(out, `${t.padStart(6, '0')}${id ? `-${id}` : ''}.png`), await frame(page, Number(t), 'image/png'));
 } else {
   const count = Math.round((ms / 1000) * FPS);
   const dir = join(tmpdir(), `umpire-film-${process.pid}`);

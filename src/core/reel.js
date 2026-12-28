@@ -113,12 +113,15 @@ const PAGES = {
         const tie = s.sets[i] ? s.sets[i].match : !!(s.tiebreak && s.tiebreak.match);
         const last = i === all.length - 1;
         const open = last && (plot.secret || !s.sets[i]);
-        // as it stood before its last game, or a match tie-break's last point
-        const now = !(open && plot.secret) ? score : tie ? end.points.map((n, x) => n - (end.side === x ? 1 : 0)) : end.before;
+        /* Where the ending is kept: a set as it stood before its last game. A match tie-break has no score at all there: a
+           point from its end is the ending all but told (Francisco's reel of 27 December 2026 showed "9–8 · Still going" a
+           minute and a half before it got to the tie-break). */
+        const kept = open && plot.secret;
+        const now = !kept ? score : tie ? null : end.before;
         const broken = games.filter((g) => g.server != null && g.server !== g.side).length;
         return {
-          title: tie ? 'Match tie-break' : match.setup.format.sets === 1 ? 'The set' : SETS[i], score: now.slice(), open, share: shareOf(now),
-          line: open ? (plot.secret ? 'Still going' : 'When play stopped') : [`${mins(stats.sets[i].seconds)} min`, tie ? '' : broken ? `${several(broken, 'break')} of serve` : 'no breaks of serve'].filter(Boolean).join(' · '),
+          title: tie ? 'Match tie-break' : match.setup.format.sets === 1 ? 'The set' : SETS[i], score: now && now.slice(), open, share: now ? shareOf(now) : [0.5, 0.5],
+          line: open ? (!plot.secret ? 'When play stopped' : !tie ? 'Still going' : all.length > 1 ? 'To decide it' : 'First to 10') : [`${mins(stats.sets[i].seconds)} min`, tie ? '' : broken ? `${several(broken, 'break')} of serve` : 'no breaks of serve'].filter(Boolean).join(' · '),
         };
       }),
     };
@@ -180,7 +183,7 @@ const PAGES = {
     const line = [0];
     for (const ch of match.won.slice(g.from, g.to)) line.push(line[line.length - 1] + (ch === '1' ? -1 : 1));
     return {
-      big: String(g.to - g.from), unit: 'points', line, where: `At ${g.before.join('–')} in ${setIn(match, g.set)}`,
+      big: String(g.to - g.from), unit: 'points', line, where: `At ${g.before.join('–')} in ${setIn(match, g.set)}`, from: g.from,
       figures: [
         g.deuces ? { value: String(g.deuces), line: g.deuces === 1 ? 'Deuce' : 'Deuces' } : null,
         g.seconds >= 60 ? { value: String(mins(g.seconds)), line: mins(g.seconds) === 1 ? 'Minute' : 'Minutes' } : null,
@@ -239,15 +242,22 @@ const inOrder = (ids) => SECTIONS.filter((s) => ids.includes(s.id));
 function pagesOf(match, plot, ids, names = sideLabels(match.setup)) {
   const ctx = { match, plot, stats: statsOf(match), names };
   const pages = inOrder(ids).map((x) => ({ ...x, data: PAGES[x.id](ctx) })).filter((x) => x.data);
+  /* The moments come in the order they happened, so that the story never goes back: a longest game played after the turning
+     point is shown after it. (Francisco, 28 December 2026, of a reel that went from one set all to the whole match's figures
+     and back into the second set: "I'm not sure the story is being told correctly".) */
+  const long = pages.findIndex((x) => x.id === 'longest');
+  const turn = pages.findIndex((x) => x.id === 'turn');
+  if (long >= 0 && turn > long && plot.turn && Number.isFinite(plot.turn.at) && pages[long].data.from > plot.turn.at) pages.splice(turn, 0, ...pages.splice(long, 1));
   return [...pages, { ...RESULT, data: resultPage(match, names) }].map((x) => ({ ...x, title: titleOf(x, plot) }));
 }
 
 /* The narrator's lines a section needs: the turning point has one before the point is played and one after, and the result's comes
    after the umpire's last call. */
 const SLOTS = { turn: ['turn', 'turned'], result: ['after'] };
-export const slotsOf = (ids) => [...inOrder(ids), RESULT].flatMap((s) => SLOTS[s.id] || [s.id]);
-// The same for a match: those of the sections ticked that it has something for.
-export const slotsFor = (match, plot, chosen = SECTIONS.map((x) => x.id)) => slotsOf(pagesOf(match, plot, chosen).map((x) => x.id));
+const slotsIn = (pages) => pages.flatMap((s) => SLOTS[s.id] || [s.id]);
+export const slotsOf = (ids) => slotsIn([...inOrder(ids), RESULT]);
+// The same for a match: those of the sections ticked that it has something for, in the order its pages come.
+export const slotsFor = (match, plot, chosen = SECTIONS.map((x) => x.id)) => slotsIn(pagesOf(match, plot, chosen));
 
 /* The pages as whoever tells the story is shown them (brief.js, telling.js): [{ id, title, slots, shows: its figures in words,
    calls: what the umpire is heard to say on it }]. The sides are {A} and {B}, the four in doubles {A1} to {B2}, and what the Watch
@@ -259,8 +269,8 @@ export function inPages(match, plot, chosen, { umpire = true } = {}) {
   const calls = umpire ? cast(plot, pages.map((x) => x.id)) : [];
   const figure = (f) => `${f.value} ${[f.line, f.what].filter(Boolean).join(' ')}`;
   const shows = ({ id, data }) => {
-    if (id === 'body') return 'what the match took out of whoever wore the watch: their calories, heart rate and distance. You aren’t told the figures';
-    if (id === 'sets') return data.rows.map((r) => `${r.title} ${labels[0]} ${r.score[0]}, ${labels[1]} ${r.score[1]} (${r.line})`).join('; ');
+    if (id === 'body') return 'what the match took out of whoever wore the watch: their calories and heart rate, which you aren’t told. Point at them, with no number and no guess (“This is what it took.”), in a line that belongs to your story';
+    if (id === 'sets') return data.rows.map((r) => (r.score ? `${r.title} ${labels[0]} ${r.score[0]}, ${labels[1]} ${r.score[1]} (${r.line})` : `${r.title}, with no score shown (${r.line})`)).join('; ');
     if (id === 'players') return data.players.map((p, i) => `${plot.sides[key(p.side)].players[i % 2] ? `{${key(p.side)}${(i % 2) + 1}}` : labels[p.side]} won ${p.percent}% of points on serve${p.line ? ` (${p.line})` : ''}`).join('; ');
     if (id === 'longest') return `${data.big} points, ${data.where.replace(/^At/, 'at')}. ${data.figures.map(figure).join(', ')}`;
     if (id === 'turn') return `“${data.label}: ${data.from}. ${data.line}.” Then the umpire’s call, and once the point is played “${data.to} ${data.then}”`;

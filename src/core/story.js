@@ -190,6 +190,17 @@ export function plotOf(match, { matches = [], heard = () => false, scene = null 
     const s = states[saved[saved.length - 1]];
     fact('saved', `${A} faced ${saved.length} match ${saved.length === 1 ? 'point' : 'points'} and saved ${saved.length === 1 ? 'it' : 'every one'}${saved.length === 1 ? ',' : '; the last'} ${where(saved[saved.length - 1])} (their own score first)`, [saved.length, 1, ...(s.tiebreak ? s.points : s.games)]);
   }
+  // how near {B} came without ever having a match point: the fewest points they were from winning it, and where
+  if (over && !saved.length) {
+    const from = (i) => { let s = states[i]; let k = 0; while (!s.over && k < 4) { s = point(s, b).state; k++; } return s.over && s.winner === b ? k : 9; };
+    let near = { k: 9, i: 0 };
+    for (let i = 0; i < match.won.length; i++) { if (match.filled && match.filled[i] === '1') continue; const k = from(i); if (k < near.k) near = { k, i }; }
+    if (near.k <= 4) {
+      const s = states[near.i];
+      const serving = s.tiebreak ? '' : `, ${n(s.server)} serving`;
+      fact('near', `${B} never had a match point, and came nearest to winning ${where(near.i)}${serving}: ${near.k === 4 && !s.tiebreak ? 'one game' : pts(near.k)} from the match (${A === '{A}' ? '{A}’s' : 'the winners’'} score first)`, [near.k, 1, ...(s.tiebreak ? [s.points[a], s.points[b]] : [s.games[a], s.games[b]])]);
+    }
+  }
   if (over && needed.length > 1) fact('needed', `${A} won it on match point number ${needed.length}, having had ${needed.length - 1} go by`, [needed.length, needed.length - 1, 1]);
 
   const run = streakOf(games, a);
@@ -242,7 +253,16 @@ export function plotOf(match, { matches = [], heard = () => false, scene = null 
   const turn = turnIn({ match, stats, states, a, over, saved, back, run });
   const { deuce } = stats;
   if (deuce[0] + deuce[1]) fact('deuces', `${deuce[0] + deuce[1]} of ${stats.list.length} games went to deuce: ${A} won ${deuce[a]} of them, ${B} won ${deuce[b]}`, [deuce[0] + deuce[1], stats.list.length, ...deuce]);
-  fact('lead', stats.ahead === 1 ? `${A} led from the first point to the last` : `the lead in points changed hands ${stats.lead.changes} ${stats.lead.changes === 1 ? 'time' : 'times'}; ${A} was at most ${stats.lead.most[a]} points ahead, ${B} at most ${stats.lead.most[b]}`, [1, stats.lead.changes, ...stats.lead.most]);
+  // where each side's lead in points was greatest: the last time it stood there, which is where it began to go
+  const most = (side) => {
+    const k = stats.lead.most[side];
+    const i = k ? stats.flow.findLastIndex((by) => (side === 0 ? by : -by) === k) : -1;
+    if (i <= 0 || i >= states.length || states[i].over) return '';
+    const s = states[i];
+    return !s.sets.length && !s.tiebreak && s.games[0] + s.games[1] === 0 ? ' (in the first game)' : ` (last ${where(i)})`;
+  };
+  const firstIs = A === '{A}' ? ' Scores are {A}’s first' : '';
+  fact('lead', stats.ahead === 1 ? `${A} led from the first point to the last` : `the lead in points changed hands ${stats.lead.changes} ${stats.lead.changes === 1 ? 'time' : 'times'}; ${A} was at most ${pts(stats.lead.most[a])} ahead${most(a)}, ${B} at most ${stats.lead.most[b]}${most(b)}.${most(a) || most(b) ? firstIs : ''}`, [1, stats.lead.changes, ...stats.lead.most, ...[a, b].flatMap((side) => numbersIn(most(side)))]);
 
   const arc = retired ? 'retired' : !over ? 'unfinished'
     : saved.length ? 'escape'
@@ -296,8 +316,14 @@ function turnIn({ match, stats, states, a, over, saved, back, run }) {
     const worst = (list) => list.reduce((x, i) => (chance(i, g.side) <= chance(x, g.side) ? i : x));
     // where a tie-break begins isn't where it turned
     const low = worst(g.tiebreak ? points.slice(1) : points);
-    // the last game is a page of its own, unless it nearly went the other way
-    if (over && n === stats.list.length - 1 && chance(low, g.side) >= 0.5) return;
+    /* The last game is a page of its own (reel.js, last), unless it nearly went the other way: whoever won it less likely to
+       than not, and less likely than at any time before it. A deciding tie-break always moves a match most, being all of a
+       set, and looks worst after its first point lost; Francisco, 28 December 2026, of a reel whose turning point was 0–1 in
+       a match tie-break won 10–8, after a set lost and a second won from 4–5: "I'm not sure the story is being told correctly". */
+    if (over && n === stats.list.length - 1) {
+      const before = Math.min(...Array.from({ length: g.from + 1 }, (_, i) => chance(i, g.side)));
+      if (chance(low, g.side) >= 0.5 || (g.from > 0 && chance(low, g.side) >= before)) return;
+    }
     let at = low;
     let kind = 'tie';
     if (!g.tiebreak) {
