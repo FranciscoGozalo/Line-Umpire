@@ -64,7 +64,7 @@ struct FirstView: View {
     }
 
     private func half(_ side: Int) -> some View {
-        let names = match.setup.isPair(side) ? match.setup.players[side] : [match.setup.labels[side]]
+        let names = match.setup.isPair(side) ? match.setup.short[side] : [match.setup.labels[side]]
         return Button { umpire.first(side) } label: {
             VStack(spacing: 0) {
                 ForEach(Array(names.enumerated()), id: \.offset) { _, name in

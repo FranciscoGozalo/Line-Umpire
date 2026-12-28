@@ -4,6 +4,40 @@
 
 import Foundation
 
+/// How a player is named in play, the twin of src/core/naming.js (Francisco, 27 December 2026: "there's no need to keep repeating a
+/// players full name. If same player names use first name and initial"): "Morag"; "Sam L" and "Sam O" where two in the match are Sam,
+/// more of the surname while they would still be the same, and the whole name where nothing shorter tells them apart.
+enum Naming {
+    private static func words(_ name: String) -> [String] { name.split(separator: " ").map(String.init) }
+
+    /// "Sam", "Sam L", "Sam Le"… then "Sam Lee": the first name and `n` letters of the last, whole once it has them all.
+    static func firstAnd(_ name: String, _ n: Int) -> String {
+        let all = words(name)
+        guard all.count > 1, n > 0 else { return all.first ?? "" }
+        let last = all[all.count - 1]
+        return all[0] + " " + (n >= last.count ? last : String(last.prefix(n)))
+    }
+
+    static func inPlay(_ players: [[String]]) -> [[String]] {
+        var all: [String] = []
+        for n in players.flatMap({ $0 }) where !n.isEmpty && !all.contains(where: { $0.lowercased() == n.lowercased() }) { all.append(n) }
+        var said: [String: String] = [:]
+        for n in all where said[n.lowercased()] == nil {
+            let first = (words(n).first ?? "").lowercased()
+            let group = all.filter { (words($0).first ?? "").lowercased() == first }
+            var out = group.count < 2 ? [words(n).first ?? ""] : group
+            if group.count > 1 {
+                for k in [1, 2, 3, 99] {
+                    let tried = group.map { firstAnd($0, k) }
+                    if Set(tried.map { $0.lowercased() }).count == group.count { out = tried; break }
+                }
+            }
+            for (i, x) in group.enumerated() { said[x.lowercased()] = out[i] }
+        }
+        return players.map { pair in pair.map { $0.isEmpty ? $0 : said[$0.lowercased()] ?? $0 } }
+    }
+}
+
 struct Setup: Equatable {
     var doubles = false
     var players = [["", ""], ["", ""]]
@@ -18,13 +52,18 @@ struct Setup: Equatable {
         return next
     }
 
+    /// A whole name, as it is kept: sixty letters, which is room to spare.
     static func clean(_ name: String) -> String {
         let one = name.split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
-        return String(one.prefix(20)).trimmingCharacters(in: .whitespaces)
+        return String(one.prefix(60)).trimmingCharacters(in: .whitespaces)
     }
 
+    /// Whoever plays as they are named in play: by the first name, with as little of the surname as tells apart two who share it.
+    /// `players` keeps the whole names, which is who they are.
+    var short: [[String]] { Naming.inPlay(players) }
+
     private func pair(_ side: Int, _ join: String) -> String {
-        doubles ? players[side].filter { !$0.isEmpty }.joined(separator: join) : players[side][0]
+        doubles ? short[side].filter { !$0.isEmpty }.joined(separator: join) : short[side][0]
     }
 
     /// Each side's name as it is written ("Ana & Ben"), "" where none is typed.
@@ -263,7 +302,7 @@ struct Match: Equatable {
         let side = score.turnNow.side
         if server == nil && setup.isPair(side) { return nil }
         // as the match begins it is only ever "Priya to serve."
-        return Calls.toServe(server.map { setup.players[side][$0] } ?? setup.names[side], way: won.isEmpty ? 0 : way)
+        return Calls.toServe(server.map { setup.short[side][$0] } ?? setup.names[side], way: won.isEmpty ? 0 : way)
     }
 
     /// Says who serves now, a side and which of its two (nil in singles): the answer to asks, and Change Server, which may

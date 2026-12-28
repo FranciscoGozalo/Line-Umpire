@@ -145,15 +145,17 @@ export function Row({ title, detail, value, right, onPress, opens, danger, step,
   const T = useType();
   const big = useBig();
   const ink = danger ? C.danger : step ? C.you : C.ink;
+  // a long name keeps the row's width, and what is said of it goes under it: beside it, the name would be broken inside a word
+  const long = typeof title === 'string' && typeof value === 'string' && title.length > 20 && value.length > 6;
   const inside = (
     <>
       {left || null}
       <View style={s.words}>
         <Tx style={[T.body, { color: ink }, (step || picked) && s.step]}>{title}</Tx>
         {detail ? <Tx style={T.soft}>{detail}</Tx> : null}
-        {big && value != null ? <Tx style={[T.body, T.num, { color: C.soft }]}>{value}</Tx> : null}
+        {(big || long) && value != null ? <Tx style={[big ? T.body : T.soft, T.num, { color: C.soft }]}>{value}</Tx> : null}
       </View>
-      {!big && value != null ? <Tx style={[T.body, T.num, s.value, { color: C.soft }]}>{value}</Tx> : null}
+      {!big && !long && value != null ? <Tx style={[T.body, T.num, s.value, { color: C.soft }]}>{value}</Tx> : null}
       {right || null}
       {ticked == null ? null : <View style={s.tick}>{ticked ? <TickIcon size={20} color={C.you} /> : null}</View>}
       {opens ? <Chevron dir="right" size={16} color={C.faint} /> : null}

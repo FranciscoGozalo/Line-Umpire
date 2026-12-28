@@ -8,7 +8,7 @@ import { NAME } from '../src/core/brand.js';
 import { bend, curve } from '../src/core/chart.js';
 import { BADGE, CREDIT } from './badge.js';
 import { APPLE, SKIES } from '../src/core/skies.js';
-import { BAR, C, H, INNER, PAD, SIDE, W, bar, easeOut, fit, font, ground, lerp, lines, look, mark, prog, settle, sizeFor, travel, wear } from './draw.js';
+import { BAR, C, H, INNER, PAD, SIDE, W, bar, easeOut, fit, font, ground, lerp, lines, look, mark, nameAt, needsTwo, prog, settle, sizeFor, travel, wear } from './draw.js';
 
 const MOVE = 520; // a piece arriving
 const GOING = 230; // a piece leaving
@@ -52,12 +52,14 @@ function board(ctx, reel, ms) {
     const y = at.y + row * at.row;
     const lost = down > 0 && reel.winner != null && reel.winner !== row ? easeOut(prog(ms, base + 300, 600)) : 0;
     const wide = Math.max(down > 0 ? all.length * RESULT.cell * down : 0, up >= 1 && known.length ? known.length * TOP.cell * (1 - down) : 0);
-    const size = Math.max(30, at.name * Math.min(1, sizeFor(ctx, name, INNER - wide - 24, 104, 20, 600) / 104 * (104 / at.name)));
-    font(ctx, size, 600);
     ctx.fillStyle = SIDE[row];
     ctx.save();
     ctx.globalAlpha *= 1 - 0.34 * lost;
-    ctx.fillText(fit(ctx, name, INNER - wide + 2), PAD, y);
+    // a pair too long for one line at the result stands on two from the first page, so it never changes as the scoreboard moves
+    const split = needsTwo(ctx, name, INNER - all.length * RESULT.cell - 24, RESULT.name, 40);
+    const drawn = nameAt(ctx, name, PAD, y, INNER - wide - 24, at.name, 30, { tall: at.row, two: split });
+    // the figures stand level with one line of the name, whichever way it is written
+    const size = split ? at.name : drawn;
     ctx.restore();
     ctx.textAlign = 'center';
     const put = (set, i, n, cell, fig, o, rise = 0) => {

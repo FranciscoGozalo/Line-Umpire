@@ -18,6 +18,7 @@ import { Colours } from '../ui/colours';
 import { CloseIcon, ShareIcon } from '../ui/icons';
 import { Choice, Go, Row, Rows, Section, SwitchRow, Tx, useReduceMotion } from '../ui/kit';
 import { Making, reelGround } from '../ui/making';
+import { Names, namesChosen } from '../ui/named';
 import { Page, usePaneWidth, useShape } from '../ui/page';
 import { themed, useType } from '../ui/theme';
 import { WRONG } from './Reel';
@@ -38,14 +39,14 @@ export default function Year({ back, id }) {
   const [as, setAs] = useState(previewPane === 'reel' ? 'reel' : kept);
   const [paint, setPaint] = useState({ colour: colourOf(last.colour), hue: Number.isFinite(last.hue) ? last.hue : USUAL_HUE });
   const [photo, setPhoto] = useState(() => backgroundOf(last.photo));
-  const [initials, setInitials] = useState(!!last.initials);
+  const [names, setNames] = useState(namesChosen);
   const [music, setMusic] = useState(true);
   const [making, setMaking] = useState(null); // how much of the reel is filmed, 0 to 1
   const [made, setMade] = useState(null); // { uri, film }
   const [note, setNote] = useState('');
   const studio = useRef(null);
   const busy = useRef(false);
-  const year = useMemo(() => (which ? yearNamed(matches, which, initials) : null), [matches, which, initials]);
+  const year = useMemo(() => (which ? yearNamed(matches, which, names) : null), [matches, which, names]);
   const look = lookOf(paint.colour, paint.hue);
   const ground = useMemo(() => reelGround(look), [paint.colour, paint.hue]); // of the space the reel is made in
   const reel = as === 'reel';
@@ -119,12 +120,8 @@ export default function Year({ back, id }) {
             <>
               <Section title="Colour"><Panel><Colours {...paint} onChange={(p) => { setPaint((was) => ({ ...was, ...p })); choose(p); }} /></Panel></Section>
               {reel ? <Section title="Background"><Panel><Backgrounds value={photo} look={look} onChange={(v) => { setPhoto(v); choose({ photo: v }); }} /></Panel></Section> : null}
-              <Section footer="What Apple Watch measures is never included.">
-                <Rows>
-                  {reel ? <SwitchRow title="Music" value={music} onChange={setMusic} /> : null}
-                  <SwitchRow title="Initials Only" value={initials} onChange={(v) => { setInitials(v); choose({ initials: v }); }} />
-                </Rows>
-              </Section>
+              <Names value={names} onChange={(v) => { setNames(v); choose({ names: v, initials: v === 'initials' }); }} footer={reel ? null : 'What Apple Watch measures is never included.'} />
+              {reel ? <Section footer="What Apple Watch measures is never included."><Rows><SwitchRow title="Music" value={music} onChange={setMusic} /></Rows></Section> : null}
             </>
           )}
         </View>

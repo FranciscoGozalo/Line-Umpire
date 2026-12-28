@@ -90,7 +90,7 @@ struct PlayersView: View {
             NavigationLink {
                 NameView(name: Binding(get: { umpire.setup.players[side][i] }, set: { umpire.setup.players[side][i] = Setup.clean($0) }))
             } label: {
-                let name = umpire.setup.players[side][i]
+                let name = umpire.setup.short[side][i]
                 Text(name.isEmpty ? "Add a Name" : name).foregroundStyle(name.isEmpty ? Color.soft : Color.white)
             }
         }
@@ -105,7 +105,8 @@ struct NameView: View {
 
     var body: some View {
         List {
-            ForEach(others, id: \.self) { person in Button(person) { name = person; dismiss() } }
+            // a whole name, on two lines where it is a long one
+            ForEach(others, id: \.self) { person in Button { name = person; dismiss() } label: { Text(person).lineLimit(2).minimumScaleFactor(0.85) } }
             Section {
                 TextField("First Name", text: $name)
                     .textInputAutocapitalization(.words)

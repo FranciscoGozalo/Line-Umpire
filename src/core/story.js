@@ -13,7 +13,7 @@
    December 2026, of lines that each stood by itself: "there's no continuity whatsoever… The reel is supposed to tell a
    story"). They are Claude's (brief.js), or the app's own (telling.js), under the same check. */
 import { announce, opening, say, whoFor } from './calls.js';
-import { isOver, isPair, sideNames, stateOf, wayOf, winnerOf } from './match.js';
+import { isOver, isPair, playNames, sideNames, stateOf, wayOf, winnerOf } from './match.js';
 import { fnv, lineId } from './lines.js';
 import { chanceOf } from './odds.js';
 import { factsIn, untrue } from './conditions.js';
@@ -136,7 +136,7 @@ export function plotOf(match, { matches = [], heard = () => false, scene = null 
   const doubles = match.setup.kind === 'doubles';
   const sideOf = (side) => ({
     name: typed[side].replace(' & ', ' and '), many: !typed[side] || typed[side].includes(' & '), call: side === 0 ? 'you' : 'they',
-    players: isPair(match.setup, side) ? match.setup.players[side].slice() : [],
+    players: isPair(match.setup, side) ? playNames(match.setup)[side].slice() : [],
   });
   const sides = { A: sideOf(a), B: sideOf(b) };
   const n = (side) => (typed[side] ? (side === a ? '{A}' : '{B}') : side === 0 ? 'you' : 'they');

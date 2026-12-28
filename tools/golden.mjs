@@ -12,6 +12,8 @@ import { answered, asks, begin, fault, give, letServe, resultOf, sayAgain, serve
 
 const NAMES = [
   [['', ''], ['', '']], [['Ana', ''], ['Ben', '']], [['Morag', 'Ewan'], ['Priya', 'Sam']], [['', ''], ['Zoë', '']], [['Isla', 'Tom'], ['', '']],
+  // whole names: each goes by the first in play, and two who share it by as little of the surname as tells them apart (core/naming.js)
+  [['Maximiliano Augusto Ferreira Carvalho', ''], ['Sam Lennox', '']], [['Sam Lewis', 'Morag Isobel Dunbar'], ['Sam Lowe', 'Zoë Élodie Ó Briain']],
 ];
 
 function random(seed) {

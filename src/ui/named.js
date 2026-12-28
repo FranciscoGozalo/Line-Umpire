@@ -1,14 +1,30 @@
-/* Whether what is shared has names or initials: one choice, the last made, wherever something is shared. */
+/* How whoever played is named on what is shared: by the first name and the surname's initial ("Morag D."), in full, or by initials. One
+   choice, the last made, wherever something is shared (Francisco, 27 December 2026: "The full name record should appear just on the app.
+   Reels, etc, should use first name + initial"). */
 import React, { useMemo, useState } from 'react';
-import { withInitials } from '../core/initials';
+import { NAME_STYLES, namedFor, nameStyle } from '../core/naming';
 import { choices, choose } from '../narrator';
-import { Rows, Section, SwitchRow } from './kit';
+import { Row, Rows, Section } from './kit';
 
-/* { shown: the match as it is to be shared, initials, row: the switch for it }. A match with nobody named has nothing to choose. */
-export function useNamed(match) {
-  const [initials, set] = useState(() => !!choices().initials);
+// What was chosen last: before there were three ways there was a switch, Initials Only
+export const namesChosen = () => { const c = choices(); return nameStyle(c.names || (c.initials ? 'initials' : 'initial')); };
+
+/* The three ways as rows to tick. */
+export function Names({ value, onChange, footer }) {
+  return (
+    <Section title="Names" footer={footer}>
+      <Rows>
+        {NAME_STYLES.map((x) => <Row key={x.id} title={x.title} ticked={value === x.id} onPress={() => onChange(x.id)} />)}
+      </Rows>
+    </Section>
+  );
+}
+
+/* { shown: the match as it is to be shared, names: which way, initials: whether it is by initials, row: the choice of it }. A match with nobody
+   named has nothing to choose. */
+export function useNamed(match, footer) {
+  const [names, set] = useState(namesChosen);
   const any = !!match && match.setup.players.flat().some(Boolean);
-  const on = any && initials;
-  const shown = useMemo(() => (on ? withInitials(match) : match), [match, on]);
-  return { shown, initials: on, row: any ? <Section><Rows><SwitchRow title="Initials Only" value={on} onChange={(v) => { set(v); choose({ initials: v }); }} /></Rows></Section> : null };
+  const shown = useMemo(() => (any ? namedFor(match, names) : match), [match, any, names]);
+  return { shown, names, initials: any && names === 'initials', row: any ? <Names value={names} footer={footer} onChange={(v) => { set(v); choose({ names: v, initials: v === 'initials' }); }} /> : null };
 }

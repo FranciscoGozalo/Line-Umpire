@@ -2,7 +2,7 @@
    or in play, as a scoreboard. Theirs is over yours, or on the left of it. */
 import React from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { boardOf, formatWords, sideLabels, stateOf } from '../core/match';
+import { boardOf, formatWords, playNames, sideLabels, stateOf } from '../core/match';
 import { rivalryOf, statsFor } from '../core/players';
 import { isDecider } from '../core/score';
 import { seats, seatWords } from '../core/setup';
@@ -48,7 +48,8 @@ function Before({ setup, matches }) {
 export function Setting({ setup, matches, w, most, apart, tall, serves = null }) {
   const one = (apart ? (w - 2 * PAD - 33) / 2 : w - 2 * PAD) - (serves == null ? 0 : 24);
   const flat = !apart && !tall;
-  const lines = (side) => seats(setup).map((i) => ({ i, name: setup.players[side][i], words: setup.players[side][i] || seatWords(setup, side, i) }));
+  const said = playNames(setup);
+  const lines = (side) => seats(setup).map((i) => ({ i, name: setup.players[side][i], words: said[side][i] || seatWords(setup, side, i) }));
   const size = Math.min(...[lines(0), lines(1)].flatMap((of) => (flat ? [of.map((x) => x.words).join(' & ')] : of.map((x) => x.words))).map((words) => fitted(words, one, most)));
   return (
     <Card style={[s.card, { minHeight: tall }]}>
@@ -103,7 +104,7 @@ export function Playing({ match, warm, w, onPress, tall, line, short }) {
         {[1, 0].map((side) => (
           <React.Fragment key={side}>
             {side ? null : <Rule />}
-            <Scored {...{ side, w, sets: sets(side), points: points(side), serves: !match.waits && b.server === side, lines: setup.kind === 'doubles' && setup.players[side][0] && setup.players[side][1] ? setup.players[side] : [names[side]] }} />
+            <Scored {...{ side, w, sets: sets(side), points: points(side), serves: !match.waits && b.server === side, lines: setup.kind === 'doubles' && setup.players[side][0] && setup.players[side][1] ? playNames(setup)[side] : [names[side]] }} />
           </React.Fragment>
         ))}
       </Pressable>

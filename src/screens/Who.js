@@ -9,6 +9,7 @@ import React, { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { refresh, show, signIn, TROUBLE, useBroker } from '../broker';
 import { inOrder, keptAs } from '../core/groups';
+import { playNames } from '../core/match';
 import { rosterOf } from '../core/players';
 import { emptySeat, nobody, seat, seatOf, seatsOf, seatWords } from '../core/setup';
 import { addFrom, addPlayer, removePlayer, setUp, useUmpire } from '../umpire';
@@ -30,14 +31,15 @@ export function Seats({ all, at, setup, onPick, w }) {
     <View style={s.line}>
       {all.filter((x) => x.side === side).map(({ i }, _, both) => {
         const name = setup.players[side][i];
+        const said = playNames(setup)[side][i];
         const on = at.side === side && at.i === i;
         const colour = side ? C.ink : C.you;
         const words = seatWords(setup, side, i);
-        const size = sizeFor(name || 'Choose', (w - (both.length - 1) * 16) / both.length, 28, 15, 0.62);
+        const size = sizeFor(said || 'Choose', (w - (both.length - 1) * 16) / both.length, 28, 15, 0.62);
         return (
           <Pressable key={i} accessibilityRole="button" accessibilityLabel={name ? `${words}, ${name}` : `${words}, nobody yet`} accessibilityState={{ selected: on }} onPress={() => onPick({ side, i, own: true })} style={({ pressed }) => [s.seat, { opacity: pressed ? 0.5 : 1 }]}>
             <Tx maxFontSizeMultiplier={1.2} style={T.foot}>{words}</Tx>
-            <Tx maxFontSizeMultiplier={1} numberOfLines={1} style={[s.name, { fontSize: size, color: name ? colour : C.faint }]}>{name || 'Choose'}</Tx>
+            <Tx maxFontSizeMultiplier={1} numberOfLines={1} style={[s.name, { fontSize: size, color: name ? colour : C.faint }]}>{said || 'Choose'}</Tx>
             <View style={[s.bar, on && { backgroundColor: colour }]} />
           </Pressable>
         );

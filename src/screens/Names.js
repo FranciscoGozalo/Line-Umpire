@@ -4,6 +4,7 @@
 import React, { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { isOver, voices } from '../core/match';
+import { inPlay } from '../core/naming';
 import { keyNow } from '../elevenlabs';
 import { hear, stopHearing, useHearing } from '../hearing';
 import { recordName, STOPPED, useRecording, useStopped } from '../names';
@@ -27,8 +28,9 @@ export default function Names({ back }) {
   useEffect(() => stopHearing, []);
   useEffect(() => { if (!previewScreen) keyNow().then((k) => setVoiced(!!k.key)).catch(() => {}); }, []);
 
-  // everyone playing first, a pair by both names together ("Ana and Ben") and each by their own, then everyone else
-  const list = [...new Set([...(match && !isOver(match) ? voices(match.setup) : []), ...voices(setup), ...people].filter(Boolean))];
+  // everyone playing first, a pair by both names together ("Ana and Ben") and each by their own, then everyone else: each as the umpire says
+  // it, which is the first name
+  const list = [...new Set([...(match && !isOver(match) ? voices(match.setup) : []), ...voices(setup), ...people.map((n) => inPlay(n))].filter(Boolean))];
   async function record(name, again) {
     if (making) return;
     stopHearing();

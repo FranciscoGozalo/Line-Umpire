@@ -201,7 +201,7 @@ private struct Row: View {
     private var names: [String] { Row.names(match, side) }
 
     private static func names(_ match: Match, _ side: Int) -> [String] {
-        let two = match.setup.doubles ? match.setup.players[side].filter { !$0.isEmpty } : []
+        let two = match.setup.doubles ? match.setup.short[side].filter { !$0.isEmpty } : []
         return two.count == 2 ? two : [match.setup.labels[side]]
     }
 
@@ -234,7 +234,7 @@ private struct Row: View {
     private var label: String {
         var parts = [match.setup.labels[side]]
         if serving {
-            let name = match.server.map { match.setup.players[side][$0] + " " } ?? ""
+            let name = match.server.map { match.setup.short[side][$0] + " " } ?? ""
             parts.append(name + (match.second ? "on second serve" : "serving"))
         }
         parts.append(points == "Ad" ? "advantage" : points.isEmpty ? "40" : points == "0" && match.score.tiebreak == nil ? "love" : points)
@@ -440,7 +440,7 @@ private struct WhoServes: View {
                 .accessibilityAddTraits(.isHeader)
             ForEach(0..<2, id: \.self) { i in
                 Button { umpire.serves(side, i) } label: {
-                    Text(match.setup.players[side][i])
+                    Text(match.setup.short[side][i])
                         .font(.system(size: fit(24, 30), weight: .semibold))
                         .foregroundStyle(Color.side(side))
                         .lineLimit(1)

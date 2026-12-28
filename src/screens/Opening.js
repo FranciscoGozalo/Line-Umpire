@@ -4,7 +4,7 @@
    places, play. What is said here the Watch does (umpire.js opening), and what is said there is shown here. */
 import React, { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { asks, formatWords, sampleOf, sideLabels } from '../core/match';
+import { asks, formatWords, playNames, sampleOf, sideLabels } from '../core/match';
 import { serverPicked, servers } from '../core/setup';
 import { hear, stopHearing, useHearing } from '../hearing';
 import { previewMenu } from '../preview';
@@ -120,7 +120,7 @@ export default function Opening({ match, warm, home, end }) {
                 <Rows><Row title={`${spoken(setup, setup.server)} ${several(setup, setup.server) ? 'serve' : 'serves'} first`} left={<Disc name={sideLabels(setup)[setup.server]} side={setup.server} />} /></Rows>
               </Section>
             )}
-            <Speaker names={setup.players.flat()} w={right} />
+            <Speaker names={playNames(setup).flat()} w={right} />
           </View>
         )}
       />

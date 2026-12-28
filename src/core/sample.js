@@ -94,7 +94,15 @@ export function sampleConditions(match, minutes, how) {
    pane: story, narrator, music or place, open; place: in, or its weather (rain,9,22,dark); speaker: the one connected; story=1: as whoever writes had written it; apple: how Apple's model stands (ready, limit, wait; real: as it does; ask: ready, and asked at once); by: who is chosen to write; writer: where a stand-in for Claude is (tools/pretend-claude.mjs); colour, style, music and photo: what it is set to; body=0: nothing measured; past=0: no past matches, year: a year of them; until: the court is booked, to one of the times offered; about: which
    past match (0 the latest), whose page, or the seat being filled (10); broker: signed in to The Tennis Broker, its first
    group chosen (1), its second (2), or its groups there but none chosen (0), long for long names, or a trouble's name;
+   who=full: everyone under a whole name of four words, as long as people's are;
    null when nothing is asked. */
+// Whole names, as long as some people's are, in place of first names (who=full): nothing may be drawn for a short name alone.
+const FULL = {
+  Morag: 'Maximiliano Augusto Ferreira Carvalho', Sam: 'Alexandrina Margarida Oliveira Castelo', Ewan: 'Bartholomew Fitzgerald Abercrombie', Priya: 'Wilhelmina Constance Ravensworth',
+  Callum: 'Sebastiano Leopoldo Castellanos', Fiona: 'Christabel Henrietta Montgomery', Lewis: 'Ferdinando Aurelio Santacroce', Rhona: 'Evangelina Rosalind Featherstone',
+};
+const inFull = (x) => (typeof x === 'string' ? FULL[x] || x.replace(/^(Advantage) (\w+)$/, (all, said, name) => (FULL[name] ? `${said} ${FULL[name].split(' ')[0]}` : all))
+  : Array.isArray(x) ? x.map(inFull) : x && typeof x === 'object' ? Object.fromEntries(Object.entries(x).map(([k, v]) => [k, inFull(v)])) : x);
 const PLAYERS = ['Ailsa Murray', 'Callum Reid', 'Eilidh Ross', 'Ewan Hay', 'Fiona Laird', 'Lewis Kerr', 'Morag Dunn', 'Priya Shah', 'Rhona Bell', 'Sam Lewis', 'Sam Lowe', 'Tom Park'];
 const LONG = ['Alexandrina Featherstonehaugh', 'Bartholomew Cholmondeley-Warner', 'Christopher Abercrombie', 'Maximiliana Wolfeschlegelstein'];
 function brokerFor(how) {
@@ -113,6 +121,7 @@ export function sampleFor(query) {
     if (k) q[k] = decodeURIComponent(v || '');
   }
   if (!q.screen) return null;
+  if (q.who === 'full') { const { state, ...rest } = sampleFor(String(query).replace(/(^|[?&])who=full/, '$1who=')); return { ...rest, state: inFull(state) }; }
   const now = q.match && q.match !== 'none' ? played(q.match) : null;
   const past = [...(now && isOver(now) ? [now] : []), ...(q.past === '0' ? [] : (q.past === 'year' ? yearOfMatches() : pastMatches()).map((m) => (q.body === '0' ? { ...m, body: null, pulse: [] } : m)))];
   return {

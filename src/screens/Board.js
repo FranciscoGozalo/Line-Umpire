@@ -11,7 +11,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Animated, Easing, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { stayAwake } from '../awake';
-import { boardOf, isOver, serverOf, sideLabels, stateOf } from '../core/match';
+import { boardOf, isOver, playNames, serverOf, sideLabels, stateOf } from '../core/match';
 import { isDecider } from '../core/score';
 import { asOpened } from '../core/state';
 import { previewScreen } from '../preview';
@@ -126,7 +126,7 @@ export default function Board({ go, home }) {
     const other = over ? null : b.points[side] === 'Ad' ? 0.82 : 1;
     const letters = over ? b.sets.reduce((n, x) => n + String(x[side]).length, 0) + Math.max(0, b.sets.length - 1) * 0.35 : 2;
     const fit = over ? Math.min(beside ? size : size * 0.86, room / (letters * FIGURES / 2)) : size * other;
-    const pair = setup.kind === 'doubles' && serves != null && b.server === side ? setup.players[side] : null;
+    const pair = setup.kind === 'doubles' && serves != null && b.server === side ? playNames(setup)[side] : null;
     const games = [...b.sets.map((x) => ({ v: x[side], done: true })), ...(b.games ? [{ v: b.games[side] }] : [])];
     const nameRoom = (beside ? room : w - pad.l - pad.r - games.length * (large ? 46 : 32)) - 30;
     const fitName = sizeFor(labels[side], nameRoom, nameSize, 15);

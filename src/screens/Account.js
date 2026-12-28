@@ -12,6 +12,7 @@ import { Go, Row, Rows, Section, Tx } from '../ui/kit';
 import { Page } from '../ui/page';
 import { usePrompt } from '../ui/prompt';
 import { useColours, useType } from '../ui/theme';
+import { inPlay } from '../core/naming';
 
 const open = (path) => () => Linking.openURL(`${SITE}/${path}`).catch(() => {});
 
@@ -22,7 +23,7 @@ export default function Account({ back }) {
   const { signedIn, name, busy, trouble, at } = useAccount();
   const [ask, sheet] = useAsk();
   const [prompt, box] = usePrompt();
-  const make = () => prompt({ title: 'Your First Name', message: 'It’s all your account has, with a passkey.', value: matches.map((m) => m.setup.players[0][0]).find(Boolean) || '', confirm: 'Create Account', onConfirm: (typed) => { const own = cleanName(typed); if (own) join(own); } });
+  const make = () => prompt({ title: 'Your First Name', message: 'It’s all your account has, with a passkey.', value: inPlay(matches.map((m) => m.setup.players[0][0]).find(Boolean) || ''), confirm: 'Create Account', onConfirm: (typed) => { const own = cleanName(typed); if (own) join(own); } });
   const why = (Icon, title, detail) => <Row key={title} left={<View style={s.icon}><Icon size={26} color={C.you} /></View>} title={title} detail={detail} label={`${title}. ${detail}`} />;
   const said = trouble ? <Tx style={[T.foot, s.trouble, { color: C.danger }]} accessibilityLiveRegion="polite">{trouble}</Tx> : null;
   const today = at && dayOf(new Date(at).toISOString()) === dayOf(new Date().toISOString());

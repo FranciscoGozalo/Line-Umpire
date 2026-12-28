@@ -1,7 +1,7 @@
 /* What a match was made of, worked out from who won each point and when (match.js): the numbers on iPhone's match page
    and in its reel. Sides are 0 and 1 throughout; a figure for both is [side 0's, side 1's]. */
 import { board, isDecider, newScore, point } from './score.js';
-import { isPair, serverOf, sideLabels, startOfPlay, stateOf, wholeOf, winnerOf } from './match.js';
+import { isPair, playNames, serverOf, sideLabels, startOfPlay, stateOf, wholeOf, winnerOf } from './match.js';
 
 const other = (side) => 1 - side;
 const HARD = 6; // points in a row worth a mention
@@ -64,7 +64,7 @@ export function statsOf(match) {
   const matchPoints = [0, 0];
   const brink = [null, null];
   const one = () => ({ won: 0, of: 0 });
-  const each = [0, 1].map((side) => (isPair(match.setup, side) ? match.setup.players[side].map((name, i) => ({ side, i, name, serve: one(), first: one(), second: one(), missed: 0, doubles: 0, aces: 0, held: one() })) : null));
+  const each = [0, 1].map((side) => (isPair(match.setup, side) ? playNames(match.setup)[side].map((name, i) => ({ side, i, name, serve: one(), first: one(), second: one(), missed: 0, doubles: 0, aces: 0, held: one() })) : null));
   const at = (n) => (timed ? (n > 0 ? timed[n - 1] : 0) : 0);
   let setFrom = 0;
   let streak = 0; // games in a row, by whoever won the last

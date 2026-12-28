@@ -98,6 +98,35 @@ test('an iPhone hears only of what has changed, the newer copy stays, and one de
   assert.equal((await q('SELECT data FROM matches WHERE id = $1 AND gone', [b.id]))[0].data, null, 'what was deleted is erased');
 });
 
+test('a link names whoever played by the first name and an initial, unless it is asked for another way', async () => {
+  const x = visitor(answer);
+  await x.join('Morag');
+  const a = played(DAY(5), 'Morag Isobel Dunbar', 'Sam Lennox');
+  await x.ask('PUT', '/api/matches', { matches: [a] });
+  const { link } = await x.ask('POST', '/api/links', { match: a.id });
+  const anyone = visitor(answer);
+  const seen = await anyone.ask('GET', `/api/shared/${link}`);
+  assert.deepEqual(seen.match.setup.players, [['Morag D.', ''], ['Sam L.', '']]);
+  assert.equal(seen.match.setup.asIs, true, 'its names stand as they are');
+  assert.ok(!JSON.stringify(seen).includes('Dunbar'), 'the whole name is nowhere in what a link is given');
+  await x.ask('POST', '/api/links', { match: a.id, names: 'full' });
+  const full = await anyone.ask('GET', `/api/shared/${link}?at=${seen.mark}`);
+  assert.deepEqual(full.match.setup.players, [['Morag Isobel Dunbar', ''], ['Sam Lennox', '']]);
+  await x.ask('POST', '/api/links', { match: a.id, names: 'initials' });
+  assert.deepEqual((await anyone.ask('GET', `/api/shared/${link}`)).match.setup.players, [['MID', ''], ['SL', '']]);
+  // an app from before there were three ways has a switch alone
+  await x.ask('POST', '/api/links', { match: a.id, initials: false });
+  assert.deepEqual((await anyone.ask('GET', `/api/shared/${link}`)).match.setup.players, [['Morag D.', ''], ['Sam L.', '']]);
+  const mine = (await x.ask('GET', '/api/matches')).matches.find((m) => m.id === a.id);
+  assert.deepEqual([mine.setup.players, mine.names, mine.initials], [[['Morag Isobel Dunbar', ''], ['Sam Lennox', '']], 'initial', false], 'whose match it is keeps it whole');
+  // whoever keeps it from the link has what the link showed, as their own record of it
+  const sam = visitor(answer);
+  await sam.join('Sam');
+  await sam.ask('POST', '/api/keep', { token: link, side: 1, i: 0 });
+  const [kept] = (await sam.ask('GET', '/api/matches')).matches;
+  assert.deepEqual([kept.setup.players, kept.setup.asIs], [[['Sam L.', ''], ['Morag D.', '']], undefined]);
+});
+
 test('a link shows one match to anyone, until it is stopped or the match deleted', async () => {
   const x = visitor(answer);
   await x.join('Morag');

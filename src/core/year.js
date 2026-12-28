@@ -7,9 +7,9 @@
      whoseYear(year)                           "Morag’s Year", or "My Year" where nobody was named
      yearInWords(picture)                      the picture for VoiceOver
 
-     yearNamed(matches, year, initials)        what yearOf makes of it, its names as they are to be shown */
+     yearNamed(matches, year, names)           what yearOf makes of it, its names as they are to be shown: 'initial', 'full' or 'initials' */
 import { yearOf } from './history.js';
-import { initialsOf } from './initials.js';
+import { allNamedFor } from './naming.js';
 import { MUSIC } from './reel.js';
 import { inWords } from './saying.js';
 import { hours } from './stats.js';
@@ -20,12 +20,9 @@ export const count = (n) => String(n).replace(/\B(?=(\d{3})+$)/g, ',');
 const several = (n, word, many = `${word}s`) => `${small(n)} ${n === 1 ? word : many}`;
 const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 
-/* The year with everyone by their initials, where that is asked for: one name one set of initials, whichever match it is in. */
-export function yearNamed(matches, year, initials) {
-  if (!initials) return yearOf(matches, year);
-  const its = matches.filter((m) => new Date(m.id).getFullYear() === year);
-  const to = initialsOf(its.flatMap((m) => m.setup.players.flat()));
-  return yearOf(its.map((m) => ({ ...m, setup: { ...m.setup, players: m.setup.players.map((pair) => pair.map((n) => (n ? to.get(n.toLowerCase()) : n))) } })), year);
+/* The year with everyone named as what is shared names them (core/naming.js): one person one name, whichever match they are in. */
+export function yearNamed(matches, year, names = 'initial') {
+  return yearOf(allNamedFor(matches.filter((m) => new Date(m.id).getFullYear() === year), names), year);
 }
 export const whoseYear = ({ latest }) => (latest[0] ? `${latest[0]}’s Year` : 'My Year');
 

@@ -38,7 +38,7 @@ function Of({ go, back, match }) {
   const s = useS();
   const { kind, h, mid, pad } = useShape();
   const across = usePaneWidth(true, false);
-  const { shown, initials, row } = useNamed(match);
+  const { shown, names, initials, row } = useNamed(match);
   const { paragraphs, writing } = useSummary(shown);
   const { signedIn, links, busy, trouble } = useAccount();
   const last = useMemo(choices, []);
@@ -56,10 +56,10 @@ function Of({ go, back, match }) {
     choose({ code: on });
     setCoded(on);
     setAsked(on);
-    if (on && !token && !previewScreen) await linkTo(match.id, initials);
+    if (on && !token && !previewScreen) await linkTo(match.id, names);
   };
-  // chosen after the link was made, initials change what it shows
-  useEffect(() => { if (code && signedIn && !previewScreen) linkTo(match.id, initials); }, [initials]);
+  // chosen after the link was made, how they are named changes what it shows
+  useEffect(() => { if (code && signedIn && !previewScreen) linkTo(match.id, names); }, [names]);
 
   // a photograph, under its layer and in the colour: drawn by the studio as a reel's is, once it and the colour are settled
   const studio = useRef(null);

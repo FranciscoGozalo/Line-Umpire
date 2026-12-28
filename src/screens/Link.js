@@ -30,14 +30,14 @@ export default function Link({ go, back, id }) {
   const [ask, sheet] = useAsk();
   const playing = !!now && now.id === id && !isOver(now);
   const match = playing ? now : matches.find((m) => m.id === id);
-  const { initials, row } = useNamed(match || null);
+  const { names, row } = useNamed(match || null);
   const token = links[id];
   useEffect(() => { if (!match) back(); }, [!match]);
   // chosen after it has been sent, it changes what the link shows
-  useEffect(() => { if (token && signedIn && !previewScreen) linkTo(id, initials); }, [initials]);
+  useEffect(() => { if (token && signedIn && !previewScreen) linkTo(id, names); }, [names]);
   if (!match) return null;
   const send = async () => {
-    const address = playing && live !== id ? await follow(initials) : await linkTo(id, initials);
+    const address = playing && live !== id ? await follow(names) : await linkTo(id, names);
     if (address) Share.share({ url: address }).catch(() => {});
   };
   const stop = () => ask({ title: playing ? 'Stop Following?' : 'Stop Sharing?', message: 'The link stops working immediately for everyone who has it.', confirm: 'Stop', onConfirm: () => unlink(id) });

@@ -22,23 +22,23 @@ test('a year counts its own matches and nobody else’s', () => {
   assert.equal(yearOf(all, 2024), null);
 });
 test('its picture says the figures, and never what Apple Watch measured', () => {
-  const p = yearPicture(yearNamed(all, 2026, false));
+  const p = yearPicture(yearNamed(all, 2026));
   assert.equal(p.who, 'Morag’s Year');
   assert.equal(p.tops[0].value, String(its.length));
   assert.equal(p.figures.length, 3);
   assert.match(yearInWords(p), /^Morag’s Year, 2026\. Matches 20, Won \d+, On court /);
-  const said = JSON.stringify([p, yearReel(yearNamed(all, 2026, false))]);
+  const said = JSON.stringify([p, yearReel(yearNamed(all, 2026))]);
   assert.doesNotMatch(said, /bpm|kcal|heart|calorie|undefined|null|NaN/i);
 });
 test('with initials, no name is left anywhere in it', () => {
-  const y = yearNamed(all, 2026, true);
+  const y = yearNamed(all, 2026, 'initials');
   const said = JSON.stringify([yearPicture(y), yearReel(y)]);
   assert.doesNotMatch(said, /Morag|Sam|Fiona|Priya/);
   assert.match(said, /M’s Year/);
 });
 test('its reel is one of the music’s lengths, its pages one after another, and as long whatever is missing', () => {
   for (const [matches, year] of [[all, 2026], [all, 2025], [its.slice(0, 2).map((m) => ({ ...m, setup: { ...m.setup, players: [['', ''], ['', '']] } })), 2026]]) {
-    const r = yearReel(yearNamed(matches, year, false));
+    const r = yearReel(yearNamed(matches, year));
     assert.ok(MUSIC.includes(r.music));
     assert.equal(r.ms, r.music * 1000);
     let at = 400;

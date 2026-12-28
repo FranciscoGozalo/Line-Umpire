@@ -1,7 +1,7 @@
-/* Whoever played by their initials alone, for what leaves this iPhone: a picture, a report, a reel, a match's link (Francisco, 27 December
+/* Whoever played by their initials alone, one of the ways what leaves this iPhone names them (core/naming.js; Francisco, 27 December
    2026, among what was missing: "Initials as a choice on anything shared").
 
-     withInitials(match)   the match with M for Morag; Sa and Sh for Sam and Shona, who would be the same; and a number after two who
+     initialsOf(names)     M for Morag; MD for Morag Dunn; Sa and Sh for Sam and Shona, who would be the same; and a number after two who
                            still are */
 export function initialsOf(names) {
   const all = [...new Map(names.filter(Boolean).map((n) => [n.toLowerCase(), n])).values()];
@@ -17,8 +17,4 @@ export function initialsOf(names) {
     seen.set(by, (seen.get(by) || 0) + 1);
     return [n.toLowerCase(), `${by}${seen.get(by)}`];
   }));
-}
-export function withInitials(match) {
-  const to = initialsOf(match.setup.players.flat());
-  return { ...match, setup: { ...match.setup, players: match.setup.players.map((pair) => pair.map((n) => (n ? to.get(n.toLowerCase()) : n))) } };
 }

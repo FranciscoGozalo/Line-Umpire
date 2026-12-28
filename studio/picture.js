@@ -1,6 +1,6 @@
 /* A match's result as a picture, 1080 by 1350, as tall as a chat or a feed shows one whole: the reel's last page before it goes,
    with the line of who led under it. What is on it comes from src/core/picture.js. */
-import { C, INNER, PAD, SIDE, font, fit, lines, mark, sizeFor } from './draw.js';
+import { C, INNER, PAD, SIDE, font, fit, lines, mark, nameAt, sizeFor } from './draw.js';
 import { blank, chart, eyebrow, figures, heading } from './reel.js';
 
 export const TALL = 1350;
@@ -16,10 +16,8 @@ export function drawPicture(canvas, { names, winner, day, title, tale, sets, cha
     const y = NAMES.y + row * NAMES.row;
     ctx.save();
     if (winner != null && winner !== row) ctx.globalAlpha = 0.66;
-    const size = sizeFor(ctx, name, room, NAMES.name, 34);
-    font(ctx, size, 600);
     ctx.fillStyle = SIDE[row];
-    ctx.fillText(fit(ctx, name, room + 2), PAD - size * 0.04, y);
+    nameAt(ctx, name, PAD, y, room, NAMES.name, 44, { tall: NAMES.row, nudge: 0.04 });
     ctx.restore();
     ctx.textAlign = 'center';
     sets.forEach((set, i) => {

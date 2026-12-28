@@ -150,11 +150,11 @@ export async function sync() {
 
 /* A match's link: made the first time it is asked for, the same from then on. initials: whether the page names whoever played by theirs
    alone. Answers its address, or null, with trouble saying why. A match being played has one too (follow). */
-export async function linkTo(id, initials = false) {
+export async function linkTo(id, names = 'initial') {
   if (state.busy) return null;
   set({ busy: 'link', trouble: null });
   await sync();
-  const got = await ask('POST', 'links', { match: id, initials: !!initials }, await getSecret(TOKEN));
+  const got = await ask('POST', 'links', { match: id, names, initials: names === 'initials' }, await getSecret(TOKEN));
   if (got.status === 401) { out(ENDED); return null; }
   if (got.status !== 200 || !got.body.link) { set({ busy: null, trouble: why(got) }); return null; }
   set({ busy: null, links: { ...state.links, [id]: got.body.link } });
@@ -174,7 +174,7 @@ export async function unlink(id) {
 
 /* The match being played, sent on as it goes to whoever has its link: each point as it is scored, the last of those scored together, for as
    long as it lasts. Over, it is one of the finished ones, and its link shows it from then on. */
-export async function follow(initials = false) {
+export async function follow(names = 'initial') {
   const { match } = stateNow();
   if (!match || isOver(match) || state.busy) return null;
   set({ busy: 'link', trouble: null });
@@ -184,7 +184,7 @@ export async function follow(initials = false) {
   told = match;
   set({ busy: null, live: match.id });
   keep();
-  return linkTo(match.id, initials);
+  return linkTo(match.id, names);
 }
 let told = null; // the match as those following have it
 let telling = false;

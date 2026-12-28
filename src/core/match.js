@@ -33,8 +33,10 @@
 import { FORMAT, board, newScore, point, turnNow } from './score.js';
 import { announce, correction, faulted, opening, replayed, say, time, toServe, whoFor } from './calls.js';
 import { fnv, idsOf } from './lines.js';
+import { namesInPlay } from './naming.js';
 
-const NAME_MOST = 20;
+// a whole name, as it is kept: "Maria da Conceição Albuquerque Figueiredo" and room to spare
+const NAME_MOST = 60;
 export const SETUP = { kind: 'singles', players: [['', ''], ['', '']], server: 0, format: { ...FORMAT } };
 
 export const cleanName = (name) => String(name == null ? '' : name).replace(/\s+/g, ' ').trim().slice(0, NAME_MOST).trim();
@@ -56,19 +58,25 @@ export function setupOf(kept) {
     players: [0, 1].map((side) => [0, 1].map((i) => cleanName(Array.isArray(from[side]) ? from[side][i] : ''))),
     server: s.server === 1 ? 1 : 0,
     format: formatOf(s.format),
+    // a match as it is shared, its names already as they are to be shown (core/naming.js)
+    ...(s.asIs === true ? { asIs: true } : null),
   };
 }
+
+/* Whoever plays as they are named in play: by the first name, with a letter of the surname where two of them share it (core/naming.js).
+   setup.players keeps the whole names, which is who they are. */
+export const playNames = (setup) => (setup.asIs ? setup.players : namesInPlay(setup.players));
 
 /* Each side's name: as it is written ("Ana & Ben") and as the umpire says it ("Ana and Ben"); '' where none is typed.
    In doubles a pair with one name typed goes by that one. */
 const pair = (setup, side, join) => {
-  const [a, b] = setup.players[side];
+  const [a, b] = playNames(setup)[side];
   return setup.kind === 'doubles' ? [a, b].filter(Boolean).join(join) : a;
 };
 export const sideNames = (setup) => [0, 1].map((side) => pair(setup, side, ' & '));
 export const spokenNames = (setup) => [0, 1].map((side) => pair(setup, side, ' and '));
 // Every name the umpire may say: the two sides', then the four players' own (side 0's two, side 1's two).
-export const voices = (setup) => [...spokenNames(setup), ...setup.players.flat()];
+export const voices = (setup) => [...spokenNames(setup), ...playNames(setup).flat()];
 
 // What a side is called on the screen when it has no name: the scorer's own is You, or Us in doubles.
 export const ownSide = (setup) => (setup.kind === 'doubles' ? 'Us' : 'You');
@@ -192,7 +200,7 @@ function serving(match, s) {
   const i = serverOf(match, s);
   if (i == null && isPair(match.setup, side)) return null;
   // as the match begins it is only ever "Priya to serve."
-  return toServe(i == null ? sideNames(match.setup)[side] : match.setup.players[side][i], match.won ? wayOf(match, s) : 0);
+  return toServe(i == null ? sideNames(match.setup)[side] : playNames(match.setup)[side][i], match.won ? wayOf(match, s) : 0);
 }
 /* Says who serves now, a side and which of its two (null in singles): the answer to asks, and Change Server, which may
    turn the match round to the other side too. The points stay as they are. */

@@ -10,7 +10,8 @@ import { partsOf } from '../src/core/figures.js';
 import { statsOf } from '../src/core/stats.js';
 import { askSummary, inParagraphs, readSummary, shownIn, summaryOf } from '../src/core/summary.js';
 import { bare, markOf, sentOf, takeFrom, toSend, together } from '../src/core/sync.js';
-import { initialsOf, withInitials } from '../src/core/initials.js';
+import { initialsOf } from '../src/core/initials.js';
+import { namedFor } from '../src/core/naming.js';
 import { reportOf } from '../src/core/report.js';
 
 const all = pastMatches();
@@ -123,7 +124,7 @@ test('initials tell the players apart, and nobody’s name is left in what is sh
   assert.deepEqual([...initialsOf(['Sam', 'Shona', 'Morag Dunn', 'Ana']).values()], ['Sa', 'Sh', 'MD', 'A']);
   assert.deepEqual([...initialsOf(['Sam', 'Samuel']).values()], ['Sa1', 'Sa2']);
   for (const m of all) {
-    const shown = withInitials(m);
+    const shown = namedFor(m, 'initials');
     const html = reportOf(shown, { day: 'Sat 20 Dec 2026', time: '10:32', paragraphs: inParagraphs(summaryOf(shown)) });
     for (const n of m.setup.players.flat().filter(Boolean)) assert.ok(!html.includes(n), n);
     assert.ok(!/NaN|undefined|null/.test(html));

@@ -32,7 +32,7 @@ test('somebody picked goes by their first name, and by more of it only where two
   assert.equal(as('Lucas van der Berg'), 'Lucas');
   assert.equal(as('Lucas van der Berg', ['Lucas'], { lucas: { full: 'Lucas Hill', say: null } }), 'Lucas B.', 'another group’s Lucas');
   assert.equal(as('M.D.'), 'M.D.');
-  assert.ok(as('Alexandrina-Georgiana Featherstonehaugh').length <= 20);
+  assert.equal(as('Alexandrina-Georgiana Featherstonehaugh'), 'Alexandrina-Georgiana', 'a long first name is kept whole');
   // the same again, from any group: who they already are here
   assert.equal(as('Sam Reid', ['Sam R.', 'Priya'], { 'sam r.': { full: 'sam reid', say: null } }), 'Sam R.');
 });

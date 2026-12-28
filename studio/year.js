@@ -1,6 +1,6 @@
 /* A year of matches, as a reel (1080 by 1920) and as a picture (1080 by 1350), in the look a match's have: the same ground, type,
    header and last page, and pieces that come and go the same way. What is on them comes from src/core/year.js. */
-import { BAR, C, INNER, PAD, SIDE, bar, easeOut, fit, font, mark, prog, settle, sizeFor } from './draw.js';
+import { BAR, C, INNER, PAD, SIDE, bar, easeOut, fit, font, mark, nameAt, prog, settle, sizeFor } from './draw.js';
 import { blank, bookends, counted, eyebrow, figures, headline, heading, leaves, pieces, sceneAt, score, scoreSize, shared } from './reel.js';
 
 const LETTERS = 'JFMAMJJASOND';
@@ -105,10 +105,9 @@ const PAGES = {
         const all = pair[0] + pair[1];
         shared(ctx, pair.map((n) => n / all), 1350, p);
         names.forEach((name, i) => {
-          font(ctx, sizeFor(ctx, name, INNER / 2 - 24, 52, 32, 600), 600);
           ctx.fillStyle = SIDE[i];
           ctx.textAlign = i ? 'right' : 'left';
-          ctx.fillText(fit(ctx, name, INNER / 2 - 24), i ? PAD + INNER : PAD, 1440);
+          nameAt(ctx, name, i ? PAD + INNER : PAD, 1440, INNER / 2 - 24, 52, 30);
         });
         ctx.textAlign = 'left';
       });

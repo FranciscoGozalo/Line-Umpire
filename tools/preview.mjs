@@ -1,6 +1,6 @@
 /* Photographs every screen at every shape, in a browser, with made-up matches (src/preview.web.js).
 
-     node tools/preview.mjs [--out <folder>] [--no-export] [--only <words>] [--scheme light|dark] [--scale 2] [--text 2] [--contrast]
+     node tools/preview.mjs [--out <folder>] [--no-export] [--only <words>] [--scheme light|dark] [--scale 2] [--text 2] [--contrast] [--who full]
 
    It exports the app for the web, serves dist/, and with Playwright's Chromium opens each state below at each shape,
    with the safe areas that shape has (--only: names, a comma between them; --shape: one shape). It writes one PNG a state and a contact sheet (sheet.html), says which words are
@@ -20,7 +20,7 @@ const only = arg('--only');
 const shapes = arg('--shape');
 const scale = Number(arg('--scale')) || 1;
 const scheme = arg('--scheme') === 'dark' ? 'dark' : 'light';
-const looks = [arg('--text') && `text=${arg('--text')}`, args.includes('--contrast') && 'contrast=1'].filter(Boolean).map((x) => `&${x}`).join(''); // Larger Text's scale, Increase Contrast
+const looks = [arg('--text') && `text=${arg('--text')}`, args.includes('--contrast') && 'contrast=1', arg('--who') && `who=${arg('--who')}`].filter(Boolean).map((x) => `&${x}`).join(''); // Larger Text's scale, Increase Contrast
 const dist = join(root, 'dist');
 
 // points, and the safe areas each really has: top, right, bottom, left

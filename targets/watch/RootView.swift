@@ -179,7 +179,7 @@ struct ServerView: View {
                 if let match = umpire.match {
                     ForEach([0, 1], id: \.self) { side in
                         if match.setup.isPair(side) {
-                            ForEach(0..<2, id: \.self) { i in name(match.setup.players[side][i], side, i, match) }
+                            ForEach(0..<2, id: \.self) { i in name(match.setup.short[side][i], side, i, match) }
                         } else {
                             name(match.setup.labels[side], side, nil, match)
                         }

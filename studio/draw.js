@@ -40,6 +40,28 @@ export function sizeFor(ctx, text, width, most, least, weight = 600) {
   const w = ctx.measureText(text).width;
   return Math.max(least, Math.min(most, Math.floor((most * width) / Math.max(1, w))));
 }
+/* A side's name at `y`, where there is `room` across for it: on one line, as large as fits from `most` down to `least`. A pair that would
+   then have to be cut stands on two lines instead, one of the two to a line, within `tall` of height; only what still doesn't fit is cut
+   (Francisco, 27 December 2026: "the app breaks with long names like mine"). two: said beforehand, where a name moves between places and
+   must not change as it goes (needsTwo). nudge: how far left of x large type starts, to stand level with what is under it. */
+const fitted = (ctx, text, room, most, weight) => { font(ctx, most, weight); return Math.floor((most * room) / Math.max(1, ctx.measureText(text).width)); };
+const halves = (name) => { const two = name.split(' & '); return two.length === 2 ? [`${two[0]} &`, two[1]] : null; };
+export const needsTwo = (ctx, name, room, most, least, weight = 600) => !!halves(name) && fitted(ctx, name, room, most, weight) < least;
+export function nameAt(ctx, name, x, y, room, most, least, { tall = 0, weight = 600, two = null, nudge = 0 } = {}) {
+  const rows = tall && (two == null ? needsTwo(ctx, name, room, most, least, weight) : two) ? halves(name) : null;
+  if (!rows) {
+    const size = Math.max(least, Math.min(most, fitted(ctx, name, room, most, weight)));
+    font(ctx, size, weight);
+    ctx.fillText(fit(ctx, name, room + 2), x - size * nudge, y);
+    return size;
+  }
+  const size = Math.max(22, Math.min(most, Math.floor(tall / 2.35), ...rows.map((r) => fitted(ctx, r, room, most, weight))));
+  font(ctx, size, weight);
+  // about the middle of where one line of it would have stood
+  const mid = y - most * 0.34;
+  rows.forEach((r, i) => ctx.fillText(fit(ctx, r, room + 2), x - size * nudge, mid + (i ? 0.92 : -0.18) * size));
+  return size;
+}
 function broken(ctx, text, width) {
   const out = [];
   let cur = '';

@@ -4,7 +4,7 @@
      POST /api/join      { name, passkey, app } a new account              POST /api/sign-in  { passkey, app }
      POST /api/sign-out                                                    GET, PUT, DELETE /api/me
      GET  /api/matches?since=n                  what has changed since     PUT /api/matches   { matches, gone }
-     POST /api/links  { match, initials }       a link to a match          DELETE /api/links { match }
+     POST /api/links  { match, names }          a link to a match          DELETE /api/links { match }
      GET  /api/shared/<token>?at=<mark>         what it shows, or that it hasn't changed since
      PUT  /api/live   { match }                 the match being played, for whoever follows it from its link
      POST /api/keep      { token, side, i }     somebody else's match, kept from their link
@@ -13,7 +13,7 @@
    Matches are the account's alone; a link shows one of them, until it is stopped. */
 import { createHash, randomBytes } from 'node:crypto';
 import { generateAuthenticationOptions, generateRegistrationOptions, verifyAuthenticationResponse, verifyRegistrationResponse } from '@simplewebauthn/server';
-import { withInitials } from '../../src/core/initials.js';
+import { NAME_STYLES, namedFor } from '../../src/core/naming.js';
 import { cleanName, isOver } from '../../src/core/match.js';
 import { NAME } from '../shared/site.js';
 import { seatsIn, seenBy } from '../shared/turn.js';
@@ -138,9 +138,9 @@ const routes = {
     const who = await signedIn(request);
     const since = Math.max(0, Number.parseInt(url.searchParams.get('since') || '0', 10) || 0);
     // one statement, so that the count and the matches are of the same moment
-    const [{ rev, rows }] = await query(`SELECT a.rev, coalesce((SELECT json_agg(json_build_object('id', m.id, 'data', m.data, 'kept', m.kept, 'gone', m.gone, 'link', l.token, 'initials', l.initials) ORDER BY m.id DESC)
+    const [{ rev, rows }] = await query(`SELECT a.rev, coalesce((SELECT json_agg(json_build_object('id', m.id, 'data', m.data, 'kept', m.kept, 'gone', m.gone, 'link', l.token, 'initials', l.initials, 'names', l.names) ORDER BY m.id DESC)
       FROM matches m LEFT JOIN links l ON l.account_id = m.account_id AND l.match_id = m.id WHERE m.account_id = a.id AND m.rev > $2 AND NOT m.live AND ($2 > 0 OR NOT m.gone)), '[]'::json) AS rows FROM accounts a WHERE a.id = $1`, [who.id, since]);
-    return { body: { name: who.name, rev, matches: rows.filter((r) => !r.gone).map((r) => ({ ...r.data, kept: r.kept, link: r.link, initials: !!r.initials })), gone: rows.filter((r) => r.gone).map((r) => r.id) } };
+    return { body: { name: who.name, rev, matches: rows.filter((r) => !r.gone).map((r) => ({ ...r.data, kept: r.kept, link: r.link, initials: styleOf(r) === 'initials', names: styleOf(r) })), gone: rows.filter((r) => r.gone).map((r) => r.id) } };
   },
 
   async 'PUT matches'({ request, body }) {
@@ -183,8 +183,10 @@ const routes = {
   /* ---------- a link to one ---------- */
   async 'POST links'({ request, body }) {
     const who = await signedIn(request);
-    const [link] = await query(`INSERT INTO links (token, account_id, match_id, initials) SELECT $1, account_id, id, coalesce($4, false) FROM matches WHERE account_id = $2 AND id = $3 AND NOT gone
-      ON CONFLICT (account_id, match_id) DO UPDATE SET initials = coalesce($4, links.initials) RETURNING token`, [id(), who.id, String(body.match || ''), typeof body.initials === 'boolean' ? body.initials : null]);
+    // how they are named there: said outright, or by the switch there was before ("Initials Only"), or left as it is
+    const names = NAME_STYLES.some((s) => s.id === body.names) ? body.names : typeof body.initials === 'boolean' ? (body.initials ? 'initials' : 'initial') : null;
+    const [link] = await query(`INSERT INTO links (token, account_id, match_id, initials, names) SELECT $1, account_id, id, coalesce($4::text = 'initials', false), $4::text FROM matches WHERE account_id = $2 AND id = $3 AND NOT gone
+      ON CONFLICT (account_id, match_id) DO UPDATE SET initials = coalesce($4::text = 'initials', links.initials), names = coalesce($4::text, links.names) RETURNING token`, [id(), who.id, String(body.match || ''), names]);
     return { body: { link: (link || refuse(404, 'That match isn’t here any more.')).token } };
   },
   async 'DELETE links'({ request, body }) {
@@ -194,7 +196,7 @@ const routes = {
   },
   async 'GET shared'({ request, rest, url }) {
     const found = (await shared(rest)) || refuse(404, LOST_LINK);
-    const mark = `${found.match.rev}.${found.match.at}.${found.live ? 1 : 0}${found.initials ? 1 : 0}`;
+    const mark = `${found.match.rev}.${found.match.at}.${found.live ? 1 : 0}${found.names}`;
     if (url.searchParams.get('at') === mark) return { body: { same: true } };
     const who = await whoIs(request);
     const [has] = who ? await query('SELECT kept FROM matches WHERE account_id = $1 AND id = $2 AND NOT gone', [who.id, found.match.id]) : [];
@@ -209,17 +211,22 @@ const routes = {
     await together(async (ask) => {
       const [{ rev }] = await ask('UPDATE accounts SET rev = rev + 1 WHERE id = $1 RETURNING rev', [who.id]);
       await ask(`INSERT INTO matches (account_id, id, data, kept, rev) VALUES ($1, $2, $3::jsonb, true, $4)
-        ON CONFLICT (account_id, id) DO UPDATE SET data = excluded.data, kept = true, gone = false, rev = excluded.rev WHERE matches.gone OR matches.kept`, [who.id, found.match.id, JSON.stringify(seenBy(found.match, seat)), rev]);
+        ON CONFLICT (account_id, id) DO UPDATE SET data = excluded.data, kept = true, gone = false, rev = excluded.rev WHERE matches.gone OR matches.kept`, [who.id, found.match.id, JSON.stringify(seenBy(asKept(found.match), seat)), rev]);
     });
     return { body: { match: found.match.id } };
   },
 };
 
-/* The match a link shows, as it shows it, and whose it is: { account, match, live, initials }; null where there is none. live: it is still
-   being played. */
+// How a link names whoever played: what it was given, or what its switch said before there were three ways
+const styleOf = ({ names, initials }) => names || (initials ? 'initials' : 'initial');
+// A match taken from a link, as it is kept by whoever took it: the names the link showed are all that is known of who played
+const asKept = ({ setup: { asIs, ...setup }, ...match }) => ({ ...match, setup });
+
+/* The match a link shows, as it shows it, and whose it is: { account, match, live, names }; null where there is none. live: it is still
+   being played. Nobody's whole name leaves here unless the link says Full Name (src/core/naming.js). */
 export async function shared(token) {
-  const [row] = await query('SELECT m.account_id AS account, m.data AS match, m.live, l.initials FROM links l JOIN matches m ON m.account_id = l.account_id AND m.id = l.match_id WHERE l.token = $1 AND NOT m.gone', [String(token || '')]);
-  return row ? { ...row, match: row.initials ? withInitials(row.match) : row.match } : null;
+  const [row] = await query('SELECT m.account_id AS account, m.data AS match, m.live, l.initials, l.names FROM links l JOIN matches m ON m.account_id = l.account_id AND m.id = l.match_id WHERE l.token = $1 AND NOT m.gone', [String(token || '')]);
+  return row ? { ...row, names: styleOf(row), match: namedFor(row.match, styleOf(row)) } : null;
 }
 
 const json = (status, body, set) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...(set ? { 'set-cookie': set } : {}) } });
