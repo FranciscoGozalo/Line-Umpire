@@ -68,9 +68,9 @@ struct TossView: View {
 
     private var title: String {
         guard let winner else { return "The winner chooses." }
+        // as iPhone's toss has it, whoever it is: "Sam won the toss."
         let name = setup.labels[winner]
-        let several = name == "You" || name == "Us" || name == "Them" || name.contains("&")
-        return name == "Us" ? "We win the toss" : name == "Them" ? "They win the toss" : "\(name) \(several ? "win" : "wins") the toss"
+        return "\(name == "Us" ? "We" : name == "Them" ? "They" : name) won the toss."
     }
 
     private func choice(_ words: String, main: Bool, _ action: @escaping () -> Void) -> some View {

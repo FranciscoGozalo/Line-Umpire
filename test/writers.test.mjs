@@ -22,7 +22,7 @@ test('an iPhone that can’t have Apple’s model isn’t shown it, and one whos
   assert.deepEqual(writersOf({}).writers.map((w) => w.id), ['claude', 'own']);
   const { writers } = writersOf({ apple: { state: 'limit' }, key: 'k' });
   assert.deepEqual(writers.map((w) => [w.id, w.set]), [['apple', false], ['claude', true], ['own', true]]);
-  assert.match(writers[0].detail, /up/);
+  assert.equal(writers[0].detail, 'Daily limit reached');
 });
 
 test('Apple’s model is given what Claude is, no name among it, and its story is checked the same', async () => {

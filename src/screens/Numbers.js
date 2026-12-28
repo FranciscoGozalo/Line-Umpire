@@ -16,6 +16,10 @@ import { themed, useType } from '../ui/theme';
 import { whenWords } from '../when';
 
 const MISSED = 'No faults recorded. When a serve misses, tap Fault on Apple Watch before giving the point.';
+// and the same for how points were won: nothing on Apple Watch's score says a half can be held (Francisco, 28 December 2026, after a whole
+// match: "The only thing that we didn't test because we didn't know how to at the time was just the aces and winners")
+const HELD = 'No aces or winners recorded. On Apple Watch, touch and hold whoever won the point until it shows Ace or Winner, then let go.';
+const NEITHER = 'No faults, aces or winners recorded. On Apple Watch, tap Fault when a serve misses, before giving the point. Touch and hold whoever won a point until it shows Ace or Winner, then let go.';
 
 // Rows of the two sides, their names over them.
 function Sides({ names, rows, tight }) {
@@ -81,7 +85,7 @@ export default function Numbers({ back, home, id }) {
         left={(
           <View style={s.near}>
             <Sides names={names} rows={all.rows} tight={tight} />
-            {stats.tapped.some(Boolean) ? null : <Panel><Tx style={[T.soft, s.missed]}>{MISSED}</Tx></Panel>}
+            {stats.tapped.some(Boolean) && stats.shots ? null : <Panel><Tx style={[T.soft, s.missed]}>{stats.tapped.some(Boolean) ? HELD : stats.shots ? MISSED : NEITHER}</Tx></Panel>}
             {unseen ? <Panel><Tx style={[T.soft, s.missed]}>{unseen}</Tx></Panel> : null}
           </View>
         )}

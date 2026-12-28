@@ -1,5 +1,5 @@
 /* The first page's own script. Hear a Call plays five of the umpire's built-in calls from a recording kept with the site, each one's
-   words lit as it's said. And once the app is on sale, the bar offers Get the App from when the opening's badge has left the screen
+   words lit as it's said. The toss chapter plays the app's own toss. And once the app is on sale, the bar offers Get the App from when the opening's badge has left the screen
    until the closing one is on it: the site's own button, never Apple's badge, and never on screen with one. */
 const $ = (id) => document.getElementById(id);
 
@@ -41,6 +41,52 @@ if (hear) {
       trouble.textContent = 'The call couldn’t play. Check your connection and try again.';
     }
   });
+}
+
+/* The toss as the app plays it: a film of the app's own toss over its picture, once, when the chapter comes on screen, and again
+   from Toss Again. It rests on its last frame, which is the picture. With Reduce Motion nothing moves until it's asked for. */
+const films = [...document.querySelectorAll('figure[data-film]')];
+const again = $('toss-again');
+if (films.length && again) {
+  const dark = matchMedia('(prefers-color-scheme: dark)');
+  const still = matchMedia('(prefers-reduced-motion: reduce)');
+  // iPhone follows the reader's appearance, as its picture does; Apple Watch is dark in both
+  const fileOf = (figure) => `/site/${figure.dataset.film}${figure.classList.contains('iphone') ? (dark.matches ? '-dark' : '-light') : ''}.mp4`;
+  const filmOf = (figure) => {
+    let film = figure.querySelector('video');
+    if (!film) {
+      film = document.createElement('video');
+      film.muted = true;
+      film.playsInline = true;
+      film.preload = 'auto';
+      film.setAttribute('aria-hidden', 'true');
+      film.addEventListener('playing', () => figure.classList.add('filming'));
+      film.addEventListener('error', () => figure.classList.remove('filming'));
+      figure.append(film);
+    }
+    const file = fileOf(figure);
+    if (film.getAttribute('src') !== file) { figure.classList.remove('filming'); film.src = file; }
+    return film;
+  };
+  const toss = () => {
+    for (const figure of films) {
+      // a device this layout leaves out has nothing to play
+      if (!figure.offsetParent) continue;
+      const film = filmOf(figure);
+      try { film.currentTime = 0; } catch { /* not ready yet: it starts from the beginning anyway */ }
+      film.play().catch(() => figure.classList.remove('filming'));
+    }
+  };
+  again.hidden = false;
+  again.addEventListener('click', toss);
+  if ('IntersectionObserver' in window) {
+    const seen = new IntersectionObserver((all) => {
+      if (!all.some((one) => one.isIntersecting)) return;
+      seen.disconnect();
+      if (!still.matches) toss();
+    }, { threshold: 0.55 });
+    seen.observe(films[0]);
+  }
 }
 
 const badges = [...document.querySelectorAll('.first a.badge')];

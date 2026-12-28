@@ -1,12 +1,12 @@
 /* What every page is made of: words, rows with a hairline between them, and the few things to press. Buttons are glass and
    float; the rows of a page are plain and are pressed whole. The least there is to press is 44 points. */
-import React, { createContext, useContext, useEffect, useRef } from 'react';
+import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { Animated, Platform, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 import { Panel } from './card';
 import { Glass, liquidGlass } from './glass';
 import { Chevron, TickIcon } from './icons';
 import { previewLooks } from '../preview';
-import { themed, useBig, useColours, useType } from './theme';
+import { themed, useBig, useColours, useLarger, useType } from './theme';
 
 export { useReduceMotion } from './theme';
 export const SIDE = 18; // from a panel's edge to its words
@@ -192,17 +192,25 @@ export function SwitchRow({ title, detail, value, onChange, disabled }) {
   );
 }
 
+// About how wide a figure is at 19 points, semibold and set a little tight: digits are all one width.
+const figureWide = (v) => [...v].reduce((n, c) => n + (c === ' ' ? 4.5 : /\d/.test(c) ? 11.6 : c === 'f' ? 6.5 : c === '%' ? 16 : 11) - 0.6, 0);
 /* A figure for both sides, yours first and in your colour, with the bar they share. tight: where there is little room across, what it is stands over it. */
 export function Compared({ title, values, share, names, tight: narrow }) {
   const big = useBig();
-  const tight = narrow || big;
   const T = useType();
   const b = useB();
   const said = values.map((v) => (v === '–' ? 'not recorded' : v));
-  // "8 of 10" either side of a long one: a little smaller, so that both are whole
-  const less = !tight && title.length > 16 && values.some((v) => v.length > 6) ? { fontSize: 19, letterSpacing: -0.6 } : null;
+  /* "8 of 10" either side of a long one: a little smaller, and each as wide as its own figure rather than half of what the title
+     leaves, so that both are whole ("13 of 14" beside "7 of 12" was cut in the closed Duo's column, a little narrower than an
+     iPhone). Where even that has no room, as measured, the title goes above them, as it does where the page is tight. */
+  const long = !narrow && !big && title.length > 16 && values.some((v) => v.length > 6);
+  const [room, setRoom] = useState(0);
+  const larger = Math.min(1.2, useLarger());
+  const need = (values.reduce((n, v) => n + figureWide(v), 0) + title.length * 8.3 + 16) * larger;
+  const tight = narrow || big || (long && room > 0 && need > room - 2 * SIDE);
+  const less = long && !tight ? { fontSize: 19, letterSpacing: -0.6, flexBasis: 'auto', flexShrink: 0 } : null;
   return (
-    <View style={b.box} accessible accessibilityLabel={`${title}: ${names[0]} ${said[0]}, ${names[1]} ${said[1]}`}>
+    <View style={b.box} accessible accessibilityLabel={`${title}: ${names[0]} ${said[0]}, ${names[1]} ${said[1]}`} onLayout={long ? (e) => setRoom(e.nativeEvent.layout.width) : undefined}>
       {tight ? <Tx {...(big ? null : oneLine(0.75))} maxFontSizeMultiplier={big ? 1.8 : 1.2} style={[T.foot, b.over]}>{title}</Tx> : null}
       <View style={b.line}>
         <Tx {...oneLine(0.75)} maxFontSizeMultiplier={1.2} style={[b.value, T.num, b.you, less]}>{values[0]}</Tx>

@@ -183,7 +183,7 @@ struct OptionsView: View {
             if umpire.settings.faults {
                 if #available(watchOS 11.0, *) {
                     Toggle(isOn: Binding(get: { umpire.settings.pinch }, set: { on in umpire.change { $0.pinch = on } })) {
-                        words("Double Pinch", "Tap your thumb and finger together twice instead of tapping Fault. Requires Series 9, SE 3, Ultra 2 or later.")
+                        words("Double Tap", "Tap your index finger and thumb together twice instead of tapping Fault. Requires Apple Watch Series 9, SE 3, Ultra 2 or later.")
                     }
                 }
                 Toggle(isOn: Binding(get: { umpire.settings.arm }, set: { on in umpire.change { $0.arm = on } })) {
@@ -193,7 +193,7 @@ struct OptionsView: View {
                 .id("arm")
             }
             Toggle(isOn: Binding(get: { umpire.settings.shots }, set: { on in umpire.change { $0.shots = on } })) {
-                words("Aces and Winners", "Touch and hold whoever won the point until it says Ace or Winner, then let go.")
+                words("Aces and Winners", "Touch and hold whoever won the point until it shows Ace or Winner, then let go.")
             }
             Toggle(isOn: Binding(get: { umpire.settings.workout }, set: { on in umpire.change { $0.workout = on } })) {
                 words("Match as a Workout", Workout.shared.refused && umpire.settings.workout

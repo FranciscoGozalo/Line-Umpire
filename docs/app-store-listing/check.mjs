@@ -5,6 +5,7 @@
 
    It writes nothing anywhere: App Store Connect is filled in by hand, or by whoever runs the release. */
 import { readFileSync } from 'node:fs';
+import { PROMISE } from '../../web/shared/site.js';
 
 const listing = JSON.parse(readFileSync(new URL('./en.json', import.meta.url), 'utf8'));
 const SITE = 'https://the-tennis-umpire.netlify.app';
@@ -38,10 +39,16 @@ check(/^\d{4} \S/.test(listing.copyright) && !listing.copyright.includes('©'), 
 // ten screenshots, each a headline that is a short sentence with a full stop, and a line under it
 check(Array.isArray(listing.screenshots) && listing.screenshots.length === 10, 'ten screenshots');
 for (const [i, shot] of (listing.screenshots || []).entries()) {
-  check(typeof shot.headline === 'string' && shot.headline.length <= 30 && shot.headline.endsWith('.'), `screenshot ${i + 1}'s headline is a short sentence with a full stop`);
+  check(typeof shot.headline === 'string' && shot.headline.length <= 32 && shot.headline.endsWith('.'), `screenshot ${i + 1}'s headline is a short sentence with a full stop`);
   check(typeof shot.line === 'string' && shot.line.length <= 70 && shot.line.endsWith('.'), `screenshot ${i + 1}'s line is one short sentence`);
 }
-check(listing.screenshots?.[0]?.headline === listing.subtitle, 'the first screenshot says the promise, as the subtitle does');
+/* The promise leads the page as it leads the site (web/shared/site.js): the first screenshot's headline and the promotional text's first
+   words. The subtitle is another line, which says what the app does: the promise is 32 characters and Apple allows a subtitle 30, and it
+   stands under a name that already says Umpire. */
+check(listing.promise === PROMISE, `the promise is the site's: ${PROMISE}`);
+check(listing.screenshots?.[0]?.headline === listing.promise, 'the first screenshot says the promise');
+check(listing.promotionalText.startsWith(`${listing.promise} `), 'the promotional text opens with the promise');
+check(listing.subtitle !== listing.promise && !/umpire/i.test(listing.subtitle), 'the subtitle says something the name and the promise do not');
 check(new Set((listing.screenshots || []).map((s) => s.headline)).size === 10, 'no headline is there twice');
 
 // what none of it may say: a price, anything to come, another platform, somebody's address, or the typewriter's quotes

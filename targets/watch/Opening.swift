@@ -43,7 +43,7 @@ struct FirstView: View {
 
     var body: some View {
         VStack(spacing: fit(4, 5)) {
-            Text("Who serves first?")
+            Text("Who Serves First?")
                 .font(.system(size: fit(17, 20), weight: .semibold))
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)

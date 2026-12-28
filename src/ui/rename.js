@@ -19,7 +19,7 @@ export function useRename(onDone) {
   };
   const edit = (name) => prompt({
     title: 'Edit Name',
-    message: 'Their matches change too.',
+    message: 'Their matches show the new name, too.',
     value: name,
     confirm: 'Save',
     onConfirm: (typed) => {

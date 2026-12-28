@@ -43,7 +43,7 @@ function framed(html, where) {
   assert.match(html, /<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">/, `${where}: fits a phone`);
   assert.match(html, /<title>[^<]+<\/title>/);
   assert.match(html, /<meta name="description" content="[^"]{20,}">/, `${where}: says what it is`);
-  assert.ok(html.includes(`<meta property="og:image" content="${SITE}/og-v1.jpg">`), `${where}: a picture for its link`);
+  assert.ok(html.includes(`<meta property="og:image" content="${SITE}/og-v2.jpg">`), `${where}: a picture for its link`);
 }
 
 test('every page is in the one frame: the bar, Skip to the content, and the foot with Apple’s credit line', () => {
@@ -81,8 +81,8 @@ test('nobody’s email address is on a page, and nothing says a price', () => {
 test('the first page: the promise, a match in order, and pictures that keep their room and say what they show', () => {
   const html = read(soon, 'index.html');
   assert.ok(html.includes(`<title>${NAME}: ${PROMISE}</title>`), 'its title is the name, then the promise');
-  assert.match(html, /<h1 id="promise">Your score, called out&nbsp;loud\.<\/h1>/);
-  assert.equal(PROMISE, 'Your score, called out loud.');
+  assert.match(html, /<h1 id="promise">Your own umpire, on&nbsp;every&nbsp;court\.<\/h1>/);
+  assert.equal(PROMISE, 'Your own umpire, on every court.');
   const order = ['set-up', 'toss', 'apple-watch', 'calls', 'after', 'try', 'share', 'kept', 'iphone-duo', 'privacy', 'more', 'questions', 'about', 'get'];
   const found = [...html.matchAll(/<section class="[^"]*" id="([a-z-]+)"/g)].map((m) => m[1]);
   assert.deepEqual(found, order, 'its chapters, in the order a match is played');
@@ -105,8 +105,59 @@ test('the first page: the promise, a match in order, and pictures that keep thei
   assert.match(html, /<div id="sample"><\/div>/, 'the match to slide along');
   assert.match(html, /href="https:\/\/the-tennis-broker\.netlify\.app\/"/, 'The Tennis Broker, by the same developer');
   assert.ok(Buffer.byteLength(html) < 40 * 1024, 'the page itself is light');
-  const heavy = readdirSync(join(soon, 'site')).filter((f) => statSync(join(soon, 'site', f)).size > 130 * 1024);
+  const heavy = readdirSync(join(soon, 'site')).filter((f) => f.endsWith('.webp') && statSync(join(soon, 'site', f)).size > 130 * 1024);
   assert.deepEqual(heavy, [], 'no picture is heavy');
+});
+
+test('the toss chapter plays the app’s own toss: a film on the screen’s own place in Apple’s image, and the picture without it', async () => {
+  const { PLACE } = await import('../tools/films.mjs');
+  const html = read(soon, 'index.html');
+  const toss = /<section class="[^"]*" id="toss"[\s\S]*?<\/section>/.exec(html)[0];
+  const filmed = [...toss.matchAll(/<figure class="device (iphone|watch)" data-film="([a-z-]+)">(<picture>[\s\S]*?<\/picture>|<img[^>]*>)<\/figure>/g)];
+  assert.ok(filmed.length >= 1, 'a device with a film');
+  assert.equal([...html.matchAll(/data-film=/g)].length, filmed.length, 'films only where the script plays them');
+  for (const [, kind, name, picture] of filmed) {
+    assert.match(picture, /<img src="\/site\/[a-z-]+\.webp" alt="[^"]{30,}"/, `${name}: its picture stands without the film, and says what it shows`);
+    const files = kind === 'iphone' ? [`${name}-light.mp4`, `${name}-dark.mp4`] : [`${name}.mp4`];
+    for (const file of files) {
+      const path = join(soon, 'site', file);
+      assert.ok(existsSync(path), `${file} is with the site`);
+      assert.ok(statSync(path).size < 300 * 1024, `${file} is light`);
+      let about;
+      try { about = JSON.parse(execFileSync('ffprobe', ['-v', 'error', '-show_streams', '-show_format', '-of', 'json', path], { encoding: 'utf8' })); } catch { console.log(`SKIP ${file}: no ffprobe here to read it with`); continue; }
+      assert.equal(about.streams.length, 1, `${file}: a film alone, no sound`);
+      const [v] = about.streams;
+      assert.equal(v.codec_name, 'h264', `${file}: H.264, which every browser plays`);
+      assert.equal(v.pix_fmt, 'yuv420p');
+      assert.deepEqual([v.width, v.height], PLACE[kind].at.slice(2), `${file}: the screen’s own size`);
+      const long = Number(about.format.duration);
+      assert.ok(long > 2 && long < 7, `${file}: a toss, ${long} s`);
+    }
+  }
+  // where the film sits is said once, in the film tool, and the styles keep to it
+  const css = readFileSync(join(web, 'site', 'first.css'), 'utf8');
+  const pc = (n) => `${Math.round(n * 100000) / 1000}%`;
+  for (const kind of Object.keys(PLACE)) {
+    const { of: [w, h], at: [x, y, fw, fh], corner } = PLACE[kind];
+    const rule = `.device.${kind} video{left:${pc(x / w)};top:${pc(y / h)};width:${pc(fw / w)};height:${pc(fh / h)};border-radius:${pc(corner / fw)}/${pc(corner / fh)}}`;
+    assert.ok(css.includes(rule), `first.css places ${kind}’s film as ${rule}`);
+  }
+  assert.match(toss, /<button class="hear-button" id="toss-again" type="button" hidden>[\s\S]*?<span class="hear-label">Toss Again<\/span><\/button>/, 'Toss Again, there once the script can play it');
+  const js = readFileSync(join(web, 'site', 'first.js'), 'utf8');
+  assert.match(js, /prefers-reduced-motion: reduce/, 'with Reduce Motion nothing plays until it’s asked for');
+  assert.match(js, /film\.muted = true;[\s\S]*film\.playsInline = true;/, 'silent and in its place, so a phone plays it');
+});
+
+test('the ground’s fine lines are the app’s own: a ball’s seam from the top right corner, turned over at the foot', async () => {
+  const { drawing } = await import('../tools/ground.mjs');
+  const made = drawing();
+  assert.equal(readFileSync(join(web, 'public', 'site', 'ground-lines.svg'), 'utf8'), made.svg, 'ground-lines.svg is what the app’s own geometry draws (node tools/ground.mjs)');
+  assert.ok(Buffer.byteLength(made.svg) < 24 * 1024, 'and is light');
+  const css = readFileSync(join(web, 'site', 'style.css'), 'utf8');
+  assert.ok(css.includes(`.ground i{position:absolute;right:0;top:0;width:calc(var(--measure)*${made.wide});aspect-ratio:${made.shape.join('/')};`), 'laid at the top right at the app’s own size');
+  assert.ok(css.includes(`.ground i+i{right:auto;top:auto;left:0;bottom:0;rotate:180deg;opacity:${String(made.echo).replace(/^0/, '')}}`), 'and turned over at the foot, fainter, as the app’s echo is');
+  assert.match(css, /@media\(prefers-contrast:more\)\{\.ground i\{display:none\}\}/, 'none where more contrast is asked for');
+  for (const page of pagesOf(soon)) assert.match(read(soon, page), /<div class="ground"><i><\/i><i><\/i><\/div>/, `${page}: the ground and its lines`);
 });
 
 test('Hear a Call says the app’s own words, from a recording kept with the site', () => {
@@ -153,7 +204,7 @@ test('search engines are told what may be listed: the pages anyone may read, nev
 });
 
 test('a link to the site shows the promise: a picture 1200 by 630, and light enough for a message', () => {
-  const b = readFileSync(join(soon, 'og-v1.jpg'));
+  const b = readFileSync(join(soon, 'og-v2.jpg'));
   assert.equal(b.readUInt16BE(0), 0xffd8, 'a JPEG');
   let at = 2; let size = null;
   while (at < b.length && !size) {

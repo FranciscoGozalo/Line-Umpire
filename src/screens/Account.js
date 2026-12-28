@@ -47,9 +47,9 @@ export default function Account({ back }) {
         ) : (
           <View style={s.parts}>
             <Rows>
-              {why(CloudIcon, 'Every match, saved', 'They’re there on your next iPhone, too.')}
-              {why(WebIcon, 'On the web, too', 'See your matches in any browser.')}
-              {why(LinkIcon, 'A link to a match', 'Send it as you play, or afterwards.')}
+              {why(CloudIcon, 'Every Match, Saved', 'They’re there on your next iPhone, too.')}
+              {why(WebIcon, 'On the Web, Too', 'See your matches in any browser.')}
+              {why(LinkIcon, 'A Link to a Match', 'Send it as you play, or afterwards.')}
             </Rows>
             {said}
           </View>
@@ -62,7 +62,7 @@ export default function Account({ back }) {
         ) : (
           <Section footer="All you need is a first name and a passkey. There’s no email address or password. By creating an account, you agree to the Terms of Service.">
             <Rows>
-              <Row title={busy === 'in' ? 'Signing In…' : 'I Have an Account'} step disabled={!!busy} onPress={signIn} label="Sign in to your account" />
+              <Row title={busy === 'in' ? 'Signing In…' : 'Sign In'} step disabled={!!busy} onPress={signIn} label="Sign in to your account" />
               <Row title="Terms of Service" opens onPress={open('terms')} />
               <Row title="Privacy Policy" opens onPress={open('privacy')} />
             </Rows>

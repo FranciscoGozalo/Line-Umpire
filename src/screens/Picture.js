@@ -78,7 +78,7 @@ function Of({ go, back, match }) {
           <Section title="Shape" footer={shape.about}>
             <Choice label="Shape" value={shape.id} onChange={(v) => { setShape(shapeOf(v)); choose({ shape: v }); }} options={SHAPES.map((x) => [x.id, x.title])} />
           </Section>
-          <Section title="Colour" footer="Your side wears it. The other stays white.">
+          <Section title="Colour" footer="Used for your side. The other side stays white.">
             <Panel><Colours {...paint} onChange={(p) => { setPaint((was) => ({ ...was, ...p })); choose(p); }} /></Panel>
           </Section>
           {row}

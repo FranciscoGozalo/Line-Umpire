@@ -64,7 +64,7 @@ export function PlayerParts({ name, go, part, whole }) {
           <Rows>{p.rows.map((r) => <Row key={r.title} title={r.title} detail={r.last && r.last !== '–' ? `Last match ${r.last}` : null} value={r.value} label={`${r.title}: ${r.value}${r.last && r.last !== '–' ? `. Last match ${r.last}` : ''}`} />)}</Rows>
         </Section>
       ) : null}
-      {p.more.length ? <Section title="In all their matches" footer={p.matches.some((m) => m.setup.kind === 'doubles') ? 'In doubles, their pair’s.' : null}><Rows>{p.more.map((r) => <Row key={r.title} title={r.title} value={r.value} />)}</Rows></Section> : null}
+      {p.more.length ? <Section title="In all their matches" footer={p.matches.some((m) => m.setup.kind === 'doubles') ? 'In doubles, these are counted for their pair.' : null}><Rows>{p.more.map((r) => <Row key={r.title} title={r.title} value={r.value} />)}</Rows></Section> : null}
       {p.opponents.length ? <Section title="Head to head"><Rows>{p.opponents.map((x) => <Row key={x.name.toLowerCase()} left={<Disc name={x.name} />} title={x.name} detail={`Last ${x.last.words}`} value={wonWords(x)} label={`Against ${x.name}: ${wonWords(x)}. Last ${x.last.words}, ${dayOf(x.last.id)}`} />)}</Rows></Section> : null}
       {p.partners.length ? <Section title="Partners"><Rows>{p.partners.map((x) => <Row key={x.name.toLowerCase()} left={<Disc name={x.name} />} title={x.name} value={wonWords(x)} />)}</Rows></Section> : null}
       <Section title="Matches">

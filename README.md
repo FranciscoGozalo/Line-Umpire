@@ -142,8 +142,9 @@ tennis broker"), wherever it is given whole (`src/core/brand.js`); under its ico
   said, and when.
 - **A fault needs no hand on the screen** (Francisco: "Pressing the buttons was too disruptive for the fault, specially when it was me
   serving"). Two ways, each with its switch in Options:
-  - *Double Pinch* presses Fault. It is Apple's own Double Tap, the one gesture of the kind an app may have, and one button to a
-    screen. watchOS 11, on Series 9, SE 3, Ultra 2 and later.
+  - *Double Tap* presses Fault (the switch reads Double Pinch up to 1.5.0 (16); it takes Apple's own name for the gesture from the
+    next build, as the site and the App Store page already call it). It is the one gesture of the kind an app may have, and one
+    button to a screen. watchOS 11, on Series 9, SE 3, Ultra 2 and later.
   - *Raised Arm*, off to begin with, to be tried (first set aside, as it "can false trigger"; then "reinstate the fast hand up for a
     fault as an option so I can test it"): the arm with the Watch raised quickly, straight up, and held still for a second, until the wrist
     is tapped. `targets/watch/Raise.swift` has what counts, and `test/raise.test.mjs` plays arms of every kind through it: it is the
@@ -247,8 +248,15 @@ then its numbers. Matches and Players are behind one small button, Settings behi
 
 - **Its colours are The Tennis Broker's** (the same day: "you could reuse/refine the one from the tennis broker app"), each
   meaning one thing (`src/ui/theme.js`): your side is its green, its lime on dark; the other side is plain ink; lime is
-  also the one button to go on with, and the ball by whoever serves. The ground is plain with a soft light at its corners. No
-  cards: hairlines and room.
+  also the one button to go on with, and the ball by whoever serves. No cards: hairlines and room.
+- **The ground has depth, and it is tennis's** (Francisco, 28 December 2026: "the background is missing some depth… Think about what
+  we have for the tennis broker. Like the abstract lines, but in this case… something more tennis related. Just a subtle but related
+  nonetheless, where you can have an echo both on top as well as at the bottom"): under the soft lights at its corners, a tennis ball
+  far larger than the screen sits over the top right corner, and what shows of it is drawn in fine lines: its edge, its seam, and
+  lines beside the seam that thin out as they leave it. The same, turned over and fainter (0.6), is the echo at the foot. `src/core/ground.js`
+  works the lines out (a ball's seam is one curve on a sphere, turned and laid flat), `src/ui/ground.js` draws them, sized by the
+  page's measure so they are the same on iPhone and both of the Duo's shapes, in the theme's own green (lime in dark), none with
+  Increase Contrast. Held by `test/ground.test.mjs`. The website has the same lines (below).
 - **It is made for iPhone Duo first** ("build from day 0 as an iPhone Duo App"), then for iPhone. `src/ui/shape.js` works out the
   layout from the window's size and safe areas alone, never the device: open on its side, two halves with nothing across the
   fold, each side of the match on its own; open upright, one half over the other; closed, the page's buttons in the
@@ -613,6 +621,25 @@ for reading a players list (src/broker.js).
   (`public/site/hear-a-call.mp3`). `tools/look.mjs` photographs and measures every page at seven widths, light and dark (it fails if
   anything is wider than its screen), `tools/try.mjs` tries Hear a Call and the bar before and after the app is on sale, `tools/og.mjs`
   makes the link's picture, and `test/site.test.mjs` fails on any page without the bar, the footer or the skip link. No price is on it.
+- **The promise is "Your own umpire, on every court."** (Francisco chose it on 28 December 2026; until then, "Your score, called out
+  loud."). It is `shared/site.js` `PROMISE`: the first page's headline and its close, every page's title, the link's picture
+  (`public/og-v2.jpg`; a new picture takes a new name, since chat apps keep the old one for a link they've seen) and the app's own welcome
+  (`src/screens/Home.js`). It is two lines at every width, "Your own umpire," and "on every court.": the type is sized from the room
+  there is (`site/first.css`). The App Store's subtitle stays "Your score, called out loud.": the promise is 32 characters and Apple
+  allows 30, and the subtitle stands under a name that already says Umpire.
+- **Its ground is the app's** (the same day): the fine lines of a ball's seam at every page's top right, and their echo, turned over and
+  fainter, at the bottom left. `tools/ground.mjs` writes them once from the app's own rule (`public/site/ground-lines.svg`, the ball as it
+  is at the app's widest); `site/style.css` lays them as a mask in the theme's green, sized by the page's measure; none with more
+  contrast asked for. `test/site.test.mjs` fails if the drawing is no longer the app's.
+- **The toss chapter plays the app's own toss** ("Animate the whole thing as the app would"): `tools/films.mjs` steps the app's web
+  export through a toss a frame at a time (62.5 a second) and lays each frame into iPhone's screen as `tools/pictures.mjs` does, light
+  and dark (`public/site/toss-iphone-*.mp4`, about 200 KB each, 3.3 seconds, no sound). `site/first.js` plays it once when the chapter is
+  on screen, over the picture it ends as, and Toss Again plays it again; with Reduce Motion nothing plays until that is tapped.
+- **Its words were gone through with the app's** (the same day: "Review them for polishness and what do they mean?… think about like you
+  work for Apple's marketing team… the same applies for every menu and every button"): row and feature titles in Title Case, headings
+  over groups in sentence case, one tense for the toss on iPhone and Apple Watch ("Sam won the toss."), Apple's own names (Double Tap,
+  iCloud), a button named for what it does (Sign In), and Help now says how an ace or a winner and a fault or a let are recorded: a
+  whole match was played without anyone knowing a half could be held. Every Number says so too where a match has none.
 - **The App Store page's words** are `docs/app-store-listing/en.json` (the name's subtitle, the promotional text, the description, the
   keywords, the review notes), held to Apple's limits by `docs/app-store-listing/check.mjs`. Its screenshots are made by
   `tools/store-shots.mjs`: each of the listing's ten headlines over Apple's own iPhone image with the app's real screen inside (1320 by

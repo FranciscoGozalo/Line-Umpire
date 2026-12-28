@@ -27,7 +27,7 @@ function SoFar({ match, most, tight, moments }) {
   const T = useType();
   const stats = statsFor(match);
   const names = sideLabels(match.setup);
-  if (!stats) return <Panel style={s.note}><Tx style={T.say}>Each point shows here as it’s played on Apple Watch.</Tx></Panel>;
+  if (!stats) return <Panel style={s.note}><Tx style={T.say}>Each point shows here as it’s played on Apple Watch. Tap whoever won it, or touch and hold for an ace or a winner.</Tx></Panel>;
   const told = moments ? momentsOf(match, stats) : [];
   return (
     <View style={s.parts}>
@@ -42,8 +42,9 @@ function Said() {
   const T = useType(); // the card's own: it is asked for within it
   return (
     <>
-      <Tx style={T.title} accessibilityRole="header">Your score, called out loud.</Tx>
-      <Tx style={[T.say, s.under]}>Keep it on Apple Watch. This iPhone is the umpire.</Tx>
+      {/* the promise, as the site has it, in its two lines: a space no line breaks at would break a word at the largest text sizes */}
+      <Tx style={T.title} accessibilityRole="header" accessibilityLabel="Your own umpire, on every court.">{'Your own umpire,\non every court.'}</Tx>
+      <Tx style={[T.say, s.under]}>Keep the score on Apple Watch. This iPhone is the umpire.</Tx>
     </>
   );
 }
@@ -55,8 +56,8 @@ function Welcome({ go }) {
     <Rows>
       {inCloud ? <Row title={`Restore ${inCloud} ${inCloud === 1 ? 'Match' : 'Matches'} from iCloud`} step onPress={restore} /> : null}
       {line(WatchIcon, 'Score on Apple Watch', 'Tap whoever won the point.')}
-      {line(SpeakerIcon, 'Hear every call', 'This iPhone calls the score out loud.')}
-      {line(ClockIcon, 'Look back on it', 'Each match is saved with its numbers and a reel.')}
+      {line(SpeakerIcon, 'Hear Every Call', 'This iPhone calls the score out loud.')}
+      {line(ClockIcon, 'Look Back on It', 'Each match is saved with its numbers and a reel.')}
       <Row title="See a Sample Match" step opens onPress={() => go('match', TRIAL)} />
     </Rows>
   );

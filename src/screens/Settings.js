@@ -36,7 +36,7 @@ function useStands(now) {
 function Backup() {
   const { on, can, sure, at, waiting, full, restore, set } = useBackup();
   const day = at ? dayOf(new Date(at).toISOString()) : '';
-  const when = !at ? 'Your matches are backed up to your iCloud after each one.' : `Last backup: ${day === dayOf(new Date().toISOString()) ? clockOf(at) : day}. What Apple Watch measures stays on this iPhone.`;
+  const when = !at ? 'Your matches are backed up to iCloud after each one.' : `Last backup: ${day === dayOf(new Date().toISOString()) ? clockOf(at) : day}. What Apple Watch measures stays on this iPhone.`;
   const said = !can ? 'iCloud isn’t available to Umpire at the moment.' : on && full ? 'iCloud has your latest matches. There are too many to back up all of them.' : on && !sure ? 'To back up your matches, sign in to iCloud in the Settings app.' : on ? when : 'Your matches aren’t backed up to iCloud.';
   return (
     <Section footer={said}>
@@ -51,7 +51,7 @@ function Backup() {
 /* The version. Touched, it shows which update is running and has Check for Updates, until it is touched again. */
 const CHECKING = { checking: 'Checking…', coming: 'Downloading…' };
 const UNCHECKED = {
-  offline: 'Umpire couldn’t check. See that this iPhone is online, then try again.',
+  offline: 'Umpire couldn’t check for updates. Make sure this iPhone is online, then try again.',
   none: 'This version doesn’t take updates.',
   stuck: 'Umpire couldn’t restart. Close it, then open it again, and the update is there.',
 };
@@ -139,7 +139,7 @@ export default function Settings({ go, back }) {
         <View style={s.parts}>
           <Rows><Row title="Your Account" value={signedIn ? name || 'Signed In' : 'Sign In'} opens onPress={() => go('account')} /></Rows>
           <Backup />
-          <Section title="Also called" footer="iPhone calls the score from when you open the scoreboard until the match is over, even while it’s locked. Closing Umpire in the App Switcher stops the calls.">
+          <Section title="The umpire also calls" footer="iPhone calls the score from when you open the scoreboard until the match is over, even while it’s locked. Closing Umpire in the App Switcher stops the calls.">
             <Rows>
               <SwitchRow title="Change of Ends" value={says.ends} onChange={(ends) => setSays({ ends })} />
               <SwitchRow title="Who Serves" value={says.server} onChange={(server) => setSays({ server })} />

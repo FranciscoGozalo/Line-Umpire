@@ -30,7 +30,7 @@ ${index ? '' : '<meta name="robots" content="noindex">\n'}${index && at ? `<link
 <meta property="og:title" content="${esc(title || NAME)}">
 <meta property="og:description" content="${esc(about)}">
 <meta property="og:type" content="website">
-<meta property="og:image" content="${SITE}/og-v1.jpg">
+<meta property="og:image" content="${SITE}/og-v2.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="${esc(`${NAME}. ${PROMISE}`)}">
@@ -44,7 +44,7 @@ ${first ? '<link rel="stylesheet" href="/first.css">\n' : ''}${script ? '<script
 <body>
 <a class="skip" href="#page">Skip to the content</a>
 <div class="whole">
-<div class="ground"></div>
+<div class="ground"><i></i><i></i></div>
 <header id="top"><div class="wrap">
 <a class="brand" href="/" aria-label="${esc(NAME)}">${CHAIR}<span>${esc(NAME)}</span></a>
 <nav id="nav" aria-label="Your matches" hidden><a href="/matches">Matches</a><a href="/players">Players</a></nav>

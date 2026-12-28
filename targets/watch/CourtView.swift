@@ -433,7 +433,7 @@ private struct WhoServes: View {
 
     var body: some View {
         VStack(spacing: fit(4, 5)) {
-            Text("Who serves?")
+            Text("Who Serves?")
                 .font(.system(size: fit(17, 20), weight: .semibold))
                 .lineLimit(1)
                 .frame(height: fit(22, 27))

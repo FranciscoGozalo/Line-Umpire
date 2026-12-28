@@ -1,5 +1,5 @@
 /* The App Store's screenshots: each of the listing's ten headlines (docs/app-store-listing/en.json) over Apple's own device image with
-   the app's real screen inside, on the site's ground; and Apple Watch's own set, the simulator's screens as they are.
+   the app's real screen inside, on the site's ground (its lights and the fine lines of a ball's seam); and Apple Watch's own set, the simulator's screens as they are.
 
      node tools/store-shots.mjs --app <the app's web export> --bezels <Apple's device images> [--watch <Watch simulator pictures>] [--out <folder>] [--only 1,2]
 
@@ -18,6 +18,7 @@ import { createRequire } from 'node:module';
 import { extname, join, resolve } from 'node:path';
 import { SHAPES, STATES } from './preview.mjs';
 import { statusBar } from '../web/tools/pictures.mjs';
+import { drawing } from '../web/tools/ground.mjs';
 
 const require = createRequire(import.meta.url);
 const args = process.argv.slice(2);
@@ -54,6 +55,11 @@ const LOOK = {
   dark: { ground: '#0C120F', ink: '#F7F7F3', soft: 'rgba(247,247,243,.68)', lime: 'rgba(215,242,74,.20)', green: 'rgba(47,107,79,.62)' },
 };
 const esc = (t) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+/* The ground's fine lines, the app's own (src/core/ground.js): a ball's seam at the top right and its echo, turned over and fainter, at the
+   bottom left, as a page three pixels to a point has them. */
+const made = drawing();
+const LINES = { light: ['#2F6B4F', 0.11], dark: ['#D7F24A', 0.1] };
+const lines = (scheme, place, by = 1) => `<div class="lines" style="${place};opacity:${LINES[scheme][1] * by};color:${LINES[scheme][0]}">${made.svg.replace('stroke="#fff" stroke-width="0.8"', 'stroke="currentColor" stroke-width="2.4"')}</div>`;
 
 const page = ({ headline, line, scheme, device }) => {
   const c = LOOK[scheme];
@@ -63,6 +69,8 @@ body{width:${W}px;height:${H}px;overflow:hidden;background:${c.ground};color:${c
 .glow{position:absolute;border-radius:50%}
 .a{right:-520px;top:-640px;width:1700px;height:1700px;background:radial-gradient(closest-side,${c.lime},transparent)}
 .b{left:-760px;bottom:-900px;width:2100px;height:2100px;background:radial-gradient(closest-side,${c.green},transparent)}
+.lines{position:absolute;width:${Math.round(W * made.wide)}px;aspect-ratio:${made.shape.join('/')}}
+.lines svg{display:block;width:100%;height:100%}
 .words{position:absolute;left:70px;right:70px;top:0;height:716px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding-top:56px}
 h1{font-size:124px;line-height:1.04;font-weight:800;letter-spacing:-.032em;text-wrap:balance;max-width:1190px}
 p{margin-top:38px;font-size:55px;line-height:1.24;font-weight:400;letter-spacing:-.018em;color:${c.soft};text-wrap:balance;max-width:1080px}
@@ -73,7 +81,7 @@ p{margin-top:38px;font-size:55px;line-height:1.24;font-weight:400;letter-spacing
 .wrist{position:absolute;width:640px;text-align:center}
 .wrist img{display:block;width:640px}
 .wrist span{display:block;margin-top:30px;padding-left:26px;font-size:50px;line-height:1.2;font-weight:600;letter-spacing:-.02em;color:${c.soft}}
-</style></head><body><div class="glow a"></div><div class="glow b"></div>
+</style></head><body><div class="glow a"></div><div class="glow b"></div>${lines(scheme, 'right:0;top:0')}${lines(scheme, 'left:0;bottom:0;rotate:180deg', made.echo)}
 <div class="words"><h1>${esc(headline)}</h1><p>${esc(line)}</p></div>
 ${device}</body></html>`;
 };

@@ -3,7 +3,7 @@
    having to copy the prompt, paste into their own AI… or using Claude API, which seems to be quite expensive"). */
 import { NAMES } from './stream.js';
 
-const LIMIT = 'Today’s use is up';
+const LIMIT = 'Daily limit reached';
 /* apple: { state: 'ready' | 'limit' | 'wait' | 'none' } (modules/umpire/ios/Teller.swift). key: Claude's, or null. asked: the one last chosen, or
    null. → { writer: 'apple' | 'claude' | 'own', writers: [{ id, title, detail, set (whether it can be chosen as it stands) }] } */
 export function writersOf({ apple = {}, key, asked }) {

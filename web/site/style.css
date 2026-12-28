@@ -5,7 +5,7 @@
 --line:light-dark(rgba(15,21,18,.11),rgba(255,255,255,.13));--fill:light-dark(rgba(15,21,18,.06),rgba(255,255,255,.09));
 --you:light-dark(#24744F,#D7F24A);--panel:light-dark(rgba(255,255,255,.78),rgba(255,255,255,.065));--edge:light-dark(rgba(255,255,255,.95),rgba(255,255,255,.09));
 --glass:light-dark(rgba(255,255,255,.72),rgba(32,40,36,.72));--shade:light-dark(rgba(15,21,18,.05),transparent);--cast:light-dark(rgba(20,55,39,.2),transparent);
---lampA:light-dark(rgba(215,242,74,.42),rgba(215,242,74,.17));--lampB:light-dark(rgba(47,107,79,.18),rgba(47,107,79,.42));--danger:light-dark(#AE2E22,#FF7A6E);--lime:#D7F24A;--onLime:#0F1512}
+--seam:light-dark(rgba(47,107,79,.11),rgba(215,242,74,.1));--measure:clamp(300px,100vw,560px);--lampA:light-dark(rgba(215,242,74,.42),rgba(215,242,74,.17));--lampB:light-dark(rgba(47,107,79,.18),rgba(47,107,79,.42));--danger:light-dark(#AE2E22,#FF7A6E);--lime:#D7F24A;--onLime:#0F1512}
 *{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
 html{scroll-padding-top:84px}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 -apple-system,BlinkMacSystemFont,system-ui,'Segoe UI',Roboto,'Helvetica Neue',sans-serif;letter-spacing:-.01em;overflow-x:clip;-webkit-font-smoothing:antialiased;-webkit-text-size-adjust:100%}
@@ -13,6 +13,10 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 -apple-system,
 .ground::before,.ground::after{content:'';position:absolute;width:760px;height:760px;border-radius:50%}
 .ground::before{right:-320px;top:-420px;background:radial-gradient(closest-side,var(--lampA),transparent)}
 .ground::after{left:-420px;bottom:-420px;background:radial-gradient(closest-side,var(--lampB),transparent)}
+/* the app's fine lines over the lights (tools/ground.mjs): a ball's seam from the top right corner, and turned over at the foot */
+.ground i{position:absolute;right:0;top:0;width:calc(var(--measure)*1.402);aspect-ratio:785/337;background:var(--seam);-webkit-mask:url(/site/ground-lines.svg) center/100% 100% no-repeat;mask:url(/site/ground-lines.svg) center/100% 100% no-repeat}
+.ground i+i{right:auto;top:auto;left:0;bottom:0;rotate:180deg;opacity:.6}
+@media(prefers-contrast:more){.ground i{display:none}}
 button,input{font:inherit;color:inherit;letter-spacing:inherit}
 button{background:none;border:0;padding:0;cursor:pointer;text-align:inherit;-webkit-tap-highlight-color:transparent}
 :focus-visible{outline:3px solid #2F9E6B;outline-offset:2px}

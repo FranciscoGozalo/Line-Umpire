@@ -52,7 +52,7 @@ function KeyPart({ who, what, from, of, ask, kept, first }) {
     <Section footer={what}>
       <Rows>
         {first || null}
-        {of.key ? <Row title="Your Key" detail={of.key} value={STANDS[of.state] || 'Not Working'} label={`Your key, ${STANDS[of.state] || 'not working'}`} /> : <Row title="Get a Key" step onPress={() => Linking.openURL(from).catch(() => {})} label={`Get a key, on ${who}’s website`} />}
+        {of.key ? <Row title="Your Key" detail={of.key} value={STANDS[of.state] || 'Not Working'} label={`Your key, ${STANDS[of.state] || 'not working'}`} /> : <Row title="Get a Key" step onPress={() => Linking.openURL(from).catch(() => {})} label={`Get a key, on the ${who} website`} />}
         <Row title={of.key ? 'Paste a New Key' : checking ? 'Checking…' : 'Paste Your Key'} step disabled={checking} onPress={of.paste} label={`Paste your ${who} key`} />
         {of.key && of.state !== 'ready' && !checking ? <Row title="Check Again" step onPress={of.again} /> : null}
         {of.key ? <Row title="Remove Key" danger disabled={checking} onPress={() => ask({ title: `Remove Your ${who} Key?`, message: kept, confirm: 'Remove Key', onConfirm: of.remove })} /> : null}

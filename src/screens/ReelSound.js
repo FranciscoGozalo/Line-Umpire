@@ -127,7 +127,7 @@ export function Story({ story, setWriter, go }) {
           {story.pasted && writer === 'own' ? null : <Row title={writing ? 'Writing…' : due ? 'Write It Now' : 'Write Another'} step disabled={!!writing} onPress={story.another} />}
         </Rows>
       </Section>
-      <Section title="Written By">
+      <Section title="Written by">
         <Rows>
           {writers.map((w) => (w.id === 'claude' && !w.set
             ? <Row key={w.id} title={w.title} value={w.detail} opens onPress={() => go('connect', w.id === 'claude' ? 'claude' : 'elevenlabs')} label={`${w.title}, set up in Settings`} />
