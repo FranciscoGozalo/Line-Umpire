@@ -147,6 +147,9 @@ export function sampleFor(query) {
     named: q.named ? q.named.split(',') : [],
     speaker: q.speaker || null,
     inset: q.inset,
+    // a page opened from the one shown, as the app itself opens it (then=new); fade=opacity: the way a page came in before
+    then: q.then || null,
+    fade: q.fade || null,
     state: {
       match: now,
       matches: past,

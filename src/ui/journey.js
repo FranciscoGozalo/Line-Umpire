@@ -10,6 +10,7 @@
 import React, { Children, useEffect, useRef } from 'react';
 import { AccessibilityInfo, Animated, Easing, Keyboard, Platform, StyleSheet, View } from 'react-native';
 import { previewScreen } from '../preview';
+import { liquidGlass } from './glass';
 import { Ground } from './ground';
 import { Chevron, CloseIcon, TickIcon } from './icons';
 import { oneLine, Round, Tx } from './kit';
@@ -62,7 +63,8 @@ export function Steps({ steps, at, still, style }) {
 }
 
 function Slide({ i, on, at, fade, still, w, children }) {
-  const style = still ? { opacity: on ? fade : 0 } : { transform: [{ translateX: at.interpolate({ inputRange: [i - 1, i, i + 1], outputRange: [w, 0, -w] }) }] };
+  // Liquid Glass inside what fades in from nothing can be left out for good (App.js): there a step that isn't shown is simply not drawn
+  const style = still ? (liquidGlass ? { display: on ? 'flex' : 'none' } : { opacity: on ? fade : 0 }) : { transform: [{ translateX: at.interpolate({ inputRange: [i - 1, i, i + 1], outputRange: [w, 0, -w] }) }] };
   return <Animated.View aria-hidden={!on} style={[StyleSheet.absoluteFill, { pointerEvents: on ? 'auto' : 'none' }, style]}>{children}</Animated.View>;
 }
 

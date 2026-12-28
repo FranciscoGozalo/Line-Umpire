@@ -22,5 +22,7 @@ export const previewNamed = (sample && sample.named) || []; // whose names are r
 export const previewHearing = (sample && sample.hearing) || null; // what is being heard, as if it were
 export const previewSpeaker = (sample && sample.speaker) || null; // the speaker connected, as if one were (ui/speaker.js)
 export const previewPlace = (sample && sample.place) || null; // where the match was played, and in what (weather.js)
+export const previewThen = (sample && sample.then) || null; // the page to open from the one shown, as the app opens it (App.js)
+export const previewFade = (sample && sample.fade) || null; // opacity: a page comes in as it did before (App.js)
 const inset = ((sample && sample.inset) || '').split(',').map(Number);
 export const previewInset = inset.length === 4 && inset.every(Number.isFinite) ? { top: inset[0], right: inset[1], bottom: inset[2], left: inset[3] } : null;

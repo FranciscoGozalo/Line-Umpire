@@ -5,7 +5,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Animated, BackHandler, Easing, Platform, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
-import { previewed, previewInset, previewScreen } from './preview';
+import { previewed, previewFade, previewInset, previewScreen, previewThen } from './preview';
+import { liquidGlass } from './ui/glass';
 import { Sized } from './ui/page';
 import { useColours, useReduceMotion } from './ui/theme';
 import Account from './screens/Account';
@@ -98,11 +99,29 @@ function Pages() {
     return () => sub.remove();
   }, [pages]);
   const Screen = SCREENS[at];
-  const moved = { opacity: come, transform: [{ translateY: come.interpolate({ inputRange: [0, 1], outputRange: [reduce ? 0 : 10, 0] }) }] };
+  /* A page comes up a little as it comes into view. Where iPhone draws Liquid Glass it never fades itself: iOS leaves glass out of
+     anything nearly unseen and never puts it in again (expo-glass-effect's GlassView.swift says so, and waits for a page to be a fiftieth
+     seen before it asks, a number "chosen through trial and error"), so now and then a page that faded in kept none of its glass
+     (Francisco's Duo, 28 December 2026: New Match with no glass under its Close button, its group's menu or Continue, whose dark words
+     were left on the dark ground). So there the ground's colour lies over the page and fades away instead, and the page is whole from
+     the start. */
+  const veiled = liquidGlass && previewFade !== 'opacity';
+  const rise = { transform: [{ translateY: come.interpolate({ inputRange: [0, 1], outputRange: [reduce ? 0 : 10, 0] }) }] };
+  const moved = veiled ? rise : { opacity: come, ...rise };
+  // shown for a photograph, a page is as it is at rest: unless it is to open another, which then comes in as it does in use
+  const posed = previewScreen && !previewThen;
+  const walk = useRef(go);
+  walk.current = go;
+  useEffect(() => {
+    if (!previewThen) return undefined;
+    const soon = setTimeout(() => walk.current(previewThen), 1500);
+    return () => clearTimeout(soon);
+  }, []);
   return (
     <View style={[s.fill, { backgroundColor: C.bg }]}>
       <StatusBar style={C.dark ? 'light' : 'dark'} />
-      <Animated.View style={[s.fill, previewScreen ? null : moved]}><Guard key={`${pages.length} ${at} ${about}`} at={at} first={at === 'home'} home={() => home()}><Screen go={go} back={back} home={home} id={about} /></Guard></Animated.View>
+      <Animated.View style={[s.fill, posed ? null : moved]}><Guard key={`${pages.length} ${at} ${about}`} at={at} first={at === 'home'} home={() => home()}><Screen go={go} back={back} home={home} id={about} /></Guard></Animated.View>
+      {veiled && !posed ? <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: C.bg, pointerEvents: 'none', opacity: come.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }) }]} /> : null}
     </View>
   );
 }

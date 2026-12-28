@@ -244,6 +244,9 @@ jobs:
           show "screen=new&broker=0&menu=group" iphone-03-players-choose
           show "screen=matches&menu=players" iphone-15-players
           show "screen=home&match=play" iphone-06-playing
+          # a page opened from another, as in use: its glass is there once it has come in (App.js). "faded": as a page came in before
+          show "screen=home&then=new&names=again" iphone-27-walked 12
+          show "screen=home&then=new&names=again&fade=opacity" iphone-27-walked-faded 12
           # everyone under a whole name of four words: nothing may be drawn for a short name alone (pages: full-home full-playing …)
           show "screen=home&who=full" iphone-20-full-home
           show "screen=home&match=play&who=full" iphone-20-full-playing
@@ -340,6 +343,9 @@ jobs:
           show "screen=match" iphone-23-match-dark
           show "screen=matches" iphone-24-matches-dark
           show "screen=reel" iphone-25-reel-dark 8
+          show "screen=home&then=new&names=again" iphone-27-walked-dark 12
+          show "screen=home&then=matches" iphone-27-walked-matches-dark 12
+          for N in 1 2 3 4; do show "screen=home&then=new&names=again&fade=opacity" "iphone-27-walked-faded-dark$N" 12; done
           xcrun simctl ui "$DEVICE" appearance light
           # a reel really made: filmed by iOS's own recorder, with its music. pages "films": twice over a photograph and twice on the
           # plain ground, one after another, to tell a slow Mac (its recorder can lose a film's end, with the app saying so) from the app

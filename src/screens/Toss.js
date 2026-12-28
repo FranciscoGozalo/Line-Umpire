@@ -10,6 +10,7 @@ import { ready, recordToss } from '../names';
 import { previewWon } from '../preview';
 import { callToss, canName, hushToss, sayToss } from '../umpire';
 import { Coin } from '../ui/coin';
+import { liquidGlass } from '../ui/glass';
 import { Ground } from '../ui/ground';
 import { CloseIcon } from '../ui/icons';
 import { Go, Round, Tx, useReduceMotion } from '../ui/kit';
@@ -113,7 +114,7 @@ export default function Toss({ setup, onChosen, onClose }) {
         <Tx style={T.say}>won the toss.</Tx>
       </Animated.View>
       {down ? (
-        <Animated.View style={[s.at, half, s.buttons, { bottom: pad.b, opacity: come }]}>
+        <Animated.View style={[s.at, half, s.buttons, { bottom: pad.b }, liquidGlass ? { transform: [{ translateY: come.interpolate({ inputRange: [0, 1], outputRange: [still.current ? 0 : 12, 0] }) }] } : { opacity: come }]}>
           <View style={s.one}><Go title="Serve" onPress={() => choose(true)} /></View>
           <View style={s.one}><Go title="Receive" onPress={() => choose(false)} /></View>
         </Animated.View>
