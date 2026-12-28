@@ -62,6 +62,14 @@ class Walk {
       throw new Error(`can't tap ${label}; there is: ${there || 'nothing to tap'}`);
     }
   }
+  // the way out of the page in front: Back, or Close on the first page of a sheet (ui/sheet.js) and on a journey's
+  async out() {
+    const which = await this.page.evaluate(() => {
+      const all = [...document.querySelectorAll('[role=button]')].map((b) => b.getAttribute('aria-label')).filter((name) => name === 'Back' || name === 'Close');
+      return all.length ? all[all.length - 1] : null;
+    });
+    await this.tap(which || 'Back');
+  }
   // one of the app's places, along its foot (ui/tabs.js)
   async tab(name) { await this.page.getByRole('tab', { name, exact: true }).first().click({ timeout: 4000 }); }
   // a row that is ticked
@@ -117,9 +125,9 @@ class Walk {
     await this.tap(/^ElevenLabs/);
     await this.tap('Paste your ElevenLabs key');
     await this.page.getByText('sk_', { exact: false }).first().waitFor({ timeout: 4000 });
-    await this.tap('Back');
+    await this.out();
     await this.sees('Settings');
-    await this.tap('Back');
+    await this.out();
   }
   // New Match, as far as its rules, with whoever is named
   async players(names, kind) {
@@ -363,7 +371,7 @@ const WALKS = {
     await w.sees(BOARD);
     await w.says({});
     await w.sees('Morag v Sam');
-    await w.tap('Back');
+    await w.out();
     await w.sees(NEW);
   },
   'a match ended on the scoreboard': async (w) => {
@@ -380,7 +388,7 @@ const WALKS = {
     if (!ended || ended.id !== match.id) throw new Error('the Watch isn’t told');
     // told again how it stood, as each time the app opens
     await w.says({ match });
-    await w.tap('Back');
+    await w.out();
     await w.sees(NEW);
   },
   'a match ended on Playing Now, then played on': async (w) => {
@@ -441,7 +449,7 @@ const WALKS = {
     await w.tap('Call the Match Off');
     // back where it was set up
     await w.sees('The Rules');
-    await w.tap('Back');
+    await w.out();
     await w.sees('Who’s Playing?');
     await w.tap('Close');
     await w.sees(NEW);
@@ -478,7 +486,7 @@ const WALKS = {
     await w.voice();
     await w.players(['Morag', 'Sam']);
     await w.quiet();
-    await w.tap('Back');
+    await w.out();
     await w.tap('Close');
     await w.tap('Settings');
     await w.tap(/^Players’ names/);
@@ -519,7 +527,7 @@ const WALKS = {
     const { renames, people, dropped } = await w.told();
     if (renames.length !== 1 || renames[0].to !== 'Samuel' || !people.includes('Samuel') || people.includes('Sam') || !dropped.includes('Sam')) throw new Error(`the Watch is told ${JSON.stringify({ renames, people, dropped })}`);
     await w.says({ match: give(match, 0, {}, (await w.now()) + 1000).match, people: ['Morag', 'Sam'] });
-    await w.tap('Back');
+    await w.out();
     await w.page.getByRole('button', { name: /^Samuel/ }).first().waitFor({ timeout: 4000 });
     if (await w.page.getByRole('button', { name: /^Sam,/ }).count()) throw new Error('Sam is back');
     // nothing typed, or the same again, changes nothing
@@ -546,7 +554,7 @@ const WALKS = {
     await w.rename('Sam', 'samuel');
     await w.tap('Merge');
     await w.sees('Samuel');
-    await w.tap('Back');
+    await w.out();
     if (await w.page.getByRole('button', { name: /^Samuel/ }).count() !== 1) throw new Error('not one Samuel');
   },
   'a page that can’t be drawn': async (w) => {
@@ -598,7 +606,7 @@ const WALKS = {
     await w.page.getByText('Your ElevenLabs account has no credits left.').waitFor({ timeout: 4000 });
     await w.tap(/^The umpire can’t say/);
     await w.sees('Players’ Names');
-    await w.tap('Back');
+    await w.out();
     await w.begin();
     await w.toss();
     await w.hears((x) => x.some((id) => /^toss_(you|to_you|opponent|to_opponent)/.test(id)), 'whoever won, without a name');
@@ -618,7 +626,7 @@ const WALKS = {
     await w.says({});
     await w.tap('See the Match');
     await w.sees('Morag v Sam');
-    await w.tap('Back');
+    await w.out();
     await w.tap('New Match');
     await w.sees({ button: 'Continue Without Names' });
     // nor is whoever was chosen for one that was left
@@ -633,7 +641,7 @@ const WALKS = {
     await w.open();
     await w.players(['Morag', 'Sam']);
     // back for somebody else
-    await w.tap('Back');
+    await w.out();
     await w.sees('Who’s Playing?');
     await w.tap('Opponent, Sam');
     await w.page.getByRole('textbox').first().fill('Priya');
@@ -654,7 +662,7 @@ const WALKS = {
     await w.players(['Morag', 'Sam']);
     await w.tap(/^The umpire can’t say/);
     await w.sees('ElevenLabs');
-    await w.tap('Back');
+    await w.out();
     await w.sees('The Rules');
   },
   // Francisco, 27 December 2026: "Build everything except 15"
@@ -684,7 +692,7 @@ const WALKS = {
     await w.tab('History');
     await w.tap('See a Sample Match');
     await w.tap('Every Number');
-    await w.tap('Back');
+    await w.out();
     // Share is its reel, its picture and its report, each a tap from the others and one Back from the match
     await w.tap('Share');
     await w.sees({ button: 'Make the Reel' });
@@ -704,22 +712,22 @@ const WALKS = {
     for (const shape of ['Story', 'Post', 'Sticker']) await w.page.getByRole('radio', { name: shape, exact: true }).first().click({ timeout: 4000 });
     await w.page.getByRole('radio', { name: 'Reel', exact: true }).first().click({ timeout: 4000 });
     await w.sees({ button: 'Make the Reel' });
-    await w.tap('Back');
+    await w.out();
     await w.sees({ button: 'Every Number' });
-    await w.tap('Back');
+    await w.out();
     await w.sees('History');
   },
   'records and a year, and back': async (w) => {
     await w.open('?screen=matches&past=year');
     await w.tap(/^Records/);
     await w.tap(/^Longest Match/);
-    await w.tap('Back');
+    await w.out();
     await w.sees('Records');
-    await w.tap('Back');
+    await w.out();
     await w.tap(/^Your Year/);
     await w.page.getByText('Reel', { exact: true }).last().click({ timeout: 4000 });
     await w.sees({ button: 'Make the Reel' });
-    await w.tap('Back');
+    await w.out();
     await w.sees('History');
   },
   /* A page's actions are one group (ui/actions.js): a tap uses the one tapped; held, the group grows with their names, and letting go on
@@ -750,7 +758,7 @@ const WALKS = {
     // a tap uses the one tapped
     await w.tap('Settings');
     await w.sees('Settings');
-    await w.tap('Back');
+    await w.out();
     // a place, pressed and slid to another along the bar
     const [x, y] = await middle(w.page.getByRole('tab', { name: 'Home', exact: true }));
     const [to] = await middle(w.page.getByRole('tab', { name: 'History', exact: true }));
@@ -764,7 +772,7 @@ const WALKS = {
     await w.open('?screen=home&inset=84,0,21,0');
     await w.tap('Settings');
     await w.sees('Settings');
-    await w.tap('Back');
+    await w.out();
     await w.tab('Players');
     await w.sees('Players');
     await w.tap('Add Player');
@@ -775,6 +783,43 @@ const WALKS = {
     await w.sees('History');
     await w.tap('Settings');
     await w.sees('Settings');
+  },
+  /* Settings, a player and a match's share are a sheet over the page they are opened from (ui/sheet.js): its first page is put away
+     with Close, what is opened from it is the same sheet's next page with a way back, and its actions grow in the sheet itself. */
+  'a sheet over the page it is opened from': async (w) => {
+    await w.open('?screen=home');
+    const named = () => w.page.evaluate(() => [...document.querySelectorAll('[role=button]')].map((b) => b.getAttribute('aria-label')));
+    await w.tap('Settings');
+    await w.sees('Settings');
+    if (!(await named()).includes('Close')) throw new Error('a sheet’s first page has no Close');
+    if (!(await named()).includes('New Match')) throw new Error('the page under a sheet has gone');
+    await w.tap(/^Players’ names/);
+    await w.sees('Players’ Names');
+    if ((await named()).includes('Close')) throw new Error('a sheet’s second page is put away, not gone back from');
+    await w.tap('Back');
+    await w.sees('Settings');
+    await w.tap('Close');
+    await w.sees('Umpire');
+    if ((await named()).includes('Close')) throw new Error('the sheet is still there');
+    // a player's: its action held shows its name, in the sheet
+    await w.player('Morag');
+    const edit = await w.page.getByRole('button', { name: 'Edit Morag’s name', exact: true }).last().boundingBox();
+    await w.page.mouse.move(edit.x + edit.width / 2, edit.y + edit.height / 2);
+    await w.page.mouse.down();
+    await w.later(300);
+    try { await w.page.getByText('Edit Name', { exact: true }).first().waitFor({ state: 'visible', timeout: 4000 }); } catch (e) { throw new Error('held in a sheet, the action shows no name'); }
+    await w.page.mouse.move(120, 600, { steps: 4 });
+    await w.page.mouse.up();
+    await w.later(300);
+    await w.tap('Close');
+    await w.sees('Players');
+    // on an open Duo it floats in the middle, its pages one column
+    await w.page.setViewportSize({ width: 951, height: 669 });
+    await w.open('?screen=home&inset=0,84,21,0');
+    await w.tap('Settings');
+    await w.sees('Settings');
+    await w.tap('Close');
+    await w.sees('Umpire');
   },
   /* Where iPhone draws Liquid Glass a page comes in whole, under a veil of the ground's colour that fades away (App.js): shown here as a
      browser draws it. Once it has gone nothing lies over the page, and a finger reaches it. */
@@ -788,7 +833,7 @@ const WALKS = {
     if (veil.some((o) => o > 0.01)) throw new Error(`the veil is still there: ${veil.join(' ')}`);
     await w.tap('Continue');
     await w.sees('The Rules');
-    await w.tap('Back');
+    await w.out();
     await w.tap('Close');
     await w.sees('Umpire');
     await w.later(600);

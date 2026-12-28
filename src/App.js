@@ -1,6 +1,9 @@
 /* Umpire on iPhone: one page at a time (the first page, New Match, the scoreboard, Matches, a match, its numbers, its reel, the way to put it
    right, a player, Settings, the players' names), over the state of src/umpire.js. Home is always the first; Back is to the page a page was opened from.
-   No page is a dead end: one whose match has gone gives way to the one before it, and one that can't be drawn to Problem.js. */
+   No page is a dead end: one whose match has gone gives way to the one before it, and one that can't be drawn to Problem.js.
+
+   Settings, a player and a match's share open as a sheet over the page they are opened from (ui/sheet.js), as The Tennis Broker's do,
+   and what is opened from one of them is the same sheet's next page: one sheet whose pages change, never a sheet over a sheet. */
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, BackHandler, Easing, Platform, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaInsetsContext } from 'react-native-safe-area-context';
@@ -9,6 +12,7 @@ import { previewed, previewFade, previewInset, previewScreen, previewThen } from
 import { FloatHost } from './ui/float';
 import { liquidGlass } from './ui/glass';
 import { Sized } from './ui/page';
+import { InSheet, Sheet } from './ui/sheet';
 import { isTab } from './ui/tabs';
 import { useColours, useReduceMotion } from './ui/theme';
 import Account from './screens/Account';
@@ -42,6 +46,9 @@ import { isOver } from './core/match';
 
 const SCREENS = { home: Home, new: New, board: Board, matches: Matches, match: Match, numbers: Numbers, reel: Reel, picture: Picture, player: Player, players: Players, edit: Edit, records: Records, report: Report, account: Account, connect: Connect, link: Link, year: Year, settings: Settings, names: Names };
 const FIRST = [{ at: 'home' }];
+// what opens as a sheet, and where in the pages opened a sheet starts (never the first: a sheet is over a page); -1 where there is none
+const SHEETS = ['settings', 'player', 'reel', 'picture', 'report'];
+const sheetFrom = (pages) => pages.findIndex((p, i) => i > 0 && SHEETS.includes(p.at));
 const OF_A_MATCH = ['match', 'numbers', 'reel', 'picture', 'edit', 'report'];
 
 // A page that fails says so in its own place, with a way on; the rest of the app is as it was.
@@ -70,11 +77,17 @@ function Pages() {
   const { at, id: about } = pages[pages.length - 1];
   useNamesRecorded(at);
   const come = useRef(new Animated.Value(1)).current;
+  const comeIn = useRef(new Animated.Value(1)).current; // a sheet's own pages
   const show = (next, still = false) => {
+    const was = sheetFrom(pages);
+    const is = sheetFrom(next);
     setPages(next);
+    // a sheet coming up or put away moves by itself, and nothing else does
+    if ((was < 0) !== (is < 0)) { comeIn.setValue(1); return; }
     if (still) return;
-    come.setValue(0);
-    Animated.timing(come, { toValue: 1, duration: reduce ? 140 : 320, easing: Easing.out(Easing.cubic), useNativeDriver: Platform.OS !== 'web' }).start();
+    const it = is < 0 ? come : comeIn;
+    it.setValue(0);
+    Animated.timing(it, { toValue: 1, duration: reduce ? 140 : 320, easing: Easing.out(Easing.cubic), useNativeDriver: Platform.OS !== 'web' }).start();
   };
   // id: the match a page is for, or the player's name; instead: it takes the place of the page it is opened from; still: with nothing
   // moving, as one of several things side by side on a page does (ui/shared.js)
@@ -103,7 +116,16 @@ function Pages() {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => { if (pages.length > 1) { back(); return true; } return false; });
     return () => sub.remove();
   }, [pages]);
-  const Screen = SCREENS[at];
+  // the page, and the sheet over it: what a sheet showed last is kept while it goes away
+  const cut = sheetFrom(pages);
+  const under = cut < 0 ? pages : pages.slice(0, cut);
+  const page = under[under.length - 1];
+  const Screen = SCREENS[page.at];
+  const kept = useRef(null);
+  if (cut >= 0) kept.current = { at, id: about, deep: pages.length, first: pages.length - 1 === cut };
+  const over = kept.current;
+  const Over = over ? SCREENS[over.at] : null;
+  const away = () => { const from = sheetFrom(pages); if (from >= 0) show(pages.slice(0, from)); };
   /* A page comes up a little as it comes into view. Where iPhone draws Liquid Glass it never fades itself: iOS leaves glass out of
      anything nearly unseen and never puts it in again (expo-glass-effect's GlassView.swift says so, and waits for a page to be a fiftieth
      seen before it asks, a number "chosen through trial and error"), so now and then a page that faded in kept none of its glass
@@ -112,8 +134,11 @@ function Pages() {
      the start. */
   // fade=veil: the veil where there is no Liquid Glass, so that a browser can be shown it (tools/walk.mjs); fade=opacity: the old way
   const veiled = (liquidGlass || previewFade === 'veil') && previewFade !== 'opacity';
-  const rise = { transform: [{ translateY: come.interpolate({ inputRange: [0, 1], outputRange: [reduce ? 0 : 10, 0] }) }] };
-  const moved = veiled ? rise : { opacity: come, ...rise };
+  const comes = (it) => {
+    const rise = { transform: [{ translateY: it.interpolate({ inputRange: [0, 1], outputRange: [reduce ? 0 : 10, 0] }) }] };
+    return veiled ? rise : { opacity: it, ...rise };
+  };
+  const veil = (it) => (veiled && !posed ? <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: C.bg, pointerEvents: 'none', opacity: it.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }) }]} /> : null);
   // shown for a photograph, a page is as it is at rest: unless it is to open another, which then comes in as it does in use
   const posed = previewScreen && !previewThen;
   const walk = useRef(go);
@@ -126,8 +151,19 @@ function Pages() {
   return (
     <View style={[s.fill, { backgroundColor: C.bg }]}>
       <StatusBar style={C.dark ? 'light' : 'dark'} />
-      <Animated.View style={[s.fill, posed ? null : moved]}><Guard key={`${pages.length} ${at} ${about}`} at={at} first={at === 'home'} home={() => home()}><Screen go={go} back={back} home={home} tab={tab} root={pages.length === 1} id={about} /></Guard></Animated.View>
-      {veiled && !posed ? <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: C.bg, pointerEvents: 'none', opacity: come.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }) }]} /> : null}
+      <Animated.View style={[s.fill, posed ? null : comes(come)]}><Guard key={`${under.length} ${page.at} ${page.id}`} at={page.at} first={page.at === 'home'} home={() => home()}><Screen go={go} back={back} home={home} tab={tab} root={under.length === 1} id={page.id} /></Guard></Animated.View>
+      {veil(come)}
+      <Sheet visible={cut >= 0} onClose={away} still={!!posed}>
+        {over ? (
+          <Sized sheet>
+            <InSheet value={over}>
+              <Animated.View style={[s.fill, posed ? null : comes(comeIn)]}><Guard key={`${over.deep} ${over.at} ${over.id}`} at={over.at} home={() => home()}><Over go={go} back={back} home={home} tab={tab} root={false} id={over.id} /></Guard></Animated.View>
+              {veil(comeIn)}
+            </InSheet>
+            <FloatHost />
+          </Sized>
+        ) : null}
+      </Sheet>
     </View>
   );
 }

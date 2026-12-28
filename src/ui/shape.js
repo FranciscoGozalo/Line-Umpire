@@ -21,11 +21,13 @@ const WIDE = 60; // a side safe area as deep as the Duo's column
 export const STATUS = { closed: { mid: 48, end: 242 }, open: { mid: 48, end: 205 } };
 const CLEAR = 16; // between the status and the page's own buttons
 
-export function shapeFor(w, h, inset) {
+/* single: one column whatever its size, as an iPhone upright has (a sheet floating in the middle of a wide screen: it has no fold to
+   keep clear of, and is narrower than any screen on its side). */
+export function shapeFor(w, h, inset, single = false) {
   const i = { top: 0, right: 0, bottom: 0, left: 0, ...inset };
-  const sideways = w > h;
+  const sideways = w > h && !single;
   const most = Math.max(i.left, i.right);
-  const kind = sideways ? (h >= 560 && w >= 800 ? 'open' : 'low') : w >= 600 ? 'tall' : most >= WIDE ? 'closed' : 'phone';
+  const kind = sideways ? (h >= 560 && w >= 800 ? 'open' : 'low') : w >= 600 && !single ? 'tall' : most >= WIDE ? 'closed' : 'phone';
   const side = kind === 'open' || kind === 'low';
   const at = i.right >= i.left ? 'right' : 'left';
   // an iPhone on its side has the same room kept at both ends; a Duo has its column at one

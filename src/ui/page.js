@@ -21,6 +21,7 @@ import { Animated, Platform, ScrollView, StyleSheet, useWindowDimensions, View }
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Actions, actionsLong, PAD } from './actions';
 import { Fade, Ground } from './ground';
+import { useSheet } from './sheet';
 import { Chevron, CloseIcon } from './icons';
 import { Round, Tx } from './kit';
 import { shapeFor } from './shape';
@@ -30,20 +31,22 @@ import { useType } from './theme';
 /* The size everything is laid out to is the size the app's own view really has, measured as it is laid out: the window's
    size as React Native reports it can lag behind a turn. Until then that report is the first guess. */
 const Size = createContext(null);
-export function Sized({ children }) {
+// sheet: it is a sheet's (sheet.js), whose size is nothing like the window's: nothing is drawn until it is known, and unless the sheet
+// is as wide as a screen on its side, its pages are one column
+export function Sized({ children, sheet }) {
   const [size, setSize] = useState(null);
   const measure = (e) => {
     const { width, height } = e.nativeEvent.layout;
     if (!(width > 0 && height > 0)) return;
-    setSize((old) => (old && old.width === width && old.height === height ? old : { width, height }));
+    setSize((old) => (old && old.width === width && old.height === height ? old : { width, height, single: !!sheet && !(width > height && width >= 678) }));
   };
-  return <View style={s.fill} onLayout={measure}><Size.Provider value={size}>{children}</Size.Provider></View>;
+  return <View style={s.fill} onLayout={measure}><Size.Provider value={size}>{sheet && !size ? null : children}</Size.Provider></View>;
 }
 export function useShape() {
   const reported = useWindowDimensions();
-  const { width, height } = useContext(Size) || reported;
+  const { width, height, single } = useContext(Size) || reported;
   const { top, right, bottom, left } = useSafeAreaInsets();
-  return useMemo(() => shapeFor(width, height, { top, right, bottom, left }), [width, height, top, right, bottom, left]);
+  return useMemo(() => shapeFor(width, height, { top, right, bottom, left }, !!single), [width, height, top, right, bottom, left, single]);
 }
 
 /* The page's actions, as one group of glass (actions.js): in the Duo's column one under the other, and at the end of an iPhone on its
@@ -164,16 +167,19 @@ export function Page({ bar, actions, shut, ...of }) {
   const { onBack, right, tabs } = of;
   const sh = useShape();
   const T = useType();
+  const sheet = useSheet();
   const { w, h, pad, mid } = sh;
   const two = sh.side && !!right;
   const items = (actions || []).filter(Boolean);
+  // the first page of a sheet is put away, not gone back from (sheet.js)
+  const away = shut || (sheet && sheet.first ? 'Close' : null);
   // the words at the top stand clear of the buttons beside them
   const side = sh.side || sh.column ? null : 12 + actionsLong(Math.max(1, items.length));
   return (
     <View style={s.fill}>
       <Ground w={w} h={h} />
       <Body {...of} beside={side != null && !onBack && items.length > 0 && !(tabs && tabsLie(sh) === 'top')} />
-      {onBack ? <View style={[s.at, { left: pad.l - 4, top: pad.t }]}><Round icon={shut ? CloseIcon : Chevron} label={shut || 'Back'} onPress={onBack} /></View> : null}
+      {onBack ? <View style={[s.at, { left: pad.l - 4, top: pad.t }]}><Round icon={away ? CloseIcon : Chevron} label={away || 'Back'} onPress={onBack} /></View> : null}
       {bar ? (
         <View style={[s.at, s.bar, side == null ? { left: pad.l + 52, top: pad.t, width: (two ? mid : w - pad.r) - pad.l - 60 } : { left: pad.l + side - 12, right: pad.r + side - 12, top: pad.t, alignItems: 'center' }]}>
           <Tx numberOfLines={1} maxFontSizeMultiplier={1.2} style={T.soft}>{bar}</Tx>
