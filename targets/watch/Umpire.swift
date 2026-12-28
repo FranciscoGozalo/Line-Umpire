@@ -99,8 +99,8 @@ final class Umpire: NSObject, ObservableObject {
     let shown: String?
     /// The page on screen in a match: the court, or what is below it (RootView). A half slid upwards turns to it too (CourtView).
     @Published var page = 0
-    /// For the test that touches the Watch (Sample.swipe, "rebuild"): each page turned by the app counts one.
-    @Published var turned = 0
+    /// The half a finger is on, for its look while it is (CourtView).
+    @Published var down: Int? = nil
     private static let key = "umpire"
     private var lastTap = Date.distantPast
     private var captionWork: DispatchWorkItem? = nil
@@ -415,6 +415,7 @@ final class Umpire: NSObject, ObservableObject {
         heldWork = []
         letGo = down ? nil : held.map { ($0, Date()) }
         held = nil
+        if down { self.down = side } else if self.down == side { self.down = nil }
         guard down, settings.shots, let match, !match.isOver else { return }
         let shots: [Shot] = match.score.serverNow == side ? [.ace, .winner] : [.winner]
         for (n, shot) in shots.enumerated() {
@@ -941,15 +942,14 @@ enum Sample {
     /// A match begun by itself, you to serve, for the test that then touches it as a finger does (tools/watch-touch, -umpireTouch YES):
     /// what each touch came to is in the log.
     static let touching = UserDefaults.standard.bool(forKey: "umpireTouch")
-    /// For that test alone, other ways of handing a swipe upwards from a half to the page (-umpireSwipe, any of these words):
-    /// "plain", the app never turns the page; "slow", a slow drag turns it too; "rebuild", the pages are made afresh as it
-    /// turns; "nopinch", with Double Tap off. None, the app's own way.
+    /// For that test alone, other ways with a swipe upwards from a half (-umpireSwipe): "plain", the app never turns the page;
+    /// "slow", a slow drag turns it too. None, the app's own way.
     static let swipe = touching ? UserDefaults.standard.string(forKey: "umpireSwipe") ?? "" : ""
     static func touch(_ umpire: Umpire) {
         guard touching else { return }
         DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
             umpire.setup.players = [["Morag", ""], ["Sam", ""]]
-            umpire.change { $0.workout = false; if swipe.contains("nopinch") { $0.pinch = false } }
+            umpire.change { $0.workout = false }
             umpire.start()
             umpire.first(0)
             NSLog("[Umpire] touch: begun%@", swipe.isEmpty ? "" : " " + swipe)

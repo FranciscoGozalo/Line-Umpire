@@ -18,7 +18,8 @@ struct RootView: View {
                         MoreView(page: $umpire.page).tag(1)
                     }
                     .tabViewStyle(.verticalPage)
-                    .modifier(Rebuilt(on: Sample.swipe.contains("rebuild"), turned: umpire.turned))
+                    // the court's halves are touched from over the pages, where the court is to be played on (CourtView's Pads)
+                    .overlay { if umpire.page == 0, umpire.warm == nil, umpire.asks == nil, match.waits != .server, match.waits != .play { Pads() } }
                     .onChange(of: umpire.page) { _, page in if Sample.touching { NSLog("[Umpire] touch: page %d", page) } }
                 }
             }
@@ -26,16 +27,6 @@ struct RootView: View {
         } else {
             StartView()
         }
-    }
-}
-
-/// For the test that touches the Watch: the pages made afresh each time the app turns them.
-private struct Rebuilt: ViewModifier {
-    let on: Bool
-    let turned: Int
-
-    func body(content: Content) -> some View {
-        if on { content.id(turned).transition(.asymmetric(insertion: .move(edge: .bottom), removal: .move(edge: .top))) } else { content }
     }
 }
 

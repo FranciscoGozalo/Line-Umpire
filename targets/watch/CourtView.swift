@@ -110,35 +110,52 @@ private struct Strip: View {
     }
 }
 
-/// A finger on a half as of its latest move (Row.last).
+/// A finger on a half as of its latest move (Pad.last).
 private final class Last { var finger: Finger? = nil }
 
-/// One half of the scoreboard, all of it to be tapped or held: who they are, its games, and its points, the largest thing there is.
-private struct Row: View {
-    @EnvironmentObject private var umpire: Umpire
-    @Environment(\.isLuminanceReduced) private var dimmed
-    @Environment(\.accessibilityReduceMotion) private var still
-    let match: Match
-    let side: Int
-    let fit: Fit
-    let tall: CGFloat
-    /// A name in the match is too long for its room: the points give it some of theirs, on both sides alike.
-    let long: Bool
+/// Where each half is on screen, for the pads that take its touches (Pads): told by the halves as they are laid out.
+private final class Halves: ObservableObject {
+    static let shared = Halves()
+    @Published var frames: [Int: CGRect] = [:]
+}
 
-    /// It is held down, and this is what letting go will say of the point.
-    private var held: Shot? { umpire.held?.side == side ? umpire.held?.shot : nil }
-    /// It has just been given the point.
-    private var lit: Bool { umpire.lit == side && !dimmed }
-    private var serving: Bool { !match.score.over && match.score.serverNow == side }
-    private var points: String { match.score.shownPoints[side] }
-    /// A finger on this half (Finger.swift): nil with none on it, and back to nil by itself if the touch is taken away.
+/// The halves' touches, laid over the pages and not inside them (RootView). A half is to be tapped, held, and held with a
+/// finger that drifts (Francisco, 28 December 2026: "the tap and hold for winner/ace seems to sometimes trigger"), and inside
+/// a page that swipes it can't be: as a button it lost a finger that drifted 16 points to the page's own swipe, giving neither
+/// the shot nor the point; taking the finger itself there, it kept the page from following a swipe, and after a slow drag
+/// upwards the largest Watch's page below would not swipe back to the court, however that page had been turned to
+/// (tools/watch-touch, runs 52263221356 and 52291433016). Over the pages, a finger on a half never reaches them.
+struct Pads: View {
+    @ObservedObject private var halves = Halves.shared
+
+    var body: some View {
+        GeometryReader { room in
+            let from = room.frame(in: .global).origin
+            ForEach(halves.frames.keys.sorted(), id: \.self) { side in
+                if let frame = halves.frames[side] {
+                    Pad(side: side)
+                        .frame(width: frame.width, height: frame.height)
+                        .position(x: frame.midX - from.x, y: frame.midY - from.y)
+                }
+            }
+        }
+        // VoiceOver has the halves themselves
+        .accessibilityHidden(true)
+    }
+}
+
+/// One half's touches (Finger.swift).
+private struct Pad: View {
+    @EnvironmentObject private var umpire: Umpire
+    let side: Int
+    /// A finger on this half: nil with none on it, and back to nil by itself if the touch is taken away.
     @GestureState private var finger: Finger? = nil
     /// The same as of its latest move, for the moment it lifts: a gesture's own state has gone by then.
     @State private var last = Last()
 
     var body: some View {
-        face
-            .opacity(finger?.touch == .on && held == nil ? 0.75 : 1)
+        Color.clear
+            .contentShape(Rectangle())
             .gesture(touch)
             // what it is held for is counted from the moment a finger is on it, and dropped when it has gone, lifted or slid off
             .onChange(of: finger?.touch) { _, touch in
@@ -147,30 +164,12 @@ private struct Row: View {
                 // taken from the half before it lifted, a flick upwards is still one
                 if touch == nil, let was = last.finger, was.touch == .swiped { last.finger = nil; below(was, at: Date()) }
             }
-            // taken away with a finger still on it, what it was held for goes with it (and only then: a half that comes and goes
-            // as the page is laid out has nothing of its own to drop)
+            // taken away with a finger still on it, what it was held for goes with it
             .onDisappear { if last.finger != nil { last.finger = nil; umpire.press(side, false) } }
-            .animation(still ? nil : .easeOut(duration: 0.2), value: umpire.lit)
-            .animation(still ? nil : .easeOut(duration: 0.12), value: held)
-            .accessibilityElement(children: .ignore)
-            .accessibilityAddTraits(.isButton)
-            .accessibilityLabel(label)
-            .accessibilityAction { umpire.point(side) }
-            .accessibilityActions {
-                if umpire.settings.shots && !match.isOver {
-                    if serving { Button("Ace") { umpire.point(side, .ace) } }
-                    Button("Winner") { umpire.point(side, .winner) }
-                }
-            }
-            .accessibilityHint("Gives the point to \(match.setup.labels[side]).")
-            // for the test that touches it (tools/watch-touch)
-            .accessibilityIdentifier("half\(side)")
     }
 
     /// The finger itself, from the moment it comes down. Lifted while still on the half, it gives the point, as whatever it was
-    /// held for; lifted from a flick upwards, it turns to the page below (only then: turned under a finger still down, that page
-    /// took the rest of the swipe for its own). The page can't follow the finger by itself: a half that takes the finger keeps
-    /// it from the page, alongside it or not (tools/watch-touch, run 52282715429).
+    /// held for; lifted from a flick upwards, it turns to the page below, which can't follow a finger that never reaches it.
     private var touch: some Gesture {
         DragGesture(minimumDistance: 0, coordinateSpace: .global)
             .updating($finger) { now, finger, _ in
@@ -192,10 +191,58 @@ private struct Row: View {
     /// The page below the court, as a flick upwards turns to.
     private func below(_ finger: Finger, at lifted: Date) {
         guard finger.turns(at: lifted) || Sample.swipe.contains("slow"), !Sample.swipe.contains("plain") else { return }
-        withAnimation {
-            umpire.page = 1
-            if Sample.swipe.contains("rebuild") { umpire.turned += 1 }
-        }
+        withAnimation { umpire.page = 1 }
+    }
+}
+
+/// One half of the scoreboard, all of it to be tapped or held (its touches are Pads'): who they are, its games, and its points,
+/// the largest thing there is.
+private struct Row: View {
+    @EnvironmentObject private var umpire: Umpire
+    @Environment(\.isLuminanceReduced) private var dimmed
+    @Environment(\.accessibilityReduceMotion) private var still
+    let match: Match
+    let side: Int
+    let fit: Fit
+    let tall: CGFloat
+    /// A name in the match is too long for its room: the points give it some of theirs, on both sides alike.
+    let long: Bool
+
+    /// It is held down, and this is what letting go will say of the point.
+    private var held: Shot? { umpire.held?.side == side ? umpire.held?.shot : nil }
+    /// It has just been given the point.
+    private var lit: Bool { umpire.lit == side && !dimmed }
+    private var serving: Bool { !match.score.over && match.score.serverNow == side }
+    private var points: String { match.score.shownPoints[side] }
+
+    var body: some View {
+        face
+            .opacity(umpire.down == side && held == nil ? 0.75 : 1)
+            // where it is, for the pad that takes its touches
+            .background {
+                GeometryReader { room in
+                    let frame = room.frame(in: .global)
+                    Color.clear
+                        .onAppear { Halves.shared.frames[side] = frame }
+                        .onChange(of: frame) { _, now in Halves.shared.frames[side] = now }
+                        .onDisappear { Halves.shared.frames[side] = nil }
+                }
+            }
+            .animation(still ? nil : .easeOut(duration: 0.2), value: umpire.lit)
+            .animation(still ? nil : .easeOut(duration: 0.12), value: held)
+            .accessibilityElement(children: .ignore)
+            .accessibilityAddTraits(.isButton)
+            .accessibilityLabel(label)
+            .accessibilityAction { umpire.point(side) }
+            .accessibilityActions {
+                if umpire.settings.shots && !match.isOver {
+                    if serving { Button("Ace") { umpire.point(side, .ace) } }
+                    Button("Winner") { umpire.point(side, .winner) }
+                }
+            }
+            .accessibilityHint("Gives the point to \(match.setup.labels[side]).")
+            // for the test that touches it (tools/watch-touch)
+            .accessibilityIdentifier("half\(side)")
     }
 
     private var face: some View {
