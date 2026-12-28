@@ -52,12 +52,12 @@ final class Touch: XCTestCase {
     // simulator a later visit would not swipe back, with the halves as 1.5.0 (16)'s buttons too (run 52311209433). Told, not
     // judged, with whether the Digital Crown brings the court back where a swipe did not.
     func testVisits() { visits("visits") }
-    func testVisitsFlat() { visits("visits flat") }
-    func testVisitsFront() { visits("visits front") }
-    func testVisitsNobind() { visits("visits nobind") }
+    func testVisitsBarpage() { visits("visits barpage") }
+    func testVisitsBartop() { visits("visits bartop") }
+    func testVisitsBlank() { visits("visits blank") }
+    func testVisitsBounce() { visits("visits bounce") }
     func testVisitsNotools() { visits("visits notools") }
-    func testVisitsSafe() { visits("visits safe") }
-    func testVisitsStill() { visits("visits still") }
+    func testVisitsUnseen() { visits("visits unseen") }
 
     private func visits(_ how: String) {
         tag = "[\(how)] "

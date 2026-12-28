@@ -49,7 +49,7 @@ struct CourtView: View {
             .padding(.horizontal, 2)
             .ignoresSafeArea(edges: Sample.swipe.contains("safe") ? [] : .bottom)
             .toolbar {
-                if match.waits != .server && !Sample.swipe.contains("notools") {
+                if match.waits != .server && !Sample.swipe.contains("notools") && !Sample.swipe.contains("bar") {
                     ToolbarItem(placement: .topBarLeading) {
                         // the app's lime would fill the button, and draw the arrow in lime on it
                         Button { umpire.undo() } label: { Image(systemName: "arrow.uturn.backward").foregroundStyle(umpire.canUndo ? Color.white : Color.soft.opacity(0.6)) }

@@ -24,6 +24,14 @@ struct RootView: View {
                         if Sample.swipe.contains("nobind") { TabView { pages } } else { TabView(selection: $umpire.page) { pages } }
                     }
                     .tabViewStyle(.verticalPage)
+                    // BISECT ONLY: Undo as the pages' own, always there or only with the court in front
+                    .toolbar {
+                        if Sample.swipe.contains("bartop") || (Sample.swipe.contains("barpage") && umpire.page == 0) {
+                            ToolbarItem(placement: .topBarLeading) {
+                                Button { umpire.undo() } label: { Image(systemName: "arrow.uturn.backward") }.disabled(!umpire.canUndo)
+                            }
+                        }
+                    }
                     .onChange(of: umpire.page) { _, page in if Sample.touching { NSLog("[Umpire] touch: page %d", page) } }
                 }
             }
@@ -76,6 +84,14 @@ struct MoreView: View {
                 }
                 .buttonBorderShape(.capsule)
                 .tint(Color.soft)
+            }
+            // BISECT ONLY
+            .scrollBounceBehavior(Sample.swipe.contains("bounce") ? .basedOnSize : .automatic)
+            .toolbar {
+                if Sample.swipe.contains("blank") { ToolbarItem(placement: .topBarLeading) { Color.clear.frame(width: 30, height: 30) } }
+                if Sample.swipe.contains("unseen") {
+                    ToolbarItem(placement: .topBarLeading) { Button {} label: { Image(systemName: "arrow.uturn.backward") }.opacity(0).disabled(true) }
+                }
             }
             // for its photograph (Sample): the foot of the page, where Raised Arm is
             .onAppear { if umpire.shown == "morearm" { reader.scrollTo("arm", anchor: .center) } }
