@@ -13,7 +13,7 @@ import { Card, Panel } from '../ui/card';
 import { Effort } from '../ui/effort';
 import { Flow } from '../ui/flow';
 import { PencilIcon, ShareIcon } from '../ui/icons';
-import { Compared, Go, Round, Row, Rows, Rule, Tx } from '../ui/kit';
+import { Compared, Go, Row, Rows, Rule, Tx } from '../ui/kit';
 import { Page, usePaneWidth, useShape, Wide } from '../ui/page';
 import { kindChosen } from '../ui/shared';
 import { LINE } from '../ui/shape';
@@ -95,7 +95,7 @@ export default function Match({ go, back, id }) {
     <Page
       onBack={back}
       bar={trial ? 'Sample Match' : dayOf(id)}
-      actions={trial ? null : <Round icon={PencilIcon} label="Edit Match" onPress={() => go('edit', id)} />}
+      actions={trial ? null : [{ icon: PencilIcon, label: 'Edit Match', onPress: () => go('edit', id) }]}
       left={<Story match={match} stats={stats} small={low} room={room} line={!low} beside={over} h={open ? Math.max(230, h - pad.t - 60 - pad.b - 236) : over ? mid - pad.t - 60 - 148 : kind === 'closed' && effort ? 164 : 252} />}
       right={(
         <View style={styles.parts}>

@@ -6,6 +6,7 @@ import { Animated, BackHandler, Easing, Platform, StyleSheet, View } from 'react
 import { SafeAreaProvider, SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { previewed, previewFade, previewInset, previewScreen, previewThen } from './preview';
+import { FloatHost } from './ui/float';
 import { liquidGlass } from './ui/glass';
 import { Sized } from './ui/page';
 import { isTab } from './ui/tabs';
@@ -132,7 +133,8 @@ function Pages() {
 }
 
 export default function App() {
-  const pages = <Sized><Pages /></Sized>;
+  // over the pages, the layer a group of actions grows in while a finger is on it (float.js)
+  const pages = <Sized><Pages /><FloatHost /></Sized>;
   return (
     <SafeAreaProvider style={s.fill}>
       {previewInset ? <SafeAreaInsetsContext.Provider value={previewInset}>{pages}</SafeAreaInsetsContext.Provider> : pages}

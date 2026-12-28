@@ -9,14 +9,14 @@ import { previewMenu } from '../preview';
 import { addPlayer, removePlayer, useUmpire } from '../umpire';
 import { Panel } from '../ui/card';
 import { AddPersonIcon, GearIcon } from '../ui/icons';
-import { Disc, Round, Row, Tx } from '../ui/kit';
+import { Disc, Row, Tx } from '../ui/kit';
 import { Page, useShape } from '../ui/page';
 import { REMOVE } from '../ui/players';
 import { usePrompt } from '../ui/prompt';
 import { useRename } from '../ui/rename';
 import { useSwipeList } from '../ui/swipeList';
 import { useType } from '../ui/theme';
-import { EditName, PlayerParts, wonWords } from './Player';
+import { editName, PlayerParts, wonWords } from './Player';
 
 export default function Players({ go, back, tab, root }) {
   const T = useType();
@@ -45,13 +45,11 @@ export default function Players({ go, back, tab, root }) {
         title="Players"
         onBack={root ? null : back}
         tabs={root ? { at: 'players', pick: tab } : null}
-        actions={(
-          <>
-            <Round icon={AddPersonIcon} label="Add Player" onPress={add} />
-            {open && player ? <EditName name={player} onPress={() => edit(player)} /> : null}
-            {root ? <Round icon={GearIcon} label="Settings" onPress={() => go('settings')} /> : null}
-          </>
-        )}
+        actions={[
+          { icon: AddPersonIcon, label: 'Add Player', onPress: add },
+          open && player ? editName(player, () => edit(player)) : null,
+          root ? { icon: GearIcon, label: 'Settings', onPress: () => go('settings') } : null,
+        ]}
         left={players.length ? <Panel>{names}</Panel> : <Tx style={T.say}>Add the people you play with. Each of them gets a page with their results and numbers.</Tx>}
         right={open ? (player ? <PlayerParts key={player} name={player} go={go} whole /> : <View />) : null}
       />

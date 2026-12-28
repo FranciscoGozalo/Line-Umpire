@@ -1,17 +1,24 @@
 /* The app's three places, Home, Players and History, as The Tennis Broker has Today, Players, Board and History (Francisco, 28 December
    2026: "History and players should be separate buttons"; "The tennis broker and the tennis umpire should look like a suite of apps from
-   the same family"). They lie where The Tennis Broker's do: a glass bar along the foot of an iPhone, each a picture over its name; at the
-   foot of the system's column on an iPhone Duo, one under another, the page's own buttons above them; at the right edge of an iPhone on
-   its side; and along the top of an open Duo upright, by name. The pictures are The Tennis Broker's own for the same places: a house,
-   two people, a clock, filled.
+   the same family"). They lie where The Tennis Broker's do, and behave as its do:
+
+   - along the foot of an iPhone, a picture over each name, and along the top of an open Duo upright, by name: the sliding glass of iOS
+     26's tab bars (The Tennis Broker's SlidingTabs). The place chosen sits on a lens; press anywhere on the bar and it swells a little
+     while the lens follows the finger along it; let go on one to open it, or well off the bar and nothing changes;
+   - at the foot of the system's column on an iPhone Duo, and at the end of an iPhone on its side, one under another: a group of
+     pictures as a page's actions are (actions.js), which grows with their names when held.
+
+   The pictures are The Tennis Broker's own for the same places: a house, two people, a clock, filled. VoiceOver hears each by name.
 
      at    which of them the page is            pick(id)  another is chosen */
-import React from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { Animated, Platform, StyleSheet, View } from 'react-native';
+import { Actions, PAD } from './actions';
 import { Glass } from './glass';
 import { ClockIcon, HouseIcon, PeopleIcon } from './icons';
 import { oneLine, Tx } from './kit';
-import { useColours } from './theme';
+import { useColours, useReduceMotion } from './theme';
+import { tick } from './touch';
 
 export const TABS = [['home', 'Home', HouseIcon], ['players', 'Players', PeopleIcon], ['matches', 'History', ClockIcon]];
 export const isTab = (at) => TABS.some(([id]) => id === at);
@@ -19,63 +26,167 @@ export const isTab = (at) => TABS.some(([id]) => id === at);
 /* How they lie on a screen (shape.js): 'side' wherever the page's own buttons stand one under another, 'top' on an open Duo upright,
    else 'foot'. */
 export const tabsLie = (sh) => (sh.column || sh.kind === 'low' ? 'side' : sh.kind === 'tall' ? 'top' : 'foot');
-export const FOOT_BAR = 62; // how tall the bar along the foot is
+export const FOOT_BAR = 66; // how tall the bar along the foot is, as The Tennis Broker's
 export const TABS_LIFT = FOOT_BAR + 10; // and how far it lifts what else floats at a page's foot
-const SIDE = 50; // how wide the one at the side is
+const TOP_BAR = 50;
+const TOP_WIDE = 3 * 94 + 2 * 2 + 5 * 2; // three names, the gaps between them and its own margin
+const REACH = 64; // letting go this far above or below the bar still counts
+const ACTIVATE = [{ name: 'activate' }];
+const native = Platform.OS !== 'web';
+const noSelect = native ? null : { userSelect: 'none' };
+
+// The bar along the foot (a picture over each name, the places sharing its width) or along the top (the names alone).
+function Sliding({ at: chosen, pick, foot, height, pad, style }) {
+  const C = useColours();
+  const reduce = useReduceMotion();
+  const [cells, setCells] = useState([]); // each place's own along the bar: { x, w }
+  const [hot, setHot] = useState(-1); // the place under the finger while pressed
+  const [pressed, setPressed] = useState(false);
+  const at = useRef({ frame: null, pressed: false, hot: -1 }).current;
+  const box = useRef(null);
+  const lensX = useRef(new Animated.Value(0)).current;
+  const swell = useRef(new Animated.Value(0)).current;
+  const placed = useRef(false);
+  const chosenIndex = TABS.findIndex(([id]) => id === chosen);
+  const lensIndex = pressed && hot >= 0 ? hot : chosenIndex;
+  const lensCell = cells[lensIndex] || null;
+
+  // At rest, the lens sits on the place chosen.
+  useEffect(() => {
+    if (pressed) return;
+    const cell = cells[chosenIndex];
+    if (!cell) return;
+    if (!placed.current || reduce) { lensX.setValue(cell.x); placed.current = true; return; }
+    Animated.spring(lensX, { toValue: cell.x, useNativeDriver: native, speed: 22, bounciness: 8 }).start();
+  }, [chosenIndex, cells, pressed, reduce, lensX]);
+
+  const cellAt = (i) => (e) => {
+    const { x, width: w } = e.nativeEvent.layout;
+    setCells((now) => {
+      if (now[i] && now[i].x === x && now[i].w === w) return now;
+      const next = [...now];
+      next[i] = { x, w };
+      return next;
+    });
+  };
+  const measure = () => { if (box.current && box.current.measureInWindow) box.current.measureInWindow((x, y, w, h) => { at.frame = { x, y, w, h }; }); };
+
+  // The place under a point (the window's terms): along the bar, the nearest; well above or below it, -1.
+  const indexAt = (x, y) => {
+    const f = at.frame;
+    if (!f || y < f.y - REACH || y > f.y + f.h + REACH || !cells.length) return -1;
+    const along = x - f.x - pad;
+    for (let i = 0; i < TABS.length; i++) if (cells[i] && along < cells[i].x + cells[i].w) return i;
+    return TABS.length - 1;
+  };
+  // The lens follows the finger, kept within the bar.
+  const follow = (x, i) => {
+    const f = at.frame;
+    const cell = cells[i];
+    if (!f || !cell) return;
+    const last = cells[cells.length - 1];
+    const end = last ? last.x + last.w : cell.x + cell.w;
+    lensX.setValue(Math.max(0, Math.min(end - cell.w, x - f.x - pad - cell.w / 2)));
+  };
+  const choose = (i) => {
+    if (i === at.hot) return;
+    at.hot = i;
+    setHot(i);
+    if (at.pressed && i >= 0) tick();
+  };
+  const grow = (to) => {
+    if (reduce) { swell.setValue(to); return; }
+    Animated.spring(swell, { toValue: to, useNativeDriver: native, speed: 24, bounciness: to ? 8 : 4 }).start();
+  };
+  const finish = (i) => {
+    at.pressed = false;
+    at.hot = -1;
+    setPressed(false);
+    setHot(-1);
+    grow(0);
+    const target = cells[i >= 0 ? i : chosenIndex];
+    if (target) {
+      if (reduce) lensX.setValue(target.x);
+      else Animated.spring(lensX, { toValue: target.x, useNativeDriver: native, speed: 22, bounciness: 8 }).start();
+    }
+    if (i >= 0 && i !== chosenIndex) pick(TABS[i][0]);
+  };
+
+  const responder = {
+    onStartShouldSetResponder: () => true,
+    onResponderTerminationRequest: () => false,
+    onResponderGrant: (e) => {
+      const { pageX, pageY } = e.nativeEvent;
+      at.pressed = true;
+      setPressed(true);
+      grow(1);
+      const start = (x, y) => {
+        const i = indexAt(x, y);
+        choose(i);
+        if (i >= 0) follow(x, i);
+      };
+      // measured as it is laid out (a measure now would catch it swelling); the first touch may come sooner
+      if (at.frame) start(pageX, pageY);
+      else if (box.current && box.current.measureInWindow) box.current.measureInWindow((x, y, w, h) => { at.frame = { x, y, w, h }; if (at.pressed) start(pageX, pageY); });
+    },
+    onResponderMove: (e) => {
+      const { pageX, pageY } = e.nativeEvent;
+      const i = indexAt(pageX, pageY);
+      choose(i);
+      if (i >= 0) follow(pageX, i);
+    },
+    onResponderRelease: (e) => finish(indexAt(e.nativeEvent.pageX, e.nativeEvent.pageY)),
+    onResponderTerminate: () => finish(-1),
+  };
+  const lit = C.dark ? 'rgba(255, 255, 255, 0.2)' : 'rgba(15, 21, 18, 0.09)';
+  return (
+    <Animated.View ref={box} collapsable={false} onLayout={measure} {...responder} style={[style, noSelect, { transform: [{ scale: swell.interpolate({ inputRange: [0, 1], outputRange: [1, foot ? 1.035 : 1.05] }) }] }]}>
+      <Glass interactive={false} accessibilityRole="tablist" style={{ height, borderRadius: height / 2, padding: pad }}>
+        <View style={s.cells}>
+          {lensCell ? <Animated.View style={[s.lens, { width: lensCell.w, borderRadius: (height - pad * 2) / 2, backgroundColor: lit, borderWidth: pressed ? 1 : 0, borderColor: C.line, transform: [{ translateX: lensX }, { scale: swell.interpolate({ inputRange: [0, 1], outputRange: [1, 1.06] }) }] }]} /> : null}
+          {TABS.map(([id, name, Picture], i) => {
+            const on = i === lensIndex;
+            const color = on ? C.you : C.soft;
+            return (
+              <View
+                key={id}
+                onLayout={cellAt(i)}
+                accessible
+                accessibilityRole="tab"
+                accessibilityLabel={name}
+                accessibilityState={{ selected: i === chosenIndex }}
+                accessibilityActions={ACTIVATE}
+                onAccessibilityAction={(e) => { if (e.nativeEvent.actionName === 'activate' && i !== chosenIndex) pick(id); }}
+                style={foot ? s.tab : s.word}
+              >
+                {foot ? <Picture size={24} color={color} filled /> : null}
+                <Tx {...oneLine(0.8)} maxFontSizeMultiplier={1.15} style={foot ? [s.name, { color }] : { color: on ? C.ink : C.soft, fontSize: 16, fontWeight: on ? '600' : '500', letterSpacing: -0.2 }}>{name}</Tx>
+              </View>
+            );
+          })}
+        </View>
+      </Glass>
+    </Animated.View>
+  );
+}
 
 export function Tabs({ at, pick, shape: sh }) {
-  const C = useColours();
   const lie = tabsLie(sh);
-  const chosen = { backgroundColor: C.dark ? 'rgba(255, 255, 255, 0.2)' : 'rgba(15, 21, 18, 0.09)' };
-  const one = (style, inside) => ([id, name, Picture]) => {
-    const on = id === at;
-    return (
-      <Pressable key={id} accessibilityRole="tab" accessibilityLabel={name} accessibilityState={{ selected: on }} onPress={() => { if (!on) pick(id); }} hitSlop={lie === 'side' ? 3 : 0} style={[style, on && chosen]}>
-        {inside(name, Picture, on ? C.you : C.soft, on)}
-      </Pressable>
-    );
-  };
   if (lie === 'side') {
-    const edge = sh.column ? { [sh.column.side]: sh.column.in - SIDE / 2 } : { right: Math.max(14, sh.inset.right - 45) - 3 };
-    return (
-      <View style={[s.at, edge, { bottom: sh.column ? sh.pad.b : 12 }]}>
-        <Glass interactive={false} style={s.side} accessibilityRole="tablist">
-          {TABS.map(one(s.round, (name, Picture, color) => <Picture size={24} color={color} filled />))}
-        </Glass>
-      </View>
-    );
+    const items = TABS.map(([id, name, Picture]) => ({ icon: Picture, label: name, selected: id === at, onPress: () => { if (id !== at) pick(id); } }));
+    const where = sh.column ? { [sh.column.side]: sh.column.in - 22 - PAD, bottom: sh.pad.b } : { right: Math.max(14, sh.inset.right - 45) - PAD, bottom: 12 };
+    return <Actions role="tablist" axis="column" grow={sh.column && sh.column.side === 'left' ? 'right' : 'left'} items={items} style={[s.at, where]} />;
   }
-  if (lie === 'top') {
-    return (
-      <View style={[s.at, s.across, { top: sh.pad.t, pointerEvents: 'box-none' }]}>
-        <Glass interactive={false} style={s.top} accessibilityRole="tablist">
-          {TABS.map(one(s.word, (name, Picture, color, on) => <Tx {...oneLine(0.8)} maxFontSizeMultiplier={1.15} style={{ color: on ? C.ink : C.soft, fontSize: 16, fontWeight: on ? '600' : '500', letterSpacing: -0.2 }}>{name}</Tx>))}
-        </Glass>
-      </View>
-    );
-  }
-  return (
-    <View style={[s.at, s.across, { bottom: sh.pad.b, pointerEvents: 'box-none' }]}>
-      <Glass interactive={false} style={s.foot} accessibilityRole="tablist">
-        {TABS.map(one(s.tab, (name, Picture, color) => (
-          <>
-            <Picture size={24} color={color} filled />
-            <Tx numberOfLines={1} maxFontSizeMultiplier={1.15} style={[s.name, { color }]}>{name}</Tx>
-          </>
-        )))}
-      </Glass>
-    </View>
-  );
+  // along the top it is as wide as its three names and no wider: nothing of it lies over the page's own buttons beside it
+  if (lie === 'top') return <Sliding at={at} pick={pick} height={TOP_BAR} pad={5} style={[s.at, { top: sh.pad.t - 3, left: (sh.w - TOP_WIDE) / 2, width: TOP_WIDE }]} />;
+  return <Sliding at={at} pick={pick} foot height={FOOT_BAR} pad={6} style={[s.at, { left: 16, right: 16, bottom: sh.pad.b }]} />;
 }
 
 const s = StyleSheet.create({
   at: { position: 'absolute' },
-  across: { left: 0, right: 0, alignItems: 'center' },
-  foot: { flexDirection: 'row', height: FOOT_BAR, borderRadius: FOOT_BAR / 2, padding: 4, gap: 2 },
-  tab: { width: 92, borderRadius: (FOOT_BAR - 8) / 2, alignItems: 'center', justifyContent: 'center', gap: 2 },
+  cells: { flex: 1, flexDirection: 'row', gap: 2 },
+  lens: { position: 'absolute', left: 0, top: 0, bottom: 0, pointerEvents: 'none' },
+  tab: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2 },
   name: { fontSize: 11, lineHeight: 14, fontWeight: '600', letterSpacing: 0.1 },
-  side: { width: SIDE, borderRadius: SIDE / 2, padding: 3, gap: 2 },
-  round: { width: SIDE - 6, height: SIDE - 6, borderRadius: (SIDE - 6) / 2, alignItems: 'center', justifyContent: 'center' },
-  top: { flexDirection: 'row', height: 44, borderRadius: 22, padding: 4, gap: 2 },
-  word: { minWidth: 86, paddingHorizontal: 16, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
+  word: { flex: 1, alignItems: 'center', justifyContent: 'center' },
 });

@@ -4,7 +4,7 @@
    The bar stays at the top as a page scrolls, frosted once anything is under it (site/app.js says when). No page reads the screen's top
    inset: in a browser it is 0, except on iPhone Duo open and upright, where it comes and goes as Safari's own bar does, and a bar padded by
    it would change height as the page is scrolled. Skip to the content is the first thing Tab reaches, seen only then. */
-import { NAME, PROMISE, SITE } from './site.js';
+import { BROKER, NAME, PROMISE, SITE } from './site.js';
 import { APP_STORE } from './store.js';
 
 export const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -53,6 +53,7 @@ ${first ? '<link rel="stylesheet" href="/first.css">\n' : ''}${script ? '<script
 <main class="${first ? 'bare' : 'wrap'}" id="page" tabindex="-1">${main}</main>
 <footer><div class="wrap">
 <nav aria-label="About ${esc(NAME)}">${FOOT.map(([to, words]) => `<a href="${to}">${words}</a>`).join('')}</nav>
+<p class="also">From the same developer: <a href="${BROKER.site}">${esc(BROKER.name)}</a>. ${esc(BROKER.promise)}</p>
 <p>© 2026 Francisco Gozalo</p>
 <p class="credit">${credit(store)}</p>
 </div></footer>

@@ -5,3 +5,6 @@ export const SITE = 'https://the-tennis-umpire.netlify.app';
 // the app's page on the App Store, once there is one to rate
 export const ON_SALE = false;
 export const REVIEW = 'https://apps.apple.com/app/id6840455085?action=write-review';
+/* The Tennis Broker, the app this one is a companion to (Francisco, 28 December 2026: "The tennis broker and the tennis umpire should look like
+   a suite of apps from the same family"): its page on the App Store, its website, and its promise in its own words. */
+export const BROKER = { name: 'The Tennis Broker', store: 'https://apps.apple.com/app/id6827027729', site: 'https://the-tennis-broker.netlify.app', promise: 'Social doubles, perfectly run.' };

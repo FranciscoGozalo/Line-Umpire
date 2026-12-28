@@ -17,7 +17,7 @@ import { callHere, calling, setUp, useUmpire } from '../umpire';
 import { Card, Panel } from '../ui/card';
 import { useEnd } from '../ui/end';
 import { ClockIcon, GearIcon, PlusIcon, SpeakerIcon, WatchIcon } from '../ui/icons';
-import { Compared, Disc, Go, Round, Row, Rows, Rule, Section, SwitchRow, Tx } from '../ui/kit';
+import { Compared, Disc, Go, Row, Rows, Rule, Section, SwitchRow, Tx } from '../ui/kit';
 import { Playing } from '../ui/matchup';
 import { Page, usePaneWidth, useShape } from '../ui/page';
 import { useColours, useType } from '../ui/theme';
@@ -141,12 +141,10 @@ export default function Home({ go, tab }) {
       <Page
         title={live ? 'Playing Now' : 'Umpire'}
         tabs={{ at: 'home', pick: tab }}
-        actions={(
-          <>
-            {live || !decided ? null : <Round lime icon={PlusIcon} label="New Match" onPress={start} />}
-            <Round icon={GearIcon} label="Settings" onPress={() => go('settings')} />
-          </>
-        )}
+        actions={[
+          live || !decided ? null : { icon: PlusIcon, label: 'New Match', lime: true, onPress: start },
+          { icon: GearIcon, label: 'Settings', onPress: () => go('settings') },
+        ]}
         over={!!live}
         near
         left={card}

@@ -11,7 +11,7 @@ import { hours } from '../core/stats';
 import { forget, useUmpire } from '../umpire';
 import { Panel } from '../ui/card';
 import { GearIcon, ShareIcon } from '../ui/icons';
-import { Choice, Figures, Go, Round, Row, Rows, Section, Tx } from '../ui/kit';
+import { Choice, Figures, Go, Row, Rows, Section, Tx } from '../ui/kit';
 import { Page, usePaneWidth, useShape } from '../ui/page';
 import { kindChosen } from '../ui/shared';
 import { Result } from '../ui/result';
@@ -79,7 +79,7 @@ export default function Matches({ go, back, tab, root }) {
         title="History"
         onBack={root ? null : back}
         tabs={root ? { at: 'matches', pick: tab } : null}
-        actions={root ? <Round icon={GearIcon} label="Settings" onPress={() => go('settings')} /> : null}
+        actions={root ? [{ icon: GearIcon, label: 'Settings', onPress: () => go('settings') }] : null}
         left={list}
         right={right}
         foot={open && match ? <Go title="Share" icon={ShareIcon} onPress={() => go(kindChosen(), match.id)} /> : null}

@@ -722,6 +722,60 @@ const WALKS = {
     await w.tap('Back');
     await w.sees('History');
   },
+  /* A page's actions are one group (ui/actions.js): a tap uses the one tapped; held, the group grows with their names, and letting go on
+     one uses it, or away from the group nothing. The app's places slide the same way (ui/tabs.js). */
+  'a page’s actions, tapped and held': async (w) => {
+    await w.open('?screen=home');
+    const middle = async (it) => { const b = await it.first().boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
+    const gear = w.page.getByRole('button', { name: 'Settings', exact: true });
+    // held: their names show, in the layer over the page
+    await w.page.mouse.move(...await middle(gear));
+    await w.page.mouse.down();
+    await w.later(300);
+    const named = w.page.getByText('New Match', { exact: true });
+    try { await named.first().waitFor({ state: 'visible', timeout: 4000 }); } catch (e) { throw new Error('held, the group shows no names'); }
+    // let go well away from it: nothing is used
+    await w.page.mouse.move(120, 500, { steps: 4 });
+    await w.page.mouse.up();
+    await w.later(300);
+    await w.sees('Umpire');
+    // held, then slid to another and let go on it: that one is used
+    await w.page.mouse.move(...await middle(gear));
+    await w.page.mouse.down();
+    await w.later(300);
+    await w.page.mouse.move(...await middle(named), { steps: 4 });
+    await w.page.mouse.up();
+    await w.sees('Who’s Playing?');
+    await w.tap('Close');
+    // a tap uses the one tapped
+    await w.tap('Settings');
+    await w.sees('Settings');
+    await w.tap('Back');
+    // a place, pressed and slid to another along the bar
+    const [x, y] = await middle(w.page.getByRole('tab', { name: 'Home', exact: true }));
+    const [to] = await middle(w.page.getByRole('tab', { name: 'History', exact: true }));
+    await w.page.mouse.move(x, y);
+    await w.page.mouse.down();
+    await w.page.mouse.move(to, y, { steps: 6 });
+    await w.page.mouse.up();
+    await w.sees('History');
+    // on an open Duo upright the places lie along the top, beside the page's actions: nothing of them is over the actions
+    await w.page.setViewportSize({ width: 669, height: 951 });
+    await w.open('?screen=home&inset=84,0,21,0');
+    await w.tap('Settings');
+    await w.sees('Settings');
+    await w.tap('Back');
+    await w.tab('Players');
+    await w.sees('Players');
+    await w.tap('Add Player');
+    // and in the Duo's column, closed, where both are groups one over the other
+    await w.page.setViewportSize({ width: 466, height: 678 });
+    await w.open('?screen=home&inset=0,84,34,0');
+    await w.tab('History');
+    await w.sees('History');
+    await w.tap('Settings');
+    await w.sees('Settings');
+  },
   /* Where iPhone draws Liquid Glass a page comes in whole, under a veil of the ground's colour that fades away (App.js): shown here as a
      browser draws it. Once it has gone nothing lies over the page, and a finger reaches it. */
   'a page that comes in under the veil is whole': async (w) => {

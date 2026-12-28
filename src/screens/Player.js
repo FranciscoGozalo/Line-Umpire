@@ -8,7 +8,7 @@ import { previewMenu } from '../preview';
 import { useUmpire } from '../umpire';
 import { Card } from '../ui/card';
 import { PencilIcon } from '../ui/icons';
-import { Disc, Round, Row, Rows, Section, Tx } from '../ui/kit';
+import { Disc, Row, Rows, Section, Tx } from '../ui/kit';
 import { Line } from '../ui/line';
 import { Page } from '../ui/page';
 import { useRename } from '../ui/rename';
@@ -76,14 +76,14 @@ export function PlayerParts({ name, go, part, whole }) {
 }
 
 // The pencil, on their page and beside the list on an open Duo.
-export const EditName = ({ name, onPress }) => <Round icon={PencilIcon} label={`Edit ${name}’s name`} onPress={onPress} />;
+export const editName = (name, onPress) => ({ icon: PencilIcon, label: `Edit ${name}’s name`, short: 'Edit Name', onPress });
 
 export default function Player({ go, back, id }) {
   const { matches } = useUmpire();
   const p = useMemo(() => playerOf(matches, id), [matches, id]);
   const [edit, over] = useRename((to) => go('player', to, true));
   useEffect(() => { if (previewMenu === 'edit') edit(id); }, []);
-  return <><Page title={p ? p.name : id} onBack={back} actions={<EditName name={id} onPress={() => edit(id)} />} left={<PlayerParts name={id} go={go} part="serve" />} right={p ? <PlayerParts name={id} go={go} part="rest" /> : null} />{over}</>;
+  return <><Page title={p ? p.name : id} onBack={back} actions={[editName(id, () => edit(id))]} left={<PlayerParts name={id} go={go} part="serve" />} right={p ? <PlayerParts name={id} go={go} part="rest" /> : null} />{over}</>;
 }
 
 const s = StyleSheet.create({

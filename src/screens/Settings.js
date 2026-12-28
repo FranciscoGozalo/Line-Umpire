@@ -5,7 +5,7 @@ import { AccessibilityInfo, AppState, Linking, StyleSheet, View } from 'react-na
 import { useAccount } from '../account';
 import { useBackup } from '../backup';
 import { useBroker } from '../broker';
-import { ON_SALE, REVIEW, SITE } from '../core/brand';
+import { BROKER, ON_SALE, REVIEW, SITE } from '../core/brand';
 import { sampleOf } from '../core/match';
 import { keyNow } from '../elevenlabs';
 import { hear, stopHearing, useHearing } from '../hearing';
@@ -170,6 +170,9 @@ export default function Settings({ go, back }) {
               <Row title="Accessibility" opens onPress={site('accessibility')} />
               {ON_SALE ? <Row title="Rate Umpire" opens onPress={open(REVIEW)} /> : null}
             </Rows>
+          </Section>
+          <Section title="More from the Developer">
+            <Rows><Row title={BROKER.name} detail={BROKER.promise} opens onPress={open(BROKER.store)} label={`${BROKER.name}, on the App Store`} /></Rows>
           </Section>
           <Version />
         </View>

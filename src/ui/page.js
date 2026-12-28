@@ -2,7 +2,8 @@
    an iPhone; two halves where the sides of the screen can be apart, with nothing across an iPhone Duo's fold.
 
      title      large, at the head of the page         bar     a few words between the buttons at the top, soft
-     onBack     the way back, top left                 actions the page's small buttons, at the top, or in the Duo's column
+     onBack     the way back, top left                 actions the page's actions, one glass group (actions.js): [{ icon, label,
+                                                               short, onPress, lime }], at the top, or in the Duo's column
      shut       its words, for a page that is closed rather than gone back from
      left right its two halves, one after the other in a column; only left, and it has the whole width
      near       its second half stands close under the first in a column, as one thing
@@ -18,6 +19,7 @@
 import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Platform, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Actions, actionsLong, PAD } from './actions';
 import { Fade, Ground } from './ground';
 import { Chevron, CloseIcon } from './icons';
 import { Round, Tx } from './kit';
@@ -44,7 +46,16 @@ export function useShape() {
   return useMemo(() => shapeFor(width, height, { top, right, bottom, left }), [width, height, top, right, bottom, left]);
 }
 
-// The page's small buttons, in the Duo's column one under the other, else along the top from its right edge.
+/* The page's actions, as one group of glass (actions.js): in the Duo's column one under the other, and at the end of an iPhone on its
+   side; else along the top from its right edge, on the title's line. Their pictures stand where each one's own button stood. */
+function PageActions({ items, shape: sh }) {
+  if (sh.column) return <Actions items={items} axis="column" grow={sh.column.side === 'left' ? 'right' : 'left'} style={[s.at, { [sh.column.side]: sh.column.in - 22 - PAD, top: sh.column.top - PAD }]} />;
+  // on its side an iPhone keeps room at its end, and the island is half way down it
+  if (sh.kind === 'low') return <Actions items={items} axis="column" style={[s.at, { right: Math.max(14, sh.inset.right - 45) - PAD, top: 18 - PAD }]} />;
+  return <Actions items={items} style={[s.at, { right: sh.pad.r - 4 - PAD, top: sh.pad.t - PAD }]} />;
+}
+
+// A small button of a page's own that is not one of its actions (the toss's Close): where the first of them would stand.
 export function Corner({ children, shape: sh }) {
   const all = React.Children.toArray(children).filter(Boolean);
   return all.map((child, i) => {
@@ -155,20 +166,20 @@ export function Page({ bar, actions, shut, ...of }) {
   const T = useType();
   const { w, h, pad, mid } = sh;
   const two = sh.side && !!right;
-  const buttons = React.Children.toArray(actions && actions.props ? actions.props.children : actions).filter(Boolean).length;
+  const items = (actions || []).filter(Boolean);
   // the words at the top stand clear of the buttons beside them
-  const side = sh.side || sh.column ? null : 8 + Math.max(1, buttons) * 54;
+  const side = sh.side || sh.column ? null : 12 + actionsLong(Math.max(1, items.length));
   return (
     <View style={s.fill}>
       <Ground w={w} h={h} />
-      <Body {...of} beside={side != null && !onBack && !!actions && !(tabs && tabsLie(sh) === 'top')} />
+      <Body {...of} beside={side != null && !onBack && items.length > 0 && !(tabs && tabsLie(sh) === 'top')} />
       {onBack ? <View style={[s.at, { left: pad.l - 4, top: pad.t }]}><Round icon={shut ? CloseIcon : Chevron} label={shut || 'Back'} onPress={onBack} /></View> : null}
       {bar ? (
         <View style={[s.at, s.bar, side == null ? { left: pad.l + 52, top: pad.t, width: (two ? mid : w - pad.r) - pad.l - 60 } : { left: pad.l + side - 12, right: pad.r + side - 12, top: pad.t, alignItems: 'center' }]}>
           <Tx numberOfLines={1} maxFontSizeMultiplier={1.2} style={T.soft}>{bar}</Tx>
         </View>
       ) : null}
-      {actions ? <Corner shape={sh}>{actions.props && actions.type === React.Fragment ? actions.props.children : actions}</Corner> : null}
+      {items.length ? <PageActions items={items} shape={sh} /> : null}
       {tabs ? <Tabs {...tabs} shape={sh} /> : null}
     </View>
   );

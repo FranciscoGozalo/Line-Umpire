@@ -12,7 +12,7 @@ import { canServe, opening, setSound, useUmpire } from '../umpire';
 import { Card } from '../ui/card';
 import { HearRound } from '../ui/hear';
 import { FlagIcon, SpeakerIcon } from '../ui/icons';
-import { Disc, Go, Round, Row, Rows, Section, Tx } from '../ui/kit';
+import { Disc, Go, Row, Rows, Section, Tx } from '../ui/kit';
 import { Head, Setting } from '../ui/matchup';
 import { Page, usePaneWidth, useShape } from '../ui/page';
 import { SpeakerCapsule, useSpeaker } from '../ui/speaker';
@@ -100,12 +100,10 @@ export default function Opening({ match, warm, home, end }) {
         near
         over
         footRight
-        actions={(
-          <>
-            <Round icon={SpeakerIcon} picture={{ muted: !sound }} label={sound ? 'Turn iPhone’s Calls Off' : 'Turn iPhone’s Calls On'} onPress={() => setSound(!sound)} />
-            <Round icon={FlagIcon} label="End Match" onPress={end} />
-          </>
-        )}
+        actions={[
+          { icon: SpeakerIcon, picture: { muted: !sound }, label: sound ? 'Turn iPhone’s Calls Off' : 'Turn iPhone’s Calls On', short: sound ? 'Calls On' : 'Calls Off', onPress: () => setSound(!sound) },
+          { icon: FlagIcon, label: 'End Match', onPress: end },
+        ]}
         right={(
           <View style={s.parts}>
             {warm ? null : choosing ? (
