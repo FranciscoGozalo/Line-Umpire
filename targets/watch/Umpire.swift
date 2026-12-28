@@ -851,7 +851,7 @@ extension Umpire: WCSessionDelegate {
 enum Sample {
     static func asked() -> String? {
         let words = UserDefaults.standard.string(forKey: "umpireShow") ?? ""
-        return ["start", "first", "pair", "toss", "tossing", "tossed", "which", "ready", "players", "format", "deuce", "warmup", "options", "faults", "arm", "match", "long", "called", "ace", "winner", "won", "fault", "let", "second", "double", "advantage", "sudden", "rest", "time", "warm", "warmed", "tiebreak", "alone", "pro", "serves", "doubles", "names", "plain", "more", "server", "put", "court", "ending", "retired", "over"].contains(words) ? words : nil
+        return ["start", "first", "pair", "toss", "tossing", "tossed", "tossfilm", "which", "ready", "players", "format", "deuce", "warmup", "options", "faults", "arm", "match", "long", "called", "ace", "winner", "won", "fault", "let", "second", "double", "advantage", "sudden", "rest", "time", "warm", "warmed", "tiebreak", "alone", "pro", "serves", "doubles", "names", "plain", "more", "server", "put", "court", "ending", "retired", "over"].contains(words) ? words : nil
     }
 
     /// A real match, played by itself on the simulator with the iPhone app beside it (-umpirePlay 0f011f0, f Fault, l Let, r an arm raised, a
@@ -923,7 +923,7 @@ enum Sample {
         case "sudden": games(first + "010"); points("000111")
         case "rest": games(first + "010"); resting(85)
         case "time": games(first + "010"); resting(28)
-        case "first", "pair", "toss", "tossing", "tossed": m = Match(setup, waits: .server)
+        case "first", "pair", "toss", "tossing", "tossed", "tossfilm": m = Match(setup, waits: .server)
         case "which", "ready": m = Match(setup, waits: .server); m.toss(Toss(won: 1, serve: true))
         case "warm": m = Match(setup, waits: .server); warm = Warm(from: Date().addingTimeInterval(-28), until: Date().addingTimeInterval(272))
         case "warmed": m = Match(setup, waits: .server); warm = Warm(from: Date().addingTimeInterval(-310), until: Date().addingTimeInterval(-10))

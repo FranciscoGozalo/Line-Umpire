@@ -7,6 +7,7 @@ import * as Haptics from 'expo-haptics';
 import { DIP, END, LAND, NAMED, ONE, TWO, flick, lettersOf } from '../core/coin';
 import { sideLabels } from '../core/match';
 import { ready, recordToss } from '../names';
+import { previewWon } from '../preview';
 import { callToss, canName, hushToss, sayToss } from '../umpire';
 import { Coin } from '../ui/coin';
 import { Ground } from '../ui/ground';
@@ -32,8 +33,9 @@ export default function Toss({ setup, onChosen, onClose }) {
   const sh = useShape();
   const still = useRef(false);
   still.current = useReduceMotion();
-  const [won] = useState(() => (Math.random() < 0.5 ? 0 : 1));
-  const [from] = useState(() => (Math.random() < 0.5 ? 0 : 1));
+  // shown for a picture or a film (tools/preview.mjs, won=1), whoever was asked for wins it, from the other face
+  const [won] = useState(() => (previewWon != null ? previewWon : Math.random() < 0.5 ? 0 : 1));
+  const [from] = useState(() => (previewWon != null ? 1 - previewWon : Math.random() < 0.5 ? 0 : 1));
   const [frame, setFrame] = useState(() => flick(0, 0, 0));
   const [down, setDown] = useState(false);
   const come = useRef(new Animated.Value(0)).current;

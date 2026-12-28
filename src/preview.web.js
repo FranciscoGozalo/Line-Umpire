@@ -14,6 +14,7 @@ export const previewApple = (sample && sample.apple) || null; // how Apple's mod
 export const previewTold = !!(sample && sample.told); // the story as if Claude had written it
 export const previewChoices = (sample && sample.choices) || {}; // what the last reel was made with
 export const previewMenu = sample && sample.menu;
+export const previewWon = sample && sample.won != null ? sample.won : null; // who wins a toss that is shown: the coin starts on the other side
 export const previewLooks = { text: (sample && sample.text) || 0, contrast: !!(sample && sample.contrast) }; // Larger Text's scale and Increase Contrast, where nothing else has them
 export const previewKeys = !!(sample && sample.keys);
 export const previewUpdate = (sample && sample.update) || null; // how Check for Updates stands (updates.js)

@@ -27,6 +27,8 @@ const LIGHT = {
   you: '#24744F', // your side: 5.3:1 on the ground, and 3.2:1 beside the ink of the other's
   ring: '#24744F', // round the ball, which light wouldn't show
   lights: [[LIME, 0.42], ['#2F6B4F', 0.2], [LIME, 0.34]],
+  // the ground's fine lines (core/ground.js): as strong as a word that explains can lie on and still read at 4.5:1
+  lines: ['#2F6B4F', 0.11],
   panel: 'rgba(255, 255, 255, 0.74)',
   edge: 'rgba(255, 255, 255, 0.95)',
   danger: '#AE2E22',
@@ -43,6 +45,7 @@ const DARK = {
   you: LIME,
   ring: LIME,
   lights: [[LIME, 0.2], ['#2F6B4F', 0.5], [LIME, 0.2]],
+  lines: [LIME, 0.1],
   panel: 'rgba(255, 255, 255, 0.065)',
   edge: 'rgba(255, 255, 255, 0.09)',
   danger: '#FF7A6E',
@@ -59,7 +62,7 @@ const ON_CARD = {
   fill: 'rgba(255, 255, 255, 0.13)',
 };
 // With Increase Contrast: every word at 7:1 or better, lines that can be seen, and nothing lit from behind
-const more = { plain: true, lights: [], glass: null };
+const more = { plain: true, lights: [], lines: null, glass: null };
 const LIGHT_MORE = { ...LIGHT, ...more, bg: '#FFFFFF', soft: '#3B443F', faint: '#565F59', line: 'rgba(15, 21, 18, 0.45)', fill: 'rgba(15, 21, 18, 0.1)', you: '#145238', ring: '#145238', panel: '#FFFFFF', edge: 'rgba(15, 21, 18, 0.45)', danger: '#8A1C12' };
 const DARK_MORE = { ...DARK, ...more, bg: '#000000', soft: '#D6DDD9', faint: '#AEB8B2', line: 'rgba(255, 255, 255, 0.5)', fill: 'rgba(255, 255, 255, 0.18)', panel: '#101613', edge: 'rgba(255, 255, 255, 0.5)', danger: '#FF9C92' };
 const ON_CARD_MORE = { ...ON_CARD, ...more, bg: '#1A4331', soft: '#FFFFFF', faint: 'rgba(255, 255, 255, 0.82)', line: 'rgba(255, 255, 255, 0.5)', fill: 'rgba(255, 255, 255, 0.2)' };
