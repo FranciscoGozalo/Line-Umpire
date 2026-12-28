@@ -720,6 +720,18 @@ broker uses, what should vary, where required is the text"; "scores are always t
   shapes in light, dark and at Larger Text. Sent before a Mac had photographed it on real iOS: GitHub's Macs were hours behind that
   day, and what an update carries is checked in a browser here; the photographs follow it. The App Store's draft screenshots and the
   website's pictures still show Matches as it was, and are made again once Francisco has seen the new pages on his own iPhone.
+- **The fourth update to 1.5.0**, sent on 28 December 2026 at 20:33 UTC to builds 16 and 17 (update group
+  `bab1be60-e632-4aec-8456-5a55b0e48559`, from `claude/umpire` 9a96c55; JavaScript only), on Francisco's "Do all": one family with
+  The Tennis Broker (How it looks). A page's actions as one group of glass that grows with their names when held, tabs that slide,
+  Settings, a player and a match's share as sheets, and More from the Developer. The website went out with it (deploy
+  `6b32c7fefd8efcc6eadc1e1b`), its footer naming The Tennis Broker. Checked here: 330 tests with the Watch's Swift twin, 39 walks,
+  every page at the six shapes in light, the sheets in dark and at Larger Text, and the app bundled for iOS. Sent before a Mac had
+  photographed it on real iOS (run 52378870241 was still waiting for a Mac), so iOS's own sheet, real Liquid Glass under the group
+  and a real finger on it were Francisco's iPhone's to show first: the TestFlight notes of both builds say so and ask for those four
+  first. What an update can't carry waits for the next build on `claude/umpire-name`: Tennis Umpire under the icon.
+  **A second Expo account was offered for more builds and declined**: Expo's Terms (2.3) allow one account for a person unless paid
+  for, and may end the service without notice (7.2); The Tennis Broker's builds and updates run through the same account. The next
+  build is 1 January's, or Expo's paid plan's: Francisco's call.
 
 ## The website (web/)
 
