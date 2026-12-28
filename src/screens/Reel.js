@@ -35,6 +35,7 @@ import { Go, Row, Rows, Section, SwitchRow, Tx, useReduceMotion } from '../ui/ki
 import { Making, reelGround } from '../ui/making';
 import { useNamed } from '../ui/named';
 import { Page, useShape } from '../ui/page';
+import { useKinds } from '../ui/shared';
 import { themed, useType } from '../ui/theme';
 import { useConditions } from '../weather';
 import { beganAt, dayOf, stampOf } from '../when';
@@ -246,9 +247,12 @@ function Build({ go, back, match, plot, where, names }) {
   // while something is chosen from a long one
   const tall = Math.round(kind === 'open' ? h - pad.t - 60 - pad.b : kind === 'low' ? h - pad.t - 60 - pad.b - 72 : kind === 'tall' ? mid - pad.t - 60 - 12 : pane && !making && !made ? h * 0.36 : Math.min(460, h * 0.5, making ? h - pad.t - 386 : h)); // while it's made, what is happening shows under it
   const said = note ? <Tx style={T.say} accessibilityLiveRegion="polite">{note}</Tx> : null;
+  // one of the three things a match is shared as, until this one is being made or looked into
+  const kinds = useKinds('reel', go, match.id, !making && !made && !pane);
   let foot = <Go title="Make the Reel" onPress={make} />;
   let right = (
     <View style={s.parts}>
+      {kinds.first}
       {said}
       <Section title="Colour" footer="Used for your side and the background. The other side stays white.">
         <Panel><Colours {...paint} onChange={(p) => { setPaint((was) => ({ ...was, ...p })); choose(p); }} /></Panel>
@@ -324,7 +328,7 @@ function Build({ go, back, match, plot, where, names }) {
         bar={`${seconds} seconds`}
         over
         within={making ? 'making' : made ? 'made' : pane}
-        left={<><View style={[s.film, { height: tall }, alone && s.away]}><Studio ref={studio} content={film} still={still && !(making && making.at != null)} label={made ? 'Your reel' : null} onHeard={() => setHearing(null)} style={s.view} /><Making show={!!making} colours={ground} accent={look.accent} /></View>{alone ? right : null}</>}
+        left={<>{kinds.above}<View style={[s.film, { height: tall }, alone && s.away]}><Studio ref={studio} content={film} still={still && !(making && making.at != null)} label={made ? 'Your reel' : null} onHeard={() => setHearing(null)} style={s.view} /><Making show={!!making} colours={ground} accent={look.accent} /></View>{alone ? right : null}</>}
         foot={foot}
         right={alone ? null : right}
       />

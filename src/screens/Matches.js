@@ -9,9 +9,11 @@ import { hours } from '../core/stats';
 import { previewMenu } from '../preview';
 import { addPlayer, forget, removePlayer, useUmpire } from '../umpire';
 import { Panel } from '../ui/card';
+import { ShareIcon } from '../ui/icons';
 import { Choice, Disc, Figures, Go, Row, Rows, Section, Tx } from '../ui/kit';
 import { Page, usePaneWidth, useShape } from '../ui/page';
 import { AddPlayer, narrowed, REMOVE } from '../ui/players';
+import { kindChosen } from '../ui/shared';
 import { useRename } from '../ui/rename';
 import { Result } from '../ui/result';
 import { useSwipeList } from '../ui/swipeList';
@@ -99,7 +101,7 @@ export default function Matches({ go, back }) {
         left={list}
         right={right}
         footLeft={<Choice label="What is listed" value={which} onChange={show} options={[['matches', 'Matches'], ['players', 'Players']]} />}
-        foot={open && which === 'matches' && match ? <Go title="Make the Reel" onPress={() => go('reel', match.id)} /> : null}
+        foot={open && which === 'matches' && match ? <Go title="Share" icon={ShareIcon} onPress={() => go(kindChosen(), match.id)} /> : null}
       />
       {sheet}
       {asked}

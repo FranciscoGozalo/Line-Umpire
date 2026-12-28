@@ -108,7 +108,7 @@ struct NameView: View {
             // a whole name, on two lines where it is a long one
             ForEach(others, id: \.self) { person in Button { name = person; dismiss() } label: { Text(person).lineLimit(2).minimumScaleFactor(0.85) } }
             Section {
-                TextField("First Name", text: $name)
+                TextField("Name", text: $name)
                     .textInputAutocapitalization(.words)
                 if !name.isEmpty { Button("Nobody") { name = ""; dismiss() } }
             } header: {

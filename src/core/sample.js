@@ -135,7 +135,7 @@ export function sampleFor(query) {
     contrast: q.contrast === '1',
     writer: q.writer || null,
     apple: q.apple,
-    choices: { writer: q.by, colour: q.colour, style: q.style, music: q.music, photo: q.photo, initials: !!q.initials, cover: q.cover, code: q.code !== '0' },
+    choices: { writer: q.by, colour: q.colour, style: q.style, music: q.music, photo: q.photo, initials: !!q.initials, names: q.names, shape: q.shape, kind: q.kind, cover: q.cover, code: q.code !== '0' },
     menu: q.menu || null,
     keys: q.keys === '1',
     update: q.update || null,

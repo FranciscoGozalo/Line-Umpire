@@ -1,7 +1,7 @@
 /* A match once it is over. What happened: who won, the sets, a sentence, and the whole of it as one line, point by point.
    Then the match in a paragraph or two, what Apple Watch measured, and the numbers that tell it, the rest of them a page away; its
-   report, its reel, and the way to put it right. On an open iPhone Duo the first is one half and
-   the second the other. */
+   link; Share, which is its reel, its picture and its report (ui/shared.js); and the way to put it right, a pencil at the top as a
+   player's page has. On an open iPhone Duo the first is one half and the second the other. */
 import React, { useEffect } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { resultOf, sideLabels, winnerOf } from '../core/match';
@@ -12,9 +12,10 @@ import { useMatch } from '../trial';
 import { Card, Panel } from '../ui/card';
 import { Effort } from '../ui/effort';
 import { Flow } from '../ui/flow';
-import { ShareIcon } from '../ui/icons';
+import { PencilIcon, ShareIcon } from '../ui/icons';
 import { Compared, Go, Round, Row, Rows, Rule, Tx } from '../ui/kit';
 import { Page, usePaneWidth, useShape, Wide } from '../ui/page';
+import { kindChosen } from '../ui/shared';
 import { LINE } from '../ui/shape';
 import { Summary } from '../ui/summary';
 import { themed, useType } from '../ui/theme';
@@ -94,7 +95,7 @@ export default function Match({ go, back, id }) {
     <Page
       onBack={back}
       bar={trial ? 'Sample Match' : dayOf(id)}
-      actions={<Round icon={ShareIcon} label="Share the Score" onPress={() => go('picture', id)} />}
+      actions={trial ? null : <Round icon={PencilIcon} label="Edit Match" onPress={() => go('edit', id)} />}
       left={<Story match={match} stats={stats} small={low} room={room} line={!low} beside={over} h={open ? Math.max(230, h - pad.t - 60 - pad.b - 236) : over ? mid - pad.t - 60 - 148 : kind === 'closed' && effort ? 164 : 252} />}
       right={(
         <View style={styles.parts}>
@@ -102,16 +103,12 @@ export default function Match({ go, back, id }) {
           <Summary match={match} />
           {effort ? <Effort body={stats.body} /> : null}
           <Telling match={match} stats={stats} most={most} tight={low} onAll={() => go('numbers', id)} />
-          <Rows>
-            {trial ? null : <Row title="Match Link" step opens onPress={() => go('link', id)} />}
-            <Row title="Match Report" step opens onPress={() => go('report', id)} />
-            {trial ? null : <Row title="Edit Match" step opens onPress={() => go('edit', id)} />}
-          </Rows>
+          {trial ? null : <Rows><Row title="Match Link" step opens onPress={() => go('link', id)} /></Rows>}
         </View>
       )}
       over
       near
-      foot={<Go title="Make the Reel" onPress={() => go('reel', id)} />}
+      foot={<Go title="Share" icon={ShareIcon} onPress={() => go(kindChosen(), id)} />}
     />
   );
 }

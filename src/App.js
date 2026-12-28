@@ -66,13 +66,15 @@ function Pages() {
   const { at, id: about } = pages[pages.length - 1];
   useNamesRecorded(at);
   const come = useRef(new Animated.Value(1)).current;
-  const show = (next) => {
+  const show = (next, still = false) => {
     setPages(next);
+    if (still) return;
     come.setValue(0);
     Animated.timing(come, { toValue: 1, duration: reduce ? 140 : 320, easing: Easing.out(Easing.cubic), useNativeDriver: Platform.OS !== 'web' }).start();
   };
-  // id: the match a page is for, or the player's name; instead: it takes the place of the page it is opened from
-  const go = (to, id = null, instead = false) => { if (SCREENS[to]) show([...(instead ? pages.slice(0, -1) : pages), { at: to, id }]); };
+  // id: the match a page is for, or the player's name; instead: it takes the place of the page it is opened from; still: with nothing
+  // moving, as one of several things side by side on a page does (ui/shared.js)
+  const go = (to, id = null, instead = false, still = false) => { if (SCREENS[to]) show([...(instead ? pages.slice(0, -1) : pages), { at: to, id }], still); };
   const back = () => { if (pages.length > 1) show(pages.slice(0, -1)); };
   // to the first page, or to the page `to` where that is among those opened on the way
   const home = (to) => { const i = pages.findIndex((p) => p.at === to); show(i > 0 ? pages.slice(0, i + 1) : FIRST); };

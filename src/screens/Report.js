@@ -24,6 +24,7 @@ import { Making } from '../ui/making';
 import { useNamed } from '../ui/named';
 import { Page, usePaneWidth, useShape } from '../ui/page';
 import { Pages } from '../ui/pages';
+import { useKinds } from '../ui/shared';
 import { themed, useType } from '../ui/theme';
 
 const SETTLES = 220; // a colour slid along is made once, where it stops
@@ -97,7 +98,8 @@ function Of({ go, back, match }) {
   const ready = !!made && made.of === of;
   /* A whole page, as large as its room lets it be: the cover's choices are made with all of it in view, the code at its foot too.
      Low and wide, a whole page would be too small to read: there it is as wide as its room, and is scrolled. */
-  const room = kind === 'open' ? h - pad.t - 60 - pad.b : kind === 'low' ? h - pad.t - 60 - pad.b - 72 : kind === 'tall' ? mid - pad.t - 60 - 12 : h - pad.t - 60 - pad.b - 152;
+  const kinds = useKinds('report', go, match.id);
+  const room = kind === 'open' ? h - pad.t - 60 - pad.b : kind === 'low' ? h - pad.t - 60 - pad.b - 72 : kind === 'tall' ? mid - pad.t - 60 - 12 : h - pad.t - 60 - pad.b - 152 - kinds.tall;
   const whole = kind !== 'low';
   const tall = Math.round(whole ? Math.min(room, (across * PAPER.h) / PAPER.w) : room);
   const sized = whole ? { height: tall, width: Math.round((tall * PAPER.w) / PAPER.h), alignSelf: 'center' } : { height: tall };
@@ -105,9 +107,11 @@ function Of({ go, back, match }) {
   return (
     <Page
       onBack={back}
-      bar="Match Report"
+      bar="Share"
       over
       left={(
+        <>
+        {kinds.above}
         <View style={[s.frame, sized]}>
           {/* the one made before stays to be looked at while the next is made */}
           {failed ? <View style={s.wait}><Tx style={[T.say, s.words]} accessibilityLiveRegion="polite">The report couldn’t be made. Free some space on this iPhone, then try again.</Tx></View>
@@ -116,10 +120,12 @@ function Of({ go, back, match }) {
           <Making show={!made && !failed} words="Making the report…" colours={[tint.top, tint.foot]} accent={tint.accent} />
           {standsOn ? <View style={s.unseen} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants"><Studio ref={studio} content={null} /></View> : null}
         </View>
+        </>
       )}
-      foot={failed ? <Go title="Try Again" onPress={make} /> : <Go title="Share" icon={ShareIcon} disabled={!ready} onPress={() => { if (made.uri) Share.share({ url: made.uri }).catch(() => {}); }} />}
+      foot={failed ? <Go title="Try Again" onPress={make} /> : <Go title="Share Report" icon={ShareIcon} disabled={!ready} onPress={() => { if (made.uri) Share.share({ url: made.uri }).catch(() => {}); }} />}
       right={(
         <View style={s.parts}>
+          {kinds.first}
           <Section title="Cover colour" footer="Used for your side and the cover. The other side stays white.">
             <Panel><Colours {...paint} onChange={(p) => { setPaint((was) => ({ ...was, ...p })); choose(p); }} /></Panel>
           </Section>

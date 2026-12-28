@@ -646,8 +646,11 @@ const WALKS = {
     await w.tap('See a Sample Match');
     await w.tap('Every Number');
     await w.tap('Back');
-    await w.tap('Match Report');
-    await w.sees({ button: 'Share' });
+    // Share is its reel, its picture and its report, each a tap from the others and one Back from the match
+    await w.tap('Share');
+    await w.sees({ button: 'Make the Reel' });
+    await w.page.getByRole('radio', { name: 'Report', exact: true }).first().click({ timeout: 4000 });
+    await w.sees({ button: 'Share Report' });
     // its cover takes a colour and a photograph, and a link needs an account
     const cover = () => w.page.evaluate(() => { const f = document.querySelector('iframe[title="Report"]'); const d = f ? f.srcdoc : ''; return d.slice(d.indexOf('<section class="page cover'), d.indexOf('</section>')); });
     if (!(await cover()).includes('class="glow"') || !(await cover()).includes('>Winner<')) throw new Error('the cover has no light or no winner');
@@ -655,11 +658,15 @@ const WALKS = {
     await w.page.getByRole('radio', { name: 'The Net' }).first().click({ timeout: 4000 });
     await w.page.waitForFunction(() => { const f = document.querySelector('iframe[title="Report"]'); return !!f && f.srcdoc.includes('<img class="ground" src="data:image/jpeg;base64,') && f.srcdoc.includes('color:#5AC8FA'); }, null, { timeout: 15000 });
     if ((await cover()).includes('class="scan"')) throw new Error('a code nobody asked for');
-    await w.sees({ button: 'Share' });
+    await w.sees({ button: 'Share Report' });
     await w.page.getByRole('button', { name: /^QR Code/ }).first().waitFor({ state: 'visible', timeout: 4000 }); // to Your Account, as nobody is signed in
+    await w.page.getByRole('radio', { name: 'Picture', exact: true }).first().click({ timeout: 4000 });
+    await w.sees({ button: 'Share Picture' });
+    for (const shape of ['Story', 'Post', 'Sticker']) await w.page.getByRole('radio', { name: shape, exact: true }).first().click({ timeout: 4000 });
+    await w.page.getByRole('radio', { name: 'Reel', exact: true }).first().click({ timeout: 4000 });
+    await w.sees({ button: 'Make the Reel' });
     await w.tap('Back');
-    await w.tap('Make the Reel');
-    await w.tap('Back');
+    await w.sees({ button: 'Every Number' });
     await w.tap('Back');
     await w.sees('Matches');
   },
