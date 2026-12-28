@@ -10,6 +10,7 @@
 
 import SwiftUI
 import UIKit
+import WatchKit
 
 /// Sizes by the Watch's own width: from the smallest there is, 158 points inside its margins, to a 46 mm one.
 struct Fit {
@@ -27,6 +28,11 @@ struct CourtView: View {
 
     var body: some View {
         if let match = umpire.match {
+            // A toolbar's button made the bar above the page deeper, by 15 points on the smallest Watch and 17.5 on the largest
+            // (photographs of the two, run 52353431826). Undo is the court's own now, so the page keeps that room itself and
+            // everything on it stands where it stood; before the first server is chosen there was no button, and is no room.
+            let whole = Fit(WKInterfaceDevice.current().screenBounds.width - 8)
+            let deeper: CGFloat = match.waits == .server ? 0 : whole(15, 17.3)
             GeometryReader { room in
                 let fit = Fit(room.size.width)
                 ZStack(alignment: .top) {
@@ -47,7 +53,7 @@ struct CourtView: View {
                 .overlay(alignment: .topLeading) { if match.waits != .server { UndoButton(match: match, fit: fit) } }
             }
             // up to the foot of the Undo button, and down to the end of the screen
-            .padding(.top, -8)
+            .padding(.top, deeper - 8)
             .padding(.horizontal, 2)
             .ignoresSafeArea(edges: .bottom)
             // its own ✕ in grey, as the others' (RootView's)
@@ -84,11 +90,12 @@ private struct UndoButton: View {
     let fit: Fit
 
     var body: some View {
-        // as a toolbar's was: 30 points across on the smallest Watch and 35 on the largest, its middle level with the sets'
-        let across = fit(30, 34.5)
+        // as a toolbar's was, measured on photographs of both (runs 52299466563 and 52353431826): 30 points across on the
+        // smallest Watch and 35 on the largest, 9.5 and 15 points in from the left, its middle level with the sets'
+        let across = fit(30, 34.65)
         Button { umpire.undo() } label: {
             Image(systemName: "arrow.uturn.backward")
-                .font(.system(size: fit(14.5, 16.8), weight: .semibold))
+                .font(.system(size: fit(15, 17.9), weight: .semibold))
                 .foregroundStyle(umpire.canUndo ? Color.white : Color.soft.opacity(0.6))
                 .frame(width: across, height: across)
                 .background(Circle().fill(Color(white: 0.25)))
@@ -98,7 +105,7 @@ private struct UndoButton: View {
         .buttonStyle(.plain)
         .disabled(!umpire.canUndo)
         .opacity(dimmed ? 0.6 : 1)
-        .offset(x: fit(22.5, 29.8) - across / 2, y: 10 + fit(-24, -29) - across / 2)
+        .offset(x: fit(20.5, 27.9) - across / 2, y: 10 + fit(-24.5, -28.3) - across / 2)
         .accessibilityLabel(umpire.canPutBack ? "Undo" : match.second ? "Undo the Fault" : "Undo the Last Point")
         // for the test that touches it (tools/watch-touch)
         .accessibilityIdentifier("undo")

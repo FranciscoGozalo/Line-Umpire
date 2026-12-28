@@ -192,7 +192,7 @@ tennis broker"), wherever it is given whole (`src/core/brand.js`); under its ico
   has, alongside it or not: run 52282715429). A slow drag upwards is a hold taken back and turns nothing; the Digital Crown, and
   a swipe from Fault or Let, turn the page as ever. How long a half is held can be told from iPhone too (`hold` and `next` in
   `src/core/arm.js`). `test/finger.test.mjs` holds the Watch's own judgement of a finger, and the touch test below the app
-  itself, on the largest and the smallest Watch (run 52331031951).
+  itself, on the largest and the smallest Watch (run 52339795313, the whole of it passing).
 - **Undo is the court's own button, and no page of a match has a toolbar** (28 December 2026). Looking for why the largest
   Watch's simulator would not swipe back to the court after a drag on a half, the same was found with 1.5.0 (16) as it was and
   no half touched: from a second visit to the page below on, a swipe down went to the court and came straight back, three times
@@ -202,7 +202,10 @@ tennis broker"), wherever it is given whole (`src/core/brand.js`); under its ico
   changed nothing; and any toolbar button while the page below shows, the pages' own or an unseen one, made the first visit
   stick too (run 52325354861, branch `claude/umpire-bisect`). So Undo is drawn by the court (`CourtView.swift` `UndoButton`)
   where the toolbar's stood, as large (30 points across on the smallest Watch, 35 on the largest) and level with the sets, and
-  the touch test taps it there and visits the page below five times over. Whether a real Watch ever stuck is not known: nobody
+  the touch test taps it there and visits the page below five times over. A toolbar's button also made the bar above the page
+  deeper, by 15 points on the smallest Watch and 17.5 on the largest, and without one the whole court stood that much higher,
+  Undo cut off at the top of the smallest (photographs, run 52353431826): the page keeps that room itself now, so everything
+  on it stands where it stood in 1.5.0 (16). Whether a real Watch ever stuck is not known: nobody
   said so. Two other ways with a half's finger were tried and dropped before this was found, when the sticking was taken for
   theirs: the page turned after any drag upwards, and the halves' touches as pads laid over the pages (run 52301994821).
 - **The heart rate at each point** is kept beside it too (`pulse`), where the match is a workout. It is the wearer's alone:
