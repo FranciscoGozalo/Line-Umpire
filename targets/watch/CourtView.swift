@@ -142,7 +142,9 @@ private struct Row: View {
             .gesture(touch)
             // what it is held for is counted from the moment a finger is on it, and dropped when it has gone, lifted or slid off
             .onChange(of: finger?.touch) { _, touch in umpire.press(side, touch == .on) }
-            .onDisappear { umpire.press(side, false) }
+            // taken away with a finger still on it, what it was held for goes with it (and only then: a half that comes and goes
+            // as the page is laid out has nothing of its own to drop)
+            .onDisappear { if last.finger != nil { last.finger = nil; umpire.press(side, false) } }
             .animation(still ? nil : .easeOut(duration: 0.2), value: umpire.lit)
             .animation(still ? nil : .easeOut(duration: 0.12), value: held)
             .accessibilityElement(children: .ignore)
