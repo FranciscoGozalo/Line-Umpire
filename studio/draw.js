@@ -34,18 +34,37 @@ export function fit(ctx, text, most) {
   while (t.length > 1 && ctx.measureText(`${t}…`).width > most) t = t.slice(0, -1);
   return `${t.trimEnd()}…`;
 }
+/* The largest size, up to `most`, at which a text is no wider than `room`. Measured at that size, not worked out from another: large type
+   is set tighter than small (font, above), so a line that fits by the sum at 46 runs past its room there, and was cut for it. */
+function fits(ctx, text, room, most, weight) {
+  font(ctx, most, weight);
+  let size = Math.min(most, Math.floor((most * room) / Math.max(1, ctx.measureText(text).width)));
+  for (; size > 6; size -= 1) { font(ctx, size, weight); if (ctx.measureText(text).width <= room) break; }
+  return size;
+}
 // The size, from `most` down, at which a text fits the width.
 export function sizeFor(ctx, text, width, most, least, weight = 600) {
-  font(ctx, most, weight);
-  const w = ctx.measureText(text).width;
-  return Math.max(least, Math.min(most, Math.floor((most * width) / Math.max(1, w))));
+  return Math.max(least, fits(ctx, text, width, most, weight));
 }
 /* A side's name at `y`, where there is `room` across for it: on one line, as large as fits from `most` down to `least`. A pair that would
-   then have to be cut stands on two lines instead, one of the two to a line, within `tall` of height; only what still doesn't fit is cut
+   then have to be cut stands on two lines instead, one of the two to a line, within `tall` of height, and so does one long name shared in
+   full; only what still doesn't fit is cut
    (Francisco, 27 December 2026: "the app breaks with long names like mine"). two: said beforehand, where a name moves between places and
    must not change as it goes (needsTwo). nudge: how far left of x large type starts, to stand level with what is under it. */
-const fitted = (ctx, text, room, most, weight) => { font(ctx, most, weight); return Math.floor((most * room) / Math.max(1, ctx.measureText(text).width)); };
-const halves = (name) => { const two = name.split(' & '); return two.length === 2 ? [`${two[0]} &`, two[1]] : null; };
+const fitted = fits;
+/* The two lines a name stands on where one won't hold it: a pair, one of the two to a line; one long name shared in full, broken at the
+   space nearest its middle, each line whole words of some length (so "Alexandrina C." is never "Alexandrina" over "C."). */
+const halves = (name) => {
+  const two = name.split(' & ');
+  if (two.length === 2) return [`${two[0]} &`, two[1]];
+  const words = name.split(' ');
+  if (two.length > 2 || words.length < 2) return null;
+  const off = (i) => Math.abs(words.slice(0, i).join(' ').length - name.length / 2);
+  let at = 1;
+  for (let i = 2; i < words.length; i++) if (off(i) < off(at)) at = i;
+  const rows = [words.slice(0, at).join(' '), words.slice(at).join(' ')];
+  return rows.every((r) => r.replace(/\./g, '').length >= 4) ? rows : null;
+};
 export const needsTwo = (ctx, name, room, most, least, weight = 600) => !!halves(name) && fitted(ctx, name, room, most, weight) < least;
 export function nameAt(ctx, name, x, y, room, most, least, { tall = 0, weight = 600, two = null, nudge = 0 } = {}) {
   const rows = tall && (two == null ? needsTwo(ctx, name, room, most, least, weight) : two) ? halves(name) : null;

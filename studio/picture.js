@@ -1,7 +1,7 @@
 /* A match's result as a picture, 1,080 across: a post, as tall as a chat or a feed shows one whole (1,350), which is the reel's last page
    before it goes with the line of who led under it; a story, the same in the middle of a story's whole height; and a sticker, the scoreboard
    alone on a card with nothing behind it. What is on it, and how tall it is, comes from src/core/picture.js. */
-import { C, INNER, PAD, SIDE, W, font, ground, lines, mark, nameAt, sizeFor, wear } from './draw.js';
+import { C, INNER, PAD, SIDE, W, font, ground, lines, mark, nameAt, needsTwo, sizeFor, wear } from './draw.js';
 import { blank, chart, eyebrow, figures, heading } from './reel.js';
 
 export const TALL = 1350;
@@ -11,12 +11,14 @@ const CORNER = 84; // of a sticker's card
 // The two sides, each with the games of its sets, the first of them at `y`.
 function sides(ctx, { names, winner, sets }, y0) {
   const room = INNER - sets.length * NAMES.cell - 24;
+  // where one side has to stand on two lines the other does too, so the two are written one way
+  const two = names.some((name) => needsTwo(ctx, name, room, NAMES.name, 44));
   names.forEach((name, row) => {
     const y = y0 + row * NAMES.row;
     ctx.save();
     if (winner != null && winner !== row) ctx.globalAlpha = 0.66;
     ctx.fillStyle = SIDE[row];
-    nameAt(ctx, name, PAD, y, room, NAMES.name, 44, { tall: NAMES.row, nudge: 0.04 });
+    nameAt(ctx, name, PAD, y, room, NAMES.name, 44, { tall: NAMES.row, two, nudge: 0.04 });
     ctx.restore();
     ctx.textAlign = 'center';
     sets.forEach((set, i) => {

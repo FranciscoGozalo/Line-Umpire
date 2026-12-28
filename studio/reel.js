@@ -42,6 +42,9 @@ function board(ctx, reel, ms) {
   const known = seen ? seen.data.rows.filter((r) => !r.open).map((r) => r.score) : [];
   const all = last.data.sets;
   const base = last.at + 260;
+  // a side too long for one line at the result stands on two from the first page, so it never changes as the scoreboard moves; and where
+  // one side does, the other does too
+  const split = reel.names.some((name) => needsTwo(ctx, name, INNER - all.length * RESULT.cell - 24, RESULT.name, 40));
   reel.names.forEach((name, row) => {
     const start = 200 + row * 130;
     const p = settle(prog(ms, start, 900));
@@ -55,8 +58,6 @@ function board(ctx, reel, ms) {
     ctx.fillStyle = SIDE[row];
     ctx.save();
     ctx.globalAlpha *= 1 - 0.34 * lost;
-    // a pair too long for one line at the result stands on two from the first page, so it never changes as the scoreboard moves
-    const split = needsTwo(ctx, name, INNER - all.length * RESULT.cell - 24, RESULT.name, 40);
     const drawn = nameAt(ctx, name, PAD, y, INNER - wide - 24, at.name, 30, { tall: at.row, two: split });
     // the figures stand level with one line of the name, whichever way it is written
     const size = split ? at.name : drawn;
