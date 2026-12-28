@@ -23,11 +23,11 @@ const STYLED = {
     turn: 'This is where it turned.', close: { turned: 'Never leave early.', close: 'Play it again, and who knows?', clear: 'Rematch?', open: 'To be continued.' },
   },
   record: {
-    open: [(k) => `This is the record of ${k.how}: ${k.versus}.`, (k) => `${cap(k.versus)}, over ${k.how}. Every point was written down.`],
+    open: [(k) => `This is the record of ${k.how}, ${k.versus}.`, (k) => `${cap(k.versus)}, over ${k.how}. Every point was written down.`],
     turn: 'It was decided here.', close: { turned: 'The record is clear on that.', close: 'The score doesn’t mention it.', clear: 'There is no more to report.', open: 'The matter remains open.' },
   },
   wild: {
-    open: [(k) => `We followed ${k.both} for ${k.how}.`, (k) => `Out in the open: ${k.versus}. We watched for ${k.how}.`],
+    open: [(k) => `We followed ${k.both} for ${k.how}.`, (k) => `Out in the open, ${k.versus}. We watched for ${k.how}.`],
     turn: 'Now, watch closely.', close: { turned: 'Remarkable.', close: 'There was almost nothing between them.', clear: 'And off they went, still friends.', open: 'They will be back.' },
   },
   dry: {

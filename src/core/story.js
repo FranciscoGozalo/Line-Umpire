@@ -438,7 +438,9 @@ export function named(line, plot) {
 
 export const LIMITS = { line: 16, most: 22 }; // words: in a line at most, and what a page has no room for
 // How many are said in all, at most, over so many lines: about ten each, so that some are very short.
-export const wordsFor = (lines) => 8 + lines * 10;
+/* Twelve a line (ten until 28 December 2026): at ten, every line of six tellings by an AI was two facts squeezed into one
+   with a semicolon, and none had room to say when a thing happened. */
+export const wordsFor = (lines) => 8 + lines * 12;
 
 const UNITS = { zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19 };
 const TENS = { twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90 };
@@ -480,6 +482,8 @@ export const NEVER = [
   [/\b(crush\w*|destroy\w*|humiliat\w*|thrash\w*|demolish\w*|embarrass\w*|chok(e|ed|ing)|bottled|hopeless|pathetic|useless|no match for|outclass\w*|no answers?)\b/i, 'is unkind to whoever lost'],
   [/[[\]<>*_#]|https?:/, 'has marks that can’t be read out'],
 ];
+// What can't be heard: asked to be put right, as a stock phrase is.
+const UNHEARD = [/[;:]/, 'has a mark nobody can hear: make it two sentences, or join them with a word'];
 export const STOCK = [
   [/\b(in a world|epic|legend\w*|unforgettable|warriors?|gladiators?|destiny|glory|thrill\w*|nail-?biter|rollercoaster|edge of (your|their) seat|buckle up|david and goliath|heroes|heroic|for the ages)\b/i, 'is a trailer cliché'],
   [/\b(what a match|what a (game|finish|set)|this is it|here we go|there it is|let’s have it|this is why we play|game on|the rest is history|momentum|when it matter(s|ed) most|numbers don’t lie|(tell|tells|told) (the|a|its own) story|moment of truth)\b/i, 'could be said of any match'],
@@ -516,6 +520,7 @@ export function checked(script, plot, slots, known) {
     const wrongly = untrue(x.line, plot.scene);
     if (wrongly) amiss(`“${wrongly.said}” ${wrongly.why}`, true);
     for (const [test, why] of STOCK) { const m = x.line.match(test); if (m) amiss(`“${m[0]}” ${why}`); }
+    if (UNHEARD[0].test(x.line)) amiss(`it ${UNHEARD[1]}`);
     const unknown = (x.line.match(/\{[^}]*\}?/g) || []).filter((p) => !placeholders(plot).includes(p));
     if (unknown.length) amiss(`${unknown[0]} isn’t one of the names you were given`, true);
     const bad = numbersIn(x.line).filter((v) => !known.has(v));

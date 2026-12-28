@@ -538,6 +538,16 @@ highlights", not a report). One reel, in place of the plain one and the trailer 
   `node tools/film.mjs --shaped --lines told.json --still pages` draws its pages with a telling given to it, held to the same truth
   check first. What that proves: the turning point, the facts, the pages and what the writer is asked. What it can't: how a model
   writes from the new brief, which is only heard in a reel made on an iPhone.
+  The same day he ran the request for that match through an AI of his own, six styles in one answer ("let me give you the output
+  from my own AI model for you to assess"). Its `story` was the match exactly, every telling passed the truth check, kept the
+  ending and had the right turning point; and the lines still fell short the same way in all six. 25 of 84 were two facts joined
+  by a semicolon or a colon; none said when the lead was greatest or how near the losers came, though the `story` above them did;
+  the pages of figures were read out two and three figures to a line, joined by "hence" and "thus"; and all six kept inside ten
+  words a line by leaving words out ("and {A} just one"). So the brief says so: sentences joined by words, the `story` checked
+  against the lines once they are written, a joining word only where it is true, one figure to a page of figures, and the page of
+  who was ahead named as the place for how the match went. A semicolon or a colon in a line is asked to be put right, as a stock
+  phrase is (`UNHEARD` in `src/core/story.js`), the app's own two opening lines that had one included; and a telling has twelve
+  words a line to spend where it had ten (`wordsFor`), so a reel of every section is about ten seconds longer.
 
 Before the App Store, both keys have to become a service of ours, with its line in the Privacy Policy. `npm run studio` after a
 change in `studio/`. `node tools/film.mjs` films a reel here from an invented match, with any sections, style, colour and photograph.

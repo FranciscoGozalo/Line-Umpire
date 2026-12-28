@@ -183,7 +183,7 @@ const PAGES = {
     const line = [0];
     for (const ch of match.won.slice(g.from, g.to)) line.push(line[line.length - 1] + (ch === '1' ? -1 : 1));
     return {
-      big: String(g.to - g.from), unit: 'points', line, where: `At ${g.before.join('–')} in ${setIn(match, g.set)}`, from: g.from,
+      big: String(g.to - g.from), unit: 'points', line, where: `At ${g.before.join('–')} in ${setIn(match, g.set)}`, from: g.from, side: g.side, server: g.server,
       figures: [
         g.deuces ? { value: String(g.deuces), line: g.deuces === 1 ? 'Deuce' : 'Deuces' } : null,
         g.seconds >= 60 ? { value: String(mins(g.seconds)), line: mins(g.seconds) === 1 ? 'Minute' : 'Minutes' } : null,
@@ -272,11 +272,11 @@ export function inPages(match, plot, chosen, { umpire = true } = {}) {
     if (id === 'body') return 'what the match took out of whoever wore the watch: their calories and heart rate, which you aren’t told. Point at them, with no number and no guess (“This is what it took.”), in a line that belongs to your story';
     if (id === 'sets') return data.rows.map((r) => (r.score ? `${r.title} ${labels[0]} ${r.score[0]}, ${labels[1]} ${r.score[1]} (${r.line})` : `${r.title}, with no score shown (${r.line})`)).join('; ');
     if (id === 'players') return data.players.map((p, i) => `${plot.sides[key(p.side)].players[i % 2] ? `{${key(p.side)}${(i % 2) + 1}}` : labels[p.side]} won ${p.percent}% of points on serve${p.line ? ` (${p.line})` : ''}`).join('; ');
-    if (id === 'longest') return `${data.big} points, ${data.where.replace(/^At/, 'at')}. ${data.figures.map(figure).join(', ')}`;
+    if (id === 'longest') return `${data.big} points, ${data.where.replace(/^At/, 'at')}${data.server != null ? `, ${labels[data.server]} serving: ${labels[data.side]} won it` : ''}. ${data.figures.map(figure).join(', ')}`;
     if (id === 'turn') return `“${data.label}: ${data.from}. ${data.line}.” Then the umpire’s call, and once the point is played “${data.to} ${data.then}”`;
     if (id === 'last') return `${data.line.replace(/^At/, 'at')}, the score point by point: ${data.steps.map((x) => x.points.join('–')).join(', ')}, and then the last point is played on the next page`;
     if (id === 'result') return `${data.title}. ${data.sets.map((x) => `${labels[0]} ${x[0]}, ${labels[1]} ${x[1]}`).join('; ')}. ${data.figures.map(figure).join(', ')}`;
-    if (id === 'flow') return `a line of who was ahead, point by point. ${data.figures.map(figure).join(', ')}`;
+    if (id === 'flow') return `a line of who was ahead, point by point. ${data.figures.map(figure).join(', ')}. It is the page for how the match went: who led, by how much and when, and how near it came to going the other way`;
     if (data.rows) return data.rows.map((r) => `${r.title}: ${labels[0]} ${r.values[0]}, ${labels[1]} ${r.values[1]}`).join('; ');
     return [data.format, data.weather && data.weather.text, ...(data.figures || []).map(figure)].filter(Boolean).join('. ');
   };

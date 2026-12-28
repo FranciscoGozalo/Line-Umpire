@@ -124,7 +124,16 @@ test('a match decided by a tie-break turned before it, unless it was nearly lost
   // nobody is told what the Watch measured, and its page is still spoken of: a line there used to turn away from it ("Leave the watch.")
   assert.match(shows('body'), /you aren’t told\. Point at them, with no number and no guess/);
   const rules = requestFor('', tell.slots, 'k', 'trailer', null).body.system;
-  for (const said of ['Write for the ear.', 'Say a number with what it counts', 'A line is about what its page shows', 'Keep to the order things happened in']) assert.ok(rules.includes(said), said);
+  for (const said of ['Write for the ear.', 'Say a number with what it counts', 'A line is about what its page shows', 'Keep to the order things happened in', 'The story has to be in the lines.', 'A joining word has to be true', 'A line that lists two or three figures is the table read out.']) assert.ok(rules.includes(said), said);
+  // the pages that carry the story say so, and say what a listener needs of them
+  assert.match(shows('flow'), /It is the page for how the match went: who led, by how much and when, and how near it came to going the other way$/);
+  assert.match(shows('longest'), /^10 points, at 2–2 in the second set, \{B\} serving: \{A\} won it\./);
+  // a mark nobody can hear is asked to be put right (an AI's six tellings of this match, 28 December 2026, had one in most lines)
+  const marked = (line) => checked({ lines: [{ slot: 'meet', line, tone: 'plain' }] }, p, ['meet'], tell.known).problems;
+  assert.deepEqual(marked('{B} took the first set; {A} took the second.'), ['meet: it has a mark nobody can hear: make it two sentences, or join them with a word.']);
+  assert.deepEqual(marked('{B} took the first set. {A} took the second.'), []);
+  // twelve words a line, so that a moment has room for where it was
+  assert.match(rules, /no more than 164 in all 13 of them/);
   assert.ok(!rules.includes('use its line to carry the listener on to the next'));
   for (const style of ['trailer', 'record', 'dry']) {
     const own = ownTelling(m, p, ALL, { style });
