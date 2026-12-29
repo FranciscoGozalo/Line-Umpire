@@ -864,6 +864,12 @@ broker uses, what should vary, where required is the text"; "scores are always t
   shapes in light, dark and at Larger Text. Sent before a Mac had photographed it on real iOS: GitHub's Macs were hours behind that
   day, and what an update carries is checked in a browser here; the photographs follow it. The App Store's draft screenshots and the
   website's pictures still show Matches as it was, and are made again once Francisco has seen the new pages on his own iPhone.
+- **The eleventh update to 1.5.0**, sent on 29 December 2026 at 13:54 UTC to builds 16 and 17 (update group
+  `4ad53e5d-b4e4-49d7-a240-41e93a3ee797`, from `claude/umpire` 5f4b63d; JavaScript only): the foot's fade reaches the screen's edge. Since
+  the sixth update two points of the page had shown under it, on every iPhone page with tabs: the light is drawn a quarter of its size and
+  enlarged, and iOS cuts a drawing's half points off where a browser doesn't (`whole` in `src/ui/ground.js`). Found on the Mac's
+  photographs of the tenth update (run 52527947123), which otherwise show the Trends tab as it should be, light and dark; seen gone on
+  the code sent before it went (run 52530869998). 379 tests, 42 walks.
 - **The tenth update to 1.5.0**, sent on 29 December 2026 at 12:56 UTC to builds 16 and 17 (update group
   `b15ec2f8-b1fe-478b-863f-781a80a03185`, from `claude/umpire` ec12353; JavaScript only), on Francisco's "Trends should be itself own
   button like home, players, history": Trends is the app's fourth place, its row in History gone (How it looks). A tap made on a page's
