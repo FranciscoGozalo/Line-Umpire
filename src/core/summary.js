@@ -12,20 +12,16 @@
    not to work anything out. It never sees a name either, so that no name can turn its head: Alder and Birch stand for whoever
    played, and are put right as it is shown, which also keeps it right when a player's name is edited. */
 import { resultOf, sideNames, stateOf, winnerOf } from './match.js';
-import { inWords } from './saying.js';
 import { NEVER, STOCK, numbersIn, plotOf } from './story.js';
 import { untrue } from './conditions.js';
 import { percent, statsOf } from './stats.js';
+import { ENGLISH } from './wording.js';
 
 const other = (x) => 1 - x;
 const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
-const small = (n) => (n < 11 ? inWords(n) : String(n));
-const several = (n, word, many = `${word}s`) => `${small(n)} ${n === 1 ? word : many}`;
-// "an hour and 33 minutes", "48 minutes"
-const lasted = (m) => (m < 60 ? several(m, 'minute') : [m < 120 ? 'an hour' : several(Math.floor(m / 60), 'hour'), m % 60 ? several(m % 60, 'minute') : ''].filter(Boolean).join(' and '));
 
 /* Who the two are, in a sentence: { is (the name), own ("Ana’s"), many: takes a plural verb }. */
-const you = { is: 'you', own: 'your', owns: 'yours', many: true };
+const you = { is: 'you', own: 'your', owns: 'yours', many: true, you: true };
 export function sidesOf(match) {
   const doubles = match.setup.kind === 'doubles';
   return sideNames(match.setup).map((name, side) => {
@@ -46,7 +42,8 @@ const standIns = (match) => {
   });
 };
 
-export function summaryOf(match, who = sidesOf(match)) {
+/* v: how it is put, in English unless the website says otherwise (wording.js). */
+export function summaryOf(match, who = sidesOf(match), v = ENGLISH) {
   const stats = statsOf(match);
   const plot = plotOf(match);
   if (!stats || !plot) return { first: [], second: [], spare: [] };
@@ -57,10 +54,10 @@ export function summaryOf(match, who = sidesOf(match)) {
   const done = plot.sets.length;
   const score = (side) => sets.map((g) => `${g[side]}–${g[other(side)]}`).join(' ');
   const isTie = (i) => stats.list.some((g) => g.tiebreak === 'match' && g.set === i);
-  const time = lasted(stats.minutes);
+  const time = v.lasted(stats.minutes);
 
   /* ---- what happened ---- */
-  // how a set was won, by whoever won it: "with four games in a row", or '' where there is nothing to say of it
+  // how a set was won, by whoever won it, or null where there is nothing to say of it
   const howWon = (i) => {
     const { side, own: [won, lost], tiebreak } = plot.sets[i];
     const games = stats.list.filter((g) => g.set === i && !g.tiebreak);
@@ -69,87 +66,81 @@ export function summaryOf(match, who = sidesOf(match)) {
     let run = 0;
     let most = 0;
     games.forEach((g) => { run = g.side === side ? run + 1 : 0; most = Math.max(most, run); });
-    if (isTie(i)) return '';
-    if (stats.back && stats.back.set === i && stats.back.side === side) return `from ${stats.back.from.join('–')} down`;
-    if (tiebreak) return 'on a tie-break';
-    if (!lost) return 'without dropping a game';
-    if (most >= 4 && most < won) return `with ${small(most)} games in a row`;
-    if (mine === 1 && !theirs) return 'with its only break of serve';
-    if (mine > theirs + 1 || (mine > 1 && !theirs)) return `with ${small(mine)} breaks of serve to ${theirs ? small(theirs) : 'none'}`;
-    return '';
+    if (isTie(i)) return null;
+    if (stats.back && stats.back.set === i && stats.back.side === side) return { k: 'down', from: stats.back.from };
+    if (tiebreak) return { k: 'tiebreak' };
+    if (!lost) return { k: 'love' };
+    if (most >= 4 && most < won) return { k: 'run', n: most };
+    if (mine === 1 && !theirs) return { k: 'only' };
+    if (mine > theirs + 1 || (mine > 1 && !theirs)) return { k: 'breaks', mine, theirs };
+    return null;
   };
-  const how = plot.sets.map((_, i) => (howWon(i) ? ` ${howWon(i)}` : ''));
-  const by = plot.sets.map((x) => who[x.side].is);
+  const how = plot.sets.map((_, i) => howWon(i));
+  const by = plot.sets.map((x) => who[x.side]);
   const first = [];
-  if (over) first.push(`${A.is} beat ${B.is} ${score(a)} in ${time}${done === 1 && how[0] ? `,${how[0].replace('its only', 'the only')}` : ''}`);
-  else if (retired) first.push(`${A.is} won it when ${B.is} couldn’t go on, with the score at ${score(a)} after ${time}`);
+  if (over) first.push(v.beat(A, B, score(a), time, done === 1 ? how[0] : null));
+  else if (retired) first.push(v.retired(A, B, score(a), time));
   else {
     const last = sets[sets.length - 1] || [0, 0];
     const lead = plot.sets.reduce((n, x) => n + (x.side ? -1 : 1), 0) || last[0] - last[1];
-    first.push(lead ? `play stopped after ${time}, with ${who[lead > 0 ? 0 : 1].is} leading ${who[lead > 0 ? 1 : 0].is} ${score(lead > 0 ? 0 : 1)}` : `play stopped after ${time}, with ${who[0].is} and ${who[1].is} level at ${score(0)}`);
+    first.push(lead ? v.leading(who[lead > 0 ? 0 : 1], who[lead > 0 ? 1 : 0], score(lead > 0 ? 0 : 1), time) : v.level(who[0], who[1], score(0), time));
   }
-  const third = () => (isTie(2) ? `the match tie-break, ${plot.sets[2].own.join('–')}` : `the final set${how[2]}`);
-  if (over && done === 2 && by[0] === by[1]) {
-    if (how[0] && how[1]) first.push(`the first set came${how[0]}, the second${how[1]}`);
-    else if (how[0] || how[1]) first.push(`the ${how[0] ? 'first' : 'second'} set came${how[0] || how[1]}`);
-  } else if (over && done === 3 && by[0] !== by[1]) {
-    if (by[1] === by[2]) first.push(`${by[0]} took the first set${how[0]}`, `${by[1]} won the second${how[1]}, and then ${third()}`);
-    else first.push(`${by[0]} took the first set${how[0]}, and ${by[1]} the second${how[1]}`, `${by[2]} ${isTie(2) ? 'won' : 'took'} ${third()}`);
-  } else if (!over && done) first.push(done === 1 ? `${by[0]} had taken the first set${how[0]}` : by[0] === by[1] ? `${by[0]} had taken the first two sets` : `${by[0]} had taken the first set${how[0]}, and ${by[1]} the second${how[1]}`);
-  if (over && stats.saved && !stats.unseen) first.push(`${B.is} had ${several(stats.saved, 'match point')}, and ${A.is} saved ${stats.saved === 1 ? 'it' : stats.saved === 2 ? 'both' : 'them all'}`);
-  else if (over && stats.matchPoints.of[a] > 2) first.push(`it took ${A.is} ${several(stats.matchPoints.of[a], 'match point')} to finish it`);
+  const third = () => (isTie(2) ? { tie: plot.sets[2].own } : { how: how[2] });
+  if (over && done === 2 && by[0] === by[1]) first.push(...v.both(how[0], how[1]));
+  else if (over && done === 3 && by[0] !== by[1]) first.push(...(by[1] === by[2] ? v.turned(by[0], how[0], by[1], how[1], third()) : v.shared(by[0], how[0], by[1], how[1], by[2], third())));
+  else if (!over && done) first.push(v.had(by[0], how[0], done === 1 ? null : by[1], how[1]));
+  if (over && stats.saved && !stats.unseen) first.push(v.saved(B, A, stats.saved));
+  else if (over && stats.matchPoints.of[a] > 2) first.push(v.finished(A, stats.matchPoints.of[a]));
 
-  /* ---- what explains it: the most telling, up to four, in this order. Each is said of a side (by), or (else) another way
-     round, for where the sentence before it began with the same one ---- */
+  /* ---- what explains it: the most telling, up to four, in this order. Each is said of a side (by), or (round) another way, for where
+     the sentence before it began with the same one ---- */
   const found = [];
-  const add = (worth, side, say, round) => found.push({ worth, by: side, say, else: round });
+  const add = (worth, side, say, round) => found.push({ worth, by: side, say, round });
   const { points, serve, breaks, held, deuce, shots, doubles, tapped, runs, game, played, level } = stats;
   const apart = Math.abs(points[0] - points[1]);
   const up = points[a] >= points[b] ? a : b;
-  const none = (n) => (n ? small(n) : 'none');
-  // "three of seven break points", "the only one"
-  const rate = (x, what) => (breaks.of[x] === 1 ? (breaks.won[x] ? `the only ${what ? what.slice(0, -1) : 'one'} ${who[x] === you ? 'you' : 'they'} had` : `none of ${what ? `one ${what.slice(0, -1)}` : 'one'}`) : breaks.of[x] === 2 && breaks.won[x] === 2 ? `both ${what || 'of two'}`.replace('both of two', 'both') : `${none(breaks.won[x])} of ${small(breaks.of[x])}${what ? ` ${what}` : ''}`);
+  const chances = (x) => ({ won: breaks.won[x], of: breaks.of[x] });
   if (!stats.unseen && played >= 12) {
-    if (!apart) add(9, null, () => (over ? `both sides won ${points[a]} points, so all there was between them was when they came` : `both sides had won ${points[a]} points`));
-    else if (over && points[a] < points[b]) add(10, b, (x) => `${x} won more points, ${points[b]} to ${points[a]}, and still lost`);
-    else if (apart * 14 <= played) add(8, null, () => `only ${several(apart, 'point')} separated them, ${points[up]} to ${points[other(up)]}`);
-    else add(5, up, (x) => `${x} won ${points[up]} of the ${played} points`, `of the ${played} points, ${who[up].is} won ${points[up]}`);
+    if (!apart) add(9, null, () => v.even(points[a], over));
+    else if (over && points[a] < points[b]) add(10, b, (W) => v.stillLost(W, points[b], points[a]));
+    else if (apart * 14 <= played) add(8, null, () => v.close(apart, points[up], points[other(up)]));
+    else add(5, up, ...v.points.map((f) => (W) => f(W, points[up], played)));
     const whole = held.of[a] > 2 && held.won[a] === held.of[a];
-    if (whole && breaks.of[b]) add(9, a, (x) => `${x} never lost serve, saving ${breaks.of[b] === 1 ? 'the one break point against them' : breaks.of[b] === 2 ? 'both break points against them' : `all ${small(breaks.of[b])} break points against them`}`.replace('against them', A === you ? 'against you' : 'against them'));
-    if (breaks.of[a] && !breaks.of[b]) add(8, b, (x) => `${x} never had a break point, and ${A.is} took ${rate(a, 'chances')}`);
-    else if (breaks.of[a] && whole) add(6, a, (x) => `${x} took ${rate(a, 'break points')} at the other end`, `at the other end ${A.is} took ${rate(a, 'break points')}`);
-    else if (breaks.of[a] && breaks.of[b]) add(7, a, (x) => `${x} took ${rate(a, 'break points')}, and ${B.is} ${rate(b)}`, `of the break points ${A.is} took ${rate(a)}, and ${B.is} ${rate(b)}`);
+    if (whole && breaks.of[b]) add(9, a, (W) => v.neverLost(W, breaks.of[b]));
+    if (breaks.of[a] && !breaks.of[b]) add(8, b, (W) => v.noChance(W, A, chances(a)));
+    else if (breaks.of[a] && whole) add(6, a, ...v.otherEnd.map((f) => (W) => f(W, chances(a))));
+    else if (breaks.of[a] && breaks.of[b]) add(7, a, ...v.chances.map((f) => (W) => f(W, chances(a), B, chances(b))));
   }
   if (serve.of[0] >= 15 && serve.of[1] >= 15) {
     const on = [0, 1].map((x) => percent(serve.won[x], serve.of[x]));
     const best = on[a] >= on[b] ? a : b;
-    if (Math.abs(on[a] - on[b]) >= 6) add(6, null, () => `on serve ${who[best].is} won ${on[best]}% of the points to ${who[other(best)].own} ${on[other(best)]}%`);
-    else add(3, null, () => `there was little in it on serve, ${on[a]}% of the points there to ${A.is} and ${on[b]}% to ${B.is}`);
+    if (Math.abs(on[a] - on[b]) >= 6) add(6, null, () => v.onServe(who[best], on[best], who[other(best)], on[other(best)]));
+    else add(3, null, () => v.bothServed(A, on[a], B, on[b]));
   }
   if (shots) {
     const all = shots.winners; // as the numbers under it count them: an ace is one of its own there
     const best = all[a] >= all[b] ? a : b;
-    if (all[0] + all[1] >= 6 && all[0] !== all[1]) add(5, best, (x) => `${x} hit ${several(all[best], 'winner')} to ${who[other(best)].own} ${none(all[other(best)])}`, `the winners were ${who[best].owns || who[best].own}, ${small(all[best])} to ${none(all[other(best)])}`);
+    if (all[0] + all[1] >= 6 && all[0] !== all[1]) add(5, best, ...v.winners.map((f) => (W) => f(W, all[best], who[other(best)], all[other(best)])));
   }
   const poor = doubles[a] >= doubles[b] ? a : b;
-  if (tapped[poor] && doubles[poor] >= 4 && doubles[poor] >= doubles[other(poor)] * 2) add(4, poor, (x) => `${x} served ${several(doubles[poor], 'double fault')}`, `there were ${several(doubles[poor], 'double fault')} from ${who[poor].is}`);
+  if (tapped[poor] && doubles[poor] >= 4 && doubles[poor] >= doubles[other(poor)] * 2) add(4, poor, ...v.doubles.map((f) => (W) => f(W, doubles[poor])));
   const deuces = deuce[0] + deuce[1];
-  if (deuces >= 5 && Math.abs(deuce[0] - deuce[1]) >= 3) { const best = deuce[0] > deuce[1] ? 0 : 1; add(6, null, () => `of the ${small(deuces)} games that went to deuce, ${who[best].is} won ${small(deuce[best])}`); }
-  if (level[0] + level[1] >= 10 && Math.abs(level[0] - level[1]) >= 5) { const best = level[0] > level[1] ? 0 : 1; add(5, null, () => `at thirty–all and deuce, ${who[best].is} won ${small(level[best])} of the ${small(level[0] + level[1])} points`); }
+  if (deuces >= 5 && Math.abs(deuce[0] - deuce[1]) >= 3) { const best = deuce[0] > deuce[1] ? 0 : 1; add(6, null, () => v.deuces(who[best], deuce[best], deuces)); }
+  if (level[0] + level[1] >= 10 && Math.abs(level[0] - level[1]) >= 5) { const best = level[0] > level[1] ? 0 : 1; add(5, null, () => v.big(who[best], level[best], level[0] + level[1])); }
   const streak = runs.points[a] >= runs.points[b] ? a : b;
-  if (runs.points[streak] >= 8) add(4, null, () => `at one stage ${who[streak].is} won ${small(runs.points[streak])} points in a row`);
-  if (game && game.points >= 14) add(4, null, () => `the longest game took ${game.points} points and ${several(game.deuces, 'deuce')}, and went to ${who[game.winner].is}`);
+  if (runs.points[streak] >= 8) add(4, null, () => v.streak(who[streak], runs.points[streak]));
+  if (game && game.points >= 14) add(4, null, () => v.longest(who[game.winner], game.points, game.deuces));
   const chosen = found.map((x, i) => ({ ...x, i })).sort((x, y) => y.worth - x.worth || x.i - y.i).slice(0, 4).sort((x, y) => x.i - y.i);
   let last = null; // whose sentence the last one was
   const second = chosen.map((x) => {
     const w = x.by == null ? null : who[x.by];
     const same = x.by != null && last === x.by;
-    const text = same && w.many && w !== you ? x.say('they') : same && x.else ? x.else : x.say(w && w.is);
+    const again = same && v.again(w);
     last = x.by;
-    return text;
+    return again ? x.say(again) : (same && x.round ? x.round : x.say)(w);
   });
   const said = (list) => list.map((t) => `${cap(t)}.`);
-  return { first: said(first), second: said(second), spare: said(found.filter((x) => !chosen.some((c) => c.say === x.say)).map((x) => x.say(x.by == null ? null : who[x.by].is))) };
+  return { first: said(first), second: said(second), spare: said(found.filter((x) => !chosen.some((c) => c.say === x.say)).map((x) => x.say(x.by == null ? null : who[x.by]))) };
 }
 export const inParagraphs = ({ first, second }) => [first, second].filter((x) => x.length).map((x) => x.join(' '));
 

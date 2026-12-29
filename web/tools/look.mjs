@@ -7,12 +7,14 @@
    Chromium at a time. */
 import { mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { LANGS, PATHS } from '../shared/chrome.js';
 import { serve } from './serve.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const arg = (name, otherwise) => { const i = process.argv.indexOf(`--${name}`); return i < 0 ? otherwise : process.argv[i + 1]; };
 const widths = arg('widths', '320,393,669,951,1280,1440,1920').split(',').map(Number);
-const pages = arg('pages', '/,/help,/contact,/accessibility,/privacy,/terms,/matches,/nowhere').split(',');
+// each page in each of its languages
+const pages = arg('pages', ['/', '/help', '/contact', '/accessibility', '/privacy', '/thanks', '/nowhere'].flatMap((p) => LANGS.map((l) => PATHS[l] + p)).concat('/terms', '/matches').join(',')).split(',');
 const schemes = arg('schemes', 'light,dark').split(',');
 const out = arg('out', null);
 const pictures = out && !process.argv.includes('--no-pictures');
@@ -52,10 +54,10 @@ for (const scheme of schemes) {
         return [...out.slice(0, 6), ...broken];
       });
       // asking who you are when nobody is signed in is answered 401, and a page that isn't there 404: neither is a fault
-      const errors = said.splice(0).filter((t) => !(/status of 401/.test(t) || (path === '/nowhere' && /status of 404/.test(t))));
+      const errors = said.splice(0).filter((t) => !(/status of 401/.test(t) || (path.endsWith('/nowhere') && /status of 404/.test(t))));
       const all = [...found, ...errors.map((e) => `said: ${e}`)];
       if (all.length) { wrong++; console.log(`✗ ${path} at ${width}, ${scheme}: ${all.join('; ')}`); }
-      if (pictures) await page.screenshot({ path: `${out}/${path === '/' ? 'first' : path.slice(1)}-${width}-${scheme}.png`, fullPage: true });
+      if (pictures) await page.screenshot({ path: `${out}/${path.replace(/\/$/, '/first').slice(1).replace('/', '-')}-${width}-${scheme}.png`, fullPage: true });
     }
     await context.close();
   }

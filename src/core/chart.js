@@ -1,6 +1,7 @@
 /* The line of a match: after each point, how far ahead side 0 was. Where it goes in the room it is given, and where the
    few words on it can stand without lying over it. Plain arithmetic, tested (test/look.test.mjs); drawn by src/ui/flow.js. */
 import { boardOf } from './match.js';
+import { plain } from './wording.js';
 
 // Who leads, point by point, is all teeth: each is drawn as the middle of the few around it, the ends as they are.
 // far: how many times as far round each it looks, for a line drawn small.
@@ -99,7 +100,8 @@ export const setEnds = (stats) => { const ends = stats.marks.map((k) => k.at); r
 
 /* Each set's name under its part of the line, as much of it as there is room for: { at, words, left } or { right: true },
    the last one ending where the line does. */
-export function setWords(match, stats, w) {
+// say: how they are put (wording.js), before they are measured
+export function setWords(match, stats, w, say = plain) {
   const at = setEnds(stats);
   const last = at.length - 1;
   const ends = at.map((n) => 2 + (n / Math.max(1, stats.flow.length - 1)) * (w - 4));
@@ -110,7 +112,7 @@ export function setWords(match, stats, w) {
     const from = i ? ends[i - 1] : 0;
     const room = i && i === last ? ends[i] - said - 14 : ends[i] - from - 10;
     const names = decider && i === 2 ? ['Tie-break', 'TB'] : last || match.setup.format.sets === 3 ? [`${['First', 'Second', 'Third'][i]} set`, ['1st', '2nd', '3rd'][i]] : { 0: ['Match tie-break', 'Tie-break', 'TB'], 8: ['Pro set'] }[match.setup.format.games] || ['One set'];
-    const words = names.find((n) => n.length * 6.6 <= room);
+    const words = names.map((n) => say(n)).find((n) => n.length * 6.6 <= room);
     if (!words) return null;
     const left = from + (i ? 7 : 0);
     said = left + words.length * 6.6;

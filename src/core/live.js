@@ -4,6 +4,7 @@
    null for a match there is nothing to show of. */
 import { isOver, sideLabels, stateOf, winnerOf } from './match.js';
 import { board, isDecider } from './score.js';
+import { plain } from './wording.js';
 
 const word = (n) => ['First Set', 'Second Set', 'Third Set'][n] || `Set ${n + 1}`;
 
@@ -17,14 +18,15 @@ function titleOf(match, state, now) {
   return match.setup.format.sets === 1 ? 'In Play' : word(state.sets.length);
 }
 
-export function liveOf(match) {
+// say: how its words are put (wording.js)
+export function liveOf(match, say = plain) {
   if (!match) return null;
   const state = stateOf(match);
   const now = board(state);
   const over = isOver(match);
   const won = winnerOf(match);
-  const names = sideLabels(match.setup);
-  const title = titleOf(match, state, now);
+  const names = sideLabels(match.setup, say);
+  const title = say(titleOf(match, state, now));
   const rows = [1, 0].map((side) => ({
     side,
     name: names[side],
@@ -36,6 +38,6 @@ export function liveOf(match) {
     serves: !over && match.waits !== 'server' && now.server === side,
     won: won === side,
   }));
-  const said = rows.map((r) => [r.name, r.won ? 'won' : r.serves ? 'serving' : '', ...r.sets.map(String), r.games >= 0 ? `${r.games} ${r.games === 1 ? 'game' : 'games'}` : '', r.points === 'Ad' ? 'advantage' : r.points].filter(Boolean).join(', '));
+  const said = rows.map((r) => [r.name, r.won ? say('won') : r.serves ? say('serving') : '', ...r.sets.map(String), r.games >= 0 ? say(r.games === 1 ? '1 game' : '{n} games', { n: r.games }) : '', r.points === 'Ad' ? say('advantage') : r.points].filter(Boolean).join(', '));
   return { id: match.id, over, title, words: `${title}. ${said.reverse().join('. ')}`, rows };
 }

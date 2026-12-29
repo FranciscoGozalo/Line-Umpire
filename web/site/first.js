@@ -2,11 +2,18 @@
    words lit as it's said. The toss chapter plays the app's own toss. And once the app is on sale, the bar offers Get the App from when the opening's badge has left the screen
    until the closing one is on it: the site's own button, never Apple's badge, and never on screen with one. */
 const $ = (id) => document.getElementById(id);
+// the few words it puts on the page itself, in the page's language
+const SAY = {
+  en: { stop: 'Stop', trouble: 'The call couldn’t play. Check your connection and try again.', get: 'Get the App' },
+  'pt-BR': { stop: 'Parar', trouble: 'Não foi possível tocar o anúncio. Verifique sua conexão e tente de novo.', get: 'Baixar o App' },
+  es: { stop: 'Parar', trouble: 'No se ha podido reproducir. Comprueba tu conexión y vuelve a intentarlo.', get: 'Descargar la app' },
+}[document.documentElement.dataset.language] || {};
 
 const hear = $('hear');
 if (hear) {
   const label = hear.querySelector('.hear-label');
   const lines = [...document.querySelectorAll('#hear-words span')];
+  const hears = label.textContent;
   const trouble = $('hear-trouble');
   let audio = null;
   let frame = 0;
@@ -19,7 +26,7 @@ if (hear) {
   const rest = () => {
     cancelAnimationFrame(frame);
     hear.classList.remove('playing');
-    label.textContent = 'Hear a Call';
+    label.textContent = hears;
     for (const l of lines) l.classList.remove('now');
   };
   hear.hidden = false;
@@ -34,11 +41,11 @@ if (hear) {
       audio.currentTime = 0;
       await audio.play();
       hear.classList.add('playing');
-      label.textContent = 'Stop';
+      label.textContent = SAY.stop;
       light();
     } catch {
       rest();
-      trouble.textContent = 'The call couldn’t play. Check your connection and try again.';
+      trouble.textContent = SAY.trouble;
     }
   });
 }
@@ -134,14 +141,18 @@ if (badges.length && account) {
   const get = document.createElement('a');
   get.className = 'go get';
   get.href = badges[0].href;
-  get.textContent = 'Get the App';
+  get.textContent = SAY.get;
   get.hidden = true;
-  account.before(get);
+  account.parentElement.prepend(get);
+  // the name gives way too, wherever the two of them don't fit on one line: measured, since each language's words are their own length
+  const bar = document.getElementById('top');
+  const wrap = bar.querySelector('.wrap');
+  const fit = () => { bar.classList.remove('tight'); bar.classList.toggle('tight', !get.hidden && get.getBoundingClientRect().right > wrap.getBoundingClientRect().right - parseFloat(getComputedStyle(wrap).paddingRight) + 0.5); };
   const seen = (el) => { const r = el.getBoundingClientRect(); return r.bottom > 0 && r.top < innerHeight; };
   let asked = false;
-  const set = () => { asked = false; get.hidden = !(badges[0].getBoundingClientRect().bottom <= 0 && !badges.some(seen)); };
+  const set = () => { asked = false; const was = get.hidden; get.hidden = !(badges[0].getBoundingClientRect().bottom <= 0 && !badges.some(seen)); if (was !== get.hidden) fit(); };
   const ask = () => { if (!asked) { asked = true; requestAnimationFrame(set); } };
   addEventListener('scroll', ask, { passive: true });
-  addEventListener('resize', ask);
+  addEventListener('resize', () => { ask(); fit(); });
   set();
 }

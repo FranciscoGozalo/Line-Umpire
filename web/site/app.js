@@ -1,14 +1,17 @@
 /* Umpire on the web: your matches, your players, and a match opened from somebody's link. One script draws them all, each at an
-   address of its own; the first page and the words to read are pages already, and it only puts your account in their bar. */
+   address of its own; the first page and the words to read are pages already, and it only puts your matches' tabs in their bar. What it says
+   is in the language being read (tongue.js t). */
 import { hours } from '../../src/core/stats.js';
 import { recordsOf } from '../../src/core/history.js';
 import { LIVELY } from '../../src/core/wash.js';
 import { playerOf, tallyOf } from '../../src/core/players.js';
-import { esc } from '../shared/shell.js';
+import { CHROME, pathIn } from '../shared/chrome.js';
+import { accountIn, esc, footIn, tabsIn } from '../shared/shell.js';
 import { NAME } from '../shared/site.js';
 import { seatsIn } from '../shared/turn.js';
-import { addressOf, boardOf, cardOf, dated, day, drawFlow, drawLine, figuresOf, rowOf, toAnyone, wordsOf } from './match.js';
+import { addressOf, boardOf, cardOf, dated, day, drawFlow, drawLine, figuresOf, month, rowOf, said, toAnyone, wordsOf } from './match.js';
 import { make, offered, use } from './passkeys.js';
+import { LOCALE, lang, t } from './tongue.js';
 import SAMPLE from './sample.json';
 
 const $ = (id) => document.getElementById(id);
@@ -29,11 +32,11 @@ let draw = () => {};
 class Trouble extends Error { constructor(status, words) { super(words); this.status = status; } }
 async function ask(method, path, body) {
   let r;
-  try { r = await fetch(`/api/${path}`, { method, headers: body ? { 'content-type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined }); } catch { throw new Trouble(0, 'The server couldn’t be reached. Check your connection and try again.'); }
+  try { r = await fetch(`/api/${path}`, { method, headers: body ? { 'content-type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined }); } catch { throw new Trouble(0, t('The server couldn’t be reached. Check your connection and try again.')); }
   const out = await r.json().catch(() => null);
   if (r.ok && out) return out;
   if (r.status === 401) { me = null; was.in = false; }
-  throw new Trouble(r.status, r.status === 429 ? 'That was a lot at once. Wait a minute and try again.' : (out && out.error) || 'Something went wrong on the server. Try again in a moment.');
+  throw new Trouble(r.status, r.status === 429 ? t('That was a lot at once. Wait a minute and try again.') : t((out && out.error) || 'Something went wrong on the server. Try again in a moment.'));
 }
 async function load() { const { name, matches } = await ask('GET', 'matches'); me = { name, matches }; was.in = true; }
 
@@ -46,45 +49,45 @@ function matchesPage(address, search) {
   const against = search.get('with');
   const kind = search.get('kind');
   const all = me.matches;
-  if (!all.length) { page.innerHTML = empty('No Matches Yet', 'Score one with Umpire on Apple Watch. Signed in on iPhone, it comes here by itself.'); return; }
+  if (!all.length) { page.innerHTML = empty(t('No Matches Yet'), t('Score one with Umpire on Apple Watch. Signed in on iPhone, it comes here by itself.')); return; }
   const list = all.filter((m) => (!kind || m.setup.kind === kind) && (!against || isIn(m, against)));
   const chosen = address && all.find((m) => addressOf(m.id) === address);
-  if (address && !chosen) { page.innerHTML = empty('This Match Isn’t Here', 'It may have been deleted.', '<a class="go" href="/matches">Your Matches</a>'); return; }
+  if (address && !chosen) { page.innerHTML = empty(t('This Match Isn’t Here'), t('It may have been deleted.'), `<a class="go" href="/matches">${t('Your Matches')}</a>`); return; }
   const at = chosen || list[0];
-  const t = tallyOf(list);
+  const tally = tallyOf(list);
   const months = [...new Set(list.map((m) => m.id.slice(0, 7)))];
   const q = (k) => { const s = new URLSearchParams(); if (k) s.set('kind', k); return `/matches${s.size ? `?${s}` : ''}`; };
   const chip = (k, words) => `<a class="chip" href="${q(k)}"${(kind || '') === k ? ' aria-current="true"' : ''}>${words}</a>`;
   const both = all.some((m) => m.setup.kind === 'doubles') && all.some((m) => m.setup.kind === 'singles');
   page.className = `wrap${chosen ? ' open' : ''}`;
   page.innerHTML = `<div class="two"><div class="stack list">
-      ${at === chosen && !wide() ? '<h2 class="h1">' : '<h1>'}${against ? `With ${esc(against)}` : 'Your Matches'}${at === chosen && !wide() ? '</h2>' : '</h1>'}
-      <div class="panel tally num"><div><b>${t.played}</b><span>Played</span></div><div class="on"><b>${t.won}</b><span>Won</span></div><div><b>${hours(t.minutes)}</b><span>On court</span></div></div>
-      ${against ? '<div class="chips"><a class="chip" href="/matches">Everyone</a></div>' : both ? `<div class="chips">${chip('', 'All')}${chip('singles', 'Singles')}${chip('doubles', 'Doubles')}</div>` : ''}
-      ${months.map((mo) => `<div class="stack" style="gap:8px"><h2 class="sub">${new Date(`${mo}-15`).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })}</h2><ul class="panel">${list.filter((m) => m.id.startsWith(mo)).map((m) => rowOf(m, wide() && m === at)).join('')}</ul></div>`).join('')}
-    </div>${at ? `<div class="stack detail"><div class="acts" style="justify-content:space-between;align-items:center"><a class="back phoneonly" href="/matches">${BACK}Matches</a><p class="sub wideonly" style="padding-block:0">${day(at.id, true)}</p><button class="plain" data-share="${at.id}">${LINK}${at.link ? 'Shared' : 'Share Link'}</button></div><p class="sub phoneonly" style="padding-block:0">${day(at.id, true)}</p>
+      ${at === chosen && !wide() ? '<h2 class="h1">' : '<h1>'}${against ? t('With {name}', { name: esc(against) }) : t('Your Matches')}${at === chosen && !wide() ? '</h2>' : '</h1>'}
+      <div class="panel tally num"><div><b>${tally.played}</b><span>${t('Played')}</span></div><div class="on"><b>${tally.won}</b><span>${t('Won')}</span></div><div><b>${hours(tally.minutes)}</b><span>${t('On court')}</span></div></div>
+      ${against ? `<div class="chips"><a class="chip" href="/matches">${t('Everyone')}</a></div>` : both ? `<div class="chips">${chip('', t('All'))}${chip('singles', t('Singles'))}${chip('doubles', t('Doubles'))}</div>` : ''}
+      ${months.map((mo) => `<div class="stack" style="gap:8px"><h2 class="sub">${month(`${mo}-15`)}</h2><ul class="panel">${list.filter((m) => m.id.startsWith(mo)).map((m) => rowOf(m, wide() && m === at)).join('')}</ul></div>`).join('')}
+    </div>${at ? `<div class="stack detail"><div class="acts" style="justify-content:space-between;align-items:center"><a class="back phoneonly" href="/matches">${BACK}${t('Matches')}</a><p class="sub wideonly" style="padding-block:0">${day(at.id, true)}</p><button class="plain" data-share="${at.id}">${LINK}${t(at.link ? 'Shared' : 'Share Link')}</button></div><p class="sub phoneonly" style="padding-block:0">${day(at.id, true)}</p>
       ${cardOf(at)}${wordsOf(at)}${figuresOf(at)}
-      <p class="foot">Heart rate, calories and distance stay on your iPhone. They’re never sent here.</p>
-      <button class="quiet" data-delete="${at.id}">${at.kept ? 'Remove Match' : 'Delete Match'}</button></div>` : ''}</div>`;
+      <p class="foot">${t('Heart rate, calories and distance stay on your iPhone. They’re never sent here.')}</p>
+      <button class="quiet" data-delete="${at.id}">${t(at.kept ? 'Remove Match' : 'Delete Match')}</button></div>` : ''}</div>`;
   if (at) drawFlow(at);
 }
 
 function playersPage() {
   const own = me.matches.map((m) => m.setup.players[0][0]).find(Boolean);
   const p = own && playerOf(me.matches, own);
-  if (!p) { page.innerHTML = empty('No Players Yet', 'Once you’ve named who’s playing in Umpire, how you’ve done against each of them is here.'); return; }
-  const face = (o, what) => `<li><a class="face" href="/matches?with=${encodeURIComponent(o.name)}"><span class="disc" aria-hidden="true">${esc(o.name[0])}</span><span><b>${esc(o.name)}</b><small class="num">${what}</small></span><span class="n num" aria-label="${o.won} won, ${o.played - o.won} lost">${o.won}–${o.played - o.won}</span></a></li>`;
-  const records = recordsOf(me.matches);
+  if (!p) { page.innerHTML = empty(t('No Players Yet'), t('Once you’ve named who’s playing in Umpire, how you’ve done against each of them is here.')); return; }
+  const face = (o, what) => `<li><a class="face" href="/matches?with=${encodeURIComponent(o.name)}"><span class="disc" aria-hidden="true">${esc(o.name[0])}</span><span><b>${esc(o.name)}</b><small class="num">${what}</small></span><span class="n num" aria-label="${t('{won} won, {lost} lost', { won: o.won, lost: o.played - o.won })}">${o.won}–${o.played - o.won}</span></a></li>`;
+  const records = recordsOf(me.matches, t);
   page.className = 'wrap open';
   page.innerHTML = `<div class="two even"><div class="stack">
-      <section class="card"><h1>${esc(p.name)}</h1><p class="tale" style="margin-top:4px">Matches won</p><div class="big num" style="margin-top:0"><span><b>${p.won}</b> <span style="color:#fff;letter-spacing:-.03em">of ${p.played}</span></span></div>
-      ${p.line.length > 1 ? '<div class="over"><b>Points won on serve</b></div><div class="line" id="line"></div>' : ''}</section>
-      ${p.rows.length ? `<h2 class="sub">On serve, over them all</h2><div class="panel">${p.rows.map((r) => `<div class="kv num"><span>${esc(r.title)}</span><b>${esc(r.value)}</b></div>`).join('')}</div>` : ''}
+      <section class="card"><h1>${esc(p.name)}</h1><p class="tale" style="margin-top:4px">${t('Matches won')}</p><div class="big num" style="margin-top:0"><span><b>${p.won}</b> <span style="color:#fff;letter-spacing:-.03em">${t('of {n}', { n: p.played })}</span></span></div>
+      ${p.line.length > 1 ? `<div class="over"><b>${t('Points won on serve')}</b></div><div class="line" id="line"></div>` : ''}</section>
+      ${p.rows.length ? `<h2 class="sub">${t('On serve, over them all')}</h2><div class="panel">${p.rows.map((r) => `<div class="kv num"><span>${esc(t(r.title))}</span><b>${esc(t(r.value))}</b></div>`).join('')}</div>` : ''}
     </div><div class="stack">
-      ${p.opponents.length ? `<h2 class="sub">Head to head</h2><ul class="panel">${p.opponents.map((o) => face(o, `Last time ${o.last.words}`)).join('')}</ul>` : ''}
-      ${p.partners.length ? `<h2 class="sub">Playing with</h2><ul class="panel">${p.partners.map((o) => face(o, `${o.played} ${o.played === 1 ? 'match' : 'matches'} together`)).join('')}</ul>` : ''}
-      <p class="foot">Won and lost. Choose somebody to see every match you’ve played with them.</p>
-      ${records.length ? `<h2 class="sub">Records</h2><ul class="panel">${records.map((r) => `<li><a class="kv num" href="/matches/${addressOf(r.match)}"><span>${esc(r.title)}<small>${esc(r.by)}, ${dated(r.match)}</small></span><b>${esc(r.value)}</b></a></li>`).join('')}</ul>` : ''}</div></div>`;
+      ${p.opponents.length ? `<h2 class="sub">${t('Head to head')}</h2><ul class="panel">${p.opponents.map((o) => face(o, t('Last time {score}', { score: o.last.words }))).join('')}</ul>` : ''}
+      ${p.partners.length ? `<h2 class="sub">${t('Playing with')}</h2><ul class="panel">${p.partners.map((o) => face(o, t(o.played === 1 ? '1 match together' : '{n} matches together', { n: o.played }))).join('')}</ul>` : ''}
+      <p class="foot">${t('Won and lost. Choose somebody to see every match you’ve played with them.')}</p>
+      ${records.length ? `<h2 class="sub">${t('Records')}</h2><ul class="panel">${records.map((r) => `<li><a class="kv num" href="/matches/${addressOf(r.match)}"><span>${esc(r.title)}<small>${esc(r.by)}, ${dated(r.match)}</small></span><b>${esc(t(r.value))}</b></a></li>`).join('')}</ul>` : ''}</div></div>`;
   if (p.line.length > 1) drawLine(p.line);
 }
 
@@ -100,13 +103,13 @@ function linkPage() {
   const m = toAnyone(link.match);
   const others = seatsIn(link.match).filter((s) => s.side || s.i);
   const one = others.length === 1;
-  const button = (s) => `<button class="go" data-seat="${s.side}${s.i}">${one ? (s.name ? `Yes, I’m ${esc(s.name)}` : 'Yes, That Was Me') : esc(s.name || (s.side ? 'An Opponent' : 'The Partner'))}</button>`;
+  const button = (s) => `<button class="go" data-seat="${s.side}${s.i}">${one ? (s.name ? t('Yes, I’m {name}', { name: esc(s.name) }) : t('Yes, That Was Me')) : s.name ? esc(s.name) : t(s.side ? 'An Opponent' : 'The Partner')}</button>`;
   const mine = me && me.matches.some((x) => x.id === m.id);
   const keep = mine || link.has
-    ? `<section class="panel ask"><h2>This match is with yours.</h2><a class="go" href="/matches/${addressOf(m.id)}" style="margin-top:14px">See It There</a></section>`
-    : `<section class="panel ask"><h2>${one ? (others[0].name ? `Were you ${esc(others[0].name)}?` : 'Were you on the other side?') : 'Did you play in this?'}</h2><p>Keep the match with yours, seen from your side of the net.${one ? '' : ' Choose who you were.'}</p><div class="seats">${others.map(button).join('')}</div></section>`;
+    ? `<section class="panel ask"><h2>${t('This match is with yours.')}</h2><a class="go" href="/matches/${addressOf(m.id)}" style="margin-top:14px">${t('See It There')}</a></section>`
+    : `<section class="panel ask"><h2>${one ? (others[0].name ? t('Were you {name}?', { name: esc(others[0].name) }) : t('Were you on the other side?')) : t('Did you play in this?')}</h2><p>${t('Keep the match with yours, seen from your side of the net.')}${one ? '' : ` ${t('Choose who you were.')}`}</p><div class="seats">${others.map(button).join('')}</div></section>`;
   page.className = 'wrap open';
-  page.innerHTML = `<div class="stack" style="max-width:860px;margin:0 auto"><p class="sub" style="padding-block:6px 0">${day(m.id, true)}</p>${cardOf(m)}${wordsOf(m)}${keep}${figuresOf(m)}<p class="foot">Anyone with this link can see this match, and nothing else.</p></div>`;
+  page.innerHTML = `<div class="stack" style="max-width:860px;margin:0 auto"><p class="sub" style="padding-block:6px 0">${day(m.id, true)}</p>${cardOf(m)}${wordsOf(m)}${keep}${figuresOf(m)}<p class="foot">${t('Anyone with this link can see this match, and nothing else.')}</p></div>`;
   drawFlow(m);
 }
 
@@ -118,9 +121,9 @@ let next = 0;
 function livePage() {
   const m = toAnyone(link.match);
   const quiet = Date.now() - m.at > QUIET;
-  const said = link.lost ? 'No connection. Trying again.' : quiet ? `Last heard at ${new Date(m.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : m.won ? '' : 'The first point is on its way.';
+  const news = link.lost ? t('No connection. Trying again.') : quiet ? t('Last heard at {time}', { time: new Date(m.at).toLocaleTimeString(lang === 'en' ? [] : LOCALE, { hour: 'numeric', minute: '2-digit' }) }) : m.won ? '' : t('The first point is on its way.');
   page.className = 'wrap open';
-  page.innerHTML = `<div class="stack" style="max-width:860px;margin:0 auto">${boardOf(m, said)}${m.won.length >= 8 ? figuresOf(m) : ''}<p class="foot">Each point comes here as it’s scored on Apple Watch. Afterwards this link shows the match.</p></div>`;
+  page.innerHTML = `<div class="stack" style="max-width:860px;margin:0 auto">${boardOf(m, news)}${m.won.length >= 8 ? figuresOf(m) : ''}<p class="foot">${t('Each point comes here as it’s scored on Apple Watch. Afterwards this link shows the match.')}</p></div>`;
   drawFlow(m);
   pace(true);
 }
@@ -140,20 +143,30 @@ async function hearMore() {
   }
   next = setTimeout(hearMore, EACH);
 }
-const signedOutPage = () => { page.className = 'wrap'; page.innerHTML = empty('Your Matches', 'Every match you score with Umpire, point by point, and how you’ve done against everyone you play.', '<button class="go" data-sign>Sign In</button>'); };
-const troublePage = (e) => { page.className = 'wrap'; page.innerHTML = empty(e.status === 404 ? 'This Link Doesn’t Work' : 'That Didn’t Work', esc(e.message), e.status === 404 ? '' : '<button class="go" data-again>Try Again</button>'); };
+const signedOutPage = () => { page.className = 'wrap'; page.innerHTML = empty(t('Your Matches'), t('Every match you score with Umpire, point by point, and how you’ve done against everyone you play.'), `<button class="go" data-sign>${t('Sign In')}</button>`); };
+const troublePage = (e) => { page.className = 'wrap'; page.innerHTML = empty(t(e.status === 404 ? 'This Link Doesn’t Work' : 'That Didn’t Work'), esc(e.message), e.status === 404 ? '' : `<button class="go" data-again>${t('Try Again')}</button>`); };
 
 /* ---------- the way about ---------- */
 function bar() {
   const at = location.pathname;
   $('nav').hidden = !me;
   for (const a of $('nav').children) { if (at.startsWith(a.getAttribute('href'))) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); }
-  const b = $('account');
-  b.hidden = false;
-  b.className = me ? 'me' : 'plain';
-  b.style.marginLeft = me ? '' : 'auto';
-  b.textContent = me ? me.name[0].toUpperCase() : 'Sign In';
-  b.setAttribute('aria-label', me ? `${me.name}, your account` : 'Sign In');
+  $('account').setAttribute('aria-label', me ? t('{name}, your account', { name: me.name }) : CHROME[lang].account);
+}
+/* A page that keeps one address in every language: its frame, which came in English, in the one being read; and only then is it seen
+   (language.js held it back). */
+function dress() {
+  const root = document.documentElement;
+  if (root.dataset.language || lang === 'en') return;
+  const c = CHROME[lang];
+  root.lang = LOCALE;
+  document.querySelector('.skip').textContent = c.skip;
+  document.querySelector('.brand').setAttribute('href', pathIn(lang, '/'));
+  $('nav').setAttribute('aria-label', c.yours);
+  $('nav').innerHTML = tabsIn(lang);
+  $('account').innerHTML = accountIn(lang);
+  document.querySelector('footer .wrap').innerHTML = footIn(lang);
+  window.umpireLanguage.show();
 }
 async function go(top = true) {
   const { pathname, search } = location;
@@ -169,7 +182,8 @@ async function go(top = true) {
   bar();
   clearTimeout(next);
   if (what === 'm' && link?.live) next = setTimeout(hearMore, EACH);
-  if (mine) document.title = `${what === 'players' ? 'Players' : 'Your Matches'} – ${NAME}`;
+  if (mine) document.title = `${t(what === 'players' ? 'Players' : 'Your Matches')} – ${NAME}`;
+  else if (link && what === 'm' && lang !== 'en') document.title = `${said(link.match, link.live).title} – ${NAME}`;
   if (top) scrollTo(0, 0);
 }
 /* swapped: this page's own words have given way to your matches, so going back to its address means asking for the page again. */
@@ -199,24 +213,25 @@ let off = 0;
 function toast(words) { $('toast').textContent = words; $('toast').classList.add('on'); clearTimeout(off); off = setTimeout(() => $('toast').classList.remove('on'), 2800); }
 function box(title, html) { $('box').innerHTML = `<h2 id="box-title">${title}</h2>${html}`; $('box').setAttribute('aria-labelledby', 'box-title'); if (!$('box').open) $('box').showModal(); }
 const close = () => $('box').close();
-const DONE = '<button class="plain" data-close>Done</button>';
+const DONE = `<button class="plain" data-close>${t('Done')}</button>`;
 const TROUBLE = '<p class="trouble" id="trouble" role="alert"></p>';
 let seat = null; // who somebody said they were, before signing in
 
-const signInBox = () => box('Sign In', offered()
-  ? `<p>With your account of ${NAME}. A passkey is all it needs: no email address, no password.</p>${TROUBLE}<div class="stack"><button class="go wide" data-in>Sign In with a Passkey</button><button class="plain" data-new>Create Account</button><button class="plain" data-close>Not Now</button></div>`
-  : '<p>This browser has no passkeys. Open this page in Safari or Chrome on a phone or computer with a screen lock.</p><div class="stack"><button class="plain" data-close>Done</button></div>');
+const signInBox = () => box(t('Sign In'), offered()
+  ? `<p>${t('With your account of {app}. A passkey is all it needs: no email address, no password.', { app: NAME })}</p>${TROUBLE}<div class="stack"><button class="go wide" data-in>${t('Sign In with a Passkey')}</button><button class="plain" data-new>${t('Create Account')}</button><button class="plain" data-close>${t('Not Now')}</button></div>`
+  : `<p>${t('This browser has no passkeys. Open this page in Safari or Chrome on a phone or computer with a screen lock.')}</p><div class="stack">${DONE}</div>`);
 function newBox() {
   const name = seat && link ? seatsIn(link.match).find((s) => `${s.side}${s.i}` === seat).name : '';
-  box('Create Account', `<p>${NAME} keeps your first name, your passkey and your matches. The <a href="/privacy" target="_blank">Privacy Policy</a> says how, and the <a href="/terms" target="_blank">Terms of Service</a> apply.</p><form data-join><label>First name<input name="name" maxlength="20" autocomplete="given-name" required value="${esc(name)}"></label>${TROUBLE}<div class="stack"><button class="go wide">Create with a Passkey</button><button class="plain" type="button" data-sign>I Have an Account</button></div></form>`);
+  const page = (path, words) => `<a href="${pathIn(lang, path)}" target="_blank">${t(words)}</a>`;
+  box(t('Create Account'), `<p>${t('{app} keeps your first name, your passkey and your matches. The {privacy} says how, and the {terms} apply.', { app: NAME, privacy: page('/privacy', 'Privacy Policy'), terms: page('/terms', 'Terms of Service') })}</p><form data-join><label>${t('First name')}<input name="name" maxlength="20" autocomplete="given-name" required value="${esc(name)}"></label>${TROUBLE}<div class="stack"><button class="go wide">${t('Create with a Passkey')}</button><button class="plain" type="button" data-sign>${t('I Have an Account')}</button></div></form>`);
 }
 function accountBox() {
-  box(esc(me.name), `<p>Matches you score with Umpire come here by themselves once you’re signed in on iPhone.</p><div class="stack"><button class="plain" data-out>Sign Out</button><button class="plain" data-close>Done</button><button class="quiet" style="justify-self:center" data-leave>Delete Account</button></div>`);
+  box(esc(me.name), `<p>${t('Matches you score with Umpire come here by themselves once you’re signed in on iPhone.')}</p><div class="stack"><button class="plain" data-out>${t('Sign Out')}</button>${DONE}<button class="quiet" style="justify-self:center" data-leave>${t('Delete Account')}</button></div>`);
 }
 const matchOf = (id) => me.matches.find((m) => m.id === id);
 function shareBox(m) {
   const address = `${location.origin}/m/${m.link}`;
-  box('Share This Match', `<p>Anyone with the link sees this match and its numbers, with no account. Stop Sharing ends the link at once.</p><input class="address" readonly aria-label="Link" value="${esc(address)}"><label class="tick"><input type="checkbox" data-initials="${m.id}"${m.initials ? ' checked' : ''}>Show initials instead of names</label>${TROUBLE}<div class="stack"><button class="go wide" autofocus data-copy="${esc(address)}">Copy Link</button><button class="plain" data-stop="${m.id}">Stop Sharing</button>${DONE}</div>`);
+  box(t('Share This Match'), `<p>${t('Anyone with the link sees this match and its numbers, with no account. Stop Sharing ends the link at once.')}</p><input class="address" readonly aria-label="${t('Link')}" value="${esc(address)}"><label class="tick"><input type="checkbox" data-initials="${m.id}"${m.initials ? ' checked' : ''}>${t('Show initials instead of names')}</label>${TROUBLE}<div class="stack"><button class="go wide" autofocus data-copy="${esc(address)}">${t('Copy Link')}</button><button class="plain" data-stop="${m.id}">${t('Stop Sharing')}</button>${DONE}</div>`);
 }
 
 // One thing at a time, its button waiting; what stops it is said where it was asked.
@@ -226,7 +241,7 @@ async function doing(button, fn) {
   busy = true;
   if (button) button.disabled = true;
   try { await fn(); } catch (e) {
-    const words = e instanceof Trouble ? e.message : 'The passkey couldn’t be used. Try again.';
+    const words = e instanceof Trouble ? e.message : t('The passkey couldn’t be used. Try again.');
     if ($('box').open && $('trouble')) $('trouble').textContent = words; else toast(words);
     if (e.status === 401) { close(); go(); }
   }
@@ -242,12 +257,12 @@ async function entered() {
     if (!me.matches.some((m) => m.id === link.match.id)) { await ask('POST', 'keep', { token: link.token, side: Number(who[0]), i: Number(who[1]) }); await load(); }
     link.has = true;
     close();
-    toast('Kept with your matches');
+    toast(t('Kept with your matches'));
     to(`/matches/${addressOf(link.match.id)}`);
     return;
   }
   close();
-  if (location.pathname === '/') to('/matches'); else go();
+  if (document.querySelector('main.bare')) to('/matches'); else go();
 }
 
 document.addEventListener('click', (e) => {
@@ -262,15 +277,15 @@ document.addEventListener('click', (e) => {
   else if ('new' in d) newBox();
   else if ('again' in d) go();
   else if ('in' in d) doing(b, async () => { const passkey = await use(await ask('POST', 'passkey', {})); if (!passkey) return; await ask('POST', 'sign-in', { passkey }); await entered(); });
-  else if ('out' in d) doing(b, async () => { await ask('POST', 'sign-out', {}); me = null; was.in = false; close(); if (link) link.has = false; go.asked = true; if (location.pathname.startsWith('/m/')) go(); else location.assign('/'); });
-  else if ('leave' in d) box('Delete Your Account?', `<p>Your account, its matches here and every link you’ve shared are deleted for good. Matches on your iPhone stay there.</p>${TROUBLE}<div class="stack"><button class="plain" data-close>Keep Account</button><button class="quiet" style="justify-self:center" data-leave-now>Delete Account</button></div>`);
-  else if ('leaveNow' in d) doing(b, async () => { await ask('DELETE', 'me', {}); me = null; was.in = false; location.assign('/'); });
+  else if ('out' in d) doing(b, async () => { await ask('POST', 'sign-out', {}); me = null; was.in = false; close(); if (link) link.has = false; go.asked = true; if (location.pathname.startsWith('/m/')) go(); else location.assign(pathIn(lang, '/')); });
+  else if ('leave' in d) box(t('Delete Your Account?'), `<p>${t('Your account, its matches here and every link you’ve shared are deleted for good. Matches on your iPhone stay there.')}</p>${TROUBLE}<div class="stack"><button class="plain" data-close>${t('Keep Account')}</button><button class="quiet" style="justify-self:center" data-leave-now>${t('Delete Account')}</button></div>`);
+  else if ('leaveNow' in d) doing(b, async () => { await ask('DELETE', 'me', {}); me = null; was.in = false; location.assign(pathIn(lang, '/')); });
   else if (d.seat) { seat = d.seat; if (me) doing(b, entered); else signInBox(); }
   else if (d.share) { const m = matchOf(d.share); if (m.link) shareBox(m); else doing(b, async () => { m.link = (await ask('POST', 'links', { match: m.id })).link; m.initials = false; draw(); shareBox(m); }); }
-  else if (d.stop) doing(b, async () => { await ask('DELETE', 'links', { match: d.stop }); matchOf(d.stop).link = null; draw(); close(); toast('The link has stopped working'); });
-  else if (d.copy) navigator.clipboard.writeText(d.copy).then(() => { close(); toast('Link copied'); }, () => { const i = document.querySelector('.address'); i.focus(); i.select(); $('trouble').textContent = 'Copy the link above.'; });
-  else if (d.delete) { const m = matchOf(d.delete); box(m.kept ? 'Remove This Match?' : 'Delete This Match?', `<p>${m.kept ? 'It leaves your matches. Whoever scored it keeps theirs.' : 'It’s deleted here and on your iPhone, and its link stops working. This can’t be undone.'}</p>${TROUBLE}<div class="stack"><button class="plain" data-close>Keep Match</button><button class="quiet" style="justify-self:center" data-delete-now="${m.id}">${m.kept ? 'Remove Match' : 'Delete Match'}</button></div>`); }
-  else if (d.deleteNow) doing(b, async () => { await ask('PUT', 'matches', { gone: [d.deleteNow] }); me.matches = me.matches.filter((m) => m.id !== d.deleteNow); close(); to('/matches'); toast('Match deleted'); });
+  else if (d.stop) doing(b, async () => { await ask('DELETE', 'links', { match: d.stop }); matchOf(d.stop).link = null; draw(); close(); toast(t('The link has stopped working')); });
+  else if (d.copy) navigator.clipboard.writeText(d.copy).then(() => { close(); toast(t('Link copied')); }, () => { const i = document.querySelector('.address'); i.focus(); i.select(); $('trouble').textContent = t('Copy the link above.'); });
+  else if (d.delete) { const m = matchOf(d.delete); box(t(m.kept ? 'Remove This Match?' : 'Delete This Match?'), `<p>${t(m.kept ? 'It leaves your matches. Whoever scored it keeps theirs.' : 'It’s deleted here and on your iPhone, and its link stops working. This can’t be undone.')}</p>${TROUBLE}<div class="stack"><button class="plain" data-close>${t('Keep Match')}</button><button class="quiet" style="justify-self:center" data-delete-now="${m.id}">${t(m.kept ? 'Remove Match' : 'Delete Match')}</button></div>`); }
+  else if (d.deleteNow) doing(b, async () => { await ask('PUT', 'matches', { gone: [d.deleteNow] }); me.matches = me.matches.filter((m) => m.id !== d.deleteNow); close(); to('/matches'); toast(t('Match deleted')); });
 });
 document.addEventListener('change', (e) => {
   const { initials } = e.target.dataset;
@@ -288,6 +303,7 @@ document.addEventListener('submit', (e) => {
 addEventListener('popstate', () => { if (swapped && !/^\/(matches|players|m)(\/|$)/.test(location.pathname)) location.reload(); else go(false); });
 document.addEventListener('visibilitychange', hearMore);
 addEventListener('scroll', () => $('top').classList.toggle('on', scrollY > 12), { passive: true });
+dress();
 about();
 let width = innerWidth;
 addEventListener('resize', () => { if (innerWidth !== width) { width = innerWidth; draw(); } });

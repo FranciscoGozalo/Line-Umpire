@@ -10,8 +10,9 @@ import { join } from 'node:path';
 import { after, before, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { recordings } from '../../src/core/calls.js';
-import { FOOT, shell } from '../shared/shell.js';
-import { NAME, PROMISE, SITE } from '../shared/site.js';
+import { CHROME, LANGS, PATHS, TAGS, pathIn } from '../shared/chrome.js';
+import { shell } from '../shared/shell.js';
+import { NAME, SITE } from '../shared/site.js';
 import { APP_STORE } from '../shared/store.js';
 
 const web = fileURLToPath(new URL('..', import.meta.url));
@@ -25,32 +26,45 @@ const built = (store) => {
 before(() => { room = mkdtempSync(join(tmpdir(), 'umpire-site-')); soon = built(''); sale = built(ADDRESS); });
 after(() => rmSync(room, { recursive: true, force: true }));
 
-const pagesOf = (dir) => readdirSync(dir).filter((f) => f.endsWith('.html'));
+// every page, in every language: help.html, pt-br/help.html
+const FOLDERS = Object.values(PATHS).map((p) => (p ? `${p.slice(1)}/` : ''));
+const pagesOf = (dir) => FOLDERS.flatMap((at) => readdirSync(join(dir, at)).filter((f) => f.endsWith('.html')).map((f) => at + f));
+const langOf = (file) => LANGS.find((l) => PATHS[l] && file.startsWith(`${PATHS[l].slice(1)}/`)) || 'en';
+const pathOf = (file) => `/${file.replace(/(^|\/)index\.html$/, '$1').replace('.html', '')}`;
 const read = (dir, file) => readFileSync(join(dir, file), 'utf8');
 const text = (html) => html.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>|<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ');
 const tags = (html, name) => [...html.matchAll(new RegExp(`<${name}\\b([^>]*)>`, 'g'))].map((m) => Object.fromEntries([...m[1].matchAll(/([a-z-]+)(?:="([^"]*)")?/g)].map((a) => [a[1], a[2] ?? ''])));
 
-function framed(html, where) {
-  assert.match(html, /^<!DOCTYPE html>\n<html lang="en-GB">/, `${where}: its language`);
-  assert.match(html, /<body>\n<a class="skip" href="#page">Skip to the content<\/a>/, `${where}: Skip to the content comes first`);
-  assert.match(html, /<header id="top">[\s\S]*?<a class="brand" href="\/"[^>]*>[\s\S]*?<button id="account"[\s\S]*?<\/header>/, `${where}: the bar, with the name and the account`);
+function framed(html, where, lang = 'en', own = false) {
+  const c = CHROME[lang];
+  assert.ok(html.startsWith(`<!DOCTYPE html>\n<html lang="${TAGS[lang]}" data-language="${own ? '' : lang}">`), `${where}: its language`);
+  assert.ok(html.includes(`<body>\n<a class="skip" href="#page">${c.skip}</a>`), `${where}: Skip to the content comes first`);
+  const bar = /<header id="top">[\s\S]*?<\/header>/.exec(html)?.[0] || '';
+  assert.ok(bar.includes(`<a class="brand" href="${pathIn(lang, '/')}"`), `${where}: the name, and the way home`);
+  // the bar's end is one and the same signed in or out: the language's flag, then the account
+  assert.match(bar, /<nav id="nav" [^>]*hidden>[\s\S]*<div class="top-actions"><span data-language-switch><\/span><button id="account" class="account" type="button" aria-label="[^"]+"><svg [\s\S]*?<\/svg><span class="account-word">[^<]+<\/span><\/button><\/div>/, `${where}: the flag, then the account`);
+  assert.ok(html.indexOf('<script src="/language.js"></script>') < html.indexOf('</head>') && html.includes('<script src="/language.js"></script>'), `${where}: its language is known before it is drawn`);
   assert.match(html, /<main class="(wrap|bare)" id="page" tabindex="-1">/, `${where}: its content, where Skip to the content lands`);
   const foot = /<footer>([\s\S]*?)<\/footer>/.exec(html)?.[1];
   assert.ok(foot, `${where}: the foot`);
-  for (const [to, words] of FOOT) assert.ok(foot.includes(`<a href="${to}">${words}</a>`), `${where}: ${words} in the foot`);
+  for (const [to, words] of c.foot) assert.ok(foot.includes(`<a href="${pathIn(lang, to)}">${words}</a>`), `${where}: ${words} in the foot`);
   assert.match(foot, /© 2026 /, `${where}: whose it is`);
-  assert.match(text(foot), /Apple Watch, .*iPhone, .*are trademarks of Apple Inc\., registered in the U\.S\. and other countries and regions\. App Store is a service mark of Apple Inc\./, `${where}: Apple's credit line`);
+  assert.match(text(foot), /Apple Watch, .*iPhone, /, `${where}: Apple's credit line`);
+  if (lang === 'en') assert.match(text(foot), /are trademarks of Apple Inc\., registered in the U\.S\. and other countries and regions\. App Store is a service mark of Apple Inc\./, `${where}: Apple's credit line`);
+  else assert.ok(foot.includes(c.credit('')) || foot.includes(c.credit(ADDRESS)), `${where}: Apple's credit line in its language`);
   assert.match(html, /<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">/, `${where}: fits a phone`);
   assert.match(html, /<title>[^<]+<\/title>/);
   assert.match(html, /<meta name="description" content="[^"]{20,}">/, `${where}: says what it is`);
-  assert.ok(html.includes(`<meta property="og:image" content="${SITE}/og-v2.jpg">`), `${where}: a picture for its link`);
+  assert.ok(html.includes(`<meta property="og:image" content="${SITE}/og-v2${PATHS[lang].replace('/', '-')}.jpg">`), `${where}: a picture for its link`);
 }
 
 test('every page is in the one frame: the bar, Skip to the content, and the foot with Apple’s credit line', () => {
   const pages = pagesOf(soon);
   for (const must of ['index.html', 'app.html', 'help.html', 'contact.html', 'accessibility.html', 'privacy.html', 'terms.html', 'thanks.html', '404.html']) assert.ok(pages.includes(must), `${must} is built`);
-  for (const dir of [soon, sale]) for (const file of pagesOf(dir)) framed(read(dir, file), file);
-  framed(shell({ title: 'Morag v Sam', about: 'Morag won 2–6 6–4 12–10, from a set down.' }), 'the page a match’s link opens');
+  for (const at of FOLDERS.slice(1)) assert.deepEqual(pages.filter((f) => f.startsWith(at)).map((f) => f.slice(at.length)).sort(), ['404.html', 'accessibility.html', 'contact.html', 'help.html', 'index.html', 'privacy.html', 'thanks.html'], `${at}: the pages written out in it`);
+  for (const dir of [soon, sale]) for (const file of pagesOf(dir)) framed(read(dir, file), file, langOf(file), file === 'app.html');
+  framed(shell({ own: true, title: 'Morag v Sam', about: 'Morag won 2–6 6–4 12–10, from a set down.' }), 'the page a match’s link opens', 'en', true);
+  assert.match(readFileSync(join(web, 'netlify/functions/link.mjs'), 'utf8'), /shell\(\{ own: true,/, 'which puts its words in as the reader’s language has them');
 });
 
 test('a page loads only what the site’s rules allow: its own scripts and styles, nothing written into it', () => {
@@ -75,14 +89,13 @@ test('nobody’s email address is on a page, and nothing says a price', () => {
     assert.doesNotMatch(html, /[A-Z0-9._%+-]+@[A-Z0-9-]+\.[A-Z]{2,}/i, `${file}: no email address`);
     assert.doesNotMatch(html, /mailto:/i, `${file}: no link that writes an email`);
   }
-  for (const dir of [soon, sale]) assert.doesNotMatch(text(read(dir, 'index.html')), /[£$€]|\bprice|\bbuy\b|\bpurchase|\bsubscri|\bpaid\b|\bfree of charge/i, 'the first page leaves the price to the App Store');
+  for (const dir of [soon, sale]) for (const at of FOLDERS) assert.doesNotMatch(text(read(dir, `${at}index.html`)), /[£$€]|\bprice|\bbuy\b|\bpurchase|\bsubscri|\bpaid\b|\bfree of charge|\bpreço|\bprecio|\bcomprar?\b|\bassinatura|\bsuscri|\bgr[aá]tis/i, 'the first page leaves the price to the App Store');
 });
 
 test('the first page: the promise, a match in order, and pictures that keep their room and say what they show', () => {
   const html = read(soon, 'index.html');
-  assert.ok(html.includes(`<title>${NAME}: ${PROMISE}</title>`), 'its title is the name, then the promise');
+  for (const l of LANGS) assert.ok(read(soon, `${PATHS[l] ? `${PATHS[l].slice(1)}/` : ''}index.html`).includes(`<title>${NAME}: ${CHROME[l].promise}</title>`), 'its title is the name, then the promise');
   assert.match(html, /<h1 id="promise">Your own umpire, on&nbsp;every&nbsp;court\.<\/h1>/);
-  assert.equal(PROMISE, 'Your own umpire, on every court.');
   const order = ['set-up', 'toss', 'apple-watch', 'calls', 'after', 'try', 'share', 'kept', 'trends', 'iphone-duo', 'privacy', 'more', 'questions', 'about', 'companion', 'get'];
   const found = [...html.matchAll(/<section class="[^"]*" id="([a-z-]+)"/g)].map((m) => m[1]);
   assert.deepEqual(found, order, 'its chapters, in the order a match is played');
@@ -104,7 +117,13 @@ test('the first page: the promise, a match in order, and pictures that keep thei
   assert.match(html, /<a class="text-link" href="\/matches">See Your Matches<\/a>/, 'the way to your matches');
   assert.match(html, /<div id="sample"><\/div>/, 'the match to slide along');
   assert.match(html, /href="https:\/\/the-tennis-broker\.netlify\.app\/"/, 'The Tennis Broker, by the same developer');
-  assert.ok(Buffer.byteLength(html) < 40 * 1024, 'the page itself is light');
+  for (const at of FOLDERS) {
+    const page = read(soon, `${at}index.html`);
+    assert.ok(Buffer.byteLength(page) < 40 * 1024, 'the page itself is light');
+    assert.deepEqual([...page.matchAll(/<section class="[^"]*" id="([a-z-]+)"/g)].map((m) => m[1]), order, 'the same chapters in each language');
+  }
+  for (const at of FOLDERS.slice(1)) assert.match(text(read(soon, `${at}index.html`)), /O app está em inglês\.|La app está en inglés\./, 'which say that the app itself is in English');
+  for (const at of FOLDERS.slice(1)) assert.match(read(soon, `${at}index.html`), new RegExp(`src="/site/${at}broker-draw-light\\.webp"`), 'with The Tennis Broker as it is in the language');
   // the photograph across the page is chosen by the width it's shown at, so it has a limit of its own
   const heavy = readdirSync(join(soon, 'site')).filter((f) => f.endsWith('.webp') && !f.startsWith('park-') && statSync(join(soon, 'site', f)).size > 130 * 1024);
   assert.deepEqual(heavy, [], 'no picture is heavy');
@@ -233,6 +252,13 @@ test('until the app is on sale the page says so in words; once it is, Apple’s 
   const [before, onSale] = [read(soon, 'index.html'), read(sale, 'index.html')];
   assert.equal((before.match(/<p class="store soon">Coming soon to the App&nbsp;Store\.<\/p>/g) || []).length, 2, 'at the opening and at the close');
   assert.doesNotMatch(before, /app-store-badge|apps\.apple\.com|class="badge"/);
+  for (const l of LANGS.slice(1)) {
+    const at = `${PATHS[l].slice(1)}/index.html`;
+    const file = `app-store-badge${PATHS[l].replace('/', '-')}.svg`;
+    assert.equal(read(soon, at).split(`<p class="store soon">${CHROME[l].soon}</p>`).length, 3, `${l}: the same words in it`);
+    assert.equal(read(sale, at).split(`<img src="/${file}" alt="${CHROME[l].badge}"`).length, 3, `${l}: Apple’s own badge in it`);
+    assert.ok(!existsSync(join(soon, file)) && existsSync(join(sale, file)));
+  }
   assert.ok(!existsSync(join(soon, 'app-store-badge.svg')), 'no badge is published before there is somewhere for it to lead');
   assert.doesNotMatch(text(before), /the Apple logo/, 'Apple’s logo isn’t credited where it isn’t shown');
   const badges = [...onSale.matchAll(/<p class="store"><a class="badge" href="([^"]+)"><img src="\/app-store-badge\.svg" alt="Download on the App Store" width="120" height="40"><\/a><\/p>/g)];
@@ -243,28 +269,36 @@ test('until the app is on sale the page says so in words; once it is, Apple’s 
 });
 
 test('search engines are told what may be listed: the pages anyone may read, never somebody’s matches', () => {
-  const map = [...read(soon, 'sitemap.xml').matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
-  assert.deepEqual(map, ['/', '/help', '/contact', '/privacy', '/terms', '/accessibility'].map((p) => SITE + p));
+  const sitemap = read(soon, 'sitemap.xml');
+  const map = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
+  assert.deepEqual([...map].sort(), [...['/', '/help', '/contact', '/privacy', '/accessibility'].flatMap((p) => LANGS.map((l) => SITE + pathIn(l, p))), `${SITE}/terms`].sort());
+  assert.equal((sitemap.match(/<xhtml:link /g) || []).length, 5 * 3 * 3, 'each naming its page in the three languages');
   const robots = read(soon, 'robots.txt');
   assert.ok(robots.includes(`Sitemap: ${SITE}/sitemap.xml`));
   for (const kept of ['/m/', '/api/', '/matches', '/players']) assert.ok(robots.includes(`Disallow: ${kept}`), `${kept} is kept from them`);
   for (const file of pagesOf(soon)) {
     const html = read(soon, file);
-    const listed = map.includes(SITE + (file === 'index.html' ? '/' : `/${file.replace('.html', '')}`));
+    const listed = map.includes(SITE + pathOf(file));
     assert.equal(/<meta name="robots" content="noindex">/.test(html), !listed, `${file}: ${listed ? 'listed' : 'not listed'}`);
-    if (listed) assert.match(html, new RegExp(`<link rel="canonical" href="${SITE}/[a-z]*">`), `${file}: its one address`);
+    if (listed) assert.ok(html.includes(`<link rel="canonical" href="${SITE}${pathOf(file)}">`), `${file}: its one address`);
+    const others = [...html.matchAll(/<link rel="alternate" hreflang="([^"]+)" href="([^"]+)">/g)].map((m) => [m[1], m[2]]);
+    const path = pathOf(file).slice(PATHS[langOf(file)].length) || '/';
+    if (['app.html', 'terms.html'].includes(file)) assert.deepEqual(others, [], `${file}: one address`);
+    else assert.deepEqual(others, [...LANGS.map((l) => [l, SITE + pathIn(l, path)]), ['x-default', SITE + path]], `${file}: named in each language, itself among them`);
   }
 });
 
 test('a link to the site shows the promise: a picture 1200 by 630, and light enough for a message', () => {
-  const b = readFileSync(join(soon, 'og-v2.jpg'));
-  assert.equal(b.readUInt16BE(0), 0xffd8, 'a JPEG');
-  let at = 2; let size = null;
-  while (at < b.length && !size) {
-    const marker = b.readUInt16BE(at); const length = b.readUInt16BE(at + 2);
-    if (marker >= 0xffc0 && marker <= 0xffcf && ![0xffc4, 0xffc8, 0xffcc].includes(marker)) size = [b.readUInt16BE(at + 7), b.readUInt16BE(at + 5)];
-    at += 2 + length;
+  for (const lang of LANGS) {
+    const b = readFileSync(join(soon, `og-v2${PATHS[lang].replace('/', '-')}.jpg`));
+    assert.equal(b.readUInt16BE(0), 0xffd8, 'a JPEG');
+    let at = 2; let size = null;
+    while (at < b.length && !size) {
+      const marker = b.readUInt16BE(at); const length = b.readUInt16BE(at + 2);
+      if (marker >= 0xffc0 && marker <= 0xffcf && ![0xffc4, 0xffc8, 0xffcc].includes(marker)) size = [b.readUInt16BE(at + 7), b.readUInt16BE(at + 5)];
+      at += 2 + length;
+    }
+    assert.deepEqual(size, [1200, 630]);
+    assert.ok(b.length < 300 * 1024);
   }
-  assert.deepEqual(size, [1200, 630]);
-  assert.ok(b.length < 300 * 1024);
 });

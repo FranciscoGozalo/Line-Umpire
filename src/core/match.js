@@ -38,6 +38,7 @@ import { FORMAT, board, isDecider, newScore, point, turnNow } from './score.js';
 import { announce, correction, faulted, opening, replayed, say, time, toServe, whoFor } from './calls.js';
 import { fnv, idsOf } from './lines.js';
 import { namesInPlay } from './naming.js';
+import { plain } from './wording.js';
 
 // a whole name, as it is kept: "Maria da Conceição Albuquerque Figueiredo" and room to spare
 const NAME_MOST = 60;
@@ -84,7 +85,8 @@ export const voices = (setup) => [...spokenNames(setup), ...playNames(setup).fla
 
 // What a side is called on the screen when it has no name: the scorer's own is You, or Us in doubles.
 export const ownSide = (setup) => (setup.kind === 'doubles' ? 'Us' : 'You');
-export const sideLabels = (setup) => sideNames(setup).map((n, i) => n || (i === 0 ? ownSide(setup) : 'Them'));
+// put: how a side with no name is called (wording.js)
+export const sideLabels = (setup, put = plain) => sideNames(setup).map((n, i) => n || put(i === 0 ? ownSide(setup) : 'Them', { doubles: setup.kind === 'doubles' }));
 
 export function formatWords(format) {
   const f = formatOf(format);

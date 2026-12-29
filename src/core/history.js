@@ -3,7 +3,8 @@
    Your side is the match's first, whoever wears the Watch being the first of it; a record says whose it is where it could be either's. */
 import { resultOf, sideLabels, winnerOf } from './match.js';
 import { statsFor, tallyOf } from './players.js';
-import { long, percent } from './stats.js';
+import { long, percent, whoIs } from './stats.js';
+import { plain } from './wording.js';
 
 const SHOWN = [['all', 'All'], ['singles', 'Singles'], ['doubles', 'Doubles']];
 /* The kinds there are to choose from, [[id, words]]: only where both have been played. */
@@ -27,10 +28,9 @@ export function monthsOf(matches) {
 // The years there are, the latest first.
 export const yearsOf = (matches) => [...new Set(matches.map((m) => monthIn(m.id).year))].sort((a, b) => b - a);
 
-const within = (name) => ({ You: 'you', Us: 'us', Them: 'them' }[name] || name);
 /* The best there has been of each thing: [{ id, title, value, by, match }], by being who it was, or who it was against; those
    nobody has come near left out. */
-export function recordsOf(matches) {
+export function recordsOf(matches, say = plain) {
   const out = [];
   const best = (id, title, figure, words, by, least = 1) => {
     let top = null;
@@ -40,11 +40,11 @@ export function recordsOf(matches) {
       const n = s && figure(s, m);
       if (n && (!top || n > top.n)) top = { n, m, s };
     }
-    if (top && top.n >= least) out.push({ id, title, value: words(top.n, top.s), by: by(top.m, top.s), match: top.m.id });
+    if (top && top.n >= least) out.push({ id, title: say(title), value: words(top.n, top.s), by: by(top.m, top.s), match: top.m.id });
   };
-  const against = (m) => `Against ${within(sideLabels(m.setup)[1])}`;
-  const both = (m) => sideLabels(m.setup).join(' v ');
-  const whose = (side) => (m) => `Won by ${within(sideLabels(m.setup)[side(m)])}`;
+  const against = (m) => say('Against {who}', whoIs(m, 1, say));
+  const both = (m) => sideLabels(m.setup, say).join(` ${say('v')} `);
+  const whose = (side) => (m) => say('Won by {who}', whoIs(m, side(m), say));
   best('longest', 'Longest Match', (s) => s.minutes, (n) => long(n), both, 20);
   best('points', 'Most Points', (s) => s.played, String, both, 30);
   best('aces', 'Most Aces', (s) => (s.shots ? s.shots.aces[0] : 0), String, against, 2);
@@ -53,10 +53,10 @@ export function recordsOf(matches) {
   best('first', 'Most First Serves In', (s) => (s.tapped[0] && s.first.of[0] + s.second.of[0] >= 20 ? percent(s.first.of[0], s.first.of[0] + s.second.of[0]) : 0), (n) => `${n}%`, against, 40);
   best('run', 'Most Points in a Row', (s) => s.runs.points[0], String, against, 5);
   best('games', 'Most Games in a Row', (s) => s.runs.games[0], String, against, 4);
-  best('saved', 'Break Points Saved', (s) => s.breaks.of[1] - s.breaks.won[1], (n, s) => `${n} of ${s.breaks.of[1]}`, against, 3);
-  best('comeback', 'Biggest Comeback', (s) => (s.back && s.back.side === 0 ? s.back.from[1] - s.back.from[0] : 0), (n, s) => `From ${s.back.from.join('–')}`, against, 2);
+  best('saved', 'Break Points Saved', (s) => s.breaks.of[1] - s.breaks.won[1], (n, s) => say('{n} of {of}', { n, of: s.breaks.of[1] }), against, 3);
+  best('comeback', 'Biggest Comeback', (s) => (s.back && s.back.side === 0 ? s.back.from[1] - s.back.from[0] : 0), (n, s) => say('From {score}', { score: s.back.from.join('–') }), against, 2);
   best('match', 'Match Points Saved', (s, m) => (winnerOf(m) === 0 ? s.saved : 0), String, against);
-  best('game', 'Longest Game', (s) => (s.game ? s.game.points : 0), (n) => `${n} points`, (m, s) => whose(() => s.game.winner)(m), 10);
+  best('game', 'Longest Game', (s) => (s.game ? s.game.points : 0), (n) => say('{n} points', { n }), (m, s) => whose(() => s.game.winner)(m), 10);
   return out;
 }
 

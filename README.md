@@ -959,6 +959,25 @@ for reading a players list (src/broker.js).
   each name, as And So Much More is on The Tennis Broker's site ("use lucide on the umpire"): Lucide's own, `web/assets/lucide`, ISC, the
   licence kept with them and on the site. The Tennis Broker has a card near the foot as Umpire's social companion ("as in from the same
   creator"), its picture from its own site. Its voice speaks the alarms there, not the court calls, which two lines here had wrong.
+- **In three languages, and the bar as The Tennis Broker's** (Francisco, 29 December 2026: "Have the site languages available and presented
+  like the tennis broker, same for when the user is logged in/logged out"): English, Português (Brasil) and Español, as that site has. The
+  bar ends the same way signed in or out, on every page: the flag of the language being read, whose tap opens the three, then Your
+  Account, a person in a circle in the same glass, its words beside it from 900 points across. Signed in, Matches · Players stand in the
+  middle. On a phone Get the App will take the flag's and the account's place, and the name gives way where the two don't fit (measured).
+  - **Which one** is `shared/decide.js`, The Tennis Broker's own rules: the flag's choice kept in the browser, else what the tab has been
+    reading, else the browser's own, else English; `?lang=` asks for one. `/language.js` runs before anything is drawn, and nothing in
+    English is shown on the way to another. The pages to read have an address in each (`/pt-br/help`), named to search engines; your
+    matches, your players and a match's link keep one, and put their words in as they open (`site/tongue.js` `t`).
+  - **The words.** The frame's are `shared/chrome.js`; the first page's `words/first.<language>.json`, looked up piece by piece as it is
+    built, a piece without its words stopping the build; the others are whole pages in `pages/<language>/`; the signed-in pages' and the
+    server's answers `words/<language>.js`. A match's own sentences are written afresh in each, never put together from English: the
+    core's word-makers take a voice (`src/core/wording.js`), and in the app, which has none but English, say exactly what they did (2,600
+    made-up matches, 17,963 sentences, compared).
+  - **What stays in English, and says so.** The app, and so its pictures and the umpire's calls; the Terms of Service, under a line in the
+    reader's language; a link's preview, read before anybody has opened it. The Privacy Policy is a translation, and says the English is
+    the one that applies. Nobody whose own language either is has read them yet.
+  - `test/language.test.mjs` draws the match page over 360 matches of every kind in each language and fails on a word left in English, a
+    gap left unfilled or a figure that differs; `tools/look.mjs` and `tools/try.mjs` go through every page in the three.
 - **Its first page sells the app** (Francisco, 27 December 2026, of the first: "The website is very amateurish. I would expect the same
   level of attention and care as the tennis broker one"; then "by morning I want a fully polished website too, ready for sales"): one page
   that follows a match (set it up, toss, tap who won the point, hear every call, every match told, a reel a picture a report, keep every
@@ -972,7 +991,7 @@ for reading a players list (src/broker.js).
   anything is wider than its screen), `tools/try.mjs` tries Hear a Call and the bar before and after the app is on sale, `tools/og.mjs`
   makes the link's picture, and `test/site.test.mjs` fails on any page without the bar, the footer or the skip link. No price is on it.
 - **The promise is "Your own umpire, on every court."** (Francisco chose it on 28 December 2026; until then, "Your score, called out
-  loud."). It is `shared/site.js` `PROMISE`: the first page's headline and its close, every page's title, the link's picture
+  loud."). It is `shared/chrome.js` `promise`: the first page's headline and its close, every page's title, the link's picture
   (`public/og-v2.jpg`; a new picture takes a new name, since chat apps keep the old one for a link they've seen) and the app's own welcome
   (`src/screens/Home.js`). It is two lines at every width, "Your own umpire," and "on every court.": the type is sized from the room
   there is (`site/first.css`). The App Store's subtitle stays "Your score, called out loud.": the promise is 32 characters and Apple

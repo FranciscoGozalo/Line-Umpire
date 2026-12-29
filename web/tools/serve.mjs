@@ -27,9 +27,9 @@ export async function serve(port = 0, folder = null) {
       r.end(Buffer.from(await out.arrayBuffer()));
       return;
     }
-    const at = url.pathname === '/' ? '/index.html' : /^\/(matches|players)(\/|$)/.test(url.pathname) ? '/app.html' : [url.pathname, `${url.pathname}.html`].find((p) => /\.\w+$/.test(p) && !p.includes('..') && existsSync(file(p)));
+    const at = /^\/(matches|players)(\/|$)/.test(url.pathname) ? '/app.html' : [url.pathname.endsWith('/') ? `${url.pathname}index.html` : url.pathname, `${url.pathname}.html`].find((p) => /\.\w+$/.test(p) && !p.includes('..') && existsSync(file(p)));
     r.writeHead(at ? 200 : 404, { 'content-type': KINDS[(at || '.html').split('.').pop()] || 'application/octet-stream', 'content-security-policy': RULES });
-    r.end(readFileSync(file(at || '/404.html')));
+    r.end(readFileSync(file(at || `${/^\/(pt-br|es)\//.exec(url.pathname)?.[0] || '/'}404.html`)));
   });
   await new Promise((ready) => server.listen(port, 'localhost', ready));
   return { address: `http://localhost:${server.address().port}`, db, stop: async () => { server.closeAllConnections(); server.close(); await db.close(); } };

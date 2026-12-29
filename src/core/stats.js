@@ -1,7 +1,8 @@
 /* What a match was made of, worked out from who won each point and when (match.js): the numbers on iPhone's match page
    and in its reel. Sides are 0 and 1 throughout; a figure for both is [side 0's, side 1's]. */
 import { board, isDecider, newScore, point } from './score.js';
-import { isPair, playNames, serverOf, sideLabels, startOfPlay, stateOf, wholeOf, winnerOf } from './match.js';
+import { plain } from './wording.js';
+import { isPair, playNames, serverOf, sideLabels, sideNames, startOfPlay, stateOf, wholeOf, winnerOf } from './match.js';
 
 const other = (side) => 1 - side;
 const HARD = 6; // points in a row worth a mention
@@ -359,6 +360,12 @@ export function playersTable(stats) {
 
 // a side with no name, inside a sentence
 const within = (name) => (['You', 'Us', 'Them'].includes(name) ? name.toLowerCase() : name);
+/* A side inside a sentence put through say (wording.js): { who, many, own: whether it is an unnamed side that is yours, doubles }. */
+export const whoIs = (match, side, say = plain) => {
+  const name = sideNames(match.setup)[side];
+  const doubles = match.setup.kind === 'doubles';
+  return { who: name || say(side ? 'them' : doubles ? 'us' : 'you', { doubles }), many: name ? name.includes(' & ') : doubles, own: !name && !side, doubles };
+};
 const severalIn = (name) => name.includes(' & ') || ['You', 'Us', 'Them'].includes(name);
 
 /* The shape of the match in a line, about whoever won it; what stood out in it is momentsOf's. */
@@ -380,37 +387,36 @@ export function storyOf(match, stats) {
 
 const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 const COUNT = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
-const counted = (n, one) => `${COUNT[n] || n} ${one}${n === 1 ? '' : 's'}`;
 
 /* The match in one sentence, under its score: how it was won, then the most telling thing about it. */
-export function taleOf(match, stats) {
+export function taleOf(match, stats, say = plain) {
   const s = stateOf(match);
-  if (!s.over) return winnerOf(match) == null ? 'Not finished.' : `${cap(within(sideLabels(match.setup)[match.retired]))} couldn’t go on.`;
+  if (!s.over) return winnerOf(match) == null ? say('Not finished.') : cap(say('{who} couldn’t go on.', whoIs(match, match.retired, say)));
   const w = s.winner;
   const last = s.sets[s.sets.length - 1];
   const sets = s.sets.map((x) => (x.match ? x.tiebreak : x.games)).map((g) => (g[w] > g[other(w)] ? w : other(w)));
   const how = sets[0] !== w ? 'From a set down' : sets.length === 3 ? (last.match ? 'In a match tie-break' : 'In a final set')
     : sets.length === 1 ? (last.match ? 'In a match tie-break' : last.tiebreak ? 'In a tie-break' : 'In one set') : 'In straight sets';
-  const more = stats.saved ? `with ${counted(stats.saved, 'match point')} saved`
-    : stats.points[w] < stats.points[other(w)] ? 'with fewer points won'
-      : stats.back && stats.back.side === w ? `after trailing ${stats.back.from[0]}–${stats.back.from[1]}${sets.length > 1 ? ` in the ${setWords(match, stats.back.set)}` : ''}`
-        : stats.ahead === 1 ? 'never behind' : null;
-  return `${how}${more ? `, ${more}` : ''}.`;
+  const more = stats.saved ? (stats.saved === 1 ? ['with one match point saved'] : ['with {n} match points saved', { n: COUNT[stats.saved] || stats.saved, count: stats.saved }])
+    : stats.points[w] < stats.points[other(w)] ? ['with fewer points won']
+      : stats.back && stats.back.side === w ? (sets.length > 1 ? ['after trailing {score} in the {set}', { score: stats.back.from.join('–'), set: say(setWords(match, stats.back.set)) }] : ['after trailing {score}', { score: stats.back.from.join('–') }])
+        : stats.ahead === 1 ? ['never behind'] : null;
+  return `${say(how)}${more ? `, ${say(...more)}` : ''}.`;
 }
 
 /* The moments worth a scene, the best first, two at most: { label, big, line }. */
-export function momentsOf(match, stats) {
-  const names = sideLabels(match.setup);
+export function momentsOf(match, stats, say = plain) {
+  const names = sideLabels(match.setup, say);
   const out = [];
   if (stats.back && stats.back.from[1] - stats.back.from[0] >= 2) {
     const { side, set, from, to } = stats.back;
-    out.push({ label: 'Comeback', big: `${to[0]}–${to[1]}`, line: `${names[side]}, from ${from[0]}–${from[1]} down in the ${setWords(match, set)}` });
+    out.push({ label: say('Comeback'), big: `${to[0]}–${to[1]}`, line: say('{name}, from {score} down in the {set}', { name: names[side], score: from.join('–'), set: say(setWords(match, set)) }) });
   }
   if (stats.game && stats.game.points >= LONG) {
     const { points, set, score } = stats.game;
-    out.push({ label: 'Longest Game', big: `${points} points`, line: `At ${Math.max(...score)}–${Math.min(...score)} in the ${setWords(match, set)}` });
+    out.push({ label: say('Longest Game'), big: say('{n} points', { n: points }), line: say('At {score} in the {set}', { score: `${Math.max(...score)}–${Math.min(...score)}`, set: say(setWords(match, set)) }) });
   }
-  if (stats.run.points >= HARD) out.push({ label: 'Longest Run', big: `${stats.run.points} in a row`, line: `Points won by ${within(names[stats.run.side])}` });
-  if (stats.saved) out.unshift({ label: 'Match Points Saved', big: String(stats.saved), line: `By ${within(names[stateOf(match).winner])}` });
+  if (stats.run.points >= HARD) out.push({ label: say('Longest Run'), big: say('{n} in a row', { n: stats.run.points }), line: say('Points won by {who}', whoIs(match, stats.run.side, say)) });
+  if (stats.saved) out.unshift({ label: say('Match Points Saved'), big: String(stats.saved), line: say('By {who}', whoIs(match, stateOf(match).winner, say)) });
   return out.slice(0, 2);
 }

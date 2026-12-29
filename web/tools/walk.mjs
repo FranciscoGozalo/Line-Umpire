@@ -143,6 +143,8 @@ await step('a match followed from its link as it is played, by initials when Mor
   await anyone.see('The first point is on its way.');
   // the light on the ground: three pictures moving, livelier while the match is played
   const light = () => anyone.page.evaluate(() => document.querySelector('.ground').getAnimations({ subtree: true }).filter((a) => /^wash-/.test(a.animationName)).map((a) => `${a.playState} ${a.playbackRate}`).join(', '));
+  // asked for as the board is drawn, and taken up by the browser a moment later
+  for (let i = 0; i < 20 && (await light()) !== 'running 2.6, running 2.6, running 2.6'; i++) await anyone.page.waitForTimeout(50);
   if (await light() !== 'running 2.6, running 2.6, running 2.6') throw new Error(`the light while a match is played: ${await light()}`);
   points('0010110001011010010011110');
   await told();
