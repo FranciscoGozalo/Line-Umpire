@@ -1,13 +1,11 @@
-# Umpire made for real and sent to TestFlight, on one of GitHub's Macs, for when Expo's builds of the month are spent (Francisco, 29 December
-# 2026). It is `eas build --local`: the same tool, profile and signing as a build on Expo's Macs, and the Xcode they have (27.1 when this was
-# written: macos-latest has 26, which leaves out what iPhone Duo and Apple's model need). Expo keeps the signing, the build number and the App
-# Store Connect key, and hands them to it for the key in this repository's secrets, EXPO_TOKEN, which Francisco put there.
+# Umpire archived for real on one of GitHub's Macs, for TestFlight, for when Expo's builds of the month are spent (Francisco, 29 December 2026).
+# It makes the app as `eas build` does, with the Xcode Expo's Macs have (27.1 when this was written: macos-latest has 26, which leaves out what
+# iPhone Duo and Apple's model need), and leaves it unsigned: this repository is public, and no key of any kind is put in it, or on its Macs.
+# tools/testflight.py then gives it its build number, signs it and checks it, where the keys already are, and `eas submit` sends it
+# (README, "Without one of Expo's builds").
 #
 # A push to the branch `testflight` is what starts it, and nothing else does:  git push origin <commit>:testflight
-#
-# This repository is public, and so are its runs: the app is not kept as an artifact, the whole log stays on the Mac, and only its own errors
-# are shown.
-name: TestFlight
+name: The app, unsigned
 
 on:
   push:
@@ -20,12 +18,8 @@ concurrency:
   group: testflight
   cancel-in-progress: false
 
-env:
-  EAS: eas-cli@28.5.0
-  EXPO_NO_CAPABILITY_SYNC: "1"
-
 jobs:
-  testflight:
+  archive:
     runs-on: xcode-27
     timeout-minutes: 90
     steps:
@@ -40,67 +34,46 @@ jobs:
         run: |
           sw_vers -productVersion
           xcodebuild -version
-          fastlane --version | tail -1
           pod --version
 
-      # first of all, as everything after it takes a while
-      - name: The key is there, and is Expo's
-        env:
-          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
-        run: |
-          if [ -z "$EXPO_TOKEN" ]; then echo "::error::There is no EXPO_TOKEN in this repository's secrets yet (Settings, Secrets and variables, Actions)."; exit 1; fi
-          if ! npx -y "$EAS" project:info > "$RUNNER_TEMP/who.log" 2>&1; then echo "::error::Expo doesn't take the key, or it isn't for this app's account."; exit 1; fi
-          grep fullName "$RUNNER_TEMP/who.log"
+      - name: Install
+        run: npm ci
+
+      - name: The reels' music
+        run: npm run music
 
       - name: Tests
-        run: |
-          npm ci
-          npm run music
-          npm test
+        run: npm test
 
-      - name: Build
+      - name: The native project
+        run: npx expo prebuild --platform ios --clean
+
+      - name: Archive
         env:
-          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          NODE_ENV: production
         run: |
-          LOG="$RUNNER_TEMP/build.log"
-          if npx -y "$EAS" build --platform ios --profile production --local --non-interactive --freeze-credentials --output "$RUNNER_TEMP/umpire.ipa" > "$LOG" 2>&1; then
-            echo "built"
-          else
-            grep -n -i -E "error|failed|not found|missing" "$LOG" | grep -v -i "warning" | sed -E 's/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/[email]/g' | cut -c1-300 | tail -60
-            exit 1
-          fi
+          set -o pipefail
+          xcodebuild archive -workspace ios/Umpire.xcworkspace -scheme Umpire -configuration Release -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/umpire.xcarchive" -derivedDataPath "$RUNNER_TEMP/derived" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" > "$RUNNER_TEMP/archive.log" 2>&1 \
+            || { grep -n -E "error:|\*\* |fatal" "$RUNNER_TEMP/archive.log" | cut -c1-400 | tail -40; exit 1; }
+          tail -2 "$RUNNER_TEMP/archive.log"
 
-      - name: What was built
+      - name: Pack
         run: |
           set -e
-          mkdir "$RUNNER_TEMP/made" && unzip -q "$RUNNER_TEMP/umpire.ipa" -d "$RUNNER_TEMP/made"
-          APP=$(ls -d "$RUNNER_TEMP"/made/Payload/*.app)
-          say() { plutil -extract "$2" raw "$1"; }
-          VERSION=$(say "$APP/Info.plist" CFBundleShortVersionString); BUILD=$(say "$APP/Info.plist" CFBundleVersion)
-          echo "Umpire $VERSION ($BUILD), $(say "$APP/Info.plist" DTSDKName), $(du -h "$RUNNER_TEMP/umpire.ipa" | cut -f1)"
-          test "$VERSION" = "$(node -p "require('./app.json').expo.version")"
-          test "$(say "$APP/Info.plist" DTSDKName | sed -E 's/iphoneos([0-9]+).*/\1/')" -ge 27
-          # the Watch app, and its button for the face, are in it, and are the same build, which Apple asks for
-          for PART in "$APP"/Watch/*.app "$APP"/Watch/*.app/PlugIns/*.appex "$APP"/PlugIns/*.appex; do
-            echo "  $(basename "$PART") $(say "$PART/Info.plist" CFBundleShortVersionString) ($(say "$PART/Info.plist" CFBundleVersion))"
-            test "$(say "$PART/Info.plist" CFBundleVersion)" = "$BUILD"
-          done
-          codesign --verify --deep --strict "$APP"
-          codesign -d --entitlements - --xml "$APP" 2>/dev/null > "$RUNNER_TEMP/phone.plist"
-          codesign -d --entitlements - --xml "$(ls -d "$APP"/Watch/*.app)" 2>/dev/null > "$RUNNER_TEMP/watch.plist"
-          grep -q weatherkit "$RUNNER_TEMP/phone.plist"
-          grep -q healthkit "$RUNNER_TEMP/watch.plist"
-          # Apple hasn't given leave for it yet
-          if grep -q private-cloud-compute "$RUNNER_TEMP/phone.plist"; then exit 1; fi
-          # and it asks for the updates its iPhones get
-          grep -q "production" "$APP/Expo.plist"
-          test "$(say "$APP/Expo.plist" EXUpdatesRuntimeVersion)" = "$VERSION"
+          cd "$RUNNER_TEMP" && mkdir -p out/Payload out/Symbols
+          cp -R umpire.xcarchive/Products/Applications/Umpire.app out/Payload/
+          # as an export for the App Store has them, so that a crash can be read
+          find umpire.xcarchive/dSYMs -name "*.dSYM" -maxdepth 1 -print0 | xargs -0 -n 1 xcrun symbols -noTextInSOD -noDaemon -arch all -symbolsPackageDir out/Symbols > /dev/null 2>&1 || echo "no symbols"
+          ls out/Symbols | wc -l
+          git -C "$GITHUB_WORKSPACE" rev-parse HEAD > out/commit
+          tar -czf umpire-unsigned.tar.gz -C out .
+          du -h umpire-unsigned.tar.gz
 
-      - name: Send it to TestFlight
-        env:
-          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
-        run: |
-          LOG="$RUNNER_TEMP/submit.log"
-          npx -y "$EAS" submit --platform ios --profile production --path "$RUNNER_TEMP/umpire.ipa" --non-interactive --wait > "$LOG" 2>&1 && OK=yes || OK=no
-          grep -i -E "error|fail|submitted|success|processing" "$LOG" | sed -E 's/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/[email]/g; s#https?://[^ ]+#[link]#g' | cut -c1-300 | tail -20
-          test "$OK" = yes
+      - uses: actions/upload-artifact@v4
+        with:
+          name: umpire-unsigned
+          path: ${{ runner.temp }}/umpire-unsigned.tar.gz
+          retention-days: 1
+          if-no-files-found: error
