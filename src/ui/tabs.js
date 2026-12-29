@@ -137,7 +137,12 @@ function Sliding({ at: chosen, pick, foot, height, pad, style }) {
       choose(i);
       if (i >= 0) follow(pageX, i);
     },
-    onResponderRelease: (e) => finish(indexAt(e.nativeEvent.pageX, e.nativeEvent.pageY)),
+    onResponderRelease: (e) => {
+      const { pageX, pageY } = e.nativeEvent;
+      // let go before the bar was measured, as the app opens: once it is, or the tap would do nothing
+      if (!at.frame && box.current && box.current.measureInWindow) box.current.measureInWindow((x, y, w, h) => { at.frame = { x, y, w, h }; finish(indexAt(pageX, pageY)); });
+      else finish(indexAt(pageX, pageY));
+    },
     onResponderTerminate: () => finish(-1),
   };
   const lit = C.dark ? 'rgba(255, 255, 255, 0.2)' : 'rgba(15, 21, 18, 0.09)';
