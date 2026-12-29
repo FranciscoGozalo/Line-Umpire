@@ -52,6 +52,21 @@ const ARMED = [
   ['and with those turned off on the Watch, iPhone hears that it is off', 'a.F.r..', 'quiet', 'arm on no faults told off since cannot', ' first serve'],
 ];
 
+/* Which court they receive in, in doubles (Francisco, 29 December 2026: "add a button on the watch that asks the user which side he'll be taking"):
+   x and y which of a pair serves, D and C the deuce or the ad court; the court kept, whether it is being asked, and what iPhone was last told; and
+   the match as it then stands. A set further on is the golden matches' (tools/golden.mjs). */
+const SIDED = [
+  ['asked as their pair first receives, once it is known who serves', 'x.0000.x..', 'pairs sides', 'none asked told none heart', '0000 first serve'],
+  ['the answer is kept, and iPhone is told', 'x.0000.x.D..', 'pairs sides', 'D not asked told D heart', '0000 first serve'],
+  ['Undo asks again', 'x.0000.x.C.u..', 'pairs sides', 'none asked told none heart', '0000 first serve'],
+  ['it can be changed as they play, with the points as they were', 'x.0000.x.D.1.C..', 'pairs sides', 'A not asked told A heart', '00001 first serve'],
+  ['or said before it is asked', 'x.D.0000.y..', 'pairs sides', 'D not asked told D heart', '0000 first serve'],
+  ['a raised arm is no fault while it is asked', 'x.0000.x....r..', 'pairs sides arm', 'none asked told none heart', '0000 first serve'],
+  ['and is one again after', 'x.0000.x.D....r..', 'pairs sides arm', 'D not asked told D heart', '0000 second serve'],
+  ['a double tap on whoever serves doesn’t answer this too', 'x.0000.z..', 'pairs sides', 'none asked told none heart', '0000 first serve'],
+  ['nobody is asked in singles', '0000.1..', 'sides', 'none not asked told none heart', '00001 first serve'],
+];
+
 const OPENED = [
   ['begun, it waits for who serves first, and nothing is called or scored', '0.f.', 'opening', [], 'server 0'],
   ['by hand, and play begins with its first call', 'B.0.', 'opening', [1, 2], 'play begun 1'],
@@ -74,7 +89,7 @@ test('faults, lets and a raised arm, as they are called', { skip: there ? false 
     const own = join(dir, 'Umpire.swift'), play = join(dir, 'play');
     writeFileSync(own, readFileSync(join(root, 'targets/watch/Umpire.swift'), 'utf8').replace(/^import (Accessibility|SwiftUI|WatchConnectivity|WatchKit)$/gm, ''));
     execFileSync(swiftc, ['tools/swift-check/match/main.swift', 'tools/swift-check/match/apple.swift', own, ...['Score', 'Calls', 'Match', 'Start', 'Coin', 'Raise'].map((f) => `targets/watch/${f}.swift`), '-o', play], { cwd: root, stdio: 'pipe' });
-    const said = await Promise.all([...PLAYED, ...OPENED, ...ARMED].map(([, taps, says], n) => new Promise((ok, no) => {
+    const said = await Promise.all([...PLAYED, ...OPENED, ...ARMED, ...SIDED].map(([, taps, says], n) => new Promise((ok, no) => {
       const home = join(dir, `home${n}`);
       mkdirSync(home); // each keeps its own match
       execFile(play, [taps, says], { env: { ...process.env, HOME: home, CFFIXED_USER_HOME: home }, timeout: 60000 }, (e, out) => (e ? no(e) : ok(out.trim().split('\n'))));
@@ -100,6 +115,13 @@ test('faults, lets and a raised arm, as they are called', { skip: there ? false 
       await t.test(what, () => {
         const lines = said[PLAYED.length + OPENED.length + n];
         assert.equal(lines.find((l) => l.startsWith('arm')), arm, lines.join('; '));
+        assert.equal(lines.find((l) => l.startsWith('match')), `match ${stands}`, lines.join('; '));
+      });
+    }
+    for (const [n, [what, , , side, stands]] of SIDED.entries()) {
+      await t.test(what, () => {
+        const lines = said[PLAYED.length + OPENED.length + ARMED.length + n];
+        assert.equal(lines.find((l) => l.startsWith('sides')), `sides ${side}`, lines.join('; '));
         assert.equal(lines.find((l) => l.startsWith('match')), `match ${stands}`, lines.join('; '));
       });
     }

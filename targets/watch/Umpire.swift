@@ -535,7 +535,8 @@ final class Umpire: NSObject, ObservableObject {
 
     /// Which court they receive in for the set being played: the answer to Receiving Side?, and the row under the court. Nothing is said of it.
     func takes(_ court: Court) {
-        guard let was = match, !was.isOver, was.waits == nil else { return }
+        // it comes up where Who Serves? was: a second tap meant for that isn't an answer to this
+        guard let was = match, !was.isOver, was.waits == nil, !again else { return }
         var next = was
         next.takes(court)
         guard next != was else { return }

@@ -105,6 +105,22 @@ tennis broker"), wherever it is given whole (`src/core/brand.js`); under its ico
 - **Retired**: a match can end because one side couldn't go on, and the other has won it; one Not Finished counts for nobody.
 - **Records, months and Your Year** (`src/core/history.js`, `src/core/year.js`, `studio/year.js`): the matches by month, singles or doubles alone, the best
   of each thing, and a year of them as a picture or a reel with music.
+- **Trends** (Francisco, 29 December 2026: "What other metrics can we get from what we have? Have we tried to cross the health data… with the
+  match graphs", then of the mock, "That looks great do all"; `src/core/trends.js`, `src/screens/Trends.js`, drawn by `src/ui/trend.js`):
+  how somebody's tennis is changing, a row in History from their second match. Its first page has what has changed most in words, the
+  last ten results, and a row for each figure with its line; four closer looks open from it, each with All, Singles and Doubles:
+  **Serve** (first serves in, or service games held where no fault was tapped; points won on the first and the second serve, double
+  faults a game, and points won serving and returning by court), **Return and pressure** (break points won and saved, deuce games won,
+  tie-breaks and deciding sets, and what happens next: after a double fault, a break and the like, beside what usually does), **As the
+  match goes on** (the figures set by set, points won by the clock, the games won by their length) and **Effort** (heart rate, what
+  goes with it lower and higher, calories and distance an hour, and how far it comes down while they wait). All of it is worked out on
+  iPhone from the matches kept, and none of it is sent anywhere. What it won't do:
+  - say more than it knows. A match counts from 20 points seen and with a winner. Nothing is compared until there are six: the last
+    three beside the three before, and five beside five from ten; and a change is said only past a size worth saying (three points
+    of a percentage, for most). A figure with too few points behind it is left out.
+  - judge what isn't good or bad: heart rate and calories are higher or lower, never better or worse.
+  - draw a figure nobody recorded: first and second serves need the faults tapped, Effort a match played as a workout, recovery the
+    whole heart line and a pair's own receiving the side said (both from the next build's Watch).
 - **A whole name is the record; what is read and heard is shorter** (Francisco, 27 December 2026: "the app breaks with long names like
   mine", then "there's no need to keep repeating a players full name. If same player names use first name and initial. The full name record
   should appear just on the app. Reels, etc, should use first name + initial (see tennis broker approach)"; `src/core/naming.js`). A player
@@ -224,6 +240,13 @@ tennis broker"), wherever it is given whole (`src/core/brand.js`); under its ico
   theirs: the page turned after any drag upwards, and the halves' touches as pads laid over the pages (run 52301994821).
 - **The heart rate at each point** is kept beside it too (`pulse`), where the match is a workout. It is the wearer's alone:
   Every Number draws it, a reel has it only with Your Effort ticked, and it is no part of what an AI is asked (`test/reel.test.mjs`).
+- **And all through the match** (`beats`, from the build after 1.5.0 (17); Francisco, 29 December 2026: "Can't the hear rate be kept
+  reading as if proper exercise, which it is?"): the workout always read it that way, every few seconds, and Umpire kept only the one
+  beside each point. Now every reading is kept, two hexadecimal digits for each five seconds from the start of play and "00" where there
+  was none, four hours at most (a match of two hours is 2,880 letters). The Watch holds what it has read since the last point and puts
+  it in with the next (`Match.heard`), so that nothing is written or sent for it alone. It is what Trends' recovery is worked out from
+  (`heartLine`). The wearer's alone: it goes to their own iPhone and no further, neither to the server nor to iCloud (`bare` in
+  `src/core/sync.js`), and a match without it is the match it always was.
 - **How each side served** (the same list; Francisco: "are we tracking serve faults? I don't see that metric anywhere?"): every serve
   that missed, first serves in on break points and at deuce beside the rest of the match, and set by set (`pressureRows`,
   `bySetRows` in `src/core/stats.js`). A match with no fault tapped says so, on its page and in Every Number, and a reel has On
@@ -232,6 +255,15 @@ tennis broker"), wherever it is given whole (`src/core/brand.js`); under its ico
   serve in turn after that (`order` in a match), and Change Server puts it right at any time without touching the points.
   The ball is beside the server's name on the Watch and the scoreboard, and the umpire says "Priya to serve." as each game
   begins (Settings › Who Serves, on iPhone). It is what gives each player serving numbers of their own.
+- **Which side they receive on, in doubles** (from the build after 1.5.0 (17); Francisco, 29 December 2026: "when doubles, add a button on
+  the watch that asks the user which side he'll be taking. Take into account that at the end of a set technically a user can switch so
+  think of how that operates"). A pair keeps to its courts for a set and may change them as the next begins, so that is when it is
+  asked: once a set, as their pair receives for the first time in it, after who serves is known. Receiving Side? has the two halves as
+  they lie when facing the net, Ad on the left and Deuce on the right, and in a second or third set the one they had is lit and says
+  Last Set, so staying is one tap and so is changing. A match tie-break in place of the last set is a set of its own here. Undo asks
+  again; Receiving Side on the page below the score says it before it is asked or puts it right after, and the points stay as they
+  were. In a match, `receives` ("DA": deuce in the first set, ad in the second; `asksCourt`, `takes`, `receivedLast` in both twins),
+  left out where nobody has said. Only the wearer's own is asked: with it and who served, Trends can say how they do in each court.
 - **A timed change of ends** (Francisco: "the timing for changes add as an option at match setup"; Format › Timed Change of
   Ends, off to begin with): 90 seconds, two minutes after a set, and "Time." with 30 to go, as officials time them (ITF
   Duties and Procedures for Officials); none after a set's first game or in a tie-break. The middle button counts it down,

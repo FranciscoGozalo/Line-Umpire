@@ -1,5 +1,5 @@
 // The little of Apple's that targets/watch/Umpire.swift needs, for playing it with no Watch (test/umpire.test.mjs): an iPhone always in
-// reach, which keeps what it is asked to say and when; and a workout that measures nothing.
+// reach, which keeps what it is asked to say and when; and a workout that measures nothing but a heart always at 120.
 import Foundation
 
 protocol ObservableObject: AnyObject {}
@@ -51,6 +51,7 @@ final class Pulse {
     static let shared = Pulse()
     let heart = 0
     func set(heart: Int, kcal: Int) {}
+    func drain() -> [Match.Reading] { [Match.Reading(at: Match.now(), beat: 120)] }
 }
 final class Arm {
     static let shared = Arm()
