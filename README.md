@@ -894,6 +894,9 @@ broker uses, what should vary, where required is the text"; "scores are always t
   light, dark and at Larger Text, and two small models' own answers.
   The website's Trends chapter and Help say so in the three languages since the same day (deploy 6b33e303, from `claude/umpire` 8869f4b);
   its picture shows Umpire's own words, as no words of Apple's model have been seen yet.
+  Seen on real iOS after it was sent (Mac run 52572372918, the same app): Trends, a figure's page and a comparison's in light, a figure's in
+  dark, all in Umpire's own words, nothing cut. GitHub had no Apple silicon Mac free twice that evening (a run then fails after 15 minutes
+  with nothing started), and `mac=macos-26-intel` took about 45 minutes for the four pages.
 - **The twelfth update to 1.5.0**, sent on 29 December 2026 at 15:06 UTC to builds 16 and 17 (update group
   `14bbd908-1c60-4a59-947c-e7193067a32a`, from `claude/umpire` 0dc6c27; JavaScript only), on Francisco's "Present the "social companion"
   the tennis broker at the bottom of the app": Settings ends with The Tennis Broker's card, and the core's sentences come through a voice
