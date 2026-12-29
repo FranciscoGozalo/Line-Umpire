@@ -64,7 +64,9 @@ struct CourtView: View {
             .sheet(isPresented: $tossing) { NavigationStack { TossView { tossing = false } }.sheetLook() }
             // tossed on iPhone meanwhile, or said there who serves
             .onChange(of: match.waits) { _, waits in if waits != .server { tossing = false } }
-            .onAppear { if let shown = umpire.shown, ["toss", "tossing", "tossed", "tossfilm"].contains(shown) { tossing = true } }
+            // for its photograph (Sample): opened a moment after the page, as a finger opens it. Opened with the page, it kept the scroll bar
+            // that watchOS shows beside two pages as they first appear
+            .onAppear { if let shown = umpire.shown, ["toss", "tossing", "tossed", "tossfilm"].contains(shown) { DispatchQueue.main.asyncAfter(deadline: .now() + 2.2) { tossing = true } } }
         }
     }
 

@@ -105,7 +105,8 @@ jobs:
                 continue
               fi
               xcrun simctl launch "$SIM" "$W" -umpireShow "$PAGE"
-              sleep 4
+              # the toss opens a moment after the page under it (CourtView)
+              case "$PAGE" in toss*) sleep 8;; *) sleep 4;; esac
               xcrun simctl io "$SIM" screenshot "sim-shots/watch-$1-$PAGE.png"
             done
           }
