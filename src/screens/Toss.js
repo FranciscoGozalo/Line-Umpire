@@ -4,7 +4,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Platform, StyleSheet, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
-import { DIP, END, LAND, NAMED, ONE, TWO, flick, lettersOf } from '../core/coin';
+import { DIP, END, LAND, NAMED, ONE, TWO, flick, lettersOf, tossOn, tossRoom } from '../core/coin';
 import { sideLabels } from '../core/match';
 import { ready, recordToss } from '../names';
 import { previewWon } from '../preview';
@@ -16,7 +16,7 @@ import { CloseIcon } from '../ui/icons';
 import { Go, Round, Tx, useReduceMotion } from '../ui/kit';
 import { Corner, useShape } from '../ui/page';
 import { sizeFor } from '../ui/shape';
-import { themed, useColours, useType } from '../ui/theme';
+import { themed, useColours, useLarger, useType } from '../ui/theme';
 
 const NATIVE = Platform.OS !== 'web';
 const { impactAsync, notificationAsync, ImpactFeedbackStyle: Hit, NotificationFeedbackType: Kind } = Haptics;
@@ -89,15 +89,11 @@ export default function Toss({ setup, onChosen, onClose }) {
   }, []);
   const names = sideLabels(setup);
   const name = { You: 'You', Us: 'We', Them: 'They' }[names[won]] || names[won];
-  const { w, h, pad, mid, side } = sh;
-  // on an open Duo the coin is on one half and what is chosen on the other
-  const half = side ? { left: mid + (sh.kind === 'open' ? 36 : 15), right: pad.r } : { left: pad.l, right: pad.r };
-  const room = side ? w - half.left - half.right : w - pad.l - pad.r;
-  const size = sizeFor(name, room, 46, 24);
-  const r = side ? 66 : sh.kind === 'tall' ? 85 : 64;
-  const x = side ? pad.l + (mid - pad.l * 1.5) / 2 : w / 2;
-  const y = side ? h / 2 + r * 0.35 : (pad.t + mid) / 2;
-  const rise = Math.max(r * 0.4, Math.min(r * 1.75, y - r * 1.35 - (side ? 8 : sh.inset.top)));
+  const { w, h, side } = sh;
+  const size = sizeFor(name, tossRoom(sh), 46, 24);
+  const line = Math.round(size * 1.22);
+  // "won the toss." grows with Larger Text, and the coin lies clear of it all the same
+  const { x, y, r, rise, said, go } = tossOn(sh, line + Math.ceil(T.say.lineHeight * Math.min(2, useLarger())));
   const choose = (serve) => {
     call.chosen = true;
     // however soon that is, whoever won is named to the end first
@@ -110,12 +106,12 @@ export default function Toss({ setup, onChosen, onClose }) {
       <Wash w={w} h={h} />
       <Ground w={w} h={h} />
       <Coin o={frame} from={from} letters={lettersOf(setup)} r={r} rise={rise} x={x} y={y} />
-      <Animated.View accessibilityLiveRegion="polite" style={[s.at, half, side ? { top: 0, bottom: pad.b + 70, justifyContent: 'center' } : { top: mid + 10 }, { opacity: come, transform: [{ translateY: come.interpolate({ inputRange: [0, 1], outputRange: [still.current ? 0 : 12, 0] }) }] }]}>
-        <Tx maxFontSizeMultiplier={1} numberOfLines={1} style={{ color: won ? C.ink : C.you, fontSize: size, lineHeight: Math.round(size * 1.22), fontWeight: '600', letterSpacing: -1.4, paddingRight: 3 }}>{name}</Tx>
-        <Tx style={T.say}>won the toss.</Tx>
+      <Animated.View accessibilityLiveRegion="polite" style={[s.at, said, { opacity: come, transform: [{ translateY: come.interpolate({ inputRange: [0, 1], outputRange: [still.current ? 0 : 12, 0] }) }] }]}>
+        <Tx maxFontSizeMultiplier={1} numberOfLines={1} style={[{ color: won ? C.ink : C.you, fontSize: size, lineHeight: line, fontWeight: '600', letterSpacing: -1.4, paddingRight: 3 }, side ? null : s.middle]}>{name}</Tx>
+        <Tx style={[T.say, side ? null : s.middle]}>won the toss.</Tx>
       </Animated.View>
       {down ? (
-        <Animated.View style={[s.at, half, s.buttons, { bottom: pad.b }, liquidGlass ? { transform: [{ translateY: come.interpolate({ inputRange: [0, 1], outputRange: [still.current ? 0 : 12, 0] }) }] } : { opacity: come }]}>
+        <Animated.View style={[s.at, go, s.buttons, liquidGlass ? { transform: [{ translateY: come.interpolate({ inputRange: [0, 1], outputRange: [still.current ? 0 : 12, 0] }) }] } : { opacity: come }]}>
           <View style={s.one}><Go title="Serve" onPress={() => choose(true)} /></View>
           <View style={s.one}><Go title="Receive" onPress={() => choose(false)} /></View>
         </Animated.View>
@@ -129,4 +125,5 @@ const useS = themed(() => StyleSheet.create({
   at: { position: 'absolute' },
   buttons: { flexDirection: 'row', gap: 10 },
   one: { flex: 1 },
+  middle: { textAlign: 'center' },
 }));

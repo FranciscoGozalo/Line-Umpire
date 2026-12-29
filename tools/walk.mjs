@@ -964,16 +964,20 @@ const WALKS = {
       return content.split('\n').filter((l) => l.startsWith('- ')).map((l) => l.slice(2)).filter((s) => !/^“|^\d+ isn’t|^No |^It /.test(s)).slice(0, 4).join(' ');
     });
     const reads = (words) => w.page.getByText(words).first().waitFor({ state: 'visible', timeout: 4000 });
-    const by = 'Written on this iPhone by Apple Intelligence.';
-    const none = async () => { if (await w.page.getByText(by).count()) throw new Error('Umpire’s own words are said to be Apple’s'); };
+    const by = { button: 'Written by Apple Intelligence' }; // the sparkles before them
+    const none = async () => { if (await w.page.getByRole('button', { name: by.button }).count()) throw new Error('Umpire’s own words are said to be Apple’s'); };
     // the matches themselves, as Apple Watch sends them: a page posed for a photograph asks a model for nothing
     await w.open();
     for (const match of trendMatches().reverse()) await w.finished(match);
     // tapped at once, before anything has been written ahead
     await w.tab('Trends');
     await w.tap(/^First serves in: 66%/);
-    await reads(by);
+    await w.sees(by);
     await reads('You also hold more of your service games, 73% against 70% before');
+    // touched, they say who wrote it, where, and that it can be wrong
+    await w.tap(by.button);
+    await reads('On your iPhone, from these figures. It can make mistakes.');
+    await w.tap('OK');
     await reads('Umpire writes the rest from your figures');
     await w.out();
     await w.sees('Getting better');
@@ -982,7 +986,7 @@ const WALKS = {
     const before = asked.length;
     if (before < 10) throw new Error(`only ${before} written ahead`);
     await w.tap(/^First serves in: 66%/);
-    await reads(by);
+    await w.sees(by);
     await w.out();
     if (asked.length !== before || new Set(asked).size !== before) throw new Error('a figure already written was asked for again');
     // what Apple Watch measured is Umpire's own to say
@@ -996,7 +1000,7 @@ const WALKS = {
     how = 'at the second go';
     await w.tap(/^Return and pressure$/);
     await w.tap(/^Tie-breaks/);
-    await reads(by);
+    await w.sees(by);
     if (!asked[asked.length - 1].includes('It can’t be used')) throw new Error('it wasn’t told what was wrong');
     await w.out();
     // wrong every time: Umpire's own words
@@ -1008,7 +1012,7 @@ const WALKS = {
     // no answer: its lines while it is waited for, then Umpire's own words
     how = 'never';
     await w.tap(/^After a long game lost/);
-    await w.page.getByLabel('Writing what it means').waitFor({ state: 'visible', timeout: 4000 });
+    await w.page.getByLabel('Apple Intelligence is writing what it means').waitFor({ state: 'visible', timeout: 4000 });
     await w.later(21000);
     await reads('After losing a long game you win the next one');
     await none();

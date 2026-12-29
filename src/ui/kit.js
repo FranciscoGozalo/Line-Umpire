@@ -14,7 +14,7 @@ export const SIDE = 18; // from a panel's edge to its words
 /* Words grow with Larger Text as iOS's own do: what is read to twice its size and more, what is large already by less. Where there is
    room for no more, or it is drawn to fit, maxFontSizeMultiplier says so. */
 const Within = createContext(false); // words within a line of words grow as the line does
-const grows = (size) => (size >= 30 ? 1.3 : size >= 22 ? 1.5 : size >= 17 ? 2 : 2.2);
+export const grows = (size) => (size >= 30 ? 1.3 : size >= 22 ? 1.5 : size >= 17 ? 2 : 2.2);
 export function Tx({ style, children, maxFontSizeMultiplier: most, ...rest }) {
   const { fontSize, lineHeight } = StyleSheet.flatten(style) || {};
   const upTo = most || (fontSize ? grows(fontSize) : 2);

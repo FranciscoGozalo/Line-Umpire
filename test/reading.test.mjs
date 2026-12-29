@@ -163,6 +163,8 @@ test('Apple’s larger model is asked first where it is there, and the one on th
 test('it is asked for here and nowhere else, and says whose words they are', () => {
   const read = (file) => readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
   for (const file of ['src/core/reading.js', 'src/reading.js']) assert.doesNotMatch(read(file), /fetch\(|XMLHttp|https?:/, file);
-  assert.match(read('src/ui/summary.js'), /Written on this iPhone by Apple Intelligence\./);
+  // its sparkles, before the first word and nowhere under it (Francisco, 29 December 2026: "Go with 1")
+  assert.match(read('src/ui/summary.js'), /mark=\{apple && !i \? \{ title: 'Written by Apple Intelligence', message: `\$\{apple === 'server' \? 'On Apple’s servers' : 'On your iPhone'\}, from \$\{from\}\. It can make mistakes\.` \} : null\}/);
+  assert.match(read('src/ui/sparkles.js'), /accessibilityRole="button" accessibilityLabel=\{mark\.title\}/);
   assert.match(read('src/screens/Insight.js'), /<Written paragraphs=\{text \? \[text\] : own\} writing=\{writing\} apple=\{apple\}/);
 });

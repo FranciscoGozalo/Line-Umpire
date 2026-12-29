@@ -2,8 +2,8 @@
    reads. On iPhone a picture is Apple's own symbol, in the middle of the same box and as large as the drawing it stands
    for; in a browser the app draws its own (react-native-svg). One picture means one thing, here and on Apple Watch: the
    megaphone calls the score now, the speaker is whether calls are on. */
-import React from 'react';
-import { View } from 'react-native';
+import React, { useEffect, useRef } from 'react';
+import { Animated, Easing, StyleSheet, View } from 'react-native';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import { SymbolView } from './symbol';
 import { useColours } from './theme';
@@ -23,13 +23,44 @@ function Icon({ size = 22, children, box = 24 }) {
 
 /* Apple's symbol `name` where the build has them, else the drawing. fill: how much of the box the drawing's longer
    side takes, so the symbol (fitted to its own box) comes out the same size. */
-function SF({ name, size, color, fill, weight = 'medium', drawn }) {
+function SF({ name, size, color, fill, weight = 'medium', drawn, moves }) {
   if (!SymbolView) return drawn;
   return (
     <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }} {...hidden}>
-      <SymbolView name={name} size={Math.round(size * fill)} tintColor={color} weight={weight} type="monochrome" fallback={drawn} />
+      <SymbolView name={name} size={Math.round(size * fill)} tintColor={color} weight={weight} type="monochrome" fallback={drawn} {...(moves ? { animationSpec: moves } : null)} />
     </View>
   );
+}
+
+/* An AI's words, as apps mark them (sparkles.js). twinkling: while it writes; its three stars one after another where the app draws them,
+   and iOS's own pulse on iPhone. */
+const star = (x, y, r, k = r * 0.17) => `M${x} ${y - r}Q${x + k} ${y - k} ${x + r} ${y}Q${x + k} ${y + k} ${x} ${y + r}Q${x - k} ${y + k} ${x - r} ${y}Q${x - k} ${y - k} ${x} ${y - r}z`;
+const STARS = [star(9.6, 13.2, 8.4), star(18.6, 5.8, 4.2), star(18.4, 19.4, 3)];
+const PULSE = { effect: { type: 'pulse' }, repeating: true };
+export function SparklesIcon({ size = 20, color: given, twinkling }) {
+  const color = useInk(given);
+  const beat = useRef(new Animated.Value(0)).current;
+  const drawing = !!twinkling && !SymbolView;
+  useEffect(() => {
+    if (!drawing) return undefined;
+    const all = Animated.loop(Animated.timing(beat, { toValue: 1, duration: 2100, easing: Easing.linear, useNativeDriver: false }));
+    all.start();
+    return () => { all.stop(); beat.setValue(0); };
+  }, [drawing]);
+  const drawn = (
+    <View style={{ width: size, height: size }} {...hidden}>
+      {STARS.map((d, i) => {
+        // a dip in the light of each, a sixth of the way round after the one before
+        const at = [0, 0.25, 0.5].map((x) => x + i / 6);
+        return (
+          <Animated.View key={i} style={[StyleSheet.absoluteFill, drawing ? { opacity: beat.interpolate({ inputRange: [0, ...at, 1].map((x, k) => x + k * 1e-4), outputRange: [1, 1, 0.25, 1, 1] }) } : null]}>
+            <Icon size={size}><Path d={d} fill={color} stroke={color} strokeWidth={0.9} strokeLinejoin="round" /></Icon>
+          </Animated.View>
+        );
+      })}
+    </View>
+  );
+  return <SF name="sparkles" size={size} color={color} fill={0.92} drawn={drawn} moves={twinkling ? PULSE : null} />;
 }
 
 export function Chevron({ size = 22, color: given, dir = 'left' }) {

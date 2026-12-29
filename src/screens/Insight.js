@@ -1,5 +1,5 @@
 /* What a figure in Trends says, tapped: the figure as it was, what it means, one thing to try, and what usually moves it. What it means
-   is written by Apple's model where iPhone has it (reading.js), and says so under it; everything else, and that too wherever there is no
+   is written by Apple's model where iPhone has it (reading.js), its sparkles before it; everything else, and that too wherever there is no
    model, is Umpire's own (core/insights.js). It opens as a sheet over Trends or one of its closer looks, so that putting it away is
    back where the tap was. */
 import React, { useMemo } from 'react';
@@ -56,7 +56,7 @@ export default function Insight({ go, back, id }) {
       left={(
         <View style={s.parts}>
           <Shown t={t} of={key} />
-          <Section title="What it means"><Written paragraphs={text ? [text] : own} writing={writing} apple={apple} label="Writing what it means" lines={LINES} draw={whole} /></Section>
+          <Section title="What it means"><Written paragraphs={text ? [text] : own} writing={writing} apple={apple} what="what it means" from="these figures" lines={LINES} draw={whole} /></Section>
           <Card><Try tip={x.tip} /></Card>
           <Section title="What usually moves it">
             <Panel style={[s.panel, s.why]}>

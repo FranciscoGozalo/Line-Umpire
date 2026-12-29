@@ -2,9 +2,10 @@
    what an iPhone shows).
 
      const [prompt, box, tell] = usePrompt();
-     prompt({ title, message, value, confirm, onConfirm(text) });   tell({ title, message });   ... and {box} last over the screen */
+     prompt({ title, message, value, confirm, onConfirm(text) });   tell({ title, message });   ... and {box}, anywhere on the page: it
+     lies over the whole screen */
 import React, { useCallback, useState } from 'react';
-import { Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { Modal, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { Tx } from './kit';
 import { themed } from './theme';
 
@@ -12,7 +13,7 @@ export function usePrompt() {
   const [q, setQ] = useState(null);
   const prompt = useCallback((next) => setQ({ ...next, text: next.value || '' }), []);
   const tell = useCallback((next) => setQ({ ...next, confirm: 'OK' }), []);
-  return [prompt, q ? <Box q={q} setQ={setQ} /> : null, tell];
+  return [prompt, q ? <Modal visible transparent onRequestClose={() => setQ(null)}><Box q={q} setQ={setQ} /></Modal> : null, tell];
 }
 
 function Box({ q, setQ }) {

@@ -25,6 +25,8 @@ struct TossView: View {
                 CoinView(spot: spot(now.date), from: began == nil ? side : from, letters: Coin.letters(setup.players, doubles: setup.doubles))
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+            // it flies up past the title and the time, half out at the top of the screen, as it does on an iPhone on its side
+            .padding(.top, -CoinView.sky)
             .contentShape(Rectangle())
             .onTapGesture { toss() }
             .accessibilityHidden(true)
@@ -126,17 +128,22 @@ struct CoinView: View {
     let from: Int
     let letters: [String]
 
+    /// How far over its own room it may be drawn: more than the title takes on any Watch.
+    static let sky = 64.0
+
     private static func grey(_ r: Double, _ g: Double, _ b: Double) -> Color { Color(red: r / 255, green: g / 255, blue: b / 255) }
     private static let rim = grey(127, 139, 133), face = grey(220, 226, 223), light = grey(241, 244, 242), line = grey(169, 179, 174), milled = grey(165, 174, 169)
     private static let ink = [grey(36, 116, 79), Color.onLime]
     private static let dashes: [(Double, Double, Double)] = [(-0.34, 0.05, 1), (0.42, 0.62, 0.72), (-0.7, 1.12, 0.5), (0.1, 1.5, 0.9)]
 
     var body: some View {
-        Canvas { g, room in
-            // the coin rests low, with the room over it to fly in
-            let r = min(room.width * 0.4, room.height * 0.39), rise = max(0, room.height - r * 2.25)
-            g.translateBy(x: room.width / 2, y: room.height - r * 1.17)
-            draw(&g, r, rise)
+        GeometryReader { at in
+            Canvas { g, room in
+                // the coin rests low, as large as its own room allows, and rises until its middle is at the top of the screen
+                let r = min(room.width * 0.4, (room.height - Self.sky) * 0.39), rests = room.height - r * 1.17
+                g.translateBy(x: room.width / 2, y: rests)
+                draw(&g, r, max(0, at.frame(in: .global).minY + rests))
+            }
         }
     }
 

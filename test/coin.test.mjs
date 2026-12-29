@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { END, LAND, NAMED, SILVER, around, drawn, flick, lettersOf, pose } from '../src/core/coin.js';
+import { END, LAND, NAMED, SILVER, around, drawn, flick, lettersOf, pose, tossOn, tossRoom } from '../src/core/coin.js';
+import { shapeFor } from '../src/ui/shape.js';
+import { SHAPES } from '../tools/preview.mjs';
 import { goldenCoin } from '../tools/golden.mjs';
 
 const letters = (a, b, kind = 'singles') => lettersOf({ kind, players: [a, b] }).join(' · ');
@@ -38,11 +40,11 @@ test('the coin never jumps, goes through the floor or draws what can’t be draw
     let was = null;
     for (let t = 0; t <= END + 0.1; t += 1 / 120) {
       const o = flick(t, 0, to);
-      const a = around(o, 0, 64, 112);
+      const a = around(o, 0, 64, 350);
       assert.ok(a.y <= 64 * 0.07 + 1e-9, `below the floor at ${t}`);
       if (was) {
-        assert.ok(Math.abs(a.y - was.y) < 6, `${Math.abs(a.y - was.y)} points in a frame at ${t}`);
-        assert.ok(Math.abs(o.turned - was.turned) < 9.5, `turned ${o.turned - was.turned} at ${t}`);
+        assert.ok(Math.abs(a.y - was.y) < 11.5, `${Math.abs(a.y - was.y)} points in a frame at ${t}`);
+        assert.ok(Math.abs(o.turned - was.turned) < 13.5, `turned ${o.turned - was.turned} at ${t}`);
       }
       was = { y: a.y, turned: o.turned };
       const all = JSON.stringify([drawn(a.pose, 64), a]);
@@ -51,6 +53,30 @@ test('the coin never jumps, goes through the floor or draws what can’t be draw
     }
   }
   assert.ok(LAND < NAMED && NAMED < END && SILVER.ink.length === 2);
+});
+
+// Francisco, 29 December 2026: "The toss animation the coin flies very little and looks to spaced where it lands"
+test('on every screen the coin flies high and lands close to what is said and chosen', () => {
+  for (const [name, w, h, [top, right, bottom, left]] of SHAPES) {
+    const sh = shapeFor(w, h, { top, right, bottom, left });
+    for (const words of [82, 108]) { // whoever won and the line under it, the second with Larger Text at its largest
+      const { x, y, r, rise, said, go } = tossOn(sh, words);
+      const at = `${name}, ${words}`;
+      const [foot, saidTop] = [y + r * 1.12, said.top ?? h - said.bottom - words];
+      const goTop = go.top ?? h - go.bottom - 56;
+      assert.ok(goTop - (saidTop + words) >= 20 && goTop - (saidTop + words) <= 36, `${at}: the buttons ${goTop - (saidTop + words)} under the words`);
+      assert.ok(goTop + 56 <= h - sh.pad.b + 0.5 && saidTop > sh.pad.t && tossRoom(sh) >= 260, `${at}: on the page`);
+      if (sh.side) {
+        assert.ok(said.left - (x + r) >= 36 && said.left - (x + r) <= 64 && x - r > sh.pad.l && x + r < sh.mid, `${at}: beside the words, on its own side of the fold`);
+        assert.ok(Math.abs((saidTop + goTop + 56) / 2 - y) < 1 && foot < h - sh.inset.bottom, `${at}: level with them`);
+      } else {
+        assert.ok(saidTop - foot >= 30 && saidTop - foot <= 36, `${at}: ${saidTop - foot} over the words`);
+        assert.equal(x, (said.left + w - said.right) / 2, `${at}: over the middle of the buttons`);
+        assert.ok(rise >= r * 2.8 && y - r - rise >= sh.inset.top, `${at}: rises ${rise}, a coin ${2 * r} wide, and stays on the screen`);
+      }
+      assert.ok(rise >= h * 0.32 && y - rise >= 0, `${at}: rises ${rise} of ${h}`);
+    }
+  }
 });
 
 test('test/coin.json, which the Watch’s coin is held to, is current', () => {

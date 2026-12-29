@@ -46,7 +46,7 @@ enum Coin {
     }
 
     static func flick(_ t: Double, from: Int, to: Int) -> Spot {
-        let half = Double(8 + (from == to ? 0 : 1)), rate = half * 180 / (fly + settle / 2)
+        let half = Double(12 + (from == to ? 0 : 1)), rate = half * 180 / (fly + settle / 3)
         var o = Spot()
         if t <= 0 { return o }
         if t >= end { o.turned = half * 180; o.lean = 0; return o }
@@ -54,7 +54,7 @@ enum Coin {
         let f = t - dip
         if f < fly {
             let u = f / fly, w = 2 * u - 1, s = min(1, u * 1.02)
-            o.up = 1 - pow(abs(w), 2.5)
+            o.up = 1 - pow(abs(w), 2.2)
             o.dip = max(0, 1 - u * 12)
             o.speed = -w
             o.air = u
@@ -67,7 +67,7 @@ enum Coin {
         let bounce = h < one ? h / one : h < one + two ? (h - one) / two : 0
         o.hit = h
         o.lean = 0
-        o.turned = rate * fly + rate * settle * (d - d * d / 2)
+        o.turned = rate * fly + rate * settle * (1 - pow(1 - d, 3)) / 3
         o.hop = (h < one ? 4 : 0.96) * bounce * (1 - bounce)
         o.squash = max(0, 1 - abs(h - 0.02) / 0.055) + 0.4 * max(0, 1 - abs(h - one) / 0.05)
         return o

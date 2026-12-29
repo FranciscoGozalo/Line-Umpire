@@ -15,6 +15,7 @@ import { Panel } from '../ui/card';
 import { Hear } from '../ui/hear';
 import { TickIcon } from '../ui/icons';
 import { Row, Rows, Section, SwitchRow, Tx } from '../ui/kit';
+import { Marked } from '../ui/sparkles';
 import { useSwipeList } from '../ui/swipeList';
 import { useColours, useType } from '../ui/theme';
 
@@ -102,12 +103,14 @@ export function Story({ story, setWriter }) {
   const T = useType();
   const { theirs, due, writer, writers, writing, state, title, lines } = story;
   const who = NAMES[theirs || writer];
-  const by = story.pasted ? 'Written by your own AI for the pages in this reel. If you change them, it needs a new story.' : theirs ? `Written by ${who} for the pages in this reel. If you change them, ${who} writes a new story.`
+  // an AI's words have its sparkles before them, which say whose they are (ui/sparkles.js)
+  const mark = writing || !(story.pasted || theirs) ? null : { title: `Written by ${story.pasted ? 'Your Own AI' : who}`, message: 'From this match’s own figures. It can make mistakes.' };
+  const by = story.pasted ? 'If you change the pages in this reel, it needs a new story.' : theirs ? `If you change the pages in this reel, ${who} writes a new story.`
     : due ? `Umpire wrote this story. ${who} writes a new one when you make the reel, or when you tap Write It Now. ${who} is sent the score, never a name.` : 'Umpire wrote this story.';
   return (
     <View style={s.parts}>
       <Section title={title} footer={writing ? null : by}>
-        <Panel><Tx style={[T.body, s.telling, writing && s.waiting]}>{lines.map((l) => l.words).join(' ')}</Tx></Panel>
+        <Panel style={s.telling}><Marked mark={mark} style={[T.body, s.told, writing && s.waiting]}>{lines.map((l) => l.words).join(' ')}</Marked></Panel>
         {writing ? <View style={s.under}><Log {...writing} /></View> : null}
         {state && !writing ? <Tx style={[T.foot, s.under]} accessibilityLiveRegion="polite">{unwritten(state)}</Tx> : null}
       </Section>
@@ -216,7 +219,8 @@ export function useSongs({ music, setMusic, voiced, match, label, seconds, score
 
 const s = StyleSheet.create({
   parts: { gap: 30 },
-  telling: { paddingVertical: 14, paddingHorizontal: 18, lineHeight: 26 },
+  telling: { paddingVertical: 14, paddingHorizontal: 18 },
+  told: { lineHeight: 26 },
   waiting: { opacity: 0.45 },
   log: { gap: 8, alignSelf: 'stretch' },
   step: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
