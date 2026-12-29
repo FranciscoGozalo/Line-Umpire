@@ -865,6 +865,12 @@ broker uses, what should vary, where required is the text"; "scores are always t
   shapes in light, dark and at Larger Text. Sent before a Mac had photographed it on real iOS: GitHub's Macs were hours behind that
   day, and what an update carries is checked in a browser here; the photographs follow it. The App Store's draft screenshots and the
   website's pictures still show Matches as it was, and are made again once Francisco has seen the new pages on his own iPhone.
+- **The twelfth update to 1.5.0**, sent on 29 December 2026 at 15:06 UTC to builds 16 and 17 (update group
+  `14bbd908-1c60-4a59-947c-e7193067a32a`, from `claude/umpire` 0dc6c27; JavaScript only), on Francisco's "Present the "social companion"
+  the tennis broker at the bottom of the app": Settings ends with The Tennis Broker's card, and the core's sentences come through a voice
+  the website gives in other languages, the app's own word for word as before (17,963 compared). Checked here: 379 tests, 42 walks, the
+  foot of Settings at the six shapes in light, dark and at Larger Text. Sent before a Mac had photographed it: it is made of the green
+  card and drawings the app already had.
 - **The eleventh update to 1.5.0**, sent on 29 December 2026 at 13:54 UTC to builds 16 and 17 (update group
   `4ad53e5d-b4e4-49d7-a240-41e93a3ee797`, from `claude/umpire` 5f4b63d; JavaScript only): the foot's fade reaches the screen's edge. Since
   the sixth update two points of the page had shown under it, on every iPhone page with tabs: the light is drawn a quarter of its size and
@@ -978,7 +984,8 @@ for reading a players list (src/broker.js).
     reader's language; a link's preview, read before anybody has opened it. The Privacy Policy is a translation, and says the English is
     the one that applies. Nobody whose own language either is has read them yet.
   - `test/language.test.mjs` draws the match page over 360 matches of every kind in each language and fails on a word left in English, a
-    gap left unfilled or a figure that differs; `tools/look.mjs` and `tools/try.mjs` go through every page in the three.
+    gap left unfilled or a figure that differs; `tools/look.mjs` and `tools/try.mjs` go through every page in the three. Live since 29 December 2026
+    (deploy 6b33cbc7, from `claude/umpire` 5230f15).
 - **Its first page sells the app** (Francisco, 27 December 2026, of the first: "The website is very amateurish. I would expect the same
   level of attention and care as the tennis broker one"; then "by morning I want a fully polished website too, ready for sales"): one page
   that follows a match (set it up, toss, tap who won the point, hear every call, every match told, a reel a picture a report, keep every

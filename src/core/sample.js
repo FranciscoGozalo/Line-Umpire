@@ -185,6 +185,7 @@ export function sampleFor(query) {
     ground: q.ground || null,
     // a page's top edge as it is once the page has been scrolled, where no finger can scroll it (edge=1; ui/page.js)
     edge: !!q.edge,
+    end: !!q.end, // a page scrolled to its foot (end=1; ui/page.js)
     state: {
       match: now,
       matches: past,

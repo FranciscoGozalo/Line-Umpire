@@ -20,7 +20,7 @@ import React, { createContext, useContext, useEffect, useMemo, useRef, useState 
 import { Animated, Platform, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Actions } from './actions';
-import { previewEdge } from '../preview';
+import { previewEdge, previewEnd } from '../preview';
 import { Fade, Ground } from './ground';
 import { useSheet } from './sheet';
 import { Chevron, CloseIcon } from './icons';
@@ -107,6 +107,7 @@ function Pane({ box, pad, top, foot, back, children, still, within = null, lift 
         <ScrollView
           ref={list}
           onScroll={scrolled}
+          onContentSizeChange={previewEnd ? () => list.current && list.current.scrollToEnd({ animated: false }) : undefined}
           scrollEventThrottle={32}
           scrollEnabled={!held}
           keyboardShouldPersistTaps="handled"

@@ -324,6 +324,7 @@ jobs:
           show "screen=settings" iphone-18-settings
           show "screen=settings&keys=1" iphone-18-settings-keys
           show "screen=settings&keys=1&broker=1" iphone-18-settings-in
+          show "screen=settings&keys=1&broker=1&end=1" iphone-18-settings-foot
           show "screen=names&keys=1" iphone-18-names
           show "screen=names&keys=1&named=Morag,Sam,Priya&hearing=Sam" iphone-18-names-hearing
           show "screen=settings&hearing=umpire" iphone-18-settings-hearing
@@ -389,6 +390,7 @@ jobs:
           show "screen=home&then=matches" iphone-27-walked-matches-dark 12
           show "screen=home&then=settings" iphone-27-walked-sheet-dark 12
           show "screen=settings" iphone-18-settings-dark
+          show "screen=settings&end=1" iphone-18-settings-foot-dark
           show "screen=player" iphone-17-player-dark
           for N in 1 2 3 4; do show "screen=home&then=new&names=again&fade=opacity" "iphone-27-walked-faded-dark$N" 12; done
           xcrun simctl ui "$DEVICE" appearance light
