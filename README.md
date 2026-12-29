@@ -864,8 +864,8 @@ broker uses, what should vary, where required is the text"; "scores are always t
   insights into Trends": what a figure means (How it is made). Tapping a figure on Trends now opens what it means, where it opened the
   closer look before; the closer looks are under Look closer, and one row down from each figure's own. Checked here: 378 tests with the
   Watch's Swift twin, 42 walks (one opens an insight from each closer look and comes back), all 29 insights at the six shapes in light,
-  and in dark at Larger Text, the app bundled for iOS. Sent before it was seen on real iOS: nothing in it is new to iOS but its words
-  and where they stand. GitHub's Mac had also stopped at a test of the Watch's: on a busy machine two of its taps ran together, which the
+  and in dark at Larger Text, the app bundled for iOS. Seen on real iOS after it went (run 52518439413, the code sent), in light: Trends, Serve and
+  First serves in, nothing cut; a chart's sheet and a dark one weren't photographed there. GitHub's Mac had also stopped at a test of the Watch's: on a busy machine two of its taps ran together, which the
   Watch rightly takes for one finger. The tap now waits for the one before it, and the Watch app is unchanged.
 - **The eighth update to 1.5.0**, sent on 29 December 2026 at 11:44 UTC to builds 16 and 17 (update group
   `fbde6f88-f276-4983-baef-ec277a3206f4`, from `claude/umpire` 7d20b15; JavaScript only), on Francisco's "That looks great do all" of
