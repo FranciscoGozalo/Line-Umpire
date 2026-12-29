@@ -55,8 +55,9 @@ final class Pulse {
 }
 final class Arm {
     static let shared = Arm()
-    private(set) var on = false
-    var feel = Raise.Feel()
-    func watch(_ on: Bool, then: @escaping () -> Void) { self.on = on }
+    enum Said { case raised, twisted }
+    private(set) var on = false, twists = false
+    var feel = Raise.Feel(), turn = Twist.Feel()
+    func watch(raise: Bool, twist: Bool, then: @escaping (Said) -> Void) { (on, twists) = (raise, twist) }
     func tapped() {}
 }

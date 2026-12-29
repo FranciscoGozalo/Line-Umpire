@@ -40,11 +40,14 @@ struct StartView: View {
                 case "players": PlayersView()
                 case "format": FormatView()
                 case "court": CourtTimeView { path.removeLast() }
+                case "practise": PractiseView()
                 default: OptionsView()
                 }
             }
         }
-        .onAppear { if let shown = umpire.shown, ["players", "format", "options", "faults", "arm", "deuce", "warmup"].contains(shown) { path = [["faults": "options", "arm": "options", "deuce": "format", "warmup": "format"][shown] ?? shown] } }
+        .onAppear { if let shown = umpire.shown, ["players", "format", "options", "faults", "arm", "twist", "practise", "practised", "deuce", "warmup"].contains(shown) {
+            path = shown.hasPrefix("practise") ? ["options", "practise"] : [["faults": "options", "arm": "options", "twist": "options", "deuce": "format", "warmup": "format"][shown] ?? shown]
+        } }
     }
 
     private var format: String { umpire.setup.formatWords + (umpire.setup.format.warm ? " · warm-up" : "") }
@@ -169,7 +172,7 @@ struct OptionsView: View {
 
     var body: some View {
         ScrollViewReader { page in
-            list.onAppear { if let shown = umpire.shown, ["faults", "arm"].contains(shown) { page.scrollTo(shown, anchor: .top) } }
+            list.onAppear { if let shown = umpire.shown, ["faults", "arm", "twist"].contains(shown) { page.scrollTo(shown, anchor: .top) } }
         }
         .navigationTitle("Options")
     }
@@ -195,6 +198,14 @@ struct OptionsView: View {
             }
             Toggle(isOn: Binding(get: { umpire.settings.shots }, set: { on in umpire.change { $0.shots = on } })) {
                 words("Aces and Winners", "Touch and hold whoever won the point until it shows Ace or Winner, then let go.")
+            }
+            if umpire.settings.shots {
+                Toggle(isOn: Binding(get: { umpire.settings.twist }, set: { on in umpire.change { $0.twist = on } })) {
+                    words("Double Twist", "When a serve is an ace, twist your wrist over and back twice, quickly. The point goes to whoever is serving. Wear Apple Watch on the arm that doesn’t hold the racquet."
+                        + (umpire.canArm ? "" : " Requires Match as a Workout."))
+                }
+                .id("twist")
+                if umpire.settings.twist { NavigationLink(value: "practise") { Text("Practise Double Twist") } }
             }
             Toggle(isOn: Binding(get: { umpire.settings.workout }, set: { on in umpire.change { $0.workout = on } })) {
                 words("Match as a Workout", Workout.shared.refused && umpire.settings.workout

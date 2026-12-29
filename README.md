@@ -256,6 +256,20 @@ tennis broker"), wherever it is given whole (`src/core/brand.js`); under its ico
     arm option should be part of the match setup on the phone"). iPhone has the row only once the Watch has said it has the
     option, so an iPhone app ahead of its Watch app shows nothing, and turning it on there turns Record Faults on with it.
     `test/arm.test.mjs` holds iPhone's side, and the Raised Arm cases of `test/umpire.test.mjs` the Watch's.
+- **A wrist twisted twice is an ace** (Francisco, 29 December 2026: "I would like a gesture for an ace", then "How about the wrist twist
+  the same one that's used to disperse a notification?"). *Double Twist*, off to begin with, in Options under Aces and Winners and on the
+  page under the court; from the build after 1.5.0 (17). The wrist over and back, twice, quickly: the point goes to whoever is serving, as an
+  ace, with a strong tap on the wrist. watchOS keeps its own one, Wrist Flick, to itself, so it is told from how the forearm turns about
+  itself (`targets/watch/Twist.swift`): four to six turns one straight after another, each at 6 radians a second or more and a third of a
+  right angle or more round, the arm swinging no further than it twists, and then still for three tenths of a second. Twice, because it
+  gives a point: once is a glance at the Watch, and is Wrist Flick, which watchOS acts on (Francisco tried it in a match: Umpire stays in
+  front). It is not listened to for three seconds after anything else was done, nor while ends are changed, and with the wrist down it
+  needs Match as a Workout, as Raised Arm does. It is for the arm that doesn't hold the racquet (Francisco wears Apple Watch on the left):
+  a racquet spun in the hand between points turns that wrist the same way. Set aside for it: a fist pumped, as any good point has one, and
+  a raised arm twisted at the top, which would have had every fault wait to see.
+  *Practise Double Twist*, under its switch (`targets/watch/Practise.swift`), says what was made of each twist, why one didn't count, and
+  how quick and how far it was: the numbers were reasoned, not measured, so a real wrist's are what to set them from, with an update
+  (`TWIST_FEEL` in `src/core/arm.js`). `test/twist.test.mjs` plays 29 wrists through the Watch's own code, and `test/umpire.test.mjs` the match.
 - **A half held down says how the point was won** (Francisco, 26 December: "Do 1 to 7", of a list with aces and winners, "hold
   instead of tap when giving the point, so it costs no extra tap"). After half a second the server's half says Ace, held for
   longer Winner; the other side's says Winner. The wrist is tapped at each, letting go gives the point, sliding off gives

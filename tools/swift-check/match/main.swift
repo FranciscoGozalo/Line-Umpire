@@ -1,12 +1,12 @@
 // A match played on the Watch's own code, tapped as a finger or a double pinch does it, with iPhone listening. The tap at each second is
 // the program's first word: "f.f" Fault, a second's wait, and Fault again; l Let; d a double pinch, which presses whichever
-// of the two has it (CourtView's Middle); r an arm raised; 0 and 1 the point to a side; u Undo; n
+// of the two has it (CourtView's Middle); r an arm raised; v a wrist twisted twice; 0 and 1 the point to a side; u Undo; n
 // Ana's name changed to Anna on iPhone; s the score put at three games to two and 40–15; c the court booked for one more second; e the match
 // ended on iPhone, as side 1 couldn't go on; a and o Raised Arm turned on and off among a match's rules on iPhone, q as iPhone had it long
 // ago, O and F it and Record Faults turned off on the Watch. As it opens: w the warm-up ended; A and B who serves first, by hand; x and y which of the pair; D and C the deuce or the ad
 // court they receive in, and z x with a second tap straight after, where the deuce court has come up under the finger; t the
 // coin settled on side 1, S and R what they chose; p Play; and said on iPhone, W, T (the toss) and P each told of with what went before, or b
-// for side 1. The second is what is on: faults called, arm watched for, workout for a match that is
+// for side 1. The second is what is on: faults called, arm watched for, twist too, workout for a match that is
 // one, named for Ana and Ben playing, pairs for
 // two each; opening not to have it opened already, and warm to have a warm-up.
 // What iPhone was asked to say comes back a line at a time: which tap was the last before it, how long after it, and which recordings. (From
@@ -20,7 +20,7 @@ let phone = WCSession.default
 phone.receivedApplicationContext = ["board": true, "says": ["ends": true, "server": false, "faults": says.contains("faults")] as [String: Any]]
 let umpire = Umpire.shared
 DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
-    umpire.change { $0.workout = says.contains("workout"); $0.arm = says.contains("arm") }
+    umpire.change { $0.workout = says.contains("workout"); $0.arm = says.contains("arm"); $0.twist = says.contains("twist") }
     if says.contains("named") { umpire.setup.players = [["Ana", ""], ["Ben", ""]] }
     if says.contains("pairs") { umpire.setup.players = [["Ana", "Ben"], ["Cat", "Dan"]]; umpire.setup.doubles = true }
     umpire.setup.format.warm = says.contains("warm")
@@ -55,6 +55,7 @@ func play(_ n: Int, waited: TimeInterval = 0) {
         case "l": umpire.replay()
         case "d": if umpire.rest == nil && umpire.pinchLets { umpire.replay() } else { umpire.pressed() }
         case "r": umpire.raised()
+        case "v": umpire.twisted()
         case "u": umpire.undo()
         case "n":
             var told = phone.receivedApplicationContext
@@ -95,6 +96,8 @@ func tell() -> Never {
         print(n + 1, String(format: "%.1f", at.timeIntervalSince(tapped[n])), say.joined(separator: " "))
     }
     if Arm.shared.on != says.contains("arm") { print("the arm is", Arm.shared.on ? "watched for" : "not watched for") }
+    if Arm.shared.twists != says.contains("twist") { print("a twist is", Arm.shared.twists ? "watched for" : "not watched for") }
+    if says.contains("twist"), let match = umpire.match { print("shots", match.shots) }
     print("match", umpire.match?.won ?? "", umpire.match?.second == true ? "second serve" : "first serve")
     // Raised Arm as the Watch has it, and as it last told iPhone
     let arm = phone.told["arm"] as? [String: Any]

@@ -31,7 +31,11 @@ export const ARM_FEEL = { high: 0.85, low: 0.35, down: -0.5, within: 0.3, quick:
 /* And a half held down for an ace or a winner (Umpire.swift Holds): hold, how many seconds before it says the first thing it can, and
    next, how many more before the second. */
 export const HOLD_FEEL = { hold: 0.5, next: 0.8 };
-const OWN = { ...ARM_FEEL, ...HOLD_FEEL };
+/* And a wrist twisted over and back twice for an ace (Twist.swift): turn, how quick each turn is at its fastest (radians a second); over, how
+   far round it goes (radians); sway, how far the arm may swing for how far it twists; apart, how long it is still at the end, and so the
+   longest there may be between one twist and the next. */
+export const TWIST_FEEL = { turn: 6, over: 0.6, sway: 1, apart: 0.3 };
+const OWN = { ...ARM_FEEL, ...HOLD_FEEL, ...TWIST_FEEL };
 
 /* What is changed from those: { quick: 9.5 } would ask a little less of the arm, { hold: 0.6 } a longer hold of the finger.
    29 December 2026, from Francisco's own arm with 1.5.0 (17) ("raising the arm is not working"): the Watch's own numbers wanted it up

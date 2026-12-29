@@ -21,7 +21,7 @@ struct RootView: View {
                     .onChange(of: umpire.page) { _, page in if Sample.touching { NSLog("[Umpire] touch: page %d", page) } }
                 }
             }
-            .onAppear { umpire.page = ["more", "morearm", "moredoubles", "server", "siding", "put", "court", "ending"].contains(umpire.shown) ? 1 : 0 }
+            .onAppear { umpire.page = ["more", "morearm", "moretwist", "moredoubles", "server", "siding", "put", "court", "ending"].contains(umpire.shown) ? 1 : 0 }
         } else {
             StartView()
         }
@@ -72,6 +72,17 @@ struct MoreView: View {
                             .accessibilityAddTraits(.isToggle)
                             .id("arm")
                     }
+                    // and an ace with none, where aces are recorded
+                    if umpire.settings.shots {
+                        let state = !umpire.canArm ? "Requires Match as a Workout" : umpire.settings.twist ? "On" : "Off"
+                        Button { umpire.change { $0.twist.toggle() } } label: { label("Double Twist", "arrow.triangle.2.circlepath", value: state, lit: umpire.canArm && umpire.settings.twist) }
+                            .disabled(!umpire.canArm)
+                            .accessibilityLabel("Double Twist")
+                            .accessibilityValue(state)
+                            .accessibilityHint("Twist your wrist over and back twice for an ace.")
+                            .accessibilityAddTraits(.isToggle)
+                            .id("twist")
+                    }
                     Button { booking = true } label: { label("Court Time", "clock", value: umpire.courtUntil.map { "Until \(CourtTimeView.words($0))" }) }
                     Button(role: .destructive) { asking = true } label: { label("End Match", "flag.checkered", .red) }
                 }
@@ -81,6 +92,7 @@ struct MoreView: View {
             // for its photograph (Sample): the foot of the page, where Raised Arm is, and in doubles the court they receive in
             .onAppear {
                 if umpire.shown == "morearm" { reader.scrollTo("arm", anchor: .center) }
+                if umpire.shown == "moretwist" { reader.scrollTo("twist", anchor: .center) }
                 if umpire.shown == "moredoubles" { reader.scrollTo("side", anchor: .center) }
             }
         }
