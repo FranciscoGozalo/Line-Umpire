@@ -869,8 +869,8 @@ broker uses, what should vary, where required is the text"; "scores are always t
   `14bbd908-1c60-4a59-947c-e7193067a32a`, from `claude/umpire` 0dc6c27; JavaScript only), on Francisco's "Present the "social companion"
   the tennis broker at the bottom of the app": Settings ends with The Tennis Broker's card, and the core's sentences come through a voice
   the website gives in other languages, the app's own word for word as before (17,963 compared). Checked here: 379 tests, 42 walks, the
-  foot of Settings at the six shapes in light, dark and at Larger Text. Sent before a Mac had photographed it: it is made of the green
-  card and drawings the app already had.
+  foot of Settings at the six shapes in light, dark and at Larger Text. Seen on real iOS after it went (run 52548772633, in light):
+  the card whole, its mark drawn as here.
 - **The eleventh update to 1.5.0**, sent on 29 December 2026 at 13:54 UTC to builds 16 and 17 (update group
   `4ad53e5d-b4e4-49d7-a240-41e93a3ee797`, from `claude/umpire` 5f4b63d; JavaScript only): the foot's fade reaches the screen's edge. Since
   the sixth update two points of the page had shown under it, on every iPhone page with tabs: the light is drawn a quarter of its size and
