@@ -352,8 +352,9 @@ and **the match**, told in a sentence, its points as one line, then its numbers.
     page and of its layer a moment later, whether or not iOS says it has gone (after a pull down React Native may never say so).
     In a browser, where the app is photographed and walked, a sheet is drawn over the page as iOS draws one, near enough to lay its
     pages out by; not in a browser's own dialog, which moves the focus and so takes a touch away from whatever is held.
-  - **Each names the other.** Settings has More from the Developer, The Tennis Broker on the App Store, and the website's footer its
-    site (`BROKER` in `src/core/brand.js`). The Tennis Broker names Umpire once Umpire is on the App Store: until then there is nothing
+  - **Each names the other.** Settings ends with More from the Developer, The Tennis Broker as Umpire's social companion, on the website's
+    own card (`src/ui/companion.js`; a plain row until 29 December 2026), and the website has it near its foot and in its footer
+    (`BROKER` in `src/core/brand.js`). The Tennis Broker names Umpire once Umpire is on the App Store: until then there is nothing
     to send its players to, and its words go through three languages and Francisco's yes for the live site.
   - **Under its icon, Tennis Umpire**, as The Tennis Broker is Tennis Broker under its own: `app.json`'s `CFBundleDisplayName` and the
     Watch target's `displayName`, on the branch `claude/umpire-name`, merged when the next build is made (a native setting: never an

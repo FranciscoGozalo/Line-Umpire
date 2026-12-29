@@ -1,11 +1,12 @@
 /* Settings, behind the first page's gear: your account and iCloud, what the umpire calls besides the score, the players' names it can say (Names.js), what
-   Umpire is connected to (Connect.js), and help. Last, the version, which opens onto the update running and Check for Updates (src/updates.js). */
+   Umpire is connected to (Connect.js), and help; the version, which opens onto the update running and Check for Updates (src/updates.js);
+   and last The Tennis Broker, from the same developer (ui/companion.js). */
 import React, { useEffect, useState } from 'react';
 import { AccessibilityInfo, AppState, Linking, StyleSheet, View } from 'react-native';
 import { useAccount } from '../account';
 import { useBackup } from '../backup';
 import { useBroker } from '../broker';
-import { BROKER, ON_SALE, REVIEW, SITE } from '../core/brand';
+import { ON_SALE, REVIEW, SITE } from '../core/brand';
 import { sampleOf } from '../core/match';
 import { keyNow } from '../elevenlabs';
 import { hear, stopHearing, useHearing } from '../hearing';
@@ -16,6 +17,7 @@ import { composingAny } from '../songs';
 import { largerOffered, largerOn, setLarger, writesState } from '../summary';
 import { canServe, hasName, setSays, useUmpire } from '../umpire';
 import { useUpdate, VERSION } from '../updates';
+import { Companion } from '../ui/companion';
 import { HearDisc } from '../ui/hear';
 import { Row, Rows, Section, SwitchRow, Tx } from '../ui/kit';
 import { Page } from '../ui/page';
@@ -171,10 +173,8 @@ export default function Settings({ go, back }) {
               {ON_SALE ? <Row title="Rate Umpire" opens onPress={open(REVIEW)} /> : null}
             </Rows>
           </Section>
-          <Section title="More from the Developer">
-            <Rows><Row title={BROKER.name} detail={BROKER.promise} opens onPress={open(BROKER.store)} label={`${BROKER.name}, on the App Store`} /></Rows>
-          </Section>
           <Version />
+          <Companion />
         </View>
       )}
     />
