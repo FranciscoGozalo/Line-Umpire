@@ -83,7 +83,7 @@ test('the first page: the promise, a match in order, and pictures that keep thei
   assert.ok(html.includes(`<title>${NAME}: ${PROMISE}</title>`), 'its title is the name, then the promise');
   assert.match(html, /<h1 id="promise">Your own umpire, on&nbsp;every&nbsp;court\.<\/h1>/);
   assert.equal(PROMISE, 'Your own umpire, on every court.');
-  const order = ['set-up', 'toss', 'apple-watch', 'calls', 'after', 'try', 'share', 'kept', 'iphone-duo', 'privacy', 'more', 'questions', 'about', 'get'];
+  const order = ['set-up', 'toss', 'apple-watch', 'calls', 'after', 'try', 'share', 'kept', 'trends', 'iphone-duo', 'privacy', 'more', 'questions', 'about', 'companion', 'get'];
   const found = [...html.matchAll(/<section class="[^"]*" id="([a-z-]+)"/g)].map((m) => m[1]);
   assert.deepEqual(found, order, 'its chapters, in the order a match is played');
   assert.equal((html.match(/<h1\b/g) || []).length, 1, 'one headline');
@@ -93,7 +93,7 @@ test('the first page: the promise, a match in order, and pictures that keep thei
   for (const i of imgs) {
     assert.ok(Number(i.width) > 0 && Number(i.height) > 0, `${i.src} keeps its room`);
     assert.ok(i.alt.length > 30, `${i.src} says what it shows`);
-    assert.match(i.src, /^\/site\/(iphone|watch|duo)-[a-z-]+\.webp$/);
+    assert.match(i.src, /^\/site\/(iphone|watch|duo|broker|park)-[a-z0-9-]+\.webp$/);
   }
   assert.deepEqual(imgs.filter((i) => !('loading' in i)).map((i) => i.src), ['/site/iphone-board-light.webp', '/site/watch-score.webp'], 'only the opening’s two pictures are asked for at once');
   for (const i of imgs.filter((x) => 'loading' in x)) assert.equal(i.loading, 'lazy');
@@ -105,8 +105,33 @@ test('the first page: the promise, a match in order, and pictures that keep thei
   assert.match(html, /<div id="sample"><\/div>/, 'the match to slide along');
   assert.match(html, /href="https:\/\/the-tennis-broker\.netlify\.app\/"/, 'The Tennis Broker, by the same developer');
   assert.ok(Buffer.byteLength(html) < 40 * 1024, 'the page itself is light');
-  const heavy = readdirSync(join(soon, 'site')).filter((f) => f.endsWith('.webp') && statSync(join(soon, 'site', f)).size > 130 * 1024);
+  // the photograph across the page is chosen by the width it's shown at, so it has a limit of its own
+  const heavy = readdirSync(join(soon, 'site')).filter((f) => f.endsWith('.webp') && !f.startsWith('park-') && statSync(join(soon, 'site', f)).size > 130 * 1024);
   assert.deepEqual(heavy, [], 'no picture is heavy');
+  for (const [f, most] of [['park-wide-1440', 240], ['park-wide-2576', 560], ['park-tall-860', 200], ['park-tall-1290', 440]]) assert.ok(statSync(join(soon, 'site', `${f}.webp`)).size < most * 1024, `${f} is under ${most} KB`);
+});
+
+test('everything else has a picture of Lucide’s beside each name, with its licence kept, and nothing that only an eye can read', () => {
+  const html = read(soon, 'index.html');
+  const more = /<section class="[^"]*" id="more"[\s\S]*?<\/section>/.exec(html)[0];
+  const items = [...more.matchAll(/<li>([\s\S]*?)<\/li>/g)].map((m) => m[1]);
+  assert.ok(items.length >= 12, 'its features');
+  const drawn = items.map((li) => {
+    const m = /^<svg class="icon" viewBox="0 0 24 24" width="28" height="28"[^>]*aria-hidden="true">([\s\S]+?)<\/svg><h3>[^<]+<\/h3><p>/.exec(li);
+    assert.ok(m, `a picture, a name and a line: ${li.slice(0, 80)}`);
+    return m[1];
+  });
+  assert.equal(new Set(drawn).size, drawn.length, 'no picture stands for two things');
+  assert.match(read(soon, 'site/lucide-licence.txt'), /ISC License[\s\S]*Lucide/);
+});
+
+test('what the page says of Raised Arm, of who writes Trends and of the voice is so', async () => {
+  const words = text(read(soon, 'index.html'));
+  assert.match(words, /Turn on Raised Arm/, 'an option, off until it is turned on');
+  const listed = readFileSync(join(web, '../src/core/insights.js'), 'utf8');
+  assert.match(listed, /no model is asked/, 'the insights are Umpire’s own words: the page says so, and is changed with them');
+  assert.match(words, /Who writes what Trends says\? Umpire does/);
+  assert.doesNotMatch(words, /reads the court calls|calls the courts/, 'The Tennis Broker voice speaks the alarms there, not the court calls');
 });
 
 test('the toss chapter plays the app’s own toss: a film on the screen’s own place in Apple’s image, and the picture without it', async () => {

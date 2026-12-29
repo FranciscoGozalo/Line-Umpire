@@ -89,6 +89,45 @@ if (films.length && again) {
   }
 }
 
+/* Everything else, on a phone (first.css .tiles): each name a button that opens its line. Turned wider, it is as it was. */
+const more = document.getElementById('more');
+if (more) {
+  const phone = matchMedia('(max-width: 599px)');
+  const tiles = [...more.querySelectorAll('.tiles li')].map((li) => ({ li, icon: li.querySelector('.icon'), name: li.querySelector('h3'), line: li.querySelector('p') }));
+  const lay = () => {
+    const taps = phone.matches;
+    if (taps === more.classList.contains('taps')) return;
+    tiles.forEach(({ li, icon, name, line }, i) => {
+      if (taps) {
+        const tile = document.createElement('button');
+        const label = document.createElement('span');
+        line.id = `more-${i + 1}`;
+        tile.type = 'button';
+        tile.className = 'tile';
+        tile.setAttribute('aria-expanded', 'false');
+        tile.setAttribute('aria-controls', line.id);
+        label.append(...name.childNodes);
+        tile.append(icon, label);
+        tile.addEventListener('click', () => {
+          const open = tile.getAttribute('aria-expanded') !== 'true';
+          tile.setAttribute('aria-expanded', String(open));
+          line.hidden = !open;
+        });
+        name.append(tile);
+      } else {
+        const tile = name.querySelector('.tile');
+        name.append(...tile.querySelector('span').childNodes);
+        li.prepend(icon);
+        tile.remove();
+      }
+      line.hidden = taps;
+    });
+    more.classList.toggle('taps', taps);
+  };
+  phone.addEventListener('change', lay);
+  lay();
+}
+
 const badges = [...document.querySelectorAll('.first a.badge')];
 const account = $('account');
 if (badges.length && account) {

@@ -950,6 +950,15 @@ for reading a players list (src/broker.js).
   match) and Netlify Database (netlify/database/migrations). `npm run build`, `npm test` (the server on a Postgres in memory), `npm start`
   after a build for the whole of it on this computer, and `node tools/walk.mjs`: two people go through it in a browser, with passkeys, at
   every size.
+- **What the first page sells** (Francisco, 29 December 2026: "the selling aspect is how unintrusive the whole thing is, mention the raised
+  arm fault. As in the app "just knows"", then "You're selling the experience of having an umpire"; `web/pages/first.html`): You play. It
+  just knows. takes the place of Tap who won the point., with Raised Arm first and said to be turned on, as it is off to begin with. Under
+  the opening is a photograph across the page, "The umpire's chair. On your wrist.", made by Francisco with Gemini (`web/assets/park`, with
+  the script that cuts it; upright for a phone); it is a likeness, not a real court or real people. Trends has a chapter, which says its
+  words are Umpire's own, as they are (`src/core/insights.js`): a test holds the page to that. And more. is one card with a picture beside
+  each name, as And So Much More is on The Tennis Broker's site ("use lucide on the umpire"): Lucide's own, `web/assets/lucide`, ISC, the
+  licence kept with them and on the site. The Tennis Broker has a card near the foot as Umpire's social companion ("as in from the same
+  creator"), its picture from its own site. Its voice speaks the alarms there, not the court calls, which two lines here had wrong.
 - **Its first page sells the app** (Francisco, 27 December 2026, of the first: "The website is very amateurish. I would expect the same
   level of attention and care as the tennis broker one"; then "by morning I want a fully polished website too, ready for sales"): one page
   that follows a match (set it up, toss, tap who won the point, hear every call, every match told, a reel a picture a report, keep every

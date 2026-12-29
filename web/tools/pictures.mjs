@@ -33,6 +33,7 @@ export const IPHONE = {
   'iphone-board': ['board'], 'iphone-who': ['who'], 'iphone-rules': ['rules'], 'iphone-toss': ['first-coin'], 'iphone-playing': ['playing'],
   'iphone-match': ['match'], 'iphone-numbers': ['numbers'], 'iphone-reel': ['reel'], 'iphone-report': ['report-cover'], 'iphone-picture': ['picture'],
   'iphone-matches': ['matches'], 'iphone-year': ['year'],
+  'iphone-trends': ['trends'], 'iphone-insight': ['insight-firstIn'],
 };
 /* name: [shape, state]: iPhone Duo closed, and open on its side. */
 export const DUO = { 'duo-closed': ['duo-closed-upright', 'match'], 'duo-open': ['duo-open-sideways', 'board'] };

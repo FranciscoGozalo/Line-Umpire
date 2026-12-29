@@ -45,6 +45,14 @@ function pictures(html) {
   });
 }
 
+/* <icon name>: one of Lucide's (assets/lucide; ISC, its licence beside them and at /site/lucide-licence.txt), drawn into the page at 28
+   points with strokes of 1.8, as the ones on The Tennis Broker's site are. The words beside it say what it means, so it's hidden from
+   VoiceOver. */
+const icons = (html) => html.replace(/<icon name="([a-z0-9-]+)">/g, (whole, name) => {
+  const drawn = /<svg[^>]*>([\s\S]*?)<\/svg>/.exec(readFileSync(here(`assets/lucide/${name}.svg`), 'utf8'))[1];
+  return `<svg class="icon" viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${drawn.replace(/\s*\n\s*/g, '').replace(/ \/>/g, '/>')}</svg>`;
+});
+
 /* The way to the App Store (shared/store.js): words until the app is on sale, then Apple's own badge, unaltered. */
 const STORE = store
   ? `<p class="store"><a class="badge" href="${esc(store)}"><img src="/app-store-badge.svg" alt="Download on the App Store" width="120" height="40"></a></p>`
@@ -60,8 +68,8 @@ const CALLS = [['play_c', 0], ['score_fifteen_love', 2.54], ['score_deuce', 5.07
 
 const words = (name) => readFileSync(here(`pages/${name}.html`), 'utf8').replace(/<!--[\s\S]*?-->\s*/g, '').replaceAll('{NAME}', NAME);
 const page = (name, frame) => writeFileSync(out(`${name}.html`), shell({ store, ...frame }));
-const first = pictures(words('first').replaceAll('{STORE}', STORE).replaceAll('{CALLS}', CALLS));
-if (/\{[A-Z]+\}|<pic\b/.test(first)) throw new Error('The first page has something left to fill in');
+const first = icons(pictures(words('first').replaceAll('{STORE}', STORE).replaceAll('{CALLS}', CALLS)));
+if (/\{[A-Z]+\}|<(pic|icon)\b/.test(first)) throw new Error('The first page has something left to fill in');
 page('index', { main: first, index: true, path: '/', first: true, about: `${NAME} keeps the score of your tennis match with a tap on Apple Watch, and iPhone calls every point, the way a chair umpire does.` });
 page('app', { title: 'Your Matches', about: 'Every match you’ve scored, point by point.' });
 const LISTED = [
