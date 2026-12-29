@@ -2,8 +2,8 @@
    right, a player, Settings, the players' names), over the state of src/umpire.js. Home is always the first; Back is to the page a page was opened from.
    No page is a dead end: one whose match has gone gives way to the one before it, and one that can't be drawn to Problem.js.
 
-   Settings, a player and a match's share open as a sheet over the page they are opened from (ui/sheet.js), as The Tennis Broker's do,
-   and what is opened from one of them is the same sheet's next page: one sheet whose pages change, never a sheet over a sheet. */
+   Settings, a player, a match's share and what a figure in Trends means open as a sheet over the page they are opened from
+   (ui/sheet.js), as The Tennis Broker's do, and what is opened from one of them is the same sheet's next page: one sheet whose pages change, never a sheet over a sheet. */
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, BackHandler, Easing, Platform, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaInsetsContext } from 'react-native-safe-area-context';
@@ -20,6 +20,7 @@ import Account from './screens/Account';
 import Board from './screens/Board';
 import Connect from './screens/Connect';
 import Home from './screens/Home';
+import Insight from './screens/Insight';
 import Link from './screens/Link';
 import Match from './screens/Match';
 import Edit from './screens/Edit';
@@ -46,10 +47,10 @@ import { TRIAL } from './trial';
 import { useUmpire } from './umpire';
 import { isOver } from './core/match';
 
-const SCREENS = { home: Home, new: New, board: Board, matches: Matches, match: Match, numbers: Numbers, reel: Reel, picture: Picture, player: Player, players: Players, edit: Edit, records: Records, report: Report, account: Account, connect: Connect, link: Link, year: Year, settings: Settings, names: Names, trends: Trends, trend: Trend };
+const SCREENS = { home: Home, insight: Insight, new: New, board: Board, matches: Matches, match: Match, numbers: Numbers, reel: Reel, picture: Picture, player: Player, players: Players, edit: Edit, records: Records, report: Report, account: Account, connect: Connect, link: Link, year: Year, settings: Settings, names: Names, trends: Trends, trend: Trend };
 const FIRST = [{ at: 'home' }];
 // what opens as a sheet, and where in the pages opened a sheet starts (never the first: a sheet is over a page); -1 where there is none
-const SHEETS = ['settings', 'player', 'reel', 'picture', 'report'];
+const SHEETS = ['settings', 'player', 'reel', 'picture', 'report', 'insight'];
 const sheetFrom = (pages) => pages.findIndex((p, i) => i > 0 && SHEETS.includes(p.at));
 const OF_A_MATCH = ['match', 'numbers', 'reel', 'picture', 'edit', 'report'];
 

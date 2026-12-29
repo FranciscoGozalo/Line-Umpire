@@ -2,20 +2,23 @@
    figure under what it is doing, getting better, holding steady or something to work on, and four closer looks: the serve, the return
    and the points that matter, how a match goes on, and what it cost (Francisco, 29 December 2026: "Mock a full trends section and what
    we can get of it"; of the mock, "That looks great do all"). Before there are six matches nothing is compared: each figure is shown
-   with its line so far. Nothing here is pressed but the way to a closer look; what the Watch measured stays on this iPhone. */
+   with its line so far. A figure or a chart tapped says what it means, one thing to try and what usually moves it (Insight.js:
+   "Yes, build the written insights into Trends"). What the Watch measured stays on this iPhone. */
 import React, { useMemo, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { kindsIn } from '../core/history';
 import { trendsOf } from '../core/trends';
 import { useUmpire } from '../umpire';
 import { Card, Panel } from '../ui/card';
 import { Choice, Row, Rows, Rule, Section, SIDE, Tx } from '../ui/kit';
+import { Chevron } from '../ui/icons';
 import { Page, useShape } from '../ui/page';
+import { useSheet } from '../ui/sheet';
 import { themed, useColours, useType } from '../ui/theme';
-import { Bars, Change, changeSaid, Clock, Pair, Results, SetTable, Spark, Stretch, TrendRow } from '../ui/trend';
+import { Bars, Change, changeSaid, Clock, Means, Pair, Results, SetTable, Spark, Stretch, TrendRow } from '../ui/trend';
 import { shortDay } from '../when';
 
-const LOOKS = [['serve', 'Serve'], ['return', 'Return and pressure'], ['match', 'As the match goes on'], ['effort', 'Effort']];
+export const LOOKS = [['serve', 'Serve'], ['return', 'Return and pressure'], ['match', 'As the match goes on'], ['effort', 'Effort']];
 const GROUPS = [['better', 'Getting better'], ['steady', 'Holding steady'], ['changed', 'Different'], ['worse', 'To work on']];
 const DOUBLES = 'In doubles the serving is your own, where Apple Watch was told who served. The rest is your pair’s.';
 let kindKept = 'all'; // which matches were looked at last
@@ -27,7 +30,7 @@ const Listed = ({ children }) => {
 };
 
 /* How they have done lately, on the green card: matches won, each of the last ten, and the points won beside what they were. */
-function Form({ t }) {
+function Form({ t, onPoints }) {
   const T = useType(); // the card's own: it is asked for within it
   const C = useColours();
   const s = useS();
@@ -38,13 +41,14 @@ function Form({ t }) {
       <Tx maxFontSizeMultiplier={1.3} style={[s.headline, { color: C.ink }]} accessibilityRole="header">{t.span ? `Won ${won} of your last ${of}.` : `Won ${won} of ${of}.`}</Tx>
       <Results results={results} />
       {t.span && points ? (
-        <View style={[s.under, { borderColor: C.line }]} accessible accessibilityLabel={`Points won: ${points.words}${changeSaid(points)}`}>
+        <Pressable onPress={onPoints} accessibilityRole="button" accessibilityLabel={`Points won: ${points.words}${changeSaid(points)}`} accessibilityHint="Says what it means" style={({ pressed }) => [s.under, { borderColor: C.line, opacity: pressed ? 0.6 : 1 }]}>
           <View style={s.grow}>
             <Tx style={T.foot}>Points won</Tx>
             <Tx maxFontSizeMultiplier={1.3} style={[s.points, T.num, { color: C.ink }]}>{points.words}<Tx style={[T.soft, s.from]}>{points.diff ? `  ${points.diff > 0 ? 'up' : 'down'} from ${points.was}` : '  as it was'}</Tx></Tx>
           </View>
           <Spark values={points.line} colour={C.lime} w={96} h={34} />
-        </View>
+          <Chevron dir="right" size={14} color={C.faint} />
+        </Pressable>
       ) : null}
       {t.more ? <Tx style={[T.soft, s.more, { borderColor: C.line }]}>{t.more}</Tx> : null}
     </>
@@ -66,12 +70,13 @@ export default function Trends({ go, back, id }) {
     return <Page title="Trends" bar="History" onBack={back} near left={<View style={s.parts}>{choice}<Tx style={T.say}>{only === 'all' ? 'Trends come with your second match.' : `Trends come with your second match of ${only}.`}</Tx></View>} />;
   }
   const looks = LOOKS.filter(([page]) => page !== 'effort' || t.effort.measured);
-  const row = (key) => <TrendRow key={key} figure={t.figures[key]} onPress={t.figures[key].page ? () => go('trend', `${t.figures[key].page}:${only}`) : null} />;
+  const ask = (key) => () => go('insight', `${key}:${only}:trends`);
+  const row = (key) => <TrendRow key={key} figure={t.figures[key]} onPress={ask(key)} />;
   const head = (
     <>
       <Tx style={[T.soft, s.sub]}>{t.words}</Tx>
       {choice}
-      <Card><Form t={t} /></Card>
+      <Card><Form t={t} onPoints={ask('points')} /></Card>
     </>
   );
   const groups = t.span
@@ -95,7 +100,7 @@ export default function Trends({ go, back, id }) {
 }
 
 /* A figure at the head of a closer look: what it is now, how it has moved, and its matches one by one. */
-function Hero({ t, figure: f, soft }) {
+function Hero({ t, figure: f, soft, onPress }) {
   const T = useType();
   const s = useS();
   if (!f || f.points.length < 2) return null;
@@ -111,6 +116,7 @@ function Hero({ t, figure: f, soft }) {
         <Tx style={T.foot}>{`${f.title}${stretch}`}</Tx>
       </View>
       <Stretch figure={f} span={t.span} over={t.over} days={t.days.map(shortDay)} label={said} />
+      {onPress ? <View style={s.heroMeans}><Means of={f.title} onPress={onPress} /></View> : null}
     </Panel>
   );
 }
@@ -121,38 +127,76 @@ function Kept() {
   return <Tx style={[T.foot, sheet.kept]}>Measured by Apple Watch. Kept on this iPhone, never online, and in a reel or report only if you tick it.</Tx>;
 }
 
+// Everything on the closer looks but the figures: each drawn the same there and over what it means. ask: how to ask what one means, or none.
+const first = (t) => (t.span ? `last ${t.span}` : 'so far');
+const won = (x) => `${x.won} of ${x.of}`;
+const tally = (title, t, x, onPress) => <Pair key={title} title={title} values={[won(x.now), x.was && x.was.of ? won(x.was) : null]} labels={[first(t), 'before']} onPress={onPress} />;
+const rate = (t, title, now, was, write, onPress) => (now == null ? null : <Pair key={title} title={title} values={[write(now), was == null ? null : write(was)]} labels={[first(t), 'before']} lit={false} onPress={onPress} />);
+const next = (n, onPress) => <Pair key={n.key} title={n.title} note={n.note} values={[n.value, n.usual]} labels={[n.label, 'usually']} lit={n.percent >= n.usually} onPress={onPress} />;
+const thirds = (t, onPress) => t.effort.thirds.map((x) => <Pair key={x.title} title={x.title} note={x.note} values={x.values} labels={['lower', 'higher']} lit={Number.parseFloat(x.values[0]) > Number.parseFloat(x.values[1])} onPress={onPress} />);
+const big = ({ effort: { big: x } }, onPress) => (x ? <Pair key="big" title="On big points" note="break points and deuce" values={[String(x.big), String(x.rest)]} labels={['big points', 'the rest']} lit={false} onPress={onPress} /> : null);
+const work = (t, onPress) => {
+  const { now, was } = t.effort.work;
+  return now ? [rate(t, 'Calories an hour', now.kcal, was && was.kcal, String, onPress), rate(t, 'Distance an hour', now.km, was && was.km, (v) => `${v.toFixed(1)} km`, onPress)].filter(Boolean) : [];
+};
+const falls = ({ effort: { recovery: x } }, onPress) => (x ? [
+  x.ends ? <Pair key="ends" title="Fall at a change of ends" note="beats in ninety seconds" values={x.ends.map(String)} labels={['first set', 'later sets']} lit={false} onPress={onPress} /> : null,
+  x.points ? <Pair key="points" title="Fall between points" note="beats before the next serve" values={x.points.map(String)} labels={['first set', 'later sets']} lit={false} onPress={onPress} /> : null,
+].filter(Boolean) : []);
+const CHARTS = {
+  courtServe: (t) => <Bars of={t.serve.court} />,
+  courtRet: (t) => <Bars of={t.back.court} />,
+  pair: (t) => <Bars of={t.back.pair} />,
+  sets: (t) => <SetTable columns={t.match.columns} rows={t.match.rows} />,
+  clock: (t) => <View style={sheet.clock}><Clock quarters={t.match.clock} label={`Points won by the minutes played: ${t.match.clock.map((q) => `${q.label.replace('–', ' to ')}, ${q.percent}%`).join('; ')}`} /></View>,
+  lengths: (t) => <Bars of={t.match.lengths} />,
+};
+// a chart on its panel, and under it the way to what it means. of: what it is of, for VoiceOver
+const Chart = ({ t, name, of, onPress }) => <Panel>{CHARTS[name](t)}{onPress ? <><Rule inset /><Means of={of} onPress={onPress} /></> : null}</Panel>;
+
+/* What an insight is of, as it was where it was tapped (Insight.js): a figure with its matches, a chart, or a row or two. */
+export function Shown({ t, of }) {
+  const f = t.figures[of];
+  if (f) return f.points.length > 1 ? <Hero t={t} figure={f} soft={of === 'heart'} /> : <Listed><TrendRow figure={f} /></Listed>;
+  if (CHARTS[of]) return <Chart t={t} name={of} />;
+  const n = t.back.next.find((x) => x.key === of);
+  return (
+    <Listed>
+      {n ? next(n) : of === 'tiebreaks' ? tally('Tie-breaks', t, t.back.tiebreaks) : of === 'deciders' ? tally('Deciding sets', t, t.back.deciders) : of === 'big' ? big(t) : of === 'thirds' ? thirds(t) : of === 'work' ? work(t) : falls(t)}
+    </Listed>
+  );
+}
+
 const PAGES = {
   serve: {
     title: 'Serve',
-    body: (t) => {
+    body: (t, ask) => {
       const hero = t.figures.firstIn || t.figures.held;
       const rest = ['onFirst', 'onSecond', 'faults', 'held'].filter((k) => t.figures[k] && t.figures[k] !== hero);
       return [
-        <Hero key="hero" t={t} figure={hero} />,
-        rest.length ? <Section key="rest" title="Behind it" footer={t.figures.firstIn ? 'Faults count only where they were tapped on Apple Watch.' : 'First and second serves come once faults are tapped on Apple Watch.'}><Listed>{rest.map((k) => <TrendRow key={k} figure={t.figures[k]} />)}</Listed></Section> : null,
-        t.serve.court.length ? <Section key="court" title="Points won serving, by court"><Panel><Bars of={t.serve.court} /></Panel></Section> : null,
-        t.back.court.length ? <Section key="back" title="Points won returning, by court" footer={`${t.overWords} The court is known from the score: a game’s first point is served to the deuce court.`}><Panel><Bars of={t.back.court} /></Panel></Section> : null,
-        t.back.pair.length ? <Section key="pair" title="Points won returning, in doubles" footer="Yours are the points served to the court you said you receive in, on Apple Watch."><Panel><Bars of={t.back.pair} /></Panel></Section> : null,
+        <Hero key="hero" t={t} figure={hero} onPress={hero && ask(hero.key)} />,
+        rest.length ? <Section key="rest" title="Behind it" footer={t.figures.firstIn ? 'Faults count only where they were tapped on Apple Watch.' : 'First and second serves come once faults are tapped on Apple Watch.'}><Listed>{rest.map((k) => <TrendRow key={k} figure={t.figures[k]} onPress={ask(k)} />)}</Listed></Section> : null,
+        t.serve.court.length ? <Section key="court" title="Points won serving, by court"><Chart t={t} name="courtServe" of="Points won serving, by court" onPress={ask('courtServe')} /></Section> : null,
+        t.back.court.length ? <Section key="back" title="Points won returning, by court" footer={`${t.overWords} The court is known from the score: a game’s first point is served to the deuce court.`}><Chart t={t} name="courtRet" of="Points won returning, by court" onPress={ask('courtRet')} /></Section> : null,
+        t.back.pair.length ? <Section key="pair" title="Points won returning, in doubles" footer="Yours are the points served to the court you said you receive in, on Apple Watch."><Chart t={t} name="pair" of="Points won returning, in doubles" onPress={ask('pair')} /></Section> : null,
       ];
     },
   },
   return: {
     title: 'Return and pressure',
-    body: (t) => {
+    body: (t, ask) => {
       const hero = t.figures.breaks || t.figures.ret;
-      const of = (x) => `${x.won} of ${x.of}`;
-      const lately = (title, x) => (x ? <Pair key={title} title={title} values={[of(x.now), x.was && x.was.of ? of(x.was) : null]} labels={[t.span ? `last ${t.span}` : 'so far', 'before']} /> : null);
       const matters = [
-        ...['ret', 'breaks', 'saved', 'deuce'].filter((k) => t.figures[k] && t.figures[k] !== hero).map((k) => <TrendRow key={k} figure={t.figures[k]} />),
-        lately('Tie-breaks', t.back.tiebreaks),
-        lately('Deciding sets', t.back.deciders),
+        ...['ret', 'breaks', 'saved', 'deuce'].filter((k) => t.figures[k] && t.figures[k] !== hero).map((k) => <TrendRow key={k} figure={t.figures[k]} onPress={ask(k)} />),
+        t.back.tiebreaks && tally('Tie-breaks', t, t.back.tiebreaks, ask('tiebreaks')),
+        t.back.deciders && tally('Deciding sets', t, t.back.deciders, ask('deciders')),
       ].filter(Boolean);
       return [
-        <Hero key="hero" t={t} figure={hero} />,
+        <Hero key="hero" t={t} figure={hero} onPress={hero && ask(hero.key)} />,
         matters.length ? <Section key="matters" title="When it matters"><Listed>{matters}</Listed></Section> : null,
         t.back.next.length ? (
           <Section key="next" title="What happens next" footer={`${t.overWords} “Usually” is the same thing across every point or game of them.`}>
-            <Listed>{t.back.next.map((n) => <Pair key={n.key} title={n.title} note={n.note} values={[n.value, n.usual]} labels={[n.label, 'usually']} lit={n.percent >= n.usually} />)}</Listed>
+            <Listed>{t.back.next.map((n) => next(n, ask(n.key)))}</Listed>
           </Section>
         ) : null,
       ];
@@ -161,36 +205,24 @@ const PAGES = {
   match: {
     title: 'As the match goes on',
     say: (t) => t.match.say,
-    body: (t) => [
-      t.match.rows.length ? <Section key="sets" title="Set by set" footer={`Your figures. ${t.overWords}${t.match.rows.some((r) => r.key === 'beat') ? ' Heart rate is measured by Apple Watch and stays on this iPhone.' : ''}`}><Panel><SetTable columns={t.match.columns} rows={t.match.rows} /></Panel></Section> : null,
-      t.match.clock.length ? (
-        <Section key="clock" title="Points won, by the clock" footer="Minutes from the first point. The dotted line is half the points.">
-          <Panel style={sheet.clock}><Clock quarters={t.match.clock} label={`Points won by the minutes played: ${t.match.clock.map((q) => `${q.label.replace('–', ' to ')}, ${q.percent}%`).join('; ')}`} /></Panel>
-        </Section>
-      ) : null,
-      t.match.lengths.length ? <Section key="lengths" title="Games you won, by their length"><Panel><Bars of={t.match.lengths} /></Panel></Section> : null,
+    body: (t, ask) => [
+      t.match.rows.length ? <Section key="sets" title="Set by set" footer={`Your figures. ${t.overWords}${t.match.rows.some((r) => r.key === 'beat') ? ' Heart rate is measured by Apple Watch and stays on this iPhone.' : ''}`}><Chart t={t} name="sets" of="Set by set" onPress={ask('sets')} /></Section> : null,
+      t.match.clock.length ? <Section key="clock" title="Points won, by the clock" footer="Minutes from the first point. The dotted line is half the points."><Chart t={t} name="clock" of="Points won, by the clock" onPress={ask('clock')} /></Section> : null,
+      t.match.lengths.length ? <Section key="lengths" title="Games you won, by their length"><Chart t={t} name="lengths" of="Games you won, by their length" onPress={ask('lengths')} /></Section> : null,
     ],
   },
   effort: {
     title: 'Effort',
     say: (t) => t.effort.say,
-    body: (t) => {
-      const { thirds, big, work, recovery } = t.effort;
-      const cross = [
-        ...thirds.map((x) => <Pair key={x.title} title={x.title} note={x.note} values={x.values} labels={['lower', 'higher']} lit={Number.parseFloat(x.values[0]) > Number.parseFloat(x.values[1])} />),
-        big ? <Pair key="big" title="On big points" note="break points and deuce" values={[String(big.big), String(big.rest)]} labels={['big points', 'the rest']} lit={false} /> : null,
-      ].filter(Boolean);
-      const rate = (title, now, was, write) => (now == null ? null : <Pair key={title} title={title} values={[write(now), was == null ? null : write(was)]} labels={[t.span ? `last ${t.span}` : 'so far', 'before']} lit={false} />);
-      const load = work.now ? [rate('Calories an hour', work.now.kcal, work.was && work.was.kcal, String), rate('Distance an hour', work.now.km, work.was && work.was.km, (v) => `${v.toFixed(1)} km`)].filter(Boolean) : [];
-      const falls = recovery ? [
-        recovery.ends ? <Pair key="ends" title="Fall at a change of ends" note="beats in ninety seconds" values={recovery.ends.map(String)} labels={['first set', 'later sets']} lit={false} /> : null,
-        recovery.points ? <Pair key="points" title="Fall between points" note="beats before the next serve" values={recovery.points.map(String)} labels={['first set', 'later sets']} lit={false} /> : null,
-      ].filter(Boolean) : [];
+    body: (t, ask) => {
+      const cross = [...thirds(t, ask('thirds')), big(t, ask('big'))].filter(Boolean);
+      const load = work(t, ask('work'));
+      const fall = falls(t, ask('recovery'));
       return [
-        <Hero key="hero" t={t} figure={t.figures.heart} soft />,
+        <Hero key="hero" t={t} figure={t.figures.heart} soft onPress={ask('heart')} />,
         cross.length ? <Section key="cross" title="With your heart rate lower, and higher"><Listed>{cross}</Listed></Section> : null,
         load.length ? <Section key="load" title="Work rate"><Listed>{load}</Listed></Section> : null,
-        falls.length ? <Section key="falls" title="Recovery" footer="How far your heart rate comes down while you wait."><Listed>{falls}</Listed></Section> : null,
+        fall.length ? <Section key="falls" title="Recovery" footer="How far your heart rate comes down while you wait."><Listed>{fall}</Listed></Section> : null,
         <Kept key="kept" />,
       ];
     },
@@ -198,7 +230,7 @@ const PAGES = {
 };
 
 // id: the look and the matches it is of, "serve:singles"
-export function Trend({ back, id }) {
+export function Trend({ go, back, id }) {
   const T = useType();
   const s = useS();
   const [page, kind = 'all'] = String(id || '').split(':');
@@ -206,7 +238,8 @@ export function Trend({ back, id }) {
   const { matches } = useUmpire();
   const t = useMemo(() => trendsOf(matches, kind), [matches, kind]);
   const open = useShape().kind === 'open';
-  const parts = t ? look.body(t).filter(Boolean) : [];
+  const over = useSheet(); // opened from an insight, it is that sheet's next page
+  const parts = t ? look.body(t, (key) => () => go('insight', `${key}:${kind}`)).filter(Boolean) : [];
   const say = t && look.say ? look.say(t) : null;
   const words = say ? <Tx key="say" style={s.say}>{say}</Tx> : null;
   const none = <Tx style={T.say}>There is too little here yet. It fills in as you play.</Tx>;
@@ -215,7 +248,7 @@ export function Trend({ back, id }) {
   return (
     <Page
       title={look.title}
-      bar="Trends"
+      bar={over ? null : 'Trends'}
       onBack={back}
       near
       left={<View style={s.parts}>{words}{parts.length ? parts.slice(0, cut) : none}</View>}
@@ -238,6 +271,7 @@ const useS = themed((C) => StyleSheet.create({
   hero: { paddingHorizontal: SIDE, paddingTop: 16, paddingBottom: 12, gap: 12 },
   heroHead: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', flexWrap: 'wrap', columnGap: 10 },
   heroChange: { paddingBottom: 7 },
+  heroMeans: { marginHorizontal: -SIDE, marginBottom: -12, borderTopWidth: StyleSheet.hairlineWidth, borderColor: C.line },
   big: { color: C.ink, fontSize: 34, lineHeight: 41, fontWeight: '700', letterSpacing: -0.8 },
   say: { color: C.ink, fontSize: 20, lineHeight: 26, fontWeight: '600', letterSpacing: -0.3, marginHorizontal: 4 },
 }));

@@ -1,6 +1,6 @@
 /* Trends' own drawings (screens/Trends.js): a figure's small line from match to match, the row it stands in, the chart of two
-   stretches of matches side by side, bars, a table set by set, and two figures beside each other. Nothing here is pressed but a row;
-   each drawing says all of itself to VoiceOver in words. A drawing is as wide as it is measured to be, never a shape sized in percent
+   stretches of matches side by side, bars, a table set by set, and two figures beside each other. A row or a chart is pressed to
+   ask what it means (screens/Insight.js); each drawing says all of itself to VoiceOver in words. A drawing is as wide as it is measured to be, never a shape sized in percent
    (card.js). */
 import React, { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
@@ -47,7 +47,19 @@ export function Change({ figure, after = '', style }) {
 export const changeSaid = (f) => (f.change == null ? '' : f.diff ? `, ${f.change} from ${f.was}` : `, no change from ${f.was}`);
 const unitOf = (f) => (f.unit ? ` ${f.unit}` : '');
 
-/* A figure on Trends: what it is and what it was, its line, what it is now and how it has moved. onPress: it opens a closer look. */
+/* Under a chart, the way to what it means (screens/Insight.js). of: what the chart is of, for VoiceOver. */
+export function Means({ of, onPress }) {
+  const C = useColours();
+  const s = useS();
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={`What ${of} means`} onPress={onPress} style={({ pressed }) => [s.means, { opacity: pressed ? 0.5 : 1 }]}>
+      <Tx style={s.meansWords}>What It Means</Tx>
+      <Chevron dir="right" size={14} color={C.faint} />
+    </Pressable>
+  );
+}
+
+/* A figure on Trends: what it is and what it was, its line, what it is now and how it has moved. onPress: it says what it means. */
 export function TrendRow({ figure: f, onPress, soft }) {
   const C = useColours();
   const T = useType();
@@ -74,7 +86,7 @@ export function TrendRow({ figure: f, onPress, soft }) {
   );
   const label = `${f.title}: ${f.words}${unitOf(f)}${changeSaid(f)}`;
   if (!onPress) return <View style={s.row} accessible accessibilityLabel={label}>{inside}</View>;
-  return <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={({ pressed }) => [s.row, { opacity: pressed ? 0.5 : 1 }]}>{inside}</Pressable>;
+  return <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityHint="Says what it means" onPress={onPress} style={({ pressed }) => [s.row, { opacity: pressed ? 0.5 : 1 }]}>{inside}</Pressable>;
 }
 
 /* A figure over the matches it is counted from, the latest last: the stretch looked at on a band, its dots filled, and the stretch
@@ -232,8 +244,9 @@ export function SetTable({ columns, rows }) {
   );
 }
 
-/* Two figures of one thing beside each other, each over what it is: values and labels, two of each. lit: the first is yours to look at. */
-export function Pair({ title, note, values, labels, lit = true }) {
+/* Two figures of one thing beside each other, each over what it is: values and labels, two of each. lit: the first is yours to look at.
+   onPress: it says what it means. */
+export function Pair({ title, note, values, labels, lit = true, onPress }) {
   const C = useColours();
   const T = useType();
   const big = useBig();
@@ -244,15 +257,19 @@ export function Pair({ title, note, values, labels, lit = true }) {
       <Tx {...oneLine(0.7)} maxFontSizeMultiplier={1.25} style={T.foot}>{labels[k]}</Tx>
     </View>
   );
-  return (
-    <View style={[s.row, big && s.stack]} accessible accessibilityLabel={`${title}${note ? `, ${note}` : ''}: ${values[0]} ${labels[0]}${values[1] != null ? `, ${values[1]} ${labels[1]}` : ''}`}>
+  const label = `${title}${note ? `, ${note}` : ''}: ${values[0]} ${labels[0]}${values[1] != null ? `, ${values[1]} ${labels[1]}` : ''}`;
+  const inside = (
+    <>
       <View style={s.words}>
         <Tx style={s.name}>{title}</Tx>
         {note ? <Tx style={T.foot}>{note}</Tx> : null}
       </View>
       <View style={s.cells}>{values.map((v, k) => (v == null ? null : cell(k)))}</View>
-    </View>
+      {onPress && !big ? <Chevron dir="right" size={14} color={C.faint} /> : null}
+    </>
   );
+  if (!onPress) return <View style={[s.row, big && s.stack]} accessible accessibilityLabel={label}>{inside}</View>;
+  return <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityHint="Says what it means" onPress={onPress} style={({ pressed }) => [s.row, big && s.stack, { opacity: pressed ? 0.5 : 1 }]}>{inside}</Pressable>;
 }
 
 /* The last matches, won or lost, the latest last: on the green card. */
@@ -273,6 +290,8 @@ const c = StyleSheet.create({ change: { flexDirection: 'row', alignItems: 'cente
 const useS = themed((C) => StyleSheet.create({
   row: { minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 12, paddingHorizontal: SIDE },
   stack: { flexDirection: 'column', alignItems: 'stretch' },
+  means: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: SIDE, paddingVertical: 10 },
+  meansWords: { flex: 1, color: C.you, fontSize: 15, lineHeight: 20, fontWeight: '600', letterSpacing: -0.2 },
   words: { flex: 1, gap: 2 },
   grow: { flex: 1 },
   name: { color: C.ink, fontSize: 15, lineHeight: 20, fontWeight: '600', letterSpacing: -0.2 },

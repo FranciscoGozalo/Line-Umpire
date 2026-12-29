@@ -121,6 +121,14 @@ tennis broker"), wherever it is given whole (`src/core/brand.js`); under its ico
   - judge what isn't good or bad: heart rate and calories are higher or lower, never better or worse.
   - draw a figure nobody recorded: first and second serves need the faults tapped, Effort a match played as a workout, recovery the
     whole heart line and a pair's own receiving the side said (both from the next build's Watch).
+- **What a figure means** (Francisco, 29 December 2026: "Can the AI provide insight on those upon clicking? Using best knowledge of tennis",
+  then "Yes, build the written insights into Trends"; `src/core/insights.js`, `src/screens/Insight.js`): every figure and chart in Trends
+  opens a sheet of its own (a chart by What It Means): the figure again, what it means in a sentence or two of their own numbers, one
+  thing to try, and what usually moves it. Written by the app, not by an AI: at once, on every iPhone, with heart rate able to be in it,
+  since nothing is sent anywhere. What each says is held to what's known (`test/insights.test.mjs`): the arithmetic is worked out by the
+  app's own scoring, a change too small to mean much is said to be, a few points or games are said to be a few, a doubles match's are the
+  pair's, and nothing assumes advantages where Sudden-Death Deuce is played. What is measured is about their tennis, never their health,
+  and says so. From Trends the closer look is one row further, under Look closer.
 - **A whole name is the record; what is read and heard is shorter** (Francisco, 27 December 2026: "the app breaks with long names like
   mine", then "there's no need to keep repeating a players full name. If same player names use first name and initial. The full name record
   should appear just on the app. Reels, etc, should use first name + initial (see tennis broker approach)"; `src/core/naming.js`). A player

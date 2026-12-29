@@ -280,6 +280,9 @@ jobs:
           show "screen=trend&past=trend&about=return:all" iphone-13-trend-return
           show "screen=trend&past=trend&about=match:all" iphone-13-trend-match
           show "screen=trend&past=trend&about=effort:all" iphone-13-trend-effort
+          # what a figure and a chart mean, each a sheet (screens/Insight.js)
+          show "screen=insight&past=trend&about=firstIn:all:trends" iphone-13-insight
+          show "screen=insight&past=trend&about=thirds:all" iphone-13-insight-chart
           show "screen=year&past=year" iphone-13-year 6
           show "screen=year&past=year&pane=reel&colour=sky" iphone-13-year-reel 10
           show "screen=edit" iphone-14-edit
@@ -381,6 +384,7 @@ jobs:
           show "screen=matches" iphone-24-matches-dark
           show "screen=trends&past=trend" iphone-24-trends-dark
           show "screen=trend&past=trend&about=effort:all" iphone-24-trend-effort-dark
+          show "screen=insight&past=trend&about=heart:all:trends" iphone-24-insight-dark
           show "screen=reel" iphone-25-reel-dark 8
           show "screen=home&then=new&names=again" iphone-27-walked-dark 12
           show "screen=home&then=matches" iphone-27-walked-matches-dark 12

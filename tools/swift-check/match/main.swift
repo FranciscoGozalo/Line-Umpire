@@ -36,8 +36,14 @@ func told(_ more: [String: Any]) {
     told["opens"] = opens
     umpire.session(phone, didReceiveApplicationContext: told)
 }
-for (n, tap) in taps.enumerated() where tap != "." {
-    DispatchQueue.main.asyncAfter(deadline: .now() + 1 + Double(n)) {
+/* A second from one tap to the next, counted from when the last was made and never from when it was due: on a busy machine a tap made
+   late would have the next come straight after it, which the Watch rightly takes for the same finger (GitHub's Mac, 29 December 2026). */
+func play(_ n: Int) {
+    DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
+        guard n < taps.count else { return DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { tell() } }
+        defer { play(n + 1) }
+        let tap = taps[n]
+        guard tap != "." else { return }
         tapped.append(Date())
         switch tap {
         case "f": umpire.pressed()
@@ -77,7 +83,7 @@ for (n, tap) in taps.enumerated() where tap != "." {
         }
     }
 }
-DispatchQueue.main.asyncAfter(deadline: .now() + 1 + Double(taps.count) + 0.4) {
+func tell() -> Never {
     for (say, at) in phone.asked {
         guard let n = tapped.lastIndex(where: { $0 <= at }) else { continue }
         print(n + 1, String(format: "%.1f", at.timeIntervalSince(tapped[n])), say.joined(separator: " "))
@@ -97,4 +103,5 @@ DispatchQueue.main.asyncAfter(deadline: .now() + 1 + Double(taps.count) + 0.4) {
     if says.contains("named") { print("named", umpire.match?.setup.players.map { $0[0] } ?? [], umpire.setup.players.map { $0[0] }, umpire.people) }
     exit(0)
 }
+play(0)
 RunLoop.main.run()

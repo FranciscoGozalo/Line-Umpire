@@ -749,10 +749,6 @@ const WALKS = {
     await w.sees('Trends');
     await reads('Your last 5 matches against the 5 before them.');
     await w.sees('Getting better');
-    await w.tap(/^First serves in/);
-    await w.sees('Behind it');
-    await w.sees('Points won serving, by court');
-    await w.out();
     for (const [row, has] of [['Return and pressure', 'What happens next'], ['As the match goes on', 'Set by set'], ['Effort', 'Work rate']]) {
       await w.tap(new RegExp(`^${row}$`));
       await w.sees(has);
@@ -767,6 +763,38 @@ const WALKS = {
     await w.out();
     await w.out();
     await w.sees('History');
+  },
+  /* A figure tapped says what it means in a sheet over the page, from Trends with a closer look to go on to, where a figure is tapped
+     again as the sheet's next page; and every row and chart of a closer look has its own. */
+  'what a figure means, from Trends and from a closer look': async (w) => {
+    await w.open('?screen=trends&past=trend');
+    const means = async () => { for (const part of ['What it means', 'One thing to try', 'What usually moves it']) await w.sees(part); };
+    await w.tap(/^First serves in: 66%/);
+    await means();
+    await w.tap(/^Serve$/);
+    await w.sees('Behind it');
+    await w.tap(/^Won on second serve/);
+    await w.page.getByText('Swing just as fast.', { exact: true }).waitFor({ timeout: 4000 });
+    await w.out();
+    await w.sees('Behind it');
+    await w.out();
+    await means();
+    await w.out();
+    await w.sees('Getting better');
+    await w.tap(/^Points won: 55%/);
+    await means();
+    await w.out();
+    for (const [row, asks] of [
+      ['Serve', [/^What First serves in means/, /^Service games held/, /^What Points won serving, by court means/, /^What Points won returning, in doubles means/]],
+      ['Return and pressure', [/^What Break points won means/, /^Tie-breaks/, /^Deciding sets/, /^After a double fault/, /^After a long game lost/]],
+      ['As the match goes on', [/^What Set by set means/, /^What Points won, by the clock means/, /^What Games you won, by their length means/]],
+      ['Effort', [/^What Average heart rate means/, /^First serves in/, /^On big points/, /^Distance an hour/, /^Fall between points/]],
+    ]) {
+      await w.tap(new RegExp(`^${row}$`));
+      for (const ask of asks) { await w.tap(ask); await means(); await w.out(); }
+      await w.out();
+      await w.sees('Look closer');
+    }
   },
   'records and a year, and back': async (w) => {
     await w.open('?screen=matches&past=year');

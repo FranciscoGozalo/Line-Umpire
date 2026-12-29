@@ -50,7 +50,7 @@ function facts(match) {
   const seen = (i) => !match.filled || match.filled[i] !== '1';
   const tapped = !!match.faults;
   const out = {
-    id: match.id, doubles, won: winner === 0, minutes: stats.minutes,
+    id: match.id, doubles, won: winner === 0, minutes: stats.minutes, sudden: !!match.setup.format.deciding,
     points: { won: stats.points[0], of: stats.played },
     serve: servedIn(match, { side: 0, i: 0 }),
     ret: { won: stats.serve.of[1] - stats.serve.won[1], of: stats.serve.of[1] },
@@ -217,7 +217,7 @@ function figureOf(fig, now, was, each) {
   // match by match, the latest last: back is how many matches ago each was
   const points = each.map((a, i) => ({ value: valueOf(fig, a, true), back: each.length - 1 - i })).filter((x) => x.value != null);
   return {
-    key: fig.key, title: fig.title, unit: fig.unit || null, page: fig.page, value, before, words: fig.write(value), was: before == null ? null : fig.write(before),
+    key: fig.key, title: fig.title, unit: fig.unit || null, page: fig.page, of: fig.of(now), step: fig.step, value, before, words: fig.write(value), was: before == null ? null : fig.write(before),
     diff, change: diff == null ? null : !diff ? 'no change' : `${diff > 0 ? 'up' : 'down'} ${fig.write(Math.abs(diff)).replace('%', '')}`, way,
     points: points.length > 1 ? points : [], line: points.length > 1 ? points.map((x) => x.value) : [], decimals: fig.write === tenth ? 1 : 0, percent: fig.write === pc,
   };
@@ -235,10 +235,12 @@ const beside = (title, a, b, least, note = null) => (a.of >= least && b.of >= le
      played     how many matches count; span: how many are in each stretch compared, 0 while nothing is compared
      words      what is compared, in a line
      form       { won, of: in the stretch looked at, results: the last ten, the latest last, true for one won, points: the figure of points won }
-     figures    by key, those there is enough for: { key, title, unit, page, value, before, words, was, change, way: better, steady, changed or worse
+     figures    by key, those there is enough for: { key, title, unit, page, of: how many points, games or matches are behind it, step: how much
+                of a change is a change, value, before, words, was, change, way: better, steady, changed or worse
                 (null while nothing is compared), line: match by match, the latest last, points: the same with how many matches back each was }
      groups     { better, steady, changed, worse }: the keys on Trends itself, as they are sorted
-     serve, back, match, effort   what each closer look has besides its figures (below); doubles: whether any of them is a doubles match */
+     serve, back, match, effort   what each closer look has besides its figures (below); doubles: whether any of them is a doubles match;
+                sudden: whether any was played with Sudden-Death Deuce */
 export function trendsOf(matches, kind = 'all') {
   const all = ofKind(matches || [], kind).map(factsOf).filter(Boolean);
   if (all.length < FIRST) return null;
@@ -256,10 +258,14 @@ export function trendsOf(matches, kind = 'all') {
   const said = (n) => (n === 1 ? 'match' : `${n} matches`);
   const out = {
     played: all.length, span, doubles,
+    sudden: recent.some((f) => f.sudden), // whether any was played with Sudden-Death Deuce, where one point at deuce wins the game
     words: span ? `Your last ${span} matches against the ${span} before them.` : `${all.length <= 12 ? small(all.length).replace(/^./, (c) => c.toUpperCase()) : all.length} matches so far.`,
     more: span ? null : `${small(COMPARED - all.length).replace(/^./, (c) => c.toUpperCase())} more ${COMPARED - all.length === 1 ? 'match' : 'matches'} and Trends starts comparing: your last three against the three before.`,
     form: { won: latest.filter((f) => f.won).length, of: latest.length, results: [...recent].reverse().map((f) => f.won), points: figures.points || null },
     figures, groups, listed: LISTED.filter((key) => figures[key]),
+    // of the points served in the stretch looked at, how many were won: by them, and by them or their pair
+    serving: now.serve.of >= 30 ? share(now.serve) : null,
+    serves: now.points.of - now.ret.of >= 30 ? share({ won: now.points.won - now.ret.won, of: now.points.of - now.ret.of }) : null,
     over: recent.length, // how many matches the closer looks count over, and the lines are of: the first and last of them
     overWords: `From your last ${said(recent.length)}.`,
     days: [recent[recent.length - 1].id, recent[0].id],
@@ -279,7 +285,7 @@ export function trendsOf(matches, kind = 'all') {
   const usual = { serve: sum(recent, (f) => (f.serve ? f.serve.serve : null)), broke: sum(recent, (f) => f.broke), held: sum(recent, (f) => f.held), games: sum(recent, (f) => f.games) };
   const next = (key, title, noun, label, base, least) => {
     const x = sum(recent, (f) => f.next[key]);
-    return x.of >= least && base.of ? { key, title, note: `of ${noun(x.of)}`, value: pc(share(x)), label, usual: pc(share(base)), percent: Math.round(share(x)), usually: Math.round(share(base)) } : null;
+    return x.of >= least && base.of ? { key, title, note: `of ${noun(x.of)}`, of: x.of, value: pc(share(x)), label, usual: pc(share(base)), percent: Math.round(share(x)), usually: Math.round(share(base)) } : null;
   };
   out.back = {
     court: kind === 'doubles' ? [] : mine.length === 2 ? mine : [],
