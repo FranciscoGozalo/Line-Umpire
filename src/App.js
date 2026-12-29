@@ -4,8 +4,8 @@
 
    Settings, a player, a match's share and what a figure in Trends means open as a sheet over the page they are opened from
    (ui/sheet.js), as The Tennis Broker's do, and what is opened from one of them is the same sheet's next page: one sheet whose pages change, never a sheet over a sheet. */
-import React, { useEffect, useRef, useState } from 'react';
-import { Animated, BackHandler, Easing, Platform, StyleSheet, View } from 'react-native';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { AccessibilityInfo, Animated, BackHandler, Easing, Platform, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { previewed, previewFade, previewInset, previewScreen, previewThen } from './preview';
@@ -43,8 +43,7 @@ import './account';
 import './backup';
 import './live';
 import { wentWrong } from './problems';
-import { TRIAL } from './trial';
-import { useUmpire } from './umpire';
+import { useShown } from './shown';
 import { isOver } from './core/match';
 
 const SCREENS = { home: Home, insight: Insight, new: New, board: Board, matches: Matches, match: Match, numbers: Numbers, reel: Reel, picture: Picture, player: Player, players: Players, edit: Edit, records: Records, report: Report, account: Account, connect: Connect, link: Link, year: Year, settings: Settings, names: Names, trends: Trends, trend: Trend };
@@ -53,6 +52,7 @@ const FIRST = [{ at: 'home' }];
 const SHEETS = ['settings', 'player', 'reel', 'picture', 'report', 'insight'];
 const sheetFrom = (pages) => pages.findIndex((p, i) => i > 0 && SHEETS.includes(p.at));
 const OF_A_MATCH = ['match', 'numbers', 'reel', 'picture', 'edit', 'report'];
+const OF_THEM = [...OF_A_MATCH, 'player', 'insight', 'trend', 'records', 'year']; // and of the matches together
 
 // A page that fails says so in its own place, with a way on; the rest of the app is as it was.
 class Guard extends React.Component {
@@ -78,7 +78,7 @@ function Lit({ quiet }) {
 function Pages() {
   const C = useColours();
   const reduce = useReduceMotion();
-  const { match, matches, start } = useUmpire();
+  const { match, matches, start, sample } = useShown();
   // a match being played, or on its way to the Watch, is what the app opens on
   const [pages, setPages] = useState(() => {
     const at = previewScreen || (start || (match && !isOver(match)) ? 'board' : 'home');
@@ -94,8 +94,9 @@ function Pages() {
     setPages(next);
     // a sheet coming up or put away moves by itself, and nothing else does
     if ((was < 0) !== (is < 0)) { comeIn.setValue(1); return; }
-    if (still) return;
-    const it = is < 0 ? come : comeIn;
+    if (!still) rise(is < 0 ? come : comeIn);
+  };
+  const rise = (it) => {
     it.setValue(0);
     Animated.timing(it, { toValue: 1, duration: reduce ? 140 : 320, easing: Easing.out(Easing.cubic), useNativeDriver: Platform.OS !== 'web' }).start();
   };
@@ -116,8 +117,19 @@ function Pages() {
     if (id && id !== seen.current && ['home', 'new'].includes(at)) show([...FIRST, { at: 'board' }]);
     seen.current = id;
   }, [id]);
+  /* The sample matches opened or closed (sample.js): the app's places stay where they are, with the others on them, and a page opened from
+     one gives way to it. Which of them there are now is said to VoiceOver, unless a match beginning has closed them. */
+  const had = useRef(sample);
+  const turned = had.current !== sample;
+  useLayoutEffect(() => {
+    if (!turned) return;
+    had.current = sample;
+    const from = pages.findIndex((p) => OF_THEM.includes(p.at));
+    if (from > 0) show(pages.slice(0, from)); else rise(come);
+    if (!id) AccessibilityInfo.announceForAccessibility(sample ? 'Showing the sample matches' : 'Showing your own matches');
+  }, [sample]);
   // its last point taken back on the Watch, a match is being played again and has no page: on to its scoreboard
-  const lost = OF_A_MATCH.includes(at) && about !== TRIAL && !matches.some((m) => m.id === about);
+  const lost = !turned && OF_A_MATCH.includes(at) && !matches.some((m) => m.id === about);
   useEffect(() => {
     if (!lost) return;
     const rest = pages.filter((p) => !(OF_A_MATCH.includes(p.at) && p.id === about));

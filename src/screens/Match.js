@@ -8,7 +8,7 @@ import { resultOf, sideLabels, winnerOf } from '../core/match';
 import { statsFor } from '../core/players';
 import { taleOf, tellingOf } from '../core/stats';
 import { askSoon } from '../review';
-import { useMatch } from '../trial';
+import { useMatch } from '../shown';
 import { Card, Panel } from '../ui/card';
 import { Effort } from '../ui/effort';
 import { Flow } from '../ui/flow';
@@ -78,10 +78,10 @@ export function Telling({ match, stats, most = 3, tight, onAll }) {
 }
 
 export default function Match({ go, back, id }) {
-  const { match, matches, trial } = useMatch(id);
+  const { match, matches, sample } = useMatch(id);
   const { kind, h, mid, pad } = useShape();
   const room = usePaneWidth(true, false) - 42;
-  useEffect(() => (trial ? undefined : askSoon(match, matches)), [id]);
+  useEffect(() => (sample ? undefined : askSoon(match, matches)), [id]);
   if (!match) return null;
   const stats = statsFor(match);
   const over = kind === 'tall';
@@ -94,8 +94,8 @@ export default function Match({ go, back, id }) {
   return (
     <Page
       onBack={back}
-      bar={trial ? 'Sample Match' : dayOf(id)}
-      actions={trial ? null : [{ icon: PencilIcon, label: 'Edit Match', onPress: () => go('edit', id) }]}
+      bar={dayOf(id)}
+      actions={[{ icon: PencilIcon, label: 'Edit Match', onPress: () => go('edit', id) }]}
       left={<Story match={match} stats={stats} small={low} room={room} line={!low} beside={over} h={open ? Math.max(230, h - pad.t - 60 - pad.b - 236) : over ? mid - pad.t - 60 - 148 : kind === 'closed' && effort ? 164 : 252} />}
       right={(
         <View style={styles.parts}>
@@ -103,7 +103,8 @@ export default function Match({ go, back, id }) {
           <Summary match={match} />
           {effort ? <Effort body={stats.body} /> : null}
           <Telling match={match} stats={stats} most={most} tight={low} onAll={() => go('numbers', id)} />
-          {trial ? null : <Rows><Row title="Match Link" step opens onPress={() => go('link', id)} /></Rows>}
+          {/* a link is to a match on the website, where the sample's never are */}
+          {sample ? null : <Rows><Row title="Match Link" step opens onPress={() => go('link', id)} /></Rows>}
         </View>
       )}
       over

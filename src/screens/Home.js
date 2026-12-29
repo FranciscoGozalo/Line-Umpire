@@ -12,14 +12,16 @@ import { rosterOf, statsFor, tallyOf } from '../core/players';
 import { afresh } from '../core/setup';
 import { asOpened } from '../core/state';
 import { hours, momentsOf, tellingOf } from '../core/stats';
-import { TRIAL } from '../trial';
-import { callHere, calling, setUp, useUmpire } from '../umpire';
+import { closeSample } from '../sample';
+import { useShown } from '../shown';
+import { callHere, calling, setUp } from '../umpire';
 import { Card, Panel } from '../ui/card';
 import { useEnd } from '../ui/end';
 import { ClockIcon, GearIcon, PlusIcon, SpeakerIcon, WatchIcon } from '../ui/icons';
 import { Compared, Disc, Go, Row, Rows, Rule, Section, SwitchRow, Tx } from '../ui/kit';
 import { Playing } from '../ui/matchup';
 import { Page, usePaneWidth, useShape } from '../ui/page';
+import { TrySample } from '../ui/sampled';
 import { useColours, useType } from '../ui/theme';
 import { useWatch, WatchRow } from '../ui/watch';
 import { clockOf, dayOf } from '../when';
@@ -75,7 +77,7 @@ function Said() {
     </>
   );
 }
-function Welcome({ go }) {
+function Welcome() {
   const C = useColours();
   const { waiting: inCloud, restore } = useBackup();
   const line = (Icon, title, detail) => <Row key={title} left={<View style={s.icon}><Icon size={26} color={C.you} /></View>} title={title} detail={detail} label={`${title}. ${detail}`} />;
@@ -85,14 +87,14 @@ function Welcome({ go }) {
       {line(WatchIcon, 'Score on Apple Watch', 'Tap whoever won the point.')}
       {line(SpeakerIcon, 'Hear Every Call', 'This iPhone calls the score out loud.')}
       {line(ClockIcon, 'Look Back on It', 'Each match is saved with its numbers and a reel.')}
-      <Row title="See a Sample Match" step opens onPress={() => go('match', TRIAL)} />
+      <TrySample />
     </Rows>
   );
 }
 
 export default function Home({ go, tab }) {
   const { kind, pad, h, mid } = useShape();
-  const { match: told, matches, people, setup, warm: warming, opens } = useUmpire();
+  const { match: told, matches, people, setup, warm: warming, opens, sample } = useShown();
   const { match, warm } = asOpened({ match: told, warm: warming, opens });
   const trouble = useWatch();
   const { live: followed } = useAccount();
@@ -102,8 +104,8 @@ export default function Home({ go, tab }) {
   const [left, right] = [usePaneWidth(true, false), usePaneWidth(true, true)];
   // a match with a result: until there is one, the page is as it is for somebody new
   const decided = matches.some((m) => winnerOf(m) != null);
-  // empty each time, played as the last was
-  const start = () => { setUp(afresh(setup)); go('new'); };
+  // empty each time, played as the last was; a match is always one's own, whichever were being looked at
+  const start = () => { closeSample(); setUp(afresh(setup)); go('new'); };
 
   // as tall as its half of an open Duo, else as its words are
   const head = pad.t + 61 + (kind === 'tall' ? 54 : 0); // on an open Duo upright the app's places stand over the title
@@ -128,9 +130,9 @@ export default function Home({ go, tab }) {
     const most = rosterOf(people, matches).filter((p) => p.played).sort((a, b) => b.played - a.played).slice(0, kind === 'open' ? 5 : 3);
     rest = (
       <View style={s.parts}>
-        {trouble ? <Rows><WatchRow words={trouble} /></Rows> : null}
+        {trouble && !sample ? <Rows><WatchRow words={trouble} /></Rows> : null}
         {decided && most.length ? <Section title="Played most"><Rows>{most.map((p) => <Row key={p.name} title={p.name} value={right < 330 ? `${p.won} of ${p.played}` : wonWords(p)} label={`${p.name}, won ${p.won} of ${p.played}`} left={<Disc name={p.name} />} opens onPress={() => go('player', p.name)} />)}</Rows></Section> : null}
-        {decided ? null : <Welcome go={go} />}
+        {decided ? null : <Welcome />}
       </View>
     );
   }

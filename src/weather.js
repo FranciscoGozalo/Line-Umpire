@@ -14,6 +14,7 @@ import { units, weather, weatherHere } from '../modules/umpire';
 import { hoursOf, placeFrom, placeKey, readHours, sceneOf } from './core/conditions';
 import { sampleConditions } from './core/sample';
 import { previewPlace, previewScreen } from './preview';
+import { isSample } from './sample';
 import { fileStore } from './store';
 import { beganAt } from './when';
 
@@ -51,7 +52,8 @@ export function useConditions(match, minutes) {
     put: (p) => {
       const next = placeFrom(p);
       setPlace(next);
-      if (!previewScreen) kept.write({ usual: next, by: latest({ ...maps().by, [match.id]: next }) });
+      // where a sample match was says nothing of where one's own will be
+      if (!previewScreen) kept.write({ ...(isSample(match.id) ? null : { usual: next }), by: latest({ ...maps().by, [match.id]: next }) });
     },
     again: () => setTries((n) => n + 1),
   };

@@ -92,22 +92,31 @@ export const pastMatches = () => PAST.map(playedOut);
 /* Fourteen matches over ten weeks by somebody getting better at it: the serve going in more often and more of the points won, the heart
    a little lower each month, three of them doubles (past=trend); and the first three of them alone (past=few). */
 const TREND = ['12-20', '12-16', '12-13', '12-09', '12-05', '11-28', '11-24', '11-21', '11-14', '11-07', '10-31', '10-24', '10-17', '10-10'];
-export const trendMatches = (few = false) => TREND.map((d, i) => {
+// at(day, hour, minute): when each was, the day as TREND has it.
+const trend = (at) => TREND.map((d, i) => {
   const pair = [1, 6, 11].includes(i);
   const fresh = Math.max(0, 6 - i) / 6; // how far along they are: 1 in the latest, 0 from the seventh back
   return playedOut({
-    at: `2026-${d}T${pair ? '18:05' : '10:32'}:00.000Z`, players: pair ? [['Morag', 'Ewan'], ['Priya', 'Callum']] : [['Morag', ''], [['Sam', 'Fiona', 'Priya', 'Callum'][i % 4], '']],
+    at: pair ? at(d, 18, 5) : at(d, 10, 32), players: pair ? [['Morag', 'Ewan'], ['Priya', 'Callum']] : [['Morag', ''], [['Sam', 'Fiona', 'Priya', 'Callum'][i % 4], '']],
     seed: 43 + i * 29, edge: 0.005 + 0.045 * fresh, sharp: -0.05 + 0.13 * fresh, final: i % 3 === 2 ? 'set' : 'tiebreak', shots: true, pulse: true, beats: true,
     order: pair ? '00' : '', receives: pair ? ['DDA', 'ADD', 'DAD'][i % 3] : '',
     body: { kcal: 470 + ((i * 37) % 90), heart: Math.round(139 + 6 * (1 - fresh) + ((i * 7) % 5) - 2), peak: 170 + ((i * 5) % 9), metres: 3100 + ((i * 113) % 600) },
   });
-}).slice(few ? TREND.length - 3 : 0);
+});
+const two = (n) => String(n).padStart(2, '0');
+export const trendMatches = (few = false) => trend((d, h, min) => `2026-${d}T${two(h)}:${two(min)}:00.000Z`).slice(few ? TREND.length - 3 : 0);
+/* The same fourteen for anyone to look around the app with (core/sampled.js): the last of them yesterday, and each as far before it as
+   it was, at the hour it was played by the clock of this iPhone, wherever that is. Their ids, to the thousandth, are no match of
+   anybody's own, which Apple Watch begins at whatever moment it is. */
+const DAY = 24 * 3600 * 1000;
+const back = (d) => Math.round((Date.parse(`2026-${TREND[0]}T00:00:00Z`) - Date.parse(`2026-${d}T00:00:00Z`)) / DAY);
+export const matchesToLookAt = (now = Date.now()) => {
+  const today = new Date(now);
+  return trend((d, h, min) => new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1 - back(d), h, min, 0, 7).toISOString());
+};
 // A year of them, and the end of the one before: against the same few, more in the summer.
 const WHEN = ['12-20', '12-13', '11-28', '10-17', '09-26', '09-12', '08-30', '08-22', '08-08', '07-25', '07-18', '07-11', '07-04', '06-27', '06-13', '06-06', '05-23', '05-09', '04-18', '03-21'];
 export const yearOfMatches = () => [...WHEN.map((d) => `2026-${d}`), '2025-11-15', '2025-10-04'].map((d, i) => playedOut({ at: `${d}T10:32:00.000Z`, players: [['Morag', ''], [['Sam', 'Fiona', 'Sam', 'Priya'][i % 4], '']], seed: 43 + i * 17, edge: 0.03, final: 'tiebreak', shots: true, body: PAST[0].body }));
-// The one to look at before a match has been played (src/trial.js), its id one no match of anybody's own has.
-export const trialMatch = () => ({ ...playedOut({ ...PAST[0], at: '2026-01-01T10:32:00.007Z' }) });
-
 // Where a match was, and in what: in (indoors), or a kind of weather, its degrees and wind, and dark after it ("rain,9,22,dark").
 export function sampleConditions(match, minutes, how) {
   if (!how) return { place: null };
@@ -153,9 +162,10 @@ export function sampleFor(query) {
   if (!q.screen) return null;
   if (q.who === 'full') { const { state, ...rest } = sampleFor(String(query).replace(/(^|[?&])who=full/, '$1who=')); return { ...rest, state: inFull(state) }; }
   const now = q.match && q.match !== 'none' ? played(q.match) : null;
-  const past = [...(now && isOver(now) ? [now] : []), ...(q.past === '0' ? [] : (q.past === 'year' ? yearOfMatches() : q.past === 'trend' ? trendMatches() : q.past === 'few' ? trendMatches(true) : pastMatches()).map((m) => (q.body === '0' ? { ...m, body: null, pulse: [] } : m)))];
+  const past = [...(now && isOver(now) ? [now] : []), ...(q.sample === '1' ? matchesToLookAt() : q.past === '0' ? [] : (q.past === 'year' ? yearOfMatches() : q.past === 'trend' ? trendMatches() : q.past === 'few' ? trendMatches(true) : pastMatches()).map((m) => (q.body === '0' ? { ...m, body: null, pulse: [] } : m)))];
   return {
     screen: q.screen,
+    sample: q.sample === '1', // the sample matches are open (src/sample.js), which are then what there is to be about
     make: q.make === '1',
     made: q.made === '1',
     making: q.making || null,
@@ -192,7 +202,7 @@ export function sampleFor(query) {
       matches: past,
       setup: { ...setupOf({ kind: q.kind || (q.names === 'again' ? 'singles' : 'doubles'), players: q.names === '0' ? [] : q.names === 'again' ? [['Morag', ''], ['Sam', '']] : q.names === 'long' ? [['Alexandrina', 'Bartholomew'], ['Maximiliana', 'Christopher']] : [['Priya', 'Lewis'], ['Callum', 'Rhona']], server: 0, format: { sets: 3, final: 'tiebreak' } }), step: Number(q.step) || 0, until: q.until ? courtTimes()[Number(q.until)] : null, ...(q.length ? { format: ruled({ format: { sets: 3 } }, q.length).format } : null) },
       start: q.start ? { id: new Date(AT).toISOString(), at: AT, setup: setupOf({ kind: 'doubles', players: [['Priya', 'Lewis'], ['Callum', 'Rhona']], server: 0 }), open: q.start !== 'away' } : null,
-      about: q.about === 'live' && now ? now.id : q.screen === 'connect' ? q.about : q.about === 'trial' ? '2026-01-01T10:32:00.007Z' : q.screen === 'new' ? q.about || null : q.screen === 'year' ? q.about || '2026' : q.screen === 'trends' ? q.about || 'all' : q.screen === 'trend' ? q.about || 'serve:all' : q.screen === 'insight' ? q.about || 'firstIn:all' : ['player', 'records'].includes(q.screen) ? q.about || 'Morag' : past.length ? past[Number(q.about) || 0].id : null,
+      about: q.about === 'live' && now ? now.id : q.screen === 'connect' ? q.about : q.screen === 'new' ? q.about || null : q.screen === 'year' ? q.about || '2026' : q.screen === 'trends' ? q.about || 'all' : q.screen === 'trend' ? q.about || 'serve:all' : q.screen === 'insight' ? q.about || 'firstIn:all' : ['player', 'records'].includes(q.screen) ? q.about || 'Morag' : past.length ? past[Number(q.about) || 0].id : null,
       broker: brokerFor(q.broker),
       account: accountFor(q.account, past),
       backup: q.cloud ? { at: q.cloud === 'kept' ? AT : 0, waiting: Number(q.cloud) || 0 } : null,

@@ -15,10 +15,12 @@ import { wordsHash } from './core/phrases';
 import { inParagraphs, shownIn, summaryOf, writtenBy } from './core/summary';
 import { winnerOf } from './core/match';
 import { previewScreen, previewSummary } from './preview';
+import { isSample } from './sample';
 import { fileStore } from './store';
 
 const kept = fileStore('summaries.json'); // { by: { [the match's id]: { of, paragraphs, by: 'server' where Apple's larger model wrote it } }, larger: false once it is turned off }
 const MOST = 400; // the oldest let go
+const aside = new Map(); // what is written of a sample match (sample.js), for as long as the app is open
 const WAIT = 25000; // for one asking: past it the page has Umpire's own words
 const WAIT_THERE = 60000; // for the larger model, which thinks before it writes
 const all = () => { if (previewScreen) return {}; const { by } = kept.read(); return by && typeof by === 'object' ? by : {}; };
@@ -38,7 +40,7 @@ export const writesState = () => (previewScreen ? 'ready' : writesHere());
 export const ofWhat = (match) => wordsHash([match.won, match.filled || '', winnerOf(match), match.setup.kind, match.setup.server, JSON.stringify(match.setup.format), match.setup.players.map((p) => p.map((n) => (n ? 1 : 0)).join('')).join()].join('|'));
 // What is kept of it: { paragraphs, by: 'server' | 'here' }, or null.
 // A page drawn to be looked at has one where it is asked for (summary=apple): read afresh each time, as the one kept is.
-const keptOf = (match) => { if (previewScreen && previewSummary === 'apple') return { paragraphs: inParagraphs(summaryOf(match)), by: 'here' }; const one = all()[match.id]; return one && one.of === ofWhat(match) && Array.isArray(one.paragraphs) && one.paragraphs.length ? { paragraphs: one.paragraphs, by: one.by === 'server' ? 'server' : 'here' } : null; };
+const keptOf = (match) => { if (previewScreen && previewSummary === 'apple') return { paragraphs: inParagraphs(summaryOf(match)), by: 'here' }; const one = isSample(match.id) ? aside.get(match.id) : all()[match.id]; return one && one.of === ofWhat(match) && Array.isArray(one.paragraphs) && one.paragraphs.length ? { paragraphs: one.paragraphs, by: one.by === 'server' ? 'server' : 'here' } : null; };
 
 const asking = new Map(); // by match, whichever page is open
 const given = new Set(); // what it couldn't write since the app was opened: not asked again until it is next
@@ -59,7 +61,9 @@ export function writeSummary(match) {
     asking.set(own, written(match).catch(() => null).then((got) => {
       asking.delete(own);
       if (!got) { given.add(own); return null; }
-      const by = { ...all(), [match.id]: { of: ofWhat(match), paragraphs: got.paragraphs, ...(got.by === 'server' ? { by: 'server' } : null) } };
+      const one = { of: ofWhat(match), paragraphs: got.paragraphs, ...(got.by === 'server' ? { by: 'server' } : null) };
+      if (isSample(match.id)) { aside.set(match.id, one); return got; }
+      const by = { ...all(), [match.id]: one };
       kept.write({ by: Object.fromEntries(Object.entries(by).sort(([a], [b]) => (a < b ? 1 : -1)).slice(0, MOST)) });
       return got;
     }));

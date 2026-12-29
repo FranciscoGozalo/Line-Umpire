@@ -5,6 +5,7 @@ import { sampleFor } from './core/sample';
 const sample = typeof window === 'undefined' ? null : sampleFor(window.location.search);
 export const previewScreen = sample && sample.screen;
 export const previewed = sample && sample.state;
+export const previewSample = !!(sample && sample.sample); // the sample matches are open (sample.js)
 export const previewMake = !!(sample && sample.make);
 export const previewMade = !!(sample && sample.made);
 export const previewMaking = (sample && sample.making) || null; // a reel or a report as it is while it is made: story, record, song or film

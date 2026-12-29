@@ -21,10 +21,12 @@ import { Animated, Platform, ScrollView, StyleSheet, useWindowDimensions, View }
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Actions } from './actions';
 import { previewEdge, previewEnd } from '../preview';
+import { useSample } from '../sample';
 import { Fade, Ground } from './ground';
 import { useSheet } from './sheet';
 import { Chevron, CloseIcon } from './icons';
 import { Round, Tx } from './kit';
+import { SampleNote } from './sampled';
 import { columnHolds, groupLong, PAD, shapeFor } from './shape';
 import { Tabs, TABS_LIFT, tabsLie } from './tabs';
 import { useType } from './theme';
@@ -176,6 +178,8 @@ export function Page({ bar, actions, shut, ...of }) {
   const { w, h, pad, mid } = sh;
   const two = sh.side && !!right;
   const items = (actions || []).filter(Boolean);
+  // said on each of the app's places that they are a sample's, while they are
+  const left = !!useSample() && tabs ? <View style={s.noted}><SampleNote />{of.left}</View> : of.left;
   // the first page of a sheet is put away, not gone back from (sheet.js)
   const away = shut || (sheet && sheet.first ? 'Close' : null);
   const lined = !!tabs && !!sh.column && !columnHolds(sh);
@@ -184,7 +188,7 @@ export function Page({ bar, actions, shut, ...of }) {
   return (
     <View style={s.fill}>
       <Ground w={w} h={h} />
-      <Body {...of} beside={side != null && !onBack && items.length > 0 && !(tabs && tabsLie(sh) === 'top')} lined={lined && items.length > 0} />
+      <Body {...of} left={left} beside={side != null && !onBack && items.length > 0 && !(tabs && tabsLie(sh) === 'top')} lined={lined && items.length > 0} />
       {onBack ? <View style={[s.at, { left: pad.l - 4, top: pad.t }]}><Round icon={away ? CloseIcon : Chevron} label={away || 'Back'} onPress={onBack} /></View> : null}
       {bar ? (
         <View style={[s.at, s.bar, side == null ? { left: pad.l + 52, top: pad.t, width: (two ? mid : w - pad.r) - pad.l - 60 } : { left: pad.l + side - 12, right: pad.r + side - 12, top: pad.t, alignItems: 'center' }]}>
@@ -218,6 +222,7 @@ const s = StyleSheet.create({
   top: { position: 'absolute', left: 0, right: 0, top: 0 },
   bottom: { position: 'absolute', left: 0, right: 0, bottom: 0 },
   title: { marginBottom: 14 },
+  noted: { gap: 18 },
   next: { marginTop: 32 },
   near: { marginTop: 18 },
   bar: { height: 44, justifyContent: 'center' },

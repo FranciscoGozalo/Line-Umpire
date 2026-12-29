@@ -9,11 +9,12 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { kindsIn } from '../core/history';
 import { trendsOf } from '../core/trends';
 import { prepareInsights } from '../reading';
-import { useUmpire } from '../umpire';
+import { useShown } from '../shown';
 import { Card, Panel } from '../ui/card';
 import { Choice, Row, Rows, Rule, Section, SIDE, Tx } from '../ui/kit';
 import { Chevron, GearIcon } from '../ui/icons';
 import { Page, useShape } from '../ui/page';
+import { TrySample } from '../ui/sampled';
 import { useSheet } from '../ui/sheet';
 import { themed, useColours, useType } from '../ui/theme';
 import { Bars, Change, changeSaid, Clock, Means, Pair, Results, SetTable, Spark, Stretch, TrendRow } from '../ui/trend';
@@ -60,7 +61,7 @@ function Form({ t, onPoints }) {
 export default function Trends({ go, back, tab, root, id }) {
   const T = useType();
   const s = useS();
-  const { matches } = useUmpire();
+  const { matches, sample } = useShown();
   const kinds = useMemo(() => kindsIn(matches), [matches]);
   const [kind_, setKind] = useState(id && id !== 'all' ? id : kindKept);
   const only = kinds.length ? kind_ : 'all';
@@ -83,7 +84,7 @@ export default function Trends({ go, back, tab, root, id }) {
   if (!t) {
     // two matches played, and still nothing: a match that ended early says too little to count (core/trends.js)
     const words = only !== 'all' ? `Trends come with your second match of ${only}.` : matches.length < 2 ? 'How your tennis is changing appears here from your second match.' : 'Trends need two matches with a result and at least 20 points each.';
-    return <Page {...place} left={<View style={s.parts}>{choice}<Tx style={T.say}>{words}</Tx></View>} />;
+    return <Page {...place} left={<View style={s.parts}>{choice}<Tx style={T.say}>{words}</Tx>{sample || only !== 'all' ? null : <Rows><TrySample /></Rows>}</View>} />;
   }
   const looks = LOOKS.filter(([page]) => page !== 'effort' || t.effort.measured);
   const ask = (key) => () => go('insight', `${key}:${only}:trends`);
@@ -248,7 +249,7 @@ export function Trend({ go, back, id }) {
   const s = useS();
   const [page, kind = 'all'] = String(id || '').split(':');
   const look = PAGES[page] || PAGES.serve;
-  const { matches } = useUmpire();
+  const { matches } = useShown();
   const t = useMemo(() => trendsOf(matches, kind), [matches, kind]);
   const open = useShape().kind === 'open';
   const over = useSheet(); // opened from an insight, it is that sheet's next page

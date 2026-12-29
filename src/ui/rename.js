@@ -3,7 +3,7 @@
      const [edit, over] = useRename(onDone);   edit(name) asks for it; onDone(to) with the name they now go by; {over} over the screen */
 import React from 'react';
 import { renameStories } from '../narrator';
-import { renamePlayer, wouldRename } from '../umpire';
+import { renamePlayer, wouldRename } from '../shown';
 import { useAsk } from './ask';
 import { usePrompt } from './prompt';
 

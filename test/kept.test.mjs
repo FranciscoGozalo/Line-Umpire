@@ -1,7 +1,7 @@
 /* What is kept, told and shared of a finished match: put right, over the months and years, in words, and the same here and elsewhere. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { pastMatches, trialMatch } from '../src/core/sample.js';
+import { matchesToLookAt, pastMatches } from '../src/core/sample.js';
 import { editMatch, endMatch, isOver, readMatch, resultOf, sideLabels, stateOf, winnerOf } from '../src/core/match.js';
 import { corrected, letGo, takeIn, withMatch } from '../src/core/state.js';
 import { kindsIn, monthsOf, ofKind, recordsOf, yearOf, yearsOf } from '../src/core/history.js';
@@ -59,7 +59,7 @@ test('the months, the kinds, the records and the year are of the matches there a
 });
 
 test('every number has a value for both sides, whatever the match', () => {
-  for (const m of [...all, retired(all[1], 0), editMatch(all[1], { sets: [[6, 4], [6, 4]] }), trialMatch()]) {
+  for (const m of [...all, retired(all[1], 0), editMatch(all[1], { sets: [[6, 4], [6, 4]] }), ...matchesToLookAt()]) {
     for (const part of partsOf(m, statsOf(m))) for (const r of part.rows) {
       assert.ok(r.title && r.values.length === 2 && r.values.every((v) => v !== '' && !/NaN|undefined|null/.test(String(v))), `${part.id} ${r.title}: ${r.values}`);
       assert.ok(r.share.every((v) => Number.isFinite(v) && v >= 0), `${r.title} ${r.share}`);

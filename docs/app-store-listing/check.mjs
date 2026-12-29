@@ -5,7 +5,9 @@
 
    It writes nothing anywhere: App Store Connect is filled in by hand, or by whoever runs the release. */
 import { readFileSync } from 'node:fs';
-import { PROMISE } from '../../web/shared/site.js';
+import { CHROME } from '../../web/shared/chrome.js';
+
+const PROMISE = CHROME.en.promise;
 
 const listing = JSON.parse(readFileSync(new URL('./en.json', import.meta.url), 'utf8'));
 const SITE = 'https://the-tennis-umpire.netlify.app';

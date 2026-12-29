@@ -150,6 +150,19 @@ tennis broker"), wherever it is given whole (`src/core/brand.js`); under its ico
   - *Tried* on two open models of about its size (Llama 3.2 3B and Gemma 3 4B, on 29 December 2026), on the sample's 22 figures: Llama wrote
     all 22, 20 of them at the first go, and Gemma 21, and every paragraph let through was read and is true. The one refused said a "so" that
     wasn't so. Apple's own has been tried on no figure here: GitHub's Macs have none, so it is seen first on Francisco's iPhone.
+- **Sample Matches** (Francisco, 29 December 2026: "I only have 1 match so far. Perhaps create a demo mode. As it will be required by Apple's
+  Review"): fourteen made-up matches over ten weeks, the last of them yesterday, that fill Home, Players, Trends and History, as The Tennis
+  Broker has a group to try. Try Sample Matches is on the first page, in an empty History and an empty Trends, and in Settings whenever nothing
+  is being played, so that somebody with a match or two of their own can look at Trends too. Each of the four places says Sample Matches at its
+  top while they are open, with Close; New Match closes them, and so does a match of one's own as it begins or ends on Apple Watch. They are in
+  place of one's own matches, never among them (`src/shown.js` is what the pages read and change; `src/umpire.js`, which starts, calls, keeps
+  and sends, knows nothing of them), so everything works in them, a name edited or a match deleted, and changes nothing of one's own. They are
+  in memory alone (`src/sample.js`, `src/core/sampled.js`): in no file, not on Apple Watch, not in iCloud or the account, with no Match Link and no QR
+  code, and what Apple's model writes of them goes as they do (`test/samplekept.test.mjs` reads every file the app writes). The app opens on
+  one's own. It took the place of the single sample match of 27 December. Apple asks for a demo account or a demo mode where an app has a login
+  (App Review Guidelines 2.1), and for a video or the hardware where one is needed (its App Review page), so this isn't something Umpire has to
+  have: it lets whoever reviews it, or anyone without a Watch yet, see all of it. The review notes in `docs/app-store-listing/en.json` say
+  how; App Store Connect's own still say See a Sample Match until Francisco says they may change.
 - **A whole name is the record; what is read and heard is shorter** (Francisco, 27 December 2026: "the app breaks with long names like
   mine", then "there's no need to keep repeating a players full name. If same player names use first name and initial. The full name record
   should appear just on the app. Reels, etc, should use first name + initial (see tennis broker approach)"; `src/core/naming.js`). A player

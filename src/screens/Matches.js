@@ -8,17 +8,17 @@ import { kindsIn, monthsOf, ofKind, recordsOf, yearOf, yearsOf } from '../core/h
 import { resultOf } from '../core/match';
 import { statsFor, tallyOf } from '../core/players';
 import { hours } from '../core/stats';
-import { forget, useUmpire } from '../umpire';
+import { forget, useShown } from '../shown';
 import { Panel } from '../ui/card';
 import { GearIcon, ShareIcon } from '../ui/icons';
 import { Choice, Figures, Go, Row, Rows, Section, Tx } from '../ui/kit';
 import { Page, usePaneWidth, useShape } from '../ui/page';
 import { kindChosen } from '../ui/shared';
 import { Result } from '../ui/result';
+import { TrySample } from '../ui/sampled';
 import { useSwipeList } from '../ui/swipeList';
 import { Summary } from '../ui/summary';
 import { useType } from '../ui/theme';
-import { TRIAL } from '../trial';
 import { monthWords } from '../when';
 import { Story, Telling } from './Match';
 import { wonWords } from './Player';
@@ -27,7 +27,7 @@ let kindKept = 'all'; // which matches were looked at last
 
 export default function Matches({ go, back, tab, root }) {
   const T = useType();
-  const { matches: every } = useUmpire();
+  const { matches: every } = useShown();
   const [kind_, setKind] = useState(kindKept);
   const kinds = useMemo(() => kindsIn(every), [every]);
   const only = kinds.length ? kind_ : 'all';
@@ -67,7 +67,7 @@ export default function Matches({ go, back, tab, root }) {
         ) : null}
         {months.reduce(({ at: from, out }, x) => ({ at: from + x.matches.length, out: [...out, <Section key={x.key} title={`${monthWords(x)}${x.played > 1 ? ` · ${wonWords(x)}` : ''}`}><Panel>{rows.slice(from, from + x.matches.length)}</Panel></Section>] }), { at: 0, out: [] }).out}
       </View>
-  ) : <View style={own.parts}><Tx style={T.say}>Your matches appear here, each with its numbers and a reel to share.</Tx><Rows><Row title="See a Sample Match" step opens onPress={() => go('match', TRIAL)} /></Rows></View>;
+  ) : <View style={own.parts}><Tx style={T.say}>Your matches appear here, each with its numbers and a reel to share.</Tx><Rows><TrySample /></Rows></View>;
   let right = null;
   if (open && match) {
     const stats = statsFor(match);

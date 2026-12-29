@@ -6,7 +6,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { View } from 'react-native';
 import { rosterOf } from '../core/players';
 import { previewMenu } from '../preview';
-import { addPlayer, removePlayer, useUmpire } from '../umpire';
+import { addPlayer, removePlayer, useShown } from '../shown';
 import { Panel } from '../ui/card';
 import { AddPersonIcon, GearIcon } from '../ui/icons';
 import { Disc, Row, Tx } from '../ui/kit';
@@ -20,7 +20,7 @@ import { editName, PlayerParts, wonWords } from './Player';
 
 export default function Players({ go, back, tab, root }) {
   const T = useType();
-  const { matches, people } = useUmpire();
+  const { matches, people } = useShown();
   const open = useShape().kind === 'open';
   const players = useMemo(() => rosterOf(people, matches), [people, matches]);
   const [picked, pick] = useState(null);

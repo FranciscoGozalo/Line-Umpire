@@ -9,7 +9,7 @@ import { pictureOf, saidOf, shapeOf, SHAPES } from '../core/picture';
 import { statsFor } from '../core/players';
 import { choices, choose } from '../narrator';
 import { previewScreen } from '../preview';
-import { useMatch } from '../trial';
+import { useMatch } from '../shown';
 import { Studio } from '../ui/Studio';
 import { Panel } from '../ui/card';
 import { Colours } from '../ui/colours';

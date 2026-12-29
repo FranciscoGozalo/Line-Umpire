@@ -18,6 +18,7 @@ import { linesWith, tossLines } from './core/ahead';
 import { heardOf, idsOf, lineId } from './core/lines';
 import { afresh, without } from './core/setup';
 import { PEOPLE_KEPT, calledOn, corrected, leftIn, letGo, letGoIfLeft, opens, readEnded, readMatches, readStart, remember, saysOf, startOf, takeIn } from './core/state';
+import { closeSample } from './sample';
 import { fileStore } from './store';
 import { forgetSummary, prepareSummary } from './summary';
 import { previewed, previewNamed } from './preview';
@@ -210,6 +211,7 @@ export const hushToss = () => hush();
 export async function begin(setup) {
   const start = { ...startOf(setup, Date.now(), setup.until), open: true };
   const names = start.setup.players.flat().filter(Boolean);
+  closeSample();
   set({ start, people: remember(state.people, names), dropped: state.dropped.filter((n) => !names.includes(n)) });
   keep();
   scoreboard(true);
@@ -347,7 +349,10 @@ onHeard((theirs) => {
   if ((match && (!before || before.id !== match.id)) || was !== state.start || called !== calling()) share();
   else tune();
   if (match && !isOver(match) && match.won && (!before || before.won !== match.won)) show(match);
-  if (state.matches[0] && (!had || state.matches[0].id !== had.id)) prepareSummary(state.matches[0]);
+  const over = state.matches[0] && (!had || state.matches[0].id !== had.id);
+  if (over) prepareSummary(state.matches[0]);
+  // a match of one's own, being played or just over, is what the app shows from then on
+  if (over || playing()) closeSample();
 });
 // the names this iPhone knows, for a Watch app opened since
 share();

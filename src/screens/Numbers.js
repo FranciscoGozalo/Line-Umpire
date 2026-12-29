@@ -5,8 +5,7 @@ import { StyleSheet, View } from 'react-native';
 import { formatWords, resultOf, sideLabels } from '../core/match';
 import { partsOf, unseenWords } from '../core/figures';
 import { long, momentsOf, playersTable, statsOf } from '../core/stats';
-import { useMatch } from '../trial';
-import { forget } from '../umpire';
+import { forget, useMatch } from '../shown';
 import { useAsk } from '../ui/ask';
 import { Panel } from '../ui/card';
 import { Effort } from '../ui/effort';
@@ -64,7 +63,7 @@ function PlayerByPlayer({ table, tight }) {
 export default function Numbers({ back, home, id }) {
   const s = useS();
   const T = useType();
-  const { match, trial } = useMatch(id);
+  const { match } = useMatch(id);
   const tight = useShape().kind === 'low';
   const [ask, sheet] = useAsk();
   if (!match) return null;
@@ -95,7 +94,7 @@ export default function Numbers({ back, home, id }) {
             {parts.map((p) => <Section key={p.id} title={p.title} footer={p.footer}><Sides names={names} rows={p.rows} tight={tight} /></Section>)}
             {moments.length ? <Section title="Moments"><Rows>{moments.map((m) => <Row key={m.label} title={m.label} detail={m.line} value={m.big} />)}</Rows></Section> : null}
             <Effort body={stats.body} match={match} stats={stats} footer={`${calm ? `Your heart rate averaged ${calm.big} on break points and at deuce, and ${calm.rest} on other points. ` : ''}Only you can see this, unless you add it to a reel.`} />
-            <Section footer={`${trial ? 'Sample match' : whenWords(id)} · ${long(stats.minutes)} · ${formatWords(match.setup.format)}`}>{trial ? null : <Rows><Row title="Delete Match" danger onPress={remove} /></Rows>}</Section>
+            <Section footer={`${whenWords(id)} · ${long(stats.minutes)} · ${formatWords(match.setup.format)}`}><Rows><Row title="Delete Match" danger onPress={remove} /></Rows></Section>
           </View>
         )}
       />

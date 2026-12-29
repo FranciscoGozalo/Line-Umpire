@@ -10,7 +10,7 @@ import { yearInWords, yearNamed, yearPicture, yearReel } from '../core/year';
 import { stayAwake } from '../awake';
 import { choices, choose } from '../narrator';
 import { previewMade, previewMaking, previewPane } from '../preview';
-import { useUmpire } from '../umpire';
+import { useShown } from '../shown';
 import { Studio } from '../ui/Studio';
 import { Backgrounds } from '../ui/backgrounds';
 import { Panel } from '../ui/card';
@@ -30,7 +30,7 @@ export default function Year({ back, id }) {
   const still = useReduceMotion();
   const { kind, h, mid, pad } = useShape();
   const room = usePaneWidth(true, false);
-  const { matches } = useUmpire();
+  const { matches } = useShown();
   const years = useMemo(() => yearsOf(matches).filter((y) => yearOf(matches, y)), [matches]);
   const [picked, setPicked] = useState(Number(id) || null);
   const which = years.includes(picked) ? picked : years[0];

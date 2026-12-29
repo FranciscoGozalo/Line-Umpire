@@ -18,7 +18,8 @@ import { codeOf } from '../qr';
 import { PAPER, coverColours } from '../core/report';
 import { coverPage, makeReport } from '../report';
 import { useSummary } from '../summary';
-import { useMatch } from '../trial';
+import { isSample } from '../sample';
+import { useMatch } from '../shown';
 import { Studio } from '../ui/Studio';
 import { Backgrounds } from '../ui/backgrounds';
 import { Panel } from '../ui/card';
@@ -136,13 +137,14 @@ function Of({ go, back, match }) {
             <Panel><Backgrounds value={photo} look={look} onChange={(v) => { setPhoto(v); choose({ cover: v }); }} /></Panel>
           </Section>
           {row}
-          <Section footer={trouble && asked && !token ? trouble : can ? 'Puts a code on the cover that opens this match on the web. Anyone who scans it can see the match and its numbers, without an account.' : 'With an account, the cover can have a code that opens this match on the web.'}>
+          {/* a code is a link, and a sample match has none */}
+          {isSample(match.id) ? null : <Section footer={trouble && asked && !token ? trouble : can ? 'Puts a code on the cover that opens this match on the web. Anyone who scans it can see the match and its numbers, without an account.' : 'With an account, the cover can have a code that opens this match on the web.'}>
             <Rows>
               {can
                 ? <SwitchRow title="QR Code" value={coded && (!!token || busy === 'link')} disabled={busy === 'link'} onChange={link} />
                 : <Row title="QR Code" value="Sign In" opens onPress={() => go('account')} />}
             </Rows>
-          </Section>
+          </Section>}
         </View>
       )}
     />

@@ -5,7 +5,7 @@ import { StyleSheet, View } from 'react-native';
 import { resultOf } from '../core/match';
 import { playerOf } from '../core/players';
 import { previewMenu } from '../preview';
-import { useUmpire } from '../umpire';
+import { useShown } from '../shown';
 import { Card } from '../ui/card';
 import { PencilIcon } from '../ui/icons';
 import { Disc, Row, Rows, Section, Tx } from '../ui/kit';
@@ -51,7 +51,7 @@ function About({ p, line, whole }) {
 // part: 'serve' or 'rest'; whole: all of them under each other, with the name over them (beside the list on an open Duo)
 export function PlayerParts({ name, go, part, whole }) {
   const T = useType();
-  const { matches } = useUmpire();
+  const { matches } = useShown();
   const p = useMemo(() => playerOf(matches, name), [matches, name]);
   if (!p) return part === 'rest' ? null : <View>{whole ? <Tx style={T.title} accessibilityRole="header">{name}</Tx> : null}<Tx style={T.say}>No matches yet.</Tx></View>;
   const line = p.line.slice(-LINE_MOST);
@@ -79,7 +79,7 @@ export function PlayerParts({ name, go, part, whole }) {
 export const editName = (name, onPress) => ({ icon: PencilIcon, label: `Edit ${name}’s name`, short: 'Edit Name', onPress });
 
 export default function Player({ go, back, id }) {
-  const { matches } = useUmpire();
+  const { matches } = useShown();
   const p = useMemo(() => playerOf(matches, id), [matches, id]);
   const [edit, over] = useRename((to) => go('player', to, true));
   useEffect(() => { if (previewMenu === 'edit') edit(id); }, []);

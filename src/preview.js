@@ -8,6 +8,7 @@ try { asked = Settings.get('umpireShow'); } catch (e) { asked = null; }
 const sample = typeof asked === 'string' ? sampleFor(asked) : null;
 export const previewScreen = sample && sample.screen;
 export const previewed = sample && sample.state;
+export const previewSample = !!(sample && sample.sample); // the sample matches are open (sample.js)
 export const previewMake = !!(sample && sample.make);
 export const previewMade = !!(sample && sample.made);
 export const previewMaking = (sample && sample.making) || null; // a reel or a report as it is while it is made: story, record, song or film

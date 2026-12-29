@@ -17,6 +17,7 @@ import { insightOf } from './core/insights';
 import { wordsHash } from './core/phrases';
 import { askInsight, besideOf, insightBy } from './core/reading';
 import { previewInsight, previewScreen } from './preview';
+import { sampleNow } from './sample';
 import { fileStore } from './store';
 import { larger } from './summary';
 
@@ -28,7 +29,11 @@ const SHOWN = 20000; // for whoever is looking: then Umpire's own words, and wha
 const all = () => { if (previewScreen) return {}; const { by } = kept.read(); return by && typeof by === 'object' ? by : {}; };
 
 const ofWhat = (t, key) => { const what = askInsight(t, key); return what ? wordsHash(`${what.rules}|${what.content}`) : null; };
-const keptOf = (id, of) => { const one = all()[id]; return one && one.of === of && typeof one.text === 'string' && one.text ? { text: one.text, by: one.by === 'server' ? 'server' : 'here' } : null; };
+/* What is written of the sample's figures (sample.js) is there for as long as the app is open, and never among what is kept of one's own. */
+const SAMPLE = 'sample ';
+const aside = {};
+const idOf = (key, kind) => `${sampleNow() ? SAMPLE : ''}${key}:${kind}`;
+const keptOf = (id, of) => { const one = id.startsWith(SAMPLE) ? aside[id] : all()[id]; return one && one.of === of && typeof one.text === 'string' && one.text ? { text: one.text, by: one.by === 'server' ? 'server' : 'here' } : null; };
 
 const RULES = 1; // one more when what it is asked for changes: it is counted afresh
 export const insightsWritten = () => { if (previewScreen) return previewInsight === 'apple' ? { wrote: 17, of: 19 } : null; const { tally } = kept.read(); return tally && tally.rules === RULES && tally.of ? { wrote: tally.wrote, of: tally.of } : null; };
@@ -53,7 +58,9 @@ function write(t, id, key, of) {
     }).catch(() => null).then((got) => {
       asking.delete(own);
       if (!got) { given.add(own); kept.write(count(false)); return null; }
-      kept.write({ ...count(true), by: { ...all(), [id]: { of, text: got.text, ...(got.by === 'server' ? { by: 'server' } : null) } } });
+      const one = { of, text: got.text, ...(got.by === 'server' ? { by: 'server' } : null) };
+      if (id.startsWith(SAMPLE)) aside[id] = one;
+      kept.write({ ...count(true), ...(id.startsWith(SAMPLE) ? null : { by: { ...all(), [id]: one } }) });
       return got;
     }));
   }
@@ -66,13 +73,13 @@ export async function prepareInsights(t, kind, on) {
   for (const key of ['points', ...t.listed]) {
     while (on() && asking.size) await Promise.allSettled([...asking.values()]); // one that was tapped comes first
     if (!on() || AppState.currentState !== 'active') return;
-    const id = `${key}:${kind}`;
+    const id = idOf(key, kind);
     await write(t, id, key, ofWhat(t, key));
   }
 }
 
 export function useInsight(t, kind, key) {
-  const id = `${key}:${kind}`;
+  const id = idOf(key, kind);
   const of = useMemo(() => (t ? ofWhat(t, key) : null), [t, key]);
   const [had, setHad] = useState({}); // by id and what it is of: { text, by }, or false once it is known there is none
   const own = `${id} ${of}`;

@@ -691,7 +691,10 @@ const WALKS = {
   'the sample match, all the way in and out': async (w) => {
     await w.open('?screen=home&past=0');
     await w.tab('History');
-    await w.tap('See a Sample Match');
+    await w.tap('Try Sample Matches');
+    await w.sees({ button: 'Close the sample matches. Their players and scores are made up.' });
+    await w.tap(/^Morag beat Sam 2–6 6–0 10–4/);
+    if (await w.page.getByRole('button', { name: 'Match Link' }).count()) throw new Error('a sample match has a link');
     await w.tap('Every Number');
     await w.out();
     // Share is its reel, its picture and its report, each a tap from the others and one Back from the match
@@ -716,7 +719,7 @@ const WALKS = {
     if ((whole.match(/<section class="page/g) || []).length < 3 || !whole.includes('<h2>The match</h2>')) throw new Error('the report that was shared is not the whole of it');
     if (whole.slice(whole.indexOf('<section class="page cover'), whole.indexOf('</section>')) !== (await cover())) throw new Error('the report that was shared has another cover than the one shown');
     await w.sees({ button: 'Share Report' });
-    await w.page.getByRole('button', { name: /^QR Code/ }).first().waitFor({ state: 'visible', timeout: 4000 }); // to Your Account, as nobody is signed in
+    if (await w.page.getByText('QR Code').count()) throw new Error('a sample match has a code to scan');
     await w.page.getByRole('radio', { name: 'Picture', exact: true }).first().click({ timeout: 4000 });
     await w.sees({ button: 'Share Picture' });
     for (const shape of ['Story', 'Post', 'Sticker']) await w.page.getByRole('radio', { name: shape, exact: true }).first().click({ timeout: 4000 });
@@ -726,6 +729,141 @@ const WALKS = {
     await w.sees({ button: 'Every Number' });
     await w.out();
     await w.sees('History');
+  },
+  /* The sample matches (src/sample.js) are in place of one's own, not among them: what is done to them is theirs alone, and the Watch, the Lock
+     Screen and Settings go on with one's own throughout. */
+  'sample matches, and one’s own as they were': async (w) => {
+    const close = 'Close the sample matches. Their players and scores are made up.';
+    const reads = (words) => w.page.getByText(words, { exact: true }).first().waitFor({ state: 'visible', timeout: 4000 });
+    const mine = async () => {
+      await w.page.getByRole('header', { name: '1 of 1 match won' }).or(w.page.getByRole('heading', { name: '1 of 1 match won' })).first().waitFor({ state: 'visible', timeout: 4000 });
+      if (await w.page.getByRole('button', { name: close }).count()) throw new Error('one’s own matches are said to be samples');
+    };
+    await w.open();
+    const own = played(WON, (await w.now()) - HOUR);
+    own.setup.players = [['Ailsa', ''], ['Lewis', '']];
+    await w.says({ people: ['Ailsa', 'Lewis'], finished: own });
+    await mine();
+    const told = JSON.stringify((await w.told()).people);
+    // from Settings, whenever nothing is being played, and on to the first page
+    await w.tap('Settings');
+    await w.tap('Try Sample Matches');
+    await w.sees({ button: close });
+    await reads('Sample Matches');
+    await w.page.getByRole('header', { name: '9 of 14 matches won' }).or(w.page.getByRole('heading', { name: '9 of 14 matches won' })).first().waitFor({ state: 'visible', timeout: 4000 });
+    // every place says so, and none has one's own among them
+    for (const [place, has] of [['Players', /^Callum/], ['Trends', /^First serves in: 66%/], ['History', /^Records, 10/], ['Home', /^Morag, won 9 of 14/]]) {
+      await w.tab(place);
+      await w.sees({ button: close });
+      await w.page.getByRole('button', { name: has }).first().waitFor({ state: 'visible', timeout: 4000 });
+      if (/Ailsa|Lewis/.test(await w.page.innerText('body'))) throw new Error(`${place} has one’s own among the samples`);
+    }
+    // a match deleted, a player's name changed and another added, all of it among them
+    await w.tab('History');
+    await w.tap(/^Morag beat Sam 2–6 6–0 10–4/);
+    await w.tap('Every Number');
+    await w.tap('Delete Match');
+    await w.tap('Delete');
+    await reads('13');
+    await w.tab('Players');
+    await w.tap(/^Fiona/);
+    await w.tap('Edit Fiona’s name');
+    await w.page.getByRole('textbox').last().fill('Rhona');
+    await w.tap('Save');
+    await w.sees('Rhona');
+    await w.out();
+    await w.tap('Add Player');
+    await w.page.getByRole('textbox').last().fill('Callum Reid');
+    await w.tap('Add');
+    await w.page.getByRole('button', { name: /^Callum Reid/ }).first().waitFor({ state: 'visible', timeout: 4000 });
+    // Settings are of one's own, and close them too
+    await w.tap('Settings');
+    await reads('0 of 2');
+    await w.tap('Close Sample Matches');
+    await mine();
+    await w.tab('Players');
+    if (/Rhona|Fiona|Callum|Morag/.test(await w.page.innerText('body'))) throw new Error('a sample player is among one’s own');
+    if (JSON.stringify((await w.told()).people) !== told) throw new Error(`the Watch was told of them: ${JSON.stringify((await w.told()).people)}`);
+    // closed from the page they are on, which stays; opened again they are as they first were
+    await w.tab('Trends');
+    await reads('How your tennis is changing appears here from your second match.');
+    await w.tap('Try Sample Matches');
+    await w.sees('Getting better');
+    await w.tap(/^First serves in: 66%/);
+    await w.sees('What it means');
+    await w.out();
+    await w.tab('Home');
+    await w.page.getByRole('header', { name: '9 of 14 matches won' }).or(w.page.getByRole('heading', { name: '9 of 14 matches won' })).first().waitFor({ state: 'visible', timeout: 4000 });
+    await w.tab('Trends');
+    await w.tap(close);
+    await reads('How your tennis is changing appears here from your second match.');
+    // opened again with them showing, the app is on one's own (that no file has them is test/samplekept.test.mjs's to say)
+    await w.tap('Try Sample Matches');
+    await w.sees({ button: close });
+    await w.page.reload();
+    await w.sees({ button: 'Try Sample Matches' });
+    if (await w.page.getByRole('button', { name: close }).count()) throw new Error('the app opened on the samples');
+  },
+  // the group at the top has New Match in it once there are matches: tapped in the moment it comes, each is still the one tapped (ui/actions.js)
+  'a button tapped as its group grows with the samples is the one tapped': async (w) => {
+    for (const [which, opens] of [['New Match', 'Who’s Playing?'], ['Settings', 'Settings']]) {
+      await w.open();
+      await w.page.evaluate((name) => {
+        const all = () => [...document.querySelectorAll('[role=button]')];
+        const watch = new MutationObserver(() => {
+          if (!all().some((x) => /^Close the sample/.test(x.getAttribute('aria-label') || ''))) return;
+          watch.disconnect();
+          const it = all().filter((x) => x.getAttribute('aria-label') === name).pop();
+          const r = it.getBoundingClientRect();
+          for (const what of ['mousedown', 'mouseup', 'click']) it.dispatchEvent(new MouseEvent(what, { bubbles: true, cancelable: true, clientX: r.x + r.width / 2, clientY: r.y + r.height / 2, button: 0, buttons: what === 'mousedown' ? 1 : 0, detail: 1 }));
+        });
+        watch.observe(document.body, { subtree: true, childList: true, attributes: true });
+      }, which);
+      await w.tap('Try Sample Matches');
+      await w.sees(opens);
+    }
+  },
+  'a match of one’s own takes the place of the samples': async (w) => {
+    const close = { button: 'Close the sample matches. Their players and scores are made up.' };
+    const gone = async (when) => { if (await w.page.getByRole('button', { name: close.button }).count()) throw new Error(`still showing the samples ${when}`); };
+    await w.open();
+    await w.tap('Try Sample Matches');
+    await w.sees(close);
+    // New Match is one's own: nobody to choose from yet, and none of theirs
+    await w.tap('New Match');
+    await w.sees('Who’s Playing?');
+    if (/Morag|Callum|Fiona/.test(await w.page.innerText('body'))) throw new Error('New Match offers a sample player');
+    await w.out();
+    await w.sees('Umpire');
+    await gone('after New Match');
+    // one begun on the Watch while a sample match's report is being looked at
+    await w.tap('Try Sample Matches');
+    await w.tab('History');
+    await w.tap(/^Morag beat Sam 2–6 6–0 10–4/);
+    await w.tap('Share');
+    await w.sees({ button: 'Make the Reel' });
+    await w.says({ match: played(5, (await w.now()) - 180000) });
+    await w.sees('History');
+    await gone('with a match being played');
+    await w.tab('Home');
+    await w.sees('Playing Now');
+    // nor are they offered while it is
+    await w.tap('Settings');
+    await w.sees('Settings');
+    if (await w.page.getByRole('button', { name: /Sample Matches/ }).count()) throw new Error('offered while a match is being played');
+    await w.out();
+    // and one that ended before a word of it came
+    await w.open();
+    await w.tap('Try Sample Matches');
+    await w.finished(played(WON, (await w.now()) - HOUR));
+    await w.page.getByRole('header', { name: '1 of 1 match won' }).or(w.page.getByRole('heading', { name: '1 of 1 match won' })).first().waitFor({ state: 'visible', timeout: 4000 });
+    await gone('after a match of one’s own');
+    // begun on the Watch with the samples on the first page, it opens on its scoreboard
+    await w.open();
+    await w.tap('Try Sample Matches');
+    await w.sees(close);
+    await w.says({ match: played(5, (await w.now()) - 180000) });
+    await w.sees({ button: 'End Match' });
   },
   'a report of a match Apple’s model wrote up can be shared': async (w) => {
     await w.open('?screen=report&summary=apple');
@@ -839,14 +977,14 @@ const WALKS = {
     await reads('Umpire writes the rest from your figures');
     await w.out();
     await w.sees('Getting better');
-    // the figures on the page are written ahead, one at a time, and a figure tapped again isn't asked for again
-    for (let i = 0; i < 40 && asked.length < 9; i++) { await w.later(400); await w.page.waitForTimeout(50); }
+    // the ten figures on the page are written ahead, one at a time, and a figure tapped again isn't asked for again
+    for (let i = 0; i < 40 && asked.length < 10; i++) { await w.later(400); await w.page.waitForTimeout(50); }
     const before = asked.length;
-    if (before < 9) throw new Error(`only ${before} written ahead`);
+    if (before < 10) throw new Error(`only ${before} written ahead`);
     await w.tap(/^First serves in: 66%/);
     await reads(by);
     await w.out();
-    if (asked.length !== before) throw new Error('a figure already written was asked for again');
+    if (asked.length !== before || new Set(asked).size !== before) throw new Error('a figure already written was asked for again');
     // what Apple Watch measured is Umpire's own to say
     await w.tap(/^Effort$/);
     await w.tap(/^What Average heart rate means/);

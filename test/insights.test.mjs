@@ -205,7 +205,7 @@ test('whose a figure is, where it came from, and that it isn’t about anybody�
 test('Umpire’s own words are written here: no model is asked for them, and nothing is sent anywhere', () => {
   for (const [file, from] of [
     ['src/core/insights.js', /^\.\/|^\.\.\/core\//],
-    ['src/screens/Insight.js', /^(react|react-native|\.\.\/core\/(insights|reading|trends)|\.\.\/reading|\.\.\/umpire|\.\.\/ui\/(card|kit|page|summary|theme)|\.\/Trends)$/],
+    ['src/screens/Insight.js', /^(react|react-native|\.\.\/core\/(insights|reading|trends)|\.\.\/reading|\.\.\/shown|\.\.\/ui\/(card|kit|page|summary|theme)|\.\/Trends)$/],
   ]) {
     const code = readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
     for (const [, what] of code.matchAll(/from '([^']+)'/g)) assert.match(what, from, `${file}: ${what}`);

@@ -276,6 +276,8 @@ jobs:
           # Trends and its closer looks (screens/Trends.js), with an invented history of fourteen matches, and of three
           show "screen=trends&past=trend" iphone-13-trends
           show "screen=trends&past=few" iphone-13-trends-few
+          show "screen=home&sample=1" iphone-13-sample-home
+          show "screen=trends&sample=1" iphone-13-sample-trends
           show "screen=trend&past=trend&about=serve:all" iphone-13-trend-serve
           show "screen=trend&past=trend&about=return:all" iphone-13-trend-return
           show "screen=trend&past=trend&about=match:all" iphone-13-trend-match

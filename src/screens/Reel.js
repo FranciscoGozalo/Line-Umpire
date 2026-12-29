@@ -25,8 +25,8 @@ import { keyNow } from '../elevenlabs';
 import { choices, choose, forgetLines, recordedFor, recordingOf, recordLine, tidy, useStory } from '../narrator';
 import { previewHearing, previewKeys, previewMade, previewMake, previewMaking, previewPane, previewScreen } from '../preview';
 import { composeSong, composing, keepSong, keptSongs, songById, songData, songFor } from '../songs';
-import { useMatch } from '../trial';
-import { canSay, useUmpire } from '../umpire';
+import { useMatch, useShown } from '../shown';
+import { canSay } from '../umpire';
 import { Studio } from '../ui/Studio';
 import { Backgrounds } from '../ui/backgrounds';
 import { Panel } from '../ui/card';
@@ -88,7 +88,7 @@ export default function Reel({ go, back, id }) {
   return match ? <Of key={id} {...{ go, back, match }} /> : null;
 }
 function Of({ go, back, match }) {
-  const { matches, recorded } = useUmpire();
+  const { matches, recorded } = useShown();
   const minutes = useMemo(() => statsOf(match).minutes, [match]);
   const where = useConditions(match, minutes);
   const { shown, initials, row } = useNamed(match);

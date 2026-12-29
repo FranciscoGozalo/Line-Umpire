@@ -6,7 +6,7 @@ import { cleanName, formatWords, isOver, resultOf, sideLabels, stateOf } from '.
 import { corrected } from '../core/state';
 import { rosterOf } from '../core/players';
 import { seat, seatOf, seatsOf, seatWords } from '../core/setup';
-import { correct, useUmpire } from '../umpire';
+import { correct, useShown } from '../shown';
 import { Card, Panel } from '../ui/card';
 import { retiredWords } from '../ui/end';
 import { MinusIcon, PlusIcon } from '../ui/icons';
@@ -39,7 +39,7 @@ function Steps({ label, value, most, onChange }) {
 export default function Edit({ back, id }) {
   const s = useS();
   const T = useType();
-  const { matches, people } = useUmpire();
+  const { matches, people } = useShown();
   const match = matches.find((m) => m.id === id);
   const had = useMemo(() => (match ? resultOf(match).sets : []), [match]);
   const [setup, setSetup] = useState(match && match.setup);

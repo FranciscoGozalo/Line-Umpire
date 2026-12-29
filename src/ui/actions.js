@@ -46,6 +46,8 @@ export function Actions({ items: all, axis = 'row', grow = 'left', size = 44, ro
   const at = useRef({ phase: 'idle', hot: -1, start: null, frame: null, timer: null, box: null, cells: [], names: [], mode: null }).current;
   const box = useRef(null);
   const key = useRef({}).current;
+  // one more in it, or one fewer, and the capsule isn't where it was: what was measured before would give a tap to the one beside it
+  if (at.count !== items.length) { at.count = items.length; at.frame = null; }
   const grownP = useRef(new Animated.Value(0)).current; // 0: the capsule; 1: grown
   const lens = useRef(new Animated.Value(0)).current; // the lens's place along the grown group
   const lensShown = useRef(false);
@@ -162,7 +164,7 @@ export function Actions({ items: all, axis = 'row', grow = 'left', size = 44, ro
     onResponderRelease: (e) => {
       const { pageX, pageY } = e.nativeEvent;
       const i = at.phase === 'open' ? grownIndex(pageX, pageY) : at.phase === 'pressed' ? capsuleIndex(pageX, pageY) : -1;
-      // tapped as its page came, before it was known where the capsule sits: measured now, and the tap still counts
+      // tapped as its page came, or as the group changed, before it was known where the capsule sits: measured now, and the tap still counts
       if (at.phase === 'pressed' && !at.frame) measure(() => { const late = capsuleIndex(pageX, pageY); if (late >= 0) use(items[late]); });
       close();
       if (i >= 0) use(items[i]);

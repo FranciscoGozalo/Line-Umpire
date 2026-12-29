@@ -7,13 +7,14 @@ import { useAccount } from '../account';
 import { useBackup } from '../backup';
 import { useBroker } from '../broker';
 import { ON_SALE, REVIEW, SITE } from '../core/brand';
-import { sampleOf } from '../core/match';
+import { isOver, sampleOf } from '../core/match';
 import { keyNow } from '../elevenlabs';
 import { hear, stopHearing, useHearing } from '../hearing';
 import { claudeKey, writingAny } from '../narrator';
 import { previewKeys, previewScreen, previewUpdate } from '../preview';
 import { contactAddress } from '../problems';
 import { insightsWritten } from '../reading';
+import { closeSample, openSample, useSample } from '../sample';
 import { composingAny } from '../songs';
 import { largerOffered, largerOn, setLarger, writesState } from '../summary';
 import { canServe, hasName, setSays, useUmpire } from '../umpire';
@@ -90,6 +91,20 @@ function Larger() {
   );
 }
 
+/* Sample matches (sample.js), for whoever has matches of their own as well as for somebody new, who is offered them on the first page. Not
+   while one of one's own is being played, or is on its way to the Watch: that is what the app shows then. */
+function Sample({ home }) {
+  const { match, start } = useUmpire();
+  const open = !!useSample();
+  if ((match && !isOver(match)) || start) return null;
+  const turn = () => { tick(); if (open) closeSample(); else openSample(); home(); };
+  return (
+    <Section footer={open ? 'You’re looking at made-up matches. Your own are just as you left them.' : 'Ten weeks of made-up matches, to see Trends, Records and a reel before you have enough of your own. Yours are kept just as they are.'}>
+      <Rows><Row title={open ? 'Close Sample Matches' : 'Try Sample Matches'} step onPress={turn} /></Rows>
+    </Section>
+  );
+}
+
 function Version() {
   const C = useColours();
   const T = useType();
@@ -128,7 +143,7 @@ function Version() {
 
 const site = (path) => open(`${SITE}/${path}`);
 
-export default function Settings({ go, back }) {
+export default function Settings({ go, back, home }) {
   const { people, says } = useUmpire();
   const { signedIn, name } = useAccount();
   const broker = useBroker();
@@ -168,6 +183,7 @@ export default function Settings({ go, back }) {
           </Section>
           <Writes />
           <Larger />
+          <Sample home={home} />
           <Section>
             <Rows>
               <Row title="Help" opens onPress={site('help')} />
