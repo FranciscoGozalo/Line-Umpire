@@ -108,6 +108,18 @@ test('each slip a small model made is caught, and said back in words it can use'
   assert.match(readInsight(`${given(few, key).join(' ')} Your serving has improved, and you can see it in every one of your matches so far.`, few, key).problems.join(), /nothing to compare it with/);
 });
 
+test('a comma after what came first doesn’t part a number from it', () => {
+  for (const key of ['fault', 'ace', 'broken', 'broke', 'long']) {
+    const whole = given(T, key).join(' ');
+    const comma = whole.replace(/^(After [^,]*?) (you )/, '$1, $2');
+    assert.notEqual(comma, whole, key);
+    assert.deepEqual(readInsight(comma, T, key).problems, [], comma);
+    // and what usually happens is still not what happens after it
+    const [now, usual] = comma.match(/\d+%/g);
+    if (now !== usual) assert.ok(readInsight(comma.replace(now, '#').replace(usual, now).replace('#', usual), T, key).problems.length, key);
+  }
+});
+
 test('a true paragraph made wrong in one thing never gets by: two numbers changed over, more for fewer, or a word of its own', () => {
   const wrong = [' Your backhand is holding up.', ' Keep moving your feet.', ' It comes from serving wide.', ' You’re playing with more confidence.', ' You serve better under pressure.', ' Next time it will be higher.', ' You were tired by the end.'];
   let tried = 0;

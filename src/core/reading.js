@@ -245,7 +245,8 @@ export function readInsight(answer, t, key) {
   const shares = (s) => {
     let last = [];
     const out = [];
-    for (const part of s.split(/,|;|\bbut\b|\bwhile\b|\bagainst\b|\bcompared\b|\band (?=[^,;]*\d)/i)) {
+    // "After being broken, you…": the comma there parts nothing
+    for (const part of s.replace(/^(\s*after [^,;]*?),/i, '$1').split(/,|;|\bbut\b|\bwhile\b|\bagainst\b|\bcompared\b|\band (?=[^,;]*\d)/i)) {
       const words = part.replace(/\bdeuce court\b/gi, 'court');
       const names = Object.keys(CALLED).filter((k) => CALLED[k].test(words) && !(k === 'breaks' && CALLED.saved.test(words) && !/\bwin|won/i.test(words)));
       if (names.length) last = names.length > 1 ? names.filter((k) => k !== 'points') : names;

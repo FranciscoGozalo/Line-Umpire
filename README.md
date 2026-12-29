@@ -129,6 +129,27 @@ tennis broker"), wherever it is given whole (`src/core/brand.js`); under its ico
   app's own scoring, a change too small to mean much is said to be, a few points or games are said to be a few, a doubles match's are the
   pair's, and nothing assumes advantages where Sudden-Death Deuce is played. What is measured is about their tennis, never their health,
   and says so. From Trends the closer look is one row further, under Look closer.
+- **What a figure means, written by Apple's model** (Francisco, 29 December 2026: "Didn't we say that the trends would give insights based
+  on the AI? Can it be done?", then "Yes" and "As long as it works and later can be replaced by the smarter model"; `src/core/reading.js`,
+  `src/reading.js`): where iPhone has Apple Intelligence, "What it means" is a paragraph of its own, "Written on this iPhone by Apple
+  Intelligence." under it. The match summary's way of working:
+  - *Umpire does the thinking.* A figure is read beside the ones that go with it, each a sentence worked out here (`LINKS`): "You hold more
+    of your service games, 73% against 70% before, so something else in your serving is making up for it." The model is given those and
+    makes one piece of writing of them. Without a model the one that says most stands under Umpire's own words, so every iPhone has it.
+  - *What it writes is read before it is shown* (`readInsight`): every number one it was given and said of the right figure (and of the right
+    court, set or length of game), beside what it was compared with, what went up said to have gone up, no "so" that wasn't there, no advice, praise, cause, or word about anyone's strokes, and no word at all that isn't
+    in its sentences or among the plain ones that join them (`PLAIN`). What is wrong is said back to it, three times at most and for
+    12 seconds; then Umpire's own words stand, and nobody waits past 20. A test takes every true paragraph and makes it wrong in one thing,
+    two numbers changed over, "fewer" for "more" or a claim of its own added, more than a thousand times: none gets by.
+  - *What it is never given*: a name, or anything Apple Watch measured. Heart rate, work rate and recovery are Umpire's own words alone.
+  - *When*: the figures on Trends one after another while the page is in front, so that most are there when tapped; the rest when they are.
+    Each is kept until its figures change, with the next match.
+  - *The larger model* is asked first wherever it can be, for what is tapped alone, since a person has only so many a day: with the match
+    summary's switch and Apple's leave, which no build has yet. Nothing else has to change for it.
+  - *Seeing it work*: Settings › Version, opened, says how many it wrote of those it was asked for ("Trends by Apple Intelligence, 17 of 19").
+  - *Tried* on two open models of about its size (Llama 3.2 3B and Gemma 3 4B, on 29 December 2026), on the sample's 22 figures: Llama wrote
+    all 22, 20 of them at the first go, and Gemma 21, and every paragraph let through was read and is true. The one refused said a "so" that
+    wasn't so. Apple's own has been tried on no figure here: GitHub's Macs have none, so it is seen first on Francisco's iPhone.
 - **A whole name is the record; what is read and heard is shorter** (Francisco, 27 December 2026: "the app breaks with long names like
   mine", then "there's no need to keep repeating a players full name. If same player names use first name and initial. The full name record
   should appear just on the app. Reels, etc, should use first name + initial (see tennis broker approach)"; `src/core/naming.js`). A player
