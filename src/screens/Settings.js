@@ -10,7 +10,7 @@ import { ON_SALE, REVIEW, SITE } from '../core/brand';
 import { isOver, sampleOf } from '../core/match';
 import { keyNow } from '../elevenlabs';
 import { hear, stopHearing, useHearing } from '../hearing';
-import { claudeKey, writingAny } from '../narrator';
+import { writingAny } from '../narrator';
 import { previewKeys, previewScreen, previewUpdate } from '../preview';
 import { contactAddress } from '../problems';
 import { insightsWritten } from '../reading';
@@ -147,7 +147,7 @@ export default function Settings({ go, back, home }) {
   const { people, says } = useUmpire();
   const { signedIn, name } = useAccount();
   const broker = useBroker();
-  const [voice, claude] = [useStands(keyNow), useStands(claudeKey)];
+  const voice = useStands(keyNow);
   const known = people.filter(hasName).length;
   const hearing = useHearing();
   useEffect(() => stopHearing, []);
@@ -177,9 +177,6 @@ export default function Settings({ go, back, home }) {
               <Row title="ElevenLabs" value={voice} opens onPress={() => go('connect', 'elevenlabs')} />
               <Row title="The Tennis Broker" value={broker.signedIn ? broker.name || 'Signed In' : 'Sign In'} opens onPress={() => go('connect', 'broker')} />
             </Rows>
-          </Section>
-          <Section title="A reel’s story" footer="Umpire writes the story of each reel. With your own key, Claude can write it instead.">
-            <Rows><Row title="Claude" value={claude} opens onPress={() => go('connect', 'claude')} /></Rows>
           </Section>
           <Writes />
           <Larger />

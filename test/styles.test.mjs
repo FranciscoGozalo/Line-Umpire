@@ -7,7 +7,7 @@ import { endMatch } from '../src/core/match.js';
 import { TONES, checked, deliveryOf, plotOf } from '../src/core/story.js';
 import { STYLES, styleOf } from '../src/core/styles.js';
 import { ownTelling } from '../src/core/telling.js';
-import { askFor, requestFor, tellable } from '../src/core/brief.js';
+import { askFor, askedPlainly, tellable } from '../src/core/brief.js';
 import { SECTIONS } from '../src/core/reel.js';
 
 const ALL = SECTIONS.map((x) => x.id);
@@ -57,12 +57,12 @@ test('every style tells any match truly, in words of its own', () => {
   }
 });
 
-test('Claude is told which style, and nothing else about it changes', () => {
+test('whoever writes is told which style, and nothing else about it changes', () => {
   const { plot, tell } = kinds[0];
-  const systems = STYLES.map((s) => requestFor(askFor(plot, tell, { style: s.id }), tell.slots, 'k', s.id).body);
-  assert.equal(new Set(systems.map((b) => b.system)).size, 6);
-  systems.forEach((b, i) => {
-    assert.ok(b.system.includes(STYLES[i].title) && b.messages[0].content.includes(STYLES[i].title));
-    for (const rule of ['It has to be true', 'Be generous to whoever lost', 'never he or she']) assert.ok(b.system.includes(rule), rule);
+  const asked = STYLES.map((s) => askedPlainly(askFor(plot, tell, { style: s.id }), tell.slots, s.id));
+  assert.equal(new Set(asked).size, 6);
+  asked.forEach((all, i) => {
+    assert.equal(all.split(STYLES[i].title).length > 2, true, 'among the rules, and of this telling');
+    for (const rule of ['It has to be true', 'Be generous to whoever lost', 'never he or she']) assert.ok(all.includes(rule), rule);
   });
 });

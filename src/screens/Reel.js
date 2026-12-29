@@ -281,7 +281,7 @@ function Build({ go, back, match, plot, where, names }) {
     </View>
   );
   if (making) {
-    const log = making.story ? story.writing : null; // what Claude is at, as it happens
+    const log = making.story ? story.writing : null; // how far it is, as it happens
     const line = log && log.steps[log.steps.length - 1].at === 'lines' ? log.steps[log.steps.length - 1] : null;
     const far = line ? (line.n - 0.5) / line.of : making.at != null ? making.at : making.of ? making.recording / making.of : null;
     const slow = making.song || (making.story && !line); // nothing says how far along it is
@@ -292,7 +292,7 @@ function Build({ go, back, match, plot, where, names }) {
         <Tx style={T.name}>{`${what}…`}</Tx>
         <Tx style={[T.say, T.num]}>{making.at != null ? `${Math.max(0, Math.ceil(seconds * (1 - making.at)))} seconds left. Keep Umpire open.` : making.story ? 'Keep Umpire open.' : slow ? 'This takes a minute or two. Keep Umpire open.' : `${making.recording} of ${making.of}`}</Tx>
         <View style={s.track}>{slow ? <Working still={still} style={s.done} /> : <View style={[s.done, { width: `${far * 100}%` }]} />}</View>
-        {log ? <Log {...log} /> : null}
+        {log ? <Log steps={log.steps} /> : null}
       </View>
     );
   } else if (made) {
@@ -315,7 +315,7 @@ function Build({ go, back, match, plot, where, names }) {
     );
   } else if (pane) {
     foot = <Go title="Done" onPress={close} />;
-    right = pane === 'music' ? songs.list : pane === 'place' ? <Place where={where} /> : pane === 'story' ? <Story {...{ story: { ...story, lines: story.lines.map((l) => ({ ...l, words: named(l.line, plot) })) }, go }} setWriter={set('writer', setAsked)} />
+    right = pane === 'music' ? songs.list : pane === 'place' ? <Place where={where} /> : pane === 'story' ? <Story {...{ story: { ...story, lines: story.lines.map((l) => ({ ...l, words: named(l.line, plot) })) } }} setWriter={set('writer', setAsked)} />
       : <Teller {...{ style, narrator, voiced, go }} setStyle={set('style', setStyle)} setNarrator={set('narrator', setNarrator)} />;
   }
   // a place is typed: where the page is one column the film gives way to it, or the keyboard would lie over what is found

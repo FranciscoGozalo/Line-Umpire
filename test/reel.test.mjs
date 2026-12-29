@@ -6,13 +6,13 @@ import { statsOf } from '../src/core/stats.js';
 import { pastMatches, playedOut } from '../src/core/sample.js';
 import { endMatch, give, resultOf, setupOf, startMatch, editMatch } from '../src/core/match.js';
 import { ARCS, checked, deliveryOf, named, numbersIn, plotOf, titleOf } from '../src/core/story.js';
-import { MODEL, askFor, askedPlainly, readPasted, requestFor, scriptFrom, tellable, writeStory } from '../src/core/brief.js';
+import { askFor, askedPlainly, readPasted, rulesFor, scriptFrom, tellable, writeWithApple } from '../src/core/brief.js';
 import { gamesIn } from '../src/core/log.js';
 import { chanceOf } from '../src/core/odds.js';
 import { newScore, point } from '../src/core/score.js';
 import { saidOf, stepped } from '../src/core/stream.js';
+import { styleOf } from '../src/core/styles.js';
 import { ownTelling } from '../src/core/telling.js';
-import { written } from '../tools/pretend-claude.mjs';
 import { MUSIC, SECTIONS, USUAL, bodyRows, cuesOf, inPages, reelOf, saidIn, sectionsOf, slotsFor, slotsOf, ticked } from '../src/core/reel.js';
 import { narrated, spokenIn, wavSeconds } from '../src/core/narrator.js';
 import { soundSeconds } from '../src/core/sound.js';
@@ -94,7 +94,7 @@ test('a one-sided score that was close game by game is told as that, each page f
   assert.equal(named(own(easy, p, ['pressure'])[0].line, p), 'Callum had five chances to break, and took none.');
 });
 
-test('the match is given to Claude game by game, as it was', () => {
+test('the match is given to whoever writes game by game, as it was', () => {
   assert.deepEqual(gamesIn(easy, ['{A}', '{B}']).slice(0, 4), [
     '1. At 0–0, {A} served: {A} held, on the single point at deuce, having faced 1 break point',
     '2. At 1–0 to {A}, {B} served: {A} broke, from 40–15, {A} behind, on the single point at deuce',
@@ -123,7 +123,7 @@ test('a match decided by a tie-break turned before it, unless it was nearly lost
   assert.match(shows('turn'), /at 5–5 in the second set/);
   // nobody is told what the Watch measured, and its page is still spoken of: a line there used to turn away from it ("Leave the watch.")
   assert.match(shows('body'), /you aren’t told\. Point at them, with no number and no guess/);
-  const rules = requestFor('', tell.slots, 'k', 'trailer', null).body.system;
+  const rules = rulesFor(styleOf('trailer'), tell.slots.length, null);
   for (const said of ['Write for the ear.', 'Say a number with what it counts', 'A line is about what its page shows', 'Keep to the order things happened in', 'The story has to be in the lines.', 'A joining word has to be true', 'A line that lists two or three figures is the table read out.']) assert.ok(rules.includes(said), said);
   // the pages that carry the story say so, and say what a listener needs of them
   assert.match(shows('flow'), /It is the page for how the match went: who led, by how much and when, and how near it came to going the other way$/);
@@ -140,7 +140,7 @@ test('a match decided by a tie-break turned before it, unless it was nearly lost
   // when the lead changed hands, so that nobody puts all three before a moment two of them came after
   assert.match(p.facts.find((f) => f.id === 'lead').text, /changed hands 3 times \(once in the first set, twice in the match tie-break\)/);
   assert.match(rules, /"they" will do/);
-  assert.match(requestFor('', tell.slots, 'k', 'live', null).body.system, /An exclamation mark on two or three lines at most/);
+  assert.match(rulesFor(styleOf('live'), tell.slots.length, null), /An exclamation mark on two or three lines at most/);
   assert.match(askFor(p, tell), /a hint says it too/);
   // twelve words a line, so that a moment has room for where it was
   assert.match(rules, /no more than 164 in all 13 of them/);
@@ -346,25 +346,20 @@ test('lines that are true and well made pass, and nothing untrue, unkind or out 
   for (const odd of [null, {}, { lines: 'x' }, { lines: [null] }, { lines: [{}] }]) assert.equal(checked(odd, plot, SLOTS, TELL.known).ok, false);
 });
 
-test('Claude is given the whole match and the pages ticked, with no name in it and nothing the Watch measured', () => {
+test('whoever writes is given the whole match and the pages ticked, with no name in it and nothing the Watch measured', () => {
   const chosen = [...USUAL, 'pressure', 'body'];
   const tell = tellable(escape, plot, chosen);
   const asked = askFor(plot, tell);
-  const { url, headers, body } = requestFor(asked, tell.slots, 'a-key');
-  const sent = JSON.stringify(body);
-  for (const name of ['Priya', 'Lewis', 'Callum', 'Rhona', '486', '139', '172', '3420', '3.4 km', 'a-key']) assert.ok(!sent.includes(name), name);
-  assert.equal(url, 'https://api.anthropic.com/v1/messages');
+  const sent = askedPlainly(asked, tell.slots);
+  for (const name of ['Priya', 'Lewis', 'Callum', 'Rhona', '486', '139', '172', '3420', '3.4 km']) assert.ok(!sent.includes(name), name);
   // a heart rate kept point by point changes nothing of what is asked
   const beating = { ...escape, pulse: [...escape.won].map((_, i) => 111 + (i % 60)) };
   assert.ok(statsOf(beating).pulse);
   assert.equal(askFor(plotOf(beating), tellable(beating, plotOf(beating), chosen)), askFor(plotOf(escape), tellable(escape, plotOf(escape), chosen)));
-  assert.equal(headers['x-api-key'], 'a-key');
-  assert.equal(body.model, MODEL);
-  assert.equal(body.fallbacks, 'default');
   // it works out the story and what each page adds before it writes a line
-  const { schema } = body.output_config.format;
-  assert.deepEqual(schema.required, ['story', 'title', 'plan', 'lines']);
-  assert.deepEqual(schema.properties.lines.items.properties.slot.enum, tell.slots);
+  const shape = sent.slice(sent.lastIndexOf('{"story"'));
+  assert.deepEqual([...shape.matchAll(/"(story|title|plan|lines)":/g)].map((x) => x[1]), ['story', 'title', 'plan', 'lines']);
+  assert.ok(sent.includes(`one line for each of these: ${tell.slots.join(', ')}.`));
   // every game, and every page as it will be seen and heard: those ticked and no other
   const games = gamesIn(escape, ['{A}', '{B}']);
   assert.equal(games.length, 20 + 1);
@@ -385,43 +380,33 @@ test('Claude is given the whole match and the pages ticked, with no name in it a
   for (const { m, plot: p } of kinds) assert.doesNotMatch(JSON.stringify([inPages(m, p, ALL), tellable(m, p, ALL).games]), /Priya|Lewis|Callum|Rhona/);
 });
 
-// An answer as the Messages API streams it: thinking, with a sign of life or two, and then what it says, a few letters at a time.
-const streamed = (said, stop_reason = 'end_turn') => [
-  { type: 'message_start', message: { id: 'm' } }, { type: 'content_block_start', index: 0, content_block: { type: 'thinking', thinking: '', signature: '' } },
-  { type: 'content_block_delta', index: 0, delta: { type: 'thinking_delta', thinking: '' } }, { type: 'ping' }, { type: 'content_block_delta', index: 0, delta: { type: 'signature_delta', signature: 's' } }, { type: 'content_block_stop', index: 0 },
-  { type: 'content_block_start', index: 1, content_block: { type: 'text', text: '' } }, ...said.match(/[\s\S]{1,7}/g).map((text) => ({ type: 'content_block_delta', index: 1, delta: { type: 'text_delta', text } })),
-  { type: 'content_block_stop', index: 1 }, { type: 'message_delta', delta: { stop_reason }, usage: {} }, { type: 'message_stop' },
-].map(written).join('');
+// A story as Apple's model answers with it (modules/umpire/ios/Teller.swift): its JSON, all of it so far each time there is more.
+const told = (lines, title = 'One Point Left') => JSON.stringify({ story: 'It says "lines": and "plan": in here, and it’s neither.', title, plan: SLOTS.map((slot) => ({ slot, adds: 'More.' })), lines });
 
 test('whoever waits is told what has happened, as it happens, and nothing else', async () => {
-  const story = (lines) => streamed(JSON.stringify({ story: 'It says "lines": and "plan": in here, and it’s neither.', title: 'One Point Left', plan: SLOTS.map((slot) => ({ slot, adds: 'More.' })), lines }));
   const bad = good(); bad[3] = n('numbers', 'Ninety-seven minutes of tennis.');
-  const answers = [story(bad), story(good())];
+  const answers = [told(bad), told(good())];
   let steps = [];
   const seen = [];
   const said = () => steps.map((s, i) => saidOf(s, i < steps.length - 1));
-  const got = await writeStory(plot, TELL, {
-    key: 'k',
+  const got = await writeWithApple(plot, TELL, {
     onStep: (s) => { steps = stepped(steps, s); if (seen.at(-1) !== said().at(-1)) seen.push(said().at(-1)); },
     // a piece at a time, cut wherever it falls
-    post: async (url, headers, body, { onOpen, onText }) => { assert.equal(JSON.parse(body).stream, true); const text = answers.shift(); onOpen(200); for (let i = 0; i < text.length; i += 301) onText(text.slice(0, i)); return { status: 200, text }; },
+    ask: async ({ onText }) => { const text = answers.shift(); for (let i = 0; i < text.length; i += 31) onText(text.slice(0, i)); return { text }; },
   });
   assert.equal(got.state, 'ready');
   const writing = SLOTS.map((_, i) => `Writing line ${i + 1} of ${SLOTS.length}`);
-  assert.deepEqual(seen.slice(0, 4), ['Connecting to Claude', 'Reading the match', 'Finding its story', 'Planning the pages']);
-  assert.deepEqual(seen.slice(4, 4 + SLOTS.length), writing, 'each line as it is begun');
-  assert.deepEqual(seen.slice(4 + SLOTS.length), ['Putting 1 line right', ...writing], 'connected and read already, it says neither again');
-  assert.deepEqual(said().slice(0, -1), ['Connected to Claude', 'Read the match', 'Found its story', 'Planned the pages', `Wrote ${SLOTS.length} lines`, 'Asked for 1 line to be put right']);
+  assert.deepEqual(seen.slice(0, 3), ['Waiting for Apple Intelligence', 'Finding its story', 'Planning the pages']);
+  assert.deepEqual(seen.slice(3, 3 + SLOTS.length), writing, 'each line as it is begun');
+  assert.deepEqual(seen.slice(3 + SLOTS.length), ['Putting 1 line right', ...writing], 'heard from already, it doesn’t say so again');
+  assert.deepEqual(said().slice(0, -1), ['Heard from Apple Intelligence', 'Found its story', 'Planned the pages', `Wrote ${SLOTS.length} lines`, 'Asked for 1 line to be put right']);
   // nothing is claimed that hasn't happened
-  const tellOf = async (post) => { let all = []; const { state } = await writeStory(plot, TELL, { key: 'k', post, onStep: (s) => { all = stepped(all, s); } }); return [state, ...all.map((s) => s.at)]; };
-  assert.deepEqual(await tellOf(async () => { throw new Error('no network'); }), ['offline', 'connecting']);
-  assert.deepEqual(await tellOf(async (u, h, b, { onOpen }) => { onOpen(401); return { status: 401, text: '{}' }; }), ['refused', 'connecting']);
-  assert.deepEqual(await tellOf(async (u, h, b, { onOpen, onText }) => { onOpen(200); onText(story(good()).slice(0, 900)); throw new Error('gone'); }), ['lost', 'connecting', 'reading', 'story']);
-  const broke = (type) => `${written({ type: 'message_start', message: {} })}${written({ type: 'error', error: { type, message: 'no' } })}`;
-  for (const [type, state] of [['overloaded_error', 'busy'], ['billing_error', 'spent'], ['api_error', 'failed']]) assert.equal((await tellOf(async () => ({ status: 200, text: broke(type) })))[0], state);
+  const tellOf = async (ask) => { let all = []; const { state } = await writeWithApple(plot, TELL, { ask, onStep: (s) => { all = stepped(all, s); } }); return [state, ...all.map((s) => s.at)]; };
+  assert.deepEqual(await tellOf(async () => ({ state: 'offline' })), ['offline', 'connecting']);
+  assert.deepEqual(await tellOf(async ({ onText }) => { onText(told(good()).slice(0, 40)); return { state: 'failed' }; }), ['failed', 'connecting', 'story']);
 });
 
-test('any AI can be given the prompt, and its answer pasted back and checked as Claude’s is', () => {
+test('any AI can be given the prompt, and its answer pasted back and checked', () => {
   const asked = askedPlainly(askFor(plot, TELL), TELL.slots);
   for (const name of ['Priya', 'Lewis', 'Callum', 'Rhona']) assert.ok(!asked.includes(name), name);
   assert.ok(asked.includes('with nothing before or after it') && asked.includes(`one line for each of these: ${SLOTS.join(', ')}.`));
@@ -446,44 +431,33 @@ test('any AI can be given the prompt, and its answer pasted back and checked as 
   assert.ok(none.fix.includes('It can’t be used yet'));
 });
 
-test('Claude is asked, checked, asked again with what was wrong, and otherwise left out', async () => {
-  const answer = (lines, stop_reason = 'end_turn', title = 'One Point Left') => ({ status: 200, text: streamed(JSON.stringify({ story: 'A story.', title, plan: [], lines }), stop_reason) });
+test('a story is asked for, checked, asked for again with what was wrong, and otherwise left out', async () => {
   const with_ = (at_, line) => { const l = good(); l[at_] = n(l[at_].slot, line); return l; };
   const bad = with_(3, 'Ninety-seven minutes of tennis.');
   const run = async (...answers) => {
     const asked = [];
-    const got = await writeStory(plot, TELL, { key: 'k', post: async (_, headers, sent) => { asked.push(JSON.parse(sent)); const a = answers[asked.length - 1]; if (a instanceof Error) throw a; return a; } });
+    const got = await writeWithApple(plot, TELL, { ask: async ({ content }) => { asked.push(content); const a = answers[asked.length - 1]; return typeof a === 'string' ? { text: a } : a; } });
     return { ...got, asked };
   };
-  const once = await run(answer(good()));
+  const once = await run(told(good()));
   assert.deepEqual([once.state, once.title, once.lines.map((l) => l.slot)], ['ready', 'One Point Left', SLOTS]);
-  const twice = await run(answer(bad), answer(good()));
+  const twice = await run(told(bad), told(good()));
   assert.equal(twice.state, 'ready');
-  const [second] = twice.asked[1].messages;
-  assert.equal(twice.asked[1].messages.length, 1);
-  for (const part of ['97 isn’t a number from this match', 'numbers: Ninety-seven minutes', 'still one story', 'The match, game by game']) assert.ok(second.content.includes(part), part);
+  for (const part of ['97 isn’t a number from this match', 'numbers: Ninety-seven minutes', 'still one story', 'The match, game by game']) assert.ok(twice.asked[1].includes(part), part);
   // three tries: the one untrue line is left out, and its page shows its figures alone
-  const most = await run(answer(bad), answer(bad), answer(bad));
+  const most = await run(told(bad), told(bad), told(bad));
   assert.deepEqual([most.state, most.asked.length, most.lines.map((l) => l.slot)], ['ready', 3, SLOTS.filter((x) => x !== 'numbers')]);
   assert.ok(reelOf(escape, plot, { chosen: USUAL, lines: most.lines }).scenes.some((s) => s.id === 'numbers' && !s.parts.some((x) => x.who === 'narrator')));
   // but a story without its end, or half its turning point, isn’t one
-  assert.equal((await run(...Array(3).fill(answer(with_(6, 'Ninety-seven.'))))).state, 'unusable');
-  const half = await run(...Array(3).fill(answer(with_(5, 'Ninety-seven.'))));
-  assert.equal(half.state, 'unusable', 'two of seven gone');
+  assert.equal((await run(...Array(3).fill(told(with_(6, 'Ninety-seven.'))))).state, 'unusable');
+  assert.equal((await run(...Array(3).fill(told(with_(5, 'Ninety-seven.'))))).state, 'unusable', 'two of seven gone');
   // one that is only a little long is used all the same
   const long = with_(3, 'And point by point, game by game, set by set, it only ever got closer than that again.');
-  assert.deepEqual((await run(...Array(3).fill(answer(long)))).lines.length, SLOTS.length);
-  assert.equal((await run(...Array(3).fill(answer(good(), 'refusal')))).state, 'unusable');
-  assert.equal((await run(answer(good(), 'schema_enforcement_failed'), answer(good()))).state, 'ready');
-  assert.equal((await run({ status: 401, text: '' })).state, 'refused');
-  assert.equal((await run({ status: 429, text: '' })).state, 'busy');
-  assert.equal((await run({ status: 529, text: '' })).state, 'busy');
-  // an account with no credit is told so, whichever way Claude says it
-  assert.equal((await run({ status: 402, text: '' })).state, 'spent');
-  assert.equal((await run({ status: 400, text: '{"type":"error","error":{"type":"invalid_request_error","message":"Your credit balance is too low to access the Anthropic API."}}' })).state, 'spent');
-  assert.equal((await run({ status: 400, text: '{}' })).state, 'failed');
-  assert.equal((await run({ status: 500, text: '' })).state, 'failed');
-  assert.equal((await run(new Error('no network'))).state, 'offline');
+  assert.deepEqual((await run(...Array(3).fill(told(long)))).lines.length, SLOTS.length);
+  // an answer with no story in it is asked for again, and is no story in the end
+  assert.equal((await run(...Array(3).fill('I can’t help with that.'))).state, 'unusable');
+  assert.equal((await run('{"story": "x"}', told(good()))).state, 'ready');
+  for (const state of ['limit', 'offline', 'busy', 'refused', 'failed']) assert.equal((await run({ state })).state, state);
 });
 
 /* A stand-in for ElevenLabs: keeps what it is asked for and how many at once. */

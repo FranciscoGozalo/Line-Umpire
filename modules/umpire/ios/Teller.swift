@@ -4,7 +4,7 @@
 // (src/core/summary.js). It needs nobody's leave, no key and no connection, and nothing leaves the iPhone.
 //
 // And a reel's story written by its model on its servers (Private Cloud Compute), from iOS 27 on an iPhone with Apple Intelligence:
-// no key and no account, a daily limit of the person's own. It is given what Claude is given (src/core/brief.js): the score, no
+// no key and no account, a daily limit of the person's own. It is given what any AI is given (src/core/brief.js): the score, no
 // name, and nothing the Watch measured. The app needs Apple's leave for it: the entitlement com.apple.developer.private-cloud-compute, and beside
 // it in app.json's infoPlist UmpireServerModel, without which it is never asked here, and never offered.
 //
@@ -140,7 +140,7 @@ enum Teller {
   }
 
   #if canImport(FoundationModels) && compiler(>=6.4)
-  // The story's shape, as core/brief.js has it for Claude: a line and a plan for each of these pages and no other.
+  // The story's shape, as core/brief.js asks for it: a line and a plan for each of these pages and no other.
   @available(iOS 27.0, *)
   static func shape(_ slots: [String], _ tones: [String]) throws -> GenerationSchema {
     typealias Shape = DynamicGenerationSchema

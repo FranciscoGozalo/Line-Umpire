@@ -10,11 +10,10 @@ export const previewMake = !!(sample && sample.make);
 export const previewMade = !!(sample && sample.made);
 export const previewMaking = (sample && sample.making) || null; // a reel or a report as it is while it is made: story, record, song or film
 export const previewPane = (sample && sample.pane) || null;
-export const previewWriter = (sample && sample.writer) || null; // where a stand-in for Claude is (tools/pretend-claude.mjs)
 export const previewApple = (sample && sample.apple) || null; // how Apple's model stands: ready, limit or wait
 export const previewInsight = (sample && sample.insight) || null; // apple: what a figure means as Apple's model wrote it; writing: while it does (reading.js)
 export const previewSummary = (sample && sample.summary) || null; // apple: the match's summary as Apple's model wrote it and it was kept (summary.js)
-export const previewTold = !!(sample && sample.told); // the story as if Claude had written it
+export const previewTold = !!(sample && sample.told); // the story as if Apple's model had written it
 export const previewChoices = (sample && sample.choices) || {}; // what the last reel was made with
 export const previewMenu = sample && sample.menu;
 export const previewWon = sample && sample.won != null ? sample.won : null; // who wins a toss that is shown: the coin starts on the other side

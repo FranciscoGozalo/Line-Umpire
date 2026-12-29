@@ -4,7 +4,7 @@
 
      id, title, line   as they are chosen
      how               the delivery asked of the voice for each tone a line can have (story.js TONES)
-     write, ways       what Claude is told of it, and where its tellings start from (brief.js)
+     write, ways       what whoever writes is told of it, and where its tellings start from (brief.js)
 
    A delivery is each of its directions in brackets of its own, as The Tennis Broker's calls have theirs, and only such as leave
    the voice whole. Francisco, 26 December 2026, of the first ("[low, slow, cinematic]", "[hushed, close, slow]"): "The narrator's

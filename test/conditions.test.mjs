@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { factsIn, hoursOf, partOf, placeFrom, placeKey, readHours, sceneKey, sceneOf, untrue } from '../src/core/conditions.js';
-import { askFor, askedPlainly, requestFor, tellable } from '../src/core/brief.js';
+import { askFor, askedPlainly, tellable } from '../src/core/brief.js';
 import { inPages, reelOf, sectionsOf } from '../src/core/reel.js';
 import { SKIES } from '../src/core/skies.js';
 import { pastMatches } from '../src/core/sample.js';
@@ -75,7 +75,7 @@ test('the story is asked for with the conditions, and is held to them', () => {
   assert.ok(tell.known.has(9) && tell.known.has(22));
   // the place's name is on this iPhone alone
   const whole = askedPlainly(content, tell.slots, 'trailer', plot.scene);
-  assert.ok(!/Riverside|Glasgow|55\.87|4\.29/.test(whole + JSON.stringify(requestFor(content, tell.slots, 'k', 'trailer', plot.scene))));
+  assert.ok(!/Riverside|Glasgow|55\.87|4\.29/.test(whole));
   assert.match(whole, /Let them in/);
   const plain = plotOf(m, { matches, scene: scene(m, { place: { indoors: true } }) });
   assert.match(askedPlainly('x', tell.slots, 'trailer', plain.scene), /that it was indoors/);

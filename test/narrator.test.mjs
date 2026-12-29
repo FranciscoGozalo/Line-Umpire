@@ -9,7 +9,6 @@ import { join } from 'node:path';
 import { build } from 'esbuild';
 import { pastMatches } from '../src/core/sample.js';
 import { plotOf } from '../src/core/story.js';
-import { written } from '../tools/pretend-claude.mjs';
 
 const root = new URL('..', import.meta.url).pathname;
 const FAKES = {
@@ -21,8 +20,8 @@ const FAKES = {
       list() { return [...files().keys()].filter((k) => k.startsWith(this.path + '/')).map((k) => new File(k)); } }
     export class File { constructor(...p) { this.path = p.map((x) => x.path || x).join('/'); } get exists() { return files().has(this.path); } get size() { return files().get(this.path).data.length; }
       get modificationTime() { return files().get(this.path).at; } create() { if (globalThis.phone.full) throw new Error('no space'); files().set(this.path, { data: new Uint8Array(), at: ++globalThis.phone.now }); }
-      delete() { files().delete(this.path); } writeSync(d) { files().get(this.path).data = d; } base64Sync() { return Buffer.from(files().get(this.path).data).toString('base64'); } textSync() { return ''; } }`,
-  './preview': 'export const previewScreen = null, previewKeys = false, previewTold = false, previewWriter = null, previewApple = null, previewChoices = {};',
+      delete() { files().delete(this.path); } writeSync(d) { files().get(this.path).data = d; } base64Sync() { return Buffer.from(files().get(this.path).data).toString('base64'); } textSync() { return Buffer.from(files().get(this.path).data).toString(); } }`,
+  './preview': 'export const previewScreen = null, previewKeys = false, previewTold = false, previewApple = null, previewChoices = {};',
   '../modules/umpire': "export const appleStands = () => globalThis.phone.apple || { state: 'none' }; export const appleWrites = (what) => globalThis.phone.writes(what);",
   './secure': 'const s = () => globalThis.phone.secrets; export const getSecret = async (n) => s().get(n) || null; export const setSecret = async (n, v) => { if (v) s().set(n, v); else s().delete(n); return true; };',
 };
@@ -98,76 +97,66 @@ test('the oldest recordings go once there are too many', async () => {
   assert.equal(recordedFor('[low] Line 244.'), 3);
 });
 
-test('a Claude key is one of Anthropic’s, and is shown without giving it away', async () => {
-  const { checkClaudeKey, claudeKey, forgetClaudeKey, keepClaudeKey } = await import(file);
-  phone();
-  const key = `sk-ant-api03-${'b2'.repeat(30)}`;
-  const asked = globalThis.phone.fetch;
-  const answer = (status) => { globalThis.phone.fetch = async (url, init) => { assert.ok(url.startsWith('https://api.anthropic.com/v1/models')); assert.equal(init.headers['x-api-key'], key); return { ok: status === 200, status }; }; };
-  const shown = 'sk-…b2b2';
-  assert.equal((await keepClaudeKey(KEY)).state, 'bad', 'not ElevenLabs’');
-  assert.deepEqual(await claudeKey(), { key: null, state: 'none' });
-  answer(200);
-  assert.deepEqual(await keepClaudeKey(key), { key: shown, state: 'ready' });
-  assert.deepEqual(await claudeKey(), { key: shown, state: 'ready' });
-  answer(401);
-  assert.deepEqual(await checkClaudeKey(), { key: shown, state: 'refused' });
-  assert.deepEqual(await claudeKey(), { key: shown, state: 'unchecked' });
-  assert.equal((await keepClaudeKey('not a key')).state, 'bad');
-  assert.equal((await claudeKey()).key, shown, 'the one there stays');
-  globalThis.phone.fetch = async () => { throw new Error('no signal'); };
-  assert.equal((await checkClaudeKey()).state, 'offline');
-  await forgetClaudeKey();
-  assert.deepEqual(await claudeKey(), { key: null, state: 'none' });
-  globalThis.phone.fetch = asked;
+test('a key for Claude kept by a version before is let go as the app opens', async () => {
+  const p = phone();
+  p.secrets.set('claude', `sk-ant-api03-${'b2'.repeat(30)}`).set('claudeWorks', 'yes').set('elevenlabs', KEY);
+  await import(`${file}?opened`);
+  await new Promise((ok) => { setImmediate(ok); });
+  assert.deepEqual([...p.secrets.keys()], ['elevenlabs']);
+  assert.equal(p.asked.length, 0, 'and nobody is told');
 });
 
-test('Claude’s story is kept for its match, its style and its very pages, and waits for as long as it takes', async () => {
-  const { keepClaudeKey, useStory } = await import(file);
+test('a story is kept for its match, its style and its very pages, and waits for as long as it takes', async () => {
+  const { useStory } = await import(file);
   const p = phone();
-  p.fetch = async () => ({ ok: true, status: 200 });
-  await keepClaudeKey(`sk-ant-api03-${'b2'.repeat(30)}`);
   const match = pastMatches()[0];
   const plot = plotOf(match);
   const page = (chosen, more = {}) => useStory({ match, plot, chosen, umpire: true, style: 'trailer', asked: null, ...more });
   const pages = ['sets', 'turn'];
+  // where Apple's model can't be had it is Umpire's own, with nothing to wait for
+  assert.deepEqual([page(pages).writer, page(pages).due, page(pages).theirs], ['own', false, null]);
+  p.apple = { state: 'ready' };
   const before = page(pages);
-  assert.equal(before.theirs, null);
+  assert.deepEqual([before.writer, before.due, before.theirs], ['apple', true, null]);
   assert.ok(before.lines.length && before.title, 'the app’s own, until there is one');
   const lines = [['sets', 'One set each, and neither side was finished.'], ['turn', 'Then {B} had the match on the end of one point.'], ['turned', '{A} kept it.'], ['after', '{A} had one point left, and it was enough.']].map(([slot, line]) => ({ slot, line, tone: 'still' }));
-  const claude = (body, status = 200) => [status, new TextEncoder().encode(JSON.stringify(body))];
   const said = JSON.stringify({ story: 'S', title: 'One Point Left', plan: [], lines });
-  const answer = [200, new TextEncoder().encode([{ type: 'message_start', message: {} }, { type: 'content_block_start', index: 0, content_block: { type: 'text', text: '' } }, { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: said } }, { type: 'message_delta', delta: { stop_reason: 'end_turn' } }].map(written).join(''))];
-  const asked = composer([answer]);
+  const asked = [];
+  p.writes = async (what) => { asked.push(what); what.onText(said.slice(0, 40)); await new Promise((ok) => { setImmediate(ok); }); return { text: said }; };
   const [got, twice] = await Promise.all([before.write(), page(pages).write()]);
-  assert.deepEqual([got.state, twice.state, asked.length], ['ready', 'ready', 1], 'asked for twice while it is being written, it is paid for once');
-  assert.deepEqual([asked[0].method, asked[0].url, asked[0].timeout, asked[0].headers['x-api-key'].slice(0, 7)], ['POST', 'https://api.anthropic.com/v1/messages', 90000, 'sk-ant-']);
-  assert.ok(asked[0].onprogress, 'an iPhone hands over what has come so far only where it was asked to before it was sent');
+  assert.deepEqual([got.state, twice.state, asked.length], ['ready', 'ready', 1], 'asked for twice while it is being written, it is asked for once');
+  assert.deepEqual([asked[0].slots, asked[0].rules.includes('real tennis match')], [['sets', 'turn', 'turned', 'after'], true]);
   const after = page(pages);
-  assert.deepEqual([after.theirs, after.title, after.lines.map((l) => l.line)], ['claude', 'One Point Left', lines.map((l) => l.line)]);
-  // other pages, another style, or turned off: not that story
+  assert.deepEqual([after.theirs, after.due, after.title, after.lines.map((l) => l.line)], ['apple', false, 'One Point Left', lines.map((l) => l.line)]);
+  // other pages, another style, or Umpire's own chosen: not that story
   for (const other of [page([...pages, 'numbers']), page(pages, { style: 'dry' }), page(pages, { asked: 'own' })]) assert.equal(other.theirs, null);
   assert.equal(page(pages, { asked: 'own' }).due, false);
   // what can't be had says why, and leaves what there was
-  composer([claude({}, 401)]);
-  assert.equal((await after.write()).state, 'refused');
-  assert.equal(page(pages).title, 'One Point Left');
-  composer([[0]]);
-  assert.equal((await page(['flow']).write()).state, 'offline');
-
-  // Apple's model on this iPhone from now on: what Claude wrote stands, the next is Apple's, with no key and nothing sent to Claude
-  p.apple = { state: 'ready' };
-  const none = composer([]);
-  assert.deepEqual([page(pages).writer, page(pages).theirs, page(pages).due], ['apple', 'claude', false]);
-  let told = null;
-  p.writes = async (what) => { told = what; what.onText(said.slice(0, 40)); return { text: said }; };
-  assert.equal((await page(pages).write()).state, 'ready');
-  assert.deepEqual([page(pages).theirs, none.length, told.slots, told.rules.includes('real tennis match')], ['apple', 0, ['sets', 'turn', 'turned', 'after'], true]);
-  p.writes = async () => ({ state: 'limit' });
-  assert.deepEqual([(await page(['flow']).write()).state, page(['flow']).theirs], ['limit', null]);
-  // its use up for today and no key for Claude: what was written stays, and nothing is waited for
+  for (const state of ['limit', 'offline', 'busy', 'refused', 'failed']) {
+    p.writes = async () => ({ state });
+    assert.equal((await page(pages).write()).state, state);
+    assert.equal(page(pages).title, 'One Point Left');
+  }
+  assert.deepEqual([(await page(['flow']).write()).state, page(['flow']).theirs], ['failed', null]);
+  // its use up for today: what was written stays, and nothing is waited for
   p.apple = { state: 'limit' };
   assert.deepEqual([page(pages).theirs, page(pages).writer, page(['flow']).due], ['apple', 'own', false]);
+  // one pasted from any AI's own app stands whoever is to write
+  assert.equal(page(['sets', 'turn']).paste(said).state, 'ready');
+  assert.deepEqual([page(pages).pasted, page(pages, { asked: 'own' }).pasted], [true, true]);
+});
+
+test('what Claude wrote with a key, before its key went, is still there and still said to be Claude’s', async () => {
+  const p = phone();
+  const match = pastMatches()[0];
+  const plot = plotOf(match);
+  const lines = [['sets', 'One set each, and neither side was finished.'], ['turn', 'Then {B} had the match on the end of one point.'], ['turned', '{A} kept it.'], ['after', '{A} had one point left, and it was enough.']].map(([slot, line]) => ({ slot, line, tone: 'still' }));
+  p.files.set('doc/reels.json', { data: Buffer.from(JSON.stringify({ stories: [{ id: plot.id, style: 'trailer', pages: 'sets turn turned after', turn: 0, lines, title: 'One Point Left' }] })), at: 1 });
+  const { useStory } = await import(`${file}?kept`);
+  const page = (more = {}) => useStory({ match, plot, chosen: ['sets', 'turn'], umpire: true, style: 'trailer', asked: null, ...more });
+  assert.deepEqual([page().theirs, page().pasted, page().due, page().title], ['claude', false, false, 'One Point Left']);
+  p.apple = { state: 'ready' };
+  assert.deepEqual([page().theirs, page().due], ['claude', false]);
 });
 
 test('a line’s recording can be let go, to be recorded afresh', async () => {

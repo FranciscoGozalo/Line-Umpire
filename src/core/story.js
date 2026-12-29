@@ -11,7 +11,7 @@
    A narrator's line belongs to a page of the reel (reel.js), goes over what that page shows, and is
    { slot: the page's, line, tone: how it is said }. All of a reel's are one telling, each following the last (Francisco, 26
    December 2026, of lines that each stood by itself: "there's no continuity whatsoever… The reel is supposed to tell a
-   story"). They are Claude's (brief.js), or the app's own (telling.js), under the same check. */
+   story"). They are an AI's (brief.js), or the app's own (telling.js), under the same check. */
 import { announce, opening, say, whoFor } from './calls.js';
 import { isOver, isPair, playNames, sideNames, stateOf, wayOf, winnerOf } from './match.js';
 import { fnv, lineId } from './lines.js';
@@ -26,7 +26,7 @@ const SETS = ['first set', 'second set', 'final set'];
 
 /* ---------- what happened ---------- */
 
-/* The kinds of story, the first that fits being the match's own. title: what it is called, where Claude gives it no name of its
+/* The kinds of story, the first that fits being the match's own. title: what it is called, where whoever writes gives it no name of its
    own. secret: whether the ending is kept for the umpire's last call. how: where a telling of it could start. */
 export const ARCS = {
   unfinished: { title: 'To Be Continued', secret: false, how: 'It was stopped before anyone won. Build it as if it were heading for a finish, then leave it open. The story is that it isn’t over.' },

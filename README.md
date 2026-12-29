@@ -452,8 +452,8 @@ and **the match**, told in a sentence, its points as one line, then its numbers.
   the court during a match and on its result; where nothing was measured, what to turn on. Theirs alone: never on the
   scoreboard, never sent anywhere, in a reel only if chosen there.
 - **Settings** (the same day: "ElevenLabs Key and Claude should sit behind a settings button"; `src/screens/Settings.js`): what is
-  called besides the score, the players' names (`Names.js`), and the two keys, each checked as it is pasted, at no cost, and saying
-  whether it works. The reel's page only says where they are.
+  called besides the score, the players' names (`Names.js`), and the ElevenLabs key, checked as it is pasted, at no cost, and saying
+  whether it works (a key for Claude was there too until 29 December, below). The reel's page only says where it is.
 - **iPhone Duo's status** is kept clear of (`src/ui/shape.js` `STATUS`, measured on Francisco's screenshots): the page's small
   buttons stand on its line, under the battery's ring, with an activity in the Dynamic Island or without.
 
@@ -556,7 +556,7 @@ highlights", not a report). One reel, in place of the plain one and the trailer 
   Indoors; it is kept on this iPhone, to about a kilometre, and stands for the matches after it. Nobody's location is asked
   for, and the place is never sent to an AI: only the weather and the time are. The weather is Apple Weather's for the hours of
   the match, also for one played long ago (`src/weather.js`, `modules/umpire/ios/Conditions.swift`, from build 11). No line may
-  say anything of it, or of the time of day, that isn't so (`untrue`), and Claude is told that nobody measured what it did to a point.
+  say anything of it, or of the time of day, that isn't so (`untrue`), and whoever writes is told that nobody measured what it did to a point.
 - **As long as its music**: 15 to 60 seconds, the shortest that gives each page its time, ending on the last chord. With so much
   ticked that a minute isn't enough, it is as long as it needs, and its track is joined to itself under a voice
   (`studio/film.js` `playings`). The music is The Tennis Broker's own, fetched before a build (`npm run music`; EAS runs it)
@@ -597,8 +597,8 @@ highlights", not a report). One reel, in place of the plain one and the trailer 
   on the app"), then shared. Record the Narrator Again lets that reel's recordings go, for a line that came out wrong.
 - **Its words are one story** (Francisco, 26 December 2026, of a reel told with the app's own lines: "what is being narrated makes
   no sense, there's no continuity whatsoever, just a bunch of AI slop text per section. The reel is supposed to tell a story";
-  "The AI API, should assess all selected sections and match data to build the story before it provides the section texts"). With
-  a Claude key of one's own (Settings; kept in the Keychain, never in the app or this repository), Claude is given the match game by
+  "The AI API, should assess all selected sections and match data to build the story before it provides the section texts").
+  Whoever writes it (below) is given the match game by
   game (`src/core/log.js`), its facts, and the pages ticked in their order with what each shows and what the umpire is heard to say
   on it (`src/core/reel.js` `inPages`). It answers in the order it is to work in: what the match was about, the story's name, what
   each page adds and how it follows from the last, and only then the lines (`src/core/brief.js`). So a reel of other pages is
@@ -607,33 +607,34 @@ highlights", not a report). One reel, in place of the plain one and the trailer 
   what comes back: every number one it was given, nothing a score can't know, nothing unkind, nothing that could be said of any
   match, the ending kept for the umpire's last call. What fails goes back with what is wrong, twice at most; after that the lines
   that are only not good enough stay, one in four that isn't true may go, and with more than that there is no story.
-- **It never passes off one for the other**: where Claude can't write it (`troubleOf`), the reel isn't made and the page says why.
+- **It never passes off one for the other**: where the AI that was to write it can't, the reel isn't made and the page says why.
   With nobody to write it, or Umpire's Own chosen, the telling is the app's own (`src/core/telling.js`): plainer, made from the
   match's facts alone, each page turning from the one before. The lines there were before, true of any match, are gone.
 - **What it turned on** (`turnIn` in `src/core/story.js`; "The turning point section also doesn't seem to be working properly":
   it had shown 3 games in a row from 0–0) is the last match point saved, a set won from well behind, or the game that moved the
   match most, by how likely each side was to win before and after it (`src/core/odds.js`), and the page says what it made the score
   and what it would have been.
-- **What Claude is at is said as it happens** (Francisco, 26 December 2026: "add a log message to the loading bar to confirm
-  connection established, etc. just so that the user knows things are moving"): its answer is streamed (`src/core/stream.js`), so
-  each line under the bar is something that has happened: connected, reading, finding the story, planning, which line it is on,
-  which were sent back. The bar fills with the lines. It thinks for most of the time, with a sign of life about once a second: after
-  15 seconds without one the log says Waiting to hear from Claude…, and after 90 the connection has gone and the page says so.
-  `node tools/pretend-claude.mjs` stands in for Claude, with no key and nothing spent.
-- **Apple's own model can write it, with no key** (Francisco, 27 December 2026, of the key and the copying: "instead of… copy the
+- **What is being written is said as it happens** (Francisco, 26 December 2026: "add a log message to the loading bar to confirm
+  connection established, etc. just so that the user knows things are moving"): the answer is streamed (`src/core/stream.js`), so
+  each line under the bar is something that has happened: waiting, heard from, finding the story, planning, which line it is on,
+  which were sent back. The bar fills with the lines.
+- **No key for Claude** (Francisco, 29 December 2026: "Claude own key is now derelict now as no one would pay extra for the claude
+  api. They will either use the copy/paste or the apps own AI"): until then a key of one's own had Claude write it. A key kept in the
+  Keychain is erased as the app opens, and what Claude wrote before stays, and is still said to be Claude's.
+- **Apple's own model can write it** (Francisco, 27 December 2026, of the key and the copying: "instead of… copy the
   prompt, paste into their own AI… or using Claude API, which seems to be quite expensive"; 1.4.0, on the branch `apple-model`): the
   model Apple runs on its own servers for apps (Private Cloud Compute, iOS 27, on an iPhone with Apple Intelligence; free, up to a
-  daily use of each person's own). `modules/umpire/ios/Teller.swift` asks it what Claude is asked, in the same shape, and its story is
-  checked the same (`writeWithApple`, `src/core/brief.js`). Story's Written By lists who can write: Apple Intelligence, only where
-  iPhone has it and first until somebody chooses; Claude, with a key; Umpire's Own (`src/core/writers.js`). What was already written stays, whoever wrote it.
+  daily use of each person's own). `modules/umpire/ios/Teller.swift` asks it (`writeWithApple`, `src/core/brief.js`). Where iPhone has
+  it, Story's Written By lists it first, until somebody chooses, and Umpire's Own (`src/core/writers.js`); elsewhere there is nobody to
+  choose between, and no list. What was already written stays, whoever wrote it.
   **It needs Apple's leave for the account**: the Private Cloud Compute entitlement, asked for by the Account Holder at
   developer.apple.com/contact/request/private-cloud-compute, for members of the App Store Small Business Program. Until it's given no
   build with it can be signed, so none is made; then it's turned on for the App ID, the profile is made again and 1.4.0 is built.
   `.github/workflows/teller.yml` compiles and tries that one file by itself on a Mac with Xcode 27 (`tools/teller/main.swift`).
-- **Any AI can write it, with no key** (Francisco, 26 December 2026: "allow the app to copy the prompt you would send to claude api and
+- **Any AI can write it** (Francisco, 26 December 2026: "allow the app to copy the prompt you would send to claude api and
   let the user use his own AI, claude or otherwise and paste back the output"): Story has Copy the Prompt and Paste the Answer. What is
-  copied is what Claude is sent, as one message with no name in it (`askedPlainly`); the answer is read out of whatever a chat puts
-  round it and checked as Claude's is (`readPasted`, `src/core/brief.js`). A story good but for a line is used without it, and Copy What
+  copied is the whole request, as one message with no name in it (`askedPlainly`); the answer is read out of whatever a chat puts
+  round it and checked as Apple's is (`readPasted`, `src/core/brief.js`). A story good but for a line is used without it, and Copy What
   to Fix asks for it again. A Claude plan can't be signed in to from an app: Anthropic allows an API key alone, billed apart from it.
 - **It ends as The Tennis Broker's reels do** (Francisco, 26 December 2026): the app's name, Apple's App Store badge (`studio/badge.js`,
   path for path as Apple supplies it) and Apple's credit line. The badge says Umpire can be downloaded there, so a reel is for
@@ -655,8 +656,7 @@ highlights", not a report). One reel, in place of the plain one and the trailer 
 - **One curve everywhere** (the same day: "The card lines are all straight whilst the reels have curves (the curves are much
   better). Shouldn't it be aligned? One visual language?"): the match's line on its card, the small one beside it in the list and a
   player's from match to match are drawn as the reel's is, with its soft light and the ball at its end (`src/core/chart.js`).
-- A request Claude declines is answered by another of its models (`fallbacks`). A song is waited for up to four minutes, and a
-  story eight for each time it is asked for (`src/patient.js`).
+- A song is waited for up to four minutes (`src/patient.js`).
 - **A story a listener can follow** (Francisco, 28 December 2026, of a reel of his own match with every section ticked: "I'm not
   convinced. I'm not sure the story is being told correctly but I can be wrong"). He was right. The match was a first set lost 3–6, a
   second won 7–5 from 4–5 down, and a match tie-break led 8–3 and won 10–8, fewer points won than lost. Every figure the reel said
@@ -697,7 +697,7 @@ highlights", not a report). One reel, in place of the plain one and the trailer 
   words a line to spend where it had ten (`wordsFor`), so a reel of every section is about ten seconds longer.
   He then put the tightened request to three models ("I'll do both + Chat GPT"), and each answer was held to the same check and
   read against the match. None had a semicolon or a colon left, and all said how near the losers came and who won the longest
-  game. Claude Opus 5.6, the model the app asks, wrote six tellings that were six different stories, each opened and closed on
+  game. Claude Opus 5.6, the model the app asked then, wrote six tellings that were six different stories, each opened and closed on
   one idea, and found two true things in the games it was never told (the longest game gave the winners their first lead in
   either set; each run of three games had one break in it). What the three showed was still wrong, and what was done:
   - **The clock was read out.** Given "began at 13:18", two of the three opened every telling on it ("At thirteen eighteen
@@ -714,7 +714,8 @@ highlights", not a report). One reel, in place of the plain one and the trailer 
   - Live Commentary had an exclamation mark on 10 of its 14 lines; its style asks for two or three at most.
   These last additions have been read by no model yet.
 
-Before the App Store, both keys have to become a service of ours, with its line in the Privacy Policy. `npm run studio` after a
+What ElevenLabs makes (the narrator, songs, the players' names) is an extra, with a key of one's own; made through a service of ours
+instead, it would need its line in the Privacy Policy. `npm run studio` after a
 change in `studio/`. `node tools/film.mjs` films a reel here from an invented match, with any sections, style, colour and photograph.
 
 ## The voice

@@ -1,7 +1,8 @@
-/* A reel's story asked of Claude, and its answer read. The request is the Messages API's own (raw, as Anthropic's library doesn't
-   support React Native).
+/* A reel's story asked of an AI, and its answer read: Apple's larger model, on its servers (writeWithApple), or any AI's own app, what it
+   is asked copied there and its answer pasted back (askedPlainly, readPasted). Until 29 December 2026 it could be Claude with a key of
+   one's own too (Francisco: "no one would pay extra for the claude api. They will either use the copy/paste or the apps own AI").
 
-   Claude is given the whole match, game by game, and the pages of this reel as they will be seen and heard: only those ticked,
+   It is given the whole match, game by game, and the pages of this reel as they will be seen and heard: only those ticked,
    what each shows, and what the umpire calls on it. It works out what the match was about, then what each page adds to that,
    and only then writes the lines, all in one answer and in that order (Francisco, 26 December 2026: "The AI API, should assess
    all selected sections and match data to build the story before it provides the section texts"). So a reel of other pages is
@@ -12,13 +13,9 @@
 import { gamesIn } from './log.js';
 import { sideLabels } from './match.js';
 import { inPages } from './reel.js';
-import { listen, stepIn } from './stream.js';
+import { stepIn } from './stream.js';
 import { styleOf } from './styles.js';
 import { ARCS, LIMITS, TONES, checked, numbersIn, placeholders, seedOf, titleOf, wordsFor } from './story.js';
-
-export const MODEL = 'claude-opus-5-6';
-const VERSION = '2026-10-21';
-const FALLBACK = 'server-side-fallback-2026-07-01';
 
 // what may be said of when and where it was played, by what is known of it (conditions.js)
 const settingFor = (scene) => {
@@ -28,7 +25,7 @@ const settingFor = (scene) => {
   return 'Say nothing about the weather, and give no time of day.';
 };
 
-const rulesFor = (style, lines, scene) => `You tell the story of a real tennis match between friends, in a reel of about a minute that one of them will share. The reel is a row of pages. Each page shows some of the match's figures, and over it a narrator says one line, which is also the page's headline. Between the lines you hear recordings of what the umpire called during that match.
+export const rulesFor = (style, lines, scene) => `You tell the story of a real tennis match between friends, in a reel of about a minute that one of them will share. The reel is a row of pages. Each page shows some of the match's figures, and over it a narrator says one line, which is also the page's headline. Between the lines you hear recordings of what the umpire called during that match.
 
 Someone who wasn't there should be able to close their eyes, hear your lines one after another, once, and then say what happened, in the order it happened, and why it was worth telling. That is the test. A row of good lines that don't need each other fails it. So does a clever one that has to be read twice.
 
@@ -74,14 +71,6 @@ const RETIRED = 'One side couldn’t go on, so the other won it as it stood. The
 const PAST = 6;
 const TRIES = 3;
 
-const text = { type: 'string' };
-const list = (properties) => ({ type: 'array', items: { type: 'object', additionalProperties: false, required: Object.keys(properties), properties } });
-const schemaFor = (slots) => {
-  const slot = { type: 'string', enum: slots };
-  const properties = { story: text, title: text, plan: list({ slot, adds: text }), lines: list({ slot, line: text, tone: { type: 'string', enum: TONES } }) };
-  return { type: 'object', additionalProperties: false, required: Object.keys(properties), properties };
-};
-
 // Who is playing, for whoever writes: which names there are, and how to speak of a side that has none.
 function whoPlays(plot) {
   const names = placeholders(plot);
@@ -126,16 +115,7 @@ export function askFor(plot, { pages, games }, { turn = 0, before = [], style } 
 // The same again, with what it wrote and what was wrong with it.
 const again = (first, { lines }, problems) => `${first}\n\nYou have already written this:\n${lines.map((l) => `${l.slot}: ${l.line}`).join('\n')}\n\nIt can’t be used yet:\n${problems.map((p) => `- ${p}`).join('\n')}\n\nPut those right, and change whatever has to change around them so that it is still one story.`;
 
-// Which models a key may use: asked to see whether the key works, and costs nothing.
-export const MODELS = { url: 'https://api.anthropic.com/v1/models?limit=1', headers: (key) => ({ 'x-api-key': key, 'anthropic-version': VERSION }) };
-export function requestFor(content, slots, key, style, scene) {
-  return {
-    url: 'https://api.anthropic.com/v1/messages',
-    headers: { 'content-type': 'application/json', 'x-api-key': key, 'anthropic-version': VERSION, 'anthropic-beta': FALLBACK },
-    body: { model: MODEL, max_tokens: 20000, stream: true, system: rulesFor(styleOf(style), slots.length, scene), output_config: { effort: 'high', format: { type: 'json_schema', schema: schemaFor(slots) } }, fallbacks: 'default', messages: [{ role: 'user', content }] },
-  };
-}
-/* The same for somewhere that takes only what is said, as text: any AI's own app, to be copied there and its answer pasted back
+/* What to ask somewhere that takes only what is said, as text: any AI's own app, to be copied there and its answer pasted back
    (Francisco, 26 December 2026: "allow the app to copy the prompt you would send to claude api and let the user use his own AI,
    claude or otherwise and paste back the output"). The shape of the answer comes last, where it is least likely to be lost. */
 export const askedPlainly = (content, slots, style, scene) => `${rulesFor(styleOf(style), slots.length, scene)}
@@ -155,13 +135,6 @@ export function scriptFrom(copied) {
     try { const script = JSON.parse(tidy(json)); return Array.isArray(script.lines) && script.title !== '…' ? script : null; } catch (e) { /* not as it stands */ }
   }
   return null;
-}
-
-// What is in an answer, or null where there is nothing to be had from it.
-export function scriptIn(answer) {
-  if (!answer || answer.stop_reason !== 'end_turn' || !Array.isArray(answer.content)) return null;
-  const said = answer.content.filter((b) => b && b.type === 'text').pop();
-  try { return JSON.parse(said.text); } catch (e) { return null; }
 }
 
 /* A telling that still holds without the lines that can't be used: it opens and closes, its turning point has both halves or
@@ -197,7 +170,7 @@ export async function storyBy(ask, plot, tell, { onStep = () => {}, ...telling }
 
 /* The same of an answer pasted: { state: 'ready', lines, title }, 'unread' where there is no story in it, or 'unusable'. fix:
    what to ask next where something in it can't be used (null: nothing), as one prompt whole, so that it does in a new chat too.
-   A story good but for a line or two is used without them, as Claude's is at its last try. */
+   A story good but for a line or two is used without them, as Apple's is at its last try. */
 export function readPasted(copied, plot, tell, telling = {}) {
   const script = scriptFrom(copied);
   if (!script) return { state: 'unread', fix: null };
@@ -208,43 +181,7 @@ export function readPasted(copied, plot, tell, telling = {}) {
   return lines ? { state: 'ready', lines, title: titleOf(script.title, plot), left, fix } : { state: 'unusable', fix };
 }
 
-/* What an answer that isn't one means: 'refused' (the key), 'spent' (the account has no credit: a 402, or a 400 that says
-   so), 'busy' (too many asked for) or 'failed' (anything else). */
-export const troubleOf = (status, said = '') => {
-  if (status === 402 || (status === 400 && /credit balance/i.test(said))) return 'spent';
-  if (status === 401 || status === 403) return 'refused';
-  return status === 429 || status === 529 ? 'busy' : 'failed';
-};
-
-// The same of an answer that broke off: the kind of error it did so with.
-const brokeOff = (type) => ({ overloaded_error: 'busy', rate_limit_error: 'busy', billing_error: 'spent', authentication_error: 'refused', permission_error: 'refused' }[type] || 'failed');
-
-/* The same from Claude itself, with the person's own key: troubleOf's when it can't answer, 'offline' when it couldn't be reached,
-   'lost' when the connection went after it had begun. post(url, headers, body, { onOpen(status), onText(all of it so far) })
-   answers { status, text }, and waits as long as that takes (src/patient.js). */
-export const writeStory = (plot, tell, { key, post, onStep = () => {}, ...telling }) => {
-  let first = true; // tried again, it is one step until it is writing: connecting and reading have been said
-  return storyBy(async (content) => {
-    const step = first ? onStep : (s) => { if (s.at === 'lines') onStep(s); };
-    let open = false;
-    step({ at: 'connecting' });
-    try {
-      const { url, headers, body } = requestFor(content, tell.slots, key, telling.style, plot.scene);
-      const coming = listen(tell.slots.length, step);
-      const res = await post(url, headers, JSON.stringify(body), { onOpen: (status) => { open = status === 200; if (open) step({ at: 'reading' }); }, onText: (text) => { if (open) coming.take(text); } });
-      first = false;
-      if (res.status !== 200) return { state: troubleOf(res.status, res.text) };
-      // read whole, whatever was made of it on the way
-      const whole = listen(tell.slots.length);
-      whole.take(`${res.text}\n`);
-      return whole.trouble ? { state: brokeOff(whole.trouble) } : { script: scriptIn(whole.answer()) };
-    } catch (e) {
-      return { state: open ? 'lost' : 'offline' };
-    }
-  }, plot, tell, { ...telling, onStep });
-};
-
-/* The same from Apple's model on its servers, with no key (modules/umpire/ios/Teller.swift): 'limit' once its daily use is up, 'offline',
+/* Asked of Apple's model on its servers, with no key (modules/umpire/ios/Teller.swift): 'limit' once its daily use is up, 'offline',
    'busy', 'refused' (it wouldn't write it) or 'failed'. ask({ rules, content, slots, tones, onText(all of it so far) }) answers
    { text } or { state }. */
 export const writeWithApple = (plot, tell, { ask, onStep = () => {}, ...telling }) => {

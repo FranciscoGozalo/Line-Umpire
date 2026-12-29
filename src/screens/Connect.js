@@ -1,13 +1,12 @@
 /* What Umpire can be connected to, each on a page of its own opened from Settings: the account of The Tennis Broker whose groups can be
-   picked from (src/broker.js), and the two keys, each with what it is for and whether it works (Francisco, 25 December 2026: "ElevenLabs
-   Key and Claude should sit behind a settings button"). Both keys are kept in this iPhone's Keychain.
+   picked from (src/broker.js), and ElevenLabs, by a key of one's own, with what it is for and whether it works (Francisco, 25 December
+   2026: "ElevenLabs Key and Claude should sit behind a settings button"; Claude's went on the 29th). The key is kept in this iPhone's Keychain.
    The Tennis Broker voice isn't in ElevenLabs' library, so whoever has an account of their own there makes it first, from the words it was
    made from, which The Tennis Broker's website gives. */
 import React, { useEffect, useState } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
 import { refresh, signIn, signOut, TROUBLE as BROKER, useBroker } from '../broker';
 import { checkKey, forgetKey, keepKey, keyNow } from '../elevenlabs';
-import { checkClaudeKey, claudeKey, forgetClaudeKey, keepClaudeKey } from '../narrator';
 import { pasted } from '../paste';
 import { previewKeys, previewScreen } from '../preview';
 import { useAsk } from '../ui/ask';
@@ -20,11 +19,11 @@ const TROUBLE = {
   refused: (who) => `${who} didn’t accept this key. Copy it again, then paste it here.`,
   offline: (who) => `${who} couldn’t be reached. Try again in a moment.`,
   novoice: () => 'This key works, but its account has no voice called The Tennis Broker.',
-  bad: (who) => `What was copied isn’t ${who === 'Claude' ? 'a Claude' : 'an ElevenLabs'} key. Copy the key itself, then paste it again.`,
+  bad: () => 'What was copied isn’t an ElevenLabs key. Copy the key itself, then paste it again.',
 };
 const STANDS = { busy: 'Checking…', ready: 'Ready', unchecked: 'Not checked' };
 
-/* One of the two: { key (as shown), state } and what can be done about it. shown: how it stands before the first look. */
+/* A key: { key (as shown), state } and what can be done about it. shown: how it stands before the first look. */
 function useKey({ now, keep, check, forget }, shown) {
   const [key, setKey] = useState(previewKeys ? shown : { key: null, state: 'none' });
   useEffect(() => { if (!previewScreen) now().then(setKey).catch(() => {}); }, []);
@@ -96,12 +95,8 @@ function ElevenLabs({ ask }) {
     </View>
   );
 }
-function Claude({ ask }) {
-  const claude = useKey({ now: claudeKey, keep: keepClaudeKey, check: checkClaudeKey, forget: forgetClaudeKey }, { key: 'sk-…9c1e', state: 'ready' });
-  return <KeyPart who="Claude" of={claude} ask={ask} from="https://platform.claude.com/settings/keys" what="Claude can write the story of a reel, with Claude API credit, which is separate from a Claude subscription. It’s sent the match’s score and numbers, the time of day and the weather, and never a name." kept="The stories already written stay on this iPhone." />;
-}
 
-const PAGES = { broker: ['The Tennis Broker', Broker], elevenlabs: ['ElevenLabs', ElevenLabs], claude: ['Claude', Claude] };
+const PAGES = { broker: ['The Tennis Broker', Broker], elevenlabs: ['ElevenLabs', ElevenLabs] };
 export default function Connect({ back, id }) {
   const T = useType();
   const [ask, sheet] = useAsk();

@@ -101,7 +101,7 @@ export async function compose(style, seconds, score = null) {
     // asked the best way first, and another way only where ElevenLabs couldn't take that one as it was written
     for (let way = 0; ; way++) {
       const { url, body } = songRequest(style, seconds, score, way);
-      const { status, data } = await patiently(url, { 'xi-api-key': key, 'Content-Type': 'application/json', Accept: 'audio/mpeg' }, JSON.stringify(body), { bytes: true });
+      const { status, data } = await patiently(url, { 'xi-api-key': key, 'Content-Type': 'application/json', Accept: 'audio/mpeg' }, JSON.stringify(body));
       if (status === 200) return { state: 'ready', data };
       const said = String.fromCharCode(...data.slice(0, 2000));
       if (way + 1 < SONG_WAYS && songRetry(status, said)) continue;

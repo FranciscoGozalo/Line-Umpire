@@ -126,11 +126,11 @@ export function sampleConditions(match, minutes, how) {
   return { place: placeFrom({ name: 'Riverside Courts', line: 'Glasgow, Scotland', lat: 55.87, lon: -4.29 }), hours: readHours(Array.from({ length: (to - from) / 3600000 }, (_, i) => ({ at: from + i * 3600000, c: Number(c), kind, kmh: Number(kmh), day: !dark }))) };
 }
 
-/* screen: home, new, board, matches, match, numbers, reel, player, settings or names; step: which of New Match's it is at (0 or 1); keys=1: both keys are there;
+/* screen: home, new, board, matches, match, numbers, reel, player, settings or names; step: which of New Match's it is at (0 or 1); keys=1: the ElevenLabs key is there;
    menu: what is opened on it (court: its times; coin: the toss, as a match opens; speaker: iPhone's list of speakers; players, on Matches, its other list); start: a match on its way to the Watch (1), or one it has
    to be opened for (away); kind and names=0: how New Match stands; match: play, called, deuce, sudden, doubles, long,
    unnamed, tiebreak, third, rest, pro, alone, over or none, or as it opens: warm, warmed (its five minutes up), first (who serves first; first2 in doubles), ready (after a toss), pair (which of them); length: what New Match is set to (setup.js); make=1: the reel is made at once; made=1: as it is once made;
-   pane: story, narrator, music or place, open; place: in, or its weather (rain,9,22,dark); speaker: the one connected; story=1: as whoever writes had written it; apple: how Apple's model stands (ready, limit, wait; real: as it does; ask: ready, and asked at once); by: who is chosen to write; writer: where a stand-in for Claude is (tools/pretend-claude.mjs); colour, style, music and photo: what it is set to; body=0: nothing measured; past=0: no past matches, year: a year of them; until: the court is booked, to one of the times offered; about: which
+   pane: story, narrator, music or place, open; place: in, or its weather (rain,9,22,dark); speaker: the one connected; story=1: as whoever writes had written it; apple: how Apple's model stands (ready, limit, wait; real: as it does; ask: ready, and asked at once); by: who is chosen to write; colour, style, music and photo: what it is set to; body=0: nothing measured; past=0: no past matches, year: a year of them; until: the court is booked, to one of the times offered; about: which
    past match (0 the latest), whose page, or the seat being filled (10); broker: signed in to The Tennis Broker, its first
    group chosen (1), its second (2), or its groups there but none chosen (0), long for long names, or a trouble's name;
    who=full: everyone under a whole name of four words, as long as people's are;
@@ -173,7 +173,6 @@ export function sampleFor(query) {
     told: q.story === '1',
     text: Number(q.text) || 0,
     contrast: q.contrast === '1',
-    writer: q.writer || null,
     apple: q.apple,
     summary: q.summary || null,
     choices: { writer: q.by, colour: q.colour, style: q.style, music: q.music, photo: q.photo, initials: !!q.initials, names: q.names, shape: q.shape, kind: q.kind, cover: q.cover, code: q.code !== '0' },

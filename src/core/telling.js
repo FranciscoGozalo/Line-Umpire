@@ -1,4 +1,4 @@
-/* The app's own telling of a match, for when there is no Claude key or it is turned off: what happened, from the match's facts
+/* The app's own telling of a match, wherever no AI has written one: what happened, from the match's facts
    alone, one page following the last. It is plainer than a story written for one match (brief.js), and it is about this match
    and no other. It took the place of lines each true of any match, picked page by page (Francisco, 26 December 2026, of a reel
    told with them: "what is being narrated makes no sense, there's no continuity whatsoever, just a bunch of AI slop text per
