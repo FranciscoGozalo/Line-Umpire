@@ -215,7 +215,8 @@ tennis broker"), wherever it is given whole (`src/core/brand.js`); under its ico
     next build, as the site and the App Store page already call it). It is the one gesture of the kind an app may have, and one
     button to a screen. watchOS 11, on Series 9, SE 3, Ultra 2 and later. From the next build it presses Let while Raised Arm is on and
     can be watched for (Francisco, 29 December 2026, with Raised Arm "working reliably now": "that means we can give the pinch gesture to
-    let"), so a fault and a let both need no hand on the screen; with Raised Arm off it is Fault, as before (`Umpire.pinchLets`). With
+    let"), so a fault and a let both need no hand on the screen; with Raised Arm off it is Fault, as before (`Umpire.pinchLets`). Built and
+    photographed on a Mac, largest and smallest Watch (run 52598068900); a simulator has no double pinch, so a real one waits for the build. With
     that build, what says a double tap is a fault says this instead: Help, Accessibility and the first page of the site, in its three
     languages, and the App Store description.
   - *Raised Arm*, off to begin with, to be tried (first set aside, as it "can false trigger"; then "reinstate the fast hand up for a
@@ -917,7 +918,7 @@ broker uses, what should vary, where required is the text"; "scores are always t
   in the moment its group gains or loses one is the one tapped (`src/ui/actions.js`): the group went by where it had been measured with
   one button fewer, so for an instant New Match did nothing and Settings opened New Match, in every update since the group was made; a
   walk now taps both in that instant. Checked here: 395 tests, 46 walks, the four places and Settings at the six shapes in light, dark
-  and at Larger Text. Sent before a Mac had photographed it on real iOS (run 52586882754, asked for the same minute).
+  and at Larger Text. Sent before a Mac had photographed it on real iOS; seen there since (run 52598001754): Home and Trends with the samples, nothing cut.
 - **The thirteenth update to 1.5.0**, sent on 29 December 2026 at 16:40 UTC to builds 16 and 17 (update group
   `e77f7406-fbbb-45c7-bded-e65f78f649f7`, from `claude/umpire` 62d3cb8; JavaScript only), on Francisco's "Yes" to insights an AI writes: what
   a figure in Trends means, by Apple's model on iPhone (above), and how many it wrote under the version in Settings. With it, a tab
