@@ -19,7 +19,7 @@ import WatchKit
 struct Settings: Equatable {
     var workout = true        // a match is a tennis workout
     var faults = true         // there is a button for a serve that misses
-    var pinch = true          // a double pinch presses that button (Double Tap)
+    var pinch = true          // a double pinch presses that button, or Let while a raised arm does (Double Tap; pinchLets)
     var arm = false           // an arm raised and held does too (Raise.swift)
     var shots = true          // a half held down says how the point was won
 
@@ -448,6 +448,10 @@ final class Umpire: NSObject, ObservableObject {
         landed(was, call, shot: shot)
         if Sample.touching { NSLog("[Umpire] touch: point %d %@", side, shot?.words ?? "plain") }
     }
+
+    /// Which of the two the double pinch presses, as only one button to a screen may have it: Let while a raised arm records the faults
+    /// (Francisco, 29 December 2026: "we can give the pinch gesture to let"), so that neither needs a hand on the screen, and Fault otherwise.
+    var pinchLets: Bool { armed && canArm }
 
     /// Fault, tapped or pinched for: a serve that has missed; and while a change of ends is timed, that they are ready to play.
     func pressed() {

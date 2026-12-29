@@ -13,7 +13,7 @@ const swiftc = process.env.SWIFTC || 'swiftc';
 let there = true;
 try { execFileSync(swiftc, ['--version'], { stdio: 'ignore' }); } catch (e) { there = false; }
 
-/* Taps, a second each (f Fault, or a double pinch; l Let; r an arm raised; 0 and 1 a point; u Undo; s the score put at 3–2, 40–15; c the court booked for
+/* Taps, a second each (f Fault; l Let; d a double pinch; r an arm raised; 0 and 1 a point; u Undo; s the score put at 3–2, 40–15; c the court booked for
    one more second; e ended on iPhone, side 1 retired; . nothing), what is switched on
    (faults called; arm, a raised one watched for), what is said ([after which tap, how many seconds after it, …]), and how the match
    stands after. */
@@ -28,6 +28,9 @@ const PLAYED = [
   ['a raised arm is a fault', '....r..', 'faults arm', [[1, 0, 'fault']], ' second serve'],
   ['and a double fault', '....r....r..', 'faults arm', [[1, 0, 'fault'], [2, 0, 'fault', 'score_love_fifteen']], '1 first serve'],
   ['but not straight after anything else', '....f.r.0.r.', 'faults arm', [[1, 0, 'fault'], [3, 0, 'score_fifteen_love']], '0 first serve'],
+  ['a double pinch is a fault', 'd..', 'faults', [[1, 0, 'fault']], ' second serve'],
+  ['and a let while a raised arm is for faults', '....r.d..', 'faults arm workout', [[1, 0, 'fault'], [2, 0, 'let_second']], ' second serve'],
+  ['but still a fault where no arm can be watched for', 'd..', 'faults arm', [[1, 0, 'fault']], ' second serve'],
   ['a name changed on iPhone, in the match in play', '0.n.0.', 'named', [[1, 0, 'score_fifteen_love'], [3, 0, 'score_thirty_love']], '00 first serve', 'named ["Anna", "Ben"] ["Anna", "Ben"] ["Anna", "Ben"]'],
   ['nor unless it was asked for', '....r..', 'faults', [], ' first serve'],
   ['the score put right is called, and play goes on from it', '0.s.0..', 'quiet', [[1, 0, 'score_fifteen_love'], [2, 0, 'correction', 'score_fifteen_forty'], [3, 0, 'game', 'games_4_2']], '0000111100001111000001000 first serve'],

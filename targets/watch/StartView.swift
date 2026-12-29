@@ -183,7 +183,8 @@ struct OptionsView: View {
             if umpire.settings.faults {
                 if #available(watchOS 11.0, *) {
                     Toggle(isOn: Binding(get: { umpire.settings.pinch }, set: { on in umpire.change { $0.pinch = on } })) {
-                        words("Double Tap", "Tap your index finger and thumb together twice instead of tapping Fault. Requires Apple Watch Series 9, SE 3, Ultra 2 or later.")
+                        words("Double Tap", (umpire.pinchLets ? "Tap your index finger and thumb together twice for Let. With Raised Arm off, it’s Fault."
+                            : "Tap your index finger and thumb together twice for Fault. With Raised Arm on, it’s Let.") + " Requires Apple Watch Series 9, SE 3, Ultra 2 or later.")
                     }
                 }
                 Toggle(isOn: Binding(get: { umpire.settings.arm }, set: { on in umpire.change { $0.arm = on } })) {

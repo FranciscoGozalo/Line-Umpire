@@ -213,7 +213,11 @@ tennis broker"), wherever it is given whole (`src/core/brand.js`); under its ico
   serving"). Two ways, each with its switch in Options:
   - *Double Tap* presses Fault (the switch reads Double Pinch up to 1.5.0 (16); it takes Apple's own name for the gesture from the
     next build, as the site and the App Store page already call it). It is the one gesture of the kind an app may have, and one
-    button to a screen. watchOS 11, on Series 9, SE 3, Ultra 2 and later.
+    button to a screen. watchOS 11, on Series 9, SE 3, Ultra 2 and later. From the next build it presses Let while Raised Arm is on and
+    can be watched for (Francisco, 29 December 2026, with Raised Arm "working reliably now": "that means we can give the pinch gesture to
+    let"), so a fault and a let both need no hand on the screen; with Raised Arm off it is Fault, as before (`Umpire.pinchLets`). With
+    that build, what says a double tap is a fault says this instead: Help, Accessibility and the first page of the site, in its three
+    languages, and the App Store description.
   - *Raised Arm*, off to begin with, to be tried (first set aside, as it "can false trigger"; then "reinstate the fast hand up for a
     fault as an option so I can test it"). It began as an arm raised quickly and held still for a second, the second being what told
     it from the arm that tosses the ball: sure, but slow (Francisco, 28 December 2026: "The raised arm should require a more abrupt

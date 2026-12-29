@@ -1,8 +1,8 @@
 // A match in play, to be read at a glance and used without looking (Francisco, 25 December 2026: "pragmatic one; it's for a
 // sport so needs to be easy to read and use on the watch"): a scoreboard of two halves, the other side's on top in white
-// and yours below in lime, as on iPhone. Each half is a button: tap whoever won the point. Between them are two more: Fault, for a serve that misses, which a
-// double pinch (Double Tap) and a raised arm (Raise.swift) press too, with no hand on the screen; and Let, for one that is played
-// again. While a change of ends is timed, the time left is shown there. Held down rather than tapped, a half says how the point was won (Held). Undo is at the top left, where a tap meant for the score never lands.
+// and yours below in lime, as on iPhone. Each half is a button: tap whoever won the point. Between them are two more: Fault, for a serve that misses, and
+// Let, for one that is played again. Neither needs a hand on the screen: a raised arm (Raise.swift) is a fault and a double pinch
+// (Double Tap) a let, or a fault too while no arm is watched for. While a change of ends is timed, the time left is shown there. Held down rather than tapped, a half says how the point was won (Held). Undo is at the top left, where a tap meant for the score never lands.
 // A half takes the finger itself, so that one that drifts as it holds is still holding (Finger.swift).
 //
 // In doubles the server is asked for by name, once for each pair, as its first game begins (WhoServes); after that the
@@ -23,7 +23,7 @@ struct Fit {
 
 struct CourtView: View {
     @EnvironmentObject private var umpire: Umpire
-    /// Whether this page is the one on screen: the double pinch is Fault's only then.
+    /// Whether this page is the one on screen: the double pinch is Fault's, or Let's, only then.
     let front: Bool
     @State private var tossing = false
 
@@ -359,11 +359,12 @@ private struct Middle: View {
                 Press(tall: tall, lit: umpire.lit == Umpire.missed, tint: match.second ? Color.lime.opacity(0.3) : nil, tap: umpire.pressed) {
                     word(match.second ? "Double Fault" : "Fault", match.second ? Color.lime : Color.white, lit: umpire.lit == Umpire.missed)
                 }
-                .modifier(Pinch(on: front && umpire.settings.pinch))
+                .modifier(Pinch(on: front && umpire.settings.pinch && !umpire.pinchLets))
                 .accessibilityHint(match.second ? "Gives the point to \(match.setup.labels[1 - match.score.serverNow])." : "For a first serve that misses.")
                 Press(tall: tall, lit: umpire.lit == Umpire.again, tap: umpire.replay) {
                     word("Let", Color.white, lit: umpire.lit == Umpire.again)
                 }
+                .modifier(Pinch(on: front && umpire.settings.pinch && umpire.pinchLets))
                 .frame(width: fit.width * 0.36)
                 .accessibilityHint("The serve is played again. The score stays as it is.")
             }
@@ -414,8 +415,8 @@ private struct Press<Words: View>: View {
     }
 }
 
-/// The double pinch, Apple's Double Tap, presses Fault with no hand on the screen: watchOS 11, on Series 9, SE 3,
-/// Ultra 2 and later. One control to a screen may have it.
+/// The double pinch, Apple's Double Tap, presses Fault, or Let while a raised arm is for faults (Umpire.pinchLets), with no hand on the
+/// screen: watchOS 11, on Series 9, SE 3, Ultra 2 and later. One control to a screen may have it.
 private struct Pinch: ViewModifier {
     let on: Bool
 
