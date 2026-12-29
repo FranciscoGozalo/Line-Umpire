@@ -892,6 +892,8 @@ broker uses, what should vary, where required is the text"; "scores are always t
   tapped in the first moment after the app opens, and let go before its bar had been measured, is no longer lost (`src/ui/tabs.js`): the
   walk through Trends met it, in the update before as in this one. Checked here: 387 tests, 43 walks, the pages at the six shapes in
   light, dark and at Larger Text, and two small models' own answers.
+  The website's Trends chapter and Help say so in the three languages since the same day (deploy 6b33e303, from `claude/umpire` 8869f4b);
+  its picture shows Umpire's own words, as no words of Apple's model have been seen yet.
 - **The twelfth update to 1.5.0**, sent on 29 December 2026 at 15:06 UTC to builds 16 and 17 (update group
   `14bbd908-1c60-4a59-947c-e7193067a32a`, from `claude/umpire` 0dc6c27; JavaScript only), on Francisco's "Present the "social companion"
   the tennis broker at the bottom of the app": Settings ends with The Tennis Broker's card, and the core's sentences come through a voice
