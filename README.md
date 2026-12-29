@@ -903,6 +903,11 @@ broker uses, what should vary, where required is the text"; "scores are always t
   shapes in light, dark and at Larger Text. Sent before a Mac had photographed it on real iOS: GitHub's Macs were hours behind that
   day, and what an update carries is checked in a browser here; the photographs follow it. The App Store's draft screenshots and the
   website's pictures still show Matches as it was, and are made again once Francisco has seen the new pages on his own iPhone.
+- **The fifteenth update to 1.5.0**, sent on 29 December 2026 at 19:03 UTC to builds 16 and 17 (update group
+  `882f4578-34aa-4488-be78-c322b4fc00ce`, from `claude/umpire` 89df72f; JavaScript only): Raised Arm takes an arm raised fast in half a
+  second (A fault needs no hand on the screen, above), and its row in New Match says "from your side". It changes what a Watch on build
+  17 asks of the arm once iPhone has the update and Umpire is opened on both. Checked here: 446 tests, every arm drawn for the test put
+  through the Watch's own code both ways, 46 walks. Not tried on a real arm.
 - **The fourteenth update to 1.5.0**, sent on 29 December 2026 at 18:33 UTC to builds 16 and 17 (update group
   `5fba944c-2594-4153-890b-350de5f47843`, from `claude/umpire` c387f3d; JavaScript only): Sample Matches (above). With it, a button tapped
   in the moment its group gains or loses one is the one tapped (`src/ui/actions.js`): the group went by where it had been measured with
