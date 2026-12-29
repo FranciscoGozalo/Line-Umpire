@@ -859,6 +859,14 @@ broker uses, what should vary, where required is the text"; "scores are always t
   shapes in light, dark and at Larger Text. Sent before a Mac had photographed it on real iOS: GitHub's Macs were hours behind that
   day, and what an update carries is checked in a browser here; the photographs follow it. The App Store's draft screenshots and the
   website's pictures still show Matches as it was, and are made again once Francisco has seen the new pages on his own iPhone.
+- **The ninth update to 1.5.0**, sent on 29 December 2026 at 12:16 UTC to builds 16 and 17 (update group
+  `d66c2d01-1d7a-4952-956b-1b73208da758`, from `claude/umpire` 3dfe4d0; JavaScript only), on Francisco's "Yes, build the written
+  insights into Trends": what a figure means (How it is made). Tapping a figure on Trends now opens what it means, where it opened the
+  closer look before; the closer looks are under Look closer, and one row down from each figure's own. Checked here: 378 tests with the
+  Watch's Swift twin, 42 walks (one opens an insight from each closer look and comes back), all 29 insights at the six shapes in light,
+  and in dark at Larger Text, the app bundled for iOS. Sent before it was seen on real iOS: nothing in it is new to iOS but its words
+  and where they stand. GitHub's Mac had also stopped at a test of the Watch's: on a busy machine two of its taps ran together, which the
+  Watch rightly takes for one finger. The tap now waits for the one before it, and the Watch app is unchanged.
 - **The eighth update to 1.5.0**, sent on 29 December 2026 at 11:44 UTC to builds 16 and 17 (update group
   `fbde6f88-f276-4983-baef-ec277a3206f4`, from `claude/umpire` 7d20b15; JavaScript only), on Francisco's "That looks great do all" of
   the mock: Trends (How it is made). Checked here: 370 tests with the Watch's Swift twin, 41 walks, the Trends pages at the six shapes
