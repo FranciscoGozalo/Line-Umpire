@@ -204,6 +204,7 @@ jobs:
           xcrun simctl install "$DEVICE" "$APP"
           mkdir -p sim-shots
           BUNDLE=com.franciscogozalo.lineumpire
+          PAGES="${PAGES//,/ }" # with commas between them or without
           wanted() { [ -z "$PAGES" ] || [[ " $PAGES " == *" ${1#iphone-??-} "* ]]; }
           show() {
             wanted "$2" || return 0
@@ -433,6 +434,7 @@ jobs:
           echo "WATCH=$WATCH" >> "$GITHUB_ENV"
           echo "IPHONE_APP=$APP" >> "$GITHUB_ENV"
           if [ -n "${MISSING:-}" ]; then echo "A reel was not made"; exit 1; fi
+          if ! ls sim-shots | grep -q . ; then echo "::error::No page by any of these names: $PAGES"; exit 1; fi
 
       # A match told of as the Watch tells it, a point and its call every five seconds (Link.swift pretend): with iPhone in the hand, with
       # another app in front, and behind the lock. The app is opened twice, as it opens on the scoreboard of a match in play. Then the
