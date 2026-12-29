@@ -7,7 +7,7 @@ import { statsFor } from '../src/core/players.js';
 import { pastMatches, playedOut, trendMatches, yearOfMatches } from '../src/core/sample.js';
 import { board, newScore, point } from '../src/core/score.js';
 import { bare, markOf, takeFrom } from '../src/core/sync.js';
-import { factsOf, hasTrends, trendsOf } from '../src/core/trends.js';
+import { factsOf, trendsOf } from '../src/core/trends.js';
 
 const all = trendMatches();
 const AT = Date.UTC(2026, 11, 23, 10);
@@ -155,8 +155,6 @@ test('the heart’s line is five seconds a reading, a short gap carried over and
 test('nothing is compared before there is enough to compare', () => {
   assert.equal(trendsOf([]), null);
   assert.equal(trendsOf(all.slice(0, 1)), null);
-  assert.equal(hasTrends(all.slice(0, 1)), false);
-  assert.equal(hasTrends(all.slice(0, 2)), true);
   const spans = [2, 3, 5, 6, 7, 8, 9, 10, 14].map((n) => trendsOf(all.slice(0, n)).span);
   assert.deepEqual(spans, [0, 0, 0, 3, 3, 4, 4, 5, 5]);
   const few = trendsOf(all.slice(0, 3));

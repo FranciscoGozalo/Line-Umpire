@@ -741,11 +741,11 @@ const WALKS = {
     if (await grey()) throw new Error('Share Report cannot be tapped again');
     await w.out();
   },
-  /* Trends, from History: each figure the way to its closer look, each look the way back, and the singles or doubles alone. */
+  /* Trends, one of the app's places: each figure the way to its closer look, each look the way back, and the singles or doubles alone. */
   'trends, its closer looks, and back': async (w) => {
-    await w.open('?screen=matches&past=trend');
+    await w.open('?screen=home&past=trend');
     const reads = (words) => w.page.getByText(words, { exact: true }).first().waitFor({ state: 'visible', timeout: 4000 });
-    await w.tap(/^Trends/);
+    await w.tab('Trends');
     await w.sees('Trends');
     await reads('Your last 5 matches against the 5 before them.');
     await w.sees('Getting better');
@@ -761,8 +761,20 @@ const WALKS = {
     await w.tap(/^Serve$/);
     await w.sees('Points won returning, in doubles');
     await w.out();
+    await w.sees('So far');
+    // its own page's buttons, and on to another place and back to the doubles
+    await w.tap('Settings');
+    await w.sees('Settings');
     await w.out();
+    await w.tab('History');
     await w.sees('History');
+    if (await w.page.getByRole('button', { name: /^Trends/ }).count()) throw new Error('History still has a row for Trends');
+    await w.tab('Trends');
+    await w.sees('So far');
+    // before there is a second match it says what comes
+    await w.open('?screen=home&past=0');
+    await w.tab('Trends');
+    await reads('How your tennis is changing appears here from your second match.');
   },
   /* A figure tapped says what it means in a sheet over the page, from Trends with a closer look to go on to, where a figure is tapped
      again as the sheet's next page; and every row and chart of a closer look has its own. */
@@ -838,6 +850,14 @@ const WALKS = {
     await w.tap('Settings');
     await w.sees('Settings');
     await w.out();
+    // tapped the moment its page comes, before the app knows where the group sits: the tap still counts
+    await w.page.clock.pauseAt(await w.page.evaluate(() => Date.now() + 1000));
+    await w.tab('Players');
+    await w.tap('Settings');
+    await w.page.clock.resume();
+    await w.sees('Settings');
+    await w.out();
+    await w.tab('Home');
     // a place, pressed and slid to another along the bar
     const [x, y] = await middle(w.page.getByRole('tab', { name: 'Home', exact: true }));
     const [to] = await middle(w.page.getByRole('tab', { name: 'History', exact: true }));
@@ -852,6 +872,8 @@ const WALKS = {
     await w.tap('Settings');
     await w.sees('Settings');
     await w.out();
+    await w.tab('Trends');
+    await w.sees('Trends');
     await w.tab('Players');
     await w.sees('Players');
     await w.tap('Add Player');
@@ -862,6 +884,24 @@ const WALKS = {
     await w.sees('History');
     await w.tap('Settings');
     await w.sees('Settings');
+    // closed and on its side, its column is the places' alone: the actions are at the end of the title's line, and grow from there
+    await w.page.setViewportSize({ width: 678, height: 466 });
+    await w.open('?screen=home&inset=0,84,21,0');
+    for (const place of ['Players', 'Trends', 'History', 'Home']) {
+      await w.tab(place);
+      const [, up] = await middle(gear);
+      const bar = await w.page.getByRole('tab', { name: 'Home', exact: true }).first().boundingBox();
+      if (up + 22 > bar.y - 12) throw new Error(`${place}: Settings runs into the places`);
+      await w.tap('Settings');
+      await w.sees('Settings');
+      await w.out();
+    }
+    await w.page.mouse.move(...await middle(gear));
+    await w.page.mouse.down();
+    await w.later(300);
+    await w.page.mouse.move(...await middle(named), { steps: 4 });
+    await w.page.mouse.up();
+    await w.tap('Close'); // New Match's own way out: a screen this short leaves its title out
   },
   /* Settings, a player and a match's share are a sheet over the page they are opened from (ui/sheet.js): its first page is put away
      with Close, what is opened from it is the same sheet's next page with a way back, and its actions grow in the sheet itself. */

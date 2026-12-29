@@ -107,7 +107,7 @@ tennis broker"), wherever it is given whole (`src/core/brand.js`); under its ico
   of each thing, and a year of them as a picture or a reel with music.
 - **Trends** (Francisco, 29 December 2026: "What other metrics can we get from what we have? Have we tried to cross the health data… with the
   match graphs", then of the mock, "That looks great do all"; `src/core/trends.js`, `src/screens/Trends.js`, drawn by `src/ui/trend.js`):
-  how somebody's tennis is changing, a row in History from their second match. Its first page has what has changed most in words, the
+  how somebody's tennis is changing, a place of its own (How it looks), its figures from their second match. Its first page has what has changed most in words, the
   last ten results, and a row for each figure with its line; four closer looks open from it, each with All, Singles and Doubles:
   **Serve** (first serves in, or service games held where no fault was tapped; points won on the first and the second serve, double
   faults a game, and points won serving and returning by court), **Return and pressure** (break points won and saved, deuce games won,
@@ -153,7 +153,7 @@ tennis broker"), wherever it is given whole (`src/core/brand.js`); under its ico
   there afterwards. iPhone sends the names it knows, their recordings, and whether it is calling.
 - **No match holds on after it is over** (Francisco, 26 December 2026: "every time I'm opening the app, I'm stuck on a match
   that doesn't exist"). iPhone lets go of one as soon as the Watch says it has none, and of one nobody has scored in for three
-  hours; the score as it stood is kept in Matches. End Match, on Playing Now and on the scoreboard, does the same at once and
+  hours; the score as it stood is kept in History. End Match, on Playing Now and on the scoreboard, does the same at once and
   tells the Watch, which ends it there too; one that is played on afterwards comes back, as it is still going on (`letGo`,
   `letGoIfLeft` and `takeIn` in `src/core/state.js`; `Ended` in `targets/watch/Start.swift`, from 1.2.0 (10)).
   The Watch says how things stand each time it opens. A match set up here and never begun there is let go of after ten
@@ -303,13 +303,16 @@ Kept to what matters (Francisco, 25 December 2026, of the third design shown: "T
 counts, meaningful where it needs to"): **the first page** (`src/screens/Home.js`); **New Match**, a step at a time; **the scoreboard**;
 and **the match**, told in a sentence, its points as one line, then its numbers.
 
-- **Three places, as The Tennis Broker has its tabs** (Francisco, 28 December 2026: "History and players should be separate buttons and
+- **Four places, as The Tennis Broker has its tabs** (Francisco, 28 December 2026: "History and players should be separate buttons and
   once players section is open add player should be a button like it is on the tennis broker app. When opening the app, i should not
   open on the last match, starting a match should be like the tennis broker, a button on the side"; "The tennis broker and the tennis
-  umpire should look like a suite of apps from the same family"; `src/ui/tabs.js`): **Home · Players · History**, a house, two people
-  and a clock, filled, as The Tennis Broker's are. On an iPhone a glass bar at the foot; on iPhone Duo closed, and on an iPhone
+  umpire should look like a suite of apps from the same family"; `src/ui/tabs.js`; of Trends, a row in History for its first morning, "Trends should be itself own button like
+  home, players, history", 29 December): **Home · Players · Trends · History**, a house, two people, rising bars and a clock, filled, as
+  The Tennis Broker's Today, Players, Board and History are. On an iPhone a glass bar at the foot; on iPhone Duo closed, and on an iPhone
   sideways, a glass column of pictures at the foot of the side, under the page's actions; on iPhone Duo open and upright, a glass bar
-  of names along the top. A place is a page of its own, never one over another (`tab` in `src/App.js`), so none has a way back.
+  of names along the top. Closed and on its side the Duo's column has no room for both, so there the page's actions stand at the end of
+  the title's line and the column is the places' alone (`columnHolds` in `src/ui/shape.js`; `test/look.test.mjs` holds the two apart at
+  every shape). A place is a page of its own, never one over another (`tab` in `src/App.js`), so none has a way back.
   - **Home** says how you have done, never the last match: the matches won of those played, the latest five as dots, when you last
     played and how long on court, then Played most, each opening the player's page. **New Match is a lime disc with a plus among the
     page's actions**, where The Tennis Broker has New Session, with Settings' gear beside it. Somebody new still has the promise, what
@@ -317,6 +320,8 @@ and **the match**, told in a sentence, its points as one line, then its numbers.
   - **Players** (`src/screens/Players.js`) is the list, each with their matches won, and **Add Player is a button among its actions**
     (a person with a plus), asking for the name in iOS's own alert. A swipe removes one; on an open Duo the list and the player picked
     stand side by side, with the pencil to change the name.
+  - **Trends** (`src/screens/Trends.js`; How it is made) is there from the start: before a second match with a result and at least 20
+    points each, it says that's what it waits for.
   - **History** (`src/screens/Matches.js`) is what Matches was without its players: Singles and Doubles, the figures, Records, Your
     Year, then every match by month.
 - **A page never fades in where iPhone draws Liquid Glass** (Francisco's screenshot, 28 December 2026, of Who's Playing? on iPhone Duo

@@ -17,22 +17,18 @@ import { Animated, Platform, View, useWindowDimensions } from 'react-native';
 import { floatFrame, hideFloat, showFloat } from './float';
 import { Glass, liquidGlass } from './glass';
 import { Tx } from './kit';
+import { GAP, PAD } from './shape';
 import { useColours, useReduceMotion } from './theme';
 import { tick } from './touch';
 
 const HOLD_MS = 220; // a press this long grows the group
 const SLOP = 8; // a finger sliding this far grows it at once
-const GAP = 2; // between the pictures
-export const PAD = 4; // the capsule's inner margin
 const GROWN = 58; // a grown item: its picture over its name
 const EDGE = 6; // the grown group keeps this clear of the screen's edges
 const REACH = 36; // letting go this far off the grown group still counts (its nearest item)
 const ACTIVATE = [{ name: 'activate' }];
 const native = Platform.OS !== 'web';
 const noSelect = native ? null : { userSelect: 'none' }; // a mouse sliding along it doesn't select its names
-
-// How long a group of n is along its own line, and how far across.
-export const actionsLong = (n, size = 44) => n * size + Math.max(0, n - 1) * GAP + PAD * 2;
 
 export function Actions({ items: all, axis = 'row', grow = 'left', size = 44, role = 'toolbar', style }) {
   const C = useColours();
@@ -166,6 +162,8 @@ export function Actions({ items: all, axis = 'row', grow = 'left', size = 44, ro
     onResponderRelease: (e) => {
       const { pageX, pageY } = e.nativeEvent;
       const i = at.phase === 'open' ? grownIndex(pageX, pageY) : at.phase === 'pressed' ? capsuleIndex(pageX, pageY) : -1;
+      // tapped as its page came, before it was known where the capsule sits: measured now, and the tap still counts
+      if (at.phase === 'pressed' && !at.frame) measure(() => { const late = capsuleIndex(pageX, pageY); if (late >= 0) use(items[late]); });
       close();
       if (i >= 0) use(items[i]);
     },

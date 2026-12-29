@@ -1,6 +1,7 @@
-/* The app's three places, Home, Players and History, as The Tennis Broker has Today, Players, Board and History (Francisco, 28 December
-   2026: "History and players should be separate buttons"; "The tennis broker and the tennis umpire should look like a suite of apps from
-   the same family"). They lie where The Tennis Broker's do, and behave as its do:
+/* The app's four places, Home, Players, Trends and History, as The Tennis Broker has Today, Players, Board and History (Francisco, 28
+   December 2026: "History and players should be separate buttons"; "The tennis broker and the tennis umpire should look like a suite of
+   apps from the same family"; and the next day, "Trends should be itself own button like home, players, history": it stands where the
+   Board does, how somebody is doing before what was played). They lie where The Tennis Broker's do, and behave as its do:
 
    - along the foot of an iPhone, a picture over each name, and along the top of an open Duo upright, by name: the sliding glass of iOS
      26's tab bars (The Tennis Broker's SlidingTabs). The place chosen sits on a lens; press anywhere on the bar and it swells a little
@@ -8,19 +9,21 @@
    - at the foot of the system's column on an iPhone Duo, and at the end of an iPhone on its side, one under another: a group of
      pictures as a page's actions are (actions.js), which grows with their names when held.
 
-   The pictures are The Tennis Broker's own for the same places: a house, two people, a clock, filled. VoiceOver hears each by name.
+   The pictures are The Tennis Broker's own for the same places: a house, two people, a clock, filled; Trends' is
+   rising bars, as solid. VoiceOver hears each by name.
 
      at    which of them the page is            pick(id)  another is chosen */
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Platform, StyleSheet, View } from 'react-native';
-import { Actions, PAD } from './actions';
+import { Actions } from './actions';
 import { Glass } from './glass';
-import { ClockIcon, HouseIcon, PeopleIcon } from './icons';
+import { BarsIcon, ClockIcon, HouseIcon, PeopleIcon } from './icons';
 import { oneLine, Tx } from './kit';
+import { PAD, TOP_WIDE } from './shape';
 import { useColours, useReduceMotion } from './theme';
 import { tick } from './touch';
 
-export const TABS = [['home', 'Home', HouseIcon], ['players', 'Players', PeopleIcon], ['matches', 'History', ClockIcon]];
+export const TABS = [['home', 'Home', HouseIcon], ['players', 'Players', PeopleIcon], ['trends', 'Trends', BarsIcon], ['matches', 'History', ClockIcon]];
 export const isTab = (at) => TABS.some(([id]) => id === at);
 
 /* How they lie on a screen (shape.js): 'side' wherever the page's own buttons stand one under another, 'top' on an open Duo upright,
@@ -29,7 +32,6 @@ export const tabsLie = (sh) => (sh.column || sh.kind === 'low' ? 'side' : sh.kin
 export const FOOT_BAR = 66; // how tall the bar along the foot is, as The Tennis Broker's
 export const TABS_LIFT = FOOT_BAR + 10; // and how far it lifts what else floats at a page's foot
 const TOP_BAR = 50;
-const TOP_WIDE = 3 * 94 + 2 * 2 + 5 * 2; // three names, the gaps between them and its own margin
 const REACH = 64; // letting go this far above or below the bar still counts
 const ACTIVATE = [{ name: 'activate' }];
 const native = Platform.OS !== 'web';
@@ -177,7 +179,7 @@ export function Tabs({ at, pick, shape: sh }) {
     const where = sh.column ? { [sh.column.side]: sh.column.in - 22 - PAD, bottom: sh.pad.b } : { right: Math.max(14, sh.inset.right - 45) - PAD, bottom: 12 };
     return <Actions role="tablist" axis="column" grow={sh.column && sh.column.side === 'left' ? 'right' : 'left'} items={items} style={[s.at, where]} />;
   }
-  // along the top it is as wide as its three names and no wider: nothing of it lies over the page's own buttons beside it
+  // along the top it is as wide as its four names and no wider: nothing of it lies over the page's own buttons beside it
   if (lie === 'top') return <Sliding at={at} pick={pick} height={TOP_BAR} pad={5} style={[s.at, { top: sh.pad.t - 3, left: (sh.w - TOP_WIDE) / 2, width: TOP_WIDE }]} />;
   return <Sliding at={at} pick={pick} foot height={FOOT_BAR} pad={6} style={[s.at, { left: 16, right: 16, bottom: sh.pad.b }]} />;
 }

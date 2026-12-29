@@ -57,6 +57,18 @@ export function shapeFor(w, h, inset, single = false) {
   }
   return { w, h, inset: i, kind, side, mid, pad, column, apart, sets, room, points: Math.floor(Math.max(60, Math.min(room / FIGURES, tall / CAP))) };
 }
+
+/* A group of the page's buttons, or of the app's places where they stand at the side (ui/actions.js): how long n pictures are along its
+   line, the gaps between them and its own margin. */
+export const PLACES = 4; // Home, Players, Trends and History (ui/tabs.js)
+export const PAD = 4;
+export const GAP = 2;
+export const groupLong = (n, size = 44) => n * size + Math.max(0, n - 1) * GAP + PAD * 2;
+export const TOP_WIDE = PLACES * 86 + (PLACES - 1) * 2 + 5 * 2; // along the top of an open Duo the places are their names: a width each, and clear of two buttons beside them
+/* Whether a Duo's column has room for the page's buttons, two of them, over the app's places with a gap between. Closed and on its side
+   it is too short: there the page's buttons stand at the end of the title's line, as they do on an iPhone upright, and the column is the
+   places' alone. */
+export const columnHolds = (sh) => !!sh.column && sh.column.top - PAD + groupLong(2) + 12 <= sh.h - sh.pad.b - groupLong(PLACES);
 // two figures' width and height, by the size they are set in (San Francisco, semibold, tightened)
 export const FIGURES = 1.2;
 export const CAP = 0.74;

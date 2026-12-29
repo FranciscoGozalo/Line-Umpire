@@ -1,4 +1,4 @@
-/* Trends, in History: how somebody's tennis is changing (core/trends.js). Their last five matches beside the five before them, each
+/* Trends, the third of the app's places (ui/tabs.js): how somebody's tennis is changing (core/trends.js). Their last five matches beside the five before them, each
    figure under what it is doing, getting better, holding steady or something to work on, and four closer looks: the serve, the return
    and the points that matter, how a match goes on, and what it cost (Francisco, 29 December 2026: "Mock a full trends section and what
    we can get of it"; of the mock, "That looks great do all"). Before there are six matches nothing is compared: each figure is shown
@@ -11,7 +11,7 @@ import { trendsOf } from '../core/trends';
 import { useUmpire } from '../umpire';
 import { Card, Panel } from '../ui/card';
 import { Choice, Row, Rows, Rule, Section, SIDE, Tx } from '../ui/kit';
-import { Chevron } from '../ui/icons';
+import { Chevron, GearIcon } from '../ui/icons';
 import { Page, useShape } from '../ui/page';
 import { useSheet } from '../ui/sheet';
 import { themed, useColours, useType } from '../ui/theme';
@@ -56,7 +56,7 @@ function Form({ t, onPoints }) {
 }
 
 // id: which matches they are of, 'all', 'singles' or 'doubles'
-export default function Trends({ go, back, id }) {
+export default function Trends({ go, back, tab, root, id }) {
   const T = useType();
   const s = useS();
   const { matches } = useUmpire();
@@ -66,8 +66,17 @@ export default function Trends({ go, back, id }) {
   const t = useMemo(() => trendsOf(matches, only), [matches, only]);
   const open = useShape().kind === 'open';
   const choice = kinds.length ? <Choice label="Which matches" value={only} onChange={(v) => { kindKept = v; setKind(v); }} options={kinds} /> : null;
+  const place = {
+    title: 'Trends',
+    near: true,
+    onBack: root ? null : back,
+    tabs: root ? { at: 'trends', pick: tab } : null,
+    actions: root ? [{ icon: GearIcon, label: 'Settings', onPress: () => go('settings') }] : null,
+  };
   if (!t) {
-    return <Page title="Trends" bar="History" onBack={back} near left={<View style={s.parts}>{choice}<Tx style={T.say}>{only === 'all' ? 'Trends come with your second match.' : `Trends come with your second match of ${only}.`}</Tx></View>} />;
+    // two matches played, and still nothing: a match that ended early says too little to count (core/trends.js)
+    const words = only !== 'all' ? `Trends come with your second match of ${only}.` : matches.length < 2 ? 'How your tennis is changing appears here from your second match.' : 'Trends need two matches with a result and at least 20 points each.';
+    return <Page {...place} left={<View style={s.parts}>{choice}<Tx style={T.say}>{words}</Tx></View>} />;
   }
   const looks = LOOKS.filter(([page]) => page !== 'effort' || t.effort.measured);
   const ask = (key) => () => go('insight', `${key}:${only}:trends`);
@@ -89,10 +98,7 @@ export default function Trends({ go, back, id }) {
   );
   return (
     <Page
-      title="Trends"
-      bar="History"
-      onBack={back}
-      near
+      {...place}
       left={<View style={s.parts}>{head}{open ? closer : groups}{open ? null : closer}</View>}
       right={open ? <View style={s.parts}>{groups}</View> : null}
     />

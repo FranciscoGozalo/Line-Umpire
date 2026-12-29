@@ -19,13 +19,13 @@
 import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Platform, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Actions, actionsLong, PAD } from './actions';
+import { Actions } from './actions';
 import { previewEdge } from '../preview';
 import { Fade, Ground } from './ground';
 import { useSheet } from './sheet';
 import { Chevron, CloseIcon } from './icons';
 import { Round, Tx } from './kit';
-import { shapeFor } from './shape';
+import { columnHolds, groupLong, PAD, shapeFor } from './shape';
 import { Tabs, TABS_LIFT, tabsLie } from './tabs';
 import { useType } from './theme';
 
@@ -52,7 +52,9 @@ export function useShape() {
 
 /* The page's actions, as one group of glass (actions.js): in the Duo's column one under the other, and at the end of an iPhone on its
    side; else along the top from its right edge, on the title's line. Their pictures stand where each one's own button stood. */
-function PageActions({ items, shape: sh }) {
+// lined: at the end of the title's line, though there is a column (shape.js columnHolds)
+function PageActions({ items, shape: sh, lined }) {
+  if (lined) return <Actions items={items} style={[s.at, { right: sh.pad.r - 4 - PAD, top: sh.pad.t - PAD }]} />;
   if (sh.column) return <Actions items={items} axis="column" grow={sh.column.side === 'left' ? 'right' : 'left'} style={[s.at, { [sh.column.side]: sh.column.in - 22 - PAD, top: sh.column.top - PAD }]} />;
   // on its side an iPhone keeps room at its end, and the island is half way down it
   if (sh.kind === 'low') return <Actions items={items} axis="column" style={[s.at, { right: Math.max(14, sh.inset.right - 45) - PAD, top: 18 - PAD }]} />;
@@ -124,7 +126,8 @@ function Pane({ box, pad, top, foot, back, children, still, within = null, lift 
 }
 
 /* What a page is of, without its ground and the buttons at its top: one of the steps of a journey is that alone (journey.js). */
-export function Body({ title, onBack, left, right, over, near, foot, footLeft, footRight, within, beside, tabs }) {
+// lined: the page's buttons are at the end of the title's line where the page is in two halves, so the right one starts under them
+export function Body({ title, onBack, left, right, over, near, foot, footLeft, footRight, within, beside, lined, tabs }) {
   const sh = useShape();
   const T = useType();
   const { w, h, pad, mid, kind } = sh;
@@ -145,7 +148,7 @@ export function Body({ title, onBack, left, right, over, near, foot, footLeft, f
     return (
       <>
         <Pane key="l" box={{ left: 0, top: 0, width: mid, height: h }} pad={at[0]} top={top} foot={!!own[0]} back={headed}>{head}{left}</Pane>
-        <Pane key="r" box={{ left: mid, top: 0, width: w - mid, height: h }} pad={at[1]} top={pad.t + 2} foot={!!own[1]} within={within}>{right}</Pane>
+        <Pane key="r" box={{ left: mid, top: 0, width: w - mid, height: h }} pad={at[1]} top={pad.t + (lined ? 58 : 2)} foot={!!own[1]} within={within}>{right}</Pane>
         {own.map((x, i) => x && <View key={i} style={[s.at, { bottom: pad.b, left: i ? mid + gap : pad.l, width: i ? w - mid - gap - pad.r : mid - gap - pad.l }]}>{x}</View>)}
       </>
     );
@@ -174,19 +177,20 @@ export function Page({ bar, actions, shut, ...of }) {
   const items = (actions || []).filter(Boolean);
   // the first page of a sheet is put away, not gone back from (sheet.js)
   const away = shut || (sheet && sheet.first ? 'Close' : null);
+  const lined = !!tabs && !!sh.column && !columnHolds(sh);
   // the words at the top stand clear of the buttons beside them
-  const side = sh.side || sh.column ? null : 12 + actionsLong(Math.max(1, items.length));
+  const side = (sh.side || sh.column) && !lined ? null : 12 + groupLong(Math.max(1, items.length));
   return (
     <View style={s.fill}>
       <Ground w={w} h={h} />
-      <Body {...of} beside={side != null && !onBack && items.length > 0 && !(tabs && tabsLie(sh) === 'top')} />
+      <Body {...of} beside={side != null && !onBack && items.length > 0 && !(tabs && tabsLie(sh) === 'top')} lined={lined && items.length > 0} />
       {onBack ? <View style={[s.at, { left: pad.l - 4, top: pad.t }]}><Round icon={away ? CloseIcon : Chevron} label={away || 'Back'} onPress={onBack} /></View> : null}
       {bar ? (
         <View style={[s.at, s.bar, side == null ? { left: pad.l + 52, top: pad.t, width: (two ? mid : w - pad.r) - pad.l - 60 } : { left: pad.l + side - 12, right: pad.r + side - 12, top: pad.t, alignItems: 'center' }]}>
           <Tx numberOfLines={1} maxFontSizeMultiplier={1.2} style={T.soft}>{bar}</Tx>
         </View>
       ) : null}
-      {items.length ? <PageActions items={items} shape={sh} /> : null}
+      {items.length ? <PageActions items={items} shape={sh} lined={lined} /> : null}
       {tabs ? <Tabs {...tabs} shape={sh} /> : null}
     </View>
   );

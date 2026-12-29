@@ -103,11 +103,17 @@ export function ClockIcon({ size = 24, color: given, filled }) {
   return <SF name={filled ? 'clock.fill' : 'clock'} size={size} color={color} fill={0.78} drawn={drawn} />;
 }
 
-/* The app's places, as The Tennis Broker's tabs have them: a house is where the app opens, two people the players. */
+/* The app's places, as The Tennis Broker's tabs have them: a house is where the app opens, two people the players; and rising bars, solid
+   as those are, how their tennis is changing. */
 export function HouseIcon({ size = 24, color: given }) {
   const color = useInk(given);
   const drawn = <Icon size={size}><Path d="M12 3.4 2.9 11.2h2.3v8.2c0 .6.5 1.1 1.1 1.1h3.6v-5.6h4.2v5.6h3.6c.6 0 1.1-.5 1.1-1.1v-8.2h2.3z" fill={color} stroke={color} strokeWidth={1} strokeLinejoin="round" /></Icon>;
   return <SF name="house.fill" size={size} color={color} fill={0.8} drawn={drawn} />;
+}
+export function BarsIcon({ size = 24, color: given }) {
+  const color = useInk(given);
+  const drawn = <Icon size={size}><Path d="M4.2 13.2h2.6c.7 0 1.2.5 1.2 1.2v4.8c0 .7-.5 1.2-1.2 1.2H4.2c-.7 0-1.2-.5-1.2-1.2v-4.8c0-.7.5-1.2 1.2-1.2zM10.7 8.4h2.6c.7 0 1.2.5 1.2 1.2v9.6c0 .7-.5 1.2-1.2 1.2h-2.6c-.7 0-1.2-.5-1.2-1.2V9.6c0-.7.5-1.2 1.2-1.2zM17.2 3.6h2.6c.7 0 1.2.5 1.2 1.2v14.4c0 .7-.5 1.2-1.2 1.2h-2.6c-.7 0-1.2-.5-1.2-1.2V4.8c0-.7.5-1.2 1.2-1.2z" fill={color} /></Icon>;
+  return <SF name="chart.bar.fill" size={size} color={color} fill={0.8} drawn={drawn} />;
 }
 export function PeopleIcon({ size = 24, color: given }) {
   const color = useInk(given);

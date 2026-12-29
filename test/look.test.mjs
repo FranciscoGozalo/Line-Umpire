@@ -10,7 +10,7 @@ import { pastMatches, sampleFor } from '../src/core/sample.js';
 import { afresh, emptySeat, lengths, named, nobody, ruled, rules, seat, seatOf, seatsOf, serverPicked, servers } from '../src/core/setup.js';
 import { asOpened, opens, takeIn } from '../src/core/state.js';
 import { hours, statsOf } from '../src/core/stats.js';
-import { CAP, FIGURES, fitted, LINE, shapeFor, sizeFor, STATUS, widthOf } from '../src/ui/shape.js';
+import { CAP, columnHolds, FIGURES, fitted, groupLong, LINE, PAD, PLACES, shapeFor, sizeFor, STATUS, TOP_WIDE, widthOf } from '../src/ui/shape.js';
 import { SHAPES } from '../tools/preview.mjs';
 
 const inset = ([top, right, bottom, left]) => ({ top, right, bottom, left });
@@ -257,6 +257,22 @@ test('the page’s buttons in a Duo’s column stand on the status’s line, cle
     assert.ok(s.column.top + 2 * 54 < s.h - s.inset.bottom, `${name}: room for two`);
   }
   assert.equal(all.filter(([, s]) => s.column).length, 3);
+});
+
+// Francisco, 29 December 2026: "Trends should be itself own button like home, players, history". Four places are longer than three.
+test('the app’s places and a page’s buttons are never one over the other', () => {
+  const code = readFileSync('src/ui/tabs.js', 'utf8');
+  assert.equal(code.match(/export const TABS = (\[\[.*\]\]);/)[1].match(/\['/g).length, PLACES);
+  for (const [name, s] of all) {
+    const two = groupLong(2), places = groupLong(PLACES);
+    if (s.kind === 'closed' || s.kind === 'open') assert.ok(columnHolds(s), name);
+    // the closed Duo on its side: its column holds the places, and the buttons are at the end of the title's line
+    if (s.kind === 'low' && s.column) assert.ok(!columnHolds(s) && s.pad.t - PAD + groupLong(1) < s.h - s.pad.b - places, name);
+    // an iPhone on its side: both at its end, from the top and from the foot
+    if (s.kind === 'low' && !s.column) assert.ok(18 - PAD + two + 12 <= s.h - 12 - places, name);
+    // the open Duo upright: names along the top, in the middle, the buttons at the end of the same line
+    if (s.kind === 'tall') assert.ok((s.w + TOP_WIDE) / 2 + 12 <= s.w - (s.pad.r - 4 - PAD) - two, name);
+  }
 });
 
 // WCAG's contrast of a colour laid on another: 'rgba(…)' or '#…' over [r, g, b].

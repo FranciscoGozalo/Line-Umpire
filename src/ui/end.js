@@ -15,7 +15,7 @@ export function useEnd(match) {
   const [ask, sheet] = useAsk();
   const asks = () => ask(match && match.won ? {
     title: 'End This Match?',
-    message: 'The score so far is saved in Matches. If someone couldn’t go on, the other side wins.',
+    message: 'The score so far is saved in History. If someone couldn’t go on, the other side wins.',
     confirm: 'End as Not Finished',
     onConfirm: () => end(),
     also: sideLabels(match.setup).map((label, side) => ({ words: retiredWords(label), onPress: () => end(side) })),

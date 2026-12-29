@@ -51,7 +51,7 @@ export const STATES = [
   ['board-rest', 'screen=board&match=rest'], ['board-sudden', 'screen=board&match=sudden'], ['board-waiting', 'screen=board&start=1'], ['board-away', 'screen=board&start=away'],
   ['board-unnamed', 'screen=board&match=unnamed'], ['board-over', 'screen=board&match=over'],
   // Trends (screens/Trends.js): fourteen matches of somebody getting better, the first three of them alone, a year without a Watch, and each closer look
-  ['trends', 'screen=trends&past=trend'], ['trends-few', 'screen=trends&past=few'], ['trends-year', 'screen=trends&past=year'], ['trends-doubles', 'screen=trends&past=trend&about=doubles'], ['trends-one', 'screen=trends&past=0'],
+  ['trends', 'screen=trends&past=trend'], ['trends-few', 'screen=trends&past=few'], ['trends-none', 'screen=trends&past=0'], ['trends-year', 'screen=trends&past=year'], ['trends-doubles', 'screen=trends&past=trend&about=doubles'], ['trends-one', 'screen=trends&past=0'],
   ['trend-serve', 'screen=trend&past=trend&about=serve:all'], ['trend-return', 'screen=trend&past=trend&about=return:all'], ['trend-match', 'screen=trend&past=trend&about=match:all'], ['trend-effort', 'screen=trend&past=trend&about=effort:all'],
   ['trend-serve-few', 'screen=trend&past=few&about=serve:all'], ['trend-serve-doubles', 'screen=trend&past=trend&about=serve:doubles'], ['trend-match-year', 'screen=trend&past=year&about=match:all'], ['matches-trend', 'screen=matches&past=trend'],
   // and what a figure or a chart there means (screens/Insight.js), each of them

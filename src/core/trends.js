@@ -1,5 +1,5 @@
 /* How somebody's tennis is changing, over the matches kept (Francisco, 29 December 2026: "What other metrics can we get from what we
-   have? Have we tried to cross the health data… with the match graphs"; of the mock of it, "That looks great do all"). Trends, in History
+   have? Have we tried to cross the health data… with the match graphs"; of the mock of it, "That looks great do all"). Trends
    (screens/Trends.js): the last five matches beside the five before them, each figure said to be getting better, holding steady or
    something to work on; and four closer looks, at the serve, at the return and the points that matter, at how a match goes on, and
    at the effort it took.
@@ -383,6 +383,3 @@ function sayOf({ columns, rows }) {
   if (gap != null && Math.abs(gap) >= 3) parts.push(`the points come ${gap > 0 ? 'slower' : 'quicker'}`);
   return parts.length ? `${lead} By ${end} ${parts.join(' and ')}.` : lead;
 }
-
-/* Whether History has Trends to open: two matches that count. */
-export const hasTrends = (matches) => (matches || []).reduce((n, m) => n + (n < FIRST && factsOf(m) ? 1 : 0), 0) >= FIRST;

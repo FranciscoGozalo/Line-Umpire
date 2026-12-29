@@ -82,7 +82,7 @@ function Pages() {
   // a match being played, or on its way to the Watch, is what the app opens on
   const [pages, setPages] = useState(() => {
     const at = previewScreen || (start || (match && !isOver(match)) ? 'board' : 'home');
-    return isTab(at) ? [{ at }] : [...FIRST, { at, id: previewed ? previewed.about : null }];
+    return isTab(at) ? [{ at, id: previewed ? previewed.about : null }] : [...FIRST, { at, id: previewed ? previewed.about : null }];
   });
   const { at, id: about } = pages[pages.length - 1];
   useNamesRecorded(at);
