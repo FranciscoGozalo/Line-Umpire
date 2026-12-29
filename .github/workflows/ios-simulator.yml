@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
     inputs:
       mac:
-        description: "Which of GitHub's Macs: macos-latest, or macos-26-intel when none of those is free (it builds the apps, but takes over two hours to photograph them; macos-15's Xcode is too old for the iPhone app)"
+        description: "Which of GitHub's Macs: macos-latest, or xcode-27 (Xcode 27, and the one with an iPhone Duo), or macos-26-intel when none of those is free (it builds the apps, but takes over two hours to photograph them; macos-15's Xcode is too old for the iPhone app)"
         required: false
         default: macos-latest
       only:
@@ -40,7 +40,7 @@ jobs:
 
       - name: The newest Xcode this Mac has
         run: |
-          NEWEST=$(ls -d /Applications/Xcode_*.app 2>/dev/null | grep -v -i beta | sort -V | tail -1)
+          NEWEST=$(ls -d /Applications/Xcode_*.app 2>/dev/null | grep -v -i -E 'beta|candidate' | sort -V | tail -1)
           if [ -n "$NEWEST" ]; then sudo xcode-select -s "$NEWEST"; fi
           xcodebuild -version
 
