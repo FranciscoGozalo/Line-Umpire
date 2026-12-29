@@ -247,7 +247,7 @@ struct SideView: View {
             }
             .padding(.horizontal, 2)
             .ignoresSafeArea(edges: .bottom)
-            .navigationTitle("Receiving Side")
+            .navigationTitle("Receiving") // whole beside Close on the smallest Watch, where Receiving Side ran across
         }
     }
 }
