@@ -201,10 +201,15 @@ test('whose a figure is, where it came from, and that it isn’t about anybody�
   assert.ok(!/your pair’s/.test(insightOf(trendsOf(SETS.trend, 'singles'), 'ret').note));
 });
 
-test('it is written here: nothing is asked of a model or sent anywhere', () => {
-  for (const file of ['src/core/insights.js', 'src/screens/Insight.js']) {
+// what a model writes in place of "What it means" is test/reading.test.mjs's
+test('Umpire’s own words are written here: no model is asked for them, and nothing is sent anywhere', () => {
+  for (const [file, from] of [
+    ['src/core/insights.js', /^\.\/|^\.\.\/core\//],
+    ['src/screens/Insight.js', /^(react|react-native|\.\.\/core\/(insights|reading|trends)|\.\.\/reading|\.\.\/umpire|\.\.\/ui\/(card|kit|page|summary|theme)|\.\/Trends)$/],
+  ]) {
     const code = readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
-    for (const [, from] of code.matchAll(/from '([^']+)'/g)) assert.match(from, /^(react|react-native|\.\.\/core\/(insights|trends)|\.\.\/umpire|\.\.\/ui\/(card|kit|page|theme)|\.\/Trends)$/, `${file}: ${from}`);
+    for (const [, what] of code.matchAll(/from '([^']+)'/g)) assert.match(what, from, `${file}: ${what}`);
     assert.doesNotMatch(code, /fetch\(|XMLHttp|https?:/, file);
   }
+  assert.doesNotMatch(readFileSync(new URL('../src/core/insights.js', import.meta.url), 'utf8'), /from '[^']*(?:reading|summary|umpire)'/);
 });

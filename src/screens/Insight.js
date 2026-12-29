@@ -1,18 +1,23 @@
-/* What a figure in Trends says, tapped: the figure as it was, what it means, one thing to try, and what usually moves it
-   (core/insights.js, which writes all of it here, with no model asked). It opens as a sheet over Trends or one of its closer looks, so
-   that putting it away is back where the tap was. */
+/* What a figure in Trends says, tapped: the figure as it was, what it means, one thing to try, and what usually moves it. What it means
+   is written by Apple's model where iPhone has it (reading.js), and says so under it; everything else, and that too wherever there is no
+   model, is Umpire's own (core/insights.js). It opens as a sheet over Trends or one of its closer looks, so that putting it away is
+   back where the tap was. */
 import React, { useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { insightOf } from '../core/insights';
+import { insightOf, WRITTEN, WRITTEN_REST } from '../core/insights';
+import { besideOf } from '../core/reading';
 import { trendsOf } from '../core/trends';
+import { useInsight } from '../reading';
 import { useUmpire } from '../umpire';
 import { Card, Panel } from '../ui/card';
 import { Row, Rows, Section, SIDE, Tx } from '../ui/kit';
 import { Page } from '../ui/page';
+import { Written } from '../ui/summary';
 import { themed, useColours, useType } from '../ui/theme';
 import { LOOKS, Shown } from './Trends';
 
 // a score, or a stretch of minutes, is never broken over two lines
+const LINES = [[1, 0.97, 1, 0.93, 0.48]];
 const whole = (words) => words.replace(/(\d)–(\d)/g, '$1\u2060–\u2060$2');
 
 function Try({ tip: [short, how] }) {
@@ -38,6 +43,8 @@ export default function Insight({ go, back, id }) {
   const { matches } = useUmpire();
   const t = useMemo(() => trendsOf(matches, kind), [matches, kind]);
   const x = useMemo(() => insightOf(t, key), [t, key]);
+  const { text, writing, apple } = useInsight(t, kind, key);
+  const own = useMemo(() => (x ? [x.means, besideOf(t, key)].filter(Boolean) : []), [t, x, key]);
   if (!x) return <Page title="Trends" onBack={back} near left={<Tx style={T.say}>There is too little here yet. It fills in as you play.</Tx>} />;
   // from Trends itself there is more to see of it; a closer look is where the others were opened from
   const look = from === 'trends' && LOOKS.find(([page]) => page === x.page);
@@ -49,7 +56,7 @@ export default function Insight({ go, back, id }) {
       left={(
         <View style={s.parts}>
           <Shown t={t} of={key} />
-          <Section title="What it means"><Panel style={s.panel}><Tx selectable style={s.words}>{whole(x.means)}</Tx></Panel></Section>
+          <Section title="What it means"><Written paragraphs={text ? [text] : own} writing={writing} apple={apple} label="Writing what it means" lines={LINES} draw={whole} /></Section>
           <Card><Try tip={x.tip} /></Card>
           <Section title="What usually moves it">
             <Panel style={[s.panel, s.why]}>
@@ -62,7 +69,7 @@ export default function Insight({ go, back, id }) {
             </Panel>
           </Section>
           {look ? <Section title="Look closer"><Rows><Row title={look[1]} opens onPress={() => go('trend', `${look[0]}:${kind}`)} /></Rows></Section> : null}
-          <Tx style={[T.foot, s.note]}>{x.note}</Tx>
+          <Tx style={[T.foot, s.note]}>{apple || writing ? x.note.replace(WRITTEN, WRITTEN_REST) : x.note}</Tx>
         </View>
       )}
     />

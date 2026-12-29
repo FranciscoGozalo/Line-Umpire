@@ -11,6 +11,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { extname, join, resolve } from 'node:path';
 import { endMatch, give, serverOf, startMatch, takeBack, waiting } from '../src/core/match.js';
+import { trendMatches } from '../src/core/sample.js';
 import { asOpened } from '../src/core/state.js';
 import { STATES } from './preview.mjs';
 
@@ -807,6 +808,83 @@ const WALKS = {
       await w.out();
       await w.sees('Look closer');
     }
+  },
+  /* What a figure means as Apple's model writes it (src/reading.js), its part played by this script: written and said to be, kept for the
+     next tap, asked for again where it was wrong, Umpire's own words where it stays wrong or never comes, and nothing the Watch measured
+     ever given to it. */
+  'what a figure means, written by Apple’s model': async (w) => {
+    const asked = [];
+    let how = 'well';
+    await w.page.exposeFunction('umpireWrites', async ({ content }) => {
+      if (!content.startsWith('The sentences:')) return ''; // a match's summary, which is asked for as the match arrives
+      asked.push(content);
+      if (how === 'never') return new Promise(() => {});
+      if (how === 'wrong') return 'Great job! Your toss is much better, at 99%.';
+      const again = content.includes('It can’t be used');
+      if (how === 'at the second go' && !again) return 'Great job! Your toss is much better, at 99%.';
+      // the sentences it was given, as they are, one after another: true, and within the length asked for
+      return content.split('\n').filter((l) => l.startsWith('- ')).map((l) => l.slice(2)).filter((s) => !/^“|^\d+ isn’t|^No |^It /.test(s)).slice(0, 4).join(' ');
+    });
+    const reads = (words) => w.page.getByText(words).first().waitFor({ state: 'visible', timeout: 4000 });
+    const by = 'Written on this iPhone by Apple Intelligence.';
+    const none = async () => { if (await w.page.getByText(by).count()) throw new Error('Umpire’s own words are said to be Apple’s'); };
+    // the matches themselves, as Apple Watch sends them: a page posed for a photograph asks a model for nothing
+    await w.open();
+    for (const match of trendMatches().reverse()) await w.finished(match);
+    // tapped at once, before anything has been written ahead
+    await w.tab('Trends');
+    await w.tap(/^First serves in: 66%/);
+    await reads(by);
+    await reads('You also hold more of your service games, 73% against 70% before');
+    await reads('Umpire writes the rest from your figures');
+    await w.out();
+    await w.sees('Getting better');
+    // the figures on the page are written ahead, one at a time, and a figure tapped again isn't asked for again
+    for (let i = 0; i < 40 && asked.length < 9; i++) { await w.later(400); await w.page.waitForTimeout(50); }
+    const before = asked.length;
+    if (before < 9) throw new Error(`only ${before} written ahead`);
+    await w.tap(/^First serves in: 66%/);
+    await reads(by);
+    await w.out();
+    if (asked.length !== before) throw new Error('a figure already written was asked for again');
+    // what Apple Watch measured is Umpire's own to say
+    await w.tap(/^Effort$/);
+    await w.tap(/^What Average heart rate means/);
+    await w.sees('What it means');
+    await none();
+    await w.out();
+    await w.out();
+    // wrong at first, and put right
+    how = 'at the second go';
+    await w.tap(/^Return and pressure$/);
+    await w.tap(/^Tie-breaks/);
+    await reads(by);
+    if (!asked[asked.length - 1].includes('It can’t be used')) throw new Error('it wasn’t told what was wrong');
+    await w.out();
+    // wrong every time: Umpire's own words
+    how = 'wrong';
+    await w.tap(/^Deciding sets/);
+    await reads('You’ve won 2 of 3 deciding sets');
+    await none();
+    await w.out();
+    // no answer: its lines while it is waited for, then Umpire's own words
+    how = 'never';
+    await w.tap(/^After a long game lost/);
+    await w.page.getByLabel('Writing what it means').waitFor({ state: 'visible', timeout: 4000 });
+    await w.later(21000);
+    await reads('After losing a long game you win the next one');
+    await none();
+    if (asked.some((what) => /heart|pulse|calor/i.test(what))) throw new Error('something Apple Watch measured was given to the model');
+    if (await w.page.getByText(/99%|toss is much/).count()) throw new Error('something untrue was shown');
+    // how many it wrote of those it was asked for, under the version: two it couldn't, and the rest it did
+    await w.out();
+    await w.out();
+    await w.tab('Home');
+    await w.tap('Settings');
+    await w.tap(/^Version/);
+    const wrote = await w.page.getByLabel(/^Trends: Apple Intelligence wrote/).first().getAttribute('aria-label', { timeout: 4000 });
+    const [, some, of] = wrote.match(/wrote (\d+) of (\d+)$/) || [];
+    if (!(+some >= 10 && +of === +some + 2)) throw new Error(`Settings says “${wrote}”`);
   },
   'records and a year, and back': async (w) => {
     await w.open('?screen=matches&past=year');

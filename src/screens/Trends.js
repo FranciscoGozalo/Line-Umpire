@@ -4,10 +4,11 @@
    we can get of it"; of the mock, "That looks great do all"). Before there are six matches nothing is compared: each figure is shown
    with its line so far. A figure or a chart tapped says what it means, one thing to try and what usually moves it (Insight.js:
    "Yes, build the written insights into Trends"). What the Watch measured stays on this iPhone. */
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { kindsIn } from '../core/history';
 import { trendsOf } from '../core/trends';
+import { prepareInsights } from '../reading';
 import { useUmpire } from '../umpire';
 import { Card, Panel } from '../ui/card';
 import { Choice, Row, Rows, Rule, Section, SIDE, Tx } from '../ui/kit';
@@ -64,6 +65,12 @@ export default function Trends({ go, back, tab, root, id }) {
   const [kind_, setKind] = useState(id && id !== 'all' ? id : kindKept);
   const only = kinds.length ? kind_ : 'all';
   const t = useMemo(() => trendsOf(matches, only), [matches, only]);
+  // what each figure means is written ahead of being tapped, while this page is the one looked at (reading.js)
+  useEffect(() => {
+    let on = true;
+    const soon = setTimeout(() => prepareInsights(t, only, () => on), 1200);
+    return () => { on = false; clearTimeout(soon); };
+  }, [t, only]);
   const open = useShape().kind === 'open';
   const choice = kinds.length ? <Choice label="Which matches" value={only} onChange={(v) => { kindKept = v; setKind(v); }} options={kinds} /> : null;
   const place = {

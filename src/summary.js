@@ -29,7 +29,7 @@ const stands = () => { if (previewScreen) return { state: 'none' }; const s = ap
 export const largerOffered = () => stands().state !== 'none';
 export const largerOn = () => previewScreen || kept.read().larger !== false;
 export const setLarger = (on) => { if (!previewScreen) kept.write({ larger: !!on }); };
-const larger = () => largerOn() && stands().state === 'ready';
+export const larger = () => largerOn() && stands().state === 'ready';
 /* How Apple Intelligence stands on this iPhone, said in Settings (Francisco, 27 December 2026: "How can I tell if the apple ai model is
    working?"): 'ready', 'wait' while iPhone is still making it ready, or 'none'. A page drawn to be looked at has it ready. */
 export const writesState = () => (previewScreen ? 'ready' : writesHere());

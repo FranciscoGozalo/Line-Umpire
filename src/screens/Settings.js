@@ -13,6 +13,7 @@ import { hear, stopHearing, useHearing } from '../hearing';
 import { claudeKey, writingAny } from '../narrator';
 import { previewKeys, previewScreen, previewUpdate } from '../preview';
 import { contactAddress } from '../problems';
+import { insightsWritten } from '../reading';
 import { composingAny } from '../songs';
 import { largerOffered, largerOn, setLarger, writesState } from '../summary';
 import { canServe, hasName, setSays, useUmpire } from '../umpire';
@@ -57,13 +58,13 @@ const UNCHECKED = {
   none: 'This version doesn’t take updates.',
   stuck: 'Umpire couldn’t restart. Close it, then open it again, and the update is there.',
 };
-/* Whether Apple Intelligence writes a match's summary on this iPhone, said where it would be looked for (Francisco, 27 December 2026:
+/* Whether Apple Intelligence writes a match's summary, and what a figure in Trends means, on this iPhone, said where it would be looked for (Francisco, 27 December 2026:
    "How can I tell if the apple ai model is working?"): its own words appear at once and Apple's take seconds, so the two were hard to
    tell apart but for the line under a summary. Looked at again as the app comes back, since it is turned on in the Settings app. */
 const WRITES = {
-  ready: ['Ready', 'Apple Intelligence writes each match’s summary on this iPhone, and the summary says so under it. Nothing is sent anywhere.'],
-  wait: ['Getting Ready', 'Apple Intelligence is still getting ready on this iPhone. Until it is, Umpire writes each match’s summary.'],
-  none: ['Not Available', 'Umpire writes each match’s summary. Apple Intelligence writes it where iPhone has it turned on, with iOS 26 or later.'],
+  ready: ['Ready', 'Apple Intelligence writes each match’s summary on this iPhone, and what your figures in Trends mean. Each says so under it. Nothing is sent anywhere.'],
+  wait: ['Getting Ready', 'Apple Intelligence is still getting ready on this iPhone. Until it is, Umpire writes each match’s summary and what your figures in Trends mean.'],
+  none: ['Not Available', 'Umpire writes each match’s summary and what your figures in Trends mean. Apple Intelligence writes them where iPhone has it turned on, with iOS 26 or later.'],
 };
 function Writes() {
   const [state, setState] = useState(writesState);
@@ -74,16 +75,16 @@ function Writes() {
   const [value, footer] = WRITES[state] || WRITES.none;
   // where Apple's larger model may write it too, the section after this one says what is sent
   const said = state === 'ready' && largerOffered() ? footer.replace(' Nothing is sent anywhere.', '') : footer;
-  return <Section title="A match’s summary" footer={said}><Rows><Row title="Apple Intelligence" value={value} /></Rows></Section>;
+  return <Section title="Summaries and Trends" footer={said}><Rows><Row title="Apple Intelligence" value={value} /></Rows></Section>;
 }
-/* Apple's larger model, on its servers, for a match's summary: only in a build that has Apple's leave for it, on an iPhone that has it
+/* Apple's larger model, on its servers, for a match's summary and Trends' figures: only in a build that has Apple's leave for it, on an iPhone that has it
    (summary.js). On until it is turned off. */
 function Larger() {
   const offered = largerOffered();
   const [on, setOn] = useState(() => offered && largerOn());
   if (!offered) return null;
   return (
-    <Section title="Apple Intelligence" footer="Apple’s larger model writes each match’s summary on Apple’s servers. It’s sent the score and the match’s statistics, and never a name. When this is off, summaries are written on this iPhone.">
+    <Section title="Apple Intelligence" footer="Apple’s larger model writes each match’s summary, and what your figures in Trends mean, on Apple’s servers. It’s sent the score and those figures, never a name or anything Apple Watch measured. When this is off, they’re written on this iPhone.">
       <Rows><SwitchRow title="Private Cloud Compute" value={on} onChange={(v) => { setLarger(v); setOn(v); }} /></Rows>
     </Section>
   );
@@ -107,6 +108,7 @@ function Version() {
   }, [!!doing]);
   const foot = doing ? `Restart once it’s done: ${doing}. Or it’s installed the next time you open Umpire.` : ready ? 'Or it’s installed the next time you open Umpire.' : 'Updates arrive by themselves, and are installed the next time you open Umpire.';
   const trouble = UNCHECKED[state];
+  const wrote = open ? insightsWritten() : null;
   const said = ready ? 'Update ready' : state === 'latest' ? 'Umpire is up to date' : trouble || '';
   useEffect(() => { if (open && said) AccessibilityInfo.announceForAccessibility(said); }, [said]);
   return (
@@ -117,6 +119,7 @@ function Version() {
         <Row title="Version" detail={open && since ? `Updated ${since}` : null} value={open ? version : ready ? 'Update ready' : VERSION} onPress={() => { tick(); setOpen(!open); }} label={`Version ${VERSION}${open && since ? `, updated ${since}` : ready ? ', update ready' : ''}`} />
         {!open ? null : ready ? <Row title="Restart to Update" step disabled={!!doing} onPress={restart} />
           : <Row title={busy || 'Check for Updates'} step disabled={!!busy} value={far ? `${Math.round(far * 100)}%` : state === 'latest' ? 'Up to Date' : null} onPress={check} />}
+        {open && wrote ? <Row title="Trends by Apple Intelligence" value={`${wrote.wrote} of ${wrote.of}`} label={`Trends: Apple Intelligence wrote ${wrote.wrote} of ${wrote.of}`} /> : null}
       </Rows>
       {open && trouble ? <Tx style={[T.foot, s.trouble, state === 'offline' && { color: C.danger }]}>{trouble}</Tx> : null}
     </Section>

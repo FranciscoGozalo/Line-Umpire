@@ -1,6 +1,7 @@
 /* What a figure in Trends says about somebody's tennis (Francisco, 29 December 2026: "Can the AI provide insight on those upon clicking?
    Using best knowledge of tennis"; "Yes, build the written insights into Trends"). Written here, by the app: no model is asked, nothing
-   leaves the iPhone, and the same figures always read the same way. For each figure and chart (trends.js):
+   leaves the iPhone, and the same figures always read the same way. (Where iPhone has Apple's model, that writes "What it means" from
+   these words and the figures beside them: core/reading.js. These stand everywhere else.) For each figure and chart (trends.js):
 
      means   what it says, from their own figures: the figure beside the others it belongs with
      why     two or three things that usually move it: [what, a sentence or two]
@@ -503,19 +504,24 @@ const OTHERS = {
 const PAIRS = ['points', 'ret', 'breaks', 'saved', 'deuce', 'tiebreaks', 'deciders', 'fault', 'ace', 'broken', 'broke', 'long', 'sets', 'clock', 'lengths'];
 const TAPPED = ['firstIn', 'onFirst', 'onSecond', 'faults', 'fault'];
 export const WRITTEN = 'Umpire writes this from your figures and what coaches generally advise. It can’t see your strokes.';
+export const WRITTEN_REST = 'Umpire writes the rest from your figures and what coaches generally advise. Nothing here has seen your strokes.'; // where Apple's model wrote what it means (reading.js)
+
+// the figures that are Apple Watch's alone, which nothing but the app's own words is ever written of (reading.js)
+export const measuredOnly = (key) => key === 'heart' || ['thirds', 'big', 'work', 'recovery'].includes(key);
 
 export const INSIGHTS = [...Object.keys(SAYS), ...Object.keys(OTHERS)];
 
 /* What there is to say of one figure or chart: { key, title, page: the closer look it belongs to, means: a paragraph, why, tip, note };
-   null where Trends has nothing to show of it. t: trendsOf's own. */
-export function insightOf(t, key) {
+   null where Trends has nothing to show of it. t: trendsOf's own. measured: false leaves out whatever Apple Watch measured. */
+export function insightOf(t, key, { measured: all = true } = {}) {
+  if (!all && measuredOnly(key)) return null;
   if (!t) return null;
   const figure = SAYS[key] ? t.figures[key] : null;
   const other = OTHERS[key];
   const next = other && other.next ? t.back.next.find((n) => n.key === key) : null;
   const what = figure || next || (other && other.at ? other.at(t) : null);
   if (!what) return null;
-  const said = (figure ? SAYS[key] : other.says)(t, what);
+  const said = (figure ? SAYS[key] : other.says)(t, !all && key === 'sets' ? { ...what, rows: what.rows.filter((r) => r.key !== 'beat') } : what);
   const measured = key === 'heart' || !!(other && other.measured && other.measured(t));
   const note = [
     t.doubles && PAIRS.includes(key) ? 'In doubles, this is your pair’s.' : null,
