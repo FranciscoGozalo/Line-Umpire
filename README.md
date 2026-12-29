@@ -236,7 +236,11 @@ tennis broker"), wherever it is given whole (`src/core/brand.js`); under its ico
     thrown up from the side and stopped for anything else: a wave to the next court, or a stroke that begins low, finishes
     straight up and is held, by whoever wears the Watch on the arm that hits. So the numbers can be told from iPhone, and reach
     the Watch with an update rather than a build: `FEEL` in `src/core/arm.js` (`{ quick: 9.5 }` asks a little less of the arm,
-    `{ down: 0.35 }` lets it begin anywhere low; the test has the set that makes it as it was until 1.5.0), each kept by the Watch
+    `{ down: 0.35 }` lets it begin anywhere low; the test has the set that makes it as it was until 1.5.0). It is
+    `{ within: 0.4, quick: 9 }` since 29 December 2026 (Francisco, with 1.5.0 (17): "raising the arm is not working for some
+    reason"): the Watch's own numbers want the arm up in about 0.4 of a second, so one raised fast in half a second was let go by.
+    These take it, with no more of the tosses, serves, smashes and strokes drawn for the test. Still not measured on an arm: his
+    word on it decides. A Watch from before 1.5.0 (17) takes none of them. Each is kept by the Watch
     within what makes sense. It is not listened to for three seconds after anything else was done, nor while ends are changed.
     With the wrist down it needs Match as a Workout, which keeps the app running. The motion is read on the Watch, thirty times a
     second, only during a match and only with this on; none of it is kept or sent.

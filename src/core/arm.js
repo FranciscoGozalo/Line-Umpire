@@ -33,8 +33,11 @@ export const ARM_FEEL = { high: 0.85, low: 0.35, down: -0.5, within: 0.3, quick:
 export const HOLD_FEEL = { hold: 0.5, next: 0.8 };
 const OWN = { ...ARM_FEEL, ...HOLD_FEEL };
 
-// What is changed from those, if anything: { quick: 9.5 } would ask a little less of the arm, { hold: 0.6 } a longer hold of the finger.
-const FEEL = {};
+/* What is changed from those: { quick: 9.5 } would ask a little less of the arm, { hold: 0.6 } a longer hold of the finger.
+   29 December 2026, from Francisco's own arm with 1.5.0 (17) ("raising the arm is not working"): the Watch's own numbers wanted it up
+   in about four tenths of a second, so an arm raised fast in half a second was let go by. These take that one, and no more of the
+   tosses, serves, smashes and strokes in test/raise.test.mjs than before. */
+export const FEEL = { within: 0.4, quick: 9 };
 
 // What the Watch is told: only numbers it knows, and only where they differ from its own.
 export const armFeel = (feel = FEEL) => Object.fromEntries(Object.entries(feel).filter(([k, v]) => k in OWN && Number.isFinite(v) && v !== OWN[k]));

@@ -8,7 +8,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { ARM_FEEL, armFeel } from '../src/core/arm.js';
+import { ARM_FEEL, FEEL, armFeel } from '../src/core/arm.js';
 
 const root = new URL('..', import.meta.url).pathname;
 const swiftc = process.env.SWIFTC || 'swiftc';
@@ -72,6 +72,12 @@ const ARMS = [
   ['a fist pumped and kept up', '10 1 80:0.17 0.6 10:0.3 1', 0],
   // what it can't tell from a raise, as it is one: from the side, straight up, fast, and stopped
   ['an arm thrown up from the side for anything else is taken for one', '-75 1 82:0.33 0.6 -75:0.4 1', 1],
+  // an arm raised fast, but not as fast as an arm can go: the Watch's own numbers let it by, and iPhone's take it (Francisco's own arm)
+  ['raised fast, in half a second, by the Watch’s own numbers', '-75 1 80:0.5 1 -70:0.5 1', 0],
+  ['raised fast, in half a second, as iPhone says', '-75 1 80:0.5 1 -70:0.5 1,within=0.4,quick=9', 1],
+  ['raised fast from hanging in front, as iPhone says', '-55 1 80:0.45 1 -55:0.5 1,within=0.4,quick=9', 1],
+  ['raised fast after dipping back first, as iPhone says', '-75 1 -88:0.15 80:0.5 1 -70:0.5 1,within=0.4,quick=9', 1],
+  ['raised without hurry, as iPhone says', '-70 1 80:0.7 1.4 -70:0.5 1,within=0.4,quick=9', 0],
   // as iPhone can set it
   ['told to be easier, a brisk raise counts', '-70 1 80:0.5 1 -70:0.5 1,quick=8,within=0.6', 1],
   ['told to be as it was until 1.5.0, it waits a second', '-70 1 80:0.4 1.4 -70:0.5 1,quick=6,within=0.6,held=1,still=0.75,straight=0,gives=2.5,down=0.35', 1],
@@ -93,10 +99,22 @@ test('an arm thrown up, told from every other', { skip: there ? false : 'no Swif
         if (times && !arm.includes('=')) assert.ok(called[n][0] > 1.3 && called[n][0] <= 1.75, String(called[n][0]));
       });
     }
+    // every one of them again, as iPhone tells the Watch to take it: the same, but for the brisk raise it now counts
+    const told = Object.entries(armFeel()).map(([k, v]) => `,${k}=${v}`).join('');
+    const plain = ARMS.filter(([, arm]) => !arm.includes('=') && !/ 80:0\.5 1/.test(arm)), again = run(plain.map(([, arm]) => arm + told)).map((l) => (l === '-' ? 0 : l.split(' ').length));
+    for (const [n, [what, , times]] of plain.entries()) await t.test(`as iPhone says: ${what}`, () => assert.equal(again[n], times));
+    await t.test('as iPhone says, no toss a ball can be tossed at is taken for a raised arm', () => {
+      const tosses = [];
+      // a straight arm turning at 8 radians a second sends the ball a metre and a half up
+      for (const from of [-75, -60, -45, -30, -10]) for (const to of [70, 80, 88]) for (const stay of [0.4, 0.8, 1.1]) for (const peak of [5, 6.5, 8]) tosses.push(`${from} 1 ${to}:${(1.875 * (to - from) * Math.PI / 180 / peak).toFixed(3)} ${stay} -20:0.25 1${told}`);
+      assert.deepEqual(run(tosses).filter((l) => l !== '-'), []);
+    });
     const feel = (told) => Object.fromEntries(run([`feel${told}`])[0].split(' ').map((pair) => pair.split('=')).map(([k, v]) => [k, Number(v)]));
-    await t.test('what iPhone says of it is the Watch’s own, until it is changed there', () => {
-      assert.deepEqual(armFeel(), {});
+    await t.test('what iPhone says of it is what it changes, over the Watch’s own', () => {
+      assert.deepEqual(armFeel({}), {});
+      assert.deepEqual(armFeel(), FEEL);
       assert.deepEqual(feel(''), ARM_FEEL);
+      assert.deepEqual(feel(told), { ...ARM_FEEL, ...FEEL });
     });
     await t.test('what iPhone says is kept within what makes sense, and what it doesn’t say stays', () => {
       const wild = feel(',quick=0,held=99,straight=7,high=2,low=5,within=-1,calm=nan,still=x,gives=0');

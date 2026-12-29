@@ -24,7 +24,7 @@ import Who from './Who';
 const STEPS = ['Players', 'Rules', 'Start']; // the last is the match itself, as in The Tennis Broker
 /* A fault recorded with no hand on the Watch: it is the Watch's own option, set here too with the rest of how a match is played, and only
    where the Watch has it (core/arm.js). */
-const ARM = 'On Apple Watch, raise your arm sharply to record a fault.';
+const ARM = 'On Apple Watch, raise your arm sharply from your side to record a fault.';
 // an arm is watched for only while the match is a workout there
 const NO_ARM = 'Requires Match as a Workout, in Options on Apple Watch.';
 
