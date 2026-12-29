@@ -161,6 +161,9 @@ export const Ground = memo(function Ground({ w, h, quiet }) {
 
 // a Fade's light is drawn this many times smaller than it is shown: it is all soft, and a picture five screens long is large
 const SMALL = 4;
+// and to a whole number of points, never less than its box: iOS cuts a drawing's half points off, which SMALL times over left two points
+// of the page showing under the foot's (seen on the Mac's photographs, 29 December 2026; a browser cuts nothing)
+const whole = (n) => Math.ceil(n / SMALL) * SMALL;
 const STEPS = 10; // places down a Fade where the light's fall is worked out
 
 /* screen: { w, h }, and box: where on it this lies, so that its ground is the ground's own. solid: how much of its height, from the
@@ -174,6 +177,8 @@ export const Fade = memo(function Fade({ screen, box, foot, solid = 0.5 }) {
   const id = useName();
   const { left, top, width: w, height: h } = box;
   if (!(w > 0 && h > 0)) return null;
+  const long = LONG * screen.w;
+  const [lw, lh] = [whole(long), whole(h)]; // what the light is drawn for
   const ramp = (name) => (
     <>
       <LinearGradient id={`${name}g`} x1="0" y1={foot ? h : 0} x2="0" y2={foot ? 0 : h} gradientUnits="userSpaceOnUse">
@@ -181,7 +186,7 @@ export const Fade = memo(function Fade({ screen, box, foot, solid = 0.5 }) {
         <Stop offset={solid} stopColor="#FFFFFF" stopOpacity={1} />
         <Stop offset="1" stopColor="#FFFFFF" stopOpacity={0} />
       </LinearGradient>
-      <Mask id={`${name}m`} x="0" y="0" width={LONG * screen.w} height={h} maskUnits="userSpaceOnUse"><Rect x={0} y={0} width={LONG * screen.w} height={h} fill={`url(#${name}g)`} /></Mask>
+      <Mask id={`${name}m`} x="0" y="0" width={lw} height={lh} maskUnits="userSpaceOnUse"><Rect x={0} y={0} width={lw} height={lh} fill={`url(#${name}g)`} /></Mask>
     </>
   );
   const lines = C.plain ? null : (
@@ -203,13 +208,12 @@ export const Fade = memo(function Fade({ screen, box, foot, solid = 0.5 }) {
   const set = LOOKS[look];
   // which light lies here: the foot's from where it starts, else the top's
   const part = (top + h / 2) / screen.h > PARTS.foot.top ? 'foot' : 'top';
-  const long = LONG * screen.w;
   const seen = (y) => { const v = (top + y) / screen.h; return part === 'foot' ? footFall(v) * set.foot : topFall(v, set.veil); };
   return (
     <View {...hidden} style={{ width: w, height: h, overflow: 'hidden' }}>
       <Animated.View style={{ position: 'absolute', left: -left, top: 0, width: long, height: h, transform: [{ translateX: slideOf(part, screen.w) }] }}>
-        <View style={{ width: long / SMALL, height: h / SMALL, transformOrigin: 'top left', transform: [{ scale: SMALL }] }}>
-          <Svg width={long / SMALL} height={h / SMALL} viewBox={`0 0 ${long} ${h}`} preserveAspectRatio="none">
+        <View style={{ width: lw / SMALL, height: lh / SMALL, transformOrigin: 'top left', transform: [{ scale: SMALL }] }}>
+          <Svg width={lw / SMALL} height={lh / SMALL} viewBox={`0 0 ${lw} ${lh}`} preserveAspectRatio="none">
             <Defs>
               {ramp(id)}
               <LinearGradient id={`${id}c`} x1="0" y1="0" x2={long} y2="0" gradientUnits="userSpaceOnUse">
@@ -220,8 +224,8 @@ export const Fade = memo(function Fade({ screen, box, foot, solid = 0.5 }) {
               </LinearGradient>
             </Defs>
             <G mask={`url(#${id}m)`}>
-              <Rect x={0} y={0} width={long} height={h} fill={`url(#${id}c)`} />
-              <Rect x={0} y={0} width={long} height={h} fill={`url(#${id}v)`} />
+              <Rect x={0} y={0} width={lw} height={lh} fill={`url(#${id}c)`} />
+              <Rect x={0} y={0} width={lw} height={lh} fill={`url(#${id}v)`} />
             </G>
           </Svg>
         </View>
