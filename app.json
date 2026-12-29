@@ -32,6 +32,7 @@
         "com.apple.developer.weatherkit": true
       },
       "infoPlist": {
+        "CFBundleDisplayName": "Tennis Umpire",
         "UIBackgroundModes": ["audio"],
         "NSSupportsLiveActivities": true,
         "NSPhotoLibraryAddUsageDescription": "Umpire saves a reel or a picture to Photos when you choose Save in the share sheet.",
