@@ -886,6 +886,12 @@ broker uses, what should vary, where required is the text"; "scores are always t
   shapes in light, dark and at Larger Text. Sent before a Mac had photographed it on real iOS: GitHub's Macs were hours behind that
   day, and what an update carries is checked in a browser here; the photographs follow it. The App Store's draft screenshots and the
   website's pictures still show Matches as it was, and are made again once Francisco has seen the new pages on his own iPhone.
+- **The thirteenth update to 1.5.0**, sent on 29 December 2026 at 16:40 UTC to builds 16 and 17 (update group
+  `e77f7406-fbbb-45c7-bded-e65f78f649f7`, from `claude/umpire` 62d3cb8; JavaScript only), on Francisco's "Yes" to insights an AI writes: what
+  a figure in Trends means, by Apple's model on iPhone (above), and how many it wrote under the version in Settings. With it, a tab
+  tapped in the first moment after the app opens, and let go before its bar had been measured, is no longer lost (`src/ui/tabs.js`): the
+  walk through Trends met it, in the update before as in this one. Checked here: 387 tests, 43 walks, the pages at the six shapes in
+  light, dark and at Larger Text, and two small models' own answers.
 - **The twelfth update to 1.5.0**, sent on 29 December 2026 at 15:06 UTC to builds 16 and 17 (update group
   `14bbd908-1c60-4a59-947c-e7193067a32a`, from `claude/umpire` 0dc6c27; JavaScript only), on Francisco's "Present the "social companion"
   the tennis broker at the bottom of the app": Settings ends with The Tennis Broker's card, and the core's sentences come through a voice
