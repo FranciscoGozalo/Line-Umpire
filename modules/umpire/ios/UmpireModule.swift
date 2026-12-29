@@ -183,10 +183,5 @@ public class UmpireModule: Module {
     View(SpeakerPicker.self) {
       Prop("opens") { (view: SpeakerPicker, opens: Bool) in view.opens = opens }
     }
-
-    // A match's report, page by page (PagesView.swift).
-    View(PagesView.self) {
-      Prop("uri") { (view: PagesView, uri: URL?) in view.show(uri) }
-    }
   }
 }

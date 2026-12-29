@@ -61,6 +61,15 @@ const ARMED = [
   ['and with those turned off on the Watch, iPhone hears that it is off', 'a.F.r..', 'quiet', 'arm on no faults told off since cannot', ' first serve'],
 ];
 
+/* And Double Twist the same: k and j it turned on and off on iPhone, H Aces and Winners turned off on the Watch, v a wrist twisted twice. */
+const TWISTED = [
+  ['turned on from iPhone, a wrist twisted twice is an ace', 'k...v..', 'quiet', 'wrist on aces told on since', '0 first serve'],
+  ['and off again from there', 'k.j.v..', 'quiet', 'wrist off aces told off as it was', ' first serve'],
+  ['turned on from iPhone, the aces it is for are on too', 'H.k...v..', 'quiet', 'wrist on aces told on since', '0 first serve'],
+  ['and with those turned off on the Watch, iPhone hears that it is off', 'k.H.v..', 'quiet', 'wrist on no aces told off since', ' first serve'],
+  ['Raised Arm is as it was', 'k.a..v...r..', 'quiet', 'wrist on aces told on since', '0 second serve'],
+];
+
 /* Which court they receive in, in doubles (Francisco, 29 December 2026: "add a button on the watch that asks the user which side he'll be taking"):
    x and y which of a pair serves, D and C the deuce or the ad court; the court kept, whether it is being asked, and what iPhone was last told; and
    the match as it then stands. A set further on is the golden matches' (tools/golden.mjs). */
@@ -98,7 +107,7 @@ test('faults, lets and a raised arm, as they are called', { skip: there ? false 
     const own = join(dir, 'Umpire.swift'), play = join(dir, 'play');
     writeFileSync(own, readFileSync(join(root, 'targets/watch/Umpire.swift'), 'utf8').replace(/^import (Accessibility|SwiftUI|WatchConnectivity|WatchKit)$/gm, ''));
     execFileSync(swiftc, ['tools/swift-check/match/main.swift', 'tools/swift-check/match/apple.swift', own, ...['Score', 'Calls', 'Match', 'Start', 'Coin', 'Raise', 'Twist'].map((f) => `targets/watch/${f}.swift`), '-o', play], { cwd: root, stdio: 'pipe' });
-    const said = await Promise.all([...PLAYED, ...OPENED, ...ARMED, ...SIDED].map(([, taps, says], n) => new Promise((ok, no) => {
+    const said = await Promise.all([...PLAYED, ...OPENED, ...ARMED, ...SIDED, ...TWISTED].map(([, taps, says], n) => new Promise((ok, no) => {
       const home = join(dir, `home${n}`);
       mkdirSync(home); // each keeps its own match
       execFile(play, [taps, says], { env: { ...process.env, HOME: home, CFFIXED_USER_HOME: home }, timeout: 60000 }, (e, out) => (e ? no(e) : ok(out.trim().split('\n'))));
@@ -125,6 +134,13 @@ test('faults, lets and a raised arm, as they are called', { skip: there ? false 
       await t.test(what, () => {
         const lines = said[PLAYED.length + OPENED.length + n];
         assert.equal(lines.find((l) => l.startsWith('arm')), arm, lines.join('; '));
+        assert.equal(lines.find((l) => l.startsWith('match')), `match ${stands}`, lines.join('; '));
+      });
+    }
+    for (const [n, [what, , , wrist, stands]] of TWISTED.entries()) {
+      await t.test(what, () => {
+        const lines = said[PLAYED.length + OPENED.length + ARMED.length + SIDED.length + n];
+        assert.equal(lines.find((l) => l.startsWith('wrist')), wrist, lines.join('; '));
         assert.equal(lines.find((l) => l.startsWith('match')), `match ${stands}`, lines.join('; '));
       });
     }

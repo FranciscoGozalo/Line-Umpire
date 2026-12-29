@@ -10,7 +10,7 @@ import { courtTimes } from '../core/match';
 import { lengths, ruled, rules } from '../core/setup';
 import { STOPPED, useStopped } from '../names';
 import { previewMenu } from '../preview';
-import { begin, canSay, setArm, setUp, useUmpire } from '../umpire';
+import { begin, canSay, setArm, setTwist, setUp, useUmpire } from '../umpire';
 import { Panel } from '../ui/card';
 import { SpeakerIcon, WatchIcon } from '../ui/icons';
 import { Journey } from '../ui/journey';
@@ -24,7 +24,8 @@ import Who from './Who';
 const STEPS = ['Players', 'Rules', 'Start']; // the last is the match itself, as in The Tennis Broker
 /* A fault recorded with no hand on the Watch: it is the Watch's own option, set here too with the rest of how a match is played, and only
    where the Watch has it (core/arm.js). */
-const ARM = 'On Apple Watch, raise your arm sharply from your side to record a fault.';
+const ARM = 'On Apple Watch, raise your arm sharply from your side for a fault.';
+const TWIST = 'On Apple Watch, twist your wrist over and back twice, quickly, for an ace.';
 // an arm is watched for only while the match is a workout there
 const NO_ARM = 'Requires Match as a Workout, in Options on Apple Watch.';
 
@@ -51,7 +52,7 @@ function CourtTime({ until, onPick }) {
 }
 
 function Rules({ setup, change, go, back, start }) {
-  const { says, arm } = useUmpire();
+  const { says, arm, twist } = useUmpire();
   const low = useShape().kind === 'low';
   const trouble = useWatch();
   const stopped = useStopped();
@@ -78,7 +79,10 @@ function Rules({ setup, change, go, back, start }) {
         <View style={styles.parts}>
           {score.length ? <Rows>{switches(score)}</Rows> : null}
           <Panel>{switches(clock).map((row) => <React.Fragment key={row.key}>{row}<Rule inset /></React.Fragment>)}<CourtTime until={setup.until} onPick={(until) => change({ until })} /></Panel>
-          {arm.known ? <Rows><SwitchRow title="Raised Arm" detail={arm.can ? ARM : NO_ARM} value={arm.can && arm.on} onChange={() => setArm(!arm.on)} disabled={!arm.can} /></Rows> : null}
+          <Rows>
+            {arm.known ? <SwitchRow key="arm" title="Raised Arm" detail={arm.can ? ARM : NO_ARM} value={arm.can && arm.on} onChange={() => setArm(!arm.on)} disabled={!arm.can} /> : null}
+            {twist.known ? <SwitchRow key="twist" title="Double Twist" detail={twist.can ? TWIST : NO_ARM} value={twist.can && twist.on} onChange={() => setTwist(!twist.on)} disabled={!twist.can} /> : null}
+          </Rows>
           {unsaid ? <Rows><Row left={<View style={styles.icon}><SpeakerIcon size={26} /></View>} title={`The umpire can’t say ${unsaid}`} detail={STOPPED[stopped]} opens onPress={() => (['none', 'refused'].includes(stopped) ? go('connect', 'elevenlabs') : go('names'))} /></Rows> : null}
         </View>
       )}

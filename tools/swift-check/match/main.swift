@@ -81,6 +81,12 @@ func play(_ n: Int, waited: TimeInterval = 0) {
             told["arm"] = ["on": tap != "o", "at": tap == "q" ? 1000.0 : Match.now()] as [String: Any]
             umpire.session(phone, didReceiveApplicationContext: told)
         case "O": umpire.change { $0.arm = false }
+        // Double Twist turned on or off on iPhone, and the aces it is for turned off on the Watch
+        case "k", "j":
+            var told = phone.receivedApplicationContext
+            told["twist"] = ["on": tap == "k", "at": Match.now()] as [String: Any]
+            umpire.session(phone, didReceiveApplicationContext: told)
+        case "H": umpire.change { $0.shots = false }
         case "F": umpire.change { $0.faults = false }
         case "e":
             var told = phone.receivedApplicationContext
@@ -99,7 +105,9 @@ func tell() -> Never {
     if Arm.shared.twists != says.contains("twist") { print("a twist is", Arm.shared.twists ? "watched for" : "not watched for") }
     if says.contains("twist"), let match = umpire.match { print("shots", match.shots) }
     print("match", umpire.match?.won ?? "", umpire.match?.second == true ? "second serve" : "first serve")
-    // Raised Arm as the Watch has it, and as it last told iPhone
+    // Double Twist and Raised Arm as the Watch has them, and as it last told iPhone
+    let turned = phone.told["twist"] as? [String: Any]
+    print("wrist", umpire.settings.twist ? "on" : "off", umpire.settings.shots ? "aces" : "no aces", "told", (turned?["on"] as? Bool).map { $0 ? "on" : "off" } ?? "nothing", (turned?["at"] as? Double ?? 0) > 1000 ? "since" : "as it was")
     let arm = phone.told["arm"] as? [String: Any]
     print("arm", umpire.settings.arm ? "on" : "off", umpire.settings.faults ? "faults" : "no faults", "told", (arm?["on"] as? Bool).map { $0 ? "on" : "off" } ?? "nothing", (arm?["at"] as? Double ?? 0) > 1000 ? "since" : "as it was", arm?["can"] as? Bool == false ? "cannot" : "can")
     if let match = umpire.match, match.isOver { print("over", match.result) }

@@ -167,5 +167,6 @@ export function takeIn(mine, theirs) {
   if (theirs.people) out.people = remember(out.people, names(theirs.people).filter((n) => !names(out.dropped).includes(n)));
   // Raised Arm as the Watch has it, if that is the later word on it
   if (theirs.arm) out.arm = armHeard(out.arm, theirs.arm);
+  if (theirs.twist) out.twist = armHeard(out.twist, theirs.twist);
   return out;
 }

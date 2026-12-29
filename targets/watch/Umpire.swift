@@ -116,6 +116,7 @@ final class Umpire: NSObject, ObservableObject {
     private var feel: [String: Any] = [:]
     // when Raised Arm was last turned on or off, here or on iPhone (ms): the later stands on both (src/core/arm.js)
     private var armAt: Double = 0
+    private var twistAt: Double = 0
     /// iPhone makes the calls.
     @Published private(set) var board = false
     private var says = Says()
@@ -152,6 +153,7 @@ final class Umpire: NSObject, ObservableObject {
         opened = saved["opened"] as? Double ?? 0
         cleared = saved["cleared"] as? String ?? ""
         armAt = saved["armAt"] as? Double ?? 0
+        twistAt = saved["twistAt"] as? Double ?? 0
         feels(saved["feel"] as? [String: Any] ?? [:])
         if let until = saved["booked"] as? Double, until > Date().timeIntervalSince1970 { booked = Date(timeIntervalSince1970: until) }
         if let until = saved["warm"] as? Double, let match, match.waits == .server { warmUp(until: Date(timeIntervalSince1970: until)) }
@@ -184,7 +186,7 @@ final class Umpire: NSObject, ObservableObject {
 
     private func keep() {
         guard shown == nil else { return }
-        var out: [String: Any] = ["next": setup.plain, "settings": settings.plain, "people": people, "says": says.plain, "started": started, "cleared": cleared, "renamed": renamed, "opened": opened, "armAt": armAt, "feel": feel]
+        var out: [String: Any] = ["next": setup.plain, "settings": settings.plain, "people": people, "says": says.plain, "started": started, "cleared": cleared, "renamed": renamed, "opened": opened, "armAt": armAt, "twistAt": twistAt, "feel": feel]
         if let match { out["match"] = match.plain }
         if let warm { out["warm"] = warm.until.timeIntervalSince1970 }
         if let booked { out["booked"] = booked.timeIntervalSince1970 }
@@ -739,13 +741,14 @@ final class Umpire: NSObject, ObservableObject {
     private var cleared = ""
 
     /// at: when it was changed, where that was on iPhone.
-    func change(at: Double? = nil, _ edit: (inout Settings) -> Void) {
-        let had = armed, could = canArm
+    func change(told: Bool = false, _ edit: (inout Settings) -> Void) {
+        let had = armed, turned = twists, could = canArm
         edit(&settings)
-        if armed != had || at != nil { armAt = at ?? Match.now() }
+        if armed != had { armAt = Match.now() }
+        if twists != turned { twistAt = Match.now() }
         keep()
-        // New Match on iPhone has Raised Arm too, and says so where an arm can't be watched for
-        if at == nil, armed != had || canArm != could { tell() }
+        // New Match on iPhone has Raised Arm and Double Twist too, and says so where an arm can't be watched for
+        if !told, armed != had || twists != turned || canArm != could { tell() }
         if settings.workout && wantsWorkout { Workout.shared.start() }
         if !settings.workout { Workout.shared.stop() }
         // no button any more, so no second serve left waiting on it
@@ -758,6 +761,8 @@ final class Umpire: NSObject, ObservableObject {
 
     /// Whether an arm thrown up records a fault: Raised Arm is on, and so are the faults it is for.
     private var armed: Bool { settings.faults && settings.arm }
+    /// And whether a wrist twisted twice is an ace: Double Twist is on, and so are the aces it is for.
+    private var twists: Bool { settings.shots && settings.twist }
     /// Whether one can be watched for: only a match that is a workout keeps the Watch awake to it with the wrist down.
     var canArm: Bool { settings.workout && !Workout.shared.refused }
 
@@ -853,8 +858,9 @@ final class Umpire: NSObject, ObservableObject {
     private func tell(say: [[String]]? = nil) {
         guard shown == nil, WCSession.isSupported(), WCSession.default.activationState == .activated else { return }
         var out: [String: Any] = ["by": "watch", "people": people, "renamed": renamed, "opened": opened, "sentAt": Match.now()]
-        // Raised Arm, which New Match on iPhone has too: can, whether an arm can be watched for at all (a workout keeps the Watch awake to it)
+        // Raised Arm and Double Twist, which New Match on iPhone has too: can, whether an arm can be watched for at all (a workout keeps the Watch awake to it)
         out["arm"] = ["on": armed, "at": armAt, "can": canArm] as [String: Any]
+        out["twist"] = ["on": twists, "at": twistAt, "can": canArm] as [String: Any]
         if let match { out["match"] = match.plain }
         if !cleared.isEmpty { out["cleared"] = cleared }
         if !refused.isEmpty { out["refused"] = refused }
@@ -886,9 +892,19 @@ final class Umpire: NSObject, ObservableObject {
             if let on = (dict["board"] as? NSNumber)?.boolValue, on != self.board { self.board = on }
             if let says = dict["says"] as? [String: Any] { self.says = Says(says) }
             if let told = dict["feel"] as? [String: Any] { self.feels(told) }
-            // Raised Arm turned on or off on iPhone, later than it last was here: with it on, the faults it is for are too
-            if let arm = dict["arm"] as? [String: Any], let on = (arm["on"] as? NSNumber)?.boolValue, let at = (arm["at"] as? NSNumber)?.doubleValue, at > self.armAt {
-                self.change(at: at) { $0.arm = on; if on { $0.faults = true } }
+            // Raised Arm or Double Twist turned on or off on iPhone, later than it last was here: with it on, the faults or the aces it is
+            // for are too
+            func later(_ key: String, than here: Double) -> (on: Bool, at: Double)? {
+                guard let one = dict[key] as? [String: Any], let on = (one["on"] as? NSNumber)?.boolValue, let at = (one["at"] as? NSNumber)?.doubleValue, at > here else { return nil }
+                return (on, at)
+            }
+            if let arm = later("arm", than: self.armAt) {
+                self.change(told: true) { $0.arm = arm.on; if arm.on { $0.faults = true } }
+                self.armAt = arm.at
+            }
+            if let twist = later("twist", than: self.twistAt) {
+                self.change(told: true) { $0.twist = twist.on; if twist.on { $0.shots = true } }
+                self.twistAt = twist.at
             }
             for one in (dict["renames"] as? [[String: Any]] ?? []).compactMap(Renamed.init) where one.at > self.renamed { self.rename(one) }
             let dropped = dict["dropped"] as? [String] ?? []

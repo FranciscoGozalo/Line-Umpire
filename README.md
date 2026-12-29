@@ -267,7 +267,8 @@ tennis broker"), wherever it is given whole (`src/core/brand.js`); under its ico
   needs Match as a Workout, as Raised Arm does. It is for the arm that doesn't hold the racquet (Francisco wears Apple Watch on the left):
   a racquet spun in the hand between points turns that wrist the same way. Set aside for it: a fist pumped, as any good point has one, and
   a raised arm twisted at the top, which would have had every fault wait to see.
-  *Practise Double Twist*, under its switch (`targets/watch/Practise.swift`), says what was made of each twist, why one didn't count, and
+  New Match's rules on iPhone have the switch too, under Raised Arm's, once the Watch app has said it has it, and the two keep it alike as
+  they do that one (`armHeard` in `src/core/arm.js`; the later word stands). *Practise Double Twist*, under its switch (`targets/watch/Practise.swift`), says what was made of each twist, why one didn't count, and
   how quick and how far it was: the numbers were reasoned, not measured, so a real wrist's are what to set them from, with an update
   (`TWIST_FEEL` in `src/core/arm.js`). `test/twist.test.mjs` plays 29 wrists through the Watch's own code, and `test/umpire.test.mjs` the match.
 - **A half held down says how the point was won** (Francisco, 26 December: "Do 1 to 7", of a list with aces and winners, "hold

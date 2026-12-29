@@ -44,6 +44,10 @@ test('what the Watch is told is only on or off, and when', () => {
 test('what the Watch says of it is taken in with the rest', () => {
   const mine = { matches: [], people: [], arm: armOf(null) };
   assert.deepEqual(takeIn(mine, { by: 'watch', sentAt: 1, people: [], arm: { on: true, at: 0 } }).arm, { on: true, at: 0, known: true, can: true });
+  // and Double Twist, by itself, the same way
+  const both = takeIn({ ...mine, twist: armOf(null) }, { by: 'watch', sentAt: 1, people: [], arm: { on: false, at: 0 }, twist: { on: true, at: 4, can: false } });
+  assert.deepEqual(both.twist, { on: true, at: 4, known: true, can: false });
+  assert.equal(both.arm.on, false);
   // a Watch app from before it: as it was
   assert.deepEqual(takeIn(mine, { by: 'watch', sentAt: 1, people: [] }).arm, mine.arm);
 });

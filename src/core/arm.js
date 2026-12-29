@@ -4,7 +4,8 @@
    should be part of the match setup on the phone"): { on, at, known }, at being when it was last turned on or off (ms), on either.
    The later stands on both, and at the same moment the Watch's does, as it is the Watch that acts on it. known: the Watch has said
    it has it; one up to 1.5.0 (16) says nothing of it, and takes nothing of it, so it isn't offered here until then. can: the Watch
-   can watch for an arm at all, which it does only while the match is a workout there. */
+   can watch for an arm at all, which it does only while the match is a workout there.
+   Double Twist, a wrist twisted twice for an ace, is kept on both the same way, by the same rules. */
 export const armOf = (a) => ({ on: !!a && a.on === true, at: a && Number(a.at) > 0 ? Number(a.at) : 0, known: !!a && a.known === true, can: !a || a.can !== false });
 // turned on or off here
 export const armTurned = (arm, on, now) => ({ ...armOf(arm), on: !!on, at: Math.max(Number(now) || 0, armOf(arm).at + 1) });

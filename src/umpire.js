@@ -39,7 +39,7 @@ function first() {
   const all = {
     match: readMatch(k.match), ended: readEnded(k.ended), matches: readMatches(k.matches), people: remember([], k.people), gone: Array.isArray(k.gone) ? k.gone : [],
     dropped: Array.isArray(k.dropped) ? k.dropped : [], links: readLinks(k.links), sayings: readSayings(k.sayings), renames: readRenames(k.renames),
-    cleared: typeof k.cleared === 'string' ? k.cleared : '', sound: k.sound !== false, calls: typeof k.calls === 'string' ? k.calls : '', says: saysOf(k.says), start: previewed ? previewed.start || null : readStart(k.start), setup: asSetUp(k.setup), arm: armOf(k.arm), caption: (previewed && previewed.caption) || '', rest: (previewed && previewed.rest) || null, warm: (previewed && previewed.warm) || null, opens: null, recorded: 0,
+    cleared: typeof k.cleared === 'string' ? k.cleared : '', sound: k.sound !== false, calls: typeof k.calls === 'string' ? k.calls : '', says: saysOf(k.says), start: previewed ? previewed.start || null : readStart(k.start), setup: asSetUp(k.setup), arm: armOf(k.arm), twist: armOf(k.twist), caption: (previewed && previewed.caption) || '', rest: (previewed && previewed.rest) || null, warm: (previewed && previewed.warm) || null, opens: null, recorded: 0,
   };
   return previewed ? all : letGoIfLeft(all, Date.now());
 }
@@ -67,10 +67,10 @@ function set(patch) {
 }
 let written = null; // the matches as their file has them
 function keep() {
-  const { match, ended, matches, people, links, sayings, gone, dropped, renames, cleared, sound, calls: called, says, start, setup, arm } = state;
+  const { match, ended, matches, people, links, sayings, gone, dropped, renames, cleared, sound, calls: called, says, start, setup, arm, twist } = state;
   if (previewed) return;
   if (matches !== written && played.write({ matches })) written = matches;
-  kept.write({ match, ended, matches: matches === written ? undefined : matches, people, links, sayings, gone, dropped, renames, cleared, sound, calls: called, says, start, setup, arm });
+  kept.write({ match, ended, matches: matches === written ? undefined : matches, people, links, sayings, gone, dropped, renames, cleared, sound, calls: called, says, start, setup, arm, twist });
   lookLater();
 }
 /* A match nobody is playing any more, and one the Watch never began, are let go of: when their time comes, or as the app is
@@ -100,11 +100,11 @@ function tune() {
 function share() {
   tune();
   if (previewed) return;
-  const { people, dropped, renames, says, start, ended, opens: said, arm } = state;
+  const { people, dropped, renames, says, start, ended, opens: said, arm, twist } = state;
   tell({
     people, dropped, renames, says, board: calling(), sentAt: Date.now(),
-    // Raised Arm, and how the arm has to move where that isn't the Watch's own (core/arm.js)
-    arm: armTold(arm), feel: armFeel(),
+    // Raised Arm and Double Twist, and how the arm has to move where that isn't the Watch's own (core/arm.js)
+    arm: armTold(arm), twist: armTold(twist), feel: armFeel(),
     ...(start ? { start: { id: start.id, at: start.at, setup: start.setup, until: start.until } } : {}),
     ...(said ? { opens: said } : {}),
     ...(ended && ended.asked ? { ended: { id: ended.id, at: ended.at, ...(ended.retired == null ? {} : { retired: ended.retired }) } } : {}),
@@ -173,6 +173,12 @@ export function setUp(setup) {
 // Raised Arm turned on or off among a match's rules: the Watch hears at once, or as it next opens.
 export function setArm(on) {
   set({ arm: armTurned(state.arm, on, Date.now()) });
+  keep();
+  share();
+}
+// and Double Twist
+export function setTwist(on) {
+  set({ twist: armTurned(state.twist, on, Date.now()) });
   keep();
   share();
 }

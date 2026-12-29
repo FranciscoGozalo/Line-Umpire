@@ -214,6 +214,8 @@ export function sampleFor(query) {
       caption: q.match === 'called' ? 'Thirty–all' : q.match === 'deuce' ? 'Advantage Morag' : '',
       // Raised Arm as the Watch has it: arm=1 on, arm=cant where its match is no workout, arm=none a Watch from before it
       arm: { on: q.arm === '1', at: 0, known: q.arm !== 'none', can: q.arm !== 'cant' },
+      // and Double Twist, which a Watch from before it (twist=none) hasn't
+      twist: { on: q.twist === '1', at: 0, known: q.arm !== 'none' && q.twist !== 'none', can: q.arm !== 'cant' },
     },
   };
 }
