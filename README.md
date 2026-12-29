@@ -162,7 +162,7 @@ tennis broker"), wherever it is given whole (`src/core/brand.js`); under its ico
   one's own. It took the place of the single sample match of 27 December. Apple asks for a demo account or a demo mode where an app has a login
   (App Review Guidelines 2.1), and for a video or the hardware where one is needed (its App Review page), so this isn't something Umpire has to
   have: it lets whoever reviews it, or anyone without a Watch yet, see all of it. The review notes in `docs/app-store-listing/en.json` say
-  how; App Store Connect's own still say See a Sample Match until Francisco says they may change.
+  how, and App Store Connect's have said the same since 29 December (Francisco: "Yes to both").
 - **A whole name is the record; what is read and heard is shorter** (Francisco, 27 December 2026: "the app breaks with long names like
   mine", then "there's no need to keep repeating a players full name. If same player names use first name and initial. The full name record
   should appear just on the app. Reels, etc, should use first name + initial (see tennis broker approach)"; `src/core/naming.js`). A player
@@ -1097,4 +1097,5 @@ for reading a players list (src/broker.js).
 - **Live** at the-tennis-umpire.netlify.app since 27 December 2026 (Francisco: "same domain style except instead of the Tennis broker;
   Umpire instead"). A passkey belongs for good to the address it was made at, and the address is among the app's Associated Domains, so it
   never changes. The Privacy Policy and the Terms of Service (pages/) have Francisco's yes (27 December 2026: "Terms and privacy are ok"); a
-  change to what either says needs theirs again.
+  change to what either says needs theirs again. What a figure in Trends means joined a match's summary in the policy on 29 December 2026, in
+  the three languages, on their "Yes to both".
