@@ -705,6 +705,15 @@ const WALKS = {
     await w.page.getByRole('radio', { name: 'The Net' }).first().click({ timeout: 4000 });
     await w.page.waitForFunction(() => { const f = document.querySelector('iframe[title="Report"]'); return !!f && f.srcdoc.includes('<img class="ground" src="data:image/jpeg;base64,') && f.srcdoc.includes('color:#5AC8FA'); }, null, { timeout: 15000 });
     if ((await cover()).includes('class="scan"')) throw new Error('a code nobody asked for');
+    // only its cover is shown, and nothing is made until it is shared; then the whole of it is, on that cover
+    const shown = await w.page.evaluate(() => document.querySelector('iframe[title="Report"]').srcdoc);
+    if ((shown.match(/<section class="page/g) || []).length !== 1) throw new Error('more than the cover is shown');
+    if (await w.page.evaluate(() => typeof globalThis.umpireReport === 'string')) throw new Error('a report was made before it was shared');
+    await w.tap('Share Report');
+    await w.page.waitForFunction(() => typeof globalThis.umpireReport === 'string', null, { timeout: 8000 });
+    const whole = await w.page.evaluate(() => globalThis.umpireReport);
+    if ((whole.match(/<section class="page/g) || []).length < 3 || !whole.includes('<h2>The match</h2>')) throw new Error('the report that was shared is not the whole of it');
+    if (whole.slice(whole.indexOf('<section class="page cover'), whole.indexOf('</section>')) !== (await cover())) throw new Error('the report that was shared has another cover than the one shown');
     await w.sees({ button: 'Share Report' });
     await w.page.getByRole('button', { name: /^QR Code/ }).first().waitFor({ state: 'visible', timeout: 4000 }); // to Your Account, as nobody is signed in
     await w.page.getByRole('radio', { name: 'Picture', exact: true }).first().click({ timeout: 4000 });
@@ -716,6 +725,21 @@ const WALKS = {
     await w.sees({ button: 'Every Number' });
     await w.out();
     await w.sees('History');
+  },
+  'a report of a match Apple’s model wrote up can be shared': async (w) => {
+    await w.open('?screen=report&summary=apple');
+    await w.sees({ button: 'Share Report' });
+    await w.page.waitForTimeout(1200);
+    const grey = () => w.page.evaluate(() => { const b = [...document.querySelectorAll('[role="button"]')].find((x) => /Share Report|Making the Report/.test(x.textContent)); return !b || b.getAttribute('aria-disabled') === 'true' || !/Share Report/.test(b.textContent); });
+    if (await grey()) throw new Error('Share Report cannot be tapped');
+    if (await w.page.evaluate(() => typeof globalThis.umpireReport === 'string')) throw new Error('a report was made before it was shared');
+    await w.tap('Share Report');
+    await w.page.waitForFunction(() => typeof globalThis.umpireReport === 'string', null, { timeout: 8000 });
+    await w.page.evaluate(() => { globalThis.umpireReport = undefined; });
+    await w.page.waitForTimeout(2000);
+    if (await w.page.evaluate(() => typeof globalThis.umpireReport === 'string')) throw new Error('the report was made again by itself');
+    if (await grey()) throw new Error('Share Report cannot be tapped again');
+    await w.out();
   },
   'records and a year, and back': async (w) => {
     await w.open('?screen=matches&past=year');

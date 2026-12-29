@@ -1,4 +1,5 @@
-// A match's report as it is (src/ui/pages.js): its pages one under another, as wide as there is room for, read and searched by VoiceOver
+// Not used since 28 December 2026: Share shows a report's cover and makes the report when it is shared (src/screens/Report.js), so this
+// goes with the next build. It showed a match's report as it is: its pages one under another, as wide as there is room for, read and searched by VoiceOver
 // as any PDF is. A web view asks another process for a PDF's pages, and on a simulator never got them (27 December 2026).
 
 import ExpoModulesCore

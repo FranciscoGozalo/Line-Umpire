@@ -5,7 +5,7 @@ import { createRequire } from 'node:module';
 import { pastMatches } from '../src/core/sample.js';
 import { editMatch, formatWords, resultOf, winnerOf } from '../src/core/match.js';
 import { COLOURS, contrast, lookOf } from '../src/core/looks.js';
-import { coverColours, PAPER, PRINTED, reportOf } from '../src/core/report.js';
+import { coverColours, coverOf as coverAlone, PAPER, PRINTED, reportOf } from '../src/core/report.js';
 import { statsOf } from '../src/core/stats.js';
 import { codeOf } from '../src/qr.js';
 
@@ -109,3 +109,28 @@ test('a link’s code is drawn a run at a time, and is square for square the cod
     assert.equal(d.replace(/M\d+ \d+h\d+v1h-\d+z/g, ''), '');
   }
 });
+
+test('the cover by itself is the report’s own first page, letter for letter, and nothing after it', () => {
+  const sky = lookOf('sky');
+  const code = { ...codeOf('https://the-tennis-umpire.netlify.app/m/abc'), address: 'https://the-tennis-umpire.netlify.app/m/abc' };
+  for (const m of all) {
+    for (const cover of [{}, { look: sky }, { look: sky, ground: 'data:image/jpeg;base64,AAAA', code }]) {
+      const alone = coverAlone(m, { day: told.day, time: told.time, ...cover });
+      // one page, the cover, and it is the one the whole report opens on
+      assert.equal(alone.split('<section class="page').length - 1, 1);
+      assert.equal(coverOf(alone), coverOf(reportOf(m, { ...told, ...cover })));
+      assert.equal(coverOf(alone), coverOf(reportOf(m, { ...told, ...cover, printed: true })));
+      // nothing written of the match is in it, so it waits for nobody to write
+      assert.ok(!alone.includes('class="say"') && !alone.includes('<h2>'));
+      // it stands still: no zooming, nothing to scroll to, and whatever shows past its foot is its own colour
+      assert.match(alone, /<meta name="viewport" content="width=595,user-scalable=no">/);
+      assert.ok(alone.includes(`html,body{height:100%;overflow:hidden;background:${coverColours(cover.look).foot}}`));
+      assert.ok(!alone.includes('zoom:'));
+    }
+  }
+  // the whole report is laid out as before: its own viewport, and no style of the cover's
+  const whole = reportOf(all[0], told);
+  assert.match(whole, /<meta name="viewport" content="width=595">/);
+  assert.ok(!whole.includes('html,body{height:100%;overflow:hidden'));
+});
+

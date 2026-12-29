@@ -81,3 +81,49 @@ test('a reel or a picture can be saved to Photos from the share sheet', () => {
   const { NSPhotoLibraryAddUsageDescription: why } = JSON.parse(read('app.json')).expo.ios.infoPlist;
   assert.ok(why && /^Umpire .*\.$/.test(why) && why.length < 120, why);
 });
+
+/* Francisco, 28 December 2026: "Bug report is not shareable. Its rendering a pdf straight away before options are even chosen… At
+   most it should show the cover only and when clicked on share it should then become the full document". */
+test('Share’s Report shows the cover and makes the report only when it is shared', () => {
+  const report = read('src/screens/Report.js');
+  // the cover alone, as a still picture of the report's own first page
+  assert.match(report, /coverPage\(shown, cover\)/);
+  assert.match(report, /<Cover html=\{page\}/);
+  assert.ok(!report.includes('pagesOf') && !report.includes("ui/pages'"), 'no view of every page');
+  // made in one place, behind Share Report, and by what it is made of in so many words: never by which copy of anything this is
+  assert.equal(report.split('makeReport(').length - 1, 1);
+  const effect = report.slice(report.indexOf('if (!sharing || waits) return undefined;'), report.indexOf('const share = '));
+  assert.ok(effect.includes('makeReport(shown, paragraphs, cover)') && effect.includes('Share.share({ url: uri })'));
+  assert.match(effect, /\}, \[sharing, waits, of\]\);/);
+  assert.match(report, /const of = \[[^\]]*JSON\.stringify\(paragraphs\)\]\.join\('\|'\);/);
+  assert.match(report, /const \[sharing, setSharing\] = useState\(previewMake\)/);
+  assert.match(report, /<Go title=\{sharing \? 'Making the Report…' : 'Share Report'\} icon=\{ShareIcon\} disabled=\{sharing\} onPress=\{share\} \/>/);
+  // a report that couldn't be made says so, with a way on
+  assert.ok(report.includes('The report couldn’t be made.') && report.includes('<Go title="Try Again" onPress={share} />'));
+  // the cover is a picture: it takes no touch, so the page under it scrolls, and it runs no script
+  for (const file of ['src/ui/cover.js']) {
+    const cover = read(file);
+    assert.ok(cover.includes("pointerEvents: 'none'") || cover.includes('pointerEvents="none"'));
+    assert.ok(cover.includes('javaScriptEnabled={false}') && cover.includes('scrollEnabled={false}'));
+  }
+  assert.ok(read('src/ui/cover.web.js').includes('title="Report"'));
+});
+
+test('a summary that was kept is the same words from one reading to the next', () => {
+  const summary = read('src/summary.js');
+  // the one kept is read afresh each time it is asked for: what is shown of it goes by what it says
+  assert.match(summary, /const said = here \? JSON\.stringify\(here\.paragraphs\) : null;/);
+  assert.match(summary, /const shown = useMemo\(\(\) => \(here \? shownIn\(here\.paragraphs, match\) : own\), \[said, own, match\]\);/);
+});
+
+/* Francisco, 28 December 2026: "On sharing reel, renove the generating ball bouncing animation, leave the mute rendering of the
+   pages on mute as it was originally." */
+test('a reel being made shows its own pages, and nothing is drawn over them', () => {
+  for (const file of ['src/screens/Reel.js', 'src/screens/Year.js']) {
+    const screen = read(file);
+    assert.ok(!screen.includes('<Making') && !screen.includes("ui/making'"), `${file}: nothing drawn over the reel`);
+    assert.ok(!screen.includes('reelGround') && !screen.includes('core/rally'));
+    assert.match(screen, /<Studio (key=\{as\} )?ref=\{studio\}/);
+  }
+});
+

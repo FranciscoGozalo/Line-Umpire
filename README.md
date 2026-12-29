@@ -78,17 +78,28 @@ tennis broker"), wherever it is given whole (`src/core/brand.js`); under its ico
     drawn by the studio as the reel has them, `studio.cover`), and QR Code, a code at the cover's foot that opens the match's own link on the web
     (`src/qr.js`; signed in, a link is made as it's turned on; never there unasked; it's there to be scanned: iOS's print keeps no link in a PDF,
     and the code was read back from a real print at 72 and 150 dots an inch, run 52183623374). Pills as The Tennis Broker's
-    report has them: Singles or Doubles and the rules on the cover, Winner beside the name, Break among the games. The page shows a whole page of
-    it, as large as its room allows, so the code at the cover's foot is seen as it's chosen (low and wide, a page as wide as its room, scrolled).
+    report has them: Singles or Doubles and the rules on the cover, Winner beside the name, Break among the games. Share's Report shows the
+    cover alone, whole and as large as its room allows, so the code at its foot is seen as it's chosen, and the report is made when Share
+    Report is tapped (below, "Made when it's shared").
     iOS prints a page a quarter wider than its paper and at 0.8, so it's laid out with `zoom: 1.25` on true A4, and a fade to nothing prints as a
     disc on black, so the cover's light is drawn in 56 even rings (both seen on a real print, run 52181578147).
-  - *While it's made* (`src/ui/making.js`, `src/core/rally.js`; Francisco, 27 December 2026: "on the "space" where they'll be add an animation like you
-    have here on claude when opening an artefact. Just make it tennis inspired"): where a report or a reel will be, a rally: one ball over a net,
-    struck, landing and rising to be struck back, in the colour chosen, on the ground the thing will have. Two parabolas under one gravity, a
-    short tail, a shadow; nothing else drawn. It fades away as the thing arrives, its words first. With Reduce Motion the ball rests over the net.
-    It is paced as tennis is (the same day, of the first: "too fast it should be paced like tennis"): the ball falls and rises under a real
-    gravity for its size, each stroke a second and two thirds to a little over two seconds from one racket to the other, the bounce where a
-    ball lands, so nothing hurries.
+  - *Made when it's shared* (`src/screens/Report.js`, `src/ui/cover.js`, `coverOf` in `src/core/report.js`; Francisco, 28 December 2026: "Bug
+    report is not shareable. Its rendering a pdf straight away before options are even chosen and the rendering is bugged, can't be scrolled…
+    At most it should show the cover only and when clicked on share it should then become the full document"). Until then the report was
+    made as the page opened and again at every choice, and shown page by page in iOS's own PDF view, which took the scrolling for itself.
+    And where Apple's model had written the match's summary it could never be shared: the summary kept is read afresh each time it's asked
+    for, the page took each reading for new words, and so it made the report again without end, Share Report grey throughout (a match
+    summed up by the app's own sentences never met it, which is why no check here had). Now the page shows the cover, the report's own
+    first page as a still picture that takes no touch, so the page scrolls under a finger wherever it's put; nothing is made until Share
+    Report, which reads Making the Report… for the moment it takes, then iOS's share sheet has the whole of it, on the cover that was
+    shown, letter for letter; shared again unchanged, it's the same file. One that can't be made says so, with Try Again. What is shown
+    of a kept summary goes by what it says (`useSummary`), and a test holds the page to making its report in one place only. A walk
+    shares the report of a match Apple's model wrote up (`summary=apple`), and fails on the page as it was.
+  - *While a reel is made*, its own pages are drawn in its frame, muted, as they were from the start (Francisco, 28 December 2026: "On
+    sharing reel, renove the generating ball bouncing animation, leave the mute rendering of the pages on mute as it was originally"). A
+    rally, one ball over a net, was drawn over that frame and over a report's from 27 December ("on the "space" where they'll be add an
+    animation like you have here on claude when opening an artefact"), and paced like tennis the same day; it went with this, a report no
+    longer having a wait to fill. It's in this repository's history (`src/ui/making.js`, `src/core/rally.js`, at 609e5e7).
   - *Edit Match* (`src/screens/Edit.js`, `editMatch` in `src/core/match.js`): who played, the sets and how it ended. The points seen are kept as far
     as they still fit; games put in have none, and are left out of the numbers (`filled`). On the Watch the score itself can be set (Set Score).
 - **Retired**: a match can end because one side couldn't go on, and the other has won it; one Not Finished counts for nobody.
@@ -760,7 +771,7 @@ broker uses, what should vary, where required is the text"; "scores are always t
   features you would want to add… Best practice and polishing"; "App must be ready for full distribution then after i do i final pass on
   testflight"). What it has that 1.4.0 (15) hasn't, each in its own entry: a whole name kept and a short one read and heard, on Apple Watch too;
   Share as one button for a reel, a picture or a report, a picture as a Sticker, a Post or a Story; a composed song scored to its reel; the rally
-  paced like tennis; Save to Photos from the share sheet (its own line in the app's settings, or iOS closes the app when it's chosen); long
+  paced like tennis (taken out again by the seventh update); Save to Photos from the share sheet (its own line in the app's settings, or iOS closes the app when it's chosen); long
   names whole in every row, pairs on two lines; the home page's title clear of its buttons at Larger Text; and a match's summary asked of
   Apple's larger model first, in a build that has Apple's leave, which this one hasn't. A runtime of its own, so 1.4.0 (15) gets none of it.
   Checked here: 261 tests with the Watch's Swift twin, 35 walks, every page photographed at the six shapes, light, dark and at Larger Text,

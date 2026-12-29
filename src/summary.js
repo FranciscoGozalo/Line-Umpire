@@ -14,7 +14,7 @@ import { appleStands, summarise, summariseThere, writesHere } from '../modules/u
 import { wordsHash } from './core/phrases';
 import { inParagraphs, shownIn, summaryOf, writtenBy } from './core/summary';
 import { winnerOf } from './core/match';
-import { previewScreen } from './preview';
+import { previewScreen, previewSummary } from './preview';
 import { fileStore } from './store';
 
 const kept = fileStore('summaries.json'); // { by: { [the match's id]: { of, paragraphs, by: 'server' where Apple's larger model wrote it } }, larger: false once it is turned off }
@@ -37,7 +37,8 @@ export const writesState = () => (previewScreen ? 'ready' : writesHere());
 /* What a summary was written of: the score, how it ended and who has a name, but not the names, which are put in as it is shown. */
 export const ofWhat = (match) => wordsHash([match.won, match.filled || '', winnerOf(match), match.setup.kind, match.setup.server, JSON.stringify(match.setup.format), match.setup.players.map((p) => p.map((n) => (n ? 1 : 0)).join('')).join()].join('|'));
 // What is kept of it: { paragraphs, by: 'server' | 'here' }, or null.
-const keptOf = (match) => { const one = all()[match.id]; return one && one.of === ofWhat(match) && Array.isArray(one.paragraphs) && one.paragraphs.length ? { paragraphs: one.paragraphs, by: one.by === 'server' ? 'server' : 'here' } : null; };
+// A page drawn to be looked at has one where it is asked for (summary=apple): read afresh each time, as the one kept is.
+const keptOf = (match) => { if (previewScreen && previewSummary === 'apple') return { paragraphs: inParagraphs(summaryOf(match)), by: 'here' }; const one = all()[match.id]; return one && one.of === ofWhat(match) && Array.isArray(one.paragraphs) && one.paragraphs.length ? { paragraphs: one.paragraphs, by: one.by === 'server' ? 'server' : 'here' } : null; };
 
 const asking = new Map(); // by match, whichever page is open
 const given = new Set(); // what it couldn't write since the app was opened: not asked again until it is next
@@ -81,6 +82,9 @@ export function useSummary(match) {
     writeSummary(match).then((got) => { if (open) setHad((x) => ({ ...x, [of]: got || false })); });
     return () => { open = false; };
   }, [of, writing]);
-  const shown = useMemo(() => (here ? shownIn(here.paragraphs, match) : own), [here, own, match]);
+  // by what it says, not by which copy of it this is: the one kept is read afresh each time it is asked for, and a page that took
+  // every reading for new words made its report again without end (Francisco, 28 December 2026: "Bug report is not shareable")
+  const said = here ? JSON.stringify(here.paragraphs) : null;
+  const shown = useMemo(() => (here ? shownIn(here.paragraphs, match) : own), [said, own, match]);
   return { paragraphs: shown, writing: writing ? (larger() ? 'server' : 'here') : false, apple: here ? here.by : false };
 }

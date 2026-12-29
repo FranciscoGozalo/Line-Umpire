@@ -4,6 +4,8 @@
 
      reportOf(match, { day, time, paragraphs, look, ground, code })   the pages, as one HTML document for iPhone to make a PDF of
                                                                       (src/report.js)
+     coverOf(match, { day, time, look, ground, code })                its first page by itself, as Share shows it while its choices
+                                                                      are made: the same cover, letter for letter
 
    Its cover has the choices a reel has (Francisco, 27 December 2026: "The report should have options for the cover it should also use
    pills like the tennis broker does and offer a QR code to see it online on the web"): look, the colour your side wears (looks.js),
@@ -75,12 +77,26 @@ export function reportOf(match, { day = '', time = '', paragraphs = [], printed 
     pages[pages.length - 1].push(b);
     left -= b.h + GAP;
   }
-  const running = `${names.join(' v ')}${day ? `, ${day}` : ''}`;
+  const running = runningOf(names, day);
   const all = [
     cover({ match, stats, names, sets, winner, day, time, look, ground, code }),
     ...pages.map((of, i) => `<section class="page"><header>${mark(15)}<span>${esc(running)}</span></header><main>${of.map((b) => `<div class="part" style="height:${b.h}px">${b.html}</div>`).join('')}</main><footer><span>${esc(NAME)}</span><span>${i + 2} of ${pages.length + 1}</span></footer></section>`),
   ];
-  return `<!doctype html><html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=${PAPER.w}"><title>${esc(running)}</title><style>@page{size:${PAPER.w * (printed ? PRINTED : 1)}px ${PAPER.h * (printed ? PRINTED : 1)}px;margin:0}${printed ? `html{zoom:${PRINTED}}` : ''}${STYLE}</style></head><body>${all.join('')}</body></html>`;
+  return sheetOf(all, running, { printed });
+}
+
+const runningOf = (names, day) => `${names.join(' v ')}${day ? `, ${day}` : ''}`;
+// The document its pages stand in. more: styles of its own, after the report's.
+const sheetOf = (parts, title, { printed = false, still = false, more = '' } = {}) => `<!doctype html><html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=${PAPER.w}${still ? ',user-scalable=no' : ''}"><title>${esc(title)}</title><style>@page{size:${PAPER.w * (printed ? PRINTED : 1)}px ${PAPER.h * (printed ? PRINTED : 1)}px;margin:0}${printed ? `html{zoom:${PRINTED}}` : ''}${STYLE}${more}</style></head><body>${parts.join('')}</body></html>`;
+
+/* The cover by itself (Francisco, 28 December 2026: "At most it should show the cover only and when clicked on share it should then
+   become the full document"): what Share shows while its colour, its photograph and its code are chosen. It is the report's own
+   first page, made by the same hand, so what is seen is what is sent; it stands still, and whatever shows past its foot is its own
+   colour. Nothing of the match in words is in it, so it waits for no one to write. */
+export function coverOf(match, { day = '', time = '', look = null, ground = null, code = null } = {}) {
+  const names = sideLabels(match.setup);
+  const first = cover({ match, stats: statsOf(match), names, sets: resultOf(match).sets, winner: winnerOf(match), day, time, look, ground, code });
+  return sheetOf([first], runningOf(names, day), { still: true, more: `html,body{height:100%;overflow:hidden;background:${coverColours(look).foot}}` });
 }
 
 // the umpire's chair, the app's mark (assets/icon.svg), in green on paper and in lime on the cover

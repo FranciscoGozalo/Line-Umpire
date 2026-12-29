@@ -17,7 +17,6 @@ import { Panel } from '../ui/card';
 import { Colours } from '../ui/colours';
 import { CloseIcon, ShareIcon } from '../ui/icons';
 import { Choice, Go, Row, Rows, Section, SwitchRow, Tx, useReduceMotion } from '../ui/kit';
-import { Making, reelGround } from '../ui/making';
 import { Names, namesChosen } from '../ui/named';
 import { Page, usePaneWidth, useShape } from '../ui/page';
 import { themed, useType } from '../ui/theme';
@@ -48,7 +47,6 @@ export default function Year({ back, id }) {
   const busy = useRef(false);
   const year = useMemo(() => (which ? yearNamed(matches, which, names) : null), [matches, which, names]);
   const look = lookOf(paint.colour, paint.hue);
-  const ground = useMemo(() => reelGround(look), [paint.colour, paint.hue]); // of the space the reel is made in
   const reel = as === 'reel';
   const picture = useMemo(() => (year ? yearPicture(year, { look }) : null), [year, look]);
   const film = useMemo(() => (year ? yearReel(year, { look, photo }) : null), [year, look, photo]);
@@ -100,7 +98,7 @@ export default function Year({ back, id }) {
       bar="Your Year"
       over
       within={filming ? 'making' : made ? 'made' : null}
-      left={<View style={[s.frame, { height: tall, width: Math.floor(tall * (reel ? 9 / 16 : 0.8)) }]}><Studio key={as} ref={studio} content={reel ? (made ? made.film : film) : picture} still={!reel || (still && !filming)} label={reel ? (made ? 'Your reel' : null) : yearInWords(picture)} style={s.view} /><Making show={filming} colours={ground} accent={look.accent} /></View>}
+      left={<View style={[s.frame, { height: tall, width: Math.floor(tall * (reel ? 9 / 16 : 0.8)) }]}><Studio key={as} ref={studio} content={reel ? (made ? made.film : film) : picture} still={!reel || (still && !filming)} label={reel ? (made ? 'Your reel' : null) : yearInWords(picture)} style={s.view} /></View>}
       foot={foot}
       right={filming ? (
         <View style={s.making} accessible accessibilityRole="progressbar" accessibilityLabel="Making the reel" accessibilityValue={{ min: 0, max: 100, now: Math.round(making * 100) }}>

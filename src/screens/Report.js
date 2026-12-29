@@ -1,33 +1,37 @@
-/* A match's report (core/report.js): made as the page opens, looked through here, then shared. Its cover has the reel's own choices
-   (Francisco, 27 December 2026: "The report should have options for the cover… and offer a QR code to see it online on the web"): the
-   colour, which is the reel's and the picture's too, and what it stands on, plain or one of the reel's photographs; and, where the
-   match has a link or can have one, that link as a code to scan. */
+/* A match's report (core/report.js): its cover is shown while the cover's choices are made, and the whole of it is made when it is
+   shared (Francisco, 28 December 2026: "At most it should show the cover only and when clicked on share it should then become the
+   full document"). Until then nothing is made: it was made as the page opened and again at every choice, shown page by page in a
+   view that took the scrolling for itself, and where Apple's model had written the match's summary it was made again without end
+   and could never be shared (summary.js).
+
+   Its cover has the reel's own choices (Francisco, 27 December 2026: "The report should have options for the cover… and offer a QR
+   code to see it online on the web"): the colour, which is the reel's and the picture's too, and what it stands on, plain or one of
+   the reel's photographs; and, where the match has a link or can have one, that link as a code to scan. */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Platform, Share, StyleSheet, View } from 'react-native';
+import { Share, StyleSheet, View } from 'react-native';
 import { addressOf, linkTo, useAccount } from '../account';
 import { colourOf, lookOf, USUAL_HUE } from '../core/looks';
 import { BACKGROUNDS, PLAIN } from '../core/photographs';
 import { choices, choose } from '../narrator';
-import { previewMaking, previewScreen } from '../preview';
+import { previewMake, previewScreen } from '../preview';
 import { codeOf } from '../qr';
 import { PAPER, coverColours } from '../core/report';
-import { makeReport, pagesOf } from '../report';
+import { coverPage, makeReport } from '../report';
 import { useSummary } from '../summary';
 import { useMatch } from '../trial';
 import { Studio } from '../ui/Studio';
 import { Backgrounds } from '../ui/backgrounds';
 import { Panel } from '../ui/card';
 import { Colours } from '../ui/colours';
+import { Cover } from '../ui/cover';
 import { ShareIcon } from '../ui/icons';
 import { Go, Row, Rows, Section, SwitchRow, Tx } from '../ui/kit';
-import { Making } from '../ui/making';
 import { useNamed } from '../ui/named';
 import { Page, usePaneWidth, useShape } from '../ui/page';
-import { Pages } from '../ui/pages';
 import { useKinds } from '../ui/shared';
 import { themed, useType } from '../ui/theme';
 
-const SETTLES = 220; // a colour slid along is made once, where it stops
+const SETTLES = 220; // a colour slid along has its photograph drawn once, where it stops
 const DRAWN = 8000; // how long a cover's photograph is waited for: without it the cover is plain, and the report is still made
 
 export default function Report({ go, back, id }) {
@@ -79,30 +83,32 @@ function Of({ go, back, match }) {
   }, [standsOn]);
   const laid = !standsOn || (!!ground && ground.of === standsOn);
 
-  const [made, setMade] = useState(null); // { uri, of }
-  const [failed, setFailed] = useState(false);
   const cover = useMemo(() => ({ look, ground: standsOn && laid ? ground.data : null, code }), [look, standsOn, laid, ground, code]);
-  const of = useMemo(() => ({}), [shown, writing, paragraphs, cover]);
-  const make = () => {
-    if (previewMaking) return () => {}; // shown as it is while it is made
-    if (previewScreen && Platform.OS === 'web') { setMade({ html: pagesOf(shown, paragraphs, cover), of }); return () => {}; }
+  // the cover as it is to be: the report's own first page, and nothing else of it
+  const page = useMemo(() => coverPage(shown, cover), [shown, cover]);
+
+  /* Share Report: the report is made then, of the match as it is named, what is written of it and the cover as it stands, and handed
+     to iOS to send, save or print. What is written is waited for where Apple's model is still at it, and so is a photograph still
+     being drawn. Made of the same things again, it is the same file. */
+  const [sharing, setSharing] = useState(previewMake); // Share Report was tapped, and it is being made
+  const [failed, setFailed] = useState(false);
+  const waits = !!writing || !laid;
+  // what it is made of, in so many words: a choice changed while it is made has it made again
+  const of = [names, paint.colour, paint.hue, standsOn, laid, code ? code.address : '', JSON.stringify(paragraphs)].join('|');
+  useEffect(() => {
+    if (!sharing || waits) return undefined;
     let open = true;
-    setFailed(false);
-    const asked = setTimeout(() => {
-      makeReport(shown, paragraphs, cover).then(({ uri }) => { if (open) setMade({ uri, of }); }).catch(() => { if (open) setFailed(true); });
-    }, made ? SETTLES : 0);
-    return () => { open = false; clearTimeout(asked); };
-  };
-  // what is written of it is waited for: it is the first thing in it; and so is the photograph its cover stands on
-  useEffect(() => (writing || !laid ? undefined : make()), [of, laid]);
-  const ready = !!made && made.of === of;
-  /* A whole page, as large as its room lets it be: the cover's choices are made with all of it in view, the code at its foot too.
-     Low and wide, a whole page would be too small to read: there it is as wide as its room, and is scrolled. */
+    makeReport(shown, paragraphs, cover)
+      .then(({ uri }) => { if (!open) return; setSharing(false); if (uri) Share.share({ url: uri }).catch(() => {}); })
+      .catch(() => { if (open) { setSharing(false); setFailed(true); } });
+    return () => { open = false; };
+  }, [sharing, waits, of]);
+  const share = () => { setFailed(false); setSharing(true); };
+  /* The cover whole, as large as its room lets it be: its choices are made with all of it in view, the code at its foot too. */
   const kinds = useKinds('report', go, match.id);
-  const room = kind === 'open' ? h - pad.t - 60 - pad.b : kind === 'low' ? h - pad.t - 60 - pad.b - 72 : kind === 'tall' ? mid - pad.t - 60 - 12 : h - pad.t - 60 - pad.b - 152 - kinds.tall;
-  const whole = kind !== 'low';
-  const tall = Math.round(whole ? Math.min(room, (across * PAPER.h) / PAPER.w) : room);
-  const sized = whole ? { height: tall, width: Math.round((tall * PAPER.w) / PAPER.h), alignSelf: 'center' } : { height: tall };
+  const room = kind === 'open' ? h - pad.t - 60 - pad.b : kind === 'low' ? h - pad.t - 60 - pad.b - 92 : kind === 'tall' ? mid - pad.t - 60 - 12 : h - pad.t - 60 - pad.b - 152 - kinds.tall; // low: clear of where the page fades under its button
+  const tall = Math.round(Math.min(room, (across * PAPER.h) / PAPER.w));
+  const sized = { height: tall, width: Math.round((tall * PAPER.w) / PAPER.h), alignSelf: 'center' };
   const can = signedIn || !!token;
   return (
     <Page
@@ -112,17 +118,14 @@ function Of({ go, back, match }) {
       left={(
         <>
         {kinds.above}
-        <View style={[s.frame, sized]}>
-          {/* the one made before stays to be looked at while the next is made */}
+        <View style={[s.frame, sized, { backgroundColor: tint.foot }]}>
           {failed ? <View style={s.wait}><Tx style={[T.say, s.words]} accessibilityLiveRegion="polite">The report couldn’t be made. Free some space on this iPhone, then try again.</Tx></View>
-            : made ? <Pages uri={made.uri} html={made.html} label={`Match report${initials ? ', with initials' : ''}`} style={s.pages} /> : null}
-          {/* until the first is there, a rally on the ground its cover will have */}
-          <Making show={!made && !failed} words="Making the report…" colours={[tint.top, tint.foot]} accent={tint.accent} />
+            : <Cover html={page} label={`The report’s cover${initials ? ', with initials' : ''}`} style={s.pages} />}
           {standsOn ? <View style={s.unseen} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants"><Studio ref={studio} content={null} /></View> : null}
         </View>
         </>
       )}
-      foot={failed ? <Go title="Try Again" onPress={make} /> : <Go title="Share Report" icon={ShareIcon} disabled={!ready} onPress={() => { if (made.uri) Share.share({ url: made.uri }).catch(() => {}); }} />}
+      foot={failed ? <Go title="Try Again" onPress={share} /> : <Go title={sharing ? 'Making the Report…' : 'Share Report'} icon={ShareIcon} disabled={sharing} onPress={share} />}
       right={(
         <View style={s.parts}>
           {kinds.first}
@@ -150,7 +153,7 @@ const useS = themed((C) => StyleSheet.create({
   frame: { borderRadius: 22, overflow: 'hidden', backgroundColor: C.dark ? '#2A2F2B' : '#E4E7DF' },
   pages: { flex: 1 },
   wait: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
-  words: { textAlign: 'center' },
+  words: { textAlign: 'center', color: '#fff' },
   // the studio draws the cover's photograph: nothing of it is to be seen
   unseen: { position: 'absolute', left: 0, top: 0, width: 2, height: 2, opacity: 0.01 },
   parts: { gap: 30 },

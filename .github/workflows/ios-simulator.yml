@@ -275,19 +275,30 @@ jobs:
           show "screen=year&past=year" iphone-13-year 6
           show "screen=year&past=year&pane=reel&colour=sky" iphone-13-year-reel 10
           show "screen=edit" iphone-14-edit
-          # the report's own file, as iOS made it: every page of it is looked at, not only what the app shows of the first
+          # the report: Share shows its cover and makes nothing; its own file is made when Share Report is tapped (make=1: as if it
+          # were, as the page opens), and iOS's share sheet comes up over the page. Every page of the file is looked at.
+          REPORTS() { echo "$(xcrun simctl get_app_container "$DEVICE" "$BUNDLE" data)/Library/Caches/reports"; }
+          cover() {
+            wanted "$2" || return 0
+            rm -rf "$(REPORTS)"
+            show "$1" "$2" 12
+            echo "$2: $(find "$(REPORTS)" -name '*.pdf' 2>/dev/null | wc -l | tr -d ' ') files made before it is shared"
+            if [ -n "$(find "$(REPORTS)" -name '*.pdf' 2>/dev/null)" ]; then echo "::error::$2: a report was made before it was shared"; exit 1; fi
+          }
           report() {
             wanted "$2" || return 0
-            rm -rf "$(xcrun simctl get_app_container "$DEVICE" "$BUNDLE" data)/Library/Caches/reports"
-            show "$1" "$2" 14
-            find "$(xcrun simctl get_app_container "$DEVICE" "$BUNDLE" data)/Library/Caches/reports" -name '*.pdf' -exec cp {} "sim-shots/$2.pdf" \; 2>/dev/null || true
-            ls -l "sim-shots/$2.pdf" || true
+            rm -rf "$(REPORTS)"
+            show "$1&make=1" "$2" 16
+            find "$(REPORTS)" -name '*.pdf' -exec cp {} "sim-shots/$2.pdf" \; 2>/dev/null || true
+            ls -l "sim-shots/$2.pdf" || { echo "::error::$2: no report was made when it was shared"; exit 1; }
           }
-          report "screen=report" iphone-14-report
-          report "screen=report&about=1" iphone-14-report-doubles
-          report "screen=report&colour=sky&cover=net&account=linked" iphone-14-report-cover
-          # the space a report is made in, as it is while it is made: a rally, moved by iOS itself
-          show "screen=report&making=1&colour=rose" iphone-14-report-making
+          cover "screen=report" iphone-14-report
+          cover "screen=report&about=1" iphone-14-report-doubles
+          cover "screen=report&colour=sky&cover=net&account=linked" iphone-14-report-cover
+          # a match whose summary Apple's model wrote, as the one on Francisco's iPhone had: its report can be shared
+          cover "screen=report&summary=apple&colour=coral" iphone-14-report-written
+          report "screen=report" iphone-14-report-shared
+          report "screen=report&summary=apple&colour=sky&cover=net&account=linked" iphone-14-report-written-shared
           show "screen=account" iphone-18-account
           show "screen=connect&about=elevenlabs" iphone-18-connect
           show "screen=match" iphone-14-match
