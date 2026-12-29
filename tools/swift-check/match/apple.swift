@@ -6,6 +6,18 @@ protocol ObservableObject: AnyObject {}
 @propertyWrapper struct Published<Value> { var wrappedValue: Value }
 enum AccessibilityNotification { struct Announcement { init(_ words: String) {}; func post() {} } }
 
+/// What it keeps, in this program alone. A Mac has one store for every copy of a program, whatever home it is given, and one played beside
+/// another took up what that had just kept (GitHub's Mac, 29 December 2026: a switch "told off since" that nobody there had changed).
+final class Kept {
+    static let standard = Kept()
+    private var all: [String: Any] = [:]
+    func set(_ value: Any?, forKey key: String) { all[key] = value }
+    func removeObject(forKey key: String) { all[key] = nil }
+    func dictionary(forKey key: String) -> [String: Any]? { all[key] as? [String: Any] }
+    func string(forKey key: String) -> String? { all[key] as? String }
+    func bool(forKey key: String) -> Bool { all[key] as? Bool ?? false }
+}
+
 final class WKInterfaceDevice {
     enum Haptic { case start, stop, click, retry, success, notification, directionUp, directionDown, failure }
     private static let one = WKInterfaceDevice()

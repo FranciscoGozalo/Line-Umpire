@@ -14,7 +14,6 @@
 import Foundation
 
 setvbuf(stdout, nil, _IONBF, 0)
-for key in ["umpire"] { UserDefaults.standard.removeObject(forKey: key) }
 let taps = Array(CommandLine.arguments[1]), says = CommandLine.arguments[2]
 let phone = WCSession.default
 phone.receivedApplicationContext = ["board": true, "says": ["ends": true, "server": false, "faults": says.contains("faults")] as [String: Any]]

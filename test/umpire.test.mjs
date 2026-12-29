@@ -4,7 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFile, execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -103,14 +103,12 @@ const OPENED = [
 test('faults, lets and a raised arm, as they are called', { skip: there ? false : 'no Swift compiler here' }, async (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'umpire-'));
   try {
-    // its own code, without the names of Apple's parts
+    // its own code, without the names of Apple's parts, keeping its match in the program alone
     const own = join(dir, 'Umpire.swift'), play = join(dir, 'play');
-    writeFileSync(own, readFileSync(join(root, 'targets/watch/Umpire.swift'), 'utf8').replace(/^import (Accessibility|SwiftUI|WatchConnectivity|WatchKit)$/gm, ''));
+    writeFileSync(own, readFileSync(join(root, 'targets/watch/Umpire.swift'), 'utf8').replace(/^import (Accessibility|SwiftUI|WatchConnectivity|WatchKit)$/gm, '').replace(/\bUserDefaults\b/g, 'Kept'));
     execFileSync(swiftc, ['tools/swift-check/match/main.swift', 'tools/swift-check/match/apple.swift', own, ...['Score', 'Calls', 'Match', 'Start', 'Coin', 'Raise', 'Twist'].map((f) => `targets/watch/${f}.swift`), '-o', play], { cwd: root, stdio: 'pipe' });
-    const said = await Promise.all([...PLAYED, ...OPENED, ...ARMED, ...SIDED, ...TWISTED].map(([, taps, says], n) => new Promise((ok, no) => {
-      const home = join(dir, `home${n}`);
-      mkdirSync(home); // each keeps its own match
-      execFile(play, [taps, says], { env: { ...process.env, HOME: home, CFFIXED_USER_HOME: home }, timeout: 60000 }, (e, out) => (e ? no(e) : ok(out.trim().split('\n'))));
+    const said = await Promise.all([...PLAYED, ...OPENED, ...ARMED, ...SIDED, ...TWISTED].map(([, taps, says]) => new Promise((ok, no) => {
+      execFile(play, [taps, says], { timeout: 60000 }, (e, out) => (e ? no(e) : ok(out.trim().split('\n'))));
     })));
     for (const [n, [what, , , calls, stands, names, over, shots]] of PLAYED.entries()) {
       await t.test(what, () => {
