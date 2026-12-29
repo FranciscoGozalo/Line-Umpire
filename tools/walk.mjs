@@ -1166,6 +1166,47 @@ const WALKS = {
     await w.tap('Close');
     await w.sees('Umpire');
   },
+  /* What is opened in Trends draws itself in, from the first match to the last (ui/drawn.js; Francisco, 29 December 2026: "The trends all
+     lines when expanding an item should be animated"). It does so once: a page come back to is whole, and with Reduce Motion so is everything. */
+  'a figure opened in Trends draws its line': async (w) => {
+    // how much there is of the line in front: how far across the chart the edge it is seen up to has come, 1 at its end (it starts by the first match, after the scale)
+    const drawn = () => w.page.evaluate(() => {
+      const chart = [...document.querySelectorAll('[role=img]')].filter((x) => x.getBoundingClientRect().height > 100).pop();
+      const box = chart && [...chart.querySelectorAll('div')].find((d) => getComputedStyle(d).overflow === 'hidden' && d.firstElementChild && getComputedStyle(d.firstElementChild).transform !== 'none');
+      if (!box) return null;
+      const far = new DOMMatrix(getComputedStyle(box).transform).e;
+      return Math.round(100 * (1 + far / box.offsetWidth)) / 100;
+    });
+    const is = async (what, test) => { const d = await drawn(); if (d == null || !test(d)) throw new Error(`${what}: ${d} of the line is there`); };
+    for (const still of [false, true]) {
+      await w.page.emulateMedia({ reducedMotion: still ? 'reduce' : 'no-preference' });
+      await w.open();
+      await w.tap('Try Sample Matches');
+      await w.tab('Trends');
+      await w.sees('Getting better');
+      await w.page.clock.pauseAt(await w.now() + 1500);
+      await w.tap(/^First serves in: 66%/);
+      // until it has been measured, and so drawn: a few thousandths of a second by the clock, and as long as it takes by ours
+      for (let n = 0; n < 60 && (await drawn()) == null; n++) { await w.page.clock.runFor(1); await new Promise((ok) => { setTimeout(ok, 25); }); }
+      if (still) { await is('Reduce Motion is on', (d) => d === 1); await w.page.clock.resume(); continue; }
+      await w.page.clock.runFor(300);
+      await is('the page is on its way up', (d) => d < 0.2);
+      await w.page.clock.runFor(560);
+      await is('half a second on', (d) => d > 0.3 && d < 0.95);
+      await w.page.clock.runFor(1200);
+      await is('a second later', (d) => d === 1);
+      // the closer look, and back again
+      await w.tap('Serve');
+      await w.page.clock.runFor(700);
+      await is('the closer look', (d) => d > 0 && d < 1);
+      await w.page.clock.runFor(1500);
+      await is('the closer look, drawn', (d) => d === 1);
+      await w.tap('Back');
+      await w.page.clock.runFor(40);
+      await is('come back to', (d) => d === 1);
+      await w.page.clock.resume();
+    }
+  },
   /* Where iPhone draws Liquid Glass a page comes in whole, under a veil of the ground's colour that fades away (App.js): shown here as a
      browser draws it. Once it has gone nothing lies over the page, and a finger reaches it. */
   'a page that comes in under the veil is whole': async (w) => {

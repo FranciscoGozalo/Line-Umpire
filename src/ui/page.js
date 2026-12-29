@@ -21,6 +21,7 @@ import { Animated, Platform, ScrollView, StyleSheet, useWindowDimensions, View }
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Actions } from './actions';
 import { previewEdge, previewEnd } from '../preview';
+import { Eyes } from './drawn';
 import { useSample } from '../sample';
 import { Fade, Ground } from './ground';
 import { useSheet } from './sheet';
@@ -92,8 +93,12 @@ function Pane({ box, pad, top, foot, back, children, still, within = null, lift 
   const [held, hold] = useState(false);
   const far = useRef(new Animated.Value(previewEdge ? 1 : 0)).current;
   const gone = useRef(false);
+  // what waits to be seen before it draws itself in (drawn.js)
+  const view = useRef(null);
+  const [eyes] = useState(() => { const all = new Set(); return { all, view, watch: (look) => { all.add(look); return () => all.delete(look); } }; });
   const scrolled = (e) => {
     const { y } = e.nativeEvent.contentOffset;
+    for (const look of [...eyes.all]) look();
     if (!within && !seen.current) at.current = y;
     const now = y > 10;
     if (now === gone.current) return;
@@ -104,8 +109,8 @@ function Pane({ box, pad, top, foot, back, children, still, within = null, lift 
   const under = sh.pad.b + below;
   const head = back ? top - 6 : Math.max(sh.inset.top, 0) + 14;
   return (
-    <View style={[s.pane, box]}>
-      {still ? <View style={[pad, { paddingTop: top }]}>{children}</View> : (
+    <View ref={view} style={[s.pane, box]}>
+      {still ? <View style={[pad, { paddingTop: top }]}><Eyes.Provider value={eyes}>{children}</Eyes.Provider></View> : (
         <ScrollView
           ref={list}
           onScroll={scrolled}
@@ -119,7 +124,7 @@ function Pane({ box, pad, top, foot, back, children, still, within = null, lift 
           showsVerticalScrollIndicator={false}
           contentContainerStyle={[pad, { paddingTop: top, paddingBottom: below ? under + 30 : sh.pad.b + 12 }]}
         >
-          <Hold.Provider value={hold}>{children}</Hold.Provider>
+          <Hold.Provider value={hold}><Eyes.Provider value={eyes}>{children}</Eyes.Provider></Hold.Provider>
         </ScrollView>
       )}
       <Animated.View style={[s.top, { opacity: far, pointerEvents: 'none' }]}><Fade screen={sh} box={{ left: box.left, top: box.top, width: box.width, height: Math.round(head + 10) }} solid={0.6} /></Animated.View>

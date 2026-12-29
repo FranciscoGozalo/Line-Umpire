@@ -42,7 +42,7 @@ export function Sets({ sets, first = 0, size: most = 44, room, style }) {
 export function Story({ style, ...rest }) {
   return <Card style={[styles.card, style]}><Told {...rest} /></Card>;
 }
-function Told({ match, stats, h, beside, small, room, line = true, over, onPress }) {
+function Told({ match, stats, h, beside, small, room, line = true, over, onPress, draws }) {
   const T = useType();
   const s = useS();
   const { sets, words } = resultOf(match);
@@ -60,7 +60,7 @@ function Told({ match, stats, h, beside, small, room, line = true, over, onPress
   return (
     <View>
       {onPress ? <Pressable accessibilityRole="button" accessibilityLabel={`${words}. ${dayOf(match.id)}`} accessibilityHint="Opens the match." onPress={onPress} style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}>{told}</Pressable> : told}
-      {line ? <Wide style={beside ? s.tight : s.line}>{(w) => <Flow match={match} stats={stats} w={w} h={h || 250} />}</Wide> : null}
+      {line ? <Wide style={beside ? s.tight : s.line}>{(w) => <Flow match={match} stats={stats} w={w} h={h || 250} draws={draws} />}</Wide> : null}
     </View>
   );
 }
@@ -96,10 +96,10 @@ export default function Match({ go, back, id }) {
       onBack={back}
       bar={dayOf(id)}
       actions={[{ icon: PencilIcon, label: 'Edit Match', onPress: () => go('edit', id) }]}
-      left={<Story match={match} stats={stats} small={low} room={room} line={!low} beside={over} h={open ? Math.max(230, h - pad.t - 60 - pad.b - 236) : over ? mid - pad.t - 60 - 148 : kind === 'closed' && effort ? 164 : 252} />}
+      left={<Story draws match={match} stats={stats} small={low} room={room} line={!low} beside={over} h={open ? Math.max(230, h - pad.t - 60 - pad.b - 236) : over ? mid - pad.t - 60 - 148 : kind === 'closed' && effort ? 164 : 252} />}
       right={(
         <View style={styles.parts}>
-          {low ? <Panel style={styles.card}><Wide>{(x) => <Flow match={match} stats={stats} w={x} h={210} />}</Wide></Panel> : null}
+          {low ? <Panel style={styles.card}><Wide>{(x) => <Flow match={match} stats={stats} w={x} h={210} draws />}</Wide></Panel> : null}
           <Summary match={match} />
           {effort ? <Effort body={stats.body} /> : null}
           <Telling match={match} stats={stats} most={most} tight={low} onAll={() => go('numbers', id)} />

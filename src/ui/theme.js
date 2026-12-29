@@ -113,8 +113,10 @@ export function themed(make) {
   };
 }
 
+const known = {}; // what was answered last, so that a page opened next has it from its first frame
 function useAccessibility(ask, event) {
-  const [on, setOn] = useState(false);
+  const [on, set] = useState(() => !!known[ask]);
+  const setOn = (v) => { known[ask] = v; set(v); };
   useEffect(() => {
     let live = true;
     const read = AccessibilityInfo[ask];

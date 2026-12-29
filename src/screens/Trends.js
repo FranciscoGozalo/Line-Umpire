@@ -4,7 +4,7 @@
    we can get of it"; of the mock, "That looks great do all"). Before there are six matches nothing is compared: each figure is shown
    with its line so far. A figure or a chart tapped says what it means, one thing to try and what usually moves it (Insight.js:
    "Yes, build the written insights into Trends"). What the Watch measured stays on this iPhone. */
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { memo, useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { kindsIn } from '../core/history';
 import { trendsOf } from '../core/trends';
@@ -168,8 +168,9 @@ const CHARTS = {
 // a chart on its panel, and under it the way to what it means. of: what it is of, for VoiceOver
 const Chart = ({ t, name, of, onPress }) => <Panel>{CHARTS[name](t)}{onPress ? <><Rule inset /><Means of={of} onPress={onPress} /></> : null}</Panel>;
 
-/* What an insight is of, as it was where it was tapped (Insight.js): a figure with its matches, a chart, or a row or two. */
-export function Shown({ t, of }) {
+/* What an insight is of, as it was where it was tapped (Insight.js): a figure with its matches, a chart, or a row or two. Kept as it is
+   while what it means is written under it: it may be drawing itself in (ui/drawn.js). */
+export const Shown = memo(function Shown({ t, of }) {
   const f = t.figures[of];
   if (f) return f.points.length > 1 ? <Hero t={t} figure={f} soft={of === 'heart'} /> : <Listed><TrendRow figure={f} /></Listed>;
   if (CHARTS[of]) return <Chart t={t} name={of} />;
@@ -179,7 +180,7 @@ export function Shown({ t, of }) {
       {n ? next(n) : of === 'tiebreaks' ? tally('Tie-breaks', t, t.back.tiebreaks) : of === 'deciders' ? tally('Deciding sets', t, t.back.deciders) : of === 'big' ? big(t) : of === 'thirds' ? thirds(t) : of === 'work' ? work(t) : falls(t)}
     </Listed>
   );
-}
+});
 
 const PAGES = {
   serve: {

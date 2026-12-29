@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import test from 'node:test';
-import { curve, flowIn, marksOf, placed, setEnds, setWords, standing, through } from '../src/core/chart.js';
+import { curve, flowIn, heightAt, marksOf, placed, setEnds, setWords, standing, through, wordsBy } from '../src/core/chart.js';
 import { asks, boardOf, endMatch, formatOf, formatWords, give, playBegins, readMatch, resultOf, serverOf, servesFirst, setupOf, startMatch, stateOf, tossIs, waiting } from '../src/core/match.js';
 import { rivalryOf, rosterOf, tallyOf } from '../src/core/players.js';
 import { pastMatches, sampleFor } from '../src/core/sample.js';
@@ -336,6 +336,37 @@ test('every line is the same curve, and one with a dot at each of its points goe
     from = v[v.length - 1];
   }
   assert.equal((d.match(/C/g) || []).length, 4);
+});
+
+test('a figure stands on the side of its dot that the line isn’t on, inside its room', () => {
+  const room = { wide: 46, tall: 22, from: 34, to: 361 };
+  const at = (...ys) => ys.map((y, i) => [48 + (299 * i) / (ys.length - 1), y]);
+  const runs = (points, n) => { const { left, top } = wordsBy(points, n, room); let k = 0; for (let x = Math.max(left, points[0][0]); x <= Math.min(left + room.wide, points[points.length - 1][0]); x++) { const y = heightAt(points, x); if (y > top && y < top + room.tall) k++; } return k; };
+  const over = (points, n) => wordsBy(points, n, room).top < points[n][1];
+  // the last match lower than the one before it: the line comes down to it, so the figure is under it
+  assert.equal(over(at(60, 80, 70, 150), 3), false);
+  assert.equal(over(at(150, 80, 120, 60), 3), true);
+  // the highest has it over it; the lowest too where the dip is wide enough to hold it, and under it where it isn’t
+  assert.equal(over(at(150, 60, 150), 1), true);
+  assert.equal(over(at(60, 150, 60), 1), true);
+  assert.equal(over(at(60, 60, 60, 60, 150, 60, 60, 60, 60), 4), false);
+  // level all the way: over
+  assert.equal(over(at(90, 90, 90), 2), true);
+  // whichever it is, and wherever the line goes, it is clear of it and inside the room
+  let seed = 7;
+  const next = () => { seed = (seed * 48271) % 2147483647; return seed / 2147483647; };
+  for (let n = 0; n < 300; n++) {
+    const points = at(...Array.from({ length: 2 + Math.floor(next() * 7) }, () => 34 + next() * 132));
+    points.forEach((p, i) => {
+      const { left, top } = wordsBy(points, i, room);
+      assert.ok(left >= 34 && left + 46 <= 361 && top >= 0 && top + 22 <= 200, `${left} ${top}`);
+      if (i === points.length - 1 || i === 0) assert.equal(runs(points, i), 0, JSON.stringify([points, i]));
+    });
+  }
+  // the curve is where it is drawn: at its points, and between them no higher or lower than they are
+  const points = at(60, 150, 90, 95);
+  for (const p of points) assert.ok(Math.abs(heightAt(points, p[0]) - p[1]) < 1e-9);
+  for (let x = 48; x <= 347; x += 3) assert.ok(heightAt(points, x) >= 60 - 1e-9 && heightAt(points, x) <= 150 + 1e-9);
 });
 
 /* A page that names something as what it imports is named hides it, and what was imported is then no longer there to be called: New Match failed

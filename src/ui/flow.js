@@ -1,12 +1,14 @@
 /* The line of a match, point by point: above the level line where your side was ahead, below it where it wasn't, the sets
    marked, and the one or two things worth pointing at. A finger along it goes back to any point, under a glass lens, and the
-   words over it say how things stood there. What goes where is core/chart.js's; here it is drawn. */
+   words over it say how things stood there. On a match opened it is drawn from the first point to the last, and what is pointed at is
+   there as the line comes to it (drawn.js). What goes where is core/chart.js's; here it is drawn. */
 import React, { memo, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { PanResponder, StyleSheet, View } from 'react-native';
-import Svg, { Circle, ClipPath, Defs, G, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
+import Svg, { ClipPath, Defs, G, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 import { flowIn, marksOf, placed, setEnds, setWords, standing } from '../core/chart';
 import { isOver, winnerOf } from '../core/match';
 import { long } from '../core/stats';
+import { Come, Dot, reached, useDrawn, Wiped } from './drawn';
 import { Glass } from './glass';
 import { Tx } from './kit';
 import { useHold } from './page';
@@ -37,16 +39,25 @@ export const Spark = memo(function Spark({ stats, w = 84, h = 26 }) {
 
 const READ = 30; // the words over it
 const LENS = 44;
-const OUT = 6; // beyond its box on every side, for the ring round a point at its end
+const TAKES = 1300; // a whole match is a longer line than a figure's few matches
 
-const Drawn = memo(function Drawn({ stats, at, w, h, pins }) {
+// what the line is drawn over: where each set ended, and level
+const Ruled = memo(function Ruled({ stats, at: { x, base }, w, h }) {
+  const C = useColours();
+  return (
+    <Svg width={w} height={h} style={StyleSheet.absoluteFill}>
+      {setEnds(stats).slice(0, -1).map((n) => <Path key={n} d={`M${x(n)} 0V${h}`} stroke={C.line} strokeWidth={1} />)}
+      <Path d={`M${x(0)} ${base}H${w - 2}`} stroke={C.faint} strokeOpacity={0.55} strokeWidth={1} />
+    </Svg>
+  );
+});
+const Drawn = memo(function Drawn({ at, w, h }) {
   const C = useColours();
   const id = useId().replace(/[^A-Za-z0-9]/g, '');
-  const { x, y, base, path } = at;
-  const last = stats.flow.length - 1;
+  const { x, base, path } = at;
   const area = `${path}V${base}H${x(0)}z`;
   return (
-    <Svg width={w + 2 * OUT} height={h + 2 * OUT} viewBox={`${-OUT} ${-OUT} ${w + 2 * OUT} ${h + 2 * OUT}`} style={{ position: 'absolute', left: -OUT, top: -OUT }}>
+    <Svg width={w} height={h}>
       <Defs>
         <ClipPath id={`${id}a`}><Rect x={-4} y={-4} width={w + 8} height={base + 4} /></ClipPath>
         <ClipPath id={`${id}b`}><Rect x={-4} y={base} width={w + 8} height={h - base + 4} /></ClipPath>
@@ -54,20 +65,16 @@ const Drawn = memo(function Drawn({ stats, at, w, h, pins }) {
         <LinearGradient id={`${id}c`} x1="0" y1={0} x2="0" y2={base} gradientUnits="userSpaceOnUse"><Stop offset="0" stopColor={C.you} stopOpacity={0.42} /><Stop offset="1" stopColor={C.you} stopOpacity={0.03} /></LinearGradient>
         <LinearGradient id={`${id}d`} x1="0" y1={base} x2="0" y2={h} gradientUnits="userSpaceOnUse"><Stop offset="0" stopColor={C.soft} stopOpacity={0.03} /><Stop offset="1" stopColor={C.soft} stopOpacity={0.36} /></LinearGradient>
       </Defs>
-      {setEnds(stats).slice(0, -1).map((n) => <Path key={n} d={`M${x(n)} 0V${h}`} stroke={C.line} strokeWidth={1} />)}
       <G clipPath={`url(#${id}a)`}><Path d={area} fill={`url(#${id}c)`} /></G>
       <G clipPath={`url(#${id}b)`}><Path d={area} fill={`url(#${id}d)`} /></G>
-      <Path d={`M${x(0)} ${base}H${w - 2}`} stroke={C.faint} strokeOpacity={0.55} strokeWidth={1} />
       <G clipPath={`url(#${id}a)`}><Path d={path} fill="none" stroke={C.you} strokeWidth={2.2} strokeLinejoin="round" strokeLinecap="round" /></G>
       <G clipPath={`url(#${id}b)`}><Path d={path} fill="none" stroke={C.soft} strokeWidth={2.2} strokeLinejoin="round" strokeLinecap="round" /></G>
-      {pins.some((p) => p.at === last) ? null : <Circle cx={x(last)} cy={y(last)} r={4.5} fill={y(last) > base + 1 ? C.soft : C.you} />}
-      {pins.map((p) => <Circle key={p.at} cx={p.x} cy={p.y} r={4.5} fill={C.bg} stroke={C.ink} strokeWidth={2.2} />)}
     </Svg>
   );
 });
 
-// w and h: the room there is for all of it, its words included
-export function Flow({ match, stats, w, h }) {
+// w and h: the room there is for all of it, its words included; draws: it was opened, and draws itself in
+export function Flow({ match, stats, w, h, draws }) {
   const T = useType();
   const C = useColours();
   const s = useS();
@@ -79,9 +86,10 @@ export function Flow({ match, stats, w, h }) {
   const marks = useMemo(() => marksOf(stats, winner), [stats, winner]);
   const words = useMemo(() => placed(marks, stats.flow, w, tall, setEnds(stats).slice(0, -1)), [marks, w, tall]);
   const names = useMemo(() => setWords(match, stats, w), [match, stats, w]);
+  const { view, line, finish } = useDrawn(w > 0, { takes: TAKES, still: !draws });
   const now = useRef(null);
   const off = useRef(null);
-  now.current = { at, hold, n: stats.flow.length - 1, on };
+  now.current = { at, hold, n: stats.flow.length - 1, on, finish };
   useEffect(() => () => clearTimeout(off.current), []);
   const pan = useRef(null);
   if (!pan.current) {
@@ -97,7 +105,7 @@ export function Flow({ match, stats, w, h }) {
       onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dx) > Math.abs(g.dy),
       // the page may still be scrolled from here, until the finger goes along the line
       onPanResponderTerminationRequest: (_, g) => Math.abs(g.dx) < 8,
-      onPanResponderGrant: (e) => { clearTimeout(off.current); from = e.nativeEvent.locationX; to(from); },
+      onPanResponderGrant: (e) => { clearTimeout(off.current); now.current.finish(); from = e.nativeEvent.locationX; to(from); },
       onPanResponderMove: (_, g) => { if (Math.abs(g.dx) > 8) now.current.hold(true); to(from + g.dx); },
       onPanResponderRelease: end,
       onPanResponderTerminate: end,
@@ -105,8 +113,12 @@ export function Flow({ match, stats, w, h }) {
   }
   const said = on == null ? null : standing(match, stats, on);
   const v = on == null ? 0 : stats.flow[on];
+  const last = stats.flow.length - 1;
+  const pins = on == null ? words : NONE;
+  const edge = { from: 0, to: w };
   return (
     <View
+      ref={view}
       accessible
       accessibilityRole="image"
       accessibilityLabel={`Point by point: ${long(stats.minutes)}, ${stats.played} points. ${marks.map((m) => `${m.words.join(' ')} in the ${m.set}`).join('. ')}`}
@@ -116,11 +128,16 @@ export function Flow({ match, stats, w, h }) {
         <Tx maxFontSizeMultiplier={1.15} numberOfLines={1} style={[T.body, T.num, { color: C.soft }]}>{on == null ? long(stats.minutes) : v ? `${Math.abs(v)} ${v > 0 ? 'ahead' : 'behind'}` : 'Level'}</Tx>
       </View>
       <View style={{ width: w, height: tall }}>
-        <Drawn {...{ stats, at, w, h: tall }} pins={on == null ? words : NONE} />
+        <Ruled {...{ stats, at, w, h: tall }} />
+        <Wiped line={line} {...edge} h={tall}><Drawn {...{ at, w, h: tall }} /></Wiped>
+        {pins.some((p) => p.at === last) ? null : <Dot line={line} {...edge} x={at.x(last)} y={at.y(last)} r={4.5} wide={0} fill={at.y(last) > at.base + 1 ? C.soft : C.you} />}
+        {pins.map((p) => <Dot key={p.at} line={line} {...edge} x={p.x} y={p.y} r={4.5} wide={2.2} fill={C.bg} ring={C.ink} />)}
         {on == null ? words.map((p) => (
-          <View key={p.at} style={[s.mark, { left: p.left, top: p.top, width: p.width }]}>
-            {p.words.map((t) => <Tx key={t} maxFontSizeMultiplier={1} numberOfLines={1} style={[s.words, { textAlign: p.right ? 'right' : 'left' }]}>{t}</Tx>)}
-          </View>
+          <Come key={p.at} at={reached(line, p.x, 0, w, 60)}>
+            <View style={[s.mark, { left: p.left, top: p.top, width: p.width }]}>
+              {p.words.map((t) => <Tx key={t} maxFontSizeMultiplier={1} numberOfLines={1} style={[s.words, { textAlign: p.right ? 'right' : 'left' }]}>{t}</Tx>)}
+            </View>
+          </Come>
         )) : (
           <View style={[s.lens, { transform: [{ translateX: at.x(on) - LENS / 2 }, { translateY: at.y(on) - LENS / 2 }] }]}>
             <Glass style={s.glass}><View style={s.dot} /></Glass>

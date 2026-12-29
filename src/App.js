@@ -9,6 +9,7 @@ import { AccessibilityInfo, Animated, BackHandler, Easing, Platform, StyleSheet,
 import { SafeAreaProvider, SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { previewed, previewFade, previewInset, previewScreen, previewThen } from './preview';
+import { Opening } from './ui/drawn';
 import { FloatHost } from './ui/float';
 import { liquidGlass } from './ui/glass';
 import { useGroundPace, Wash } from './ui/ground';
@@ -88,9 +89,11 @@ function Pages() {
   useNamesRecorded(at);
   const come = useRef(new Animated.Value(1)).current;
   const comeIn = useRef(new Animated.Value(1)).current; // a sheet's own pages
+  const opening = useRef('up'); // how the page shown now got there: one come back to has been drawn before (ui/drawn.js)
   const show = (next, still = false) => {
     const was = sheetFrom(pages);
     const is = sheetFrom(next);
+    opening.current = still || next.length < pages.length ? null : 'up';
     setPages(next);
     // a sheet coming up or put away moves by itself, and nothing else does
     if ((was < 0) !== (is < 0)) { comeIn.setValue(1); return; }
@@ -180,6 +183,7 @@ function Pages() {
     return () => clearTimeout(soon);
   }, []);
   return (
+    <Opening.Provider value={opening.current}>
     <View style={[s.fill, { backgroundColor: C.bg }]}>
       <StatusBar style={C.dark ? 'light' : 'dark'} />
       <Lit quiet={page.at === 'board'} />
@@ -198,6 +202,7 @@ function Pages() {
         ) : null}
       </Sheet>
     </View>
+    </Opening.Provider>
   );
 }
 

@@ -10,6 +10,7 @@ import { statsFor, tallyOf } from '../core/players';
 import { hours } from '../core/stats';
 import { forget, useShown } from '../shown';
 import { Panel } from '../ui/card';
+import { Opening } from '../ui/drawn';
 import { GearIcon, ShareIcon } from '../ui/icons';
 import { Choice, Figures, Go, Row, Rows, Section, Tx } from '../ui/kit';
 import { Page, usePaneWidth, useShape } from '../ui/page';
@@ -71,7 +72,12 @@ export default function Matches({ go, back, tab, root }) {
   let right = null;
   if (open && match) {
     const stats = statsFor(match);
-    right = <View key={match.id} style={own.parts}><Story match={match} stats={stats} small room={room} h={214} /><Summary match={match} /><Telling match={match} stats={stats} most={3} onAll={() => go('numbers', match.id)} /></View>;
+    // one picked draws its line in, as a match opened does; the one there to begin with has it
+    right = (
+      <Opening.Provider value={picked ? 'here' : null}>
+        <View key={match.id} style={own.parts}><Story draws match={match} stats={stats} small room={room} h={214} /><Summary match={match} /><Telling match={match} stats={stats} most={3} onAll={() => go('numbers', match.id)} /></View>
+      </Opening.Provider>
+    );
   } else if (open) right = <View />;
   return (
     <>

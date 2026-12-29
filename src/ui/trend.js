@@ -1,11 +1,12 @@
 /* Trends' own drawings (screens/Trends.js): a figure's small line from match to match, the row it stands in, the chart of two
    stretches of matches side by side, bars, a table set by set, and two figures beside each other. A row or a chart is pressed to
    ask what it means (screens/Insight.js); each drawing says all of itself to VoiceOver in words. A drawing is as wide as it is measured to be, never a shape sized in percent
-   (card.js). */
+   (card.js). What is opened draws itself in (drawn.js); the small lines in a list are still. */
 import React, { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Animated, Pressable, StyleSheet, View } from 'react-native';
 import Svg, { Circle, Line as Stroke, Path, Rect } from 'react-native-svg';
 import { through } from '../core/chart';
+import { Come, Dot, inTurn, reached, useDrawn, Wiped } from './drawn';
 import { Chevron } from './icons';
 import { oneLine, SIDE, Tx } from './kit';
 import { themed, useBig, useColours, useType } from './theme';
@@ -89,9 +90,6 @@ export function TrendRow({ figure: f, onPress, soft }) {
   return <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityHint="Says what it means" onPress={onPress} style={({ pressed }) => [s.row, { opacity: pressed ? 0.5 : 1 }]}>{inside}</Pressable>;
 }
 
-/* A figure over the matches it is counted from, the latest last: the stretch looked at on a band, its dots filled, and the stretch
-   before it hollow, each with its own average as a dotted line. span: how many matches are in each (0: nothing is compared, and every
-   dot is filled). days: the first and the last, as they are written. */
 /* A chart's scale: from a round figure under the least to one over the most, in two to four round steps. In whole numbers. */
 export function scaleOf(values) {
   const low = Math.min(...values);
@@ -109,11 +107,16 @@ const AXIS = 44;
 const END = 10;
 const TOP = 12;
 const FOOT = 12;
+/* A figure over the matches it is counted from, the latest last: the stretch looked at on a band, its dots filled, and the stretch
+   before it hollow, each with its own average as a dotted line. span: how many matches are in each (0: nothing is compared, and every
+   dot is filled). days: the first and the last, as they are written. Opened, its line goes from match to match, and each stretch's
+   average is there once its matches are. */
 export function Stretch({ figure: f, span, over, days, label }) {
   const C = useColours();
   const T = useType();
   const s = useS();
   const [w, setW] = useState(0);
+  const { view, line, after } = useDrawn(w > 0);
   const by = 10 ** f.decimals;
   const { lo, hi, ticks } = scaleOf([...f.points.map((p) => p.value), f.value, f.before].filter((v) => v != null).map((v) => v * by));
   const n = Math.max(over, 2);
@@ -122,19 +125,23 @@ export function Stretch({ figure: f, span, over, days, label }) {
   const write = (v) => (v / by).toFixed(f.decimals);
   const latest = (back) => !span || back < span;
   const from = span && n > span ? (x(span) + x(span - 1)) / 2 : AXIS;
+  const edge = { from: x(f.points[0].back) - 6, to: w }; // where the line's edge starts, and where it ends up
+  const mean = (first, last, v, colour) => <Svg width={w} height={TALL}><Stroke x1={x(first)} x2={x(last)} y1={y(v)} y2={y(v)} stroke={colour} strokeWidth={2} strokeDasharray="2 5" strokeLinecap="round" /></Svg>;
   return (
-    <View accessible accessibilityRole="image" accessibilityLabel={label} onLayout={(e) => setW(Math.round(e.nativeEvent.layout.width))}>
+    <View ref={view} accessible accessibilityRole="image" accessibilityLabel={label} onLayout={(e) => setW(Math.round(e.nativeEvent.layout.width))}>
       <View style={{ height: TALL }}>
         {w ? (
           <>
             <Svg width={w} height={TALL} style={StyleSheet.absoluteFill}>
               {span ? <Rect x={from} y={TOP - 6} width={w - from} height={TALL - TOP - FOOT + 12} rx={10} fill={C.you} opacity={C.dark ? 0.08 : 0.07} /> : null}
               {ticks.map((t) => <Stroke key={t} x1={AXIS} x2={w} y1={y(t / by)} y2={y(t / by)} stroke={C.line} strokeWidth={1} />)}
-              {span && f.before != null && n >= 2 * span ? <Stroke x1={x(2 * span - 1)} x2={x(span)} y1={y(f.before)} y2={y(f.before)} stroke={C.faint} strokeWidth={2} strokeDasharray="2 5" strokeLinecap="round" /> : null}
-              {span ? <Stroke x1={x(span - 1)} x2={x(0)} y1={y(f.value)} y2={y(f.value)} stroke={C.you} strokeWidth={2} strokeDasharray="2 5" strokeLinecap="round" /> : null}
-              <Path d={through(f.points.map((p) => [x(p.back), y(p.value)]))} fill="none" stroke={C.you} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
-              {f.points.map((p) => <Circle key={p.back} cx={x(p.back)} cy={y(p.value)} r={p.back === 0 ? 5 : 3.5} fill={latest(p.back) ? C.you : C.bg} stroke={C.you} strokeWidth={2} />)}
             </Svg>
+            {span && f.before != null && n >= 2 * span ? <Come at={reached(line, x(span), edge.from, edge.to, 70)}>{mean(2 * span - 1, span, f.before, C.faint)}</Come> : null}
+            {span ? <Come at={after}>{mean(span - 1, 0, f.value, C.you)}</Come> : null}
+            <Wiped line={line} {...edge} h={TALL}>
+              <Svg width={w} height={TALL}><Path d={through(f.points.map((p) => [x(p.back), y(p.value)]))} fill="none" stroke={C.you} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" /></Svg>
+            </Wiped>
+            {f.points.map((p) => <Dot key={p.back} line={line} {...edge} x={x(p.back)} y={y(p.value)} r={p.back === 0 ? 5 : 3.5} fill={latest(p.back) ? C.you : C.bg} ring={C.you} />)}
             {ticks.map((t, k) => <Tx key={t} {...hidden} numberOfLines={1} maxFontSizeMultiplier={1} style={[T.foot, T.num, s.tick, { top: y(t / by) - 9 }]}>{`${write(t)}${f.percent && k === ticks.length - 1 ? '%' : ''}`}</Tx>)}
           </>
         ) : null}
@@ -153,15 +160,18 @@ export function Stretch({ figure: f, span, over, days, label }) {
 export function Bars({ of }) {
   const T = useType();
   const s = useS();
+  const [w, setW] = useState(0);
+  const { view, line } = useDrawn(w > 0, { takes: 900 });
+  const long = (b) => Math.max(8, (w * Math.max(2, Math.min(100, b.percent))) / 100);
   return (
-    <View style={s.bars}>
-      {of.map((b) => (
+    <View ref={view} style={s.bars} onLayout={(e) => setW(Math.round(e.nativeEvent.layout.width) - 2 * SIDE)}>
+      {of.map((b, i) => (
         <View key={b.title} style={s.bar} accessible accessibilityLabel={`${b.title}: ${b.percent}% of ${b.of}`}>
           <View style={s.barWords}>
             <Tx style={[s.name, s.grow]}>{b.title}</Tx>
             <Tx style={T.foot}><Tx style={[s.figure, T.num]}>{`${b.percent}%`}</Tx>{` of ${b.of}`}</Tx>
           </View>
-          <View style={s.track}><View style={[s.filled, { width: `${Math.max(2, Math.min(100, b.percent))}%` }]} /></View>
+          <View style={s.track}>{w > 0 ? <Animated.View style={[s.filled, { width: long(b), transform: [{ translateX: inTurn(line, i, of.length, [-long(b), 0]) }] }]} /> : null}</View>
         </View>
       ))}
     </View>
@@ -179,6 +189,7 @@ export function Clock({ quarters, label }) {
   const T = useType();
   const s = useS();
   const [w, setW] = useState(0);
+  const { view, line } = useDrawn(w > 0, { takes: 900 });
   const reach = Math.max(10, Math.ceil(Math.max(...quarters.map((q) => Math.abs(q.percent - 50))) / 5) * 5);
   const tallOf = (q) => Math.max(3, (Math.abs(q.percent - 50) / reach) * HALF);
   const room = (up) => Math.max(10, ...quarters.filter((q) => (q.percent >= 50) === up).map(tallOf)) + 6;
@@ -187,16 +198,21 @@ export function Clock({ quarters, label }) {
   const mid = OVER + room(true);
   const all = mid + room(false) + UNDER;
   return (
-    <View accessible accessibilityRole="image" accessibilityLabel={label} onLayout={(e) => setW(Math.round(e.nativeEvent.layout.width))}>
+    <View ref={view} accessible accessibilityRole="image" accessibilityLabel={label} onLayout={(e) => setW(Math.round(e.nativeEvent.layout.width))}>
       <View style={{ height: all }}>
         {w ? (
           <>
+            {/* each comes out of the line, up or down, in the order the minutes were played */}
+            {quarters.map((q, i) => {
+              const tall = tallOf(q);
+              const up = q.percent >= 50;
+              return (
+                <View key={q.label} style={[s.slot, { left: i * slot + (slot - wide) / 2, top: up ? mid - tall : mid, width: wide, height: tall }]}>
+                  <Animated.View style={{ height: tall, borderRadius: Math.min(4, tall / 2), backgroundColor: up ? C.you : C.faint, transform: [{ translateY: inTurn(line, i, quarters.length, [up ? tall : -tall, 0]) }] }} />
+                </View>
+              );
+            })}
             <Svg width={w} height={all} style={StyleSheet.absoluteFill}>
-              {quarters.map((q, i) => {
-                const tall = tallOf(q);
-                const up = q.percent >= 50;
-                return <Rect key={q.label} x={i * slot + (slot - wide) / 2} y={up ? mid - tall : mid} width={wide} height={tall} rx={Math.min(4, tall / 2)} fill={up ? C.you : C.faint} />;
-              })}
               <Stroke x1={0} x2={w - SAID + 4} y1={mid} y2={mid} stroke={C.ink} strokeOpacity={0.5} strokeWidth={1.5} strokeDasharray="2 5" strokeLinecap="round" />
             </Svg>
             {quarters.map((q, i) => <Tx key={q.label} {...hidden} {...oneLine(0.7)} maxFontSizeMultiplier={1.15} style={[s.over, T.num, { left: i * slot, width: slot }]}>{`${q.percent}%`}</Tx>)}
@@ -304,8 +320,9 @@ const useS = themed((C) => StyleSheet.create({
   bars: { gap: 16, paddingHorizontal: SIDE, paddingVertical: 16 },
   bar: { gap: 7 },
   barWords: { flexDirection: 'row', alignItems: 'baseline', flexWrap: 'wrap', columnGap: 10 },
-  track: { height: 8, borderRadius: 4, backgroundColor: C.fill },
+  track: { height: 8, borderRadius: 4, backgroundColor: C.fill, overflow: 'hidden' },
   filled: { height: 8, borderRadius: 4, backgroundColor: C.you },
+  slot: { position: 'absolute', overflow: 'hidden' },
   over: { position: 'absolute', top: 0, textAlign: 'center', color: C.ink, fontSize: 14, lineHeight: 18, fontWeight: '700' },
   under2: { position: 'absolute', bottom: 0, textAlign: 'center' },
   half: { position: 'absolute', right: 0, width: SAID - 6, textAlign: 'right' },

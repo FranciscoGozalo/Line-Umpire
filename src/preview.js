@@ -31,6 +31,7 @@ export const previewPlace = (sample && sample.place) || null; // where the match
 export const previewThen = (sample && sample.then) || null; // the page to open from the one shown, as the app opens it (App.js)
 export const previewFade = (sample && sample.fade) || null; // how a page comes in, where a photograph asks: veil or opacity (App.js)
 export const previewGround = (sample && sample.ground) || null; // the light on the ground moving, where a photograph is not what is wanted: calm or lively (ui/ground.js)
+export const previewDraw = sample && sample.draw != null ? sample.draw : null; // how far a drawing has drawn itself in, 0 to 1 (ui/drawn.js)
 export const previewEdge = !!(sample && sample.edge); // a page's top edge as it is once scrolled (ui/page.js)
 export const previewEnd = !!(sample && sample.end); // a page scrolled to its foot (ui/page.js)
 export const previewInset = null;

@@ -31,20 +31,49 @@ function drawn(points) {
 }
 /* A curve through every one of its points, for a line with a dot at each: level where the points turn, so that it never goes
    higher or lower than they do. */
-export function through(points) {
-  const at = (...n) => n.map((v) => v.toFixed(1)).join(' ');
+// How steep it is at each of them.
+function leans(points) {
   const rise = points.slice(1).map((p, i) => (p[1] - points[i][1]) / (p[0] - points[i][0]));
-  const lean = points.map((_, i) => {
+  return points.map((_, i) => {
     if (!i || i === points.length - 1) return rise[i ? i - 1 : 0];
     const [a, b] = [rise[i - 1], rise[i]];
     return a * b <= 0 ? 0 : (2 * a * b) / (a + b);
   });
+}
+export function through(points) {
+  const at = (...n) => n.map((v) => v.toFixed(1)).join(' ');
+  const lean = leans(points);
   return points.map((p, i) => {
     if (!i) return `M${at(...p)}`;
     const q = points[i - 1];
     const third = (p[0] - q[0]) / 3;
     return `C${at(q[0] + third, q[1] + lean[i - 1] * third, p[0] - third, p[1] - lean[i] * third, ...p)}`;
   }).join('');
+}
+
+// How high that curve is at x, between its first point and its last.
+export function heightAt(points, x) {
+  const i = Math.max(1, points.findIndex((p) => p[0] >= x));
+  const [q, p] = [points[i - 1], points[i]];
+  const lean = leans(points);
+  const third = (p[0] - q[0]) / 3;
+  const t = Math.max(0, Math.min(1, (x - q[0]) / (p[0] - q[0])));
+  const u = 1 - t;
+  return u ** 3 * q[1] + 3 * u * u * t * (q[1] + lean[i - 1] * third) + 3 * u * t * t * (p[1] - lean[i] * third) + t ** 3 * p[1];
+}
+/* Where a few words stand by one of its points: { left, top }, over it, or under it where the curve would run through them there and
+   wouldn't here (Francisco, 29 December 2026: "minor tweaks and polishing"; a line falling to its last match ran behind that match's
+   own figure). wide, tall: the words' own size; from, to: the room across; off: how far from the point they stand. */
+export function wordsBy(points, n, { wide, tall, from, to, off = 11 }) {
+  const [px, py] = points[n];
+  const left = Math.max(from, Math.min(to - wide, px - wide / 2));
+  const run = (top) => {
+    let over = 0;
+    for (let x = Math.max(left, points[0][0]); x <= Math.min(left + wide, points[points.length - 1][0]); x += 2) { const y = heightAt(points, x); if (y > top - 1 && y < top + tall + 1) over++; }
+    return over;
+  };
+  const [up, down] = [py - off - tall, py + off];
+  return { left, top: run(up) > run(down) ? down : up };
 }
 
 /* The wearer's heart rate from the first point to the last (stats.js pulse), as the same curve: { x(at), path, ticks: [{ beat, y }],

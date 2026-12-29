@@ -193,6 +193,8 @@ export function sampleFor(query) {
     fade: q.fade || null,
     // the light on the ground moving as it does in use (ground=calm or lively): a photograph is of it at rest (ui/ground.js)
     ground: q.ground || null,
+    // a chart as it draws itself in, so many hundredths of the way (draw=40): a photograph is of it done (ui/drawn.js)
+    draw: q.draw ? Math.max(0, Math.min(100, Number(q.draw) || 0)) / 100 : null,
     // a page's top edge as it is once the page has been scrolled, where no finger can scroll it (edge=1; ui/page.js)
     edge: !!q.edge,
     insight: q.insight || null, // apple: what a figure in Trends means as Apple's model wrote it; writing: while it does
