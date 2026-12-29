@@ -143,6 +143,13 @@ enum Shot: Int {
     var words: String { self == .ace ? "Ace" : "Winner" }
 }
 
+/// The half of the court somebody receives in, in doubles: the deuce court is on their right as they face the net, the ad court on their left.
+enum Court: Character, CaseIterable {
+    case ad = "A", deuce = "D"
+    var words: String { self == .ad ? "Ad" : "Deuce" }
+    var side: String { self == .ad ? "Left" : "Right" }
+}
+
 struct Match: Equatable {
     var id: String
     var rev = 1
@@ -171,6 +178,12 @@ struct Match: Equatable {
     /// In doubles, which of each pair serves first, set by set: "01" is side 0's first player and side 1's second, "-" one
     /// nobody has said. A set nobody has said anything of goes as the one before it.
     private(set) var order = ""
+    /// In doubles, the court the wearer receives in, set by set: "DA" is the deuce court in the first and the ad court in the second,
+    /// "-" a set nobody has said it of. A pair keeps to its courts for a set, and may change them as the next begins.
+    private(set) var receives = ""
+    /// The wearer's heart rate all through the match, two hexadecimal digits for every five seconds from the start of play, "00" where
+    /// there was none; empty when it wasn't measured. Theirs alone: iPhone sends it nowhere (src/core/sync.js bare).
+    private(set) var beats = ""
     private(set) var toss: Toss? = nil
     private(set) var body: Measured? = nil
     var ended: Double? = nil
@@ -232,6 +245,9 @@ struct Match: Equatable {
         second = (dict["second"] as? NSNumber)?.boolValue ?? false
         let said = dict["order"] as? String ?? ""
         order = said.count % 2 == 0 && said.count <= 6 && said.allSatisfy { "01-".contains($0) } ? said : ""
+        let courts = dict["receives"] as? String ?? ""
+        receives = courts.count <= 3 && courts.allSatisfy { "DA-".contains($0) } && courts.contains(where: { $0 != "-" }) ? courts : ""
+        self.beats = Match.line(of: Match.readings(dict["beats"] as? String ?? ""))
         toss = Toss(dict["toss"] as? [String: Any])
         if let b = dict["body"] as? [String: Any] {
             func count(_ key: String) -> Int { max(0, (b[key] as? NSNumber)?.intValue ?? 0) }
@@ -250,6 +266,9 @@ struct Match: Equatable {
     /// For keeping and for sending: plain values, nothing null.
     var plain: [String: Any] {
         var out: [String: Any] = ["v": 2, "id": id, "rev": rev, "at": at, "setup": setup.plain, "won": won, "when": when, "faults": faults, "shots": shots, "pulse": pulse, "filled": filled, "second": second, "order": order]
+        // left out where there is nothing to say, so that a match without them is the match it always was
+        if !receives.isEmpty { out["receives"] = receives }
+        if !beats.isEmpty { out["beats"] = beats }
         if let toss { out["toss"] = ["won": toss.won, "serve": toss.serve] as [String: Any] }
         if let body { out["body"] = ["kcal": body.kcal, "heart": body.heart, "peak": body.peak, "metres": body.metres] }
         if let ended { out["ended"] = ended }
@@ -324,6 +343,63 @@ struct Match: Equatable {
     /// The answer to asks, said: before the first point as the match begins, later as that pair's first game does.
     func answered(server: Bool) -> [Line] {
         won.isEmpty ? opening() : [server ? serving : nil].compactMap { $0 }
+    }
+
+    // MARK: Where the wearer receives
+
+    /// The court they receive in, in a set (0, 1 or 2); nil where it hasn't been said.
+    func receives(in set: Int) -> Court? {
+        let all = Array(receives)
+        return set < all.count ? Court(rawValue: all[set]) : nil
+    }
+    /// The court they had last, in the set being played or the latest before it that it was said of: what is marked when it is asked again.
+    var receivedLast: Court? {
+        for set in stride(from: score.sets.count, through: 0, by: -1) { if let court = receives(in: set) { return court } }
+        return nil
+    }
+    /// Whether it has to be asked before the next point: as their pair receives for the first time in a set, once it is known who serves.
+    var asksCourt: Bool {
+        setup.doubles && !isOver && waits == nil && asks == nil && score.turnNow.side == 1 && receives(in: score.sets.count) == nil
+    }
+    /// The answer, and what the row under the court changes: the court they receive in for the set being played.
+    mutating func takes(_ court: Court, at time: Double = Match.now()) {
+        guard setup.doubles, !isOver, receives(in: score.sets.count) != court else { return }
+        var all = Array(receives)
+        while all.count <= score.sets.count { all.append("-") }
+        all[score.sets.count] = court.rawValue
+        receives = String(all)
+        changed(time)
+    }
+
+    // MARK: The heart, all through
+
+    /// A heart rate and when it was read (ms).
+    struct Reading: Equatable { var at: Double, beat: Int }
+    /// Seconds from one kept to the next, and the four hours after which no more are (match.js BEAT_EVERY, beatsOf).
+    private static let every: Double = 5, most = 4 * 3600 / 5
+
+    private static func readings(_ line: String) -> [Int] {
+        let all = Array(line.utf8)
+        guard all.count % 2 == 0, all.count <= 2 * most, all.allSatisfy({ (0x30...0x39).contains($0) || (0x61...0x66).contains($0) }) else { return [] }
+        func digit(_ i: Int) -> Int { Int(all[i]) - (all[i] < 0x61 ? 0x30 : 0x61 - 10) }
+        return stride(from: 0, to: all.count, by: 2).map { digit($0) * 16 + digit($0 + 1) }
+    }
+    private static func line(of all: [Int]) -> String {
+        all.contains { $0 > 0 } ? all.map { ($0 < 16 ? "0" : "") + String($0, radix: 16) }.joined() : ""
+    }
+
+    /// What was read of the heart since the last point, kept in its place. It is only ever kept with something else (a point, a fault), so
+    /// that it costs no writing and no sending of its own.
+    mutating func heard(_ read: [Reading]) {
+        guard !read.isEmpty, let start = from ?? began else { return }
+        var all = Match.readings(beats)
+        for one in read {
+            let place = Int(((one.at - start) / 1000 / Match.every).rounded(.down)), beat = Match.beat(one.beat)
+            guard beat > 0, place >= 0, place < Match.most else { continue }
+            while all.count <= place { all.append(0) }
+            all[place] = beat
+        }
+        beats = Match.line(of: all)
     }
 
     // MARK: Before the first point

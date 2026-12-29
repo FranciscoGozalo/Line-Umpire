@@ -47,12 +47,29 @@ for (i, one) in list.enumerated() {
         check("the answer", said(m.answered(server: names)), [asked[2], asked[3]], at)
         check("who serves then", [shown(m)], [asked[4]], at)
     }
+    // the court they receive in: asked when iPhone would ask, with the one they had, and answered as there
+    func court(_ asked: Any?, _ at: String) {
+        guard let asked = asked as? [String] else {
+            if m.asksCourt { fail("\(at): asks which court they receive in, and iPhone doesn't") }
+            return
+        }
+        check("which court they receive in", [m.asksCourt ? "1" : "0", m.receivedLast.map { String($0.rawValue) } ?? "-"], Array(asked.prefix(2)), at)
+        guard asked.count > 2 else { return }
+        let was = m
+        m.takes(Court(rawValue: Character(asked[2]))!, at: m.at)
+        check("the court said", [m.receives, String(m.receivedLast!.rawValue)], Array(asked.dropFirst(3)), at)
+        if m.asksCourt || m.rev != was.rev + 1 || m.won != was.won || m.server != was.server { fail("\(at): the court said isn't all that has changed") }
+        let same = m
+        m.takes(Court(rawValue: Character(asked[2]))!)
+        if m != same { fail("\(at): the same court said again is a change") }
+    }
     let toss = one["tossed"] as! [[String]]
     for (n, serve) in [true, false].enumerated() {
         check("what they chose", said(Calls.tossed(i % 2, serve: serve, m.who, way: i)), toss[n], "match \(i)")
     }
     check("who won the toss", said(Calls.tossWon(i % 2, m.who, way: i, doubles: m.setup.doubles)), toss[2], "match \(i)")
     answer(one["first"], "match \(i)")
+    court(one["side"], "match \(i)")
     check("the opening", said(m.opening()), one["start"] as! [String], "match \(i)")
     for (n, step) in (one["steps"] as! [[String: Any]]).enumerated() {
         let at = "match \(i), point \(n + 1)"
@@ -89,6 +106,7 @@ for (i, one) in list.enumerated() {
             check("Time", said(m.time(server: names)), step["time"] as! [String], at)
         }
         answer(step["asked"], at)
+        court(step["court"], at)
         if let put = step["put"] as? [Any] {
             m.serves((put[0] as! NSNumber).intValue, (put[1] as! NSNumber).intValue, at: m.at + 2000)
             check("the server put right", [shown(m)], [put[2] as! String], at)
@@ -107,13 +125,35 @@ for (i, one) in list.enumerated() {
     check("how each was won", [m.shots], [one["shots"] as! String], "match \(i)")
     check("the heart rate at each", m.pulse.map { "\($0)" }, (one["pulse"] as! [NSNumber]).map { "\($0)" }, "match \(i)")
     check("who serves first", [m.order], [one["order"] as! String], "match \(i)")
+    check("the courts they received in", [m.receives], [one["receives"] as? String ?? ""], "match \(i)")
     check("when each was given", m.when.map { "\($0)" }, (one["when"] as! [NSNumber]).map { "\($0)" }, "match \(i)")
     check("the result", [m.result], [one["result"] as! String], "match \(i)")
     m.measured(Measured(kcal: 412, heart: 131, peak: 168, metres: 3140))
+    m.heard([Match.Reading(at: m.at, beat: 131), Match.Reading(at: m.at + 7000, beat: 128)])
+    if i < 3 && m.beats.isEmpty { fail("match \(i): nothing kept of the heart") }
     // as it is kept and sent, and read back
     let kept = try! JSONSerialization.data(withJSONObject: m.plain)
     let back = Match(try! JSONSerialization.jsonObject(with: kept) as? [String: Any])
     if back != m { fail("match \(i): kept and read back, it is another match") }
+}
+
+// the heart's line: a reading every five seconds from the start of play, the last of any two in one place, nothing where there was none,
+// nothing before play or that can't be a heart rate, and no more than four hours of it. test/trends.test.mjs reads the same line back.
+var beating = Match(Setup(), at: 1000)
+beating.plays(at: 100000)
+let atRest = beating.rev
+beating.heard([(99000, 90), (100000, 96), (104900, 97), (105000, 104), (121000, 255), (125400, 160)].map { Match.Reading(at: $0.0, beat: $0.1) })
+beating.heard([])
+beating.heard([Match.Reading(at: 131000, beat: 152), Match.Reading(at: 100000 + 4 * 3600 * 1000, beat: 120)])
+if beating.beats != "6168000000a098" || beating.rev != atRest || Match(beating.plain) != beating { print("the heart's line: \(beating.beats)"); exit(1) }
+var lines = beating.plain
+for (given, read) in [("6168", "6168"), ("0000", ""), ("616", ""), ("6A68", ""), ("+f68", ""), ("", "")] {
+    lines["beats"] = given
+    if Match(lines)!.beats != read { print("the heart's line \(given) is read as \(Match(lines)!.beats)"); exit(1) }
+}
+for (given, read) in [("DA", "DA"), ("-A", "-A"), ("--", ""), ("X", ""), ("DADA", ""), ("d", "")] {
+    lines["receives"] = given
+    if Match(lines)!.receives != read { print("the courts \(given) are read as \(Match(lines)!.receives)"); exit(1) }
 }
 
 // two workouts of one match are one: 300 kcal at 140 and 100 at 120 is 135, and a piece with no heart rate changes none

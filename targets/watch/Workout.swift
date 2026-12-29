@@ -16,6 +16,17 @@ final class Pulse: ObservableObject {
     static let shared = Pulse()
     @Published private(set) var heart = 0
     @Published private(set) var kcal = 0
+    // every reading since the last point, with when it was made: a point takes them with it (Match.heard)
+    private var line: [Match.Reading] = []
+
+    func read(_ heart: Int, at date: Date) {
+        let one = Match.Reading(at: (date.timeIntervalSince1970 * 1000).rounded(), beat: heart)
+        if heart > 0, one != line.last { line.append(one) }
+    }
+    func drain() -> [Match.Reading] {
+        defer { line = [] }
+        return line
+    }
 
     func set(heart: Int, kcal: Int) {
         if heart != self.heart { self.heart = heart }
@@ -152,10 +163,13 @@ final class Workout: NSObject, HKWorkoutSessionDelegate, HKLiveWorkoutBuilderDel
     func workoutBuilder(_ workoutBuilder: HKLiveWorkoutBuilder, didCollectDataOf collectedTypes: Set<HKSampleType>) {
         guard collectedTypes.contains(Workout.heart) || collectedTypes.contains(Workout.energy) else { return }
         let heart = Int((workoutBuilder.statistics(for: Workout.heart)?.mostRecentQuantity()?.doubleValue(for: Workout.beats) ?? 0).rounded())
+        let read = collectedTypes.contains(Workout.heart) ? workoutBuilder.statistics(for: Workout.heart)?.mostRecentQuantityDateInterval()?.end : nil
         let kcal = Int((workoutBuilder.statistics(for: Workout.energy)?.sumQuantity()?.doubleValue(for: .kilocalorie()) ?? 0).rounded())
         DispatchQueue.main.async {
             // one that has just ended says nothing more
-            if self.builder === workoutBuilder { Pulse.shared.set(heart: heart, kcal: kcal) }
+            guard self.builder === workoutBuilder else { return }
+            Pulse.shared.set(heart: heart, kcal: kcal)
+            if let read { Pulse.shared.read(heart, at: read) }
         }
     }
 

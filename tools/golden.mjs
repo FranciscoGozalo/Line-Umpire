@@ -8,7 +8,7 @@ import { board, isDecider, point, restAfter, turnNow } from '../src/core/score.j
 import { tossWon, tossed, whoFor, words } from '../src/core/calls.js';
 import { idsOf } from '../src/core/lines.js';
 import { END, flick, lettersOf, pose } from '../src/core/coin.js';
-import { answered, asks, begin, fault, give, letServe, resultOf, sayAgain, serverOf, serves, setScore, sideNames, startMatch, stateOf, takeBack, timeUp } from '../src/core/match.js';
+import { answered, asks, asksCourt, receivedLast, takes, begin, fault, give, letServe, resultOf, sayAgain, serverOf, serves, setScore, sideNames, startMatch, stateOf, takeBack, timeUp } from '../src/core/match.js';
 
 const NAMES = [
   [['', ''], ['', '']], [['Ana', ''], ['Ben', '']], [['Morag', 'Ewan'], ['Priya', 'Sam']], [['', ''], ['Zoë', '']], [['Isla', 'Tom'], ['', '']],
@@ -76,7 +76,19 @@ export function golden({ matches = 40, seed = 11 } = {}) {
       m = serves(m, side, player, m.at + 2000).match;
       return [String(side), String(player), ...said(answered(m, how).call), shown(m)];
     };
+    // in doubles, the court they receive in: asked as their pair receives for the first time in a set, answered with either, and in one
+    // match of four never answered, so that it goes on being asked while they receive
+    const stand = random(seed * 1000 + 300 + i);
+    const court = () => {
+      if (setup.kind !== 'doubles') return null;
+      const had = receivedLast(m) || '-', asked = asksCourt(m);
+      if (!asked || i % 4 === 3) return [asked ? '1' : '0', had];
+      const to = stand() < 0.5 ? 'D' : 'A';
+      m = takes(m, to, m.at); // at once, so that the times of the points stay as they were
+      return ['1', had, to, m.receives, receivedLast(m)];
+    };
     const first = answer();
+    const side = court();
     const start = said(begin(m).call);
     let n = 0;
     while (!stateOf(m).over && n < 900) {
@@ -103,6 +115,8 @@ export function golden({ matches = 40, seed = 11 } = {}) {
       if (n % 9 === 0) Object.assign(step, { back: said(takeBack(m).call), again: said(sayAgain(m).call), time: said(timeUp(m, how).call) });
       const asked = answer();
       if (asked) step.asked = asked;
+      const where = court();
+      if (where) step.court = where;
       // once: it was the other of the two, or the other side altogether
       if (n === 40 && !stateOf(m).over) {
         const to = [i % 4 < 2 ? 0 : 1, i % 2];
@@ -123,7 +137,7 @@ export function golden({ matches = 40, seed = 11 } = {}) {
       }
       steps.push(step);
     }
-    out.push({ id: m.id, at, setup: began, toss: m.toss, tossed: toss, ends, loud, names, first, start, steps, order: m.order, won: m.won, filled: m.filled, when: m.when, faults: m.faults, shots: m.shots, pulse: m.pulse, result: resultOf(m).words });
+    out.push({ id: m.id, at, setup: began, toss: m.toss, tossed: toss, ends, loud, names, first, ...(side ? { side } : null), start, steps, order: m.order, ...(m.receives ? { receives: m.receives } : null), won: m.won, filled: m.filled, when: m.when, faults: m.faults, shots: m.shots, pulse: m.pulse, result: resultOf(m).words });
   }
   return out;
 }

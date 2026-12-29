@@ -6,7 +6,8 @@
 // A half takes the finger itself, so that one that drifts as it holds is still holding (Finger.swift).
 //
 // In doubles the server is asked for by name, once for each pair, as its first game begins (WhoServes); after that the
-// ball is beside the name serving. Before any of it, who serves first at all (Opening.swift).
+// ball is beside the name serving. The court they receive in themselves is asked for too, once a set, as a pair may change courts when
+// a set begins (ReceivingSide). Before any of it, who serves first at all (Opening.swift).
 
 import SwiftUI
 import UIKit
@@ -40,6 +41,8 @@ struct CourtView: View {
                         FirstView(match: match, fit: fit) { tossing = true }
                     } else if let side = umpire.asks {
                         WhoServes(match: match, side: side, fit: fit)
+                    } else if umpire.asksCourt {
+                        ReceivingSide(match: match, fit: fit)
                     } else if match.waits == .play {
                         ReadyView(match: match, fit: fit)
                     } else {
@@ -48,6 +51,7 @@ struct CourtView: View {
                     }
                 }
                 .animation(.easeOut(duration: 0.2), value: umpire.asks)
+                .animation(.easeOut(duration: 0.2), value: umpire.asksCourt)
                 .animation(.easeOut(duration: 0.2), value: match.waits)
                 // Undo, above the court's left where a toolbar's button would stand: the court's own (UndoButton)
                 .overlay(alignment: .topLeading) { if match.waits != .server { UndoButton(match: match, fit: fit) } }
@@ -532,5 +536,68 @@ private struct WhoServes: View {
     private func shape(_ i: Int) -> UnevenRoundedRectangle {
         let small: CGFloat = fit(18, 22), foot: CGFloat = i == 1 ? fit(27, 36) : small
         return UnevenRoundedRectangle(topLeadingRadius: small, bottomLeadingRadius: foot, bottomTrailingRadius: foot, topTrailingRadius: small, style: .continuous)
+    }
+}
+
+/// Asked in doubles as their pair's first receiving game of a set begins (Francisco, 29 December 2026: "when doubles, add a button on the
+/// watch that asks the user which side he'll be taking… at the end of a set technically a user can switch"): which court they
+/// receive in. The court they had in the set before is lit, so that staying is one tap, and changing is one tap too.
+private struct ReceivingSide: View {
+    @EnvironmentObject private var umpire: Umpire
+    let match: Match
+    let fit: Fit
+
+    var body: some View {
+        VStack(spacing: fit(4, 5)) {
+            Text("Receiving Side?")
+                .font(.system(size: fit(17, 20), weight: .semibold))
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+                .frame(height: fit(22, 27))
+                .accessibilityAddTraits(.isHeader)
+            CourtHalves(fit: fit, lit: match.receivedLast, note: "Last Set") { umpire.takes($0) }
+        }
+    }
+}
+
+/// The two halves of the court somebody receives in, side by side as they are when facing the net: ad on the left, deuce on the right.
+/// lit: the one they have, or had, in lime. note: what is said under that one in place of its side.
+struct CourtHalves: View {
+    let fit: Fit
+    let lit: Court?
+    var note: String? = nil
+    let choose: (Court) -> Void
+
+    var body: some View {
+        HStack(spacing: fit(4, 5)) {
+            ForEach(Court.allCases, id: \.self) { court in
+                let on = court == lit
+                Button { choose(court) } label: {
+                    VStack(spacing: 2) {
+                        Text(court.words)
+                            .font(.system(size: fit(24, 29), weight: .semibold))
+                            .foregroundStyle(on ? Color.onLime : Color.white)
+                        Text(on ? note ?? court.side : court.side)
+                            .font(.system(size: fit(14, 16), weight: .medium))
+                            .foregroundStyle(on ? Color.onLime : Color.soft)
+                    }
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+                    .padding(.horizontal, 6)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .modifier(Glassy(shape: shape(court), tint: on ? Color.lime : nil))
+                    .contentShape(shape(court))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("\(court.words) court, on your \(court.side.lowercased())")
+                .accessibilityHint("You receive there in this set.")
+                .accessibilityAddTraits(on ? .isSelected : [])
+            }
+        }
+    }
+
+    private func shape(_ court: Court) -> UnevenRoundedRectangle {
+        let small: CGFloat = fit(18, 22), foot: CGFloat = fit(27, 36), left = court == .ad
+        return UnevenRoundedRectangle(topLeadingRadius: small, bottomLeadingRadius: left ? foot : small, bottomTrailingRadius: left ? small : foot, topTrailingRadius: small, style: .continuous)
     }
 }

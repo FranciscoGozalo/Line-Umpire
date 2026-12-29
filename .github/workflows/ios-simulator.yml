@@ -83,7 +83,7 @@ jobs:
       - name: Photograph the Watch app alone
         if: inputs.only == 'watch'
         env:
-          PAGES: ${{ inputs.pages || 'match fault let second double called advantage sudden rest time tiebreak serves doubles names long plain more server put court ending retired over format deuce faults warm warmed warmup alone pro' }}
+          PAGES: ${{ inputs.pages || 'match fault let second double called advantage sudden rest time tiebreak serves side switch doubles names long plain more moredoubles server siding put court ending retired over format deuce faults warm warmed warmup alone pro' }}
         run: |
           W=com.franciscogozalo.lineumpire.watchkitapp
           mkdir -p sim-shots
@@ -507,7 +507,7 @@ jobs:
           W=com.franciscogozalo.lineumpire.watchkitapp
           WATCHAPP="$IPHONE_APP/Watch/UmpireWatch.app"
           pages() {
-            for PAGE in start warm warmed first pair toss tossing tossed which ready players format deuce options faults match fault let second double called advantage sudden rest time warmup alone pro tiebreak serves doubles names long plain more server over; do
+            for PAGE in start warm warmed first pair toss tossing tossed which ready players format deuce options faults match fault let second double called advantage sudden rest time warmup alone pro tiebreak serves side switch doubles names long plain more moredoubles server siding over; do
               xcrun simctl terminate "$1" "$W" 2>/dev/null || true
               xcrun simctl launch "$1" "$W" -umpireShow "$PAGE"
               sleep 4

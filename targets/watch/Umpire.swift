@@ -309,6 +309,7 @@ final class Umpire: NSObject, ObservableObject {
         self.match = next
         watchCourt()
         before = nil
+        _ = Pulse.shared.drain()
         remember(setup.players.flatMap { $0 })
         WKInterfaceDevice.current().play(.start)
         if next.setup.format.warm { warmUp(until: Date().addingTimeInterval(TimeInterval(Score.warm))) }
@@ -402,6 +403,8 @@ final class Umpire: NSObject, ObservableObject {
     var isOver: Bool { match?.isOver == true }
     /// The side whose server is asked for before the next point, once what has just happened has been seen.
     var asks: Int? { lit == nil && warm == nil ? match?.asks : nil }
+    /// In doubles, whether they have to say which court they receive in, as their pair's first receiving game of a set begins.
+    var asksCourt: Bool { lit == nil && warm == nil && match?.asksCourt == true }
 
     // a second tap within a moment is the same finger, or a sleeve: Undo is for the rest
     private var again: Bool { Date().timeIntervalSince(lastTap) <= 0.6 }
@@ -438,6 +441,7 @@ final class Umpire: NSObject, ObservableObject {
         lastTap = Date()
         drop()
         let was = next.score
+        next.heard(Pulse.shared.drain())
         let call = next.give(side, ends: says.ends, faults: says.faults, server: says.server, shot: shot, heart: Pulse.shared.heart)
         match = next
         light(side)
@@ -455,7 +459,7 @@ final class Umpire: NSObject, ObservableObject {
 
     /// An arm raised and held. Not between games, nor straight after anything else was done: no serve has been missed by then.
     func raised() {
-        guard settings.faults, settings.arm, let match, !match.isOver, match.waits == nil, rest == nil, asks == nil, Date().timeIntervalSince(lastTap) > Umpire.soon else { return }
+        guard settings.faults, settings.arm, let match, !match.isOver, match.waits == nil, rest == nil, asks == nil, !asksCourt, Date().timeIntervalSince(lastTap) > Umpire.soon else { return }
         NSLog("[Umpire] an arm raised")
         lastTap = Date()
         fault(arm: true)
@@ -473,6 +477,7 @@ final class Umpire: NSObject, ObservableObject {
         guard var next = match, !next.isOver else { return }
         drop()
         let was = next.score, double = next.second
+        next.heard(Pulse.shared.drain())
         let call = next.fault(ends: says.ends, faults: says.faults, server: says.server, heart: Pulse.shared.heart)
         match = next
         light(Umpire.missed)
@@ -526,6 +531,20 @@ final class Umpire: NSObject, ObservableObject {
         lastTap = Date()
         WKInterfaceDevice.current().play(.click)
         if asked { said(next.answered(server: says.server)) } else { said([]) }
+    }
+
+    /// Which court they receive in for the set being played: the answer to Receiving Side?, and the row under the court. Nothing is said of it.
+    func takes(_ court: Court) {
+        guard let was = match, !was.isOver, was.waits == nil else { return }
+        var next = was
+        next.takes(court)
+        guard next != was else { return }
+        match = next
+        before = was
+        lastTap = Date()
+        WKInterfaceDevice.current().play(.click)
+        keep()
+        tell()
     }
 
     /// The score put right, where a game or a point went by unseen: called as a correction, and Undo takes the whole of it back.
@@ -899,7 +918,7 @@ extension Umpire: WCSessionDelegate {
 enum Sample {
     static func asked() -> String? {
         let words = UserDefaults.standard.string(forKey: "umpireShow") ?? ""
-        return ["start", "first", "pair", "toss", "tossing", "tossed", "tossfilm", "which", "ready", "players", "format", "deuce", "warmup", "options", "faults", "arm", "match", "long", "called", "ace", "winner", "won", "fault", "let", "second", "double", "advantage", "sudden", "rest", "time", "warm", "warmed", "tiebreak", "alone", "pro", "serves", "doubles", "names", "plain", "more", "morearm", "server", "put", "court", "ending", "retired", "over"].contains(words) ? words : nil
+        return ["start", "first", "pair", "toss", "tossing", "tossed", "tossfilm", "which", "ready", "side", "switch", "siding", "moredoubles", "players", "format", "deuce", "warmup", "options", "faults", "arm", "match", "long", "called", "ace", "winner", "won", "fault", "let", "second", "double", "advantage", "sudden", "rest", "time", "warm", "warmed", "tiebreak", "alone", "pro", "serves", "doubles", "names", "plain", "more", "morearm", "server", "put", "court", "ending", "retired", "over"].contains(words) ? words : nil
     }
 
     /// A real match, played by itself on the simulator with the iPhone app beside it (-umpirePlay 0f011f0, f Fault, l Let, r an arm raised, a
@@ -954,7 +973,7 @@ enum Sample {
     }
 
     static func set(_ what: String, _ umpire: Umpire) {
-        let four = ["pair", "which", "serves", "doubles", "names", "tiebreak", "server", "rest"].contains(what)
+        let four = ["pair", "which", "serves", "doubles", "names", "tiebreak", "server", "rest", "side", "switch", "siding", "moredoubles"].contains(what)
         var setup = Setup()
         setup.players = what == "names" ? [["Alexandra", "Christopher"], ["Maximiliano", "Bo"]] : four ? [["Morag", "Ewan"], ["Priya", "Callum"]] : what == "long" ? [["Christopher", ""], ["Alexandra", ""]] : [["Morag", ""], ["Sam", ""]]
         setup.doubles = four
@@ -964,7 +983,11 @@ enum Sample {
         if what == "pro" { setup.format.length = .pro }
         var m = Match(setup)
         // games to love, then the points of the game in play; in doubles Morag and Priya serve first
-        func answer() { if let side = m.asks { m.serves(side, 0) } }
+        // and Morag receives in the deuce court, until a photograph is of the asking
+        func answer() {
+            if let side = m.asks { m.serves(side, 0) }
+            if m.asksCourt { m.takes(.deuce) }
+        }
         func points(_ who: String) { for p in who { answer(); _ = m.give(p == "1" ? 1 : 0) } }
         func games(_ who: String) { for g in who { points(String(repeating: String(g), count: 4)) } }
         let first = "0101010100"
@@ -974,7 +997,9 @@ enum Sample {
         switch what {
         case "match", "long", "more", "morearm", "plain", "put", "putting", "court", "ending": games(first + "010"); points("001")
         case "retired": games(first + "010"); points("001"); m.end(retired: 1)
-        case "server", "doubles": games(first + "010"); points("001")
+        case "server", "doubles", "siding", "moredoubles": games(first + "010"); points("001")
+        case "side": games("0"); m.serves(1, 0)
+        case "switch": games(first); points("0000")
         case "names": games(first + "010"); points("001")
         case "called": games(first + "010"); points("0011"); caption = "Thirty–all"
         case "ace": games(first + "010"); points("001"); held = Held(side: 1, shot: .ace)

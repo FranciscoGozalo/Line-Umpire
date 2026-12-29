@@ -21,7 +21,7 @@ struct RootView: View {
                     .onChange(of: umpire.page) { _, page in if Sample.touching { NSLog("[Umpire] touch: page %d", page) } }
                 }
             }
-            .onAppear { umpire.page = ["more", "morearm", "server", "put", "court", "ending"].contains(umpire.shown) ? 1 : 0 }
+            .onAppear { umpire.page = ["more", "morearm", "moredoubles", "server", "siding", "put", "court", "ending"].contains(umpire.shown) ? 1 : 0 }
         } else {
             StartView()
         }
@@ -34,6 +34,7 @@ struct MoreView: View {
     @Binding var page: Int
     @State private var asking = false
     @State private var choosing = false
+    @State private var siding = false
     @State private var putting = false
     @State private var booking = false
 
@@ -50,6 +51,12 @@ struct MoreView: View {
                         row("Change Server", "tennisball.fill") {
                             guard let match = umpire.match else { return }
                             if match.setup.isPair(0) || match.setup.isPair(1) { choosing = true } else { umpire.serves(1 - match.score.turnNow.side); page = 0 }
+                        }
+                        // in doubles, the court they receive in: asked once a set, and put right here
+                        if let match = umpire.match, match.setup.doubles {
+                            let court = match.receives(in: match.score.sets.count)
+                            Button { siding = true } label: { label("Receiving Side", "arrow.left.arrow.right", value: court.map { "\($0.words) Court" }) }
+                                .id("side")
                         }
                     }
                     // a fault with no hand on the screen, turned on or off as they play (Francisco, 28 December 2026: "after a match starts,
@@ -71,16 +78,21 @@ struct MoreView: View {
                 .buttonBorderShape(.capsule)
                 .tint(Color.soft)
             }
-            // for its photograph (Sample): the foot of the page, where Raised Arm is
-            .onAppear { if umpire.shown == "morearm" { reader.scrollTo("arm", anchor: .center) } }
+            // for its photograph (Sample): the foot of the page, where Raised Arm is, and in doubles the court they receive in
+            .onAppear {
+                if umpire.shown == "morearm" { reader.scrollTo("arm", anchor: .center) }
+                if umpire.shown == "moredoubles" { reader.scrollTo("side", anchor: .center) }
+            }
         }
         // each sheet's own ✕ in grey: the app's lime would fill it, with its cross in white
         .sheet(isPresented: $choosing) { ServerView { choosing = false; page = 0 }.sheetLook() }
+        .sheet(isPresented: $siding) { SideView { siding = false; page = 0 }.sheetLook() }
         .sheet(isPresented: $putting) { if let match = umpire.match { SetScoreView(match: match) { putting = false; page = 0 }.sheetLook() } }
         .sheet(isPresented: $booking) { NavigationStack { CourtTimeView { booking = false } }.sheetLook() }
         .onAppear {
             switch umpire.shown {
             case "server": choosing = true
+            case "siding": siding = true
             case "put", "putting": putting = true
             case "court": booking = true
             case "ending": asking = true
@@ -218,6 +230,25 @@ struct ServerView: View {
             }
         }
         .accessibilityAddTraits(now ? .isSelected : [])
+    }
+}
+
+/// The court they receive in, in doubles, for the set being played.
+struct SideView: View {
+    @EnvironmentObject private var umpire: Umpire
+    let done: () -> Void
+
+    var body: some View {
+        NavigationStack {
+            GeometryReader { room in
+                if let match = umpire.match {
+                    CourtHalves(fit: Fit(room.size.width), lit: match.receives(in: match.score.sets.count)) { umpire.takes($0); done() }
+                }
+            }
+            .padding(.horizontal, 2)
+            .ignoresSafeArea(edges: .bottom)
+            .navigationTitle("Receiving Side")
+        }
     }
 }
 

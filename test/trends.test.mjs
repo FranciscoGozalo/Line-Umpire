@@ -144,6 +144,8 @@ test('the heart’s line is five seconds a reading, a short gap carried over and
   const line = heartLine({ beats: ['00', '78', '80', '00', '00', '00', '00', '8a'].join('') });
   assert.deepEqual(line.map((x) => x.at), [5, 10, 15, 20, 35]);
   assert.deepEqual(line.map((x) => x.beat), [120, 128, 128, 128, 138]);
+  // as the Watch writes it (tools/swift-check/main.swift): 97 and 104, nothing for a quarter of a minute, then 160 and 152
+  assert.deepEqual(heartLine({ beats: '6168000000a098' }).filter((x) => [0, 5, 25, 30].includes(x.at)).map((x) => x.beat), [97, 104, 160, 152]);
   assert.deepEqual(heartLine({}), []);
   assert.deepEqual(heartLine(pastMatches()[0]), []);
 });
