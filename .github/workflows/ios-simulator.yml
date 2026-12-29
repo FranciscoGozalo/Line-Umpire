@@ -205,7 +205,7 @@ jobs:
           mkdir -p sim-shots
           BUNDLE=com.franciscogozalo.lineumpire
           PAGES="${PAGES//,/ }" # with commas between them or without
-          wanted() { [ -z "$PAGES" ] || [[ " $PAGES " == *" ${1#iphone-??-} "* ]]; }
+          wanted() { [ -z "$PAGES" ] || [[ " $PAGES " == *" ${1#iphone-??-} "* || " $PAGES " == *" $1 "* ]]; } # by its name, or its whole name
           show() {
             wanted "$2" || return 0
             xcrun simctl terminate "$DEVICE" "$BUNDLE" 2>/dev/null || true
