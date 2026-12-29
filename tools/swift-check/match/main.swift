@@ -24,6 +24,7 @@ DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
     umpire.setup.format.warm = says.contains("warm")
     umpire.start()
     if !says.contains("opening") { umpire.first(0) }
+    play(0) // the first tap is a second after this too, whenever it was that a busy machine got to it
 }
 var tapped: [Date] = []
 // what iPhone says of how it opens, all of it so far each time
@@ -103,5 +104,4 @@ func tell() -> Never {
     if says.contains("named") { print("named", umpire.match?.setup.players.map { $0[0] } ?? [], umpire.setup.players.map { $0[0] }, umpire.people) }
     exit(0)
 }
-play(0)
 RunLoop.main.run()
