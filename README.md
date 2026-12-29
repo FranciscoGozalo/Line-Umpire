@@ -819,6 +819,18 @@ broker uses, what should vary, where required is the text"; "scores are always t
   shapes in light, dark and at Larger Text. Sent before a Mac had photographed it on real iOS: GitHub's Macs were hours behind that
   day, and what an update carries is checked in a browser here; the photographs follow it. The App Store's draft screenshots and the
   website's pictures still show Matches as it was, and are made again once Francisco has seen the new pages on his own iPhone.
+- **The seventh update to 1.5.0**, sent on 29 December 2026 at 00:45 UTC to builds 16 and 17 (update group
+  `c3df9f28-5bba-43df-bbda-392908f791a2`, from `claude/umpire` b4474da; JavaScript only), on Francisco's "Deliver these. You're
+  authorised": a report made when it's shared, and a reel being made showing its own pages (How it is made, "Made when it's shared"
+  and "While a reel is made"). Checked here: 341 tests with the Watch's Swift twin, 40 walks, the report's and the reels' pages at
+  the six shapes in light and dark and the report's at Larger Text, the app bundled for iOS. And on real iOS before it was sent
+  (run 52415411558, the same app code): the cover whole in its frame in three colours, with a photograph and a code; Share Report
+  ready for a match Apple's model wrote up; no file made before the tap (the run fails if one is); after it, iOS's share sheet
+  over the page with the report as a PDF of five pages, each looked at, its cover the one shown. A reel part of
+  the way through being made was photographed after it went (run 52419372061, on b4474da, the code sent; a simulator has made a
+  real reel before it can be photographed, so the page is shown as it stands while one is made): a match's reel, one waiting for
+  its song and a year's, each with its own pages playing in its frame and nothing over them. Not seen anywhere: his iPhone, and
+  iPhone Duo, which GitHub's Macs don't have.
 - **The sixth update to 1.5.0**, sent on 28 December 2026 at 23:34 UTC to builds 16 and 17 (update group
   `cada4f3d-2c5d-4956-8b95-66be6811519a`, from `claude/umpire` bfd3194; JavaScript and six pictures), on Francisco's word for the
   proposal as it stood ("Court, calm on Home, livelier while a match is on, and still with Reduce Motion"): the ground moves (How
