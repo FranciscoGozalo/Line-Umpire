@@ -272,6 +272,14 @@ jobs:
           show "screen=board&match=over" iphone-12-over
           show "screen=matches" iphone-13-matches
           show "screen=records&about=all&past=year" iphone-13-records
+          # Trends and its closer looks (screens/Trends.js), with an invented history of fourteen matches, and of three
+          show "screen=matches&past=trend" iphone-13-trends-row
+          show "screen=trends&past=trend" iphone-13-trends
+          show "screen=trends&past=few" iphone-13-trends-few
+          show "screen=trend&past=trend&about=serve:all" iphone-13-trend-serve
+          show "screen=trend&past=trend&about=return:all" iphone-13-trend-return
+          show "screen=trend&past=trend&about=match:all" iphone-13-trend-match
+          show "screen=trend&past=trend&about=effort:all" iphone-13-trend-effort
           show "screen=year&past=year" iphone-13-year 6
           show "screen=year&past=year&pane=reel&colour=sky" iphone-13-year-reel 10
           show "screen=edit" iphone-14-edit
@@ -371,6 +379,8 @@ jobs:
           show "screen=board&match=called" iphone-22-scoreboard-dark
           show "screen=match" iphone-23-match-dark
           show "screen=matches" iphone-24-matches-dark
+          show "screen=trends&past=trend" iphone-24-trends-dark
+          show "screen=trend&past=trend&about=effort:all" iphone-24-trend-effort-dark
           show "screen=reel" iphone-25-reel-dark 8
           show "screen=home&then=new&names=again" iphone-27-walked-dark 12
           show "screen=home&then=matches" iphone-27-walked-matches-dark 12
