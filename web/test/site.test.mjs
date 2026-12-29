@@ -96,26 +96,27 @@ test('the first page: the promise, a match in order, and pictures that keep thei
   const html = read(soon, 'index.html');
   for (const l of LANGS) assert.ok(read(soon, `${PATHS[l] ? `${PATHS[l].slice(1)}/` : ''}index.html`).includes(`<title>${NAME}: ${CHROME[l].promise}</title>`), 'its title is the name, then the promise');
   assert.match(html, /<h1 id="promise">Your own umpire, on&nbsp;every&nbsp;court\.<\/h1>/);
-  const order = ['set-up', 'toss', 'apple-watch', 'calls', 'after', 'try', 'share', 'kept', 'trends', 'iphone-duo', 'privacy', 'more', 'questions', 'about', 'companion', 'get'];
+  const order = ['toss', 'apple-watch', 'calls', 'crowd', 'after', 'share', 'trends', 'iphone-duo', 'privacy', 'more', 'questions', 'about', 'companion', 'get'];
   const found = [...html.matchAll(/<section class="[^"]*" id="([a-z-]+)"/g)].map((m) => m[1]);
-  assert.deepEqual(found, order, 'its chapters, in the order a match is played');
+  assert.deepEqual(found, order, 'its chapters, one match from the coin to the weeks after it');
   assert.equal((html.match(/<h1\b/g) || []).length, 1, 'one headline');
   for (const id of order) assert.match(html, new RegExp(`<section class="[^"]*" id="${id}" aria-labelledby="[a-z-]+-title"`), `${id} is named by its heading`);
   const imgs = tags(html, 'img');
-  assert.ok(imgs.length >= 20, 'its pictures');
+  assert.ok(imgs.length >= 17, 'its pictures');
   for (const i of imgs) {
     assert.ok(Number(i.width) > 0 && Number(i.height) > 0, `${i.src} keeps its room`);
     assert.ok(i.alt.length > 30, `${i.src} says what it shows`);
-    assert.match(i.src, /^\/site\/(iphone|watch|duo|broker|park)-[a-z0-9-]+\.webp$/);
+    assert.match(i.src, /^\/site\/(iphone|watch|duo|made|broker|park)-[a-z0-9-]+\.webp$/);
   }
   assert.deepEqual(imgs.filter((i) => !('loading' in i)).map((i) => i.src), ['/site/iphone-board-light.webp', '/site/watch-score.webp'], 'only the opening’s two pictures are asked for at once');
   for (const i of imgs.filter((x) => 'loading' in x)) assert.equal(i.loading, 'lazy');
   // an iPhone or iPhone Duo follows the reader's appearance, except in the dark band
   const followed = [...html.matchAll(/<picture><source srcset="([^"]+)" media="\(prefers-color-scheme: dark\)"><img src="([^"]+)"/g)];
-  assert.ok(followed.length >= 10);
+  assert.ok(followed.length >= 7);
   for (const [, dark, light] of followed) assert.equal(dark, light.replace('-light.webp', '-dark.webp'));
   assert.match(html, /<a class="text-link" href="\/matches">See Your Matches<\/a>/, 'the way to your matches');
   assert.match(html, /<div id="sample"><\/div>/, 'the match to slide along');
+  assert.match(html, /<div class="crowd-board" id="crowd-board" role="img" aria-label="[^"]{30,}"><\/div>/, 'and the same match followed live, which says what it shows');
   assert.match(html, /href="https:\/\/the-tennis-broker\.netlify\.app\/"/, 'The Tennis Broker, by the same developer');
   for (const at of FOLDERS) {
     const page = read(soon, `${at}index.html`);
@@ -157,43 +158,48 @@ test('what the page says of Raised Arm, of who writes Trends and of the voice is
   assert.doesNotMatch(words, /reads the court calls|calls the courts/, 'The Tennis Broker voice speaks the alarms there, not the court calls');
 });
 
-test('the toss chapter plays the app’s own toss: a film on the screen’s own place in Apple’s image, and the picture without it', async () => {
+/* What plays on the first page: whose chapter, its button, the film's files, whether it is heard, its size where that isn't the screen's own,
+   how many seconds it may last, and its most KB. */
+const PLAYS = {
+  'toss-iphone': { in: 'toss', id: 'toss-again', says: 'Toss Again', files: ['-light', '-dark'], heard: false, long: [2, 7], most: 300 },
+  'game-iphone': { in: 'calls', id: 'hear', says: 'Hear a Game', files: ['-light', '-dark'], heard: true, long: [10, 16], most: 600 },
+  reel: { in: 'share', id: 'play-reel', says: 'Play With Sound', files: [''], heard: true, size: [720, 1280], long: [20, 32], most: 1250 },
+};
+test('what plays on the page is the app itself: a film on the screen’s own place in Apple’s image, its button under it, and the picture without it', async () => {
   const { PLACE } = await import('../tools/films.mjs');
   const html = read(soon, 'index.html');
-  const toss = /<section class="[^"]*" id="toss"[\s\S]*?<\/section>/.exec(html)[0];
-  const filmed = [...toss.matchAll(/<figure class="device (iphone|watch)" data-film="([a-z-]+)">(<picture>[\s\S]*?<\/picture>|<img[^>]*>)<\/figure>/g)];
-  assert.ok(filmed.length >= 1, 'a device with a film');
-  assert.equal([...html.matchAll(/data-film=/g)].length, filmed.length, 'films only where the script plays them');
-  for (const [, kind, name, picture] of filmed) {
-    assert.match(picture, /<img src="\/site\/[a-z-]+\.webp" alt="[^"]{30,}"/, `${name}: its picture stands without the film, and says what it shows`);
-    const files = kind === 'iphone' ? [`${name}-light.mp4`, `${name}-dark.mp4`] : [`${name}.mp4`];
-    for (const file of files) {
+  assert.deepEqual([...html.matchAll(/data-film="([a-z-]+)"/g)].map((m) => m[1]), Object.keys(PLAYS), 'films only where the script plays them');
+  for (const [name, { in: chapter, id, says, files, heard, size, long, most }] of Object.entries(PLAYS)) {
+    const own = new RegExp(`<section class="[^"]*" id="${chapter}"[\\s\\S]*?</section>`).exec(html)[0];
+    const at = new RegExp(`<div class="plays">[\\s\\S]*?<figure class="device iphone${size ? ' screening' : ''}" data-film="${name}">(<picture>[\\s\\S]*?</picture>|<img[^>]*>)</figure>[\\s\\S]*?<p class="play"><button class="hear-button" id="${id}" type="button" hidden>[\\s\\S]*?<span class="hear-label">([^<]+)</span></button></p>`).exec(own);
+    assert.ok(at, `${name} is in ${chapter}, with a button that waits for the script`);
+    assert.match(at[1], /<img src="\/site\/iphone-[a-z-]+\.webp" alt="[^"]{30,}"/, `${name}: its picture stands without the film, and says what it shows`);
+    assert.equal(at[2], says);
+    if (heard) assert.match(own, /<p class="play-trouble" role="status"><\/p>/, `${name}: somewhere to say that it can’t play`);
+    for (const file of files.map((f) => `${name}${f}.mp4`)) {
       const path = join(soon, 'site', file);
       assert.ok(existsSync(path), `${file} is with the site`);
-      assert.ok(statSync(path).size < 300 * 1024, `${file} is light`);
+      assert.ok(statSync(path).size < most * 1024, `${file} is light`);
       let about;
       try { about = JSON.parse(execFileSync('ffprobe', ['-v', 'error', '-show_streams', '-show_format', '-of', 'json', path], { encoding: 'utf8' })); } catch { console.log(`SKIP ${file}: no ffprobe here to read it with`); continue; }
-      assert.equal(about.streams.length, 1, `${file}: a film alone, no sound`);
+      assert.deepEqual(about.streams.map((one) => one.codec_name), heard ? ['h264', 'aac'] : ['h264'], `${file}: H.264${heard ? ' and AAC' : ' alone, no sound'}, which every browser plays`);
       const [v] = about.streams;
-      assert.equal(v.codec_name, 'h264', `${file}: H.264, which every browser plays`);
       assert.equal(v.pix_fmt, 'yuv420p');
-      assert.deepEqual([v.width, v.height], PLACE[kind].at.slice(2), `${file}: the screen’s own size`);
-      const long = Number(about.format.duration);
-      assert.ok(long > 2 && long < 7, `${file}: a toss, ${long} s`);
+      assert.deepEqual([v.width, v.height], size || PLACE.iphone.at.slice(2), `${file}: the ${size ? 'reel’s own shape' : 'screen’s own size'}`);
+      const lasts = Number(about.format.duration);
+      assert.ok(lasts > long[0] && lasts < long[1], `${file}: ${lasts} s`);
     }
   }
   // where the film sits is said once, in the film tool, and the styles keep to it
   const css = readFileSync(join(web, 'site', 'first.css'), 'utf8');
   const pc = (n) => `${Math.round(n * 100000) / 1000}%`;
-  for (const kind of Object.keys(PLACE)) {
-    const { of: [w, h], at: [x, y, fw, fh], corner } = PLACE[kind];
-    const rule = `.device.${kind} video{left:${pc(x / w)};top:${pc(y / h)};width:${pc(fw / w)};height:${pc(fh / h)};border-radius:${pc(corner / fw)}/${pc(corner / fh)}}`;
-    assert.ok(css.includes(rule), `first.css places ${kind}’s film as ${rule}`);
-  }
-  assert.match(toss, /<button class="hear-button" id="toss-again" type="button" hidden>[\s\S]*?<span class="hear-label">Toss Again<\/span><\/button>/, 'Toss Again, there once the script can play it');
+  const { of: [w, h], at: [x, y, fw, fh], corner } = PLACE.iphone;
+  const rule = `.device.iphone video{left:${pc(x / w)};top:${pc(y / h)};width:${pc(fw / w)};height:${pc(fh / h)};border-radius:${pc(corner / fw)}/${pc(corner / fh)}}`;
+  assert.ok(css.includes(rule), `first.css places iPhone’s film as ${rule}`);
   const js = readFileSync(join(web, 'site', 'first.js'), 'utf8');
-  assert.match(js, /prefers-reduced-motion: reduce/, 'with Reduce Motion nothing plays until it’s asked for');
-  assert.match(js, /film\.muted = true;[\s\S]*film\.playsInline = true;/, 'silent and in its place, so a phone plays it');
+  assert.match(js, /if \(!still\.matches\) toss\(\);/, 'with Reduce Motion nothing plays until it’s asked for');
+  assert.match(js, /filmOf\(tossed, true\)/, 'only the toss plays by itself, without a sound');
+  assert.match(js, /film\.playsInline = true;/, 'in its place on a phone, not over the page');
 });
 
 test('the ground’s fine lines are the app’s own: a ball’s seam from the top right corner, turned over at the foot', async () => {
@@ -236,19 +242,34 @@ test('the light on the ground is the app’s own, and moves as the app’s does'
   assert.ok(LIVELY > 1);
 });
 
-test('Hear a Call says the app’s own words, from a recording kept with the site', () => {
+test('a game is called in the app’s own words, where each point falls, from recordings kept with the site', async () => {
+  const { CALLS, GAME } = await import('../tools/films.mjs');
+  const { give } = await import('../../src/core/match.js');
   const html = read(soon, 'index.html');
-  const said = [...html.matchAll(/<span data-at="([\d.]+)">“([^”]+)”<\/span>/g)].map((m) => [Number(m[1]), m[2]]);
-  const own = new Set(recordings().values());
-  assert.equal(said.length, 5);
-  for (const [, words] of said) assert.ok(own.has(words), `“${words}” is one of the umpire's recordings`);
-  assert.deepEqual(said.map(([at]) => at), [...said.map(([at]) => at)].sort((a, b) => a - b), 'in the order they are heard');
-  assert.equal(said[0][0], 0);
-  const recording = readFileSync(join(soon, 'site/hear-a-call.mp3'));
-  assert.ok(recording.length > 30 * 1024 && recording.length < 200 * 1024, 'the recording is there, and light');
-  assert.match(html, /<button class="hear-button" id="hear" type="button" hidden>/, 'the button waits for the page’s script');
-  assert.match(html, /<noscript><audio controls preload="none" src="\/site\/hear-a-call\.mp3"><\/audio><\/noscript>/, 'and without it, the recording can still be played');
+  const own = recordings();
+  for (const [id] of CALLS) assert.ok(own.has(id), `${id} is one of the umpire’s recordings`);
+  assert.deepEqual(CALLS.map(([, at]) => at), [...CALLS.map(([, at]) => at)].sort((a, b) => a - b), 'in the order they are heard');
+  assert.equal(CALLS.length, GAME.points.length, 'one for each point of it');
+  let match = GAME.starts;
+  GAME.points.forEach((side, i) => {
+    const point = give(match, side, {}, match.at + 27000);
+    match = point.match;
+    assert.ok(JSON.stringify(point.call[0]).includes(`"${CALLS[i][0]}`), `${CALLS[i][0]} is what the app calls then: ${point.call.map((l) => l.words).join(' ')}`);
+  });
+  const recording = readFileSync(join(soon, 'site/hear-a-game.mp3'));
+  assert.ok(recording.length > 30 * 1024 && recording.length < 200 * 1024, 'the calls by themselves are there, and light');
+  assert.match(html, /<noscript><audio controls preload="none" src="\/site\/hear-a-game\.mp3"><\/audio><\/noscript>/, 'for a page without its script');
   assert.doesNotMatch(read(soon, 'first.js'), /elevenlabs|\/api\//i, 'nothing is made as someone listens');
+});
+
+test('nothing is published that no page uses', () => {
+  const said = [];
+  const walk = (dir, each) => { for (const f of readdirSync(join(soon, dir), { withFileTypes: true })) { const at = `${dir}/${f.name}`; if (f.isDirectory()) walk(at, each); else each(at); } };
+  walk('.', (at) => { if (/\.(html|js|css|json|xml|txt|webmanifest)$/.test(at)) said.push(read(soon, at)); });
+  const words = said.join('\n') + Object.entries(PLAYS).map(([name, { files }]) => files.map((f) => `/site/${name}${f}.mp4 `).join('')).join('');
+  const unused = [];
+  walk('site', (at) => { if (!at.endsWith('licence.txt') && !words.includes(`/${at}`)) unused.push(at); });
+  assert.deepEqual(unused, []);
 });
 
 test('until the app is on sale the page says so in words; once it is, Apple’s own badge stands there', () => {

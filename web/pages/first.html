@@ -1,29 +1,34 @@
 <!--
-  The first page: what Umpire does and where to get it, in one voice with its App Store page (docs/app-store-listing/en.json). The promise
-  first; the opening shows the app; a photograph across the page (Francisco's, made with Gemini: assets/park/cut.py), whose chair is the one
-  on the app's icon; then chapters that follow a match as it's played: set it up, the toss, the score on Apple Watch, the
-  calls, what's left afterwards, what to share, what's kept and how it changes; then iPhone Duo, privacy, everything else, questions, who makes
-  it, The Tennis Broker beside it, and the way to the App Store again.
+  The first page: one match, told in the order it happens (Francisco, 29 December 2026: "are we selling the product or telling what it
+  does?… It's selling the experience"). The promise; a photograph across the page (Francisco's, made with Gemini: assets/park/cut.py),
+  whose chair is the one on the app's icon; then the coin, the first point, the calls, whoever is following, the moment it turned, the reel
+  that evening, and a few weeks later. Each chapter is one feeling, one line and one picture that proves it; what the app does besides is
+  in And more and in the questions. Then iPhone Duo, privacy, who makes it, The Tennis Broker beside it, and the way to the App Store again.
+
+  The match followed live, the line to slide along, the reel, the picture and the report are all one match, invented: Morag, from a set
+  down, with three match points saved (src/core/sample.js pastMatches, the first).
 
   Every device is Apple's own image with the app's real screen inside (public/site, made by tools/pictures.mjs from the app itself and the
   Watch simulator, with invented names), shown as it is: no shadows, tilts or overlaps, and at their true sizes where two stand together
-  (Apple Watch at 0.533 of iPhone's width). build.mjs writes each <pic> as the picture it names, light and dark, each
-  <icon> as Lucide's drawing of that name (assets/lucide, with its licence), at the size and weight The Tennis Broker's site draws its own, and {STORE} as the way to
-  the App Store (shared/store.js: words until the app is on sale, then Apple's badge). Hear a Call plays five of the app's own built-in
-  recordings, kept with the site (public/site/hear-a-call.mp3; {CALLS} is their words, from the app's own list). Nothing moves by
-  itself, so there is nothing for Reduce Motion to stop. Apple's names keep their own capitals. No price is given: the App Store shows it.
+  (Apple Watch at 0.533 of iPhone's width). build.mjs writes each <pic> as the picture it names, light and dark, or one where it is the same
+  in both; each <icon> as Lucide's drawing of that name (assets/lucide, with its licence), at the size and weight The Tennis Broker's site
+  draws its own; and {STORE} as the way to the App Store (shared/store.js: words until the app is on sale, then Apple's badge).
+
+  A device that plays has its button under it (first.js; the films by tools/films.mjs): the toss, once by itself as it comes on screen and
+  again when asked; a game of the umpire's calls and a reel, with their sound, only when asked. With Reduce Motion nothing moves until
+  it's asked for. Apple's names keep their own capitals. No price is given: the App Store shows it.
 -->
 <div class="first">
 
 <section class="hero wrap" aria-labelledby="promise">
 <div class="hero-words">
 <h1 id="promise">Your own umpire, on&nbsp;every&nbsp;court.</h1>
-<p class="lead">Keep score with a tap on Apple&nbsp;Watch. iPhone calls every point, the way a chair umpire does.</p>
+<p class="lead">Play the point. Touch your Apple&nbsp;Watch. iPhone calls the score, the way a chair umpire does.</p>
 {STORE}
 <p class="store-note">For iPhone and Apple&nbsp;Watch.</p>
 </div>
 <div class="devices duet hero-devices">
-<figure class="device iphone"><pic kind="iphone" name="board" eager alt="iPhone as a scoreboard: Sam on 15, serving, and Morag on 30, with the sets and games beside each name."></figure>
+<figure class="device iphone"><pic kind="iphone" name="board" eager alt="iPhone as a scoreboard: Sam on 15, serving, and Morag on 30, with the call between them, Fifteen–thirty."></figure>
 <figure class="device watch"><pic kind="watch" name="score" eager alt="Apple Watch during a match: Sam, serving, on 1 game and 15, Morag on 2 games and 30, with Fault and Let between them."></figure>
 </div>
 </section>
@@ -33,41 +38,30 @@
 <h2 id="park-title"><span>The umpire’s chair.</span> <span>On your wrist.</span></h2>
 </section>
 
-<section class="chapter roomy wrap" id="set-up" aria-labelledby="set-up-title">
-<div class="chapter-text">
-<p class="kicker">Before you play</p>
-<h2 id="set-up-title">Set it up in seconds.</h2>
-<p>Choose singles or doubles and who’s playing. Then the rules: best of three, one set, a pro set to eight, or a match tie-break on its own.</p>
-<dl class="points">
-<div><dt>Players, remembered.</dt><dd>Everyone you add is there for your next match.</dd></div>
-<div><dt>Your rules.</dt><dd>Short sets, a match tie-break at one set all, Sudden-Death Deuce, a warm-up, a timed change of ends.</dd></div>
-<div><dt>Start on Apple&nbsp;Watch.</dt><dd>One tap on iPhone and the match is on your wrist.</dd></div>
-</dl>
-</div>
-<div class="devices pair">
-<figure class="device iphone"><pic kind="iphone" name="who" alt="Who’s Playing? on iPhone: doubles, with Callum and Rhona against Priya and Lewis, above the list of players."></figure>
-<figure class="device iphone also"><pic kind="iphone" name="rules" alt="The Rules on iPhone: Best of Three chosen, with One Set, Pro Set to 8 and Match Tie-Break to 10, and switches for Short Sets, Match Tie-Break, Sudden-Death Deuce and Warm-Up."></figure>
-</div>
-</section>
-
 <section class="chapter wrap flip" id="toss" aria-labelledby="toss-title">
 <div class="chapter-text">
-<p class="kicker">The toss</p>
-<h2 id="toss-title">Toss for it.</h2>
-<p>Toss a coin on iPhone or Apple&nbsp;Watch. It lands on a player’s initial, the umpire calls who won the toss, and the winner chooses to serve or receive.</p>
-<p class="film-again"><button class="hear-button" id="toss-again" type="button" hidden><span class="hear-disc" aria-hidden="true"><svg class="line" viewBox="0 0 24 24"><path d="M5.7 8.7A7.4 7.4 0 1 1 4.8 14.4"/><path d="M4.6 4.6v4.5h4.5"/></svg></span><span class="hear-label">Toss Again</span></button></p>
+<p class="kicker">Before the first point</p>
+<h2 id="toss-title">It starts with a coin.</h2>
+<p>Your initial on one side, theirs on the other. Up it goes, and the umpire calls who won the toss. Serve or receive? The winner decides.</p>
+<dl class="points">
+<div><dt>Ready in seconds.</dt><dd>Pick who’s playing and the rules you play by. Everyone you’ve played is there for next time.</dd></div>
+<div><dt>On your wrist, too.</dt><dd>iPhone can stay in your bag. Toss the coin on Apple&nbsp;Watch.</dd></div>
+</dl>
 </div>
+<div class="plays">
 <div class="devices duet">
 <figure class="device iphone" data-film="toss-iphone"><pic kind="iphone" name="toss" alt="The coin toss on iPhone: a silver coin showing a player’s initial, who won the toss, and Serve and Receive to choose from."></figure>
 <figure class="device watch"><pic kind="watch" name="toss" alt="The coin toss on Apple Watch: a silver coin showing the winner’s initial, who won the toss, and Serve and Receive."></figure>
+</div>
+<p class="play"><button class="hear-button" id="toss-again" type="button" hidden><span class="hear-disc" aria-hidden="true"><svg class="line" viewBox="0 0 24 24"><path d="M5.7 8.7A7.4 7.4 0 1 1 4.8 14.4"/><path d="M4.6 4.6v4.5h4.5"/></svg></span><span class="hear-label">Toss Again</span></button></p>
 </div>
 </section>
 
 <section class="band" id="apple-watch" aria-labelledby="watch-title">
 <div class="wrap">
 <div class="chapter-text">
-<p class="kicker">Apple Watch</p>
-<h2 id="watch-title">You play. It just knows.</h2>
+<p class="kicker">The first point</p>
+<h2 id="watch-title">You play. <span class="keep">It just knows.</span></h2>
 <p>One touch for whoever won the point, and your eyes are back on the court. Umpire knows the score, who serves, when it’s a tie-break and when to change ends. It’s there for every point, and never in the way of one.</p>
 </div>
 <div class="watches">
@@ -88,46 +82,48 @@
 <section class="chapter wrap" id="calls" aria-labelledby="calls-title">
 <div class="chapter-text">
 <p class="kicker">The umpire</p>
-<h2 id="calls-title">Hear every call.</h2>
-<p>After every point, iPhone calls the score as a chair umpire does, in The Tennis Broker voice. Nobody has to ask what it is. Connect a speaker and the whole court hears it.</p>
-<div class="hear">
-<button class="hear-button" id="hear" type="button" hidden><span class="hear-disc" aria-hidden="true"><svg class="play" viewBox="0 0 24 24"><path d="M8.5 5.2v13.6a.7.7 0 0 0 1.07.6l10.63-6.8a.7.7 0 0 0 0-1.2L9.57 4.6a.7.7 0 0 0-1.07.6Z"/></svg><svg class="stop" viewBox="0 0 24 24"><rect x="6.5" y="6.5" width="11" height="11" rx="2.4"/></svg></span><span class="hear-label">Hear a Call</span></button>
-<noscript><audio controls preload="none" src="/site/hear-a-call.mp3"></audio></noscript>
-<p class="hear-words" id="hear-words">{CALLS}</p>
-<p class="hear-trouble" id="hear-trouble" role="status"></p>
-</div>
+<h2 id="calls-title">“Thirty–all.” Now&nbsp;it’s&nbsp;a&nbsp;match.</h2>
+<p>After every point iPhone calls the score, as a chair umpire does, and the court goes quiet for the next one. Nobody asks what the score is. Nobody has to remember. Connect a speaker and everyone hears it.</p>
 <dl class="points">
+<div><dt>A scoreboard, too.</dt><dd>Stand iPhone up by the net, and the score fills its screen.</dd></div>
 <div><dt>Even when it’s locked.</dt><dd>Leave iPhone beside the speaker. The calls carry on.</dd></div>
-<div><dt>A scoreboard, too.</dt><dd>Stand iPhone up and the points are as large as its screen.</dd></div>
 <div><dt>By name.</dt><dd>With a voice from your own ElevenLabs account, the umpire calls the players by name.</dd></div>
 </dl>
 </div>
+<div class="plays">
 <div class="devices">
-<figure class="device iphone"><pic kind="iphone" name="playing" alt="Playing Now on iPhone: the score in the second set, the match point by point, Call the Score and Follow Live."></figure>
+<figure class="device iphone" data-film="game-iphone"><pic kind="iphone" name="called" alt="iPhone as a scoreboard at the end of a match: Morag and Sam on 30 each, and the call between them, Thirty–all."></figure>
+</div>
+<p class="play"><button class="hear-button" id="hear" type="button" hidden><span class="hear-disc" aria-hidden="true"><svg class="play" viewBox="0 0 24 24"><path d="M8.5 5.2v13.6a.7.7 0 0 0 1.07.6l10.63-6.8a.7.7 0 0 0 0-1.2L9.57 4.6a.7.7 0 0 0-1.07.6Z"/></svg><svg class="stop" viewBox="0 0 24 24"><rect x="6.5" y="6.5" width="11" height="11" rx="2.4"/></svg></span><span class="hear-label">Hear a Game</span></button></p>
+<noscript><audio controls preload="none" src="/site/hear-a-game.mp3"></audio></noscript>
+<p class="play-trouble" role="status"></p>
 </div>
 </section>
 
-<section class="chapter roomy wrap flip" id="after" aria-labelledby="after-title">
+<section class="chapter wrap flip" id="crowd" aria-labelledby="crowd-title">
 <div class="chapter-text">
-<p class="kicker">After the match</p>
-<h2 id="after-title">Every match, told.</h2>
-<p>A sentence for how it went, a line for every point and a summary written for you. Then every number: points on serve, break points, aces, winners and more.</p>
+<p class="kicker">Meanwhile</p>
+<h2 id="crowd-title">Your crowd can be anywhere.</h2>
+<p>Send the match’s link as you walk on, and they see every point as it’s won. No app, no account, just your match.</p>
 <dl class="points">
-<div><dt>Written on your iPhone.</dt><dd>Where iPhone has Apple&nbsp;Intelligence, it writes the summary there, from the match’s own figures. Otherwise Umpire writes it.</dd></div>
-<div><dt>Each player’s serve.</dt><dd>In doubles, all four have serving numbers of their own.</dd></div>
+<div><dt>They can keep it, too.</dt><dd>Whoever you played can add the match to theirs, seen from their side of the net.</dd></div>
+<div><dt>Every match, kept.</dt><dd>They’re all on iPhone, month by month, with your record against everyone you play. Your Year adds it all up.</dd></div>
+<div><dt>A name and a passkey.</dt><dd>That’s all signing in takes. Your matches are then online too, there to look back on.</dd></div>
 </dl>
+<p class="more"><a class="text-link" href="/matches">See Your Matches</a></p>
 </div>
-<div class="devices pair">
-<figure class="device iphone"><pic kind="iphone" name="match" alt="A finished match on iPhone: Morag won 2–6 6–4 12–10, from a set down with three match points saved, its points as one line, and its summary."></figure>
-<figure class="device iphone also"><pic kind="iphone" name="numbers" alt="Every Number on iPhone: points won, points won on serve, break points, aces, winners and first serves for Morag and Sam."></figure>
-</div>
+<div class="crowd-board" id="crowd-board" role="img" aria-label="What they see: Morag and Sam in a match tie-break, live, Sam with three match points and Morag saving them one by one."></div>
 </section>
 
-<section class="demo wrap" id="try" aria-labelledby="try-title">
+<section class="demo wrap" id="after" aria-labelledby="after-title">
 <div class="chapter-text">
-<p class="kicker">Try it</p>
-<h2 id="try-title">The whole match in one line.</h2>
-<p>Every point moves it, up for one side and down for the other. Slide along it to see how things stood.</p>
+<p class="kicker">Game, set and match</p>
+<h2 id="after-title">Find the moment it&nbsp;turned.</h2>
+<p>The whole match in one line: up when the point was yours, down when it wasn’t. Slide along it, and you’re back on court.</p>
+<dl class="points">
+<div><dt>The story, in words.</dt><dd>A sentence for how it went, and a summary written for you: by Apple&nbsp;Intelligence where iPhone has it, by Umpire where it doesn’t.</dd></div>
+<div><dt>Every number behind it.</dt><dd>Points on serve, break points, aces, winners and more. In doubles, all four have serving numbers of their own.</dd></div>
+</dl>
 </div>
 <div id="sample"></div>
 </section>
@@ -135,50 +131,37 @@
 <section class="band" id="share" aria-labelledby="share-title">
 <div class="wrap">
 <div class="chapter-text">
-<p class="kicker">Made to be shared</p>
-<h2 id="share-title">A reel, a picture, a report.</h2>
-<p>Turn a match into a short film that tells its story, a picture of the result, or a report to send or print. Each one wears your colour.</p>
+<p class="kicker">That evening</p>
+<h2 id="share-title">Now showing: your&nbsp;match.</h2>
+<p>A short film of how it went, set to music, with the umpire’s own calls. Send it to whoever you beat. Or whoever beat you.</p>
 </div>
-<div class="devices trio" role="group" aria-label="A reel, a picture and a report">
-<figure class="device iphone"><pic kind="iphone" name="reel" scheme="dark" alt="Making a reel on iPhone: its opening page, Morag and Sam, the best of three sets to settle it, and the colours to choose from."><figcaption>Reel</figcaption></figure>
-<figure class="device iphone"><pic kind="iphone" name="picture" scheme="dark" alt="A picture of the result on iPhone: Morag 2 6 12, Sam 6 4 10, the match as a line, minutes, points won and breaks of serve."><figcaption>Picture</figcaption></figure>
-<figure class="device iphone"><pic kind="iphone" name="report" scheme="dark" alt="A match report on iPhone: its cover with the result, the match in a sentence, and a code that opens the match online."><figcaption>Report</figcaption></figure>
+<div class="showing">
+<div class="plays">
+<div class="devices">
+<figure class="device iphone screening" data-film="reel"><pic kind="iphone" one name="reel-playing" alt="A reel playing on iPhone: “This is where it turned. Sam had match point, for the third time.” Under it, the score, 8–9."></figure>
+</div>
+<p class="play"><button class="hear-button" id="play-reel" type="button" hidden><span class="hear-disc" aria-hidden="true"><svg class="play" viewBox="0 0 24 24"><path d="M8.5 5.2v13.6a.7.7 0 0 0 1.07.6l10.63-6.8a.7.7 0 0 0 0-1.2L9.57 4.6a.7.7 0 0 0-1.07.6Z"/></svg><svg class="stop" viewBox="0 0 24 24"><rect x="6.5" y="6.5" width="11" height="11" rx="2.4"/></svg></span><span class="hear-label">Play With Sound</span></button></p>
+<p class="play-trouble" role="status"></p>
+</div>
+<figure class="made made-picture"><pic kind="made" name="picture" alt="A picture of the result: Morag 2 6 12, Sam 6 4 10, from a set down, with three match points saved, the match as a line, and three of its numbers."></figure>
+<figure class="made made-report"><pic kind="made" name="report" alt="The cover of a match report: Morag beat Sam 2–6 6–4 12–10, over a photograph of a tennis net."></figure>
 </div>
 <dl class="points cols3">
-<div><dt>The reel.</dt><dd>Choose its pages and its colour, and it plays to music. Umpire writes the story, or the AI you choose does. With your own ElevenLabs key, a narrator tells it.</dd></div>
-<div><dt>The picture.</dt><dd>The result, the match’s line and its numbers, as a sticker, a post or a story.</dd></div>
-<div><dt>The report.</dt><dd>A PDF with a cover, the match in a sentence and every number, ready to send or print.</dd></div>
+<div><dt>Told your way.</dt><dd>Choose its pages and its colour. Umpire writes the story, or any AI you use does. With your own ElevenLabs key, a narrator tells it, to music written for your match.</dd></div>
+<div><dt>A picture for your story.</dt><dd>The result, the match’s line and its numbers, as a sticker, a post or a story.</dd></div>
+<div><dt>A report for the record.</dt><dd>A PDF with a cover, the match in a sentence and every number, ready to send or print.</dd></div>
 </dl>
-</div>
-</section>
-
-<section class="chapter roomy wrap" id="kept" aria-labelledby="kept-title">
-<div class="chapter-text">
-<p class="kicker">Your matches</p>
-<h2 id="kept-title">Keep every match.</h2>
-<p>They’re all on iPhone, month by month, with your record against everyone you play. Your Year adds it all up.</p>
-<dl class="points">
-<div><dt>A link for a match.</dt><dd>Sign in with a passkey and your matches are kept online too. Share a match’s link and anyone can open it, with no account.</dd></div>
-<div><dt>Follow it live.</dt><dd>Share the link as you play, and they see each point as it’s won.</dd></div>
-<div><dt>Both keep it.</dt><dd>Whoever you played can keep the match too, seen from their side of the net.</dd></div>
-</dl>
-<p class="more"><a class="text-link" href="/matches">See Your Matches</a></p>
-</div>
-<div class="devices pair">
-<figure class="device iphone"><pic kind="iphone" name="matches" alt="History on iPhone: four played and three won in December, Records, Your Year, and each match with its score and its line."></figure>
-<figure class="device iphone also"><pic kind="iphone" name="year" alt="Your Year on iPhone: Morag’s 2026, with 20 matches, 13 won, the hours on court and the matches in each month."></figure>
 </div>
 </section>
 
 <section class="chapter roomy wrap flip" id="trends" aria-labelledby="trends-title">
 <div class="chapter-text">
-<p class="kicker">Trends</p>
-<h2 id="trends-title">See your game change.</h2>
-<p>Your last five matches, beside the five before them. Trends shows what’s getting better, what’s holding steady and what to work on.</p>
+<p class="kicker">A few weeks later</p>
+<h2 id="trends-title">Proof you’re getting&nbsp;better.</h2>
+<p>Your last five matches, beside the five before. What’s better, what’s holding steady, and what to work on next.</p>
 <dl class="points">
-<div><dt>Tap a figure to see what it means.</dt><dd>Where iPhone has Apple&nbsp;Intelligence, it writes the answer from your own figures: what has changed, and what changed with it. Otherwise Umpire does. Then, one thing to try in your next match.</dd></div>
-<div><dt>Four closer looks.</dt><dd>Your serve, your return and the points that matter, how you play as a match goes on, and the effort it took.</dd></div>
-<div><dt>Honest about small changes.</dt><dd>One good day isn’t a trend. If a change is too small to mean much, Umpire says so.</dd></div>
+<div><dt>Ask what a figure means.</dt><dd>Tap it. Where iPhone has Apple&nbsp;Intelligence, it writes the answer from your own matches. Otherwise Umpire does. Then, one thing to try in your next match.</dd></div>
+<div><dt>Honest about a good day.</dt><dd>One good match isn’t a trend. If a change is too small to mean much, Umpire says so.</dd></div>
 <div><dt>Yours alone.</dt><dd>It’s all worked out on your iPhone, heart rate included, and none of it is sent anywhere.</dd></div>
 </dl>
 </div>
@@ -187,11 +170,12 @@
 <figure class="device iphone also"><pic kind="iphone" name="insight" alt="What first serves in means, on iPhone: 66% over the last five matches, a line for the last ten, and what it means in words, with points won on the second serve beside it."></figure>
 </div>
 </section>
+
 <section class="chapter wrap duo" id="iphone-duo" aria-labelledby="duo-title">
 <div class="chapter-text">
 <p class="kicker">iPhone Duo</p>
-<h2 id="duo-title">Made for the fold.</h2>
-<p>Closed, it’s the Umpire you know. Open it on its side and it’s a scoreboard in two halves, one for each side of the net.</p>
+<h2 id="duo-title">The scoreboard in your&nbsp;pocket.</h2>
+<p>Open it on its side by the net, and there’s a half for each of you. Close it, and it’s the Umpire you know.</p>
 </div>
 <div class="duo-pair">
 <figure class="duo-closed"><pic kind="duo-closed" name="duo-closed" alt="iPhone Duo closed, showing a finished match: Morag won 2–6 6–4 12–10."><figcaption>Closed</figcaption></figure>
@@ -216,12 +200,14 @@
 <section class="more-of wrap" id="more" aria-labelledby="more-title">
 <h2 id="more-title">And more.</h2>
 <ul class="tiles">
+<li><icon name="sliders-horizontal"><h3>Your Rules</h3><p>Best of three, one set, a pro set to eight or a match tie-break. Short sets and Sudden-Death Deuce, too.</p></li>
 <li><icon name="timer"><h3>Warm-Up</h3><p>Five minutes on the clock before the first point. Then “Time.”</p></li>
 <li><icon name="alarm-clock"><h3>Court Time</h3><p>Say when your court time ends, and Apple&nbsp;Watch taps your wrist with ten minutes to go, with five, and when it’s up.</p></li>
 <li><icon name="arrow-left-right"><h3>Timed Change of Ends</h3><p>Ninety seconds at a change of ends and two minutes after a set, as officials time them.</p></li>
 <li><icon name="circle-dot"><h3>Who Serves</h3><p>A dot beside the server’s name, on Apple&nbsp;Watch and on the scoreboard. In doubles, Umpire knows which of the four it is.</p></li>
 <li><icon name="heart-pulse"><h3>A Match Is a Workout</h3><p>Apple&nbsp;Watch saves it to the Health app, and keeps your heart rate, calories and distance with the match.</p></li>
 <li><icon name="pointer"><h3>Double Tap</h3><p>Tap your index finger and thumb together twice for a fault, or for a let with Raised Arm on, on Apple&nbsp;Watch models with the gesture.</p></li>
+<li><icon name="refresh-ccw"><h3>Double Twist</h3><p>Twist your wrist over and back twice, quickly, for an ace. The point goes to whoever is serving.</p></li>
 <li><icon name="undo-2"><h3>Undo and Set Score</h3><p>Take back the last point, or put the score right after a game you missed.</p></li>
 <li><icon name="pencil"><h3>Edit Match</h3><p>Change who played, the sets or how it ended, after the match.</p></li>
 <li><icon name="users"><h3>Players and Head to Head</h3><p>A page for everyone you play, with your record against them.</p></li>

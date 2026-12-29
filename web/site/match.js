@@ -58,13 +58,17 @@ const table = (rows, names) => `<div class="pair"><span>${esc(names[0])}</span><
 // in doubles, how each of the four served, the best of them in full
 const four = ({ names, sides, rows }) => `<div class="four num" role="table" aria-label="${t('How each player served')}"><div role="row">${names.map((n, i) => `<span role="columnheader"${sides[i] ? '' : ' class="mine"'}>${esc(n)}</span>`).join('')}</div>${rows.map((r) => `<div role="row"><span role="rowheader">${esc(t(r.title))}</span>${r.values.map((v, i) => `<span role="cell" class="${r.best[i] ? 'best' : ''}${sides[i] ? '' : ' mine'}">${esc(t(v))}</span>`).join('')}</div>`).join('')}</div>`;
 
-/* A match being played, as the scoreboard has it, the first of the two first. */
-export function boardOf(m, said) {
+/* A match being played, as the scoreboard has it, the first of the two first. alone: the board by itself, as the first page shows it,
+   with nothing said as it changes and no heading of its own. */
+export function boardOf(m, said, alone = false) {
   const { title, words, rows } = liveOf(m, t);
   const [top, foot] = [...rows].reverse();
   const row = (r) => `<div class="side${r.side ? '' : ' mine'}"><span class="who">${esc(r.name)}${r.serves ? '<i class="ball"></i>' : ''}</span>${r.sets.map((n) => `<span class="was">${n}</span>`).join('')}${r.games >= 0 ? `<span class="games">${r.games}</span>` : ''}<b class="${r.behind ? 'behind' : ''}">${esc(r.points)}</b></div>`;
-  return `<section class="card"><p class="sides"><i class="now"></i><b>${t('Live')}</b> · ${esc(title)}</p><h1 class="unseen">${esc(rows[1].name)} ${t('v')} ${esc(rows[0].name)}</h1><p class="unseen" role="status">${esc(words)}</p>
-    <div class="board num" aria-hidden="true">${row(top)}${row(foot)}</div>
+  const now = `<p class="sides"><i class="now"></i><b>${t('Live')}</b> · ${esc(title)}</p>`;
+  const board = `<div class="board num" aria-hidden="true">${row(top)}${row(foot)}</div>`;
+  if (alone) return `<div class="card">${now}${board}</div>`;
+  return `<section class="card">${now}<h1 class="unseen">${esc(rows[1].name)} ${t('v')} ${esc(rows[0].name)}</h1><p class="unseen" role="status">${esc(words)}</p>
+    ${board}
     ${m.won ? `<div class="over num"><b id="flow-say">${t('Point by point')}</b><span id="heard">${said}</span></div><div class="flow" id="flow" role="img" aria-label="${t('The match so far, point by point')}"></div><div class="under" id="flow-sets" aria-hidden="true"></div>` : `<div class="over"><span id="heard">${said}</span></div>`}</section>`;
 }
 

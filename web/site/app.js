@@ -206,7 +206,33 @@ function about() {
 }
 
 // the first page's match, to try
-function sample() { const at = $('sample'); if (at) { at.innerHTML = cardOf(SAMPLE); drawFlow(SAMPLE); } }
+function sample() { const at = $('sample'); if (at) { at.innerHTML = cardOf(SAMPLE); drawFlow(SAMPLE); } crowd(); }
+
+/* The first page's match as whoever has its link follows it: a match tie-break, three match points down, and each of them saved, a point
+   landing every couple of seconds while it is looked at, until it is match point the other way. What came of it is in the chapter after
+   (sample). With Reduce Motion it stands there from the start. */
+const FROM = 7; // points before the last
+const LANDS = 2300;
+let shown = 0;
+function crowd() {
+  const at = $('crowd-board');
+  if (!at || shown) return;
+  const last = SAMPLE.won.length - 1;
+  const show = (n) => {
+    if (shown) requestAnimationFrame(() => at.querySelector(SAMPLE.won[n - 1] === '0' ? '.mine b' : '.side:not(.mine) b')?.classList.add('landed'));
+    shown = n;
+    at.innerHTML = boardOf({ ...SAMPLE, won: SAMPLE.won.slice(0, n) }, '', true);
+  };
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches || !('IntersectionObserver' in window);
+  show(still ? last : SAMPLE.won.length - FROM);
+  if (still) return;
+  let each = 0;
+  const seen = new IntersectionObserver(([one]) => {
+    clearInterval(each);
+    if (one.isIntersecting) each = setInterval(() => { if (document.hidden) return; show(shown + 1); if (shown >= last) { clearInterval(each); seen.disconnect(); } }, LANDS);
+  }, { threshold: 0.6 });
+  seen.observe(at);
+}
 
 /* ---------- what is asked over the page ---------- */
 let off = 0;

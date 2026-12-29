@@ -1,89 +1,44 @@
-/* The first page's own script. Hear a Call plays five of the umpire's built-in calls from a recording kept with the site, each one's
-   words lit as it's said. The toss chapter plays the app's own toss. And once the app is on sale, the bar offers Get the App from when the opening's badge has left the screen
-   until the closing one is on it: the site's own button, never Apple's badge, and never on screen with one. */
+/* The first page's own script. What plays on it: films of the app's own screens over their pictures (tools/films.mjs), each with its button
+   under it. The toss plays once by itself, without a sound, as its chapter comes on screen, and again when asked; a game of the umpire's
+   calls and a reel only when asked, with their sound. And once the app is on sale, the bar offers Get the App from when the opening's
+   badge has left the screen until the closing one is on it: the site's own button, never Apple's badge, and never on screen with one. */
 const $ = (id) => document.getElementById(id);
 // the few words it puts on the page itself, in the page's language
 const SAY = {
-  en: { stop: 'Stop', trouble: 'The call couldn’t play. Check your connection and try again.', get: 'Get the App' },
-  'pt-BR': { stop: 'Parar', trouble: 'Não foi possível tocar o anúncio. Verifique sua conexão e tente de novo.', get: 'Baixar o App' },
+  en: { stop: 'Stop', trouble: 'It couldn’t play. Check your connection and try again.', get: 'Get the App' },
+  'pt-BR': { stop: 'Parar', trouble: 'Não foi possível reproduzir. Verifique sua conexão e tente de novo.', get: 'Baixar o App' },
   es: { stop: 'Parar', trouble: 'No se ha podido reproducir. Comprueba tu conexión y vuelve a intentarlo.', get: 'Descargar la app' },
 }[document.documentElement.dataset.language] || {};
 
-const hear = $('hear');
-if (hear) {
-  const label = hear.querySelector('.hear-label');
-  const lines = [...document.querySelectorAll('#hear-words span')];
-  const hears = label.textContent;
-  const trouble = $('hear-trouble');
-  let audio = null;
-  let frame = 0;
-  const light = () => {
-    let now = null;
-    for (const l of lines) if (audio.currentTime >= Number(l.dataset.at)) now = l;
-    for (const l of lines) l.classList.toggle('now', l === now);
-    frame = requestAnimationFrame(light);
-  };
-  const rest = () => {
-    cancelAnimationFrame(frame);
-    hear.classList.remove('playing');
-    label.textContent = hears;
-    for (const l of lines) l.classList.remove('now');
-  };
-  hear.hidden = false;
-  hear.addEventListener('click', async () => {
-    trouble.textContent = '';
-    if (audio && !audio.paused) { audio.pause(); rest(); return; }
-    if (!audio) {
-      audio = new Audio('/site/hear-a-call.mp3');
-      audio.addEventListener('ended', rest);
-    }
-    try {
-      audio.currentTime = 0;
-      await audio.play();
-      hear.classList.add('playing');
-      label.textContent = SAY.stop;
-      light();
-    } catch {
-      rest();
-      trouble.textContent = SAY.trouble;
-    }
-  });
+const dark = matchMedia('(prefers-color-scheme: dark)');
+const still = matchMedia('(prefers-reduced-motion: reduce)');
+/* A film over its picture, asked for only once it is to play. iPhone follows the reader's appearance, as its picture does; a reel is a
+   reel in both. */
+const fileOf = (figure) => `/site/${figure.dataset.film}${figure.classList.contains('screening') ? '' : dark.matches ? '-dark' : '-light'}.mp4`;
+function filmOf(figure, silent) {
+  let film = figure.querySelector('video');
+  if (!film) {
+    film = document.createElement('video');
+    film.muted = silent;
+    film.playsInline = true;
+    film.preload = 'auto';
+    film.setAttribute('aria-hidden', 'true');
+    film.addEventListener('playing', () => figure.classList.add('filming'));
+    film.addEventListener('error', () => figure.classList.remove('filming'));
+    figure.append(film);
+  }
+  const file = fileOf(figure);
+  if (film.getAttribute('src') !== file) { figure.classList.remove('filming'); film.src = file; }
+  try { film.currentTime = 0; } catch { /* not ready yet: it starts from the beginning anyway */ }
+  return film;
 }
+const buttonOf = (figure) => figure.closest('.plays').querySelector('.hear-button');
 
-/* The toss as the app plays it: a film of the app's own toss over its picture, once, when the chapter comes on screen, and again
-   from Toss Again. It rests on its last frame, which is the picture. With Reduce Motion nothing moves until it's asked for. */
-const films = [...document.querySelectorAll('figure[data-film]')];
-const again = $('toss-again');
-if (films.length && again) {
-  const dark = matchMedia('(prefers-color-scheme: dark)');
-  const still = matchMedia('(prefers-reduced-motion: reduce)');
-  // iPhone follows the reader's appearance, as its picture does; Apple Watch is dark in both
-  const fileOf = (figure) => `/site/${figure.dataset.film}${figure.classList.contains('iphone') ? (dark.matches ? '-dark' : '-light') : ''}.mp4`;
-  const filmOf = (figure) => {
-    let film = figure.querySelector('video');
-    if (!film) {
-      film = document.createElement('video');
-      film.muted = true;
-      film.playsInline = true;
-      film.preload = 'auto';
-      film.setAttribute('aria-hidden', 'true');
-      film.addEventListener('playing', () => figure.classList.add('filming'));
-      film.addEventListener('error', () => figure.classList.remove('filming'));
-      figure.append(film);
-    }
-    const file = fileOf(figure);
-    if (film.getAttribute('src') !== file) { figure.classList.remove('filming'); film.src = file; }
-    return film;
-  };
-  const toss = () => {
-    for (const figure of films) {
-      // a device this layout leaves out has nothing to play
-      if (!figure.offsetParent) continue;
-      const film = filmOf(figure);
-      try { film.currentTime = 0; } catch { /* not ready yet: it starts from the beginning anyway */ }
-      film.play().catch(() => figure.classList.remove('filming'));
-    }
-  };
+/* The toss rests on its last frame, which is the picture. With Reduce Motion nothing moves until it's asked for. */
+const tossed = document.querySelector('figure[data-film="toss-iphone"]');
+if (tossed) {
+  const toss = () => { filmOf(tossed, true).play().catch(() => tossed.classList.remove('filming')); };
+  const again = buttonOf(tossed);
   again.hidden = false;
   again.addEventListener('click', toss);
   if ('IntersectionObserver' in window) {
@@ -92,8 +47,44 @@ if (films.length && again) {
       seen.disconnect();
       if (!still.matches) toss();
     }, { threshold: 0.55 });
-    seen.observe(films[0]);
+    seen.observe(tossed);
   }
+}
+
+/* With their sound: one at a time, stopped by the button that started it, by the other's, or once iPhone has left the screen. */
+let stop = () => {}; // whatever is playing
+for (const figure of document.querySelectorAll('figure[data-film="game-iphone"],figure[data-film="reel"]')) {
+  const button = buttonOf(figure);
+  const label = button.querySelector('.hear-label');
+  const says = label.textContent;
+  const trouble = figure.closest('.plays').querySelector('.play-trouble');
+  let film = null;
+  const rest = () => {
+    if (film) film.pause();
+    figure.classList.remove('filming');
+    button.classList.remove('playing');
+    label.textContent = says;
+    if (stop === rest) stop = () => {};
+  };
+  const play = async () => {
+    stop();
+    stop = rest;
+    trouble.textContent = '';
+    button.classList.add('playing');
+    label.textContent = SAY.stop;
+    const first = !film;
+    film = filmOf(figure, false);
+    if (first) film.addEventListener('ended', rest);
+    try { await film.play(); } catch (e) {
+      if (e.name === 'AbortError') return; // stopped before it began
+      film.removeAttribute('src'); // asked for afresh the next time
+      rest();
+      trouble.textContent = SAY.trouble;
+    }
+  };
+  button.hidden = false;
+  button.addEventListener('click', () => { if (button.classList.contains('playing')) rest(); else play(); });
+  if ('IntersectionObserver' in window) new IntersectionObserver(([one]) => { if (!one.isIntersecting && button.classList.contains('playing')) rest(); }).observe(figure);
 }
 
 /* Everything else, on a phone (first.css .tiles): each name a button that opens its line. Turned wider, it is as it was. */

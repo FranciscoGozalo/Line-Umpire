@@ -10,13 +10,13 @@
    --only     names from PICTURES below, a comma between them
 
    iPhone and iPhone Duo are photographed from the export in Chromium, at the points and safe areas each really has (tools/preview.mjs),
-   light and dark; Apple Watch's screens are the simulator's own. Each is laid into its device image at the screen's own place, nothing
+   light and dark, the scoreboard as it is at the court (live.mjs); Apple Watch's screens are the simulator's own. Each is laid into its device image at the screen's own place, nothing
    else of the image changed, and written as WebP. The names are invented (Morag, Sam, Priya…). */
-import { createServer } from 'node:http';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { extname, join, resolve } from 'node:path';
+import { join, resolve } from 'node:path';
 import { SHAPES, STATES } from '../../tools/preview.mjs';
+import { next, playedTo, scoreboard, serve } from './live.mjs';
 
 const require = createRequire(import.meta.url);
 const args = process.argv.slice(2);
@@ -29,14 +29,13 @@ const out = resolve(arg('--out', here('../public/site')));
 const only = arg('--only');
 
 /* name: [the app's state (tools/preview.mjs STATES), more of its address]. Each is made light and dark. */
-export const IPHONE = {
-  'iphone-board': ['board'], 'iphone-who': ['who'], 'iphone-rules': ['rules'], 'iphone-toss': ['first-coin'], 'iphone-playing': ['playing'],
-  'iphone-match': ['match'], 'iphone-numbers': ['numbers'], 'iphone-reel': ['reel'], 'iphone-report': ['report-cover'], 'iphone-picture': ['picture'],
-  'iphone-matches': ['matches'], 'iphone-year': ['year'],
-  'iphone-trends': ['trends'], 'iphone-insight': ['insight-firstIn'],
-};
-/* name: [shape, state]: iPhone Duo closed, and open on its side. */
-export const DUO = { 'duo-closed': ['duo-closed-upright', 'match'], 'duo-open': ['duo-open-sideways', 'board'] };
+export const IPHONE = { 'iphone-toss': ['first-coin'], 'iphone-trends': ['trends'], 'iphone-insight': ['insight-firstIn'] };
+/* name: [shape, state]: iPhone Duo closed (open on its side, it's a scoreboard: BOARD). */
+export const DUO = { 'duo-closed': ['duo-closed-upright', 'match'] };
+/* name: [shape]: the scoreboard as it is at the court, out by the net with nobody touching it (live.mjs): Sam serves at 4–6, 1–2, and
+   fifteen–thirty has just been called, which is the score on Apple Watch beside it (watch-score). */
+export const BOARD = { 'iphone-board': 'iphone-upright', 'duo-open': 'duo-open-sideways' };
+const CALLED = { was: playedTo({ serves: 0, games: '0101000110' + '001', points: '00' }), won: 1 };
 /* name: the simulator's picture. */
 export const WATCH = {
   'watch-score': 'watch-large-match', 'watch-start': 'watch-large-start', 'watch-toss': 'watch-large-tossed', 'watch-fault': 'watch-large-second',
@@ -72,7 +71,7 @@ const duoStatus = ([[tx, ty], [rx, ry], ink]) => {
 /* ---------- laid into Apple's images, in a page of the browser's own ---------- */
 
 /* iPhone: the screen under the image, in the image's see-through screen (measured: 38 to 696 across, 34 to 1465 down, of 735 by 1500). */
-const intoIPhone = async ({ shot, frame }) => {
+export const intoIPhone = async ({ shot, frame }) => {
   const load = (src) => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
   const [s, f] = await Promise.all([load(shot), load(frame)]);
   const c = document.createElement('canvas');
@@ -169,14 +168,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   if (!app || !existsSync(join(app, 'index.html'))) { console.log('--app: the folder of the app’s web export (npx expo export --platform web)'); process.exit(2); }
   if (!bezels || !existsSync(join(bezels, 'iphone-frame.webp'))) { console.log('--bezels: the folder with Apple’s device images (iphone-frame.webp, watch-*.webp, duo-*.webp)'); process.exit(2); }
   mkdirSync(out, { recursive: true });
-  const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.wav': 'audio/wav', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.ttf': 'font/ttf' };
-  const server = createServer((req, res) => {
-    const path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
-    const file = join(app, path === '/' ? 'index.html' : path);
-    if (!file.startsWith(app) || !existsSync(file)) { res.writeHead(404).end(); return; }
-    res.writeHead(200, { 'Content-Type': TYPES[extname(file)] || 'application/octet-stream' }).end(readFileSync(file));
-  });
-  await new Promise((ok) => server.listen(0, ok));
+  const { address, close } = await serve(app);
   const { chromium } = require('playwright');
   const browser = await chromium.launch();
   const desk = await browser.newPage();
@@ -193,7 +185,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 3, colorScheme: scheme, locale: 'en-GB' }); // the site's language: dates as a British iPhone writes them
     const page = await context.newPage();
     const query = `${stateOf(state)}${more ? `&${more}` : ''}`;
-    await page.goto(`http://localhost:${server.address().port}/?${query}&inset=${inset.join(',')}`);
+    await page.goto(`${address}/?${query}&inset=${inset.join(',')}`);
     await settle(page, query);
     await status(page);
     const shot = await page.screenshot({ type: 'png' });
@@ -208,16 +200,32 @@ if (import.meta.url === `file://${process.argv[1]}`) {
       keep(`${name}-${scheme}`, await desk.evaluate(intoIPhone, { shot, frame: url(join(bezels, 'iphone-frame.webp')) }));
     }
   }
-  for (const [name, [shape, state, more]] of Object.entries(DUO)) {
-    if (!wanted(name)) continue;
+  const statusOf = (shape, scheme) => (page) => (DUO_STATUS[shape] ? page.evaluate(duoStatus, [...DUO_STATUS[shape], scheme === 'dark' ? '#FFFFFF' : '#0F1512']) : null);
+  const laid = async (name, shape, take) => {
     const of = { 'duo-closed-upright': 'duo-closed', 'duo-open-sideways': 'duo-open' }[shape];
-    if (!existsSync(join(bezels, `${of}-light.webp`))) { console.log(`${name}: no ${of}-light.webp among Apple’s device images, left as it was`); continue; }
+    if (of && !existsSync(join(bezels, `${of}-light.webp`))) { console.log(`${name}: no ${of}-light.webp among Apple’s device images, left as it was`); return; }
     for (const scheme of ['light', 'dark']) {
-      const shot = await photograph(shape, state, more, scheme, (page) => page.evaluate(duoStatus, [...DUO_STATUS[shape], scheme === 'dark' ? '#FFFFFF' : '#0F1512']));
+      const shot = await take(scheme);
+      if (!of) { keep(`${name}-${scheme}`, await desk.evaluate(intoIPhone, { shot, frame: url(join(bezels, 'iphone-frame.webp')) })); continue; }
       const made = await desk.evaluate(intoDuo, { shot, light: url(join(bezels, `${of}-light.webp`)), dark: url(join(bezels, `${of}-dark.webp`)), scheme });
       keep(`${name}-${scheme}`, made.url);
       console.log(`   its screen ${made.screen.join(' ')}, corners ${made.corners.join(' ')}${made.camera ? `, a camera at ${made.camera.join(' ')}` : ''}`);
     }
+  };
+  for (const [name, [shape, state, more]] of Object.entries(DUO)) if (wanted(name)) await laid(name, shape, (scheme) => photograph(shape, state, more, scheme, statusOf(shape, scheme)));
+  for (const [name, shape] of Object.entries(BOARD)) {
+    if (!wanted(name)) continue;
+    const [, width, height, inset] = SHAPES.find(([n]) => n === shape);
+    await laid(name, shape, async (scheme) => {
+      const at = await scoreboard(browser, { address, size: [width, height], inset, scheme, scale: 3, match: CALLED.was });
+      await at.says(next(CALLED.was, CALLED.won));
+      await at.run(700);
+      await statusOf(shape, scheme)(at.page);
+      const shot = await at.page.screenshot({ type: 'png' });
+      await at.close();
+      if (at.wrong.length) throw new Error(`The app said: ${at.wrong.join('; ')}`);
+      return `data:image/png;base64,${shot.toString('base64')}`;
+    });
   }
   if (Object.keys(WATCH).some(wanted)) {
     if (!watch) { console.log('--watch: the folder of Apple Watch simulator pictures; Apple Watch’s pictures are left as they were'); } else {
@@ -231,5 +239,5 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     }
   }
   await browser.close();
-  server.close();
+  close();
 }

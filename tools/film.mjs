@@ -2,14 +2,14 @@
    without an iPhone.
 
      node tools/film.mjs [--match 0 | --shaped] [--lines told.json] [--sections meet,sets,turn | --sections all] [--turn 0] [--style trailer] [--colour lime] [--hue 300] [--photo racquet] [--narrator <folder>] [--place rain,9,22]
-                         [--still 2000,6000] --out reel.mp4
+                         [--still 2000,6000] [--no-badge] --out reel.mp4
 
    --match is one of the sample matches (src/core/sample.js), --shaped the match built point by point for the tests
    (test/support/shape.mjs: a set down, 7–5, then a match tie-break); --lines a telling written by hand or by an AI, as
    { "lines": [{ "slot", "line", "tone" }] }, held to the app's own truth check before it is drawn (the app's own telling
    without it); --still pages draws every page once it has settled; --sections those ticked (src/core/reel.js), the usual ones
    without it; --turn how many times Write Another was tapped. --narrator is a folder of the lines recorded, each by its slot
-   (meet.mp3, turned.mp3…); without it they are only on the screen. --place is where it was and in what (src/core/sample.js sampleConditions). --still writes pictures of those moments instead (ms).
+   (meet.mp3, turned.mp3…); without it they are only on the screen. --place is where it was and in what (src/core/sample.js sampleConditions). --no-badge leaves Apple's badge off the last page (the website's, until the app is on the App Store). --still writes pictures of those moments instead (ms).
    The music is npm run music's; the umpire's calls are the app's own recordings. */
 import { execFileSync, spawn } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -61,7 +61,9 @@ const { ms } = content;
 const FPS = 30;
 const PAGES = 3;
 
-const made = await build({ stdin: { contents: "import { take } from './photograph.js'; import { drawFrame } from './reel.js'; Object.assign(window, { drawFrame, take });", resolveDir: join(root, 'studio') }, bundle: true, write: false, format: 'iife' });
+// before the app is on the App Store there is no badge to show: the last page as it is without it
+const bare = { name: 'bare', setup(b) { b.onLoad({ filter: /[\\/]studio[\\/]badge\.js$/ }, () => ({ contents: "export const BADGE = { width: 0, height: 1, paths: [] }; export const CREDIT = '';" })); } };
+const made = await build({ stdin: { contents: "import { take } from './photograph.js'; import { drawFrame } from './reel.js'; Object.assign(window, { drawFrame, take });", resolveDir: join(root, 'studio') }, bundle: true, write: false, format: 'iife', plugins: args.includes('--no-badge') ? [bare] : [] });
 const { chromium } = require('playwright');
 const browser = await chromium.launch();
 async function pageOf() {

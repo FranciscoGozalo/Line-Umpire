@@ -5,8 +5,7 @@
    shared/store.js's. */
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { build } from 'esbuild';
-import { recordings } from '../src/core/calls.js';
-import { playedOut } from '../src/core/sample.js';
+import { pastMatches } from '../src/core/sample.js';
 import { CHROME, LANGS, PATHS, linksIn } from './shared/chrome.js';
 import { esc, shell } from './shared/shell.js';
 import { APP_ID, NAME, SITE } from './shared/site.js';
@@ -31,13 +30,14 @@ function sizeOf(file) {
   return [1 + (bits & 0x3fff), 1 + ((bits >> 14) & 0x3fff)];
 }
 
-/* <pic kind name alt [scheme] [eager]>: a device with the app's screen inside (public/site, made by tools/pictures.mjs). iPhone and iPhone
-   Duo follow the reader's appearance, light or dark, unless the page asks for one; Apple Watch's screen is black either way. */
+/* <pic kind name alt [scheme] [one] [eager]>: a device with the app's screen inside (public/site, made by tools/pictures.mjs and films.mjs).
+   iPhone and iPhone Duo follow the reader's appearance, light or dark, unless the page asks for one or the screen is the same in both (one);
+   Apple Watch's screen is black either way, and what a match makes (made; tools/made.mjs) is what it is. */
 function pictures(html, lang = 'en') {
   return html.replace(/<pic\s+([^>]*?)>/g, (whole, said) => {
     const a = Object.fromEntries([...said.matchAll(/([a-z]+)(?:="([^"]*)")?/g)].map((m) => [m[1], m[2] ?? true]));
-    const stem = a.kind === 'watch' ? `watch-${a.name}` : a.kind === 'iphone' ? `iphone-${a.name}` : a.name;
-    const both = a.kind !== 'watch';
+    const stem = ['watch', 'iphone', 'made'].includes(a.kind) ? `${a.kind}-${a.name}` : a.name;
+    const both = !a.one && !['watch', 'made'].includes(a.kind);
     // a language's own picture where it has one (The Tennis Broker's, which is in the three)
     const own = lang !== 'en' && existsSync(here(`public/site${PATHS[lang]}/${stem}${both ? '-light' : ''}.webp`)) ? PATHS[lang] : '';
     const file = (scheme) => `site${own}/${stem}${both ? `-${scheme}` : ''}.webp`;
@@ -65,14 +65,6 @@ const storeIn = (lang) => (store
 // each language's badge has a width of its own, forty high
 const badgeWide = (lang) => { const [, w, h] = /viewBox="0 0 ([\d.]+) ([\d.]+)"/.exec(readFileSync(here(`public/${badge(lang)}`), 'utf8')); return Math.round((40 * w) / h); };
 
-/* Hear a Call: five of the app's own recordings, joined into one (public/site/hear-a-call.mp3), with their words from the app's own list
-   and the moment each begins. */
-const said = recordings();
-const CALLS = [['play_c', 0], ['score_fifteen_love', 2.54], ['score_deuce', 5.07], ['advantage_server', 6.48], ['match', 8.88]].map(([id, at]) => {
-  if (!said.has(id)) throw new Error(`The app has no recording called ${id}`);
-  return `<span data-at="${at}">“${esc(said.get(id))}”</span>`;
-}).join(' ');
-
 /* Every page to read, in each language: at the top in English, and in a language's own folder in it (/pt-br/help). The first page is
    written once, and its words looked up piece by piece in words/first.<language>.json (shared/units.js); the others are written out whole
    in pages/<language>/, so that each reads as it would have been written. A piece without its words, or a page without its translation,
@@ -82,17 +74,17 @@ const words = (name, lang = 'en') => without(readFileSync(here(`pages/${lang ===
 const page = (name, frame, folder = '') => writeFileSync(out(`${folder}${name}.html`), shell({ store, ...frame }));
 const SAID = {
   en: {
-    first: `${NAME} keeps the score of your tennis match with a tap on Apple Watch, and iPhone calls every point, the way a chair umpire does.`,
+    first: `Play the point, touch your Apple Watch, and iPhone calls the score, the way a chair umpire does. ${NAME}, for iPhone and Apple Watch.`,
     help: ['Help', `Answers about your matches and your account in ${NAME}.`], contact: ['Contact Us', 'Write to us, and we’ll reply by email.'], privacy: ['Privacy Policy', `What ${NAME} keeps, where, and for how long.`],
     accessibility: ['Accessibility', `What ${NAME} supports on iPhone and Apple Watch.`], thanks: ['Message Sent'], 404: ['Page Not Found'],
   },
   'pt-BR': {
-    first: `O ${NAME} marca o placar da sua partida de tênis com um toque no Apple Watch, e o iPhone anuncia cada ponto, como faz um juiz de cadeira.`,
+    first: `Jogue o ponto, toque no Apple Watch, e o iPhone anuncia o placar, como faz um juiz de cadeira. ${NAME}, para iPhone e Apple Watch.`,
     help: ['Ajuda', `Respostas sobre suas partidas e sua conta no ${NAME}.`], contact: ['Fale Conosco', 'Escreva para a gente, e respondemos por e-mail.'], privacy: ['Política de Privacidade', `O que o ${NAME} guarda, onde e por quanto tempo.`],
     accessibility: ['Acessibilidade', `O que o ${NAME} oferece no iPhone e no Apple Watch.`], thanks: ['Mensagem Enviada'], 404: ['Página Não Encontrada'],
   },
   es: {
-    first: `${NAME} lleva el marcador de tu partido de tenis con un toque en el Apple Watch, y el iPhone canta cada punto, como un juez de silla.`,
+    first: `Juega el punto, toca el Apple Watch, y el iPhone canta el marcador, como un juez de silla. ${NAME}, para iPhone y Apple Watch.`,
     help: ['Ayuda', `Respuestas sobre tus partidos y tu cuenta en ${NAME}.`], contact: ['Contacto', 'Escríbenos y te respondemos por correo electrónico.'], privacy: ['Política de privacidad', `Qué guarda ${NAME}, dónde y durante cuánto tiempo.`],
     accessibility: ['Accesibilidad', `Lo que ofrece ${NAME} en el iPhone y el Apple Watch.`], thanks: ['Mensaje enviado'], 404: ['Página no encontrada'],
   },
@@ -106,7 +98,7 @@ for (const lang of LANGS) {
     const own = JSON.parse(readFileSync(here(`words/first.${lang}.json`), 'utf8'));
     main = linksIn(lang, eachUnit(main, (said) => { if (!own[said]) throw new Error(`words/first.${lang}.json has no words for: ${said}`); return own[said]; }));
   }
-  const first = icons(pictures(main.replaceAll('{NAME}', NAME).replaceAll('{STORE}', storeIn(lang)).replaceAll('{CALLS}', CALLS), lang));
+  const first = icons(pictures(main.replaceAll('{NAME}', NAME).replaceAll('{STORE}', storeIn(lang)), lang));
   if (/\{[A-Z]+\}|<(pic|icon)\b/.test(first)) throw new Error(`The first page (${lang}) has something left to fill in`);
   page('index', { lang, main: first, index: true, path: '/', first: true, about: SAID[lang].first }, folder);
   for (const name of LISTED) { const [title, about] = SAID[lang][name]; page(name, { lang, title, about, main: linksIn(lang, words(name, lang)), index: true, path: `/${name}` }, folder); }
@@ -115,8 +107,9 @@ for (const lang of LANGS) {
 page('terms', { title: 'Terms of Service', about: `What you agree to when you use ${NAME}.`, main: words('terms'), index: true, path: '/terms' });
 page('app', { own: true, title: 'Your Matches', about: 'Every match you’ve scored, point by point.' });
 
-/* The first page's match, invented. */
-const sample = playedOut({ at: '2026-12-20T10:32:00.000Z', players: [['Morag', ''], ['Sam', '']], seed: 36, edge: 0.02, final: 'tiebreak', shots: true });
+/* The first page's match, invented: the one its reel, its picture and its report tell (tools/films.mjs, tools/made.mjs), from a set down with
+   three match points saved. */
+const sample = pastMatches()[0];
 const browsers = ['safari16', 'chrome110', 'firefox115'];
 await build({
   entryPoints: [here('site/app.js').pathname], outfile: out('app.js').pathname, bundle: true, minify: true, format: 'iife', target: browsers, legalComments: 'none', logLevel: 'warning',

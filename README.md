@@ -27,7 +27,11 @@ tennis broker"), wherever it is given whole (`src/core/brand.js`); under its ico
   rules for how it moves (`src/core/coin.js` and `Coin.swift`, held together by `test/coin.json`). On iPhone it is heard, and the
   umpire says who won it, in one of many ways ("Add fx sound and audio that announces the winner. Variations so it doesn't
   become repetitive"): the coin's sounds are made by `tools/coin.py`, the words are recordings like any other. A toss on the
-  Watch is felt there, and iPhone names who won it where it is calling.
+  Watch is felt there, and iPhone names who won it where it is calling. It flies as high as the screen is (Francisco, 29 December 2026:
+  "The toss animation the coin flies very little and looks to spaced where it lands"): up until its middle is at the very top, past
+  whatever is written there, and down by the words that say who won, with nothing between them; the coin, its words and its buttons are
+  one group in the middle of whatever room there is (`tossRoom` and `tossOn` in `src/core/coin.js`), on every shape of iPhone and iPhone Duo.
+  The Watch's is drawn over its page in the same way, and never given more room than the page has.
 - **The toss is part of the match itself** (Francisco, 27 December 2026: "Shouldn't toss a coin be part of the match itself?"; "Warm up is
   before toss"): a match once started has its warm-up, if it is on, then Who Serves First?, by the coin or by a tap on whoever it is, then,
   after a toss, Play, once they are in their places; its first call and its time begin with play, and there is no score, fault or double
@@ -63,8 +67,8 @@ tennis broker"), wherever it is given whole (`src/core/brand.js`); under its ico
   - *In words* (`src/core/summary.js`, `src/ui/summary.js`): the facts are worked out from the points and said in Umpire's own sentences,
     which stand by themselves. Where the iPhone has Apple's model on it, that is given the sentences to make a paragraph or two of
     (`modules/umpire/ios/Teller.swift`), and what it writes is read against the match and used only where every number and result in it is
-    so. It sees no name, place or anything measured, and nothing leaves the iPhone. The page says whose words they are: "Written on this
-    iPhone by Apple Intelligence." under Apple's, nothing under Umpire's own, which are there at once. Apple's larger model, on its servers,
+    so. It sees no name, place or anything measured, and nothing leaves the iPhone. The page says whose words they are: Apple's start with
+    the sparkles (How it looks), Umpire's own, which are there at once, with nothing. Apple's larger model, on its servers,
     can write it too (Francisco, 27 December 2026: "the smarter model should also write the match summary"): `Teller.summariseThere` is asked
     first and the one on iPhone wherever it doesn't answer (`writtenBy` in `src/core/summary.js`), each held to the same check, with a switch
     in Settings (Apple Intelligence › Private Cloud Compute) that is there only in a build with Apple's leave. No build has it yet (The reel,
@@ -131,8 +135,8 @@ tennis broker"), wherever it is given whole (`src/core/brand.js`); under its ico
   and says so. From Trends the closer look is one row further, under Look closer.
 - **What a figure means, written by Apple's model** (Francisco, 29 December 2026: "Didn't we say that the trends would give insights based
   on the AI? Can it be done?", then "Yes" and "As long as it works and later can be replaced by the smarter model"; `src/core/reading.js`,
-  `src/reading.js`): where iPhone has Apple Intelligence, "What it means" is a paragraph of its own, "Written on this iPhone by Apple
-  Intelligence." under it. The match summary's way of working:
+  `src/reading.js`): where iPhone has Apple Intelligence, "What it means" is a paragraph of its own, which starts with the sparkles that
+  say an AI wrote it (How it looks). The match summary's way of working:
   - *Umpire does the thinking.* A figure is read beside the ones that go with it, each a sentence worked out here (`LINKS`): "You hold more
     of your service games, 73% against 70% before, so something else in your serving is making up for it." The model is given those and
     makes one piece of writing of them. Without a model the one that says most stands under Umpire's own words, so every iPhone has it.
@@ -524,6 +528,19 @@ and **the match**, told in a sentence, its points as one line, then its numbers.
 - **The line of a match** (`src/ui/flow.js`, `src/core/chart.js`) is how far ahead your side was after every point; a finger
   along it, under a glass lens, goes back to any of them and says how things stood.
 - The Watch is the same on black: their half on top in white, yours below in lime. So is the reel (`studio/draw.js`).
+- **An AI's words start with the sparkles** (Francisco, 29 December 2026: "Instead of writing "writen on this iphone by Apple
+  Intelligence", use an icon that denotes AI, like you see all apps", and of three places for it, "Go with 1"; `Marked` in
+  `src/ui/sparkles.js`): iOS's own symbol, in the app's green, at the start of the first line and growing with it, wherever Apple's
+  model wrote what is read: a match's summary and what a figure in Trends means. Umpire's own words have none. Touched, it says who wrote
+  them, where, and that they can be wrong, as Apple's guidance asks of an app that shows an AI's words; VoiceOver hears "Written by Apple
+  Intelligence".
+- **What changes moves there** (Francisco, 29 December 2026: "The trends all lines when expanding an item should be animated", "Review the
+  app for this minor tweaks and polishing that are required"): every line in Trends draws itself in from left to right when what it is in
+  opens, and so does a match's line; its bars grow from each side's end as they are seen; a set of choices slides its capsule to the one
+  touched, across Share's three pages too (`Choice` in `src/ui/kit.js`); what opens under a row pushes the page down on a curve instead of
+  at once (`src/ui/unfold.js`); a row pressed turns grey, as iOS's and The Tennis Broker's do; and a colour or a background chosen is felt,
+  its ring closing on it (`src/ui/ring.js`). With Reduce Motion they are there at once, or fade. The app has no animation library: it is
+  React Native's own, a line drawn by uncovering it (`src/ui/drawn.js`).
 
 ## The reel
 
@@ -631,6 +648,13 @@ highlights", not a report). One reel, in place of the plain one and the trailer 
   developer.apple.com/contact/request/private-cloud-compute, for members of the App Store Small Business Program. Until it's given no
   build with it can be signed, so none is made; then it's turned on for the App ID, the profile is made again and 1.4.0 is built.
   `.github/workflows/teller.yml` compiles and tries that one file by itself on a Mac with Xcode 27 (`tools/teller/main.swift`).
+- **The model on iPhone doesn't write it** (Francisco, 29 December 2026: "Is the smaller AI capable of writing the reels? I don't think
+  we tested that, did we?"): tried the same day on open models of its size and larger, given the app's own request for three matches. At 3
+  and 4 billion parameters, the size of Apple's on most iPhones, they copied Umpire's own lines back, invented things and got the winner
+  wrong. At 12 billion, asked in two steps, the lines were flat, true of any match or false ("The tension was palpable", a score with the
+  wrong number of sets, a sunshine nobody had told it of). Umpire's own telling of the same matches was better and true. So a story is
+  Apple's larger model's once Apple gives leave, any AI's by copy and paste, or Umpire's own. iPhone Duo's and the 18 Pro's own model is
+  larger (20 billion, iOS 27), and can be tried only on one of them: Copy the Prompt, into Shortcuts' Use Model, and the answer back.
 - **Any AI can write it** (Francisco, 26 December 2026: "allow the app to copy the prompt you would send to claude api and
   let the user use his own AI, claude or otherwise and paste back the output"): Story has Copy the Prompt and Paste the Answer. What is
   copied is the whole request, as one message with no name in it (`askedPlainly`); the answer is read out of whatever a chat puts
@@ -815,7 +839,7 @@ broker uses, what should vary, where required is the text"; "scores are always t
   match among iPhone's; that Start on iPhone opens Umpire on the Watch and begins the match there, with the Watch asleep, open,
   and out of reach; that a player added on either is on both; that Health's question is asked once, on iPhone, for both; that
   the score goes on with the wrist down; how soon after the tap a
-  call starts from iPhone, and through a Bluetooth speaker; that a story comes back from a real Claude key, and is one; that a reel is filmed with its sound, its narrator recorded whole and
+  call starts from iPhone, and through a Bluetooth speaker; that a story pasted from any AI is one; that a reel is filmed with its sound, its narrator recorded whole and
   not whispered, and played on its page with the ring switch on silent; a song
   composed with a real key; Health's question at the
   first match, the workout in Fitness and what the Watch measured on the match's page; whether a
@@ -933,6 +957,15 @@ broker uses, what should vary, where required is the text"; "scores are always t
   shapes in light, dark and at Larger Text. Sent before a Mac had photographed it on real iOS: GitHub's Macs were hours behind that
   day, and what an update carries is checked in a browser here; the photographs follow it. The App Store's draft screenshots and the
   website's pictures still show Matches as it was, and are made again once Francisco has seen the new pages on his own iPhone.
+- **1.5.0 (18)**, in TestFlight on 29 December 2026 at 21:51 UTC with its notes, the first made without one of Expo's builds (above; the
+  app archived by GitHub's Mac from 555d2cb, run 52609440775, and signed here), on Francisco's "Do everything yourself": "Tennis Umpire" under
+  the icon; the double pinch a let while Raised Arm is on; Double Twist for an ace, with Practise and its readings; Receiving Side asked once a set
+  in doubles; the heart's line kept all through a match. The same runtime as 1.5.0 (16) and (17), so an update reaches the three.
+- **The sixteenth update to 1.5.0**, sent on 29 December 2026 at 23:35 UTC to builds 16, 17 and 18 (update group
+  `89c4fca7-221c-4484-8671-9563d927602a`, from `claude/umpire` d9405cd; JavaScript only): the toss's flight, the sparkles, what changes
+  moving there, and no key for Claude (all above). Checked here: 439 tests and the Watch's 58, 48 walks, every page at the six shapes in light,
+  and in dark at Larger Text. Seen on real iOS before it was sent (Mac run 52631052732, the same app): the coin at the very top, its fall,
+  and at rest above the words, the sparkles as iOS's own symbol, a line drawing in. The Watch's own toss follows with the next build.
 - **The fifteenth update to 1.5.0**, sent on 29 December 2026 at 19:03 UTC to builds 16 and 17 (update group
   `882f4578-34aa-4488-be78-c322b4fc00ce`, from `claude/umpire` 89df72f; JavaScript only): Raised Arm takes an arm raised fast in half a
   second (A fault needs no hand on the screen, above), and its row in New Match says "from your side". It changes what a Watch on build
@@ -1047,15 +1080,33 @@ for reading a players list (src/broker.js).
   match) and Netlify Database (netlify/database/migrations). `npm run build`, `npm test` (the server on a Postgres in memory), `npm start`
   after a build for the whole of it on this computer, and `node tools/walk.mjs`: two people go through it in a browser, with passkeys, at
   every size.
-- **What the first page sells** (Francisco, 29 December 2026: "the selling aspect is how unintrusive the whole thing is, mention the raised
-  arm fault. As in the app "just knows"", then "You're selling the experience of having an umpire"; `web/pages/first.html`): You play. It
-  just knows. takes the place of Tap who won the point., with Raised Arm first and said to be turned on, as it is off to begin with. Under
-  the opening is a photograph across the page, "The umpire's chair. On your wrist.", made by Francisco with Gemini (`web/assets/park`, with
-  the script that cuts it; upright for a phone); it is a likeness, not a real court or real people. Trends has a chapter, which says its
-  words are Umpire's own, as they are (`src/core/insights.js`): a test holds the page to that. And more. is one card with a picture beside
-  each name, as And So Much More is on The Tennis Broker's site ("use lucide on the umpire"): Lucide's own, `web/assets/lucide`, ISC, the
-  licence kept with them and on the site. The Tennis Broker has a card near the foot as Umpire's social companion ("as in from the same
-  creator"), its picture from its own site. Its voice speaks the alarms there, not the court calls, which two lines here had wrong.
+- **What the first page sells** (Francisco, 29 December 2026: "the selling aspect is how unintrusive the whole thing is… As in the app
+  "just knows"", "You're selling the experience of having an umpire"; and that evening "Review the website sections are we selling the product or
+  telling what it does? Think how apple does it. It's selling the experience"; `web/pages/first.html`). Gone through section by section, the
+  promise, the photograph, Apple Watch and Privacy sold; half of the rest sold and half explained; and five only explained: a form of settings
+  right after the photograph, the match's line, a list of file types for the reel, a list of matches and iPhone Duo. So it is now one match,
+  told in the order it happens: It starts with a coin. You play. It just knows. "Thirty–all." Now it's a match. Your crowd can be anywhere.
+  Find the moment it turned. Now showing: your match. Proof you're getting better. Each chapter opens with what it is like, and what it does is
+  in the small print under it; what is only a setting is a tile in And more. The match is the same one throughout, Morag's against Sam from the app's own
+  samples (`pastMatches()[0]`): a visitor hears a game of it called, follows it from its link as three match points are saved, slides along
+  its line and plays its reel. Under the opening is a photograph across the page, "The umpire's chair. On your wrist.", made by Francisco
+  with Gemini (`web/assets/park`, with the script that cuts it; upright for a phone); it is a likeness, not a real court or real people.
+  And more. is one card with a picture beside each name, as And So Much More is on The Tennis Broker's site ("use lucide on the umpire"):
+  Lucide's own, `web/assets/lucide`, ISC, the licence kept with them and on the site. The Tennis Broker has a card near the foot as Umpire's
+  social companion ("as in from the same creator"), its picture from its own site.
+- **What plays on it** (`site/first.js`, `site/app.js`; the films by `tools/films.mjs`, the stills by `tools/pictures.mjs` and
+  `tools/made.mjs`). Everything heard is asked for with a tap, one at a time, and stops with its own button, the other's, or once it
+  has left the screen; one that can't play says so under its button, and is asked for afresh the next time.
+  - *The toss* ("Animate the whole thing as the app would"): the app's own, silent, once by itself when it is on screen, and again on Toss Again.
+  - *Hear a Game*: the last game of the match on iPhone's scoreboard, each point called where it falls, in the umpire's own recordings, word for word
+    what the app would say (`test/site.test.mjs` plays the points through the app's rules). Without a script, the calls alone (`hear-a-game.mp3`).
+  - *What the crowd sees*: the page a match's link opens (`site/match.js`), live, from three match points down to the last point. It isn't a film.
+  - *Its reel, with sound* (Francisco: "Add a short reel with audio for the user to experience it in its corresponding section"): Play With
+    Sound plays the app's own reel of that match, 25 seconds, in Umpire's own words, with the music built into the app and the umpire's calls,
+    beside its picture and its report's cover. No narrator, since a narrator's voice comes with an ElevenLabs account of one's own. Its last page
+    has no App Store badge until Umpire is on the App Store: `node tools/films.mjs --only reel` makes it again then.
+  - `tools/live.mjs` is the app in a browser with its clock held, so that a film is the app frame by frame, 62.5 a second; it needs the
+    app's web export (`npx expo export --platform web`) and Apple's device images (`--bezels`). With Reduce Motion nothing plays until it is tapped.
 - **In three languages, and the bar as The Tennis Broker's** (Francisco, 29 December 2026: "Have the site languages available and presented
   like the tennis broker, same for when the user is logged in/logged out"): English, Português (Brasil) and Español, as that site has. The
   bar ends the same way signed in or out, on every page: the flag of the language being read, whose tap opens the three, then Your
@@ -1078,15 +1129,13 @@ for reading a players list (src/broker.js).
     (deploy 6b33cbc7, from `claude/umpire` 5230f15).
 - **Its first page sells the app** (Francisco, 27 December 2026, of the first: "The website is very amateurish. I would expect the same
   level of attention and care as the tennis broker one"; then "by morning I want a fully polished website too, ready for sales"): one page
-  that follows a match (set it up, toss, tap who won the point, hear every call, every match told, a reel a picture a report, keep every
-  match, iPhone Duo, privacy, And more, Questions, About the Developer), in the app's own screens inside Apple's own device images, shown as
-  they are. It is `pages/first.html` with `site/first.css` and `site/first.js`; every page and a match's link share one frame
+  that follows a match (above), then iPhone Duo, privacy, And more, Questions and About the Developer, in the app's own screens inside Apple's
+  own device images, shown as they are. It is `pages/first.html` with `site/first.css` and `site/first.js`; every page and a match's link share one frame
   (`shared/shell.js`: the frosted bar, Skip to the content, the footer with Apple's credit line). Where the app is sold is one setting,
   `shared/store.js`: empty, the page says "Coming soon to the App Store."; set, Apple's badge stands at the opening and the close, and the
   bar offers Get the App between them. `public/site/` is made by `tools/pictures.mjs` from the app's web export, the Watch simulator's
-  pictures and Apple's device images, which are Apple's and not kept here. Hear a Call plays five of the app's own recordings joined
-  (`public/site/hear-a-call.mp3`). `tools/look.mjs` photographs and measures every page at seven widths, light and dark (it fails if
-  anything is wider than its screen), `tools/try.mjs` tries Hear a Call and the bar before and after the app is on sale, `tools/og.mjs`
+  pictures and Apple's device images, which are Apple's and not kept here. `tools/look.mjs` photographs and measures every page at seven widths, light and dark (it fails if
+  anything is wider than its screen), `tools/try.mjs` tries everything that plays and the bar before and after the app is on sale, in the three languages, `tools/og.mjs`
   makes the link's picture, and `test/site.test.mjs` fails on any page without the bar, the footer or the skip link. No price is on it.
 - **The promise is "Your own umpire, on every court."** (Francisco chose it on 28 December 2026; until then, "Your score, called out
   loud."). It is `shared/chrome.js` `promise`: the first page's headline and its close, every page's title, the link's picture
@@ -1105,10 +1154,6 @@ for reading a players list (src/broker.js).
   (`pace` in `site/app.js`), and calm again once it is over; still where less motion is asked for, each picture where it rests in the
   app; none with more contrast asked for. Light or dark by the browser's own. `test/site.test.mjs` holds every figure to the app's,
   and `tools/walk.mjs` checks the pace on a match followed live.
-- **The toss chapter plays the app's own toss** ("Animate the whole thing as the app would"): `tools/films.mjs` steps the app's web
-  export through a toss a frame at a time (62.5 a second) and lays each frame into iPhone's screen as `tools/pictures.mjs` does, light
-  and dark (`public/site/toss-iphone-*.mp4`, about 200 KB each, 3.3 seconds, no sound). `site/first.js` plays it once when the chapter is
-  on screen, over the picture it ends as, and Toss Again plays it again; with Reduce Motion nothing plays until that is tapped.
 - **Its words were gone through with the app's** (the same day: "Review them for polishness and what do they mean?… think about like you
   work for Apple's marketing team… the same applies for every menu and every button"): row and feature titles in Title Case, headings
   over groups in sentence case, one tense for the toss on iPhone and Apple Watch ("Sam won the toss."), Apple's own names (Double Tap,
