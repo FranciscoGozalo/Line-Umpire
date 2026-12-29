@@ -67,8 +67,8 @@ test('each slip a small model made is caught, and said back in words it can use'
   const swap = (from, to) => { assert.ok(FINE.includes(from), from); return FINE.replace(from, to); };
   const slips = [
     [swap('66%', '67%'), /67 isn’t a number/],
-    [swap('getting more of your first serves in, 66%', 'winning more of your first serves, 66%'), /66% is said of the wrong thing: “More of your first serves go in, 66%/],
-    [swap('73% against 70%', '44% against 70%'), /44% is said of the wrong thing[\s\S]*44 against 70 isn’t what you were given/],
+    [swap('getting more of your first serves in, 66%', 'winning more of your first serves, 66%'), /wrong thing\. Write it as it was given: “More of your first serves go in, 66%/],
+    [swap('73% against 70%', '44% against 70%'), /wrong thing[\s\S]*44 against 70 isn’t what you were given/],
     [swap('winning fewer', 'winning more'), /isn’t so/],
     [swap('getting more', 'getting fewer'), /isn’t so/],
     [`${FINE} The coin favours a brave start.`, /“coin”, “favours”, “brave”, “start”: nothing you were given says so/],
@@ -85,7 +85,7 @@ test('each slip a small model made is caught, and said back in words it can use'
     [`${FINE} Every ten first serves in are worth about three points.`, /lost its “more”/],
     [swap('and the two usually go together, but', 'but').replace('before, and you can rely on it', 'before, and the two usually go together'), /“two usually go together” was said of service games held/],
     [`${FINE} You hold more of your service games, 73% against 70% before.`, /twice: say it once/],
-    [`${FINE} From the baseline you’re steady at 41%.`, /“baseline”: nothing you were given says so/],
+    [`${FINE} At the net you’re steady at 41%.`, /“net”: nothing you were given says so/],
     [`${FINE} Your heart rate stays low.`, /heart/],
     [`${FINE} Great job!`, /exclamation[\s\S]*praise/],
     [`${FINE} I’m pleased with it.`, /is about you/],

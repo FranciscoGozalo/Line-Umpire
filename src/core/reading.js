@@ -105,8 +105,8 @@ const RULES = `You write a short note to a tennis player about one of their own 
 - Make it flow. Don’t begin two sentences the same way.
 - Plain, calm British English. No heading, no list, no exclamation mark.
 
-For example, from “You win more of the points at the net, 58% against 47% before.”, “Most of them end quickly.” and “You win about as many of the points from the baseline as before, 41%, and those last longer.” you might write:
-You’re winning more of the points at the net, 58% against 47% before, and most of them end quickly. From the baseline you’re steady at 41%, and those last longer.`;
+For example, from “More of your lobs land in, 58% against 47% before.”, “Most of them are hit from behind the baseline.” and “You win about as many of the points at the net as before, 41%, and those are over quickly.” you might write:
+More of your lobs are landing in, 58% against 47% before, and most of them are hit from behind the baseline. At the net you’re steady at 41%, and those points are over quickly.`;
 
 const lower = (s) => s.replace(/^./, (c) => c.toLowerCase());
 const upper = (s) => s.replace(/^./, (c) => c.toUpperCase());
@@ -283,7 +283,8 @@ export function readInsight(answer, t, key) {
       if (!elsewhere && s.toLowerCase().includes(end.toLowerCase()) && !its.some((f) => CALLED[f.key].test(s))) problems.push(`“${end}” was said of ${lower(its[0].title)}: keep them together.`);
     }
     // a number said of something else
-    for (const [n, names, places] of shares(s)) if (!isIts(n, names, places)) problems.push(`${n}% is said of the wrong thing: “${g.says.find((x) => x.includes(`${n}%`)) || ''}”`);
+    const strayed = [...new Set(shares(s).filter((x) => !isIts(...x)).map(([n]) => g.says.find((x) => x.includes(`${n}%`)) || n))];
+    for (const x of strayed) problems.push(`You put a number with the wrong thing. Write it as it was given: “${x}”`);
     for (const [, now, was] of s.matchAll(/(\d+(?:\.\d+)?)%?(?: a game)?,? (?:against|compared (?:to|with)|versus|up from|down from|from) (?:the |your (?:usual )?)?(\d+(?:\.\d+)?)/gi)) if (!pairs.includes(`${now} ${was}`)) problems.push(`${now} against ${was} isn’t what you were given.`);
     // the same two counts, in the order they came
     const its = [...s.matchAll(/\b(\d+) (?:out )?of (\d+)\b/g)].map((m) => `${m[1]} of ${m[2]}`);
