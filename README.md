@@ -770,6 +770,15 @@ broker uses, what should vary, where required is the text"; "scores are always t
   with no build queued, by `EXPO_NO_CAPABILITY_SYNC=1 npx eas-cli credentials:configure-build -p ios -e production` in a
   terminal that can answer (yes to each question). A build is then
   `EXPO_NO_CAPABILITY_SYNC=1 npx eas-cli build --platform ios --profile production --non-interactive --auto-submit`.
+- **Without one of Expo's builds**, once the month's are spent (29 December 2026; Expo's own help offers building it oneself): GitHub's Mac
+  makes the app, unsigned (`.github/workflows/testflight.yml`, started by `git push origin <commit>:testflight`, on the `xcode-27` Mac, which
+  has the Xcode Expo's have; `macos-latest` has 26 and would leave out what iPhone Duo and Apple's model need). This repository is public, so
+  no key is put in it or on that Mac. It is then signed where the keys are: `tools/testflight-keys.mjs` takes them from Expo into a private
+  folder, and `tools/testflight.py` gives every part its build number and the update channel, signs it with
+  [rcodesign](https://github.com/indygreg/apple-platform-rs) (0.29.0), holds it to the last build Expo made (each part there, with the same
+  permissions, team, flags and seals) and packs it. Then `npx eas-cli submit --platform ios --profile production --path <the ipa>
+  --non-interactive`, the keys' folder deleted, and Expo told the number, so that its own next build comes after it.
+  Rehearsed on 1.5.0 (17)'s own contents: the same as Expo's in all but the size of the blocks it is hashed by (4 KB, where Xcode now takes 16).
 - **The button on the Watch's face** is an app of its own to Apple (`com.franciscogozalo.lineumpire.watchkitapp.face`, made on 26
   December 2026), with a profile of its own, and no capability. `targets/watch-face/Info.plist` holds its version, as the Watch's
   does, but EAS gives both the build's own.
