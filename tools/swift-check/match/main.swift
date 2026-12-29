@@ -39,11 +39,13 @@ func told(_ more: [String: Any]) {
 }
 /* A second from one tap to the next, counted from when the last was made and never from when it was due: on a busy machine a tap made
    late would have the next come straight after it, which the Watch rightly takes for the same finger (GitHub's Mac, 29 December 2026). */
-func play(_ n: Int) {
-    DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
+func play(_ n: Int, waited: TimeInterval = 0) {
+    DispatchQueue.main.asyncAfter(deadline: .now() + (waited > 0 ? 0.1 : 1)) {
         guard n < taps.count else { return DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { tell() } }
-        defer { play(n + 1) }
         let tap = taps[n]
+        // which of a pair serves is answered once it is asked, as a finger does: on a busy machine what is lit before it may stay up longer
+        if "xyz".contains(tap), umpire.asks == nil, waited < 5 { return play(n, waited: waited + 0.1) }
+        defer { play(n + 1) }
         guard tap != "." else { return }
         tapped.append(Date())
         switch tap {

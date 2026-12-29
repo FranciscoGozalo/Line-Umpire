@@ -1,6 +1,6 @@
 /* The Watch's umpire itself (targets/watch/Umpire.swift), played here with no Watch: its own code with stand-ins for the little of Apple's it
    needs (tools/swift-check/match), tapped second by second, and what iPhone is asked to say, and when. Skipped where there is
-   no Swift compiler, as watch.test.mjs is. */
+   no Swift compiler, as watch.test.mjs is. Played in real time, a second a tap, so `npm test` runs it by itself after the others. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFile, execFileSync } from 'node:child_process';

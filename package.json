@@ -7,7 +7,7 @@
   "scripts": {
     "start": "expo start",
     "export:ios": "expo export --platform ios",
-    "test": "node --test --test-timeout=120000 test/*.test.mjs",
+    "test": "node --test --test-timeout=120000 $(ls test/*.test.mjs | grep -v /umpire.test) && node --test --test-timeout=120000 test/umpire.test.mjs",
     "voice": "node tools/voice-files.mjs",
     "golden": "node tools/golden.mjs",
     "studio": "node studio/build.mjs",
