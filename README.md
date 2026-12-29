@@ -851,6 +851,14 @@ broker uses, what should vary, where required is the text"; "scores are always t
   shapes in light, dark and at Larger Text. Sent before a Mac had photographed it on real iOS: GitHub's Macs were hours behind that
   day, and what an update carries is checked in a browser here; the photographs follow it. The App Store's draft screenshots and the
   website's pictures still show Matches as it was, and are made again once Francisco has seen the new pages on his own iPhone.
+- **The eighth update to 1.5.0**, sent on 29 December 2026 at 11:44 UTC to builds 16 and 17 (update group
+  `fbde6f88-f276-4983-baef-ec277a3206f4`, from `claude/umpire` 7d20b15; JavaScript only), on Francisco's "That looks great do all" of
+  the mock: Trends (How it is made). Checked here: 370 tests with the Watch's Swift twin, 41 walks, the Trends pages at the six shapes
+  in light, dark and at Larger Text, the app bundled for iOS. And on real iOS before it was sent (run 52509326641, the same app
+  code): History's row, Trends with fourteen matches and with three, and the four closer looks, light and dark, nothing cut. His own
+  matches' figures, and iPhone Duo, are his to see. What it can't carry waits for the next build: which side they receive on, asked
+  on the Watch, and the whole heart line, with the recovery worked out from it. **Before that build the website is deployed again**, as its
+  server reads a match with the app's own rules and would leave the side out of what it keeps.
 - **The seventh update to 1.5.0**, sent on 29 December 2026 at 00:45 UTC to builds 16 and 17 (update group
   `c3df9f28-5bba-43df-bbda-392908f791a2`, from `claude/umpire` b4474da; JavaScript only), on Francisco's "Deliver these. You're
   authorised": a report made when it's shared, and a reel being made showing its own pages (How it is made, "Made when it's shared"
