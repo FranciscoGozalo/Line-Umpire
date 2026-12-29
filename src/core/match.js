@@ -2,7 +2,7 @@
    and it is worked out again from them (score.js): taking a point back is dropping the last one, and a match reads
    back exactly wherever it is sent.
 
-     { v: 2, id, rev, at, from, waits, setup, won, when, faults, shots, pulse, filled, second, order, toss, body, ended, retired }
+     { v: 2, id, rev, at, from, waits, setup, won, when, faults, shots, pulse, filled, second, order, receives, beats, toss, body, ended, retired }
        id      when it began (an ISO time): what tells one match from another
        from    null, or when play began (ms), after its warm-up and its toss: how long it was, and when each point came, is counted from there
        waits   null, or what it waits for before its first point: 'server', for somebody to say who serves first, by the coin or by
@@ -22,6 +22,10 @@
        second  whether the point now being played is on a second serve
        order   in doubles, which of each pair serves first, set by set: '01' is side 0's first player and side 1's second,
                '-' one nobody has said. A set nobody has said anything of goes as the one before it
+       receives in doubles, the court whoever keeps the score receives in, set by set: 'DA' is the deuce court in the first set and the
+               ad court in the second, '-' a set nobody has said it of (receivesIn, asksCourt, takes). Left out where none has been said
+       beats   the wearer's heart rate all through, every reading the Watch took of it: two hex digits for each five seconds from the
+               start of play, '00' where there was none (heartLine). Left out where it wasn't kept. Theirs alone, as pulse and body are
        toss    null, or { won: the side that won the toss, serve: whether it chose to serve }
        body    null, or what the Watch measured of its wearer: { kcal, heart, peak, metres }
        ended   null, or when it was ended before it was won (ms)
@@ -30,7 +34,7 @@
 
    Matches are played on the Watch alone; iPhone shows them and makes their reels (stats.js). The Watch's twin is
    targets/watch/Match.swift, and what is played here is what it is held to (test/golden.json). */
-import { FORMAT, board, newScore, point, turnNow } from './score.js';
+import { FORMAT, board, isDecider, newScore, point, turnNow } from './score.js';
 import { announce, correction, faulted, opening, replayed, say, time, toServe, whoFor } from './calls.js';
 import { fnv, idsOf } from './lines.js';
 import { namesInPlay } from './naming.js';
@@ -99,6 +103,10 @@ const shotsOf = (m) => (typeof m.shots === 'string' && m.shots.length === m.won.
 const beatOf = (n) => { const b = count(n); return b >= 30 && b <= 240 ? b : 0; };
 const filledOf = (m) => (typeof m.filled === 'string' && m.filled.length === m.won.length && /^[01]*$/.test(m.filled) && m.filled.includes('1') ? m.filled : '');
 const orderOf = (o) => (typeof o === 'string' && /^([01-]{2}){0,3}$/.test(o) ? o : '');
+// one for each set there can be; and four hours of readings at the most
+const receivesOf = (r) => (typeof r === 'string' && /^[DA-]{1,3}$/.test(r) && /[DA]/.test(r) ? r : '');
+export const BEAT_EVERY = 5; // seconds from one reading kept to the next
+const beatsOf = (b) => (typeof b === 'string' && b.length % 2 === 0 && b.length <= 2 * 4 * 3600 / BEAT_EVERY && /^[0-9a-f]+$/.test(b) && /[1-9a-f]/.test(b) ? b : '');
 const tossOf = (t) => (t && typeof t === 'object' && (t.won === 0 || t.won === 1) ? { won: t.won, serve: t.serve !== false } : null);
 export function bodyOf(b) {
   if (!b || typeof b !== 'object') return null;
@@ -138,7 +146,25 @@ export function readMatch(m) {
     setup: setupOf(m.setup), won: m.won, when, faults: faultsOf(m), shots: shotsOf(m), pulse, filled: filledOf(m), second: m.second === true, order: orderOf(m.order), toss: tossOf(m.toss), body: bodyOf(m.body), ended: Number(m.ended) > 0 ? Number(m.ended) : null,
     retired: Number(m.ended) > 0 && (m.retired === 0 || m.retired === 1) ? m.retired : null,
     until: Number(m.until) > 0 ? Number(m.until) : null,
+    // only where there is something of them: a match from before they were kept reads back exactly as it did
+    ...(receivesOf(m.receives) ? { receives: receivesOf(m.receives) } : null),
+    ...(beatsOf(m.beats) ? { beats: beatsOf(m.beats) } : null),
   };
+}
+
+/* The wearer's heart rate all through a match: [{ at: seconds from the start of play, beat }], a reading or two that is missing
+   taken as the one before it; [] where it wasn't kept. */
+export function heartLine(match) {
+  const kept = beatsOf(match && match.beats);
+  const out = [];
+  let last = 0;
+  let since = 9;
+  for (let i = 0; i < kept.length / 2; i++) {
+    const beat = beatOf(parseInt(kept.slice(2 * i, 2 * i + 2), 16));
+    if (beat) { last = beat; since = 0; } else since++;
+    if (last && since <= 2) out.push({ at: i * BEAT_EVERY, beat: last });
+  }
+  return out;
 }
 
 /* The court is booked until then (ms): what can be chosen as it is set up, every quarter of an hour from a quarter away to three hours. The Watch,
@@ -216,6 +242,43 @@ export function serves(match, side, player, now = Date.now()) {
 }
 
 const changed = (match, patch, now) => ({ ...match, ...patch, rev: match.rev + 1, at: now });
+
+/* ---------- which court is received in ---------- */
+
+/* In doubles each of a pair receives in one court for a whole set, and may change to the other as the next begins (Rules of Tennis
+   15). Whoever keeps the score says which is theirs: asked once a set, as their pair's first receiving game of it begins, the one
+   they had before marked (Francisco, 29 December 2026: "add a button on the watch that asks the user which side he'll be taking.
+   Take into account that at the end of a set technically a user can switch"). 'D' is the deuce court, on the receiver's right, where
+   a game's first point is served to; 'A' the ad court. */
+export const COURTS = ['D', 'A'];
+// Which court whoever keeps the score receives in, in a set (0, 1 or 2): 'D', 'A', or null where it hasn't been said.
+export const receivesIn = (match, set) => { const c = (match.receives || '')[set]; return c === 'D' || c === 'A' ? c : null; };
+// The court they had last, in the set being played or the latest before it that it was said of: what is marked when it is asked again.
+export function receivedLast(match) {
+  for (let k = stateOf(match).sets.length; k >= 0; k--) { const c = receivesIn(match, k); if (c) return c; }
+  return null;
+}
+// Whether it has to be asked before the next point: after who serves has been said, and only while their pair receives.
+export function asksCourt(match) {
+  if (!match || match.setup.kind !== 'doubles' || isOver(match) || match.waits || asks(match) != null) return false;
+  const s = stateOf(match);
+  return turnNow(s).side === 1 && receivesIn(match, s.sets.length) == null;
+}
+// The answer, and what the row under the court changes: the court they receive in for the set being played.
+export function takes(match, court, now = Date.now()) {
+  if (!match || match.setup.kind !== 'doubles' || isOver(match) || !COURTS.includes(court)) return match;
+  const set = stateOf(match).sets.length;
+  const all = [...(match.receives || '').padEnd(set + 1, '-')];
+  if (all[set] === court) return match;
+  all[set] = court;
+  return changed(match, { receives: all.join('') }, now);
+}
+/* The court a point is served to: 'D' or 'A' by how many points of its game, or its tie-break, have been played; null for the point
+   that decides a sudden-death deuce, which whoever receives chooses the court of. s: the score before the point. */
+export function courtOf(s) {
+  if (s.over || isDecider(s)) return null;
+  return COURTS[(s.points[0] + s.points[1]) % 2];
+}
 
 // Which wording a call has: a match starts on any of them (as many as bring every list in calls.js round), and it turns with every game.
 export const WAYS = 12;

@@ -7,6 +7,8 @@ export function dayOf(id, now = new Date()) {
   if (!d) return '';
   return d.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short', ...(d.getFullYear() === now.getFullYear() ? null : { year: 'numeric' }) });
 }
+// The day alone, for the foot of a chart: "20 Dec".
+export const shortDay = (id) => { const d = good(id); return d ? d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) : ''; };
 // The same whatever the year is, for what leaves this iPhone and may be read long after.
 export const wholeDayOf = (id) => dayOf(id, new Date(0));
 // A month's name, with its year once that isn't this one: "December", "December 2025".

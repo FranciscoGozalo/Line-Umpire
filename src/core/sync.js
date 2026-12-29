@@ -12,7 +12,8 @@ import { MATCHES_KEPT } from './state.js';
 
 export const AT_ONCE = 100; // to a request, the server's own (web/server/matches.js)
 
-export const bare = (m) => ({ ...m, body: null, pulse: [] });
+// what the Watch measured of its wearer is left out: the totals, the heart rate at each point, and the whole of it
+export const bare = ({ beats, ...m }) => ({ ...m, body: null, pulse: [] });
 const inOrder = (v) => (Array.isArray(v) ? v.map(inOrder) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, inOrder(v[k])])) : v);
 export const markOf = (m) => wordsHash(JSON.stringify(inOrder(readMatch(bare(m)))));
 const byDate = (list) => list.sort((a, b) => (a.id < b.id ? 1 : -1)).slice(0, MATCHES_KEPT);
@@ -35,7 +36,7 @@ export function takeFrom({ matches, gone, had }, theirs) {
     if (left.has(m.id)) continue; // still to be deleted there
     const own = now.get(m.id);
     if (own && newer(own, m) === own) continue;
-    now.set(m.id, own ? { ...m, body: own.body, pulse: own.pulse && own.pulse.length === m.won.length ? own.pulse : [] } : m);
+    now.set(m.id, own ? { ...m, body: own.body, pulse: own.pulse && own.pulse.length === m.won.length ? own.pulse : [], ...(own.beats ? { beats: own.beats } : null) } : m);
     changed = true;
     if (!own) came++;
   }

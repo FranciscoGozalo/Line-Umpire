@@ -37,7 +37,7 @@ function played(kind) {
    three sets. faults: whether
    Fault was tapped for the serves that missed. shots and pulse: whether aces and winners were held for, and the wearer's
    heart rate kept. order: who of each pair served first, once it had been asked. */
-export function playedOut({ at, players, seed, edge = 0, final = 'set', format = {}, body = null, faults = true, shots = false, pulse = false, order = '' }) {
+export function playedOut({ at, players, seed, edge = 0, final = 'set', format = {}, body = null, faults = true, shots = false, pulse = false, order = '', sharp = 0, receives = '', beats = false }) {
   let r = seed;
   const chance = () => { r = (Math.imul(r, 1103515245) + 12345) >>> 0; return ((r >>> 8) % 100000) / 100000; };
   // the serves have a chance of their own, so a match is the same with them as without
@@ -55,7 +55,8 @@ export function playedOut({ at, players, seed, edge = 0, final = 'set', format =
     const side = chance() < hold ? server : 1 - server;
     const then = m.at + Math.round(18000 + chance() * 16000 + (m.won.length % 13 === 12 ? 70000 : 0));
     const lost = side !== server;
-    const missed = !faults || net() > (lost ? 0.5 : server ? 0.38 : 0.3) ? 0 : lost && net() < (server ? 0.3 : 0.17) ? 2 : 1;
+    // sharp: how much more often side 0's first serve goes in
+    const missed = !faults || net() > (lost ? 0.5 : server ? 0.38 : 0.3) - (server ? 0 : sharp) ? 0 : lost && net() < (server ? 0.3 : 0.17) ? 2 : 1;
     const how = {};
     if (shots) { const x = hit(); how.shot = side === server && !missed && x < 0.09 ? 2 : x < 0.3 ? 1 : 0; }
     // it climbs with the match, falls at the change of ends, and is never still
@@ -63,7 +64,23 @@ export function playedOut({ at, players, seed, edge = 0, final = 'set', format =
     for (let i = 0; i < missed; i++) m = fault(m, how, then).match;
     if (missed < 2) m = give(m, side, how, then).match;
   }
-  return { ...m, body };
+  // receives: the court whoever keeps the score received in, set by set, as the Watch asks it; beats: every reading of the heart kept
+  const sets = boardOf(m).sets.length;
+  return { ...m, body, ...(receives ? { receives: receives.slice(0, sets) } : null), ...(beats && pulse ? { beats: beatsFor(m) } : null) };
+}
+/* The heart all through a match, as the Watch would have kept it: what it was as each point was given, falling until the next one is, and
+   by less as the match goes on. */
+function beatsFor(m) {
+  const out = [];
+  let k = 0;
+  for (let t = 0; t <= m.when[m.when.length - 1]; t += 5) {
+    while (k < m.when.length - 1 && m.when[k + 1] <= t) k++;
+    const since = Math.max(0, t - m.when[k]);
+    const tired = Math.min(1, k / 110);
+    const beat = Math.round((m.pulse[k] || 120) - Math.min(since < 45 ? 12 - 6 * tired : 26 - 12 * tired, since * (0.45 - 0.2 * tired)));
+    out.push(Math.max(48, Math.min(210, beat)).toString(16).padStart(2, '0'));
+  }
+  return out.join('');
 }
 const PAST = [
   { at: '2026-12-20T10:32:00.000Z', players: [['Morag', ''], ['Sam', '']], seed: 43, edge: 0.02, final: 'tiebreak', shots: true, pulse: true, body: { kcal: 486, heart: 139, peak: 172, metres: 3420 } },
@@ -72,6 +89,19 @@ const PAST = [
   { at: '2026-12-09T18:00:00.000Z', players: [['', ''], ['', '']], seed: 9, edge: 0.02, faults: false },
 ];
 export const pastMatches = () => PAST.map(playedOut);
+/* Fourteen matches over ten weeks by somebody getting better at it: the serve going in more often and more of the points won, the heart
+   a little lower each month, three of them doubles (past=trend); and the first three of them alone (past=few). */
+const TREND = ['12-20', '12-16', '12-13', '12-09', '12-05', '11-28', '11-24', '11-21', '11-14', '11-07', '10-31', '10-24', '10-17', '10-10'];
+export const trendMatches = (few = false) => TREND.map((d, i) => {
+  const pair = [1, 6, 11].includes(i);
+  const fresh = Math.max(0, 6 - i) / 6; // how far along they are: 1 in the latest, 0 from the seventh back
+  return playedOut({
+    at: `2026-${d}T${pair ? '18:05' : '10:32'}:00.000Z`, players: pair ? [['Morag', 'Ewan'], ['Priya', 'Callum']] : [['Morag', ''], [['Sam', 'Fiona', 'Priya', 'Callum'][i % 4], '']],
+    seed: 43 + i * 29, edge: 0.005 + 0.045 * fresh, sharp: -0.05 + 0.13 * fresh, final: i % 3 === 2 ? 'set' : 'tiebreak', shots: true, pulse: true, beats: true,
+    order: pair ? '00' : '', receives: pair ? ['DDA', 'ADD', 'DAD'][i % 3] : '',
+    body: { kcal: 470 + ((i * 37) % 90), heart: Math.round(139 + 6 * (1 - fresh) + ((i * 7) % 5) - 2), peak: 170 + ((i * 5) % 9), metres: 3100 + ((i * 113) % 600) },
+  });
+}).slice(few ? TREND.length - 3 : 0);
 // A year of them, and the end of the one before: against the same few, more in the summer.
 const WHEN = ['12-20', '12-13', '11-28', '10-17', '09-26', '09-12', '08-30', '08-22', '08-08', '07-25', '07-18', '07-11', '07-04', '06-27', '06-13', '06-06', '05-23', '05-09', '04-18', '03-21'];
 export const yearOfMatches = () => [...WHEN.map((d) => `2026-${d}`), '2025-11-15', '2025-10-04'].map((d, i) => playedOut({ at: `${d}T10:32:00.000Z`, players: [['Morag', ''], [['Sam', 'Fiona', 'Sam', 'Priya'][i % 4], '']], seed: 43 + i * 17, edge: 0.03, final: 'tiebreak', shots: true, body: PAST[0].body }));
@@ -123,7 +153,7 @@ export function sampleFor(query) {
   if (!q.screen) return null;
   if (q.who === 'full') { const { state, ...rest } = sampleFor(String(query).replace(/(^|[?&])who=full/, '$1who=')); return { ...rest, state: inFull(state) }; }
   const now = q.match && q.match !== 'none' ? played(q.match) : null;
-  const past = [...(now && isOver(now) ? [now] : []), ...(q.past === '0' ? [] : (q.past === 'year' ? yearOfMatches() : pastMatches()).map((m) => (q.body === '0' ? { ...m, body: null, pulse: [] } : m)))];
+  const past = [...(now && isOver(now) ? [now] : []), ...(q.past === '0' ? [] : (q.past === 'year' ? yearOfMatches() : q.past === 'trend' ? trendMatches() : q.past === 'few' ? trendMatches(true) : pastMatches()).map((m) => (q.body === '0' ? { ...m, body: null, pulse: [] } : m)))];
   return {
     screen: q.screen,
     make: q.make === '1',
@@ -160,7 +190,7 @@ export function sampleFor(query) {
       matches: past,
       setup: { ...setupOf({ kind: q.kind || (q.names === 'again' ? 'singles' : 'doubles'), players: q.names === '0' ? [] : q.names === 'again' ? [['Morag', ''], ['Sam', '']] : q.names === 'long' ? [['Alexandrina', 'Bartholomew'], ['Maximiliana', 'Christopher']] : [['Priya', 'Lewis'], ['Callum', 'Rhona']], server: 0, format: { sets: 3, final: 'tiebreak' } }), step: Number(q.step) || 0, until: q.until ? courtTimes()[Number(q.until)] : null, ...(q.length ? { format: ruled({ format: { sets: 3 } }, q.length).format } : null) },
       start: q.start ? { id: new Date(AT).toISOString(), at: AT, setup: setupOf({ kind: 'doubles', players: [['Priya', 'Lewis'], ['Callum', 'Rhona']], server: 0 }), open: q.start !== 'away' } : null,
-      about: q.about === 'live' && now ? now.id : q.screen === 'connect' ? q.about : q.about === 'trial' ? '2026-01-01T10:32:00.007Z' : q.screen === 'new' ? q.about || null : q.screen === 'year' ? q.about || '2026' : ['player', 'records'].includes(q.screen) ? q.about || 'Morag' : past.length ? past[Number(q.about) || 0].id : null,
+      about: q.about === 'live' && now ? now.id : q.screen === 'connect' ? q.about : q.about === 'trial' ? '2026-01-01T10:32:00.007Z' : q.screen === 'new' ? q.about || null : q.screen === 'year' ? q.about || '2026' : q.screen === 'trends' ? q.about || 'all' : q.screen === 'trend' ? q.about || 'serve:all' : ['player', 'records'].includes(q.screen) ? q.about || 'Morag' : past.length ? past[Number(q.about) || 0].id : null,
       broker: brokerFor(q.broker),
       account: accountFor(q.account, past),
       backup: q.cloud ? { at: q.cloud === 'kept' ? AT : 0, waiting: Number(q.cloud) || 0 } : null,

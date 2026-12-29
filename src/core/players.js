@@ -27,7 +27,7 @@ function placeOf(match, name) {
 }
 
 // How a player served in a match, as stats.js servedRows takes it, or null where it isn't known.
-function servedIn(match, { side, i }) {
+export function servedIn(match, { side, i }) {
   const s = statsFor(match);
   if (!s) return null;
   const faults = !!match.faults && s.tapped[side];

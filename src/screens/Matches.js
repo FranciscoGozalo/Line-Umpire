@@ -7,6 +7,7 @@ import { StyleSheet, View } from 'react-native';
 import { kindsIn, monthsOf, ofKind, recordsOf, yearOf, yearsOf } from '../core/history';
 import { resultOf } from '../core/match';
 import { statsFor, tallyOf } from '../core/players';
+import { hasTrends } from '../core/trends';
 import { hours } from '../core/stats';
 import { forget, useUmpire } from '../umpire';
 import { Panel } from '../ui/card';
@@ -43,6 +44,7 @@ export default function Matches({ go, back, tab, root }) {
   const months = useMemo(() => monthsOf(matches), [matches]);
   const starts = useMemo(() => new Set(months.map((x) => x.matches[0].id)), [months]);
   const records = useMemo(() => recordsOf(matches).length, [matches]);
+  const trends = useMemo(() => hasTrends(matches), [matches]);
   const year = useMemo(() => yearsOf(every).find((y) => yearOf(every, y)), [every]);
   const [rows, sheet] = useSwipeList({
     ruled: false,
@@ -59,8 +61,9 @@ export default function Matches({ go, back, tab, root }) {
       <View style={own.parts}>
         {kinds.length ? <Choice label="Which matches" value={only} onChange={(v) => { kindKept = v; setKind(v); }} options={kinds} /> : null}
         {matches.length > 1 ? <Panel style={own.sum}><Figures of={[[tally.played, 'Played'], [tally.won, 'Won'], [hours(tally.minutes), 'On court']]} /></Panel> : null}
-        {matches.length > 1 && (records || year) ? (
+        {matches.length > 1 && (trends || records || year) ? (
           <Rows>
+            {trends ? <Row title="Trends" opens onPress={() => go('trends', only)} /> : null}
             {records ? <Row title="Records" value={records} opens onPress={() => go('records', only)} label={`Records, ${records}`} /> : null}
             {year ? <Row title="Your Year" value={year} opens onPress={() => go('year', year)} /> : null}
           </Rows>

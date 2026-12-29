@@ -741,6 +741,33 @@ const WALKS = {
     if (await grey()) throw new Error('Share Report cannot be tapped again');
     await w.out();
   },
+  /* Trends, from History: each figure the way to its closer look, each look the way back, and the singles or doubles alone. */
+  'trends, its closer looks, and back': async (w) => {
+    await w.open('?screen=matches&past=trend');
+    const reads = (words) => w.page.getByText(words, { exact: true }).first().waitFor({ state: 'visible', timeout: 4000 });
+    await w.tap(/^Trends/);
+    await w.sees('Trends');
+    await reads('Your last 5 matches against the 5 before them.');
+    await w.sees('Getting better');
+    await w.tap(/^First serves in/);
+    await w.sees('Behind it');
+    await w.sees('Points won serving, by court');
+    await w.out();
+    for (const [row, has] of [['Return and pressure', 'What happens next'], ['As the match goes on', 'Set by set'], ['Effort', 'Work rate']]) {
+      await w.tap(new RegExp(`^${row}$`));
+      await w.sees(has);
+      await w.out();
+      await w.sees('Look closer');
+    }
+    await w.page.getByRole('radio', { name: 'Doubles', exact: true }).click({ timeout: 4000 });
+    await reads('Three matches so far.');
+    await w.sees('So far');
+    await w.tap(/^Serve$/);
+    await w.sees('Points won returning, in doubles');
+    await w.out();
+    await w.out();
+    await w.sees('History');
+  },
   'records and a year, and back': async (w) => {
     await w.open('?screen=matches&past=year');
     await w.tap(/^Records/);
