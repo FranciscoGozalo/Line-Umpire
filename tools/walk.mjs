@@ -1211,6 +1211,41 @@ const WALKS = {
       await w.page.clock.resume();
     }
   },
+  /* What opens under a row glides open and shut, and the capsule of a few to choose from goes to the one touched (ui/unfold.js, ui/kit.js
+     Choice; Francisco, 29 December 2026: "Review the app for this minor tweaks and polishing that are required"). On its way there is
+     nothing to touch that is leaving, a second touch turns it round, and shut it takes no room. With Reduce Motion the same is there. */
+  'what opens under a row, and the one of a few that is chosen': async (w) => {
+    const tall = (label) => w.page.getByRole('radiogroup', { name: label }).evaluate((el) => el.parentElement.parentElement.getBoundingClientRect().height);
+    const here = () => w.page.getByRole('radiogroup', { name: 'The court is booked until' }).count();
+    for (const still of [false, true]) {
+      await w.page.emulateMedia({ reducedMotion: still ? 'reduce' : 'no-preference' });
+      await w.open('?screen=new&step=1');
+      if (await here()) throw new Error('the court’s times are there before they are asked for');
+      await w.tap(/^Court Time/);
+      await w.page.waitForFunction(() => { const all = [...document.querySelectorAll('[role=radiogroup]')].pop(); return all && all.parentElement.parentElement.getBoundingClientRect().height > 200; }, null, { timeout: 4000 });
+      const open = await tall('The court is booked until');
+      await w.page.getByRole('radio', { name: /^Until / }).nth(1).click({ timeout: 4000 });
+      await w.page.waitForFunction(() => ![...document.querySelectorAll('[role=radiogroup]')].some((el) => el.getAttribute('aria-label') === 'The court is booked until'), null, { timeout: 4000 });
+      await w.sees({ button: await w.page.getByRole('button', { name: /^Court Time, until/ }).getAttribute('aria-label', { timeout: 4000 }) });
+      // opened, and touched again before it is
+      await w.tap(/^Court Time/);
+      await w.tap(/^Court Time/);
+      await w.page.waitForTimeout(700);
+      if (await here()) throw new Error('the court’s times stay though they were shut again');
+      if (!(open > 200)) throw new Error(`the court’s times are only ${open} tall`);
+      // Reel, Picture and Report are three pages, each with the same three over it
+      await w.open('?screen=reel');
+      await w.page.getByRole('radio', { name: 'Report', exact: true }).waitFor({ timeout: 4000 });
+      await w.page.waitForTimeout(400); // its width is measured, and the sheet is up
+      const under = () => w.page.evaluate(() => { const g = [...document.querySelectorAll('[role=radiogroup]')].find((el) => el.getAttribute('aria-label') === 'What to share'); const [mark, ...all] = g.firstElementChild.children; const at = (el) => { const r = el.getBoundingClientRect(); return r.left + r.width / 2; }; return all.map(at).map((x) => Math.abs(x - at(mark)) < 1.5).indexOf(true); });
+      if (await under() !== 0) throw new Error('nothing lies under Reel');
+      await w.page.getByRole('radio', { name: 'Report', exact: true }).click({ timeout: 4000 });
+      const soon = await under();
+      if (still ? soon !== 2 : soon === 2) throw new Error(still ? 'the capsule moves with Reduce Motion' : 'the capsule jumps to Report');
+      await w.page.waitForTimeout(900);
+      if (await under() !== 2) throw new Error('the capsule never reaches Report');
+    }
+  },
   /* Where iPhone draws Liquid Glass a page comes in whole, under a veil of the ground's colour that fades away (App.js): shown here as a
      browser draws it. Once it has gone nothing lies over the page, and a finger reaches it. */
   'a page that comes in under the veil is whole': async (w) => {

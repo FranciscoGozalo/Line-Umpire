@@ -87,7 +87,7 @@ export function TrendRow({ figure: f, onPress, soft }) {
   );
   const label = `${f.title}: ${f.words}${unitOf(f)}${changeSaid(f)}`;
   if (!onPress) return <View style={s.row} accessible accessibilityLabel={label}>{inside}</View>;
-  return <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityHint="Says what it means" onPress={onPress} style={({ pressed }) => [s.row, { opacity: pressed ? 0.5 : 1 }]}>{inside}</Pressable>;
+  return <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityHint="Says what it means" onPress={onPress} style={({ pressed }) => [s.row, pressed && { backgroundColor: C.fill }]}>{inside}</Pressable>;
 }
 
 /* A chart's scale: from a round figure under the least to one over the most, in two to four round steps. In whole numbers. */
@@ -285,7 +285,7 @@ export function Pair({ title, note, values, labels, lit = true, onPress }) {
     </>
   );
   if (!onPress) return <View style={[s.row, big && s.stack]} accessible accessibilityLabel={label}>{inside}</View>;
-  return <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityHint="Says what it means" onPress={onPress} style={({ pressed }) => [s.row, big && s.stack, { opacity: pressed ? 0.5 : 1 }]}>{inside}</Pressable>;
+  return <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityHint="Says what it means" onPress={onPress} style={({ pressed }) => [s.row, big && s.stack, pressed && { backgroundColor: C.fill }]}>{inside}</Pressable>;
 }
 
 /* The last matches, won or lost, the latest last: on the green card. */

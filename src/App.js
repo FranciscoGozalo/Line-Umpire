@@ -179,7 +179,8 @@ function Pages() {
   walk.current = go;
   useEffect(() => {
     if (!previewThen) return undefined;
-    const soon = setTimeout(() => walk.current(previewThen), 1500);
+    const [to, of] = previewThen.split('@');
+    const soon = setTimeout(() => walk.current(to, of), 1500);
     return () => clearTimeout(soon);
   }, []);
   return (

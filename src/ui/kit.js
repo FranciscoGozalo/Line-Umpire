@@ -3,10 +3,12 @@
 import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { Animated, Platform, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 import { Panel } from './card';
+import { useDrawn } from './drawn';
 import { Glass, liquidGlass } from './glass';
 import { Chevron, TickIcon } from './icons';
 import { previewLooks } from '../preview';
-import { themed, useBig, useColours, useLarger, useType } from './theme';
+import { themed, useBig, useColours, useLarger, useReduceMotion, useType } from './theme';
+import { tick } from './touch';
 
 export { useReduceMotion } from './theme';
 export const SIDE = 18; // from a panel's edge to its words
@@ -73,19 +75,42 @@ export function Round({ icon: Picture, label, onPress, style, picture, gone, ove
   );
 }
 
-// One of a few: options as [value, words].
+/* One of a few: options as [value, words]. The one chosen lies on a light capsule, which goes to another as it is touched, as iOS's own
+   segments do. Where the choice puts another page in this one's place (a reel's, a picture's, a report's, each with the same three over
+   it), the capsule there comes from where it was here. */
+const AROUND = 4; // from the control's edge to the capsule
+const lay = {}; // by what it is a choice of: where the capsule was as another was touched, and when
 export function Choice({ options, value, onChange, label, style }) {
   const C = useColours();
+  const reduce = useReduceMotion();
+  const [w, setW] = useState(0);
+  const n = options.length;
+  const i = options.findIndex(([v]) => v === value);
+  const kept = useRef(null);
+  if (!kept.current) {
+    const before = lay[label];
+    kept.current = new Animated.Value(before && before.n === n && Date.now() - before.at < 700 ? before.i : i);
+  }
+  const at = kept.current;
+  useEffect(() => {
+    if (i < 0) return;
+    if (reduce) at.setValue(i); else Animated.spring(at, { toValue: i, speed: 20, bounciness: 4, useNativeDriver: Platform.OS !== 'web' }).start();
+  }, [i, n, reduce]);
+  const each = Math.max(0, w - 2 * AROUND) / n;
+  const under = { backgroundColor: C.dark ? 'rgba(255, 255, 255, 0.2)' : 'rgba(15, 21, 18, 0.09)' };
   return (
     <Glass interactive={false} style={[s.choice, style]} accessibilityRole="radiogroup" accessibilityLabel={label}>
-      {options.map(([v, words]) => {
-        const on = v === value;
-        return (
-          <Pressable key={v} accessibilityRole="radio" accessibilityLabel={words} accessibilityState={{ selected: on, checked: on }} onPress={() => onChange(v)} style={[s.one, on && { backgroundColor: C.dark ? 'rgba(255, 255, 255, 0.2)' : 'rgba(15, 21, 18, 0.09)' }]}>
-            <Tx {...oneLine(0.8)} maxFontSizeMultiplier={1.15} style={{ color: C.ink, fontSize: 16, fontWeight: on ? '600' : '500', letterSpacing: -0.2 }}>{words}</Tx>
-          </Pressable>
-        );
-      })}
+      <View style={s.across} onLayout={(e) => setW(e.nativeEvent.layout.width)}>
+        {w > 0 && i >= 0 ? <Animated.View style={[s.chosen, under, { width: each, transform: [{ translateX: at.interpolate({ inputRange: [0, 1], outputRange: [0, each] }) }] }]} /> : null}
+        {options.map(([v, words]) => {
+          const on = v === value;
+          return (
+            <Pressable key={v} accessibilityRole="radio" accessibilityLabel={words} accessibilityState={{ selected: on, checked: on }} onPress={() => { if (!on) tick(); lay[label] = { i, n, at: Date.now() }; onChange(v); }} style={[s.one, on && !w && under]}>
+              <Tx {...oneLine(0.8)} maxFontSizeMultiplier={1.15} style={{ color: C.ink, fontSize: 16, fontWeight: on ? '600' : '500', letterSpacing: -0.2 }}>{words}</Tx>
+            </Pressable>
+          );
+        })}
+      </View>
     </Glass>
   );
 }
@@ -140,7 +165,8 @@ export function Figures({ of, close }) {
 }
 
 /* A row: its name, something under it, and at its end a value, a tick, or a chevron where it opens something. ticked: one
-   of a list to tick; actions and onAction are VoiceOver's (a row that is swiped has Delete there too). */
+   of a list to tick; actions and onAction are VoiceOver's (a row that is swiped has Delete there too). Under a finger it is grey, as iOS's
+   own rows are, and The Tennis Broker's. */
 export function Row({ title, detail, value, right, onPress, opens, danger, step, ticked, disabled, label, actions, onAction, left, picked }) {
   const C = useColours();
   const T = useType();
@@ -171,8 +197,8 @@ export function Row({ title, detail, value, right, onPress, opens, danger, step,
       accessibilityActions={actions}
       onAccessibilityAction={actions && onAction ? (e) => onAction(e.nativeEvent.actionName) : undefined}
       disabled={disabled}
-      onPress={onPress}
-      style={({ pressed }) => [s.row, picked && { backgroundColor: C.fill }, { opacity: disabled ? 0.4 : pressed ? 0.5 : 1 }]}
+      onPress={ticked == null ? onPress : () => { tick(); onPress(); }}
+      style={({ pressed }) => [s.row, (picked || pressed) && { backgroundColor: C.fill }, disabled && { opacity: 0.4 }]}
     >
       {inside}
     </Pressable>
@@ -200,6 +226,7 @@ export function Compared({ title, values, share, names, tight: narrow }) {
   const big = useBig();
   const T = useType();
   const b = useB();
+  const { view, line } = useDrawn(true, { takes: 760 }); // each side's bar goes to the other from its own end
   const said = values.map((v) => (v === '–' ? 'not recorded' : v));
   /* "8 of 10" either side of a long one: a little smaller, and each as wide as its own figure rather than half of what the title
      leaves, so that both are whole ("13 of 14" beside "7 of 12" was cut in the closed Duo's column, a little narrower than an
@@ -218,9 +245,9 @@ export function Compared({ title, values, share, names, tight: narrow }) {
         {tight ? null : <Tx {...oneLine(0.75)} maxFontSizeMultiplier={1.2} style={T.soft}>{title}</Tx>}
         <Tx {...oneLine(0.75)} maxFontSizeMultiplier={1.2} style={[b.value, T.num, b.right, less]}>{values[1]}</Tx>
       </View>
-      <View style={b.bars}>
-        <View style={[b.bar, b.first, { flex: Math.max(0.001, share[0]) }]} />
-        <View style={[b.bar, b.second, { flex: Math.max(0.001, share[1]) }]} />
+      <View ref={view} collapsable={false} style={b.bars}>
+        <Animated.View style={[b.bar, b.first, { flex: Math.max(0.001, share[0]), transform: [{ scaleX: line }] }]} />
+        <Animated.View style={[b.bar, b.second, { flex: Math.max(0.001, share[1]), transform: [{ scaleX: line }] }]} />
       </View>
     </View>
   );
@@ -234,8 +261,8 @@ const useB = themed((C) => StyleSheet.create({
   over: { textAlign: 'center', marginBottom: -7 },
   bars: { flexDirection: 'row', gap: 3 },
   bar: { height: 4, borderRadius: 2 },
-  first: { backgroundColor: C.you },
-  second: { backgroundColor: C.faint, opacity: 0.6 },
+  first: { backgroundColor: C.you, transformOrigin: 'left' },
+  second: { backgroundColor: C.faint, opacity: 0.6, transformOrigin: 'right' },
 }));
 
 // The tennis ball: who serves.
@@ -250,8 +277,10 @@ const s = StyleSheet.create({
   big: { fontSize: 27, lineHeight: 33, fontWeight: '600', letterSpacing: -0.8 },
   less: { fontSize: 24, lineHeight: 29 },
   round: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
-  choice: { flexDirection: 'row', height: 48, borderRadius: 24, padding: 4 },
-  one: { flexGrow: 1, flexShrink: 1, flexBasis: 'auto', borderRadius: 20, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 },
+  choice: { height: 48, borderRadius: 24 },
+  across: { flex: 1, flexDirection: 'row', padding: AROUND },
+  chosen: { position: 'absolute', left: AROUND, top: AROUND, bottom: AROUND, borderRadius: 20, pointerEvents: 'none' },
+  one: { flex: 1, borderRadius: 20, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 },
   sectionTitle: { marginBottom: 9, marginLeft: SIDE, fontWeight: '500' },
   sectionFoot: { marginTop: 9, marginHorizontal: SIDE },
   row: { minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 11, paddingHorizontal: SIDE },

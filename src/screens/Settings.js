@@ -22,10 +22,11 @@ import { useUpdate, VERSION } from '../updates';
 import { Companion } from '../ui/companion';
 import { HearDisc } from '../ui/hear';
 import { SparklesIcon } from '../ui/icons';
-import { Row, Rows, Section, SwitchRow, Tx } from '../ui/kit';
+import { Row, Rows, Rule, Section, SwitchRow, Tx } from '../ui/kit';
 import { Page } from '../ui/page';
 import { useColours, useType } from '../ui/theme';
 import { tick } from '../ui/touch';
+import { Unfold } from '../ui/unfold';
 import { clockOf, dayOf } from '../when';
 
 const open = (address) => () => Linking.openURL(typeof address === 'function' ? address() : address).catch(() => {});
@@ -133,10 +134,16 @@ function Version() {
       <Rows>
         <Row title="Privacy Policy" opens onPress={site('privacy')} />
         <Row title="Terms of Service" opens onPress={site('terms')} />
-        <Row title="Version" detail={open && since ? `Updated ${since}` : null} value={open ? version : ready ? 'Update ready' : VERSION} onPress={() => { tick(); setOpen(!open); }} label={`Version ${VERSION}${open && since ? `, updated ${since}` : ready ? ', update ready' : ''}`} />
-        {!open ? null : ready ? <Row title="Restart to Update" step disabled={!!doing} onPress={restart} />
-          : <Row title={busy || 'Check for Updates'} step disabled={!!busy} value={far ? `${Math.round(far * 100)}%` : state === 'latest' ? 'Up to Date' : null} onPress={check} />}
-        {open && wrote ? <Row title="Trends by Apple Intelligence" value={`${wrote.wrote} of ${wrote.of}`} label={`Trends: Apple Intelligence wrote ${wrote.wrote} of ${wrote.of}`} /> : null}
+        <View>
+          <Row title="Version" value={open ? version : ready ? 'Update ready' : VERSION} onPress={() => { tick(); setOpen(!open); }} label={`Version ${VERSION}${ready && !open ? ', update ready' : ''}`} />
+          <Unfold open={open}>
+            {since ? <><Rule inset /><Row title="Last Updated" value={since} /></> : null}
+            <Rule inset />
+            {ready ? <Row title="Restart to Update" step disabled={!!doing} onPress={restart} />
+              : <Row title={busy || 'Check for Updates'} step disabled={!!busy} value={far ? `${Math.round(far * 100)}%` : state === 'latest' ? 'Up to Date' : null} onPress={check} />}
+            {wrote ? <><Rule inset /><Row title="Trends by Apple Intelligence" value={`${wrote.wrote} of ${wrote.of}`} label={`Trends: Apple Intelligence wrote ${wrote.wrote} of ${wrote.of}`} /></> : null}
+          </Unfold>
+        </View>
       </Rows>
       {open && trouble ? <Tx style={[T.foot, s.trouble, state === 'offline' && { color: C.danger }]}>{trouble}</Tx> : null}
     </Section>

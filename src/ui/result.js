@@ -34,7 +34,7 @@ export function Result({ match, picked, onPress, actions, onAction, tight }) {
       accessibilityActions={actions}
       onAccessibilityAction={onAction ? (e) => onAction(e.nativeEvent.actionName) : undefined}
       onPress={onPress}
-      style={({ pressed }) => [s.small, picked && s.picked, { opacity: pressed ? 0.5 : 1 }]}
+      style={({ pressed }) => [s.small, (picked || pressed) && s.picked]}
     >
       {line(0)}
       {line(1)}

@@ -6,7 +6,10 @@ import Svg, { Circle, ClipPath, Defs, G, LinearGradient, Path, Rect, Stop } from
 import { anyColour, COLOURS } from '../core/looks';
 import { SIDE } from './kit';
 import { useHold, Wide } from './page';
+import { Ring } from './ring';
 import { useColours } from './theme';
+import { tick } from './touch';
+import { Unfold } from './unfold';
 
 const DOT = 30;
 const CELL = 44; // to press, with room for the ring
@@ -41,9 +44,9 @@ export function Colours({ colour, hue, onChange }) {
           return Array.from({ length: rows }, (_, n) => (
             <View key={n} style={s.row} accessibilityRole="radiogroup">
               {COLOURS.slice(n * across, (n + 1) * across).map((c) => (
-                <Pressable key={c.id} onPress={() => onChange({ colour: c.id })} accessibilityRole="radio" accessibilityLabel={c.name} accessibilityState={{ checked: c.id === colour, selected: c.id === colour }} style={({ pressed }) => [s.cell, { opacity: pressed ? 0.6 : 1 }]}>
+                <Pressable key={c.id} onPress={() => { if (c.id !== colour) tick(); onChange({ colour: c.id }); }} accessibilityRole="radio" accessibilityLabel={c.name} accessibilityState={{ checked: c.id === colour, selected: c.id === colour }} style={({ pressed }) => [s.cell, { opacity: pressed ? 0.6 : 1 }]}>
                   <Face of={c} />
-                  {c.id === colour ? <View style={[s.ring, { borderColor: C.you }]} /> : null}
+                  <Ring on={c.id === colour} style={s.ring} />
                 </Pressable>
               ))}
               {/* a last row that is short keeps to the columns of those over it */}
@@ -52,7 +55,7 @@ export function Colours({ colour, hue, onChange }) {
           ));
         }}
       </Wide>
-      {colour === 'any' ? <Wide style={s.hues}>{(w) => <Hues w={w} hue={hue} onChange={(to) => onChange({ colour: 'any', hue: to })} />}</Wide> : null}
+      <Unfold open={colour === 'any'}><Wide style={s.hues}>{(w) => <Hues w={w} hue={hue} onChange={(to) => onChange({ colour: 'any', hue: to })} />}</Wide></Unfold>
     </View>
   );
 }
@@ -107,8 +110,8 @@ const s = StyleSheet.create({
   box: { paddingVertical: 8, paddingHorizontal: SIDE - 7 },
   row: { flexDirection: 'row', justifyContent: 'space-between' },
   cell: { width: CELL, height: CELL, alignItems: 'center', justifyContent: 'center' },
-  ring: { position: 'absolute', width: DOT + 10, height: DOT + 10, borderRadius: DOT, borderWidth: 2.5, pointerEvents: 'none' },
-  hues: { marginHorizontal: 7 },
+  ring: { width: DOT + 10, height: DOT + 10, borderRadius: DOT },
+  hues: { marginHorizontal: 7, minHeight: 44 },
   slide: { height: 44, justifyContent: 'center' },
   thumb: { position: 'absolute', width: 28, height: 28, borderRadius: 14, borderWidth: 3, pointerEvents: 'none', boxShadow: '0px 1px 4px rgba(0, 0, 0, 0.35)' },
 });

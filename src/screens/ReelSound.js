@@ -18,6 +18,7 @@ import { Row, Rows, Section, SwitchRow, Tx } from '../ui/kit';
 import { Marked } from '../ui/sparkles';
 import { useSwipeList } from '../ui/swipeList';
 import { useColours, useType } from '../ui/theme';
+import { Unfold } from '../ui/unfold';
 
 // what came of asking Apple's model for a story (core/brief.js), and what to do about it
 const OTHERWISE = 'or choose Umpire’s Own under Story.';
@@ -204,8 +205,10 @@ export function useSongs({ music, setMusic, voiced, match, label, seconds, score
             return (
               <View key={x.id}>
                 <Row title={x.title} detail={x.line} ticked={on} disabled={!voiced} onPress={() => choose(x.id)} {...heard} onAction={() => hear(x.id)} label={`${x.title}. ${x.line}`} />
-                {on && voiced ? <Row title={busy ? 'Composing…' : song ? 'Compose Another' : 'Compose It Now'} step disabled={busy} onPress={() => compose(x.id)} /> : null}
-                {on && song && !busy ? <SwitchRow title="Keep for Other Reels" value={song.kept} onChange={(v) => { keepSong(song.id, v); again((n) => n + 1); }} /> : null}
+                <Unfold open={on && !!voiced}>
+                  <Row title={busy ? 'Composing…' : song ? 'Compose Another' : 'Compose It Now'} step disabled={busy} onPress={() => compose(x.id)} />
+                  {song && !busy ? <SwitchRow title="Keep for Other Reels" value={song.kept} onChange={(v) => { keepSong(song.id, v); again((n) => n + 1); }} /> : null}
+                </Unfold>
               </View>
             );
           })}

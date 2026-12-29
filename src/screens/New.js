@@ -17,6 +17,8 @@ import { Journey } from '../ui/journey';
 import { Go, Row, Rows, Rule, SwitchRow, Tx } from '../ui/kit';
 import { Body, useShape } from '../ui/page';
 import { themed, useBig, useColours, useType } from '../ui/theme';
+import { tick } from '../ui/touch';
+import { Unfold } from '../ui/unfold';
 import { useWatch, WatchRow } from '../ui/watch';
 import { clockOf } from '../when';
 import Who from './Who';
@@ -37,7 +39,7 @@ function CourtTime({ until, onPick }) {
   const s = useS();
   const [open, setOpen] = useState(previewMenu === 'court');
   const [times] = useState(() => { const all = courtTimes(); return !until || all.includes(until) ? all : [until, ...all].sort((a, b) => a - b); });
-  const pick = (at) => () => { onPick(at); setOpen(false); };
+  const pick = (at) => () => { if (at !== until) tick(); onPick(at); setOpen(false); };
   const one = (at, words, label) => (
     <Pressable key={words} accessibilityRole="radio" accessibilityLabel={label} accessibilityState={{ checked: until === at }} onPress={pick(at)} style={({ pressed }) => [s.time, until === at && s.on, { opacity: pressed ? 0.5 : 1 }]}>
       <Tx maxFontSizeMultiplier={1.4} style={[T.body, T.num, until === at && { color: C.onLime, fontWeight: '600' }]}>{words}</Tx>
@@ -46,7 +48,7 @@ function CourtTime({ until, onPick }) {
   return (
     <>
       <Row title="Court Time" detail="Taps your wrist as it runs out." value={until ? clockOf(until) : 'Off'} onPress={() => setOpen(!open)} label={`Court Time, ${until ? `until ${clockOf(until)}` : 'off'}`} />
-      {open ? <View style={s.times} accessibilityRole="radiogroup" accessibilityLabel="The court is booked until">{one(null, 'Off', 'Off')}{times.map((at) => one(at, clockOf(at), `Until ${clockOf(at)}`))}</View> : null}
+      <Unfold open={open}><View style={s.times} accessibilityRole="radiogroup" accessibilityLabel="The court is booked until">{one(null, 'Off', 'Off')}{times.map((at) => one(at, clockOf(at), `Until ${clockOf(at)}`))}</View></Unfold>
     </>
   );
 }

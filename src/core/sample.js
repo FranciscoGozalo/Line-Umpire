@@ -187,7 +187,7 @@ export function sampleFor(query) {
     named: q.named ? q.named.split(',') : [],
     speaker: q.speaker || null,
     inset: q.inset,
-    // a page opened from the one shown, as the app itself opens it (then=new); fade: how it comes in, where that is asked for (App.js)
+    // a page opened from the one shown, as the app itself opens it (then=new, then=insight@firstIn:all:trends); fade: how it comes in, where that is asked for (App.js)
     then: q.then || null,
     fade: q.fade || null,
     // the light on the ground moving as it does in use (ground=calm or lively): a photograph is of it at rest (ui/ground.js)
