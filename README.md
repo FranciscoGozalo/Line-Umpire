@@ -864,6 +864,13 @@ broker uses, what should vary, where required is the text"; "scores are always t
   shapes in light, dark and at Larger Text. Sent before a Mac had photographed it on real iOS: GitHub's Macs were hours behind that
   day, and what an update carries is checked in a browser here; the photographs follow it. The App Store's draft screenshots and the
   website's pictures still show Matches as it was, and are made again once Francisco has seen the new pages on his own iPhone.
+- **The tenth update to 1.5.0**, sent on 29 December 2026 at 12:56 UTC to builds 16 and 17 (update group
+  `b15ec2f8-b1fe-478b-863f-781a80a03185`, from `claude/umpire` ec12353; JavaScript only), on Francisco's "Trends should be itself own
+  button like home, players, history": Trends is the app's fourth place, its row in History gone (How it looks). A tap made on a page's
+  button just as the page comes, before the app knew where the group sits, was lost and now counts. Checked here: 379 tests with the
+  Watch's Swift twin, 42 walks (the places and the page's buttons at iPhone Duo's shapes among them), the places at the six shapes in
+  light, and in dark at Larger Text, the app bundled for iOS. The App Store's draft screenshots and the website's pictures still show the
+  app without the Trends tab.
 - **The ninth update to 1.5.0**, sent on 29 December 2026 at 12:16 UTC to builds 16 and 17 (update group
   `d66c2d01-1d7a-4952-956b-1b73208da758`, from `claude/umpire` 3dfe4d0; JavaScript only), on Francisco's "Yes, build the written
   insights into Trends": what a figure means (How it is made). Tapping a figure on Trends now opens what it means, where it opened the
