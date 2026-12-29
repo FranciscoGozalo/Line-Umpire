@@ -147,9 +147,13 @@ test('everything else has a picture of Lucide’s beside each name, with its lic
 test('what the page says of Raised Arm, of who writes Trends and of the voice is so', async () => {
   const words = text(read(soon, 'index.html'));
   assert.match(words, /Turn on Raised Arm/, 'an option, off until it is turned on');
-  const listed = readFileSync(join(web, '../src/core/insights.js'), 'utf8');
-  assert.match(listed, /no model is asked/, 'the insights are Umpire’s own words: the page says so, and is changed with them');
-  assert.match(words, /Who writes what Trends says\? Umpire does/);
+  // Apple's model writes what a figure means, from words that never hold a heart rate; what to try is Umpire's own, and no model is asked for it
+  const app = (file) => readFileSync(join(web, '../src', file), 'utf8');
+  assert.match(app('core/insights.js'), /no model is asked/);
+  assert.match(app('core/reading.js'), /insightOf\(t, key, \{ measured: false \}\)/, 'what the model is given is without what Apple Watch measured');
+  assert.match(app('screens/Insight.js'), /useInsight\(/, 'and the app shows what it writes');
+  assert.match(words, /Who writes what Trends says\? On an iPhone with Apple.Intelligence, Apple’s model writes what a figure means, and Umpire checks it/);
+  assert.match(words, /your heart rate is never given to the model/);
   assert.doesNotMatch(words, /reads the court calls|calls the courts/, 'The Tennis Broker voice speaks the alarms there, not the court calls');
 });
 
