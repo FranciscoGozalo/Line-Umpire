@@ -21,15 +21,23 @@ struct TossView: View {
 
     var body: some View {
         VStack(spacing: 6) {
-            TimelineView(.animation(minimumInterval: 1 / 60, paused: began == nil)) { now in
-                CoinView(spot: spot(now.date), from: began == nil ? side : from, letters: Coin.letters(setup.players, doubles: setup.doubles))
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            // it flies up past the title and the time, half out at the top of the screen, as it does on an iPhone on its side
-            .padding(.top, -CoinView.sky)
-            .contentShape(Rectangle())
-            .onTapGesture { toss() }
-            .accessibilityHidden(true)
+            // the coin's own room, and the coin drawn over it and over the page's title and time: it flies up past them, half out at the
+            // top of the screen, as it does on an iPhone on its side. Drawn over, never given the room: with more than its own, watchOS
+            // takes the page for a longer one and shows a scroll bar beside it
+            Color.clear
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .overlay {
+                    GeometryReader { room in
+                        TimelineView(.animation(minimumInterval: 1 / 60, paused: began == nil)) { now in
+                            CoinView(spot: spot(now.date), from: began == nil ? side : from, letters: Coin.letters(setup.players, doubles: setup.doubles))
+                        }
+                        .frame(width: room.size.width, height: room.size.height + CoinView.sky)
+                        .offset(y: -CoinView.sky)
+                    }
+                }
+                .contentShape(Rectangle())
+                .onTapGesture { toss() }
+                .accessibilityHidden(true)
             Text(title)
                 .font(.system(size: 17, weight: .semibold))
                 .lineLimit(1)
