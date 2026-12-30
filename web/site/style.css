@@ -13,9 +13,13 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 -apple-system,
 /* The light on the ground, the app's own (its src/core/wash.js, and tools/wash.mjs for the pictures): a wash that falls from the
    top of the page, what drifts inside it, and its echo at the page's foot. Each picture is five screens long and the same again
    after four, and slides by those four for ever, the top's one way and the other two the other; a match being played has them
-   livelier (app.js). Each starts where it rests, which is where it stays where less motion is asked for. */
-.ground{--screen:clamp(560px,100svh,920px)}
-.ground b{position:absolute;left:0;width:500%;background:var(--wash) 0 0/100% 100% no-repeat;transform:translateX(calc(-80%*var(--lies)));animation:var(--way) var(--takes) linear calc(-1*var(--rest)*var(--takes)) infinite}
+   livelier (app.js). Each starts where it rests, which is where it stays where less motion is asked for, and comes up once its
+   picture is here (light.js). */
+.ground{--screen:clamp(560px,100vh,920px)}
+@supports(height:1svh){.ground{--screen:clamp(560px,100svh,920px)}}
+.ground b{position:absolute;left:0;width:500%;background:var(--wash) 0 0/100% 100% no-repeat;transform:translateX(calc(-80%*var(--lies)));animation:var(--way) var(--takes) linear calc(-1*var(--rest)*var(--takes)) infinite;opacity:0;transition:opacity .6s}
+.ground b.lit{opacity:1}
+@media(scripting:none){.ground b{opacity:1}}
 .ground b:nth-of-type(1){top:0;height:calc(var(--screen)*.74);--wash:url(/site/ground/top-light.png);--way:wash-left;--takes:80s;--rest:.12;--lies:.12}
 .ground b:nth-of-type(2){top:calc(var(--screen)*.22);height:calc(var(--screen)*.52);--wash:url(/site/ground/patches-light.png);--way:wash-right;--takes:130s;--rest:.4;--lies:.6}
 .ground b:nth-of-type(3){bottom:0;height:calc(var(--screen)*.34);--wash:url(/site/ground/foot-light.png);--way:wash-right;--takes:100s;--rest:.3;--lies:.7}
@@ -138,6 +142,7 @@ footer nav a{display:inline-block;min-height:44px;padding:12px 4px;color:var(--t
 footer nav .pair-of{white-space:nowrap}
 @media(max-width:599px){footer nav .pair-of{display:block}footer nav .dot-of{display:none}}
 /* longer words: on the narrowest screens each has a line of its own, as on The Tennis Broker's site */
+@media(max-width:299px){footer nav .pair-of{white-space:normal}}
 @media(max-width:359px){footer:is(:lang(es),:lang(pt)) nav .pair-of a{display:block}footer:is(:lang(es),:lang(pt)) nav .dot-in{display:none}}
 footer .also{padding:2px 8px;text-wrap:balance}
 footer .also a{position:relative;color:var(--tint);white-space:nowrap}footer .also a::before{content:'';position:absolute;inset:-12px -6px}

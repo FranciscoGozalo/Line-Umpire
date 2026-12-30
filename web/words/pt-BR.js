@@ -10,7 +10,7 @@ const v = (W, one, many) => (W.many ? many : one);
 const how = (h) => (h ? ` ${{
   down: () => `com uma virada a partir de ${h.from.join('–')}`,
   tiebreak: () => 'no tie-break',
-  love: () => 'sem perder um game',
+  love: () => 'sem nenhum game perdido',
   run: () => `com ${n(h.n)} games seguidos`,
   only: () => 'com uma única quebra de saque',
   breaks: () => `com ${n(h.mine, FEMALE)} quebras de saque contra ${h.theirs ? n(h.theirs, FEMALE) : 'nenhuma'}`,
@@ -68,7 +68,7 @@ const voice = {
 
 const strings = {
   // the two sides
-  You: 'Você', Us: 'Nós', Them: ({ doubles }) => (doubles ? 'Adversários' : 'Adversário'),
+  You: 'Você', Us: 'Vocês', Them: ({ doubles }) => (doubles ? 'Adversários' : 'Adversário'),
   you: 'você', us: 'vocês', them: ({ doubles }) => (doubles ? 'seus adversários' : 'seu adversário'),
   v: 'x', 'Pair {n}': 'Dupla {n}', 'Player {n}': 'Jogador {n}',
   '{name} won': ({ name, side, named, many, doubles }) => (named ? `${joined(name)} ${many ? 'venceram' : 'venceu'}` : side ? (doubles ? 'Seus adversários venceram' : 'Seu adversário venceu') : doubles ? 'Vocês venceram' : 'Você venceu'),
@@ -93,7 +93,7 @@ const strings = {
   'First Serves In': 'Primeiros saques certos', 'Won on First Serve': 'Ganhos no primeiro saque', 'Won on Second Serve': 'Ganhos no segundo saque', Faults: 'Faltas', 'Double Faults': 'Duplas faltas', 'Service Games Held': 'Games de saque confirmados',
   'When it mattered': 'Nas horas decisivas', 'Won at Deuce or 30–All': 'Pontos ganhos em iguais ou 30–30', 'Deuce Games Won': 'Games ganhos após iguais', 'Sudden-Death Deuces Won': 'Pontos decisivos ganhos', 'Set Points Won': 'Set points ganhos', 'Match Points Won': 'Match points ganhos',
   'Serving under pressure': 'Saque sob pressão', 'Pressure means break points and deuce. Double Faults shows how many were served under it.': 'Pressão quer dizer break points e iguais. Duplas faltas mostra quantas foram cometidas nessas horas.', 'On Other Points': 'Nos outros pontos',
-  'Game by game': 'Game a game', 'Won After First Point': 'Ganhos após o primeiro ponto', 'Won After First Point is the share of games won after winning the first point.': 'Ganhos após o primeiro ponto é a parte dos games ganhos depois de vencer o primeiro ponto.', 'Won to Love': 'Games ganhos de zero', 'Won from Love–Forty': 'Games ganhos a partir de 0–40', 'Held After a Break': 'Saque confirmado após quebrar', 'Broke Straight Back': 'Quebra devolvida na hora',
+  'Game by game': 'Game a game', 'Won After First Point': 'Ganhos após o primeiro ponto', 'Won After First Point is the share of games won after winning the first point.': 'Ganhos após o primeiro ponto: a parte dos games ganhos depois de vencer o primeiro ponto.', 'Won to Love': 'Games ganhos de zero', 'Won from Love–Forty': 'Games ganhos a partir de 0–40', 'Held After a Break': 'Saque confirmado após quebrar', 'Broke Straight Back': 'Quebra devolvida na hora',
   'In a row': 'Em sequência', 'Most Points': 'Mais pontos', 'Most Games': 'Mais games', 'Time Spent Ahead': 'Tempo na frente', Pace: 'Ritmo', 'Average Service Game': 'Game de saque, em média', 'A point was played about every {a} seconds.': 'Um ponto foi jogado a cada {a} segundos, mais ou menos.',
   'First serves in, set by set': 'Primeiros saques certos, set a set', 'First Set': 'Primeiro set', 'Second Set': 'Segundo set', 'Final Set': 'Terceiro set', 'Third Set': 'Terceiro set', 'Match Tie-Break': 'Super tie-break',
   'One game was put in afterwards. Its points aren’t in these numbers.': 'Um game foi acrescentado depois. Os pontos dele não entram nestes números.', '{a} games were put in afterwards. Their points aren’t in these numbers.': '{a} games foram acrescentados depois. Os pontos deles não entram nestes números.',
@@ -102,7 +102,7 @@ const strings = {
 
   // being played
   Live: 'Ao vivo', 'Final Score': 'Placar final', Retired: 'Desistência', 'Not Finished': 'Não terminada', 'Sudden Death': 'Ponto decisivo', 'Tie-Break': 'Tie-break', 'About to Begin': 'Prestes a começar', 'In Play': 'Em jogo',
-  won: 'venceu', serving: 'sacando', '1 game': '1 game', '{n} games': '{n} games', advantage: 'vantagem',
+  won: 'vitória', serving: 'sacando', '1 game': '1 game', '{n} games': '{n} games', advantage: 'vantagem',
   'No connection. Trying again.': 'Sem conexão. Tentando de novo.', 'Last heard at {time}': 'Última atualização às {time}', 'The first point is on its way.': 'O primeiro ponto está a caminho.',
   'Each point comes here as it’s scored on Apple Watch. Afterwards this link shows the match.': 'Cada ponto chega aqui assim que é marcado no Apple Watch. Depois, este link mostra a partida.',
 
@@ -114,7 +114,7 @@ const strings = {
 
   // your players
   'No Players Yet': 'Nenhum jogador ainda', 'Once you’ve named who’s playing in Umpire, how you’ve done against each of them is here.': 'Quando você escrever no Umpire o nome de quem joga, seu histórico contra cada adversário aparece aqui.',
-  '{won} won, {lost} lost': '{won} vencidas, {lost} perdidas', 'Matches won': 'Partidas vencidas', 'of {n}': 'de {n}', 'Points won on serve': 'Pontos ganhos no saque', 'Points won on serve, match by match: {list}': 'Pontos ganhos no saque, partida a partida: {list}', 'On serve, over them all': 'No saque, em todas elas', 'Head to head': 'Confrontos', 'Last time {score}': 'Na última, {score}',
+  '{won} won, {lost} lost': ({ won, lost }) => `${won} ${won === 1 ? 'vencida' : 'vencidas'}, ${lost} ${lost === 1 ? 'perdida' : 'perdidas'}`, 'Matches won': 'Partidas vencidas', 'of {n}': 'de {n}', 'Points won on serve': 'Pontos ganhos no saque', 'Points won on serve, match by match: {list}': 'Pontos ganhos no saque, partida a partida: {list}', 'On serve, over them all': 'No saque, em todas elas', 'Head to head': 'Confrontos', 'Last time {score}': 'Na última, {score}',
   'Playing with': 'Jogando com', '1 match together': '1 partida juntos', '{n} matches together': '{n} partidas juntos', 'Won and lost. Choose somebody to see every match you’ve played with them.': 'Vencidas e perdidas. Escolha alguém para ver todas as partidas que vocês jogaram.',
   Records: 'Recordes', 'Longest Match': 'Partida mais longa', 'Most Aces': 'Mais aces', 'Most Winners': 'Mais winners', 'Best on Serve': 'Melhor no saque', 'Most First Serves In': 'Mais primeiros saques certos', 'Most Points in a Row': 'Mais pontos seguidos', 'Most Games in a Row': 'Mais games seguidos', 'Break Points Saved': 'Break points salvos', 'Biggest Comeback': 'Maior virada', 'From {score}': 'De {score}',
   'Against {who}': ({ who }) => `Contra ${joined(who)}`, 'Won by {who}': ({ who }) => `Ganho por ${joined(who)}`,

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
-import { endMatch, give, isOver, startMatch } from '../../src/core/match.js';
+import { endMatch, give, isOver, readMatch, startMatch } from '../../src/core/match.js';
 import { playedOut } from '../../src/core/sample.js';
 import { answer } from '../server/api.js';
 import { SITE, authenticator, startDatabase, visitor } from './support.mjs';
@@ -58,10 +58,13 @@ test('matches are kept without anything Apple Watch measured, and are nobody els
   assert.ok((await x.join('Morag')).token, 'the app is given its sign-in, to keep on iPhone');
   const m = { ...played(DAY(20)), body: { kcal: 611, heart: 142, peak: 171, metres: 4200 }, secret: 'heart 142' };
   m.pulse = [...m.won].map(() => 142);
+  m.beats = '8e'.repeat(700); // the whole of it: 142 all through
+  assert.equal(readMatch(m).beats, m.beats, 'as Apple Watch sends it to iPhone');
   const put = await x.ask('PUT', '/api/matches', { matches: [m, { id: 'x' }, null, { ...m, id: DAY(19), won: '01' }] });
   assert.deepEqual(put.taken, [m.id], 'one not over, and what isn’t a match, are left out');
   const [row] = await q('SELECT data FROM matches WHERE id = $1', [m.id]);
-  assert.ok(!/142|611|4200|171/.test(JSON.stringify({ ...row.data, won: '', when: [], faults: '', shots: '', at: 0 })));
+  assert.ok(!/142|611|4200|171|8e8e/.test(JSON.stringify({ ...row.data, won: '', when: [], faults: '', shots: '', at: 0 })));
+  assert.ok(!('beats' in row.data));
   const got = await x.ask('GET', '/api/matches');
   assert.equal(got.matches.length, 1);
   assert.equal(got.matches[0].won, m.won);
@@ -173,9 +176,9 @@ test('a match is followed from its link as it is played, and is among the matche
   const first = await y.ask('GET', `/api/shared/${link}`);
   assert.deepEqual([first.live, first.match.won], [true, '']);
   m = give(m, 0, {}, NOW(1)).match;
-  await x.ask('PUT', '/api/live', { match: { ...m, body: { kcal: 60, heart: 120, peak: 130, metres: 100 }, pulse: [120] } });
+  await x.ask('PUT', '/api/live', { match: { ...m, body: { kcal: 60, heart: 120, peak: 130, metres: 100 }, pulse: [120], beats: '7878' } });
   const then = await y.ask('GET', `/api/shared/${link}?at=${first.mark}`);
-  assert.deepEqual([then.live, then.match.won, then.match.body, then.match.pulse], [true, '0', null, []]);
+  assert.deepEqual([then.live, then.match.won, then.match.body, then.match.pulse, 'beats' in then.match], [true, '0', null, [], false]);
   assert.deepEqual([(await x.ask('GET', '/api/matches')).matches, (await y.ask('POST', '/api/keep', { token: link, side: 1, i: 0 })).status], [[], 409]);
   // ended: kept with the others, at the same address
   m = endMatch(m, NOW(2), 1).match;

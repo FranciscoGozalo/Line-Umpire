@@ -3,7 +3,7 @@
 
      node tools/look.mjs [--out <folder>] [--widths 320,393,…] [--pages /,/help,…] [--langs en,pt-BR,es] [--schemes light,dark] [--from <built site>] [--no-pictures]
 
-   It fails (exit 1) if any page scrolls sideways, anything but a row made to be swiped reaches past the screen's edge, or a page comes in
+   It fails (exit 1) if any page scrolls sideways, anything but a row made to be swiped reaches past the screen's edge, a device's picture is under 200 points tall, or a page comes in
    another language than its reader's. Each language has a browser of its own, as each visitor has: in one shared by the three, an English
    address opened after a Spanish one goes on to Spanish, and the English page is never looked at. One page of Chromium at a time. */
 import { mkdirSync } from 'node:fs';
@@ -49,6 +49,8 @@ for (const scheme of schemes) {
         const wide = document.documentElement.clientWidth;
         const out = [];
         if (document.documentElement.scrollWidth > wide) out.push(`the page is ${document.documentElement.scrollWidth} wide`);
+        // Apple's marketing guidelines: a device's picture is at least 200 points tall
+        for (const e of document.querySelectorAll('.device')) { const tall = e.getBoundingClientRect().height; if (tall && tall < 200) out.push(`${e.className} is ${Math.round(tall)} tall`); }
         const swiped = (el) => { for (let p = el.parentElement; p; p = p.parentElement) if (/(auto|scroll)/.test(getComputedStyle(p).overflowX)) return true; return false; };
         for (const el of document.querySelectorAll('body *')) {
           const r = el.getBoundingClientRect();

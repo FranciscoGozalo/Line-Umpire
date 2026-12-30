@@ -86,7 +86,7 @@ const voice = {
 const to = ({ who, own, doubles }) => (own ? (doubles ? 'vosotros' : 'ti') : joined(who));
 const strings = {
   // the two sides
-  You: 'Tú', Us: 'Nosotros', Them: ({ doubles }) => (doubles ? 'Rivales' : 'Rival'),
+  You: 'Tú', Us: 'Vosotros', Them: ({ doubles }) => (doubles ? 'Rivales' : 'Rival'),
   you: 'tú', us: 'vosotros', them: ({ doubles }) => (doubles ? 'vuestros rivales' : 'tu rival'),
   v: 'contra', 'Pair {n}': 'Pareja {n}', 'Player {n}': 'Jugador {n}',
   '{name} won': ({ name, side, named, many, doubles }) => (named ? `${many ? 'Ganaron' : 'Ganó'} ${joined(name)}` : side ? (doubles ? 'Ganaron vuestros rivales' : 'Ganó tu rival') : doubles ? 'Ganasteis' : 'Ganaste'),
@@ -111,7 +111,7 @@ const strings = {
   'First Serves In': 'Primeros saques dentro', 'Won on First Serve': 'Ganados con el primer saque', 'Won on Second Serve': 'Ganados con el segundo saque', Faults: 'Faltas', 'Double Faults': 'Dobles faltas', 'Service Games Held': 'Juegos de saque ganados',
   'When it mattered': 'En los momentos clave', 'Won at Deuce or 30–All': 'Ganados en iguales o 30–30', 'Deuce Games Won': 'Juegos con iguales ganados', 'Sudden-Death Deuces Won': 'Puntos decisivos ganados', 'Set Points Won': 'Bolas de set ganadas', 'Match Points Won': 'Bolas de partido ganadas',
   'Serving under pressure': 'Sacar bajo presión', 'Pressure means break points and deuce. Double Faults shows how many were served under it.': 'Por presión se entienden las bolas de break y los iguales. Dobles faltas dice cuántas se cometieron en esos puntos.', 'On Other Points': 'En los demás puntos',
-  'Game by game': 'Juego a juego', 'Won After First Point': 'Ganados tras el primer punto', 'Won After First Point is the share of games won after winning the first point.': 'Ganados tras el primer punto es la parte de los juegos ganados después de ganar el primer punto.', 'Won to Love': 'Juegos ganados en blanco', 'Won from Love–Forty': 'Juegos ganados desde 0–40', 'Held After a Break': 'Saque ganado tras un break', 'Broke Straight Back': 'Break devuelto al momento',
+  'Game by game': 'Juego a juego', 'Won After First Point': 'Ganados tras el primer punto', 'Won After First Point is the share of games won after winning the first point.': 'Ganados tras el primer punto: la parte de los juegos ganados después de ganar el primer punto.', 'Won to Love': 'Juegos ganados en blanco', 'Won from Love–Forty': 'Juegos ganados desde 0–40', 'Held After a Break': 'Saque ganado tras un break', 'Broke Straight Back': 'Break devuelto al momento',
   'In a row': 'Seguidos', 'Most Points': 'Más puntos', 'Most Games': 'Más juegos', 'Time Spent Ahead': 'Tiempo yendo por delante', Pace: 'Ritmo', 'Average Service Game': 'Juego de saque, de media', 'A point was played about every {a} seconds.': 'Se jugó un punto cada {a} segundos, más o menos.',
   'First serves in, set by set': 'Primeros saques dentro, set a set', 'First Set': 'Primer set', 'Second Set': 'Segundo set', 'Final Set': 'Tercer set', 'Third Set': 'Tercer set', 'Match Tie-Break': 'Súper tie-break',
   'One game was put in afterwards. Its points aren’t in these numbers.': 'Un juego se añadió después. Sus puntos no están en estas cifras.', '{a} games were put in afterwards. Their points aren’t in these numbers.': '{a} juegos se añadieron después. Sus puntos no están en estas cifras.',
@@ -120,7 +120,7 @@ const strings = {
 
   // being played
   Live: 'En directo', 'Final Score': 'Resultado final', Retired: 'Retirada', 'Not Finished': 'Sin terminar', 'Sudden Death': 'Punto decisivo', 'Tie-Break': 'Tie-break', 'About to Begin': 'A punto de empezar', 'In Play': 'En juego',
-  won: 'ganó', serving: 'al saque', '1 game': '1 juego', '{n} games': '{n} juegos', advantage: 'ventaja',
+  won: 'victoria', serving: 'al saque', '1 game': '1 juego', '{n} games': '{n} juegos', advantage: 'ventaja',
   'No connection. Trying again.': 'Sin conexión. Volviendo a intentarlo.', 'Last heard at {time}': 'Última actualización a las {time}', 'The first point is on its way.': 'El primer punto está en camino.',
   'Each point comes here as it’s scored on Apple Watch. Afterwards this link shows the match.': 'Cada punto llega aquí en cuanto se anota en el Apple Watch. Después, este enlace muestra el partido.',
 
@@ -132,7 +132,7 @@ const strings = {
 
   // your players
   'No Players Yet': 'Aún no hay jugadores', 'Once you’ve named who’s playing in Umpire, how you’ve done against each of them is here.': 'Cuando escribas en Umpire el nombre de quien juega, verás aquí tu historial contra cada rival.',
-  '{won} won, {lost} lost': '{won} ganados, {lost} perdidos', 'Matches won': 'Partidos ganados', 'of {n}': 'de {n}', 'Points won on serve': 'Puntos ganados al saque', 'Points won on serve, match by match: {list}': 'Puntos ganados al saque, partido a partido: {list}', 'On serve, over them all': 'Al saque, en todos ellos', 'Head to head': 'Cara a cara', 'Last time {score}': 'La última vez, {score}',
+  '{won} won, {lost} lost': ({ won, lost }) => `${won} ${won === 1 ? 'ganado' : 'ganados'}, ${lost} ${lost === 1 ? 'perdido' : 'perdidos'}`, 'Matches won': 'Partidos ganados', 'of {n}': 'de {n}', 'Points won on serve': 'Puntos ganados al saque', 'Points won on serve, match by match: {list}': 'Puntos ganados al saque, partido a partido: {list}', 'On serve, over them all': 'Al saque, en todos ellos', 'Head to head': 'Cara a cara', 'Last time {score}': 'La última vez, {score}',
   'Playing with': 'En pareja con', '1 match together': '1 partido juntos', '{n} matches together': '{n} partidos juntos', 'Won and lost. Choose somebody to see every match you’ve played with them.': 'Ganados y perdidos. Elige a alguien para ver todos los partidos que habéis jugado.',
   Records: 'Récords', 'Longest Match': 'Partido más largo', 'Most Aces': 'Más aces', 'Most Winners': 'Más golpes ganadores', 'Best on Serve': 'Mejor al saque', 'Most First Serves In': 'Más primeros saques dentro', 'Most Points in a Row': 'Más puntos seguidos', 'Most Games in a Row': 'Más juegos seguidos', 'Break Points Saved': 'Bolas de break salvadas', 'Biggest Comeback': 'Mayor remontada', 'From {score}': 'Desde {score}',
   'Against {who}': (g) => `Contra ${to(g)}`, 'Won by {who}': (g) => `Ganado por ${to(g)}`,

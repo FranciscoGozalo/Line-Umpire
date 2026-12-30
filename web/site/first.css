@@ -55,15 +55,19 @@
  .devices.duet .watch{width:min(144px,calc((100% - var(--gap))*.348))}
  .devices.pair .iphone{width:min(270px,calc((100% - var(--gap))/2))}
 }
-/* the opening has the two of them on a phone as well: its promise is a touch on Apple Watch */
+/* the opening has the two of them on a phone as well: its promise is a touch on Apple Watch. Apple asks for its devices at 200 points
+   tall or more, so there the two stand a little past the words' edges; where there isn't the room even so, iPhone stands alone, as it
+   does on a phone in The Tennis Broker's opening */
 .hero-devices .watch{display:block}
+@media(max-width:599px){.hero-devices{--gap:8px;width:calc(100% + 20px);margin-inline:-10px}}
+@media(max-width:389px){.hero-devices .watch{display:none}}
 .hero-devices.duet .iphone{width:min(300px,calc((100% - var(--gap))*.652))}
 .hero-devices.duet .watch{width:min(160px,calc((100% - var(--gap))*.348))}
 @media(min-width:900px){
- .hero{grid-template-columns:minmax(0,1.18fr) minmax(0,1fr);text-align:left;justify-items:start;align-items:center;min-height:min(640px,calc(100svh - 150px))}
- .hero h1{font-size:min(70px,5.8vw)}
+ .hero{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);text-align:left;justify-items:start;align-items:center;min-height:min(640px,calc(100svh - 150px))}
+ .hero h1{font-size:min(70px,5.7vw)}
  .hero .lead{margin-inline:0}
- .hero-devices{justify-self:center}
+ .hero-devices{justify-self:center;--gap:clamp(16px,1.8vw,44px)}
 }
 
 /* the photograph between the opening and the chapters, across the page, with its words over the trees. On a computer the umpire has the right
@@ -232,14 +236,17 @@
 
 /* The Tennis Broker, by the same developer: a card in its own deep green, dark in either appearance, with its iPhone picture whole beside the
    words */
-.companion-card{color-scheme:dark;color:#fff;overflow:hidden;border-radius:22px;background:radial-gradient(60% 90% at 100% 0,rgba(215,242,74,.16),transparent 70%),linear-gradient(#2F6B4F,#235540);display:grid;gap:32px;padding:28px 22px 32px;justify-items:center}
+.companion-card{color-scheme:dark;color:#fff;overflow:hidden;border-radius:22px;background:radial-gradient(60% 90% at 100% 0,rgba(215,242,74,.16),transparent 70%),linear-gradient(#2F6B4F,#235540);display:grid;grid-template-columns:minmax(0,1fr);gap:32px;padding:28px 22px 32px;justify-items:center}
 .companion-words{align-self:center}
 .companion-name{display:flex;align-items:center;gap:12px;font-size:17px;font-weight:600}
 .broker-mark{flex:none;width:44px;height:44px;border-radius:11px;background:#D7F24A url(/site/broker-icon.svg) center/cover no-repeat}
 .first .companion h2{font-size:34px;margin-top:18px}
-.companion-words>p:not(.companion-name){font-size:18px;line-height:1.5;color:rgba(255,255,255,.86);margin-top:14px;text-wrap:pretty}
-.companion-words .go{margin-top:6px;min-height:50px;padding:0 min(24px,6vw);border-radius:25px;font-size:17px;white-space:nowrap;text-decoration:none;background:var(--lime);color:var(--onLime)}
+.companion-words>p:not(.companion-name){font-size:18px;line-height:1.5;color:rgba(255,255,255,.9);margin-top:14px;text-wrap:pretty}
+.companion-words .go{margin-top:6px;min-height:50px;padding:8px min(24px,6vw);border-radius:25px;font-size:17px;text-decoration:none;background:var(--lime);color:var(--onLime)}
 @media(hover:hover){.companion-words .go{transition:background-color .15s}.companion-words .go:hover{background:#E2F877}}
-.companion .device{width:200px}
+.companion .device{width:min(200px,100%)}
 @media(min-width:900px){.companion-card{grid-template-columns:minmax(0,1fr) auto;justify-items:start;gap:56px;padding:56px}.first .companion h2{font-size:44px}.companion-words>p:not(.companion-name){font-size:19px}.companion .device{width:220px}}
 @media(min-width:1600px){.companion .device{width:261px}}
+
+/* narrower than any phone: one read at 150 or 200 per cent. The headlines, large already, give way first */
+@media(max-width:319px){.first h1,.first h2,.first .companion h2{font-size:10vw}}

@@ -9,6 +9,7 @@
       languages, each by its own name. A page in English alone (the Terms) says so in the visitor's. */
 import { CHROME, LANGS } from '../shared/chrome.js';
 import { decide } from '../shared/decide.js';
+import './light.js';
 
 const KEY = 'umpire:siteLanguage';
 const NAMES = { en: 'English', 'pt-BR': 'Português (Brasil)', es: 'Español' };

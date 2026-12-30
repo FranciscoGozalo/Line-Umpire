@@ -19,7 +19,7 @@ tennis broker"), wherever it is given whole (`src/core/brand.js`); under its ico
   (SwiftUI) has the toss, the match and the words of each call, with no iPhone needed. A match can run as a tennis
   workout, which keeps the app on the screen and going with the wrist down.
 - **iPhone** (`src`, Expo and React Native) shows the match as a scoreboard to read from the court, with nothing on it that
-  changes the score; keeps the finished matches, 300 of them, with their numbers (`src/core/stats.js`), in doubles player by
+  changes the score; keeps the finished matches, 3,000 of them, with their numbers (`src/core/stats.js`), in doubles player by
   player; has a page for each player over all of theirs (`src/core/players.js`); makes the reels; and records names. `modules/umpire` is its native side: the voice, and the link with the Watch.
 - **The toss is a silver coin** (Francisco, 26 December 2026: "I like the idea of this one, but skip the hand", "Use the players
   Initials", "Try a silver coin both sides"), flat as the rest of the app is, with a side's initial on each face: flicked up,
@@ -275,6 +275,24 @@ tennis broker"), wherever it is given whole (`src/core/brand.js`); under its ico
   they do that one (`armHeard` in `src/core/arm.js`; the later word stands). *Practise Double Twist*, under its switch (`targets/watch/Practise.swift`), says what was made of each twist, why one didn't count, and
   how quick and how far it was: the numbers were reasoned, not measured, so a real wrist's are what to set them from, with an update
   (`TWIST_FEEL` in `src/core/arm.js`). `test/twist.test.mjs` plays 29 wrists through the Watch's own code, and `test/umpire.test.mjs` the match.
+- **All three can be practised without a match** (Francisco, 30 December 2026: "On the watch add practice for the let and also the fault
+  like you have for the wrist"), from 1.5.0 (19): *Practise Raised Arm* and *Practise Double Tap*, each under its own switch in Options once
+  that is on, beside *Practise Double Twist* (`targets/watch/Practise.swift`). One look for the three: what was made of the last try in large
+  letters, what to do next, and how many have counted, felt on the wrist as in a match and said to VoiceOver. Nothing of it is kept.
+  - *A raised arm* says why it didn't count (`Raise.Made`: Too Slow, Start Lower, Not Straight, Too Low, Not Held), how fast it was and how
+    long it took to be up: what `FEEL` is to be set from, once they come from a real arm. An arm that hangs has the wrist down, when watchOS
+    lets no app go on without a workout, so the page has one of its own while it is open (`Workout.practise`): it collects nothing and isn't
+    added to Fitness, and it ends, and the page with it, once no arm has gone up for three minutes or another app's workout begins. What a
+    match takes for a fault didn't change with any of it: twelve thousand drawn arms went through the code as it was and as it is.
+  - *A double tap* is only ever a button pressed, as far as an app is told: nothing of one that was missed. So its page can't say why, and
+    after ten seconds with nothing it says where Double Tap is turned on (the Watch's Settings, Gestures), which an app can't ask either. A
+    finger on that button is told from a double tap, which no tap gesture hears, and is said not to be one.
+- **A page over the match has no white bar beside it**, from 1.5.0 (19). The match is two pages, the court and the one under it, and
+  watchOS marks them with two dots at the edge. On watchOS 27 (`xcode-27`'s simulator; 26.5's never did) a page opened over them, the toss
+  among them, turned the dots into a scroll bar beside itself, as if there were more of it below. Seventeen ways were photographed side by
+  side (run 52654800882): nothing done to the page on top moved it. The dots have to go from the pages underneath, so every such page
+  counts itself while it is open (`sheetLook` in `targets/watch/Look.swift`, `covers`) and the match hides its own until the last one closes
+  (`targets/watch/RootView.swift`).
 - **A half held down says how the point was won** (Francisco, 26 December: "Do 1 to 7", of a list with aces and winners, "hold
   instead of tap when giving the point, so it costs no extra tap"). After half a second the server's half says Ace, held for
   longer Winner; the other side's says Winner. The wrist is tapped at each, letting go gives the point, sliding off gives
@@ -786,6 +804,9 @@ broker uses, what should vary, where required is the text"; "scores are always t
   holds that drift, a finger that slides off, Undo, swipes to the page below and back, and that page visited five times
   over, each of which has to come to what it should on the screen and in the app's own log. When GitHub has no
   Mac free a run ends as cancelled after 15 minutes with nothing done: ask again. The simulators don't join the two apps, so the link between Watch and iPhone shows only on real ones.
+  Which Mac matters (`mac`): `macos-latest` has Xcode 26 and watchOS 26.5, and `xcode-27` has what TestFlight's build is made with, watchOS 27 and
+  an iPhone Duo (`device=^iPhone Duo$`; its closed screen is the picture named `-display-1`, its open one `-display-3`). A change is looked at on `xcode-27`.
+  Their shell is an old bash: a `case … )` inside `$( )` stops it.
 
 ## Before a build for TestFlight
 
@@ -933,8 +954,8 @@ broker uses, what should vary, where required is the text"; "scores are always t
     summary Apple's model wrote already says so under it.
   - **The Health app is named** where App Review looks for it (guideline 2.5.1): under From Apple Watch on a match's page ("Apple Watch
     saves the match to Health as a tennis workout.") and in the App Store description, which is on the App Store's page.
-  - **What each company is sent**, in full, on the two Connect pages: ElevenLabs the names, a reel's words and a description of its
-    music; Claude a match's score and numbers, the time of day and the weather, and never a name.
+  - **What ElevenLabs is sent**, in full, on its Connect page: the names, a reel's words and a description of its music. (Claude's page, and
+    what it was sent, went with its key in the sixteenth update.)
   - **A long name is whole in a picture and a reel.** A text is measured at the size it is drawn at (`studio/draw.js` `fits`): large type
     is set tighter than small, so a size worked out from the width at another size ran past its room just under 48 points, and the name
     was cut for it. One long name shared in full stands on two lines, as a pair does, and where one side does the other does too. Found
@@ -1074,8 +1095,10 @@ for reading a players list (src/broker.js).
 - **What it is.** A page of its own, your matches (each point by point, drawn with the app's own rules from src/core), your players, and
   a match opened from its link without an account, which whoever played in it can keep with theirs, seen from their side of the net
   (shared/turn.js). An account is a first name and a passkey. Matches are the account's alone; a link shows one, until it is stopped.
-- **What never gets there.** Heart rate, calories and distance: the server reads a match as the app does and leaves out what the Watch
-  measured, whoever sends it (server/matches.js, held to it by test/server.test.mjs).
+- **What never gets there.** Heart rate, calories and distance: the app takes out what the Watch measured before anything is sent
+  (`bare` in `src/core/sync.js`), and the server, which reads a match as the app does, leaves it out again whoever sends it
+  (server/matches.js, held to it by test/server.test.mjs). The heart rate kept all through a match since 29 December 2026 was among what the
+  app takes out from its first day, but not among what the server did until the 30th: a second reading of the site's words found it. None was sent.
 - **How it runs.** Plain pages and one script (build.mjs), two Netlify Functions (api, and link, which names a link's preview after its
   match) and Netlify Database (netlify/database/migrations). `npm run build`, `npm test` (the server on a Postgres in memory), `npm start`
   after a build for the whole of it on this computer, and `node tools/walk.mjs`: two people go through it in a browser, with passkeys, at
@@ -1089,7 +1112,8 @@ for reading a players list (src/broker.js).
   Find the moment it turned. Now showing: your match. Proof you're getting better. Each chapter opens with what it is like, and what it does is
   in the small print under it; what is only a setting is a tile in And more. The match is the same one throughout, Morag's against Sam from the app's own
   samples (`pastMatches()[0]`): a visitor hears a game of it called, follows it from its link as three match points are saved, slides along
-  its line and plays its reel. Under the opening is a photograph across the page, "The umpire's chair. On your wrist.", made by Francisco
+  its line and plays its reel. (Two matches, in truth: the game heard, and Apple Watch's result, are Morag's 6–4 6–4, and what is followed,
+  drawn, played back and reported is the rematch, 2–6 6–4 12–10. When the calls' film is next made, make its game the end of the sample's second set.) Under the opening is a photograph across the page, "The umpire's chair. On your wrist.", made by Francisco
   with Gemini (`web/assets/park`, with the script that cuts it; upright for a phone); it is a likeness, not a real court or real people.
   And more. is one card with a picture beside each name, as And So Much More is on The Tennis Broker's site ("use lucide on the umpire"):
   Lucide's own, `web/assets/lucide`, ISC, the licence kept with them and on the site. The Tennis Broker has a card near the foot as Umpire's
@@ -1129,8 +1153,10 @@ for reading a players list (src/broker.js).
     reader's language; a link's preview, read before anybody has opened it. The Privacy Policy is a translation, and says the English is
     the one that applies. Nobody whose own language either is has read them yet.
   - `test/language.test.mjs` draws the match page over 360 matches of every kind in each language and fails on a word left in English, a
-    gap left unfilled or a figure that differs; `tools/look.mjs` and `tools/try.mjs` go through every page in the three. Live since 29 December 2026
-    (deploy 6b33cbc7, from `claude/umpire` 5230f15).
+    gap left unfilled or a figure that differs; `tools/look.mjs` (`--langs en,pt-BR,es`) and `tools/try.mjs` (`--lang`) go through every page in the three.
+    Live since 29 December 2026 (deploy 6b33cbc7, from `claude/umpire` 5230f15).
+  - Read through twice since, on 29 and 30 December, each finding checked in the code before it was put right: a sentence that had gone too far
+    from the English, an app's name or a button's that wasn't the app's own, a record of one match in the plural.
 - **Its first page sells the app** (Francisco, 27 December 2026, of the first: "The website is very amateurish. I would expect the same
   level of attention and care as the tennis broker one"; then "by morning I want a fully polished website too, ready for sales"): one page
   that follows a match (above), then iPhone Duo, privacy, And more, Questions and About the Developer, in the app's own screens inside Apple's
@@ -1139,7 +1165,7 @@ for reading a players list (src/broker.js).
   `shared/store.js`: empty, the page says "Coming soon to the App Store."; set, Apple's badge stands at the opening and the close, and the
   bar offers Get the App between them. `public/site/` is made by `tools/pictures.mjs` from the app's web export, the Watch simulator's
   pictures and Apple's device images, which are Apple's and not kept here. `tools/look.mjs` photographs and measures every page at seven widths, light and dark (it fails if
-  anything is wider than its screen), `tools/try.mjs` tries everything that plays and the bar before and after the app is on sale, in the three languages, `tools/og.mjs`
+  anything is wider than its screen, or a device's picture is under the 200 points Apple asks for), `tools/try.mjs` tries everything that plays and the bar before and after the app is on sale, in the three languages, `tools/og.mjs`
   makes the link's picture, and `test/site.test.mjs` fails on any page without the bar, the footer or the skip link. No price is on it.
 - **The promise is "Your own umpire, on every court."** (Francisco chose it on 28 December 2026; until then, "Your score, called out
   loud."). It is `shared/chrome.js` `promise`: the first page's headline and its close, every page's title, the link's picture
@@ -1151,12 +1177,17 @@ for reading a players list (src/broker.js).
   fainter, at the bottom left. `tools/ground.mjs` writes them once from the app's own rule (`public/site/ground-lines.svg`, the ball as it
   is at the app's widest); `site/style.css` lays them as a mask in the theme's green, sized by the page's measure; none with more
   contrast asked for. `test/site.test.mjs` fails if the drawing is no longer the app's.
+- **It is one family with The Tennis Broker's site** (Francisco, 29 December 2026: "Keep it consistent as they are both from the same "family"
+  suite… That includes the moving background thingy"): that site's type, bar, questions, About card and foot, each app's card on the
+  other's page and each app's line at every foot of the other's, and the same light behind both, each under its own app's lines. The first page's match
+  is drawn as it is built, not by a script afterwards (`build.mjs`), so the board and the sample card are there with the words.
 - **And its light moves as the app's does** (Francisco, 28 December 2026: "Ensure this exists on the website too"): the two lamps at
   a page's corners gave way to the app's three pictures (the same numbers, written at half the size each way for a page to be sent:
   about 100 KB), the top's wash over the first screen of every page and its echo at the page's foot, sliding by CSS alone
   (`site/style.css` `.ground b`). Calm; 2.6 times as fast while the page shows a match being played, from wherever the light is
   (`pace` in `site/app.js`), and calm again once it is over; still where less motion is asked for, each picture where it rests in the
-  app; none with more contrast asked for. Light or dark by the browser's own. `test/site.test.mjs` holds every figure to the app's,
+  app; none with more contrast asked for. Light or dark by the browser's own. Each picture eases in once it is here (`site/light.js`): on a
+  slow line the green had come all at once, a second after the words. `test/site.test.mjs` holds every figure to the app's,
   and `tools/walk.mjs` checks the pace on a match followed live.
 - **Its words were gone through with the app's** (the same day: "Review them for polishness and what do they mean?… think about like you
   work for Apple's marketing team… the same applies for every menu and every button"): row and feature titles in Title Case, headings
@@ -1169,8 +1200,10 @@ for reading a players list (src/broker.js).
   2868, a British iPhone's dates; the second is Apple Watch twice, the site's own pictures of it), and Apple Watch's own set, six of the
   simulator's pictures as they are (416 by 496). Put on the page as a draft on 28 December 2026 (Francisco, 27 December: "App must be
   ready for full distribution… Fill forms as requires"): the words and addresses, Sports with Health & Fitness second, the copyright, the
-  review's notes and contact, the age rating's answers (none of any of it; Health or Wellness Topics is answered No, since the app shows
-  what Apple Watch measured and recommends nothing), third-party content declared (Apple Weather, the voice) and the sixteen screenshots.
+  review's notes and contact, the age rating's answers (none of any of it, then), third-party content declared (Apple Weather, the voice) and the
+  sixteen screenshots. Written again on 30 December (Francisco: "Finish everything"): the words say what the site says, with Trends, the arm and
+  the wrist in them and that an Apple Watch is needed, and Trends is among the pictures. Health or Wellness Topics is answered Yes since then,
+  which makes the app 9+: Apple counts exercise and diet advice there, and Trends has a tip on drinking, eating and pacing.
   Nothing is submitted. The price, App Privacy's answers and sending it for review are Francisco's.
 - **App Privacy's answers**, worked out from the Privacy Policy and the code on 28 December 2026 for Francisco to give (App Store
   Connect's API can't): no analytics, crash-reporting or advertising library, and nothing used to track. Linked to you, for App
