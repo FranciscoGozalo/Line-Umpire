@@ -997,6 +997,12 @@ broker uses, what should vary, where required is the text"; "scores are always t
   app archived by GitHub's Mac from 555d2cb, run 52609440775, and signed here), on Francisco's "Do everything yourself": "Tennis Umpire" under
   the icon; the double pinch a let while Raised Arm is on; Double Twist for an ace, with Practise and its readings; Receiving Side asked once a set
   in doubles; the heart's line kept all through a match. The same runtime as 1.5.0 (16) and (17), so an update reaches the three.
+- **The seventeenth update to 1.5.0**, sent on 30 December 2026 at 04:01 UTC to builds 16, 17, 18 and 19 (update group
+  `b5f107f1-6cbd-45b6-97aa-565e11b7a56c`, from `claude/umpire` 621f2ff; JavaScript only), the first that reaches build 19: words cut at the text
+  sizes between the ordinary one and the largest (Larger Text and Increase Contrast, above), and for the three builds before 19 what build 19
+  has on iPhone, a doubles summary that never gives a pair's double faults to the other. Checked here: 456 tests and the Watch's 58, 48 walks,
+  every page at the six shapes at 1.35 and at 2.6 times (2,448 pictures, nothing cut but a word in the browser's own stand-ins, mended too), and
+  the 1,224 pages at the ordinary size word for word where they were. TestFlight's notes of the four builds say so.
 - **The sixteenth update to 1.5.0**, sent on 29 December 2026 at 23:35 UTC to builds 16, 17 and 18 (update group
   `89c4fca7-221c-4484-8671-9563d927602a`, from `claude/umpire` d9405cd; JavaScript only): the toss's flight, the sparkles, what changes
   moving there, and no key for Claude (all above). Checked here: 439 tests and the Watch's 58, 48 walks, every page at the six shapes in light,

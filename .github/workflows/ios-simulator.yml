@@ -221,23 +221,7 @@ jobs:
           # iPhone Duo has two displays, each photographed and filmed by its own number (simctl says them when it isn't told which)
           DISPLAYS=$(xcrun simctl io "$DEVICE" screenshot /tmp/which.png 2>&1 | sed -n 's/.*--display=\([0-9]*\).*/\1/p' | tr '\n' ' ')
           echo "displays: ${DISPLAYS:-one}"
-          # It starts folded, its open display black. What this Mac's own tools say of folding, by every command they have, so it can be opened
-          if [ -n "$DISPLAYS" ]; then
-            for C in $(xcrun simctl help 2>&1 | sed -n 's/^[[:space:]]\{1,\}\([a-z_]\{2,\}\)[[:space:]].*/\1/p' | sort -u); do
-              xcrun simctl help "$C" 2>&1 | grep -i -E 'fold|hinge|posture' | sed "s/^/simctl $C: /" || true
-            done
-            # and of the menus and the pieces Simulator itself is made of, where a command says nothing
-            DEV=$(xcode-select -p)
-            for F in "$DEV/Applications/Simulator.app/Contents/MacOS/Simulator" "$DEV"/Library/PrivateFrameworks/SimulatorKit.framework/Versions/A/SimulatorKit /Library/Developer/PrivateFrameworks/CoreSimulator.framework/Versions/A/CoreSimulator; do
-              if [ -f "$F" ]; then strings -a "$F" 2>/dev/null | grep -i -E 'unfold|hinge|posture|foldable' | sort -u | head -40 | sed "s|^|$(basename "$F"): |" || true; fi
-            done
-            find "$DEV/Applications/Simulator.app/Contents/Resources" \( -name '*.nib' -o -name '*.strings' -o -name '*.loctable' \) -path '*en*' -o -name '*.nib' 2>/dev/null | head -60 | while read -r N; do
-              strings -a "$N" 2>/dev/null | grep -i -E 'fold|hinge|posture' | sort -u | head -8 | sed "s|^|$(basename "$N"): |" || true
-            done
-            find /Library/Developer/CoreSimulator/Profiles "$DEV/Platforms/iPhoneOS.platform/Library/Developer/CoreSimulator" -path '*Duo*' \( -name '*.plist' -o -name '*.json' \) 2>/dev/null | while read -r P; do
-              echo "profile: $P"; plutil -p "$P" 2>/dev/null | grep -i -E 'fold|hinge|posture|display' | head -20 || true
-            done
-          fi
+          # It starts folded, its open display black, and nothing in Xcode 27.3's tools unfolds it (looked for in simctl, Simulator and its frameworks)
           photograph() {
             if [ -z "$DISPLAYS" ]; then xcrun simctl io "$DEVICE" screenshot "sim-shots/$1.png"; fi
             for D in $DISPLAYS; do xcrun simctl io "$DEVICE" screenshot --display="$D" "sim-shots/$1-display-$D.png" || true; done
@@ -423,6 +407,14 @@ jobs:
             PAGES="" show "screen=numbers" iphone-26-larger-numbers
             PAGES="" show "screen=trends&past=trend" iphone-26-larger-trends
             PAGES="" show "screen=settings" iphone-26-larger-settings
+            PAGES="" show "screen=matches" iphone-26-larger-history
+            PAGES="" show "screen=edit&about=1" iphone-26-larger-edit
+            # and the largest of the ordinary sizes, between the two
+            xcrun simctl ui "$DEVICE" content_size extra-extra-extra-large || true
+            PAGES="" show "screen=home&match=play" iphone-26-large-home
+            PAGES="" show "screen=matches" iphone-26-large-history
+            PAGES="" show "screen=match" iphone-26-large-match
+            PAGES="" show "screen=trends&past=trend" iphone-26-large-trends
             xcrun simctl ui "$DEVICE" content_size large || true
             xcrun simctl ui "$DEVICE" increase_contrast enabled || true
             PAGES="" show "screen=match" iphone-26-larger-contrast
