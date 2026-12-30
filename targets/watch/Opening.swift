@@ -26,11 +26,16 @@ struct WarmView: View {
                         .minimumScaleFactor(0.6)
                 }
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel(left == 0 ? "Time" : "Warm-up, \(left / 60) minutes \(left % 60) seconds left")
+                .accessibilityLabel(left == 0 ? "Time" : "Warm-up, \(spoken(left)) left")
             }
             Spacer(minLength: 0)
             MainButton(title: "End Warm-Up") { umpire.warmed() }
         }
+    }
+
+    // "1 minute 5 seconds", and "20 seconds" by itself
+    private func spoken(_ left: Int) -> String {
+        [(left / 60, "minute"), (left % 60, "second")].filter { $0.0 > 0 }.map { "\($0.0) \($0.1)\($0.0 == 1 ? "" : "s")" }.joined(separator: " ")
     }
 }
 
