@@ -393,8 +393,10 @@ const WALKS = {
     // its time up, there is nothing left to change
     await w.later(121000);
     await reads('Time');
-    await reads(`Ended ${clockOf(t + 2 * 60000)}`);
-    if (await more.count()) throw new Error('offers more of a warm-up that is over');
+    if (await more.count() || await w.page.getByText(/^Ends /).count()) throw new Error('offers more of a warm-up that is over');
+    await w.says({ minutes: true, match, warm: { until: t + 2 * 60000, added: -3, called: true }, opened: opens.at + 60000 });
+    await w.tap('Close the Scoreboard');
+    await reads('Warm-up over');
   },
   // Francisco, 27 December 2026: "Shouldn't toss a coin be part of the match itself?"; "Warm up is before toss"
   'a warm-up, the toss, then the match': async (w) => {

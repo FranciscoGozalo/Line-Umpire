@@ -64,20 +64,21 @@ tennis broker"), wherever it is given whole (`src/core/brand.js`); under its ico
   calls it as it starts, in five of The Tennis Broker's own lines and recordings, those for one court; and once it is over, felt on the
   wrist too, in six of its own, which say to get ready for the match and come to the net for the toss, as that is what follows. Ended
   early, by End Warm-Up on either, it is called then, and never twice (`Warm.called` in `Umpire.swift`, `opening` in `src/umpire.js`).
-  As it runs, − and + take a minute off it or add one, on either, and go on while they are held, as The Tennis Broker's clocks do
+  As it runs, − and + take a minute off it or add one, on either, and go on while they are held, as The Tennis Broker's do on iPhone
   (Francisco, the same day: "Allow the warm-up to be increased and reduced after the warm up is already running like the tennis broker does,
   saying when its due to finish (time wise too)"): a minute to go at least, 99 at most, and neither once its time is up (`warmBy`,
   `Warm.can`). Between them is when it ends by the clock on the wall, and on iPhone what they have come to, "2 min added". It is for this
-  match alone; the next is as long as its rules say. What iPhone tells the Watch of it is the time it is to end (`until`, `asOpened`), which
+  match alone; the next is as long as its rules say. End Warm-Up is just under them on the Watch, so there it asks first, as The Tennis
+  Broker's does. What iPhone tells the Watch of it is the time it is to end (`until`, `asOpened`), which
   heard twice does no harm, and whichever was tapped last is the one that counts (`nudged`).
   New Match on iPhone offers how long it is where the Watch says it has it, and until it has said anything, where this iPhone's own build
-  does (`anyWarmUp`); updated before the Watch's, it says to open the latest version there (`warmUpBehind`). Nothing is tapped or called
+  does (`anyWarmUp`); updated before the Watch's, it says to open the latest version there (`warmUpBehind`). Nothing need be tapped or called
   while it lasts, which can be longer than the quarter of an hour the Watch's workout and iPhone's tone go on for with neither: both count
   from its end (`Workout.tapped`, `Voice.next`).
 - **What has to come at its time** on the Watch (the end of a warm-up, "Time" at a change of ends, ten and five minutes of the court left)
   waits by a timer that keeps to it (`timer` in `Umpire.swift`). Until 1.5.0 (20) it was `asyncAfter`, which saves power by being late, by up
-  to a tenth of the wait and a minute at most, and what is more than half a minute late isn't said: a court booked for an hour ran out with
-  no word of it. No simulator shows that.
+  to a tenth of the wait and a minute at most, and what is more than half a minute late isn't said: a court booked for an hour could run out
+  with no word of it. No simulator shows that.
 - **Umpire on the Watch's face** (`targets/watch-face`, WidgetKit): the umpire's chair, which opens the app, in every place a face
   has for one, and in the Smart Stack. It shows nothing that changes.
 - **What a match's page has, from 1.4.0** (Francisco, 27 December 2026: "Build everything except 15. Also add build report like the

@@ -1019,7 +1019,7 @@ extension Umpire: WCSessionDelegate {
 enum Sample {
     static func asked() -> String? {
         let words = UserDefaults.standard.string(forKey: "umpireShow") ?? ""
-        return ["start", "first", "pair", "toss", "tossing", "tossed", "tossfilm", "which", "ready", "side", "switch", "siding", "moredoubles", "players", "format", "deuce", "warmup", "warmon", "options", "faults", "arm", "twist", "practise", "practised", "practisearm", "practisedarm", "practisetap", "practisetapoff", "practisedtap", "match", "long", "called", "ace", "winner", "won", "fault", "let", "second", "double", "advantage", "sudden", "rest", "time", "warm", "warmlong", "warmed", "tiebreak", "alone", "pro", "serves", "doubles", "names", "plain", "more", "morefull", "morearm", "moretwist", "server", "put", "court", "ending", "retired", "over"].contains(words) ? words : nil
+        return ["start", "first", "pair", "toss", "tossing", "tossed", "tossfilm", "which", "ready", "side", "switch", "siding", "moredoubles", "players", "format", "deuce", "warmup", "warmon", "options", "faults", "arm", "twist", "practise", "practised", "practisearm", "practisedarm", "practisetap", "practisetapoff", "practisedtap", "match", "long", "called", "ace", "winner", "won", "fault", "let", "second", "double", "advantage", "sudden", "rest", "time", "warm", "warmlong", "warmask", "warmed", "tiebreak", "alone", "pro", "serves", "doubles", "names", "plain", "more", "morefull", "morearm", "moretwist", "server", "put", "court", "ending", "retired", "over"].contains(words) ? words : nil
     }
 
     /// A real match, played by itself on the simulator with the iPhone app beside it (-umpirePlay 0f011f0, f Fault, l Let, r an arm raised, a
@@ -1119,7 +1119,7 @@ enum Sample {
         case "time": games(first + "010"); resting(28)
         case "first", "pair", "toss", "tossing", "tossed", "tossfilm": m = Match(setup, waits: .server)
         case "which", "ready": m = Match(setup, waits: .server); m.toss(Toss(won: 1, serve: true))
-        case "warm": m = Match(setup, waits: .server); warm = Warm(from: Date().addingTimeInterval(-28), until: Date().addingTimeInterval(272))
+        case "warm", "warmask": m = Match(setup, waits: .server); warm = Warm(from: Date().addingTimeInterval(-28), until: Date().addingTimeInterval(272))
         case "warmlong": m = Match(setup, waits: .server); warm = Warm(from: Date().addingTimeInterval(-28), until: Date().addingTimeInterval(1172))
         case "warmed": m = Match(setup, waits: .server); warm = Warm(from: Date().addingTimeInterval(-310), until: Date().addingTimeInterval(-10))
         case "alone": points("0010101")

@@ -42,23 +42,24 @@ function Left({ until, size }) {
   const left = useLeft(until);
   const words = left ? `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}` : 'Time';
   return (
-    <View accessible accessibilityRole="timer" accessibilityLabel={left ? `Warm-up, ${words} left` : 'Time'}>
+    <View accessible accessibilityRole="timer" accessibilityLabel={left ? `Warm-up, ${words} left` : 'Time'} style={left ? null : s.time}>
       <Tx maxFontSizeMultiplier={1} numberOfLines={1} style={{ color: C.you, fontSize: size, lineHeight: Math.round(size * LINE), fontWeight: '600', letterSpacing: -size * 0.045, fontVariant: ['tabular-nums'] }}>{words}</Tx>
     </View>
   );
 }
 /* When it is over, by the clock on the wall, between the two keys that make it a minute shorter or longer as it runs (Francisco, 30 December 2026:
    "Allow the warm-up to be increased and reduced after the warm up is already running like the tennis broker does, saying when its due to finish
-   (time wise too)"); and under it what a key does, then what they have come to, as The Tennis Broker's clocks say it (ui/ClockKeys.js there). No keys
-   once its time is up. */
+   (time wise too)"); and under it what a key does, then what they have come to, as The Tennis Broker's clocks say it (ui/ClockKeys.js there). None of
+   it once its time is up. */
 function Ends({ warm }) {
   const T = useType();
   const { minutes } = useUmpire();
   const left = useLeft(warm.until);
   const whole = Math.floor(left / 60);
   const [at, by] = [clockOf(warm.until), warm.added || 0];
-  const when = <Tx {...oneLine(0.75)} maxFontSizeMultiplier={1.2} style={[T.head, T.num]}>{`${left ? 'Ends' : 'Ended'} ${at}`}</Tx>;
-  if (!left || !minutes) return <View style={s.ends}>{when}</View>;
+  if (!left) return null;
+  const when = <Tx {...oneLine(0.75)} maxFontSizeMultiplier={1.2} style={[T.head, T.num]}>{`Ends ${at}`}</Tx>;
+  if (!minutes) return <View style={s.ends}>{when}</View>;
   return (
     <Stepper label="Warm-up clock" value={whole} least={WARM.least} most={WARM.clock} said={`Ends at ${at}`} onChange={(to) => nudge(to - whole)}>
       <View style={s.when}>
@@ -162,6 +163,7 @@ const s = StyleSheet.create({
   card: { paddingHorizontal: 22, paddingTop: 16, paddingBottom: 15 },
   clock: { flexGrow: 1, alignItems: 'center', justifyContent: 'center' },
   ends: { height: 44, justifyContent: 'center' }, // as tall as the keys are
+  time: { marginVertical: 22 }, // and the card is as it was once they are gone
   when: { flexBasis: 148, flexShrink: 1, alignItems: 'center' }, // the keys stand where they are whatever the time, and within a narrow card
   beside: { flexDirection: 'row', gap: 10 },
   half: { flex: 1 },

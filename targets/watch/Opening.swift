@@ -6,11 +6,13 @@
 import SwiftUI
 
 /// The warm-up: what is left of it, as large as it goes, then Time; when it is over by the clock on the wall, between the two keys that make it a
-/// minute shorter or longer as it runs, as on iPhone (src/screens/Opening.js Ends); and at any moment the way on.
+/// minute shorter or longer as it runs, as on iPhone (src/screens/Opening.js Ends); and at any moment the way on, asked first while there is time
+/// left, as The Tennis Broker's Watch does: it is just under the keys, and a tap by mistake can't be taken back.
 struct WarmView: View {
     @EnvironmentObject private var umpire: Umpire
     @Environment(\.isLuminanceReduced) private var dimmed
     let warm: Warm
+    @State private var asking = false
 
     var body: some View {
         GeometryReader { room in
@@ -27,26 +29,34 @@ struct WarmView: View {
                             .lineLimit(1)
                             .minimumScaleFactor(0.6)
                             .accessibilityLabel(left == 0 ? "Time" : "Warm-up, \(spoken(left)) left")
+                            .accessibilityValue(left == 0 ? "" : "Ends at \(CourtTimeView.words(warm.until))")
                             .accessibilityAdjustableAction { way in umpire.nudge(way == .increment ? 1 : -1) }
                         Spacer(minLength: 0)
-                        HStack(spacing: 0) {
-                            if left > 0 { key(-1, "minus", "Take Off a Minute", left, fit) }
-                            VStack(spacing: 0) {
-                                Text(left > 0 ? "Ends" : "Ended").font(.system(size: fit(12, 14))).foregroundStyle(Color.soft)
-                                Text(CourtTimeView.words(warm.until)).font(.system(size: fit(17, 20), weight: .semibold)).monospacedDigit()
+                        if left > 0 {
+                            HStack(spacing: 0) {
+                                key(-1, "minus", "Take Off a Minute", left, fit)
+                                VStack(spacing: 0) {
+                                    Text("Ends").font(.system(size: fit(12, 14))).foregroundStyle(Color.soft)
+                                    Text(CourtTimeView.words(warm.until)).font(.system(size: fit(17, 20), weight: .semibold)).monospacedDigit()
+                                }
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.6)
+                                .frame(maxWidth: .infinity)
+                                .accessibilityHidden(true) // said with the time left
+                                key(1, "plus", "Add a Minute", left, fit)
                             }
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.6)
-                            .frame(maxWidth: .infinity)
-                            .accessibilityElement(children: .combine)
-                            if left > 0 { key(1, "plus", "Add a Minute", left, fit) }
+                            .frame(height: 44)
                         }
-                        .frame(height: 44)
                     }
                 }
-                MainButton(title: "End Warm-Up") { umpire.warmed() }
+                MainButton(title: "End Warm-Up") { if umpire.warming > 0 { asking = true } else { umpire.warmed() } }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .onAppear { asking = umpire.shown == "warmask" }
+        .confirmationDialog("End the warm-up?", isPresented: $asking, titleVisibility: .visible) {
+            Button("End Warm-Up") { umpire.warmed() }
+            Button("Cancel", role: .cancel) {}
         }
     }
 
