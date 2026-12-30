@@ -1058,7 +1058,7 @@ broker uses, what should vary, where required is the text"; "scores are always t
   a score put right couldn't be opened on iPhone; Undo after two Set Scores took back both; Edit Match threw away points it had seen, for good, on
   a match stopped early and on a match tie-break put right by a point; a match over where iPhone has no signal lost its link; and figures and
   sentences that spoke of points nobody saw. The same runtime as (16) to (20), but its JavaScript asks for recordings and a Watch the builds before
-  it don't have, so it isn't sent to them as an update. Checked here: 489 tests and the Watch's 85, 56 walks. Left as they were, each to look at
+  it don't have, so on them a few calls go unsaid once an update brings it (the eighteenth, below). Checked here: 489 tests and the Watch's 85, 56 walks. Left as they were, each to look at
   again only if somebody meets it: who serves after an earlier set is put right by hand, at what score a turning point is told in a
   match with games put in, and who serves not said once in a player's own voice after Set Score on the Watch. Not tried by anyone: a real change
   of ends at one set all.
@@ -1088,6 +1088,13 @@ broker uses, what should vary, where required is the text"; "scores are always t
   app archived by GitHub's Mac from 555d2cb, run 52609440775, and signed here), on Francisco's "Do everything yourself": "Tennis Umpire" under
   the icon; the double pinch a let while Raised Arm is on; Double Twist for an ace, with Practise and its readings; Receiving Side asked once a set
   in doubles; the heart's line kept all through a match. The same runtime as 1.5.0 (16) and (17), so an update reaches the three.
+- **The eighteenth update to 1.5.0**, sent on 30 December 2026 at 22:19 UTC to builds 16 to 21 (update group
+  `eeb9754d-274d-49ae-a2d8-3bedfd5ff097`, from `claude/umpire` 6c67b28; JavaScript only): Apple Intelligence's sentence on a match followed live,
+  written on iPhone after each game and sent with the match (the website and its Privacy Policy went live first, at 22:18), and the Match
+  Report's line for every game, with its points and its time, the totals of each set and the match, and the promise under the app's name (all
+  above). Checked here: 499 tests and the Watch's 85, 57 walks, 72 kinds of report measured, and a match followed on the live site in three
+  languages. TestFlight's notes of build 21 say so. The builds before 21 lack four of its recordings, so those calls go unsaid there. Not
+  tried by anyone: Apple's own model writing those sentences, which only an iPhone with Apple Intelligence can show.
 - **The seventeenth update to 1.5.0**, sent on 30 December 2026 at 04:01 UTC to builds 16, 17, 18 and 19 (update group
   `b5f107f1-6cbd-45b6-97aa-565e11b7a56c`, from `claude/umpire` 621f2ff; JavaScript only), the first that reaches build 19: words cut at the text
   sizes between the ordinary one and the largest (Larger Text and Increase Contrast, above), and for the three builds before 19 what build 19
@@ -1407,7 +1414,9 @@ From 28 December 2026 ("perhaps for later, not for now"; asked after again on th
 - **Seasons, and a year's recap as Spotify has.** Seasons that are closed and begun again suit a group, whose ranking has to start afresh; one
   player's record has nothing to reset, and Trends has what changes. The year is a player's season, and Your Year has it already, as a picture
   and as a reel (`src/core/year.js`). The recap would be that reel at more length, with a story: worth making for a December in which
-  somebody has a year of matches, not before.
+  somebody has a year of matches, not before. A playable mock of the recap was made the same evening (Francisco: "Mock the Spotify recap with
+  an invented player's year"): nine screens carried by one lime dot, which draws the year, fills the screen for the moments that matter and
+  shrinks back; every figure worked out by `yearOf` and `statsOf` from 52 invented matches. Nothing of it is in the app.
 
 Then, the same evening, after two mocks (Francisco: "Park that idea for now", then "what we are parking is the follow live from the app"; on
 the web it is built, above):
