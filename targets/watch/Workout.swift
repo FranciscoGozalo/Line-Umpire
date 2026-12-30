@@ -4,7 +4,7 @@
 // iPhone and, only if they choose it there, its reel. Nothing else is read from Health.
 //
 // A match nobody ended isn't hours of tennis: with no tap for a quarter of an hour the workout pauses, and after an hour
-// it ends. The next tap takes it up again.
+// it ends. The next tap takes it up again. A warm-up has nothing to tap, and can be longer than that: both are counted from its end.
 //
 // Practising Raised Arm (Practise.swift) needs one too, as an arm that hangs has the wrist down: nothing is read of it, or saved.
 
@@ -176,8 +176,9 @@ final class Workout: NSObject, HKWorkoutSessionDelegate, HKLiveWorkoutBuilderDel
         let rest = DispatchWorkItem { [weak self] in self?.session?.pause() }
         let over = DispatchWorkItem { Umpire.shared.left() }
         idle = [rest, over]
-        DispatchQueue.main.asyncAfter(deadline: .now() + Workout.pauses, execute: rest)
-        DispatchQueue.main.asyncAfter(deadline: .now() + Workout.ends, execute: over)
+        let from = DispatchTime.now() + Umpire.shared.warming
+        DispatchQueue.main.asyncAfter(deadline: from + Workout.pauses, execute: rest)
+        DispatchQueue.main.asyncAfter(deadline: from + Workout.ends, execute: over)
     }
 
     /// The match is over, or left: the workout ends and is kept in Fitness. then: what was measured, nil when there was no

@@ -248,7 +248,7 @@ const WARMED_UP = [
   ['Players, that is the end of the warm-up. Please come to the net for the toss, and prepare to play.', 'warmed_up_b'],
   ['Time, players. The warm-up is over. Please make your way to the net for the toss, and get ready for the match.', 'warmed_up_c'],
   ['Players, that concludes the warm-up. The match is about to begin. Please come to the net for the toss.', 'warmed_up_d'],
-  ['Players, the warm-up has ended. Please get ready for the match. It is time for the toss.', 'warmed_up_e'],
+  ['Players, the warm-up has ended. It is time for the toss. Please come to the net, and get ready for the match.', 'warmed_up_e'],
   ['Players, the warm-up has finished. Please prepare to play, and make your way to the net for the toss.', 'warmed_up_f'],
 ];
 export const warmUp = (way = 0) => [line(...pick(WARM_UP, way))];

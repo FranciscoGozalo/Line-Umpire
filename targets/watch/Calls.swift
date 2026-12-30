@@ -68,7 +68,7 @@ enum Calls {
         Line("Players, that is the end of the warm-up. Please come to the net for the toss, and prepare to play.", "warmed_up_b"),
         Line("Time, players. The warm-up is over. Please make your way to the net for the toss, and get ready for the match.", "warmed_up_c"),
         Line("Players, that concludes the warm-up. The match is about to begin. Please come to the net for the toss.", "warmed_up_d"),
-        Line("Players, the warm-up has ended. Please get ready for the match. It is time for the toss.", "warmed_up_e"),
+        Line("Players, the warm-up has ended. It is time for the toss. Please come to the net, and get ready for the match.", "warmed_up_e"),
         Line("Players, the warm-up has finished. Please prepare to play, and make your way to the net for the toss.", "warmed_up_f"),
     ]
     private static let lengths = [

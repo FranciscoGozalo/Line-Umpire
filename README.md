@@ -64,7 +64,9 @@ tennis broker"), wherever it is given whole (`src/core/brand.js`); under its ico
   calls it as it starts, in five of The Tennis Broker's own lines and recordings, those for one court; and once it is over, felt on the
   wrist too, in six of its own, which say to get ready for the match and come to the net for the toss, as that is what follows. Ended
   early, by End Warm-Up on either, it is called then, and never twice (`Warm.called` in `Umpire.swift`, `opening` in `src/umpire.js`).
-  New Match on iPhone offers how long it is only where the Watch says it has it (`anyWarmUp`).
+  New Match on iPhone offers how long it is where the Watch says it has it, and until it has said anything, where this iPhone's own build
+  does (`anyWarmUp`). Nothing is tapped or called while it lasts, which can be longer than the quarter of an hour the Watch's workout and
+  iPhone's tone go on for with neither: both count from its end (`Workout.tapped`, `Voice.next`).
 - **Umpire on the Watch's face** (`targets/watch-face`, WidgetKit): the umpire's chair, which opens the app, in every place a face
   has for one, and in the Smart Stack. It shows nothing that changes.
 - **What a match's page has, from 1.4.0** (Francisco, 27 December 2026: "Build everything except 15. Also add build report like the
@@ -772,8 +774,8 @@ change in `studio/`. `node tools/film.mjs` films a reel here from an invented ma
 ## The voice
 
 **Every line is one recording, read whole** (Francisco, 27 December 2026: "it should be the full line recorded and not stitched
-together, no? From the times we tried this before they never sounded correct"). What names nobody is in both apps from the start, so a
-call begins at once and needs no signal: 237 lines (`recordings()` in `src/core/calls.js`), `assets/voice/<id>.wav`, copied into both apps by
+together, no? From the times we tried this before they never sounded correct"). What names nobody is in iPhone's app from the start, so a
+call begins at once and needs no signal: 237 lines (`recordings()` in `src/core/calls.js`), `assets/voice/<id>.wav`, copied into it by
 `npm run voice` (which needs ffmpeg). What has a player's name in it is recorded whole for that match, as below.
 
 **The delivery never changes; the words do** (Francisco, 27 December 2026: "The intonation should always be the same that the tennis

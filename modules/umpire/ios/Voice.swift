@@ -7,7 +7,8 @@
 // call is said; between calls the session starts again beside it, with a tone too low and too quiet to hear. That keeps a
 // Bluetooth speaker from going to sleep and swallowing the start of the next call, and the app running, as iOS lets one that
 // is playing (UIBackgroundModes, app.json), so that the next is said at once. After a quarter of an hour without a call it
-// stops, and both may sleep: the next thing the Watch asks for wakes the app again, and the tone with it.
+// stops, and both may sleep: the next thing the Watch asks for wakes the app again, and the tone with it. A warm-up is called as it
+// starts and once it is over, which may be longer than that: the tone goes on until then.
 //
 // Every session here is one that mixes with other sound: iOS lets an app behind another, or behind the lock, start no other.
 
@@ -25,6 +26,8 @@ final class Voice {
   private var hum: AVAudioPlayer? = nil
   // a match is being called: between its calls the tone goes on
   private var awake = false
+  /// When the next call is known to come, as a warm-up ends (Link.swift); nil for no warm-up. Read and set on the main thread.
+  var next: Date? = nil
   private var after: DispatchWorkItem? = nil
   private var rest: DispatchWorkItem? = nil
   // the moment between a call and the tone, when nothing plays, is still iPhone's to finish
@@ -184,15 +187,21 @@ final class Voice {
     }
     let on = hum?.play() ?? false
     if !on { NSLog("[Umpire] the tone between calls did not start") }
+    doze(in: Voice.quiet)
+  }
+
+  private func doze(in seconds: TimeInterval) {
     let sleep = DispatchWorkItem { [weak self] in self?.doze() }
     rest = sleep
-    DispatchQueue.main.asyncAfter(deadline: .now() + Voice.quiet, execute: sleep)
+    DispatchQueue.main.asyncAfter(deadline: .now() + seconds, execute: sleep)
   }
 
   /// Nothing has been called for a while: iPhone and the speaker may sleep, until the next call.
   private func doze() {
     rest = nil
     guard players.isEmpty else { return }
+    // but one is still to come, and a moment after it: the warm-up's end
+    if let left = next?.timeIntervalSinceNow, left > 0 { return doze(in: left + 60) }
     hum?.stop()
     try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
   }

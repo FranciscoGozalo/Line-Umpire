@@ -400,6 +400,8 @@ final class Umpire: NSObject, ObservableObject {
         DispatchQueue.main.asyncAfter(deadline: .now() + until.timeIntervalSinceNow, execute: work)
     }
 
+    /// How much of it is left, in seconds; none without one.
+    var warming: TimeInterval { max(0, warm?.until.timeIntervalSinceNow ?? 0) }
     /// It has been called as over: not so if that call is still waiting for iPhone to be in reach.
     private var warmCalled: Bool { warm?.called == true && unsaid == nil }
 

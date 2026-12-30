@@ -113,6 +113,7 @@ test('a warm-up is called as it starts, and once it is over with the match and t
     assert.match(x, /^(Players, |Time, players\. ).*the warm-up/i, x);
     assert.match(x, /prepare|get ready|about to begin/, `${x}: the match is next`);
     assert.match(x, /for the toss/, `${x}: and the toss before it`);
+    assert.match(x, /come to the net|way to the net/, `${x}: which is at the net`);
   }
   // for one court and no rounds, unlike The Tennis Broker's, and none too long to be one breath or two
   for (const x of [...starts, ...ends]) { assert.doesNotMatch(x, /courts|round|places/i, x); assert.ok(x.length <= 110, `${x.length}: ${x}`); }

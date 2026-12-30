@@ -189,6 +189,11 @@ final class Link: NSObject, WCSessionDelegate {
   private func heard(_ message: [String: Any], reply: (([String: Any]) -> Void)? = nil) {
     var rest = message
     let call = rest.removeValue(forKey: "say") as? [[String]]
+    // how a match stands says when its warm-up is over, or nothing of one; a finished one sent by itself says neither
+    if rest["finished"] == nil {
+      let until = ((rest["warm"] as? [String: Any])?["until"] as? NSNumber).map { Date(timeIntervalSince1970: $0.doubleValue / 1000) }
+      DispatchQueue.main.async { Voice.shared.next = until }
+    }
     if let reply {
       if let call {
         DispatchQueue.main.async { reply(["said": self.say(call)]) }
