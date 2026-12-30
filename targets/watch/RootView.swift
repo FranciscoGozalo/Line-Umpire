@@ -21,10 +21,11 @@ struct RootView: View {
                     .tabViewStyle(.verticalPage)
                     .onChange(of: umpire.page) { _, page in if Sample.touching { NSLog("[Umpire] touch: page %d", page) } }
                     .modifier(UnderCrown())
+                    .navigationDestination(isPresented: Binding(get: { umpire.coin && Bar.way == "l" }, set: { umpire.coin = $0 })) { TossView { umpire.coin = false } }
                     }
                 }
             }
-            .sheet(isPresented: $umpire.coin) { NavigationStack { TossView { umpire.coin = false } }.sheetLook() }
+            .sheet(isPresented: Binding(get: { umpire.coin && Bar.way != "l" }, set: { umpire.coin = $0 })) { NavigationStack { TossView { umpire.coin = false } }.sheetLook() }
             .onAppear { umpire.page = ["more", "morearm", "moretwist", "moredoubles", "server", "siding", "put", "court", "ending"].contains(umpire.shown) ? 1 : 0 }
         } else {
             StartView()

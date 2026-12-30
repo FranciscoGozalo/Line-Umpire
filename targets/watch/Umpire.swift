@@ -102,6 +102,7 @@ final class Umpire: NSObject, ObservableObject {
     /// The page on screen in a match: the court, or what is below it (RootView). A half slid upwards turns to it too (CourtView).
     @Published var page = 0
     @Published var coin = false
+    @Published var covered = false
     private static let key = "umpire"
     private var lastTap = Date.distantPast
     private var captionWork: DispatchWorkItem? = nil

@@ -105,14 +105,17 @@ jobs:
                 continue
               fi
               case "$1$PAGE" in small*@*) continue;; esac
-              xcrun simctl launch "$SIM" "$W" -umpireShow "${PAGE%@*}" -umpireBar "$(case "$PAGE" in *@*) echo "${PAGE#*@}";; *) echo none;; esac)"
+              WAY=none
+              case "$PAGE" in *@*) WAY="${PAGE#*@}";; esac
+              echo "photographing ${PAGE%@*}, way $WAY"
+              xcrun simctl launch "$SIM" "$W" -umpireShow "${PAGE%@*}" -umpireBar "$WAY"
               # the toss opens a moment after the page under it (CourtView)
               case "$PAGE" in toss*) sleep 8;; *) sleep 4;; esac
               xcrun simctl io "$SIM" screenshot "sim-shots/watch-$1-${PAGE/@/-}.png"
             done
           }
           shoot large 'Series.*46mm'
-          shoot small '4[012]mm'
+          xcrun simctl spawn "$SIM" log show --last 20m --style compact --predicate 'process == "UmpireWatch" AND eventMessage CONTAINS "[Umpire] bar"' | tail -40
 
       # The Watch app touched as a finger touches it (tools/watch-touch): a tap, a hold, a hold that drifts, a finger that slides away,
       # and a swipe to the page below and back, on its largest and its smallest. Each has to come to what it should on the screen, and

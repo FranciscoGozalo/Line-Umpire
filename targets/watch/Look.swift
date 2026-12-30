@@ -62,7 +62,13 @@ extension View {
 }
 
 /// An experiment (this branch alone): ten ways with the bar the Digital Crown keeps beside a page over the match, chosen by -umpireBar.
-enum Bar { static let way = UserDefaults.standard.string(forKey: "umpireBar") ?? "" }
+enum Bar {
+    static let way: String = {
+        let way = UserDefaults.standard.string(forKey: "umpireBar") ?? ""
+        NSLog("[Umpire] bar way '%@'", way)
+        return way
+    }()
+}
 
 struct OwnCrown: ViewModifier {
     @State private var spin = 0.0
@@ -79,6 +85,14 @@ struct OwnCrown: ViewModifier {
         case "c": ScrollView { content.containerRelativeFrame([.horizontal, .vertical]) }.scrollBounceBehavior(.basedOnSize)
         case "d": content.focusable().focused($here).onAppear { here = true }
         case "g": content.scrollIndicators(.never)
+        case "m": ScrollView { content.containerRelativeFrame([.horizontal, .vertical]).padding(.bottom, 1) }.scrollIndicators(.never)
+        case "n":
+            content.focusable().focused($here)
+                .digitalCrownRotation($spin, from: 0, through: 1, by: 0.1, sensitivity: .low, isContinuous: true, isHapticFeedbackEnabled: false)
+                .digitalCrownAccessory(.hidden)
+                .onAppear { DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) { here = true } }
+        case "p": content.persistentSystemOverlays(.hidden)
+        case "q": content.focusable().focused($here).onAppear { DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) { here = true } }
         case "k": ScrollView { content.containerRelativeFrame([.horizontal, .vertical]) }.scrollBounceBehavior(.basedOnSize).scrollIndicators(.never).scrollClipDisabled()
         default: content
         }
@@ -87,11 +101,14 @@ struct OwnCrown: ViewModifier {
 
 /// The same, for the two pages under it.
 struct UnderCrown: ViewModifier {
+    @EnvironmentObject private var umpire: Umpire
     @ViewBuilder func body(content: Content) -> some View {
         switch Bar.way {
         case "e": content.scrollDisabled(true)
         case "f": content.digitalCrownAccessory(.hidden)
         case "h": content.scrollIndicators(.never)
+        case "o": content.disabled(umpire.covered)
+        case "r": content.persistentSystemOverlays(.hidden)
         default: content
         }
     }

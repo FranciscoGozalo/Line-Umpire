@@ -66,7 +66,7 @@ struct CourtView: View {
             // tossed on iPhone meanwhile, or said there who serves
             .onChange(of: match.waits) { _, waits in if waits != .server { tossing = false } }
             // for its photograph (Sample): opened a moment after the page, as a finger opens it
-            .onAppear { if let shown = umpire.shown, ["toss", "tossing", "tossed", "tossfilm"].contains(shown) { DispatchQueue.main.asyncAfter(deadline: .now() + 2.2) { if Bar.way == "j" { umpire.coin = true } else { tossing = true } } } }
+            .onAppear { if let shown = umpire.shown, ["toss", "tossing", "tossed", "tossfilm"].contains(shown) { DispatchQueue.main.asyncAfter(deadline: .now() + 2.2) { if ["j", "l"].contains(Bar.way) { umpire.coin = true } else { tossing = true }; umpire.covered = true } } }
         }
     }
 
