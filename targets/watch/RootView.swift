@@ -23,7 +23,7 @@ struct RootView: View {
                     .onChange(of: umpire.page) { _, page in if Sample.touching { NSLog("[Umpire] touch: page %d", page) } }
                 }
             }
-            .onAppear { umpire.page = ["more", "morefull", "morearm", "moretwist", "moredoubles", "server", "siding", "put", "court", "ending"].contains(umpire.shown) ? 1 : 0 }
+            .onAppear { umpire.page = ["more", "morefull", "morearm", "moretwist", "moresettle", "moresettled", "moredoubles", "server", "siding", "put", "court", "ending"].contains(umpire.shown) ? 1 : 0 }
         } else {
             StartView()
         }
@@ -44,6 +44,14 @@ struct MoreView: View {
             ScrollView {
                 VStack(spacing: 6) {
                     PulseView()
+                    // at one set all, until a point of the next is played: a match tie-break in its place, as two short of time agree at the net, or
+                    // the set after all (Francisco, 30 December 2026, offered it: "Yes")
+                    if let match = umpire.match, match.canSettle {
+                        let now = match.setup.format.finalTiebreak
+                        Button { umpire.settle(tiebreak: !now); page = 0 } label: {
+                            label(now ? "Final Set" : "Match Tie-Break", now ? "3.circle.fill" : "10.circle.fill", value: now ? "Instead of the tie-break" : "Instead of a final set")
+                        }
+                    }
                     // from iPhone, where it is calling: the Watch itself never makes a sound
                     if playing && (umpire.board || umpire.shown != nil) { row("Say It Again", "megaphone.fill") { umpire.sayAgain() } }
                     if playing {
@@ -113,11 +121,11 @@ struct MoreView: View {
             }
         }
         .confirmationDialog("End this match?", isPresented: umpire.asking(.match), titleVisibility: .visible) {
-            Button(played ? "Not Finished" : "End Match", role: .destructive) { umpire.endMatch() }
+            Button(played ? "Not Finished" : "End Match", role: .destructive) { umpire.stopPlay() }
             if played, let labels = umpire.match?.setup.labels {
                 // if somebody couldn't go on, the other side wins
-                Button("\(ResultView.whole(labels[0])) Retired") { umpire.endMatch(retired: 0) }
-                Button("\(ResultView.whole(labels[1])) Retired") { umpire.endMatch(retired: 1) }
+                Button("\(ResultView.whole(labels[0])) Retired") { umpire.stopPlay(retired: 0) }
+                Button("\(ResultView.whole(labels[1])) Retired") { umpire.stopPlay(retired: 1) }
             }
             Button("Cancel", role: .cancel) {}
         } message: {

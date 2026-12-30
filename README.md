@@ -129,6 +129,28 @@ tennis broker"), wherever it is given whole (`src/core/brand.js`); under its ico
   - *Edit Match* (`src/screens/Edit.js`, `editMatch` in `src/core/match.js`): who played, the sets and how it ended. The points seen are kept as far
     as they still fit; games put in have none, and are left out of the numbers (`filled`). On the Watch the score itself can be set (Set Score).
 - **Retired**: a match can end because one side couldn't go on, and the other has won it; one Not Finished counts for nobody.
+- **Every match has an ending called** (from 1.5.0 (21); Francisco, 30 December 2026, offered it: "Yes"). Ended by hand, on the Watch or on
+  iPhone, it is closed aloud where it was being called: "Play ends there, players. Ana leads one set to love. Two games all, second set.",
+  or "Ben retires. Game, set and match, Ana.", with no score, as somebody may be hurt or well beaten (`closing` in `src/core/calls.js` and
+  `match.js`, and in both of the Watch's). The points of a game nobody won count for nothing, and aren't said. Nothing is said of a match
+  without a point, of one that makes way for another, nor of one nobody has touched for a quarter of an hour: nobody is there to hear it.
+  Whichever of the two it is ended on has it said, never both. "Ben retires." is recorded ahead, last of all, once a point has been played.
+- **A match tie-break instead of the final set, agreed at the net** (the same day and build): at one set all, until a point of the next is
+  played, the page below the score on the Watch has Match Tie-Break first, or Final Set where it is to be one already (`canSettle` and `settle`
+  in both twins). It is this match's rule that changes, never the next one's; the change of ends goes on being timed, and Undo takes it
+  back. The umpire says which it is and who serves. Nothing asks: at that moment they are drinking, and most play the set. Edit Match on
+  iPhone has the same choice for a match already over, with its third set.
+- **"Final set."** is called as the set that decides it begins, between the change of ends and who serves (the same day and build).
+- **A match left waiting is no longer for it** (the same build; found on 30 December 2026, when a match finished a week after it was
+  begun had lasted "168 h 50 min"). Nobody having touched it for a quarter of an hour (`AWAY`), which is when its workout pauses, a match
+  taken up again goes on from where it was left: its start of play moves on by the wait, and so does all that is counted from there, the
+  time of each point, how long it took, the heart's line (`takenUp` in both twins). What was read of the heart meanwhile is none of it. A
+  score put right after a wait is games nobody tapped, which were played, so then only a wait of more than an hour is left out. Matches
+  finished before this build are as they were.
+- **A match's line is as long as the match** (the same build; found by a walk on 30 December 2026, in every build before it). With games
+  nobody saw in it, a score put right on the Watch or a set put in on iPhone, the line was taken to end at the points that were seen. A best
+  of three played to three whole sets had then four ends for three names, and its page couldn't be opened, on iPhone, on the website or as
+  a PDF; the heart's line ran off its card. Where a line ends is `lengthOf` in `src/core/chart.js` alone.
 - **Records, months and Your Year** (`src/core/history.js`, `src/core/year.js`, `studio/year.js`): the matches by month, singles or doubles alone, the best
   of each thing, and a year of them as a picture or a reel with music.
 - **Trends** (Francisco, 29 December 2026: "What other metrics can we get from what we have? Have we tried to cross the health data… with the
@@ -791,7 +813,7 @@ change in `studio/`. `node tools/film.mjs` films a reel here from an invented ma
 
 **Every line is one recording, read whole** (Francisco, 27 December 2026: "it should be the full line recorded and not stitched
 together, no? From the times we tried this before they never sounded correct"). What names nobody is in iPhone's app from the start, so a
-call begins at once and needs no signal: 237 lines (`recordings()` in `src/core/calls.js`), `assets/voice/<id>.wav`, copied into it by
+call begins at once and needs no signal: 241 lines (`recordings()` in `src/core/calls.js`), `assets/voice/<id>.wav`, copied into it by
 `npm run voice` (which needs ffmpeg). What has a player's name in it is recorded whole for that match, as below.
 
 **The delivery never changes; the words do** (Francisco, 27 December 2026: "The intonation should always be the same that the tennis

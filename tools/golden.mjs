@@ -8,7 +8,7 @@ import { board, isDecider, point, restAfter, turnNow, warmFor } from '../src/cor
 import { tossWon, tossed, whoFor, words } from '../src/core/calls.js';
 import { idsOf } from '../src/core/lines.js';
 import { END, flick, lettersOf, pose } from '../src/core/coin.js';
-import { answered, asks, asksCourt, receivedLast, takes, begin, fault, give, letServe, resultOf, sayAgain, serverOf, serves, setScore, sideNames, startMatch, stateOf, takeBack, timeUp, warmed, warming } from '../src/core/match.js';
+import { answered, asks, asksCourt, canSettle, closing, receivedLast, takes, begin, fault, give, letServe, resultOf, sayAgain, serverOf, serves, setScore, settle, sideNames, startMatch, stateOf, takeBack, timeUp, warmed, warming } from '../src/core/match.js';
 
 const NAMES = [
   [['', ''], ['', '']], [['Ana', ''], ['Ben', '']], [['Morag', 'Ewan'], ['Priya', 'Sam']], [['', ''], ['Zoë', '']], [['Isla', 'Tom'], ['', '']],
@@ -32,6 +32,8 @@ const shown = (m) => {
   const b = board(stateOf(m));
   return [b.points.join('/'), b.games ? b.games.join('-') : '', b.sets.map((x) => x.join('-')).join(' '), b.server, b.tiebreak || '', b.over ? b.winner : -1, serverOf(m) ?? '-', asks(m) ?? '-', turnNow(stateOf(m)).n, isDecider(stateOf(m)) ? 'decider' : '', m.won ? last(m) : 0].join('|');
 };
+// without the rest a point is followed by, which is the last point's own, where none has just been given
+const still = (m) => shown(m).replace(/\|\d+$/, '');
 
 // after the first two dozen, of sets to six: a match tie-break on its own, a pro set, and short sets, one and three
 const LENGTHS = [{ sets: 1, games: 0 }, { sets: 1, games: 8 }, { sets: 1, games: 4 }, { sets: 3, games: 4 }];
@@ -98,7 +100,9 @@ export function golden({ matches = 40, seed = 11 } = {}) {
       const serving = board(stateOf(m)).server;
       const side = rnd() < p + (serving === 0 ? hold : -hold) ? 0 : 1;
       const missed = i % 4 === 2 || net() > 0.4 ? 0 : side !== serving && net() < 0.25 ? 2 : 1;
-      const then = m.at + 30000;
+      // twice in a match nobody taps for a while: for a shower, and until another day
+      const wait = n === 25 ? 20 * 60000 : n === 43 ? 8 * 86400000 : 0;
+      const then = m.at + 30000 + wait;
       // f a fault, l a let on whichever serve it is, and a side's own tap, unless the second fault has given the point
       let taps = 'f'.repeat(missed) + (missed === 2 ? '' : side);
       if (missed && net() < 0.2) taps = taps.replace('f', 'fl');
@@ -113,7 +117,7 @@ export function golden({ matches = 40, seed = 11 } = {}) {
         m = r.match;
         heard.push(said(r.call).join(' = '));
       }
-      const step = { taps, ...(shot ? { shot } : null), ...(beat ? { beat } : null), heard, shown: shown(m) };
+      const step = { taps, ...(wait ? { wait } : null), ...(shot ? { shot } : null), ...(beat ? { beat } : null), heard, shown: shown(m) };
       if (n % 9 === 0) Object.assign(step, { back: said(takeBack(m).call), again: said(sayAgain(m).call), time: said(timeUp(m, how).call) });
       const asked = answer();
       if (asked) step.asked = asked;
@@ -132,14 +136,25 @@ export function golden({ matches = 40, seed = 11 } = {}) {
         const near = (x) => Math.max(0, x + Math.floor(mend() * 4) - 1);
         const games = s.tiebreak || mend() < 0.3 ? s.games.slice() : mend() < 0.2 ? [[to, to - 2], [to - 1, to + 1], [to, to]][Math.floor(mend() * 3)] : s.games.map(near);
         const points = mend() < 0.4 ? null : s.tiebreak && !s.tiebreak.match === (games[0] === to) ? s.points.map((x) => Math.min(near(x), 5)) : [[3, 3], [4, 3], [3, 4], [0, 1], [2, 3], [1, 0]][Math.floor(mend() * (s.format.deciding ? 1 : 6))];
-        const put = setScore(m, games, points, m.at + 5000);
-        // the rest after a point is the last point's own: none was given here
-        step.set = [games, points, shown(put).replace(/\|\d+$/, ''), put.won, put.filled, put.when.join(',')];
+        // at once, or after games nobody tapped, or after so long that it isn't those
+        const late = [5000, 40 * 60000, 3 * 3600000][(n / 11) % 3];
+        const put = setScore(m, games, points, m.at + late);
+        step.set = [games, points, still(put), put.won, put.filled, put.when.join(','), late, put.from];
         if (n === 66) { m = put; step.kept = true; }
+      }
+      // ended by hand, now and then: left where it stands, and with either side unable to go on
+      if (n % 7 === 0 && !stateOf(m).over) step.closed = [null, 0, 1].map((side) => said(closing(m, side, m.at + 60000)));
+      // at one set all: the match tie-break in place of the set, or the set after all, and back again; in two matches of three it stays so
+      if (canSettle(m)) {
+        const now = m.setup.format.final;
+        const a = settle(m, now === 'set' ? 'tiebreak' : 'set', how, m.at + 2000);
+        const b = settle(a.match, now, how, a.match.at + 2000);
+        step.settled = [...said(a.call), still(a.match), ...said(b.call), still(b.match)];
+        if (i % 3) { m = a.match; step.stays = true; }
       }
       steps.push(step);
     }
-    out.push({ id: m.id, at, setup: began, toss: m.toss, tossed: toss, warm, ends, loud, names, first, ...(side ? { side } : null), start, steps, order: m.order, ...(m.receives ? { receives: m.receives } : null), won: m.won, filled: m.filled, when: m.when, faults: m.faults, shots: m.shots, pulse: m.pulse, result: resultOf(m).words });
+    out.push({ id: m.id, at, setup: began, toss: m.toss, tossed: toss, warm, ends, loud, names, first, ...(side ? { side } : null), start, steps, order: m.order, ...(m.receives ? { receives: m.receives } : null), from: m.from, final: m.setup.format.final, won: m.won, filled: m.filled, when: m.when, faults: m.faults, shots: m.shots, pulse: m.pulse, result: resultOf(m).words });
   }
   return out;
 }

@@ -195,6 +195,13 @@ struct Match: Equatable {
     private(set) var until: Double? = nil
     /// The rest the last point is followed by, in seconds (Score.rest): for whoever has just given it, and not kept.
     private(set) var rest = 0
+    /// When it was last taken up again after a wait (takenUp): nothing read of the heart before then is of the match. Not kept, and two matches
+    /// that differ in nothing else are the same.
+    private var resumed = Moment()
+    private struct Moment: Equatable {
+        var at: Double = 0
+        static func == (_: Moment, _: Moment) -> Bool { true }
+    }
     private(set) var score: Score
 
     private static func play(_ setup: Setup, _ won: String) -> Score {
@@ -395,10 +402,11 @@ struct Match: Equatable {
 
     /// What was read of the heart since the last point, kept in its place. It is only ever kept with something else (a point, a fault), so
     /// that it costs no writing and no sending of its own.
-    mutating func heard(_ read: [Reading]) {
+    mutating func heard(_ read: [Reading], at time: Double = Match.now()) {
+        takenUp(time)
         guard !read.isEmpty, let start = from ?? began else { return }
         var all = Match.readings(beats)
-        for one in read {
+        for one in read where one.at >= resumed.at {
             let place = Int(((one.at - start) / 1000 / Match.every).rounded(.down)), beat = Match.beat(one.beat)
             guard beat > 0, place >= 0, place < Match.most else { continue }
             while all.count <= place { all.append(0) }
@@ -475,9 +483,8 @@ struct Match: Equatable {
     mutating func measured(_ body: Measured, at time: Double = Match.now()) {
         guard !body.isEmpty else { return }
         self.body = self.body?.and(body) ?? body
-        rev += 1
         // a match over is as long as it was played, however long its workout took to be saved
-        if !isOver { at = time }
+        if isOver { rev += 1 } else { changed(time) }
     }
 
     /// What can be a heart rate; 0 for anything else.
@@ -496,9 +503,36 @@ struct Match: Equatable {
         score = Match.play(setup, won)
     }
 
-    private mutating func changed(_ time: Double) {
+    private mutating func changed(_ time: Double, after most: Double = Match.away) {
+        takenUp(time, after: most)
         rev += 1
         at = time
+    }
+
+    /// A match nobody has touched for this long isn't being played: rain, the light, another day (its workout has paused by then too). Taken
+    /// up again it goes on from where it was left, and the wait is no part of how long it took: the start of play moves on by as much. A score
+    /// put right after a wait is games nobody tapped, more likely than not, and those were played: only a wait of more than an hour is left
+    /// out then (match.js takenUp).
+    static let away: Double = 15 * 60 * 1000
+    private static let put = 4 * away
+    private mutating func takenUp(_ time: Double, after most: Double = Match.away) {
+        guard waits == nil, time - at > most, let start = from ?? began else { return }
+        from = start + time - at
+        at = time
+        resumed.at = time
+    }
+
+    /// This one again, in place of what it has since become: Undo, of whatever wasn't a point. Neither the clock nor what was measured is turned
+    /// back with it.
+    func inPlace(of now: Match, at time: Double = Match.now()) -> Match {
+        var back = self
+        back.from = now.from
+        back.at = now.at
+        back.resumed = now.resumed
+        back.body = now.body
+        back.changed(time)
+        back.rev = now.rev + 1
+        return back
     }
 
     /// Each of these answers with what the umpire says of it ([] for nothing).
@@ -507,6 +541,7 @@ struct Match: Equatable {
     /// held for; heart: the wearer's heart rate.
     mutating func give(_ side: Int, ends: Bool = true, faults say: Bool = false, server names: Bool = false, missed: Int? = nil, shot: Shot? = nil, heart: Int = 0, at time: Double = Match.now()) -> [Line] {
         guard !isOver, side == 0 || side == 1 else { return [] }
+        takenUp(time)
         // only whoever serves can hit an ace
         let shot = shot == .ace && score.serverNow != side ? .winner : shot
         let missed = missed ?? (second ? 1 : 0)
@@ -551,6 +586,25 @@ struct Match: Equatable {
     }
     func corrected() -> [Line] { Calls.correction(score, who) }
 
+    /// Whether how it is to be settled can still be changed: at one set all, before a point of the next has been played. The rule is first looked
+    /// at there (Score.startFinal), so nothing already played changes with it.
+    var canSettle: Bool {
+        !isOver && waits == nil && setup.format.sets != 1 && score.won == [1, 1] && score.games == [0, 0] && score.points == [0, 0]
+    }
+    /// A match tie-break in place of the final set, as two short of time agree at the net, or the set after all.
+    mutating func settle(tiebreak: Bool, server names: Bool = false, at time: Double = Match.now()) -> [Line] {
+        guard canSettle, setup.format.finalTiebreak != tiebreak else { return [] }
+        setup.format.finalTiebreak = tiebreak
+        score = Match.play(setup, won)
+        changed(time)
+        return Calls.settled(score, names ? serving : nil)
+    }
+
+    /// What the umpire says as it is ended by hand, there and then: nothing of one without a point, nor of one left open and only now let go of.
+    func closing(retired: Int? = nil, at time: Double = Match.now()) -> [Line] {
+        won.isEmpty || isOver || time - at > Match.away ? [] : Calls.closing(score, who, retired: retired, way: way)
+    }
+
     /// Ended as it stands. retired: the side that couldn't go on, or nil where it is only stopped.
     mutating func end(at time: Double = Match.now(), retired side: Int? = nil) {
         guard !isOver else { return }
@@ -586,6 +640,7 @@ struct Match: Equatable {
         }
         let same = was.tiebreak?.match == true || games == was.games
         if !same && !Match.canStand(was.format, games) { return }
+        takenUp(time, after: Match.put)
         var b = Rebuilt(self, stamp: since(time))
         let first = own.first?.from ?? from
         for i in 0..<first { b.take(i) }
@@ -612,7 +667,7 @@ struct Match: Equatable {
         score = b.score
         second = false
         rest = 0
-        changed(time)
+        changed(time, after: Match.put)
     }
 
     /// Whether this is a score that can be put: one the match then has, or one that finishes the set being played.

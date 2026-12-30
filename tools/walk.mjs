@@ -44,6 +44,12 @@ function played(points, from) {
   return m;
 }
 const WON = 24; // points: six games to love
+// Morag and Sam, best of three, game by game: '0' hers
+function games(who, from) {
+  let m = startMatch({ ...SETUP, format: { sets: 3 } }, from);
+  for (const g of who) for (let i = 0; i < 4; i++) m = give(m, Number(g), {}, m.at + 25000).match;
+  return m;
+}
 
 class Walk {
   constructor(page, name) { this.page = page; this.name = name; }
@@ -820,6 +826,69 @@ const WALKS = {
     await w.pick('Morag Retired');
     await w.tap('Save');
     await w.sees('Sam won');
+  },
+  // Francisco, 30 December 2026, offered it: "Yes"
+  'a match somebody can’t go on with, closed aloud': async (w) => {
+    await w.voice();
+    await w.says({ match: games('0101010100', await w.now() - 40 * 25000) });
+    await w.sees(BOARD);
+    await w.quiet();
+    w.heard.length = 0;
+    await w.ends('Sam Retired');
+    await w.hears((x) => x.length === 2 && /^Sam retires\.$/.test(x[0]) && /^Game, set and match, Morag\.$/.test(x[1]), 'Sam retiring, then who wins');
+  },
+  'a match stopped for the light, closed aloud with no key': async (w) => {
+    await w.open();
+    await w.page.exposeFunction('umpirePlays', (id) => { (w.heard = w.heard || []).push(id); });
+    await w.page.evaluate(() => {
+      window.Audio = function Sound(src) {
+        this.play = async () => { window.umpirePlays(src.split('/').pop().split('.')[0]); setTimeout(() => this.onended && this.onended(), 40); };
+        this.pause = () => {};
+      };
+    });
+    await w.says({ match: games('0101010100' + '01', await w.now() - 48 * 25000) });
+    await w.sees(BOARD);
+    w.heard = [];
+    await w.ends();
+    // the sets, then the games of the one they were in, each a whole recording
+    await w.hears((x) => x.length === 3 && /^stops(_b)?$/.test(x[0]) && x[1] === 'sets_1_0' && /^games_all_1/.test(x[2]), 'how it stands as they stop');
+  },
+  'a match left behind, ended without a word': async (w) => {
+    await w.voice();
+    await w.says({ match: games('0101010100', await w.now() - 60 * 60000) }); // its last point 43 minutes ago
+    await w.sees(BOARD);
+    await w.quiet();
+    w.heard.length = 0;
+    await w.ends();
+    await w.sees({ button: 'Edit Match' });
+    await new Promise((ok) => { setTimeout(ok, 1500); });
+    if (w.heard.length) throw new Error(`said ${w.heard.join(' + ')} to nobody`);
+  },
+  'a third set they settled with a match tie-break, put right afterwards': async (w) => {
+    await w.open();
+    await w.says({ match: games('0101010100110101011' + '01', await w.now() - 90 * 60000) });
+    await w.sees(BOARD);
+    await w.ends();
+    await w.sees({ button: 'Edit Match' });
+    await w.tap('Edit Match');
+    const rule = w.page.getByRole('switch', { name: 'Match Tie-Break' });
+    if (await rule.isChecked()) throw new Error('a set begun is a tie-break before anybody says so');
+    await rule.click({ timeout: 4000 });
+    await w.sees('Match tie-break');
+    // nothing of the set that was begun is in it
+    const more = w.page.getByLabel('More', { exact: true }); // three sets of two: theirs over yours
+    const [theirs, yours] = [more.nth(4), more.nth(5)];
+    for (let i = 0; i < 7; i++) await theirs.click({ timeout: 4000 });
+    for (let i = 0; i < 10; i++) await yours.click({ timeout: 4000 });
+    if (await w.page.getByText('How it ended', { exact: true }).count()) throw new Error('one won 10–7 is asked how it ended');
+    await w.tap('Save');
+    await w.sees('Morag won');
+    await w.page.getByText('10–7', { exact: false }).first().waitFor({ timeout: 4000 });
+    // and back to a set, as it was
+    await w.tap('Edit Match');
+    await w.page.getByRole('switch', { name: 'Match Tie-Break' }).click({ timeout: 4000 });
+    await w.sees('Final set');
+    await w.page.getByText('How it ended', { exact: true }).waitFor({ timeout: 4000 });
   },
   'the court booked, and the Watch told until when': async (w) => {
     await w.open();

@@ -640,6 +640,21 @@ final class Umpire: NSObject, ObservableObject {
         if next.isOver { finish() } else { played() }
     }
 
+    /// At one set all, before the next begins: a match tie-break in its place, or the set after all (Match.settle). The change of ends goes on being
+    /// timed, and Undo takes it back.
+    func settle(tiebreak: Bool) {
+        guard let was = match, was.canSettle, !again else { return }
+        var next = was
+        let call = next.settle(tiebreak: tiebreak, server: says.server)
+        guard let first = call.first else { return }
+        match = next
+        before = was
+        lastTap = Date()
+        WKInterfaceDevice.current().play(.click)
+        said(call, shown: [first])
+        played()
+    }
+
     /// Undo puts who serves back first, or the score as it was before it was put right, if that was the last thing done.
     var canPutBack: Bool { before != nil || match?.waits == .play }
     var canUndo: Bool { canPutBack || match?.canTakeBack == true }
@@ -737,10 +752,7 @@ final class Umpire: NSObject, ObservableObject {
             return said([])
         }
         if let was = before, let now = match {
-            var back = was
-            back.rev = now.rev + 1
-            back.at = Match.now()
-            match = back
+            match = was.inPlace(of: now)
             before = nil
             ending?.cancel()
             ending = nil
@@ -762,6 +774,15 @@ final class Umpire: NSObject, ObservableObject {
     func sayAgain() {
         guard let match else { return }
         said(match.said())
+    }
+
+    /// Ended here, by hand: the umpire closes it (Match.closing), as nobody else has it to say. iPhone goes on calling for a while after a match is
+    /// over, as for one that is won.
+    func stopPlay(retired: Int? = nil) {
+        let call = match?.closing(retired: retired) ?? []
+        endMatch(retired: retired)
+        if Sample.touching { NSLog("[Umpire] touch: closed %@", Calls.words(call)) }
+        if !call.isEmpty { said(call) }
     }
 
     /// at: when it was over, where that isn't now: the last that happened in one left or ended on iPhone. retired: the side that couldn't go
@@ -1030,7 +1051,7 @@ extension Umpire: WCSessionDelegate {
 enum Sample {
     static func asked() -> String? {
         let words = UserDefaults.standard.string(forKey: "umpireShow") ?? ""
-        return ["start", "first", "pair", "toss", "tossing", "tossed", "tossfilm", "which", "ready", "side", "switch", "siding", "moredoubles", "players", "format", "deuce", "warmup", "warmon", "options", "faults", "arm", "twist", "practise", "practised", "practisearm", "practisedarm", "practisetap", "practisetapoff", "practisedtap", "match", "long", "called", "ace", "winner", "won", "fault", "let", "second", "double", "advantage", "sudden", "rest", "time", "warm", "warmlong", "warmask", "warmed", "tiebreak", "alone", "pro", "serves", "doubles", "names", "plain", "more", "morefull", "morearm", "moretwist", "server", "put", "court", "ending", "retired", "over"].contains(words) ? words : nil
+        return ["start", "first", "pair", "toss", "tossing", "tossed", "tossfilm", "which", "ready", "side", "switch", "siding", "moredoubles", "players", "format", "deuce", "warmup", "warmon", "options", "faults", "arm", "twist", "practise", "practised", "practisearm", "practisedarm", "practisetap", "practisetapoff", "practisedtap", "match", "long", "called", "ace", "winner", "won", "fault", "let", "second", "double", "advantage", "sudden", "rest", "time", "warm", "warmlong", "warmask", "warmed", "tiebreak", "alone", "pro", "serves", "doubles", "names", "plain", "more", "morefull", "morearm", "moretwist", "moresettle", "moresettled", "server", "put", "court", "ending", "retired", "over"].contains(words) ? words : nil
     }
 
     /// A real match, played by itself on the simulator with the iPhone app beside it (-umpirePlay 0f011f0, f Fault, l Let, r an arm raised, a
@@ -1080,6 +1101,8 @@ enum Sample {
             umpire.change { $0.workout = false }
             umpire.start()
             umpire.first(0)
+            // -umpireOneAll YES: at one set all, for how it is to be settled there and for its end
+            if UserDefaults.standard.bool(forKey: "umpireOneAll") { umpire.put(games: [6, 4], points: [0, 0]); umpire.put(games: [3, 6], points: [0, 0]) }
             NSLog("[Umpire] touch: begun%@", swipe.isEmpty ? "" : " " + swipe)
         }
     }
@@ -1136,6 +1159,8 @@ enum Sample {
         case "alone": points("0010101")
         case "pro": games("0101010101010"); points("001")
         case "tiebreak": games(first + "010101010101"); points("0010101")
+        // at one set all, before the next: how it is to be settled, as it was set up and once they have agreed otherwise
+        case "moresettle", "moresettled": games(first + "110101011"); if what == "moresettled" { _ = m.settle(tiebreak: true) }
         case "over": games(first + "0101010100")
         default: break
         }
@@ -1143,7 +1168,7 @@ enum Sample {
         if what == "warmon" { DispatchQueue.main.asyncAfter(deadline: .now() + 2) { umpire.setup.format.warm = true } }
         let none = ["start", "players", "format", "deuce", "warmup", "warmon", "options", "faults", "arm", "twist"].contains(what) || what.hasPrefix("practise")
         // what a match of 486 kcal has come to by its thirteenth game of twenty; four digits, for the room they take, on a page of their own
-        if ["more", "morefull", "morearm", "moretwist"].contains(what) { Pulse.shared.set(heart: 142, kcal: what == "morefull" ? 1048 : 316) }
+        if ["more", "morefull", "morearm", "moretwist", "moresettle", "moresettled"].contains(what) { Pulse.shared.set(heart: 142, kcal: what == "morefull" ? 1048 : 316) }
         if what == "over" { m.measured(Measured(kcal: 486, heart: 139, peak: 172, metres: 3420)) }
         // the next quarter of an hour but two
         if ["more", "morefull", "morearm", "moretwist", "court"].contains(what) { m.court(until: Match.courtTimes()[2]) }

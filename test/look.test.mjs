@@ -3,8 +3,8 @@
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import test from 'node:test';
-import { curve, flowIn, heightAt, marksOf, placed, setEnds, setWords, standing, through, wordsBy } from '../src/core/chart.js';
-import { asks, boardOf, endMatch, formatOf, formatWords, give, playBegins, readMatch, resultOf, serverOf, servesFirst, setupOf, startMatch, stateOf, tossIs, waiting } from '../src/core/match.js';
+import { curve, flowIn, heartIn, heightAt, lengthOf, marksOf, placed, setEnds, setWords, standing, through, wordsBy } from '../src/core/chart.js';
+import { asks, boardOf, editMatch, endMatch, formatOf, formatWords, give, playBegins, readMatch, resultOf, serverOf, servesFirst, setScore, setupOf, startMatch, stateOf, tossIs, waiting } from '../src/core/match.js';
 import { rivalryOf, rosterOf, tallyOf } from '../src/core/players.js';
 import { pastMatches, sampleFor } from '../src/core/sample.js';
 import { warmBy, warmFor } from '../src/core/score.js';
@@ -75,8 +75,40 @@ test('the line of a match takes all its room, and its words lie clear of it, of 
       const sets = setWords(match, stats, w);
       for (let i = 1; i < sets.length; i++) if (!sets[i].right) assert.ok(sets[i].left > sets[i - 1].left + sets[i - 1].words.length * 6);
     }
-    assert.equal(setEnds(stats).at(-1), stats.played);
+    assert.equal(setEnds(stats).at(-1), lengthOf(stats));
+    assert.equal(lengthOf(stats), stats.played);
 assert.equal(standing(match, stats, stats.played), boardOf(match).sets.map((x) => x.join('–')).join('   '));
+  }
+});
+
+test('a match’s line is as long as the match, with the games nobody saw', () => {
+  const started = (sets) => startMatch({ kind: 'singles', players: [['Ana', ''], ['Ben', '']], server: 0, format: { sets } }, Date.UTC(2026, 11, 30, 12));
+  const played = (from, who) => [...who].reduce((m, g) => { for (let i = 0; i < 4; i++) m = give(m, Number(g), {}, m.at + 25000).match; return m; }, from);
+  const stopped = (m) => endMatch(m, m.at).match;
+  const first = '0101010100'; // 6–4
+  const second = '110101011'; // 3–6
+  const right = (m, games) => setScore(m, games, [0, 0], m.at + 1000);
+  for (const [m, score] of [
+    // put right on the Watch, and the third set played to its end after it
+    [played(right(played(started(3), `${first}11`), [2, 4]), '11' + '00000' + '0'), '6–4 2–6 6–0'],
+    [stopped(played(right(played(started(3), first + second), [3, 2]), '0')), '6–4 3–6 4–2'],
+    // or put in on iPhone
+    [editMatch(stopped(played(started(3), first + second)), { sets: [[6, 4], [3, 6], [6, 2]] }), '6–4 3–6 6–2'],
+    [editMatch(stopped(played(started(3), first)), { sets: [[6, 4], [3, 6], [10, 7]], final: 'tiebreak' }), '6–4 3–6 10–7'],
+    [editMatch(stopped(played(started(1), '01010')), { sets: [[6, 2]] }), '6–2'],
+  ]) {
+    assert.ok(resultOf(m).words.includes(score), `${resultOf(m).words}, not ${score}`);
+    const stats = statsOf({ ...m, pulse: [...m.won].map((_, i) => 120 + (i % 30)) });
+    assert.ok(stats.unseen, score);
+    assert.equal(lengthOf(stats), m.won.length);
+    const ends = setEnds(stats);
+    assert.equal(ends.length, score.split(' ').length, `${score} ends at ${ends}`);
+    assert.ok(ends.every((n, i) => !i || n > ends[i - 1]) && ends.at(-1) === lengthOf(stats));
+    for (const w of [260, 345, 520]) {
+      assert.ok(setWords(m, stats, w).every((s) => s.words));
+      const heart = heartIn(stats.pulse, lengthOf(stats), w, 116);
+      assert.ok(heart.end.x <= w && heart.top.x <= w);
+    }
   }
 });
 

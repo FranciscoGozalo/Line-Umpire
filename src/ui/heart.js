@@ -4,7 +4,7 @@
 import React, { useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
-import { heartIn, setEnds } from '../core/chart';
+import { heartIn, lengthOf, setEnds } from '../core/chart';
 import { stateOf } from '../core/match';
 import { heartWords } from '../core/stats';
 import { Dot, useDrawn, Wiped } from './drawn';
@@ -18,7 +18,7 @@ function Drawn({ stats, w }) {
   const C = useColours();
   const T = useType();
   const s = useS();
-  const { x, path, ticks, top, end } = useMemo(() => heartIn(stats.pulse, stats.played, w, TALL), [stats, w]);
+  const { x, path, ticks, top, end } = useMemo(() => heartIn(stats.pulse, lengthOf(stats), w, TALL), [stats, w]);
   const { view, line } = useDrawn(w > 0, { takes: 1300 });
   const edge = { from: 34, to: w };
   return (

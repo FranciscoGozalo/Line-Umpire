@@ -11,7 +11,7 @@ import { AppState } from 'react-native';
 import { calls, have, hush, onHeard, openWatch, say, tell, watch } from '../modules/umpire';
 import { armFeel, armOf, armTold, armTurned } from './core/arm';
 import { TOSS_WAYS, coins, tossWon, tossed, whoFor, words } from './core/calls';
-import { cleanName, isOver, readMatch, sayAgain, setupOf, sideNames, warmed } from './core/match';
+import { cleanName, closing, isOver, readMatch, sayAgain, setupOf, sideNames, warmed } from './core/match';
 import { playedIn, readRenames, renamed, renaming } from './core/rename';
 import { keptAs, linked, readLinks, readSayings, withSaying } from './core/groups';
 import { linesWith, tossLines } from './core/ahead';
@@ -263,12 +263,15 @@ export function nudge(by) {
 /* ---------- the end of it ---------- */
 
 /* Ended here, as it stands: the Watch, which keeps the score, is told to end it too (targets/watch/Start.swift Ended). retired: the side
-   that couldn't go on, whose other side then won it, or null for a match not finished. */
+   that couldn't go on, whose other side then won it, or null for a match not finished. The umpire closes it aloud where the match was being
+   called (core/match.js closing), and here alone: the Watch says so only of one ended there. */
 export function end(retired = null) {
   if (!state.match || isOver(state.match)) return;
+  const call = state.sound && followed() ? toSay(closing(state.match, retired)) : [];
   set(letGo(state, Date.now(), true, retired));
   keep();
   share();
+  if (call.length) say(call);
 }
 
 /* ---------- the scoreboard ---------- */

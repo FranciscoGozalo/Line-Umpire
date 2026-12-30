@@ -35,7 +35,7 @@
    Matches are played on the Watch alone; iPhone shows them and makes their reels (stats.js). The Watch's twin is
    targets/watch/Match.swift, and what is played here is what it is held to (test/golden.json). */
 import { FORMAT, WARM, board, isDecider, newScore, point, turnNow, warmFor } from './score.js';
-import { announce, correction, faulted, opening, replayed, say, time, toServe, warmUp, warmedUp, whoFor } from './calls.js';
+import { announce, closing as closed, correction, faulted, opening, replayed, say, settled, time, toServe, warmUp, warmedUp, whoFor } from './calls.js';
 import { fnv, idsOf } from './lines.js';
 import { namesInPlay } from './naming.js';
 import { plain } from './wording.js';
@@ -243,7 +243,15 @@ export function serves(match, side, player, now = Date.now()) {
   return { match: next, call: [] };
 }
 
-const changed = (match, patch, now) => ({ ...match, ...patch, rev: match.rev + 1, at: now });
+/* A match nobody has touched for this long isn't being played: rain, the light, another day (the workout pauses itself by then too,
+   targets/watch/Workout.swift). Taken up again it goes on from where it was left, and the wait is no part of how long it took: the start of
+   play moves on by as much, and with it everything that is counted from there (found on 30 December 2026: a match finished a week later had
+   lasted "168 h 50 min"). A score put right after a wait is games nobody tapped, more likely than not, and those were played: only a wait
+   of more than an hour (PUT) is left out then. */
+export const AWAY = 15 * 60 * 1000;
+const PUT = 4 * AWAY;
+const takenUp = (match, now, most = AWAY) => (match.waits || !(now - match.at > most) ? match : { ...match, from: startOfPlay(match) + now - match.at, at: now });
+const changed = (match, patch, now, most) => ({ ...takenUp(match, now, most), ...patch, rev: match.rev + 1, at: now });
 
 /* ---------- which court is received in ---------- */
 
@@ -302,9 +310,10 @@ export const answered = (match, options = {}) => (match.won ? { match, call: [op
 /* The point goes to a side. missed: how many serves missed first; left out, it is as Fault was tapped (fault, below).
    options.server: whether the umpire says who serves as a game begins; shot: 1 for a winner, 2 for an ace, which only
    whoever serves can hit; pulse: the wearer's heart rate. */
-export function give(match, side, options = {}, now = Date.now(), missed = match.second ? 1 : 0) {
+export function give(left, side, options = {}, now = Date.now(), missed = left.second ? 1 : 0) {
+  const match = takenUp(left, now);
   const before = stateOf(match);
-  if (isOver(match) || (side !== 0 && side !== 1)) return { match, call: [] };
+  if (isOver(match) || (side !== 0 && side !== 1)) return { match: left, call: [] };
   const { state, events } = point(before, side);
   const when = match.when.length === match.won.length ? match.when.concat(Math.max(0, Math.round((now - startOfPlay(match)) / 1000))) : [];
   const faults = match.faults.length === match.won.length ? match.faults + missed : '';
@@ -362,6 +371,24 @@ export const sayAgain = (match) => ({ match, call: say(stateOf(match), whoFor(si
 // With 30 seconds of a change of ends to go: "Time. Priya to serve."
 export const timeUp = (match, options = {}) => ({ match, call: time(options.server ? serving(match, stateOf(match)) : null, wayOf(match)) });
 
+/* At one set all, before the set that decides it has begun, the two may agree on a match tie-break instead, or on the set after all
+   (Francisco, 30 December 2026, offered it: "Yes"): the rule is first looked at there (score.js startFinal), so nothing already played
+   changes. Not once a point of it has been played, which would count for something else. */
+export function canSettle(match) {
+  if (!match || isOver(match) || match.waits) return false;
+  const { format, won, games, points } = stateOf(match);
+  return format.sets === 3 && won[0] === 1 && won[1] === 1 && games[0] + games[1] + points[0] + points[1] === 0;
+}
+// final: 'tiebreak' or 'set'
+export function settle(match, final, options = {}, now = Date.now()) {
+  if (!canSettle(match) || match.setup.format.final === final) return { match, call: [] };
+  const next = changed(match, { setup: { ...match.setup, format: formatOf({ ...match.setup.format, final }) } }, now);
+  return { match: next, call: settled(stateOf(next), options.server ? serving(next, stateOf(next)) : null) };
+}
+
+/* What the umpire says as a match is ended by hand, there and then (calls.js closing). Nothing of one without a point, nor of one left
+   open and only now let go of. */
+export const closing = (match, retired = null, now = Date.now()) => (!match || !match.won || isOver(match) || now - match.at > AWAY ? [] : closed(stateOf(match), whoFor(sideNames(match.setup)), retired, wayOf(match)));
 // Ended as it stands. retired: the side that couldn't go on, or null where it is only stopped.
 export const endMatch = (match, now = Date.now(), retired = null) => ({ match: isOver(match) ? match : changed(match, { ended: now, waits: null, retired: retired === 0 || retired === 1 ? retired : null }, now), call: [] });
 
@@ -442,12 +469,13 @@ export function canStand(format, [a, b]) {
 }
 /* The score put right on the Watch, where a game went by unseen: the set being played is taken to these games, and the game to these
    points, as they are counted (3 is 40, and 4 to 3 the advantage; in a tie-break, points). points: null to begin a game. */
-export function setScore(match, games, points = null, now = Date.now()) {
-  if (isOver(match)) return match;
+export function setScore(left, games, points = null, now = Date.now()) {
+  if (isOver(left)) return left;
+  const match = takenUp(left, now, PUT);
   const was = stateOf(match);
   const { sets, from } = gamesOf(match);
   const same = was.tiebreak?.match || (games[0] === was.games[0] && games[1] === was.games[1]);
-  if (!same && !canStand(was.format, games)) return match;
+  if (!same && !canStand(was.format, games)) return left;
   const b = rebuilt(match, Math.max(0, Math.round((now - startOfPlay(match)) / 1000)));
   const own = sets[was.sets.length] || [];
   const first = own.length ? own[0].from : from;
@@ -465,25 +493,28 @@ export function setScore(match, games, points = null, now = Date.now()) {
     gamesTo(b, games, own);
     if (points && !b.state.over && b.state.sets.length === was.sets.length) pointsTo(b, points, match, match.won.length);
   }
-  return changed(match, { ...b.kept(), second: false }, now);
+  return changed(match, { ...b.kept(), second: false }, now, PUT);
 }
 
 /* A finished match put right on iPhone (Edit Match): its sets as they were, [[6, 4], [3, 6], [2, 1]], a match tie-break's points
-   among them. The games that were seen stay where they fit, and with a set as it was, all of it. null where no match can go so. */
-export function withSets(match, sets) {
+   among them. The games that were seen stay where they fit, and with a set as it was, all of it. final: what the third of them was, where
+   that isn't what the match was set up with. null where no match can go so. */
+export function withSets(match, sets, final = match.setup.format.final) {
   const { sets: seen, from } = gamesOf(match);
   const was = stateOf(match);
-  const b = rebuilt(match);
+  const b = rebuilt({ ...match, setup: { ...match.setup, format: { ...match.setup.format, final } } });
   for (let n = 0; n < sets.length; n++) {
     if (b.state.over) return null;
     const target = sets[n].map((x) => Math.max(0, Math.round(Number(x) || 0)));
-    const own = seen[n] || [];
     const s = b.state;
     const old = was.sets[n];
+    // of a set that was a match tie-break, or of one that is now to be, nothing that was seen fits
+    const alike = !!s.tiebreak?.match === !!(old ? old.match : was.sets.length === n && was.tiebreak?.match);
+    const own = (alike && seen[n]) || [];
     const begins = own.length ? own[0].from : n === was.sets.length ? from : match.won.length;
-    const ends = old ? own[own.length - 1].to : n === was.sets.length ? match.won.length : begins;
+    const ends = old && own.length ? own[own.length - 1].to : n === was.sets.length ? match.won.length : begins;
     const stood = old ? (old.match ? old.tiebreak : old.games) : n === was.sets.length ? (was.tiebreak?.match ? was.points : was.games) : null;
-    if (stood && stood[0] === target[0] && stood[1] === target[1] && !!s.tiebreak?.match === !!(old ? old.match : was.tiebreak?.match)) {
+    if (stood && stood[0] === target[0] && stood[1] === target[1] && alike) {
       for (let i = begins; i < ends; i++) b.take(i);
     } else if (s.tiebreak?.match) {
       const [most, least] = [Math.max(...target), Math.min(...target)];
@@ -508,13 +539,13 @@ export function withSets(match, sets) {
   }
   return b.kept();
 }
-/* The same with who played: { players, sets, retired }, retired 0 or 1 where that side couldn't go on. It stays as long as it was
+/* The same with who played: { players, sets, final, retired }, retired 0 or 1 where that side couldn't go on. It stays as long as it was
    played, and is newer than anything the Watch may still have to say of it. null where the sets make no match. */
 export const EDITED = 1000;
-export function editMatch(match, { players = match.setup.players, sets = null, retired = match.retired } = {}) {
-  const points = sets ? withSets(match, sets) : {};
+export function editMatch(match, { players = match.setup.players, sets = null, final = match.setup.format.final, retired = match.retired } = {}) {
+  const points = sets ? withSets(match, sets, final) : {};
   if (!points || (sets && !points.won)) return null;
-  const setup = setupOf({ ...match.setup, players });
+  const setup = setupOf({ ...match.setup, players, ...(sets ? { format: { ...match.setup.format, final } } : null) });
   const next = { ...match, ...points, setup, second: false, ended: null, retired: null, rev: match.rev + EDITED };
   if (!stateOf(next).over) return { ...next, ended: match.ended || match.at, retired: retired === 0 || retired === 1 ? retired : null };
   return next;

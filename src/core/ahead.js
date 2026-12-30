@@ -6,7 +6,7 @@
    Each is as calls.js has it, with the id it goes by (lines.js). */
 import { toServe, tossWon, tossed, whoFor } from './calls.js';
 import { lineId } from './lines.js';
-import { WAYS, answered, asks, begin, give, isOver, serves, sideNames, startMatch, startingOn, stateOf, waiting } from './match.js';
+import { WAYS, answered, asks, begin, closing, give, isOver, serves, sideNames, startMatch, startingOn, stateOf, waiting } from './match.js';
 
 export const FAR = 1; // game, or a tie-break's point: the next is minutes away, and none was ever late in 400 matches played out
 
@@ -51,6 +51,8 @@ export function linesAhead(match, says = {}, far = FAR) {
     if (!n && games && !deciding) for (const side of [0, 1]) give({ ...startMatch(match.setup), won: '010101' }, side).call.forEach(keep);
     level = next;
   }
+  // somebody may have to stop at any point: last, and once for each player, as every match after has it
+  if (match.won) for (const side of [0, 1]) closing(match, side, match.at).forEach(keep);
   return [...out.values()];
 }
 // Before there is a match: what may be said of whoever is chosen, on whichever wording it starts.

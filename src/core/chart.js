@@ -124,8 +124,11 @@ export function marksOf(stats, winner) {
   return out.map((m) => ({ ...m, set: set(m.at) }));
 }
 
+// How many points long a match was, those nobody saw among them (a score put right, a set put in afterwards): where its line ends.
+export const lengthOf = (stats) => stats.flow.length - 1;
+
 // Where each set ended, the one a match was stopped in too.
-export const setEnds = (stats) => { const ends = stats.marks.map((k) => k.at); return ends[ends.length - 1] === stats.played ? ends : [...ends, stats.played]; };
+export const setEnds = (stats) => { const ends = stats.marks.map((k) => k.at); return ends[ends.length - 1] === lengthOf(stats) ? ends : [...ends, lengthOf(stats)]; };
 
 /* Each set's name under its part of the line, as much of it as there is room for: { at, words, left } or { right: true },
    the last one ending where the line does. */

@@ -24,7 +24,8 @@
 
    Said for those who want them, each with a switch of its own: who serves, as each game begins ("Priya to serve.";
    Francisco, 25 December 2026: "Add the says who's serving"), a serve that misses and a let, the change of ends, and
-   "Time", with 30 seconds of a change of ends to go. A warm-up is called as it starts and once it is over. */
+   "Time", with 30 seconds of a change of ends to go. A warm-up is called as it starts and once it is over, and a match that is
+   ended before it is won is closed aloud too (closing). */
 import { GAMES, serverNow } from './score.js';
 
 const other = (side) => 1 - side;
@@ -61,6 +62,7 @@ const half = (way) => Math.floor(way / 2) % 2;
 const pick = (list, way) => list[((way % list.length) + list.length) % list.length];
 const ENDS = [['Change ends.', 'ends'], ['Change ends, please.', 'ends_b'], ['Players, change ends.', 'ends_c']];
 const TIME = [['Time.', 'time'], ['Time, please.', 'time_b'], ['Time, players.', 'time_c']];
+const STOPS = [['Play ends there, players.', 'stops'], ['Players, that concludes play.', 'stops_b']];
 const PLAY = [['Play.', 'play'], ['Ready? Play.', 'play_b'], ['Players ready? Play.', 'play_c']];
 const TIEBREAK = [['Tie-break.', 'tiebreak'], ['Tie-break. First to seven.', 'tiebreak_b']];
 const LENGTHS = {
@@ -144,6 +146,9 @@ export const whoFor = (names, many = names.map((n) => n.includes(' & '))) => ({ 
 // "Priya to serve.", or nobody for a side with no name. As a game begins, "Priya serving." too.
 export const toServe = (name, way = 0) => (name ? whole(['', name, half(way + 1) ? ' serving.' : ' to serve.'], []) : null);
 
+// The set that decides it, as an umpire opens it: "Final set. Priya to serve."
+const finalSet = () => line('Final set.', 'final_set');
+
 const WON_BY = [['Game, set and match, ', 'Game, set and match.', 'match'], ['Game, set, match, ', 'Game, set, match.', 'match_b'], ['Game, set and match to ', 'Game, set and match.', 'match']];
 
 /* What the umpire says after a point. `state` and `events` are point()'s. ends: whether "Change ends." is said. way:
@@ -184,7 +189,37 @@ export function announce(state, events, who, { ends = true, way = 0, server = nu
     out.push(standing(state, who, false, way));
   }
   if (ends && has('ends')) out.push(line(...pick(ENDS, way)));
+  if (set && !has('tiebreak') && state.won[0] === state.won[1]) out.push(finalSet());
   if (server && game) out.push(server);
+  return out.filter(Boolean);
+}
+
+/* At one set all they may agree, before the next begins, to settle it with a match tie-break rather than a set, or with the set after
+   all (match.js settle): which it now is, and who serves. */
+export const settled = (state, server) => [state.tiebreak ? line(LENGTHS.tiebreak_match[0], 'tiebreak_match') : finalSet(), server].filter(Boolean);
+
+/* A match ended before it was won (Francisco, 30 December 2026, offered an ending for every match: "Yes"): play ends there, and how it
+   stands; or a side couldn't go on, and the other has won it. One sentence and the score, no more, as somebody may be hurt or well beaten.
+   A retirement is worded much as American officials have it ("Ms. Smith is retiring due to an injury. Jones wins"); for a match only left
+   unfinished nobody has any words, so those are Umpire's own. What names the players is what the last games were called with, recorded
+   already; who retires is recorded ahead (ahead.js), always followed by the one wording. */
+export function closing(s, who, retired = null, way = 0) {
+  if (retired == null) return [line(...pick(STOPS, way)), ...stands(s, who, way)];
+  const [words, plain, id] = WON_BY[0];
+  return [
+    about(who, retired, (name) => ['', name, ` ${who.many[retired] ? 'retire' : 'retires'}.`], ['The match ends with a retirement.', 'retires']),
+    about(who, other(retired), (name) => [words, name, '.'], [plain, id]),
+  ];
+}
+/* How it stands as it is left: the sets, the games of the one being played, and a tie-break's points. The points of a game nobody won
+   count for nothing, so they aren't said. */
+function stands(s, who, way) {
+  const [a, b] = s.games;
+  const out = [s.sets.length ? setsLine(s, who) : null];
+  // "First game." is no way to say how a match stands: one game is said only of somebody with a name
+  if (a + b === 1) out.push(who.names[a ? 0 : 1] ? { ...gamesLine(s, who, 1), say: [] } : null);
+  else if (a + b) out.push(gamesLine(s, who, s.tiebreak ? 0 : way));
+  if (s.tiebreak) out.push(standing(s, who, false, way));
   return out.filter(Boolean);
 }
 
@@ -295,7 +330,7 @@ export function linesOf(name) {
   add(standing({ points: [4, 3], games: [0, 0], sets: [], server: 0, format: {} }, who, false));
   for (let hi = 1; hi <= 20; hi++) for (let lo = 0; lo < hi; lo++) if (hi <= 10 || hi - lo === 1) add(standing({ tiebreak: {}, points: [hi, lo] }, who, false));
   for (let hi = 1; hi <= PRO; hi++) for (let lo = 0; lo < hi; lo++) for (let n = 0; n < 3; n++) for (const way of [0, 1]) add(gamesLine(at([hi, lo], n), who, way), gamesLine(at([hi, lo], n, 1), who, way));
-  add(setsLine({ won: [1, 0] }, who), toServe(who.names[0]), toServe(who.names[0], 1));
+  add(setsLine({ won: [1, 0] }, who), toServe(who.names[0]), toServe(who.names[0], 1), closing(null, who, 0)[0]);
   for (const t of ['Game, ', 'Game to ', ...WON_BY.map(([x]) => x), ...SET.flatMap((x) => [`Game and ${x} set, `, `${cap(x)} set to `])]) add(whole([t, who.names[0], '.'], []));
   WON.forEach((_, way) => add(...tossWon(0, who, way)));
   CHOSE.forEach((_, way) => { for (const serve of [true, false]) add(...tossed(0, serve, who, way)); });
@@ -345,7 +380,9 @@ export function recordings() {
   }
   add('sets_1_0', 'One set to love.');
   add('sets_all', 'One set all.');
-  for (const [text, id] of [...TIEBREAK, ...ENDS, ...TIME, ...PLAY, ...WARM_UP, ...WARMED_UP]) add(id, text);
+  for (const [text, id] of [...TIEBREAK, ...ENDS, ...TIME, ...PLAY, ...WARM_UP, ...WARMED_UP, ...STOPS]) add(id, text);
+  add('final_set', 'Final set.');
+  add('retires', 'The match ends with a retirement.');
   // a tie-break's points: every score up to nine, then two clear, as far as fifteen
   for (let hi = 1; hi <= 9; hi++) for (let lo = 0; lo < hi; lo++) add(`tb_${hi}_${lo}`, `${cap(number(hi))}–${number(lo)}.`);
   for (let hi = 10; hi <= 15; hi++) add(`tb_${hi}_${hi - 1}`, `${cap(number(hi))}–${number(hi - 1)}.`);

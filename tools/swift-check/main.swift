@@ -20,6 +20,8 @@ func shown(_ m: Match) -> String {
             s.tiebreak == nil ? "" : s.tiebreak!.match ? "match" : "set", "\(s.winner ?? -1)",
             m.server.map { "\($0)" } ?? "-", m.asks.map { "\($0)" } ?? "-", "\(s.turnNow.n)", s.isDecider ? "decider" : "", "\(m.rest)"].joined(separator: "|")
 }
+/// Without the rest a point is followed by, which is the last point's own, where none has just been given.
+func still(_ m: Match) -> String { shown(m).split(separator: "|", omittingEmptySubsequences: false).dropLast().joined(separator: "|") }
 
 var points = 0
 func check(_ what: String, _ got: [String], _ want: [String], _ at: String) {
@@ -78,7 +80,7 @@ for (i, one) in list.enumerated() {
     check("the opening", said(m.opening()), one["start"] as! [String], "match \(i)")
     for (n, step) in (one["steps"] as! [[String: Any]]).enumerated() {
         let at = "match \(i), point \(n + 1)"
-        time = m.at + 30000
+        time = m.at + 30000 + ((step["wait"] as? NSNumber)?.doubleValue ?? 0)
         // "f1": Fault, then side 1; "ff": Fault twice, so the point is the other side's by itself; "l": a let, on whichever serve it is
         let taps = Array(step["taps"] as! String), heard = step["heard"] as! [String]
         var missed = 0
@@ -118,9 +120,25 @@ for (i, one) in list.enumerated() {
         }
         if let set = step["set"] as? [Any] {
             var put = m
-            put.set(games: (set[0] as! [NSNumber]).map { $0.intValue }, points: (set[1] as? [NSNumber])?.map { $0.intValue }, at: m.at + 5000)
-            check("the score put right", [shown(put).split(separator: "|", omittingEmptySubsequences: false).dropLast().joined(separator: "|"), put.won, put.filled, put.when.map { "\($0)" }.joined(separator: ",")], (2...5).map { set[$0] as! String }, at)
+            put.set(games: (set[0] as! [NSNumber]).map { $0.intValue }, points: (set[1] as? [NSNumber])?.map { $0.intValue }, at: m.at + (set[6] as! NSNumber).doubleValue)
+            check("the score put right", [still(put), put.won, put.filled, put.when.map { "\($0)" }.joined(separator: ",")], (2...5).map { set[$0] as! String }, at)
+            check("the start of play, once it is", [put.from.map { "\($0)" } ?? "-"], [(set[7] as? NSNumber).map { "\($0.doubleValue)" } ?? "-"], at)
             if step["kept"] != nil { m = put }
+        }
+        if let closed = step["closed"] as? [[String]] {
+            for (k, side) in ([nil, 0, 1] as [Int?]).enumerated() { check("ended by hand", said(m.closing(retired: side, at: m.at + 60000)), closed[k], at) }
+        }
+        if m.canSettle != (step["settled"] != nil) { fail("\(at): how it is settled can be changed here, or there, but not both") }
+        if let settled = step["settled"] as? [String] {
+            let now = m.setup.format.finalTiebreak
+            var other = m
+            let first = said(other.settle(tiebreak: !now, server: names, at: m.at + 2000))
+            var back = other
+            let then = said(back.settle(tiebreak: now, server: names, at: other.at + 2000))
+            check("how it is settled", first + [still(other)] + then + [still(back)], settled, at)
+            var same = other
+            if !same.settle(tiebreak: !now).isEmpty || same != other { fail("\(at): settled as it is already is a change") }
+            if step["stays"] != nil { m = other }
         }
         points += 1
     }
@@ -132,9 +150,11 @@ for (i, one) in list.enumerated() {
     check("who serves first", [m.order], [one["order"] as! String], "match \(i)")
     check("the courts they received in", [m.receives], [one["receives"] as? String ?? ""], "match \(i)")
     check("when each was given", m.when.map { "\($0)" }, (one["when"] as! [NSNumber]).map { "\($0)" }, "match \(i)")
+    check("when play began, but for what it waited", [m.from.map { "\($0)" } ?? "-"], [(one["from"] as? NSNumber).map { "\($0.doubleValue)" } ?? "-"], "match \(i)")
+    check("how it was settled", [m.setup.format.finalTiebreak ? "tiebreak" : "set"], [one["final"] as! String], "match \(i)")
     check("the result", [m.result], [one["result"] as! String], "match \(i)")
     m.measured(Measured(kcal: 412, heart: 131, peak: 168, metres: 3140))
-    m.heard([Match.Reading(at: m.at, beat: 131), Match.Reading(at: m.at + 7000, beat: 128)])
+    m.heard([Match.Reading(at: m.at, beat: 131), Match.Reading(at: m.at + 7000, beat: 128)], at: m.at + 7000)
     if i < 3 && m.beats.isEmpty { fail("match \(i): nothing kept of the heart") }
     // as it is kept and sent, and read back
     let kept = try! JSONSerialization.data(withJSONObject: m.plain)
@@ -147,9 +167,9 @@ for (i, one) in list.enumerated() {
 var beating = Match(Setup(), at: 1000)
 beating.plays(at: 100000)
 let atRest = beating.rev
-beating.heard([(99000, 90), (100000, 96), (104900, 97), (105000, 104), (121000, 255), (125400, 160)].map { Match.Reading(at: $0.0, beat: $0.1) })
-beating.heard([])
-beating.heard([Match.Reading(at: 131000, beat: 152), Match.Reading(at: 100000 + 4 * 3600 * 1000, beat: 120)])
+beating.heard([(99000, 90), (100000, 96), (104900, 97), (105000, 104), (121000, 255), (125400, 160)].map { Match.Reading(at: $0.0, beat: $0.1) }, at: 126000)
+beating.heard([], at: 127000)
+beating.heard([Match.Reading(at: 131000, beat: 152), Match.Reading(at: 100000 + 4 * 3600 * 1000, beat: 120)], at: 132000)
 if beating.beats != "6168000000a098" || beating.rev != atRest || Match(beating.plain) != beating { print("the heart's line: \(beating.beats)"); exit(1) }
 var lines = beating.plain
 for (given, read) in [("6168", "6168"), ("0000", ""), ("616", ""), ("6A68", ""), ("+f68", ""), ("", "")] {
@@ -160,6 +180,34 @@ for (given, read) in [("DA", "DA"), ("-A", "-A"), ("--", ""), ("X", ""), ("DADA"
     lines["receives"] = given
     if Match(lines)!.receives != read { print("the courts \(given) are read as \(Match(lines)!.receives)"); exit(1) }
 }
+
+// left in the rain for an hour, and taken up again: what was read of the heart meanwhile is none of it, and what is read from then on goes on
+// from where it stopped, whatever was tapped first
+for first in ["a point", "who serves"] {
+    var left = Match(Setup(), at: 1000)
+    left.plays(at: 100000)
+    left.heard([Match.Reading(at: 100000, beat: 96), Match.Reading(at: 105000, beat: 104)], at: 106000)
+    _ = left.give(0, heart: 104, at: 106000)
+    let again: Double = 106000 + 3600 * 1000
+    let read = [(107000, 110), (900000, 70), (again - 1000, 88), (again + 4000, 120), (again + 9000, 130)].map { Match.Reading(at: $0.0, beat: $0.1) }
+    if first == "who serves" { left.serves(1, at: again) } else { left.heard([], at: again); _ = left.give(1, heart: 88, at: again) }
+    left.heard(read, at: again + 9000)
+    _ = left.give(1, heart: 130, at: again + 9000)
+    if left.beats != "6068" + "7882" || left.from != 100000 + 3600 * 1000 || left.when.last != 15 || Match(left.plain) != left { print("a match taken up again after an hour, with \(first): \(left.beats), \(left.when)"); exit(1) }
+}
+// what was changed taken back: neither the clock nor what was measured goes back with it
+var kept = Match(Setup(), at: 1000)
+kept.plays(at: 1000)
+_ = kept.give(0, at: 31000)
+var since = kept
+since.serves(1, at: 31000 + 3600 * 1000)
+since.measured(Measured(kcal: 40, heart: 120, peak: 140, metres: 300), at: 32000 + 3600 * 1000)
+let undone = kept.inPlace(of: since, at: 40000 + 3600 * 1000)
+if undone.server != kept.server || undone.from != 1000 + 3600 * 1000 || undone.body?.kcal != 40 || undone.rev != since.rev + 1 || undone.at != 40000 + 3600 * 1000 { print("a change taken back"); exit(1) }
+// ended by hand, it is closed aloud there and then, and not once it has been left, nor without a point, nor twice
+if kept.closing(at: 31000 + Match.away).isEmpty || !kept.closing(at: 31001 + Match.away).isEmpty || !Match(Setup(), at: 1000).closing(at: 2000).isEmpty { print("an ending said too late, or of nothing"); exit(1) }
+kept.end(at: 40000, retired: 0)
+if !kept.closing(at: 41000).isEmpty || kept.canSettle { print("a match over is closed again"); exit(1) }
 
 // two workouts of one match are one: 300 kcal at 140 and 100 at 120 is 135, and a piece with no heart rate changes none
 let two = Measured(kcal: 300, heart: 140, peak: 171, metres: 2100).and(Measured(kcal: 100, heart: 120, peak: 150, metres: 700))

@@ -139,6 +139,45 @@ final class Touch: XCTestCase {
         app.terminate()
     }
 
+    /// At one set all (-umpireOneAll), on the page below: a match tie-break in place of the final set, the set after all, and Undo, each the
+    /// court again with it done; gone once a point has been played; and the match ended there, closed aloud and with its result on screen.
+    func testSettle() {
+        tag = "[settle] "
+        app = XCUIApplication()
+        app.launchArguments = ["-umpireTouch", "YES", "-umpireOneAll", "YES"]
+        app.launch()
+        guard mine.waitForExistence(timeout: 40) else { return XCTFail("no court") }
+        wait(2)
+        func row(_ name: String) -> XCUIElement { app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch }
+        func below() { (app.buttons["Let"].exists ? app.buttons["Let"] : app.buttons["Fault"]).swipeUp(); wait(2) }
+        /// Each half's points, "love" of a game and "0" of a tie-break.
+        func points(_ what: String, _ yours: String, _ theirs: String) {
+            wait()
+            let now = [mine, self.theirs].map { $0.exists ? $0.label : "no half" }
+            print("TOUCH \(tag)\(what): \(now[0]) | \(now[1])")
+            for (label, want) in zip(now, [yours, theirs]) { hold(label.components(separatedBy: ", ").contains(want), "\(what): \(label), not \(want)") }
+        }
+        points("one set all", "love", "love")
+        below()
+        print("TOUCH \(tag)the page below: \(app.buttons.allElementsBoundByIndex.map(\.label))")
+        guard row("Match Tie-Break").exists else { return XCTFail("no Match Tie-Break at one set all") }
+        tap(row("Match Tie-Break")); points("a match tie-break instead", "0", "0")
+        below(); hold(row("Final Set").exists && !row("Match Tie-Break").exists, "once it is a tie-break: not Final Set alone")
+        tap(row("Final Set")); points("the set after all", "love", "love")
+        app.buttons["undo"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap(); points("Undo", "0", "0")
+        tap(mine); points("a point of it", "1", "0")
+        below(); hold(!row("Final Set").exists && !row("Match Tie-Break").exists, "with a point of it played: it can still be changed")
+        let end = row("End Match")
+        for _ in 1...4 where !(end.exists && end.isHittable) { app.swipeUp(); wait() }
+        tap(end); wait(2)
+        let left = app.buttons["Not Finished"].firstMatch
+        guard left.waitForExistence(timeout: 6) else { return XCTFail("End Match asks nothing: \(app.buttons.allElementsBoundByIndex.map(\.label))") }
+        tap(left); wait(3)
+        print("TOUCH \(tag)ended: \(app.staticTexts.allElementsBoundByIndex.map(\.label))")
+        hold(!court && app.staticTexts.allElementsBoundByIndex.contains { $0.label.contains("6–4") }, "ended: no result on screen")
+        app.terminate()
+    }
+
     func testTouches() {
         app = XCUIApplication()
         app.launchArguments = ["-umpireTouch", "YES"]

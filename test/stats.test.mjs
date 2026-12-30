@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { boardOf, endMatch, fault, give, readMatch, resultOf, startMatch, stateOf, takeBack } from '../src/core/match.js';
 import { playedOut, sampleFor } from '../src/core/sample.js';
 import { playerOf, playersOf } from '../src/core/players.js';
-import { heartIn } from '../src/core/chart.js';
+import { heartIn, lengthOf } from '../src/core/chart.js';
 import { bySetRows, decidersRow, heartWords, momentsOf, playersTable, pressureRows, rowsOf, serveRows, statsOf, storyOf } from '../src/core/stats.js';
 import { words } from '../src/core/calls.js';
 import { page, written } from '../studio/build.mjs';
@@ -162,7 +162,7 @@ test('the heart rate through a match', () => {
   assert.deepEqual(readMatch({ ...m, pulse: [120] }).pulse, []);
   assert.equal(statsOf({ ...m, pulse: m.pulse.map((b, i) => (i < 8 ? b : 0)) }).pulse, null);
   for (const w of [260, 340, 560]) {
-    const h = heartIn(s.pulse, s.played, w, 116);
+    const h = heartIn(s.pulse, lengthOf(s), w, 116);
     assert.ok(!/NaN/.test(h.path) && h.end.x <= w && h.top.y >= 8 && h.ticks.length >= 3 && h.ticks.every((t) => t.y >= 7.9 && t.y <= 108.1));
   }
 });

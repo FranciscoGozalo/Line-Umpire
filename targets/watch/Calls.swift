@@ -53,6 +53,8 @@ enum Calls {
     private static func half(_ way: Int) -> Bool { way / 2 % 2 == 1 }
     private static func pick<T>(_ list: [T], _ way: Int) -> T { list[((way % list.count) + list.count) % list.count] }
     private static let changes = [Line("Change ends.", "ends"), Line("Change ends, please.", "ends_b"), Line("Players, change ends.", "ends_c")]
+    private static let stops = [Line("Play ends there, players.", "stops"), Line("Players, that concludes play.", "stops_b")]
+    private static let finalSet = Line("Final set.", "final_set")
     private static let times = [Line("Time.", "time"), Line("Time, please.", "time_b"), Line("Time, players.", "time_c")]
     private static let plays = [Line("Play.", "play"), Line("Ready? Play.", "play_b"), Line("Players ready? Play.", "play_c")]
     // how a warm-up starts, in The Tennis Broker's own words, and how it ends, with the toss to come (calls.js WARM_UP)
@@ -191,7 +193,36 @@ enum Calls {
             out.append(now)
         }
         if ends && change { out.append(pick(changes, way)) }
+        if set != nil, !tiebreak, s.won[0] == s.won[1] { out.append(finalSet) }
         if let server, game != nil { out.append(server) }
+        return out
+    }
+
+    /// At one set all, settled with a match tie-break rather than a set, or with the set after all (Match.settle): which it now is, and who serves.
+    static func settled(_ s: Score, _ server: Line?) -> [Line] {
+        [s.tiebreak == nil ? finalSet : Line("Match tie-break. First to ten.", "tiebreak_match"), server].compactMap { $0 }
+    }
+
+    /// A match ended before it was won: play ends there, and how it stands; or a side couldn't go on, and the other has won it. One sentence
+    /// and the score, no more.
+    static func closing(_ s: Score, _ who: Who, retired: Int? = nil, way: Int = 0) -> [Line] {
+        guard let gone = retired else { return [pick(stops, way)] + stands(s, who, way) }
+        let name = who.names[gone], (words, plain) = wonBy[0]
+        return [who.about(gone, "\(name) \(name.contains(" & ") ? "retire" : "retires").", Line("The match ends with a retirement.", "retires")),
+                who.about(1 - gone, "\(words)\(who.names[1 - gone]).", plain)]
+    }
+
+    /// How it stands as it is left: the sets, the games of the one being played, and a tie-break's points, but not those of a game nobody won.
+    private static func stands(_ s: Score, _ who: Who, _ way: Int) -> [Line] {
+        var out = s.sets.isEmpty ? [] : [setsLine(s, who)]
+        let played = s.games[0] + s.games[1]
+        // "First game." is no way to say how a match stands: one game is said only of somebody with a name
+        if played == 1 {
+            if !who.names[s.games[0] > 0 ? 0 : 1].isEmpty { out.append(Line(own: gamesLine(s, who, way: 1).words)) }
+        } else if played > 1 {
+            out.append(gamesLine(s, who, way: s.tiebreak == nil ? way : 0))
+        }
+        if s.tiebreak != nil, let now = standing(s, who, fromLove: false, way: way) { out.append(now) }
         return out
     }
 
