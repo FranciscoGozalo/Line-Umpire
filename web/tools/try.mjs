@@ -7,7 +7,8 @@
    A button keeps its width as it says Stop, so the same place stops it, and one whose film something else has stopped says so.
    The match followed live saves its match points one by one while it is on screen, and stands there from the start with less motion.
    The match's line is moved along with the arrow keys as with a finger, and says how things stood. The page has one headline, whatever its
-   script has drawn, and its opening shows Apple Watch at every width.
+   script has drawn, and its opening shows Apple Watch beside iPhone at its true size, from the width where both can stand at the 200 points
+   Apple asks for (390); on a narrower phone, iPhone alone.
    The bar: the language's flag and then the account end it at its right edge, and it keeps its height; once on sale, Get the App is there
    from when the opening's badge has left the screen until the closing one is on it, never on screen with a badge: before the flag where
    there is room, and on a phone in the flag's and the account's place, clear of the name on the narrowest; and not on Your Matches. */
@@ -77,9 +78,10 @@ for (const [state, folder] of [['coming soon', null], ['on sale', sale]]) {
     if (!folder) {
       const drawn = await page.evaluate(() => {
         const [phone, watch] = [...document.querySelectorAll('.hero-devices figure')].map((f) => f.getBoundingClientRect());
-        return { ones: document.querySelectorAll('h1').length, watch: +(watch.width / phone.width).toFixed(3), beside: watch.left >= phone.right };
+        return { ones: document.querySelectorAll('h1').length, watch: +(watch.width / phone.width).toFixed(3), beside: watch.left >= phone.right, tall: Math.round(Math.min(phone.height, watch.height || Infinity)) };
       });
-      check(drawn.ones === 1 && drawn.beside && Math.abs(drawn.watch - 0.533) < 0.004, `${where}: one headline, and Apple Watch beside iPhone in the opening, at its true size (${drawn.watch})`);
+      const both = width >= 390;
+      check(drawn.ones === 1 && drawn.tall >= 200 && (both ? drawn.beside && Math.abs(drawn.watch - 0.533) < 0.004 : drawn.watch === 0), `${where}: one headline, and ${both ? 'Apple Watch beside iPhone' : 'iPhone alone'} in the opening, at its true size (${drawn.watch}, ${drawn.tall} points tall)`);
     }
     if (!folder && (width === 393 || width === 1280)) {
       const [game, reel, stop] = HEAR[lang];
