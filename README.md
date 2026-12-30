@@ -109,6 +109,14 @@ tennis broker"), wherever it is given whole (`src/core/brand.js`); under its ico
     Report is tapped (below, "Made when it's shared").
     iOS prints a page a quarter wider than its paper and at 0.8, so it's laid out with `zoom: 1.25` on true A4, and a fade to nothing prints as a
     disc on black, so the cover's light is drawn in 56 even rings (both seen on a real print, run 52181578147).
+  - *Every game, a line each* (Francisco, 30 December 2026, of a report of doubles: "The games on the last page, its being cropped. Move to
+    1 per line. Add total time of the game, etc. Also, the app name is missing its headline"): two sets stood side by side, where a pair's
+    names left no room for what they did. Now a set is under a set, each game across the page with its points and how long it took, each
+    set's own over its games and the match's beside the heading; neither of games nobody saw. On one page where they fit on one. It is called
+    Every game, as Every Number has a part called Game by game. The app's promise is under its name on the cover (`PROMISE`,
+    `src/core/brand.js`, the website's own). Names of any length are whole, Full Name's too: on the cover a pair's go one under the other,
+    and tables and lines take another line. And a summary that ended with a player's initial had two full stops ("Priya S.."), Umpire's own
+    and Apple's alike (`oneStop`, `src/core/wording.js`).
   - *Made when it's shared* (`src/screens/Report.js`, `src/ui/cover.js`, `coverOf` in `src/core/report.js`; Francisco, 28 December 2026: "Bug
     report is not shareable. Its rendering a pdf straight away before options are even chosen and the rendering is bugged, can't be scrolled…
     At most it should show the cover only and when clicked on share it should then become the full document"). Until then the report was
@@ -1342,16 +1350,32 @@ for reading a players list (src/broker.js).
     everybody who follows sees the same.
   - **Show All** opens every statistic on that same card, the one on show gliding to its place among them; each new point then moves only the
     figures it changed. It opens as it was left.
-  - **The sentence** (`src/core/sofar.js`, `soFar`) is new as each game ends, and another of three each time the page is opened: what the game
-    meant, the match until now, what comes next. They are Umpire's own words, in the reader's language, and only what the score can say: of
-    games nobody saw, how the set stands and no more. No sparkles: nothing of it is written by an AI (Parked, below, for what that would take).
+  - **The sentence** is new as each game ends, and another of three each time the page is opened: what the game meant, the match until now,
+    what comes next. **Apple Intelligence writes them** where the iPhone at the court has it (Francisco, 30 December 2026: "take advantage of
+    Apple Intelligence. So every time that the page is refreshed, you receive a new message", then "Yes, use Apple Intelligence", to iPhone
+    sending them with the score and the Privacy Policy saying so), with the app's own sparkles, which say whose they are:
+    - A page can't ask Apple's model, so the app does (`src/followed.js`), as each game of a match followed live ends, and sends what it wrote
+      with the score (`PUT live`, `words`). The page has the sparkles twinkle while it writes, for 16 seconds at most. JavaScript alone.
+    - *What it is given* (`src/core/livewords.js`, `askLive`): the score's own facts, a sentence each, with Alder and Birch for whoever plays.
+      Never a name, and nothing Apple Watch measured. {0} and {1} stand for the two in what is sent, so a link with initials says initials.
+    - *What is used* (`readLive`): a line of plain words a score is told in, a list of them and no others; every number and score one it was
+      given, and of the right side; and what it says of a side so of that side: who leads, broke, held, serves, and for what. Else it is told
+      why and asked again, three times at most, once from the background. Tried with every sentence Umpire has of 24 matches: 1,134 of 1,140
+      true ones pass, and all 1,075 said of the wrong side are caught.
+    - *What it was tried with*: no Mac or simulator here has Apple's model, so two open ones of its size stood in for it. Left to themselves
+      they wrote of a "crucial" game and gave one player's points to the other, which is what the list of words and the checks are there for.
+    - *Umpire's own three* (`src/core/sofar.js`, `soFar`) stand for any line that isn't right, with no sparkles: on an iPhone without Apple
+      Intelligence, or where Apple doesn't answer (it limits how often an app in the background may ask, without saying how much), and in
+      Portuguese and Spanish, whose pages are in the reader's language. Of games nobody saw, they say how the set stands and no more.
+    - *Kept* with the match only while it is played (`web/server/matches.js`, `wordsWith`): the next three take their place, and the finished
+      match is stored without them.
   - **Hear the Calls** says each new point in The Tennis Broker voice, from the umpire's own recordings (`public/voice`, 195 MP3s made by
     `tools/voice.mjs` from the app's masters; `site/heard.js`), in English in every language. The last point alone when several come at once.
   - **The last point** is seen on the board for ten seconds before the finished match's page takes its place; a match ended by hand goes there at
     once. While somebody reads further down, nothing under their thumb moves.
   - **Kept too early**, at a match point taken back after it, a match can be kept again from its link once it is over, whole; so can one whose
     score was put right since.
-  - Held by `test/tv.test.mjs`, `test/sofar.test.mjs`, the site's tests (each language against the English, every recording there) and its walk.
+  - Held by `test/tv.test.mjs`, `test/sofar.test.mjs`, `test/livewords.test.mjs`, a walk of the app and one of the site, the site's tests (each language against the English, every recording there) and its walk.
     Played through in a browser at fifteen sizes in the three languages, and at twice its size (200%): nothing cut, crossed or past an
     edge, no word on two lines, every figure the match's own.
     Live since 30 December 2026.
@@ -1359,7 +1383,8 @@ for reading a players list (src/broker.js).
   Umpire instead"). A passkey belongs for good to the address it was made at, and the address is among the app's Associated Domains, so it
   never changes. The Privacy Policy and the Terms of Service (pages/) have Francisco's yes (27 December 2026: "Terms and privacy are ok"); a
   change to what either says needs theirs again. What a figure in Trends means joined a match's summary in the policy on 29 December 2026, in
-  the three languages, on their "Yes to both".
+  the three languages, on their "Yes to both"; and the sentences written of a match followed live, which are sent with its score, on 30
+  December 2026, on their "Yes, use Apple Intelligence".
 
 ## Parked
 
@@ -1377,6 +1402,13 @@ found is kept here so that it needn't be found again.
   iPhone of its own. What Line Umpire had of this is in this repository's history (3d905f8).
 - **A few minutes filmed from there**, to see how often a free model finds the ball before anything is made of it.
 
+From 28 December 2026 ("perhaps for later, not for now"; asked after again on the 30th):
+
+- **Seasons, and a year's recap as Spotify has.** Seasons that are closed and begun again suit a group, whose ranking has to start afresh; one
+  player's record has nothing to reset, and Trends has what changes. The year is a player's season, and Your Year has it already, as a picture
+  and as a reel (`src/core/year.js`). The recap would be that reel at more length, with a story: worth making for a December in which
+  somebody has a year of matches, not before.
+
 Then, the same evening, after two mocks (Francisco: "Park that idea for now", then "what we are parking is the follow live from the app"; on
 the web it is built, above):
 
@@ -1385,7 +1417,4 @@ the web it is built, above):
   would tell it through Apple: a channel for each match, one message to everybody on it (iOS 18), with the push capability on the App ID and an
   APNs key on the server. A Live Activity lasts eight hours at most, and Apple limits how often one is updated, so games, breaks and sets
   would go first.
-- **A sentence by Apple Intelligence on the followed page.** A web page can't use it, so iPhone would write it at the court and send it with the
-  score. Apple limits how often an app in the background may ask on battery, without saying how much, so Umpire's own words, which the page has
-  now, would stand in. Sending it changes the Privacy Policy, which says that what is written on iPhone isn't sent anywhere.
 - **The calls turned on or off from the Watch**, a row on the page below the score; and **a let that replays the point** with a tap.

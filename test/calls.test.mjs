@@ -365,7 +365,7 @@ test('every call of every match has its recordings on the list, in no other voic
 test('a match’s own sentences are looked for ahead, so that each is there before it is said, and none twice', () => {
   const says = { ends: true, server: true, faults: false };
   let seed = 7;
-  const chance = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; };
+  const chance = () => { seed = (Math.imul(seed, 1103515245) + 12345) & 0x7fffffff; return seed / 0x7fffffff; };
   for (const [kind, players, format] of [['singles', [['Ana', ''], ['Ben', '']], {}], ['singles', [['Ana', ''], ['', '']], { deciding: true }], ['doubles', [['Ana', 'Cat'], ['Ben', 'Dan']], { final: 'tiebreak' }], ['singles', [['Ana', ''], ['Ben', '']], { sets: 1, games: 8 }], ['singles', [['Ana', ''], ['Ben', '']], { sets: 1, games: 0 }]]) {
     for (let n = 0; n < 12; n++) {
       const s = { kind, players, server: n % 2, format };

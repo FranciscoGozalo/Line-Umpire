@@ -1,6 +1,6 @@
 /* A match's report: a few pages to keep, send or print (Francisco, 27 December 2026: "Also add build report like the tennis broker").
    The first is the result; then the match in a paragraph or two with its line, point by point; every number, in the parts they are
-   looked at in; and the games one by one. Never what Apple Watch measured, nor where it was played.
+   looked at in; and every game, a line each, with its points and its time. Never what Apple Watch measured, nor where it was played.
 
      reportOf(match, { day, time, paragraphs, look, ground, code })   the pages, as one HTML document for iPhone to make a PDF of
                                                                       (src/report.js)
@@ -16,10 +16,10 @@
    Every page is laid out here to its own height (A4, in points), and a part that doesn't fit goes whole to the next: a printed page
    never breaks a table in two. */
 import { flowIn, marksOf, placed, setEnds, setWords as underLine } from './chart.js';
-import { partsOf, unseenWords } from './figures.js';
+import { clock, partsOf, unseenWords } from './figures.js';
 import { colour, hueOf } from './looks.js';
 import { formatWords, resultOf, sideLabels, winnerOf } from './match.js';
-import { NAME } from './brand.js';
+import { NAME, PROMISE } from './brand.js';
 import { long, momentsOf, playersTable, setWords, statsOf, taleOf } from './stats.js';
 
 export const PAPER = { w: 595, h: 842 };
@@ -38,6 +38,8 @@ const LIME = '#D7F24A';
 
 const esc = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const lines = (text, each) => Math.max(1, Math.ceil(String(text).length / each)); // how many a text takes, on the safe side
+// and how many a name does in a narrow column, where it breaks between its words and at its hyphens
+const broken = (text, each) => String(text).split(/ |(?<=-)/).reduce(([n, at], w) => (at && at + w.length > each ? [n + 1, w.length] : [n + Math.floor(Math.max(0, w.length - 1) / each), at + w.length + 1]), [1, 0])[0];
 
 export function reportOf(match, { day = '', time = '', paragraphs = [], printed = false, look = null, ground = null, code = null } = {}) {
   const stats = statsOf(match);
@@ -48,27 +50,35 @@ export function reportOf(match, { day = '', time = '', paragraphs = [], printed 
   const put = (h, html) => blocks.push({ h, html });
 
   // the match in words, and its line
-  if (paragraphs.length) put(34 + paragraphs.reduce((n, p) => n + lines(p, 72) * 20 + 10, 0) + 8, `<h2>The match</h2>${paragraphs.map((p) => `<p class="say">${esc(p)}</p>`).join('')}`);
+  if (paragraphs.length) put(34 + paragraphs.reduce((n, p) => n + lines(p, 66) * 20 + 10, 0) + 8, `<h2>The match</h2>${paragraphs.map((p) => `<p class="say">${esc(p)}</p>`).join('')}`);
   put(262, `<h2>Point by point</h2>${lineOf(match, stats, winner)}`);
   const moments = momentsOf(match, stats);
-  if (moments.length) put(34 + 74, `<h2>Moments</h2><div class="tiles">${moments.map((m) => `<div class="tile"><b>${esc(m.big)}</b><i>${esc(m.label)}</i><span>${esc(m.line)}</span></div>`).join('')}</div>`);
+  // as tall as its longest line needs, in full names too
+  const told = moments.length ? Math.max(...moments.map((m) => broken(m.line, moments.length > 1 ? 40 : 88))) : 0;
+  if (moments.length) put(34 + 74 + (told - 1) * 13, `<h2>Moments</h2><div class="tiles" style="height:${64 + (told - 1) * 13}px">${moments.map((m) => `<div class="tile"><b>${esc(m.big)}</b><i>${esc(m.label)}</i><span>${esc(m.line)}</span></div>`).join('')}</div>`);
 
   // every number
-  const head = `<div class="names"><b class="you">${esc(names[0])}</b><b>${esc(names[1])}</b></div>`;
+  const abreast = Math.max(...names.map((n) => broken(n, 34)));
+  const head = `<div class="names" style="height:${24 + (abreast - 1) * 16}px"><b class="you">${esc(names[0])}</b><b>${esc(names[1])}</b></div>`;
   partsOf(match, stats).forEach((part, i) => {
     const unseen = i ? null : unseenWords(stats);
     const foot = [part.footer, unseen].filter(Boolean).join(' ');
-    put(34 + 24 + part.rows.length * 33 + (foot ? lines(foot, 96) * 14 + 8 : 0) + 14, `<h2>${esc(part.title || 'Every number')}</h2>${head}${part.rows.map(row).join('')}${foot ? `<p class="foot">${esc(foot)}</p>` : ''}`);
+    put(34 + 24 + (abreast - 1) * 16 + part.rows.length * 33 + (foot ? lines(foot, 96) * 14 + 8 : 0) + 14, `<h2>${esc(part.title || 'Every number')}</h2>${head}${part.rows.map(row).join('')}${foot ? `<p class="foot">${esc(foot)}</p>` : ''}`);
   });
   const table = playersTable(stats);
-  if (table) put(34 + 24 + table.rows.length * 24 + 14, `<h2>Player by player</h2><table class="four"><tr><th></th>${table.names.map((n, i) => `<th class="${table.sides[i] ? '' : 'you'}">${esc(n)}</th>`).join('')}</tr>${table.rows.map((r) => `<tr><td>${esc(r.title)}</td>${r.values.map((v, i) => `<td class="${r.best[i] ? 'best' : ''}">${esc(v)}</td>`).join('')}</tr>`).join('')}</table>`);
+  const top = table ? Math.max(...table.names.map((n) => broken(n, 11))) : 1;
+  if (table) put(34 + 24 + (top - 1) * 15 + table.rows.length * 24 + 14, `<h2>Player by player</h2><table class="four"><tr><th></th>${table.names.map((n, i) => `<th class="${table.sides[i] ? '' : 'you'}">${esc(n)}</th>`).join('')}</tr>${table.rows.map((r) => `<tr><td>${esc(r.title)}</td>${r.values.map((v, i) => `<td class="${r.best[i] ? 'best' : ''}">${esc(v)}</td>`).join('')}</tr>`).join('')}</table>`);
 
-  // the games, a set beside a set
-  const played = gamesOf(match, stats, names);
-  for (let i = 0; i < played.length; i += 2) {
-    const two = played.slice(i, i + 2);
-    put((i ? 0 : 34) + 26 + Math.max(...two.map((x) => x.rows.length)) * 19 + 16, `${i ? '' : '<h2>Game by game</h2>'}<div class="sets">${two.map((x) => `<div class="set"><h3>${esc(x.title)}</h3>${x.rows.map(([after, words, broke]) => `<div class="game${broke ? ' broke' : ''}"><b>${esc(after)}</b><span>${esc(words)}</span>${broke ? '<em class="pill">Break</em>' : ''}</div>`).join('')}</div>`).join('')}</div>`);
-  }
+  /* Every game, a line each, and a set under a set (Francisco, 30 December 2026, of two sets side by side, where a pair's names left no room
+     for what they did: "Move to 1 per line. Add total time of the game, etc"): all on one page where they fit on one */
+  const sums = [`${stats.list.length} ${stats.list.length === 1 ? 'game' : 'games'}`, stats.unseen ? null : pointsOf(stats.played), long(stats.minutes)].filter(Boolean).join(' · ');
+  const played = gamesOf(match, stats, names).map((x, i) => ({
+    h: (i ? 0 : 34) + 28 + x.rows.reduce((n, r) => n + r.h, 0) + 12,
+    html: `${i ? '' : `<h2 class="sums">Every game<span>${esc(sums)}</span></h2>`}<h3 class="set"><b>${esc(x.title)}</b><span>${esc(x.score)}</span>${ends(x)}</h3>${x.rows.map((r) => `<div class="game${r.broke ? ' broke' : ''}" style="height:${r.h}px"><b>${esc(r.after)}</b><span>${esc(r.words)}${r.broke ? ' <em class="pill">Break</em>' : ''}</span>${ends(r)}</div>`).join('')}`,
+  }));
+  const together = played.reduce((n, x) => n + x.h, 0);
+  if (together <= ROOM) put(together, played.map((x) => `<div style="height:${x.h}px">${x.html}</div>`).join(''));
+  else played.forEach((x) => put(x.h, x.html));
 
   const pages = [];
   let left = 0;
@@ -129,16 +139,19 @@ export function coverColours(look) {
 
 function cover({ match, stats, names, sets, winner, day, time, look, ground, code }) {
   const c = coverColours(look);
-  // the names as large as they fit beside the sets, and the winner's pill
+  // the names as large as they fit beside the sets, and the winner's pill: a pair's one under the other where a line would make them small
   const beside = sets.reduce((w, g) => w + (Math.max(...g) > 9 ? 48 : 26) + 18, 0) + (winner != null ? 84 : 0);
-  const size = Math.max(22, Math.min(46, Math.floor((WIDE - beside) / (Math.max(...names.map((n) => n.length)) * 0.56))));
-  const side = (x) => `<div class="side"${x ? '' : ` style="color:${c.accent}"`}><b style="font-size:${size}px"><span>${esc(names[x])}</span>${winner === x ? `<em class="pill" style="background:${c.accent};color:${c.on}">Winner</em>` : ''}</b>${sets.map((g) => `<i class="${winner != null && g[x] < g[1 - x] ? 'lost' : ''}">${g[x]}</i>`).join('')}</div>`;
+  const fits = (of) => Math.floor((WIDE - beside) / (Math.max(...of.flat().map((n) => n.length)) * 0.56));
+  const apart = names.map((n) => (n.includes(' & ') ? [`${n.split(' & ')[0]} &`, n.split(' & ')[1]] : [n]));
+  const under = fits(names) < 24 && apart.some((a) => a.length > 1);
+  const size = Math.max(14, Math.min(under ? 30 : 46, fits(under ? apart : names)));
+  const side = (x) => `<div class="side${under ? ' under' : ''}"${x ? '' : ` style="color:${c.accent}"`}><b style="font-size:${size}px"><span>${(under ? apart[x] : [names[x]]).map(esc).join('<br>')}</span>${winner === x ? `<em class="pill" style="background:${c.accent};color:${c.on}">Winner</em>` : ''}</b>${sets.map((g) => `<i class="${winner != null && g[x] < g[1 - x] ? 'lost' : ''}">${g[x]}</i>`).join('')}</div>`;
   const rules = [match.setup.kind === 'doubles' ? 'Doubles' : 'Singles', ...formatWords(match.setup.format).split(' · ').map(cap)];
   const about = [[day, 'Played'], [time, 'Began'], [long(stats.minutes), 'On court']].filter(([v]) => v);
   // the code, and where its address is given a link too: read on the iPhone it was sent to, a report's code can't be scanned
   const [open, shut] = code && code.address ? [`<a class="scan" href="${esc(code.address)}">`, '</a>'] : ['<div class="scan">', '</div>'];
   const scan = code ? `${open}<div><span>Online</span><b>Scan to see the match</b></div><svg role="img" aria-label="A code to scan, which opens the match online" width="76" height="76" viewBox="-3 -3 ${code.n + 6} ${code.n + 6}" shape-rendering="crispEdges"><rect x="-3" y="-3" width="${code.n + 6}" height="${code.n + 6}" rx="2.4" fill="#fff"/><path d="${code.d}" fill="${INK}"/></svg>${shut}` : '';
-  return `<section class="page cover${ground ? ' photo' : ''}" style="background:${ground ? c.foot : `linear-gradient(${c.top},${c.foot})`}">${ground ? `<img class="ground" src="${ground}" alt="">` : glow(c.accent)}<div class="brand">${mark(24, c.accent)}<span>${esc(NAME)}</span></div><div class="middle"><h1>Match Report</h1><div class="pills">${rules.map((r) => `<em class="pill">${esc(r)}</em>`).join('')}</div>${side(0)}${side(1)}<p>${esc(taleOf(match, stats))}</p></div><div class="about">${about.map(([v, k]) => `<div><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join('')}${scan}</div></section>`;
+  return `<section class="page cover${ground ? ' photo' : ''}" style="background:${ground ? c.foot : `linear-gradient(${c.top},${c.foot})`}">${ground ? `<img class="ground" src="${ground}" alt="">` : glow(c.accent)}<div class="brand">${mark(30, c.accent)}<div>${esc(NAME)}<span>${esc(PROMISE)}</span></div></div><div class="middle"><h1>Match Report</h1><div class="pills">${rules.map((r) => `<em class="pill">${esc(r)}</em>`).join('')}</div>${side(0)}${side(1)}<p>${esc(taleOf(match, stats))}</p></div><div class="about">${about.map(([v, k]) => `<div><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join('')}${scan}</div></section>`;
 }
 
 const row = (r) => `<div class="row"><b class="you">${esc(r.values[0])}</b><span>${esc(r.title)}</span><b>${esc(r.values[1])}</b><div class="bars"><i style="flex:${Math.max(0.001, r.share[0]).toFixed(3)}"></i><i style="flex:${Math.max(0.001, r.share[1]).toFixed(3)}"></i></div></div>`;
@@ -161,20 +174,32 @@ ${marks.map((m) => `<circle cx="${m.x.toFixed(1)}" cy="${m.y.toFixed(1)}" r="4" 
 ${underLine(match, stats, w).map((x) => text(x.right ? w - 2 : x.left, h + 18, x.words, x.right ? 'text-anchor="end"' : '')).join('')}</svg>`;
 }
 
-// Each set's games: how it stood after each, and how it went that way.
+const pointsOf = (n) => `${n} ${n === 1 ? 'point' : 'points'}`;
+// how high a game's line is: what is said of it and its pill take one, or as many as they need (on the safe side, in points)
+const tall = (words, broke) => { const need = words.length * (broke ? 6.1 : 5.9) + (broke ? 44 : 0); return 22 + (need <= 306 ? 0 : Math.ceil(need / 280) - 1) * 14; };
+// a set's or a game's points and how long it took, at the end of its line; neither of games nobody saw
+const ends = ({ points, took }) => `<i>${esc(points || '')}</i><i>${esc(took || '')}</i>`;
+// Each set's games: how it stood after each, how it went that way, its points and its time, with the set's own over them.
 function gamesOf(match, stats, names) {
   const out = [];
   const own = { You: 'You', Us: 'We', Them: 'They' };
   for (const g of stats.list) {
-    if (!out[g.set]) out[g.set] = { title: g.tiebreak === 'match' ? 'Match tie-break' : cap(setWords(match, g.set)), rows: [] };
+    if (!out[g.set]) out[g.set] = { title: g.tiebreak === 'match' ? 'Match tie-break' : cap(setWords(match, g.set)), rows: [], of: [] };
     const after = g.tiebreak === 'match' ? stats.sets[g.set].games : g.before.map((n, x) => n + (x === g.side ? 1 : 0));
     const least = g.points[1 - g.side];
     const by = own[names[g.side]] || names[g.side];
-    const broke = !g.tiebreak && g.server !== g.side;
+    const broke = !g.tiebreak && !g.unseen && g.server !== g.side;
     const how = g.unseen ? 'put in afterwards' : g.tiebreak ? `won it ${g.points[g.side]}–${least}` : `${broke ? 'broke' : 'held'} ${g.deuces ? `after ${g.deuces === 1 ? 'a deuce' : `${g.deuces} deuces`}` : least ? `to ${[0, 15, 30, 40][Math.min(3, least)]}` : 'to love'}`;
-    out[g.set].rows.push([after.join('–'), g.unseen ? `${by}, ${how}` : `${by} ${how}`, broke && !g.unseen]);
+    const words = g.unseen ? `${by}, ${how}` : `${by} ${how}`;
+    out[g.set].of.push(g);
+    // names too long for one line take another: nothing of what happened is ever cut
+    out[g.set].rows.push({ after: after.join('–'), words, broke, h: tall(words, broke), points: g.unseen ? null : pointsOf(g.points[0] + g.points[1]), took: g.unseen || !(g.seconds > 0) ? null : clock(g.seconds) });
   }
-  return out.filter(Boolean);
+  return out.filter(Boolean).map((x) => {
+    const seen = !x.of.some((g) => g.unseen);
+    const seconds = x.of.reduce((n, g) => n + g.seconds, 0);
+    return { ...x, score: x.rows[x.rows.length - 1].after, points: seen ? pointsOf(x.of.reduce((n, g) => n + g.points[0] + g.points[1], 0)) : null, took: seen && seconds > 0 ? long(Math.max(1, Math.round(seconds / 60))) : null };
+  });
 }
 const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 
@@ -192,7 +217,8 @@ h3{font-size:12px;line-height:16px;height:26px;color:${SOFT};font-weight:600}
 .part{margin:0 -8px ${GAP}px;padding:0 8px;overflow:hidden}
 .say{font-size:13.5px;line-height:20px;margin-bottom:10px}
 .foot{font-size:10px;line-height:14px;color:${SOFT};margin-top:8px}
-.names{display:flex;justify-content:space-between;font-size:12px;line-height:16px;height:24px}
+.names{display:flex;justify-content:space-between;gap:16px;font-size:12px;line-height:16px}
+.names b{flex:0 1 auto;max-width:calc(50% - 8px)}.names b+b{text-align:right}
 .you{color:${GREEN}}
 .row{position:relative;height:33px;border-top:1px solid rgba(15,21,18,.1);display:flex;align-items:baseline;padding-top:6px;font-size:12px;color:${SOFT}}
 .row b{flex:1;font-size:15px;line-height:18px;color:${INK};font-variant-numeric:tabular-nums;font-weight:600}
@@ -202,18 +228,26 @@ h3{font-size:12px;line-height:16px;height:26px;color:${SOFT};font-weight:600}
 .bars i{height:3px;border-radius:2px;background:${GREEN}}
 .bars i+i{background:#B9BFBA}
 .tiles{display:flex;gap:12px}
-.tile{flex:1;height:64px;border-radius:12px;background:#F1F3EC;padding:9px 13px;display:flex;flex-direction:column}
-.tile b{font-size:16px;line-height:19px}.tile i{font-style:normal;font-size:11px;line-height:14px;font-weight:600;color:${GREEN}}.tile span{font-size:10px;line-height:13px;color:${SOFT};white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tile{flex:1;min-width:0;border-radius:12px;background:#F1F3EC;padding:9px 13px;display:flex;flex-direction:column}
+.tile b{font-size:16px;line-height:19px}.tile i{font-style:normal;font-size:11px;line-height:14px;font-weight:600;color:${GREEN}}.tile span{font-size:10px;line-height:13px;color:${SOFT}}
 .four{width:100%;border-collapse:collapse;font-size:12px;table-layout:fixed}
-.four th{height:24px;font-size:12px;text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-left:6px}
+.four th{height:24px;font-size:12px;line-height:15px;vertical-align:bottom;text-align:right;overflow-wrap:anywhere;padding:0 0 4px 6px}
 .four th:first-child,.four td:first-child{text-align:left;width:32%;color:${SOFT}}
 .four td{height:24px;border-top:1px solid rgba(15,21,18,.1);text-align:right;font-variant-numeric:tabular-nums;color:${SOFT}}
 .four td.best{color:${INK};font-weight:700}
-.sets{display:flex;gap:26px}.set{flex:1;min-width:0}.set:only-child{max-width:236px}
-.game{height:19px;border-top:1px solid rgba(15,21,18,.1);display:flex;align-items:center;gap:10px;font-size:11px;color:${SOFT};white-space:nowrap}
-.game b{width:34px;color:${INK};font-variant-numeric:tabular-nums}
-.game span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.sums{display:flex;justify-content:space-between;align-items:baseline}
+.sums span{font-size:11px;font-weight:400;letter-spacing:0;color:${SOFT}}
+.set{display:flex;align-items:baseline;gap:10px;height:28px;line-height:16px;padding-top:6px;color:${SOFT}}
+.set b{font-size:13px;color:${INK};font-weight:600}
+.set span{flex:1;font-variant-numeric:tabular-nums}
+.game{border-top:1px solid rgba(15,21,18,.1);display:flex;align-items:center;gap:10px;font-size:11.5px;line-height:14px;color:${SOFT}}
+.game b{flex:none;width:36px;color:${INK};font-variant-numeric:tabular-nums}
+.game span{flex:1;min-width:0}
 .game.broke span{color:${INK};font-weight:600}
+.game .pill{margin-left:4px;vertical-align:1px}
+.set i,.game i{flex:none;width:62px;font-style:normal;font-weight:400;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.set i{font-weight:600;color:${INK}}
+.set i+i,.game i+i{width:58px}
 /* a pill: what is so of a thing, in a word */
 .pill{flex:none;display:inline-block;font-style:normal;font-weight:700;white-space:nowrap;height:13px;line-height:13px;padding:0 6px;border-radius:7px;font-size:7.5px;letter-spacing:.1px;background:#E3F0DC;color:#1F5A3D}
 .cover{color:#fff}
@@ -221,11 +255,12 @@ h3{font-size:12px;line-height:16px;height:26px;color:${SOFT};font-weight:600}
 .cover .pill{height:20px;line-height:20px;padding:0 10px;border-radius:10px;font-size:9.5px;background:rgba(255,255,255,.16);color:#fff}
 .pills{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:22px}
 .glow{position:absolute;right:-190px;top:-190px}
-.brand{position:absolute;left:${SIDE}px;top:52px;display:flex;align-items:center;gap:9px;font-size:15px;font-weight:600}
+.brand{position:absolute;left:${SIDE}px;top:52px;display:flex;align-items:center;gap:11px;font-size:15px;line-height:19px;font-weight:600}
+.brand span{display:block;font-size:11.5px;line-height:15px;font-weight:400;color:rgba(255,255,255,.82)}
 .middle{position:absolute;left:${SIDE}px;right:${SIDE}px;top:266px}
 h1{font-size:15px;font-weight:500;color:rgba(255,255,255,.82);margin-bottom:12px}
-.side{display:flex;align-items:baseline;gap:18px;line-height:1.24}
-.side b{flex:1;min-width:0;display:flex;align-items:center;gap:12px;letter-spacing:-1.2px;font-weight:700}
+.side{display:flex;align-items:baseline;gap:18px;line-height:1.24}.side+.side.under{margin-top:10px}
+.side b{flex:1;min-width:0;display:flex;align-items:center;gap:12px;letter-spacing:-.026em;font-weight:700}
 .side b span{white-space:nowrap}
 .side b .pill{letter-spacing:.1px;position:relative;top:2px}
 .side i{font-style:normal;font-size:40px;font-weight:600;font-variant-numeric:tabular-nums;letter-spacing:-1px;min-width:26px;text-align:right}
@@ -236,5 +271,5 @@ h1{font-size:15px;font-weight:500;color:rgba(255,255,255,.82);margin-bottom:12px
 .about b{font-size:13px;font-weight:600}
 .about div{flex:none;white-space:nowrap}
 .scan{margin-left:auto;display:flex;align-items:flex-end;gap:14px;text-align:right;color:inherit;text-decoration:none}.scan svg{display:block}.scan div{white-space:normal;max-width:84px}
-.photo h1,.photo .middle p{color:#fff}.photo .about span{color:${ON_PHOTO}}.photo .about{border-top-color:rgba(255,255,255,.4)}.photo .pills .pill{background:rgba(255,255,255,.22)}
+.photo h1,.photo .middle p{color:#fff}.photo .about span,.photo .brand span{color:${ON_PHOTO}}.photo .about{border-top-color:rgba(255,255,255,.4)}.photo .pills .pill{background:rgba(255,255,255,.22)}
 `;

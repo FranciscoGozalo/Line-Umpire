@@ -3,6 +3,8 @@
    is Tennis Broker under its own (Francisco, 28 December 2026: "The tennis broker and the tennis umpire should look like a suite of apps from the same
    family"; app.json's CFBundleDisplayName and the Watch target's displayName, so it comes with a build); where there is room for one word, Umpire. */
 export const NAME = 'The Tennis Umpire';
+// what it is, in a line, as its website has it (web/shared/chrome.js); Francisco chose it on 28 December 2026
+export const PROMISE = 'Your own umpire, on every court.';
 export const SITE = 'https://the-tennis-umpire.netlify.app';
 // the app's page on the App Store, once there is one to rate
 export const ON_SALE = false;

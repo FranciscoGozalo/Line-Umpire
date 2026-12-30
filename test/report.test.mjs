@@ -1,7 +1,9 @@
 /* A match's report (src/core/report.js): its cover's choices, its pills and its code. What is in it of the players is test/kept.test.mjs's. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { NAME, PROMISE } from '../src/core/brand.js';
 import { pastMatches } from '../src/core/sample.js';
 import { editMatch, formatWords, resultOf, winnerOf } from '../src/core/match.js';
 import { COLOURS, contrast, lookOf } from '../src/core/looks.js';
@@ -22,7 +24,7 @@ test('the cover says the match’s rules in pills, and the winner’s side alone
     const rules = formatWords(m.setup.format).split(' · ').map((r) => r.charAt(0).toUpperCase() + r.slice(1));
     assert.deepEqual(pills.filter((p) => p !== 'Winner'), [m.setup.kind === 'doubles' ? 'Doubles' : 'Singles', ...rules]);
     // beside the name of the side that won, and nowhere else
-    const sides = cover.split('<div class="side"').slice(1, 3);
+    const sides = cover.split('<div class="side').slice(1, 3);
     assert.deepEqual(sides.map((s) => s.includes('>Winner<')), [0, 1].map((x) => winnerOf(m) === x));
   }
   // nobody has won a match that wasn't finished
@@ -45,6 +47,32 @@ test('a break of serve is marked among the games, once for each there was', () =
     const breaks = statsOf(m).list.filter((g) => !g.tiebreak && !g.unseen && g.server !== g.side).length;
     assert.equal(reportOf(m, told).split('<em class="pill">Break</em>').length - 1, breaks);
   }
+});
+
+test('every game has a line of its own, with its points and its time, and each set and the match have theirs', () => {
+  for (const m of all) {
+    const stats = statsOf(m);
+    const html = reportOf(m, told);
+    const games = [...html.matchAll(/<div class="game[^"]*" style="height:(\d+)px"><b>([^<]+)<\/b><span>(.*?)<\/span><i>([^<]*)<\/i><i>([^<]*)<\/i><\/div>/g)];
+    assert.equal(games.length, stats.list.length);
+    stats.list.forEach((g, i) => {
+      const [, , , , points, took] = games[i];
+      const n = g.points[0] + g.points[1];
+      assert.deepEqual([points, took], g.unseen ? ['', ''] : [`${n} points`, `${Math.floor(g.seconds / 60)}:${String(g.seconds % 60).padStart(2, '0')}`]);
+    });
+    const sets = [...html.matchAll(/<h3 class="set"><b>[^<]+<\/b><span>([^<]+)<\/span><i>([^<]*)<\/i><i>([^<]*)<\/i><\/h3>/g)];
+    assert.deepEqual(sets.map((s) => s[1]), resultOf(m).sets.map((s) => s.join('–')));
+    if (!stats.unseen) assert.equal(sets.reduce((n, s) => n + parseInt(s[2], 10), 0), stats.played);
+    assert.match(html, new RegExp(`Every game<span>${stats.list.length} games · ${stats.unseen ? '' : `${stats.played} points · `}`));
+    // and no two of its parts go by one name
+    const heads = [...html.matchAll(/<h2[^>]*>([^<]+)/g)].map((x) => x[1]);
+    assert.equal(new Set(heads).size, heads.length, heads.join(', '));
+  }
+});
+
+test('under the app’s name on the cover is what it is, as its website says it', () => {
+  assert.ok(coverOf(reportOf(all[0], told)).includes(`${NAME}<span>${PROMISE}</span>`));
+  assert.ok(readFileSync(new URL('../web/shared/chrome.js', import.meta.url), 'utf8').includes(`promise: '${PROMISE}'`));
 });
 
 test('the code is on the cover only where it is given, on white, with room around it', () => {

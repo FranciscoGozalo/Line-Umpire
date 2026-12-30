@@ -45,7 +45,7 @@ test('every figure and chart Trends shows has something said of it, and nothing 
 
 test('whatever a figure comes to, it reads, and no figure is quoted that isn’t shown', () => {
   let n = 7;
-  const next = () => { n = (n * 1103515245 + 12345) % 2147483648; return n / 2147483648; };
+  const next = () => { n = (Math.imul(n, 1103515245) + 12345) & 0x7fffffff; return n / 2147483648; };
   const t0 = trendsOf(SETS.trend);
   const t1 = trendsOf(SETS.few);
   for (let i = 0; i < 1500; i++) {
