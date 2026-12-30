@@ -1197,14 +1197,16 @@ for reading a players list (src/broker.js).
 - **The App Store page's words** are `docs/app-store-listing/en.json` (the name's subtitle, the promotional text, the description, the
   keywords, the review notes), held to Apple's limits by `docs/app-store-listing/check.mjs`. Its screenshots are made by
   `tools/store-shots.mjs`: each of the listing's ten headlines over Apple's own iPhone image with the app's real screen inside (1320 by
-  2868, a British iPhone's dates; the second is Apple Watch twice, the site's own pictures of it), and Apple Watch's own set, six of the
-  simulator's pictures as they are (416 by 496). Put on the page as a draft on 28 December 2026 (Francisco, 27 December: "App must be
-  ready for full distribution… Fill forms as requires"): the words and addresses, Sports with Health & Fitness second, the copyright, the
-  review's notes and contact, the age rating's answers (none of any of it, then), third-party content declared (Apple Weather, the voice) and the
-  sixteen screenshots. Written again on 30 December (Francisco: "Finish everything"): the words say what the site says, with Trends, the arm and
-  the wrist in them and that an Apple Watch is needed, and Trends is among the pictures. Health or Wellness Topics is answered Yes since then,
-  which makes the app 9+: Apple counts exercise and diet advice there, and Trends has a tip on drinking, eating and pacing.
-  Nothing is submitted. The price, App Privacy's answers and sending it for review are Francisco's.
+  2868, a British iPhone's dates; the second is Apple Watch twice, the site's own pictures of it), iPhone Duo's own ten with `--duo` (2007
+  by 2853, as The Tennis Broker's: the same words over Apple's image of it open, on its side where the app has two halves to show and
+  upright elsewhere, the status where iOS keeps it on each), and Apple Watch's own set, six of the simulator's pictures as they are (416 by
+  496). Put on the page as a draft on 28 December 2026 (Francisco, 27 December: "App must be ready for full distribution… Fill forms as
+  requires"): the words and addresses, Sports with Health & Fitness second, the copyright, the review's notes and contact, the age rating's
+  answers (none of any of it, then), third-party content declared (Apple Weather, the voice) and the sixteen screenshots. Written again on
+  30 December (Francisco: "Finish everything"): the words say what the site says, with Trends, the arm and the wrist in them and that an
+  Apple Watch is needed, and Trends is among the pictures. Health or Wellness Topics is answered Yes since then, which makes the app 9+:
+  Apple counts exercise and diet advice there, and Trends has a tip on drinking, eating and pacing. Nothing is submitted. The price, App
+  Privacy's answers and sending it for review are Francisco's.
 - **App Privacy's answers**, worked out from the Privacy Policy and the code on 28 December 2026 for Francisco to give (App Store
   Connect's API can't): no analytics, crash-reporting or advertising library, and nothing used to track. Linked to you, for App
   Functionality alone: Contact Info → Name (the account's first name; who played, in matches kept in an account); User Content → Other

@@ -55,9 +55,9 @@ export const statusBar = (ink) => {
 };
 
 /* The Duo's own, where iOS draws them with nothing in the island: the time and the ring, each by its middle, in points (measured on
-   Apple's images: closed, under the camera; open on its side, at the top of the system's column). */
-const DUO_STATUS = { 'duo-closed-upright': [[417.5, 91], [417.5, 127]], 'duo-open-sideways': [[903, 39], [903, 77]] };
-const duoStatus = ([[tx, ty], [rx, ry], ink]) => {
+   Apple's images: closed, under the camera; open on its side, at the top of the system's column; open and upright, along its band). */
+export const DUO_STATUS = { 'duo-closed-upright': [[417.5, 91], [417.5, 127]], 'duo-open-sideways': [[903, 39], [903, 77]], 'duo-open-upright': [[540, 41.5], [615, 41.5]] };
+export const duoStatus = ([[tx, ty], [rx, ry], ink]) => {
   const d = document.createElement('div');
   d.style.cssText = `position:fixed;inset:0;z-index:2147483647;pointer-events:none;color:${ink}`;
   const c = 20;
@@ -106,10 +106,10 @@ const intoWatch = async ({ shot, withScreens }) => {
 
 /* iPhone Duo: its screen is where Apple's image with a light screen and the one with a dark screen differ, a rectangle with each corner
    rounded its own way (the hinge's side barely); a camera inside its top corner is the same in both. The app's screen goes there, the
-   camera kept. */
-const intoDuo = async ({ shot, light, dark, scheme }) => {
+   camera kept. With no screen given, Apple's image comes back with a see-through one, for a screen to be laid under it at its own size. */
+export const intoDuo = async ({ shot = null, light, dark, scheme }) => {
   const load = (src) => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
-  const [s, l, d] = await Promise.all([load(shot), load(light), load(dark)]);
+  const [s, l, d] = await Promise.all([shot && load(shot), load(light), load(dark)]);
   const [w, h] = [l.naturalWidth, l.naturalHeight];
   const read = (im) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0); return x.getImageData(0, 0, w, h); };
   const [L, D] = [read(l), read(d)];
@@ -138,7 +138,9 @@ const intoDuo = async ({ shot, light, dark, scheme }) => {
   const x = c.getContext('2d', { willReadFrequently: true });
   x.imageSmoothingQuality = 'high';
   x.drawImage(base, 0, 0);
-  x.save(); x.beginPath(); x.roundRect(x0 - 1, y0 - 1, x1 - x0 + 3, y1 - y0 + 3, corners); x.clip(); x.drawImage(s, x0 - 1, y0 - 1, x1 - x0 + 3, y1 - y0 + 3); x.restore();
+  x.save(); x.beginPath(); x.roundRect(x0 - 1, y0 - 1, x1 - x0 + 3, y1 - y0 + 3, corners);
+  if (s) { x.clip(); x.drawImage(s, x0 - 1, y0 - 1, x1 - x0 + 3, y1 - y0 + 3); } else { x.globalCompositeOperation = 'destination-out'; x.fill(); }
+  x.restore();
   // a camera: in the screen's top right corner, a disc that is the same whichever screen is behind it
   let [sumX, sumY, n] = [0, 0, 0];
   const r = corners[1];
@@ -156,12 +158,13 @@ const intoDuo = async ({ shot, light, dark, scheme }) => {
         const a = Math.max(0, Math.min(1, rad + 0.5 - Math.hypot(xx - cx, y - cy)));
         if (!a) continue;
         const k = (y * w + xx) * 4;
-        for (let j = 0; j < 3; j++) now.data[k + j] = Math.round(now.data[k + j] * (1 - a) + B.data[k + j] * a);
+        for (let j = 0; j < 3; j++) now.data[k + j] = s ? Math.round(now.data[k + j] * (1 - a) + B.data[k + j] * a) : B.data[k + j];
+        if (!s) now.data[k + 3] = Math.max(now.data[k + 3], Math.round(a * 255));
       }
       x.putImageData(now, 0, 0);
     }
   }
-  return { url: c.toDataURL('image/webp', 0.9), screen: [x0, y0, x1, y1], corners, camera };
+  return { url: s ? c.toDataURL('image/webp', 0.9) : c.toDataURL('image/png'), size: [w, h], screen: [x0, y0, x1, y1], corners, camera };
 };
 
 if (import.meta.url === `file://${process.argv[1]}`) {
