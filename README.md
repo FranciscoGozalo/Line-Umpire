@@ -1293,3 +1293,19 @@ for reading a players list (src/broker.js).
   never changes. The Privacy Policy and the Terms of Service (pages/) have Francisco's yes (27 December 2026: "Terms and privacy are ok"); a
   change to what either says needs theirs again. What a figure in Trends means joined a match's summary in the policy on 29 December 2026, in
   the three languages, on their "Yes to both".
+
+## Parked
+
+Weighed and put aside (Francisco, 30 December 2026: "park these 4 features but think of new ones"). None is to be built until asked for; what was
+found is kept here so that it needn't be found again.
+
+- **Two Watches on one match**, each side scoring from its own. A Watch can't be found by another over Bluetooth (watchOS has no peripheral
+  role) nor hold a connection open (Apple's TN3135), so each would go through its own iPhone and the server: both people need the app and a
+  signal at the court. The Watch that began the match would still keep the score; the same tap from both counts once, and different ones are
+  asked of both. Two iPhones joined by Bluetooth would do without the signal, and has not been tried.
+- **Strokes counted by the Watch**, for the length of a rally. On the arm that doesn't hold the racquet, strokes were found with a score of 86%
+  in the one study of it (95% on the racquet arm, arXiv 2507.23215): fair for averages, not for one rally.
+- **The ball tracked by a camera.** On top of the back fence, behind the middle of a baseline, 3 to 4 metres up; from the net post it can't see
+  the whole of either half, and both baselines are coarse. Some 30 metres from the far player, it is out of the Watch's reach, so it takes an
+  iPhone of its own. What Line Umpire had of this is in this repository's history (3d905f8).
+- **A few minutes filmed from there**, to see how often a free model finds the ball before anything is made of it.
