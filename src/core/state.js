@@ -128,7 +128,10 @@ export const readMatches = (list) => (Array.isArray(list) ? list.map(readMatch).
    return. */
 export function takeIn(mine, theirs) {
   if (!theirs || typeof theirs !== 'object') return mine;
-  // sentAt: all of how things stand, not a finished match by itself
+  // sentAt: all of how things stand, not a finished match by itself. Each comes twice, by two ways that keep no order between them: one that a
+  // later word has passed on the way has nothing to add, and would put things back as they were (a warm-up made longer by one tap after
+  // another). By more than a minute, it is the Watch's clock that was put back
+  if (theirs.sentAt < mine.toldAt && mine.toldAt - theirs.sentAt < 60000) return mine;
   const none = theirs.match == null && !theirs.finished && Number(theirs.sentAt) > 0 && !!mine.match && mine.match.id !== theirs.cleared && theirs.sentAt > mine.match.at;
   const out = none ? letGo(mine, theirs.sentAt) : { ...mine };
   const gone = names(out.gone);
@@ -173,6 +176,9 @@ export function takeIn(mine, theirs) {
   if (theirs.arm) out.arm = armHeard(out.arm, theirs.arm);
   if (theirs.twist) out.twist = armHeard(out.twist, theirs.twist);
   // whether it has a warm-up of any length (setup.js rules): one from before 1.5.0 (20) says nothing of it
-  if (theirs.sentAt) out.minutes = theirs.minutes === true;
+  if (theirs.sentAt) {
+    out.minutes = theirs.minutes === true;
+    out.toldAt = theirs.sentAt;
+  }
   return out;
 }

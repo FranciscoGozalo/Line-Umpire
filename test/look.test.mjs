@@ -153,6 +153,27 @@ test('what is said here of how a match opens is shown at once, and goes to the W
   assert.equal(takeIn(mine, word(null)).opens, null);
 });
 
+test('a word of the Watch’s that a later one has passed on the way puts nothing back', () => {
+  const t = Date.UTC(2026, 11, 30, 10, 0);
+  const begun = waiting(startMatch(setupOf({ ...setup, kind: 'singles', format: { warm: true } }), t));
+  const word = (minutes, at) => ({ by: 'watch', match: begun, sentAt: t + at, opened: t + at - 100, minutes: true, warm: { until: t + minutes * 60000, added: minutes - 5 } });
+  const first = { match: begun, matches: [], people: [], warm: { until: t + 5 * 60000 }, opens: null };
+  // a minute added, and another: each is answered by a message and by the context, and the first one's context is the last to come
+  const mine = takeIn(takeIn(first, word(6, 1000)), word(7, 1400));
+  assert.equal(takeIn(mine, word(6, 1000)), mine);
+  assert.deepEqual(takeIn(mine, word(7, 1400)).warm, mine.warm, 'the same one by its other way');
+  assert.equal(takeIn(mine, word(8, 1800)).warm.added, 3);
+  // the warm-up ended meanwhile, or the match let go of: it doesn't come back
+  const ended = takeIn(mine, { ...word(7, 2000), warm: undefined });
+  assert.equal(ended.warm, null);
+  assert.equal(takeIn(ended, word(7, 1400)).warm, null);
+  // a finished match comes by itself, and says nothing of when
+  const over = { ...startMatch(setup, t - 7200000), won: '0' };
+  assert.equal(takeIn(mine, { by: 'watch', finished: endMatch(over, t - 3600000).match }).matches.length, 1);
+  // the Watch's clock put back: what it says counts all the same
+  assert.equal(takeIn(mine, word(9, 1400 - 3600000)).warm.added, 4);
+});
+
 test('players are ticked into the seats one after another, and out again', () => {
   let s = setupOf({ kind: 'doubles' });
   let at = emptySeat(s);

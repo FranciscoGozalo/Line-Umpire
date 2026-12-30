@@ -376,6 +376,16 @@ const WALKS = {
     await w.says({ minutes: true, match, warm: { until: t + 5 * 60000, added: 0 }, opened: opens.at });
     await ends(5);
     await reads('1 min each');
+    // what it said before that, come late by its other way, puts nothing back
+    await w.says({ minutes: true, match, warm: { until: t + 4 * 60000, added: -1 }, opened: opens.at, sentAt: (await w.now()) - 3000 });
+    await w.page.waitForTimeout(150);
+    await ends(5);
+    // the keys stay where they are under a finger, though the time has a figure more from ten minutes on
+    const stood = await more.boundingBox();
+    for (const n of [6, 7, 8, 9, 10, 11]) { await more.click(); await ends(n); }
+    const stands = await more.boundingBox();
+    if (Math.hypot(stands.x - stood.x, stands.y - stood.y) > 0.5) throw new Error(`+ moves from ${JSON.stringify(stood)} to ${JSON.stringify(stands)}`);
+    for (const n of [10, 9, 8, 7, 6, 5]) { await less.click(); await ends(n); }
     // held down it goes on by itself, and no shorter than a minute
     const at = await less.boundingBox();
     await w.page.mouse.move(at.x + 22, at.y + 22);

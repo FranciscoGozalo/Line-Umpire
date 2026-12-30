@@ -36,13 +36,13 @@ function useLeft(until) {
   });
   return Math.max(0, left);
 }
-// "4:32", then Time
-function Left({ until, size }) {
+// "4:32", then Time. room: the height it is given, whatever its size, with the keys' own once they are gone: what is under it stays put
+function Left({ until, size, room }) {
   const C = useColours(); // the card's own: it is asked for within it
   const left = useLeft(until);
   const words = left ? `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}` : 'Time';
   return (
-    <View accessible accessibilityRole="timer" accessibilityLabel={left ? `Warm-up, ${words} left` : 'Time'} style={left ? null : s.time}>
+    <View accessible accessibilityRole="timer" accessibilityLabel={left ? `Warm-up, ${words} left` : 'Time'} style={{ height: room + (left ? 0 : 44), justifyContent: 'center' }}>
       <Tx maxFontSizeMultiplier={1} numberOfLines={1} style={{ color: C.you, fontSize: size, lineHeight: Math.round(size * LINE), fontWeight: '600', letterSpacing: -size * 0.045, fontVariant: ['tabular-nums'] }}>{words}</Tx>
     </View>
   );
@@ -69,16 +69,20 @@ function Ends({ warm }) {
     </Stepper>
   );
 }
-const Clock = ({ warm, setup, w, tall, low }) => (
-  <Card style={[s.card, { minHeight: tall }]}>
-    <Head left={sideLabels(setup).join(' v ')} right={formatWords(setup.format).split(' · ')[0]} />
-    {/* one size from its start to its end, though there is a figure fewer from 9:59 */}
-    <View style={s.clock}>
-      <Left until={warm.until} size={Math.min(low ? 84 : tall ? tall * 0.5 : 130, 170, Math.floor((w - 50) / (warmFor(setup.format) + (warm.added || 0) > 9 ? 3.1 : 2.4)))} />
-      <Ends warm={warm} />
-    </View>
-  </Card>
-);
+function Clock({ warm, setup, w, tall, low }) {
+  const size = (figures) => Math.min(low ? 84 : tall ? tall * 0.5 : 130, 170, Math.floor((w - 50) / figures));
+  return (
+    <Card style={[s.card, { minHeight: tall }]}>
+      <Head left={sideLabels(setup).join(' v ')} right={formatWords(setup.format).split(' · ')[0]} />
+      {/* one size from its start to its end, though there is a figure fewer from 9:59; and in the larger one's room, for the keys not to move
+          from under a finger as it is made ten minutes long */}
+      <View style={s.clock}>
+        <Left until={warm.until} size={size(warmFor(setup.format) + (warm.added || 0) > 9 ? 3.1 : 2.4)} room={Math.round(size(2.4) * LINE)} />
+        <Ends warm={warm} />
+      </View>
+    </Card>
+  );
+}
 
 // The speaker the umpire will be heard from, and a line to set its volume by.
 function Speaker({ names, w }) {
@@ -163,7 +167,6 @@ const s = StyleSheet.create({
   card: { paddingHorizontal: 22, paddingTop: 16, paddingBottom: 15 },
   clock: { flexGrow: 1, alignItems: 'center', justifyContent: 'center' },
   ends: { height: 44, justifyContent: 'center' }, // as tall as the keys are
-  time: { marginVertical: 22 }, // and the card is as it was once they are gone
   when: { flexBasis: 148, flexShrink: 1, alignItems: 'center' }, // the keys stand where they are whatever the time, and within a narrow card
   beside: { flexDirection: 'row', gap: 10 },
   half: { flex: 1 },
