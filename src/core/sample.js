@@ -210,7 +210,8 @@ export function sampleFor(query) {
       broker: brokerFor(q.broker),
       account: accountFor(q.account, past),
       backup: q.cloud ? { at: q.cloud === 'kept' ? AT : 0, waiting: Number(q.cloud) || 0 } : null,
-      warm: q.match === 'warm' ? { until: Date.now() + (long ? long.warmFor * 60000 - 7000 : 272000) } : q.match === 'warmed' ? { until: Date.now() - 4000 } : null,
+      // added=2: made two minutes longer since it began
+      warm: q.match === 'warm' ? { until: Date.now() + (long ? long.warmFor * 60000 - 7000 : 272000) + (Number(q.added) || 0) * 60000, ...(Number(q.added) ? { added: Number(q.added) } : null) } : q.match === 'warmed' ? { until: Date.now() - 4000 } : null,
       rest: q.match === 'rest' ? { until: Date.now() + REST.ends * 1000 - 6000, set: false } : null,
       people: q.past === '0' ? [] : ['Morag', 'Sam', 'Ewan', 'Priya', 'Fiona', 'Callum', 'Lewis', 'Rhona'],
       // said=Priya:Pree-ya: a name typed the way it sounds (Say It As)

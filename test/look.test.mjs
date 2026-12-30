@@ -7,7 +7,7 @@ import { curve, flowIn, heightAt, marksOf, placed, setEnds, setWords, standing, 
 import { asks, boardOf, endMatch, formatOf, formatWords, give, playBegins, readMatch, resultOf, serverOf, servesFirst, setupOf, startMatch, stateOf, tossIs, waiting } from '../src/core/match.js';
 import { rivalryOf, rosterOf, tallyOf } from '../src/core/players.js';
 import { pastMatches, sampleFor } from '../src/core/sample.js';
-import { warmFor } from '../src/core/score.js';
+import { warmBy, warmFor } from '../src/core/score.js';
 import { afresh, emptySeat, lengths, named, nobody, ruled, rules, seat, seatOf, seatsOf, serverPicked, servers, warmUpFor } from '../src/core/setup.js';
 import { asOpened, opens, takeIn } from '../src/core/state.js';
 import { hours, statsOf } from '../src/core/stats.js';
@@ -243,6 +243,32 @@ test('a warm-up is as long as they set it, from one minute to twenty, and five u
   for (const x of [undefined, null, 'a', 0, -3, 21, 1e9, NaN, {}]) assert.equal(warmFor({ warm: true, warmFor: x }), 5, String(x));
   assert.equal(warmFor(null), 5);
   assert.equal(formatWords(ten.format), formatWords(setup.format), 'and no part of what kind of match it was');
+});
+
+// "Allow the warm-up to be increased and reduced after the warm up is already running like the tennis broker does"
+test('a warm-up is made a minute longer or shorter as it runs, as The Tennis Broker’s clocks are', () => {
+  // as its stepsFrom has it: a minute to go at least, 99 at most, and neither once its time is up
+  const can = (left) => [warmBy(left, -1), warmBy(left, 1)];
+  assert.deepEqual([can(300), can(120), can(119), can(1), can(0), can(-5), can(98 * 60), can(99 * 60)], [[true, true], [true, true], [false, true], [false, true], [false, false], [false, false], [true, true], [true, false]]);
+  const t = Date.UTC(2026, 11, 30, 10, 0);
+  const begun = waiting(startMatch(setupOf({ ...setup, kind: 'singles', format: { warm: true } }), t));
+  const warm = { until: t + 300000 };
+  // said on iPhone it is shown at once; and every word since goes together, the last of them the one that counts
+  let said = opens(null, begun, { until: t + 360000 }, t + 1000);
+  assert.deepEqual(asOpened({ match: begun, warm, opens: said }), { match: begun, warm: { until: t + 360000, added: 1 } });
+  said = opens(said, begun, { until: t + 420000 }, t + 2000);
+  assert.deepEqual(asOpened({ match: begun, warm, opens: said }).warm, { until: t + 420000, added: 2 });
+  assert.deepEqual(asOpened({ match: begun, warm: { until: t + 420000, added: 2 }, opens: said }).warm, { until: t + 420000, added: 2 }, 'and nothing more once the Watch has it');
+  assert.deepEqual(asOpened({ match: begun, warm: { until: t + 300000, called: true }, opens: said }).warm, { until: t + 420000, added: 2 }, 'called again at its new end');
+  assert.deepEqual(asOpened({ match: begun, warm, opens: opens(null, begun, { until: t + 180000 }) }).warm, { until: t + 180000, added: -2 });
+  assert.deepEqual(asOpened({ match: begun, warm: { until: t + 360000, added: 1 }, opens: opens(null, begun, { until: t + 300000 }) }).warm, { until: t + 300000 }, 'back to where it was');
+  assert.equal(asOpened({ match: begun, warm, opens: opens(said, begun, { warm: true }) }).warm, null, 'and over is over');
+  // as the Watch says it, until it has done what was said here
+  const mine = { match: begun, matches: [], people: [], warm, opens: said };
+  const told = (more) => takeIn(mine, { by: 'watch', match: begun, sentAt: t + 3000, ...more });
+  assert.deepEqual([told({ warm: { until: t + 360000, added: 1 }, opened: t + 1000 }).opens, told({ warm: { until: t + 420000, added: 2 }, opened: t + 2000 }).opens], [said, null]);
+  assert.deepEqual(told({ warm: { until: t + 420000, added: 2, called: false }, opened: t + 2000 }).warm, { until: t + 420000, added: 2 });
+  assert.deepEqual(told({ warm: { until: t + 300000, added: 0 } }).warm, warm);
 });
 
 test('New Match offers how long a warm-up is where the Watch has one of any length', () => {

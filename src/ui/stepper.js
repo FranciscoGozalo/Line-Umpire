@@ -10,8 +10,8 @@ import { tick } from './touch';
 const HELD = 400; // how long a key is down before it goes on by itself
 const [SLOW, FAST] = [140, 70]; // and then from one step to the next, the first few and the rest
 
-// shown: the figure as it is written, where that is more than the figure itself; said: as it is heard
-export function Stepper({ label, value, least = 0, most, shown, said, onChange }) {
+// shown: the figure as it is written, where that is more than the figure itself; said: as it is heard; children: what stands between the two in its place
+export function Stepper({ label, value, least = 0, most, shown, said, onChange, children }) {
   const C = useColours();
   const T = useType();
   const s = useS();
@@ -36,10 +36,10 @@ export function Stepper({ label, value, least = 0, most, shown, said, onChange }
       accessibilityValue={{ text: said || shown || String(value) }}
       accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
       onAccessibilityAction={(e) => { const by = e.nativeEvent.actionName === 'increment' ? 1 : -1; if (!ends(by)) onChange(value + by); }}
-      style={s.steps}
+      style={[s.steps, children && s.apart]}
     >
       {key(MinusIcon, -1)}
-      <Tx maxFontSizeMultiplier={1.2} numberOfLines={1} style={[T.num, s.figure, shown && s.words]}>{shown || value}</Tx>
+      {children || <Tx maxFontSizeMultiplier={1.2} numberOfLines={1} style={[T.num, s.figure, shown && s.words]}>{shown || value}</Tx>}
       {key(PlusIcon, 1)}
     </View>
   );
@@ -64,6 +64,7 @@ const useS = themed((C) => StyleSheet.create({
   under: { flexDirection: 'column', alignItems: 'flex-start', gap: 6, paddingVertical: 12 },
   name: { flex: 1 },
   steps: { flexDirection: 'row', alignItems: 'center', gap: 2 },
+  apart: { justifyContent: 'center', gap: 12 },
   key: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: C.fill },
   figure: { width: 48, textAlign: 'center', color: C.ink, fontSize: 24, lineHeight: 30, fontWeight: '600', letterSpacing: -0.5 },
   words: { width: 76, fontSize: 19, lineHeight: 26, letterSpacing: -0.3 },

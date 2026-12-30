@@ -13,6 +13,7 @@ import { extname, join, resolve } from 'node:path';
 import { endMatch, give, serverOf, startMatch, takeBack, waiting } from '../src/core/match.js';
 import { trendMatches } from '../src/core/sample.js';
 import { asOpened } from '../src/core/state.js';
+import { clockOf } from '../src/when.js';
 import { STATES } from './preview.mjs';
 
 const require = createRequire(import.meta.url);
@@ -338,6 +339,62 @@ const WALKS = {
     await w.tap('Start on Apple Watch');
     const { start } = await w.told();
     if (start.setup.format.warm !== true || 'warmFor' in start.setup.format) throw new Error(`the Watch is told ${JSON.stringify(start.setup.format)}`);
+  },
+  // "Allow the warm-up to be increased and reduced after the warm up is already running like the tennis broker does, saying when its due to finish"
+  'a warm-up made longer and shorter as it runs': async (w) => {
+    await w.open();
+    const t = await w.now();
+    const match = waiting(played(0, t));
+    const ends = (minutes) => w.page.getByText(new RegExp(`^Ends ${clockOf(t + minutes * 60000)}$`)).waitFor({ timeout: 4000 });
+    const reads = (words) => w.page.getByText(words, { exact: true }).waitFor({ timeout: 4000 });
+    const [less, more] = [w.page.getByLabel('Less', { exact: true }), w.page.getByLabel('More', { exact: true })];
+    // from a Watch app that can't be told, only when it ends
+    await w.says({ match, warm: { until: t + 5 * 60000 } });
+    await w.sees('Warm-Up');
+    await ends(5);
+    if (await more.count()) throw new Error('offers what the Watch can’t do');
+    await w.says({ minutes: true, match, warm: { until: t + 5 * 60000, added: 0 } });
+    await reads('1 min each');
+    // shown at once, whatever the Watch has yet to hear, and the last of them is what it is told
+    await more.click();
+    await ends(6);
+    await reads('1 min added');
+    await more.click();
+    await ends(7);
+    await w.says({ minutes: true, match, warm: { until: t + 5 * 60000, added: 0 } });
+    await ends(7);
+    await reads('2 min added');
+    let { opens } = await w.told();
+    if (opens.until !== t + 7 * 60000 || opens.warm) throw new Error(`the Watch is told ${JSON.stringify(opens)}`);
+    await w.says({ minutes: true, match, warm: { until: t + 7 * 60000, added: 2 }, opened: opens.at });
+    await reads('2 min added');
+    for (const n of [6, 5, 4]) { await less.click(); await ends(n); }
+    await reads('1 min shorter');
+    ({ opens } = await w.told());
+    await w.says({ minutes: true, match, warm: { until: opens.until, added: -1 }, opened: opens.at });
+    // a tap on the Watch shows here
+    await w.says({ minutes: true, match, warm: { until: t + 5 * 60000, added: 0 }, opened: opens.at });
+    await ends(5);
+    await reads('1 min each');
+    // held down it goes on by itself, and no shorter than a minute
+    const at = await less.boundingBox();
+    await w.page.mouse.move(at.x + 22, at.y + 22);
+    await w.page.mouse.down();
+    await reads('3 min shorter');
+    await w.page.waitForTimeout(500);
+    await w.page.mouse.up();
+    await ends(2);
+    await w.page.getByText(/^1:\d\d$/).waitFor({ timeout: 4000 });
+    // Home says until when
+    await w.tap('Close the Scoreboard');
+    await w.sees('Playing Now');
+    await reads(`Warm-up until ${clockOf(t + 2 * 60000)}`);
+    await w.tap('Scoreboard');
+    // its time up, there is nothing left to change
+    await w.later(121000);
+    await reads('Time');
+    await reads(`Ended ${clockOf(t + 2 * 60000)}`);
+    if (await more.count()) throw new Error('offers more of a warm-up that is over');
   },
   // Francisco, 27 December 2026: "Shouldn't toss a coin be part of the match itself?"; "Warm up is before toss"
   'a warm-up, the toss, then the match': async (w) => {

@@ -41,6 +41,8 @@ struct Start: Equatable {
 struct Opens: Equatable {
     let id: String
     let at: Double
+    /// When its warm-up is to be over, made longer or shorter as it runs.
+    let until: Date?
     /// Its warm-up is over, which who serves first says too.
     let warm: Bool
     private let toss: Toss?
@@ -52,6 +54,7 @@ struct Opens: Equatable {
         guard let dict, let id = dict["id"] as? String, !id.isEmpty, let at = (dict["at"] as? NSNumber)?.doubleValue else { return nil }
         self.id = id
         self.at = at
+        until = (dict["until"] as? NSNumber).map { Date(timeIntervalSince1970: $0.doubleValue / 1000) }
         toss = Toss(dict["toss"] as? [String: Any])
         server = (dict["server"] as? NSNumber).flatMap { [0, 1].contains($0.intValue) ? $0.intValue : nil }
         player = (dict["player"] as? NSNumber).flatMap { [0, 1].contains($0.intValue) ? $0.intValue : nil }

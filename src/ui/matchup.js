@@ -7,6 +7,7 @@ import { rivalryOf, statsFor } from '../core/players';
 import { isDecider } from '../core/score';
 import { seats, seatWords } from '../core/setup';
 import { long } from '../core/stats';
+import { clockOf } from '../when';
 import { Card } from './card';
 import { Flow } from './flow';
 import { Ball, oneLine, Rule, Tx } from './kit';
@@ -93,7 +94,7 @@ export function Playing({ match, warm, w, onPress, tall, line, short }) {
   const state = stateOf(match);
   const stats = statsFor(match);
   const names = sideLabels(setup);
-  const now = warm ? 'Warm-up' : match.waits ? 'About to begin' : b.tiebreak === 'match' ? 'Match tie-break' : b.tiebreak ? 'Tie-break' : isDecider(state) ? 'Sudden-death deuce'
+  const now = warm ? `Warm-up until ${clockOf(warm.until)}` : match.waits ? 'About to begin' : b.tiebreak === 'match' ? 'Match tie-break' : b.tiebreak ? 'Tie-break' : isDecider(state) ? 'Sudden-death deuce'
     : setup.format.sets === 1 ? formatWords(setup.format).split(' · ')[0] : `${['First', 'Second', 'Final'][state.sets.length] || 'Final'} set`;
   const points = (side) => b.points[side] || '40';
   const sets = (side) => [...b.sets.map((x) => x[side]), ...(b.games ? [b.games[side]] : [])];

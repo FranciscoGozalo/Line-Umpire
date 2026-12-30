@@ -142,11 +142,15 @@ export const REST = { ends: 90, set: 120 };
 export const TIME = 30;
 /* The warm-up before a match, in minutes: as long as they set it to be (Francisco, 30 December 2026: "could the warm-up be variable, defined
    by the user"), and until then five, the most a chair umpire gives (ITF Duties and Procedures). */
-export const WARM = { least: 1, usual: 5, most: 20 };
+export const WARM = { least: 1, usual: 5, most: 20, clock: 99 };
 export function warmFor(format) {
   const minutes = Math.round(Number(format && format.warmFor));
   return minutes >= WARM.least && minutes <= WARM.most ? minutes : WARM.usual;
 }
+/* As it runs it can be made a minute longer or shorter at a time, as The Tennis Broker's clocks can (Francisco, the same day: "increased and
+   reduced after the warm up is already running like the tennis broker does"): one to go at least, and 99 (WARM.clock) at most. Whether it can
+   be, with so much of it left, in seconds as it is shown; Warm.can on the Watch. */
+export const warmBy = (left, by) => { const whole = Math.floor(left / 60); return by < 0 ? whole > WARM.least : left > 0 && whole < WARM.clock; };
 export function restAfter(s, events) {
   const has = (type) => events.some((e) => e.type === type);
   if (s.over || !has('game')) return 0;

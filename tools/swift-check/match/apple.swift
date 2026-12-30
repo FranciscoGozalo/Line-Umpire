@@ -44,10 +44,13 @@ final class WCSession {
     var match: [String: Any] = [:]
     /// And all of what it was last told.
     var told: [String: Any] = [:]
+    /// Gone, with the Watch not knowing of it yet: what it is asked is lost.
+    var lost = false
     func activate() { delegate?.session(self, activationDidCompleteWith: .activated, error: nil) }
     func updateApplicationContext(_ context: [String: Any]) throws { match = context["match"] as? [String: Any] ?? [:]; told = context }
     func transferUserInfo(_ info: [String: Any]) {}
     func sendMessage(_ message: [String: Any], replyHandler: (([String: Any]) -> Void)?, errorHandler: ((Error) -> Void)?) {
+        if lost { errorHandler?(CocoaError(.fileNoSuchFile)); return }
         if let say = message["say"] as? [[String]] { asked.append((say.flatMap { $0 }, Date())) }
     }
 }

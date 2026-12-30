@@ -49,7 +49,8 @@ const PLAYED = [
 /* And as it opens (Francisco: "Shouldn't toss a coin be part of the match itself?"; "Warm up is before toss"): w the warm-up ended; A and B who
    serves first, by hand; x and y which of the pair; t the coin settled on side 1, S and R what they chose; p Play; u Undo; and said on iPhone,
    W, T and P each with what went before, or b for side 1. How many times iPhone was asked to say something, at which taps, and where it stands;
-   and of a warm-up, what was said as it began, and once it was over, and whether iPhone has been told that it was. g iPhone out of reach, and h
+   and of a warm-up, what was said as it began, and once it was over, whether iPhone has been told that it was, and how many minutes it then has to go
+   and has been made longer by: + and - a minute more or less of it on the Watch, m and i on iPhone. g iPhone out of reach, and h
    here again: a call is kept for it a moment, a warm-up's for longer than a score. */
 /* Raised Arm on or off, which New Match on iPhone has too (src/core/arm.js): a and o turned on and off there; q as iPhone had it long ago; O it and
    F Record Faults turned off on the Watch; r an arm raised. How the Watch then has it, and what it last told iPhone: on or off, "since" once it has
@@ -99,6 +100,19 @@ const OPENED = [
   ['but not while iPhone is out of reach', 'g...', 'opening warming', [], 'warm server 0', '', undefined, 'not called'],
   ['which hears it once it is back, and not again as somebody ends it', 'g.....h.w..', 'opening warming', [2], 'server 0', '', 'warmed_up'],
   ['or, where somebody ends it first, that once', 'g...w.h..', 'opening warming', [3], 'server 0', '', 'warmed_up'],
+  ['gone as its time came, before the Watch knew of it, it hasn’t been called', 'G...', 'opening warming', [], 'warm server 0', '', undefined, 'not called'],
+  ['and is as somebody ends it', 'G...G.w..', 'opening warming', [3], 'server 0', '', 'warmed_up'],
+  // Francisco, 30 December 2026: "Allow the warm-up to be increased and reduced after the warm up is already running like the tennis broker does"
+  ['a minute longer, on the Watch, with nothing said of it', '+.', 'opening warm', [], 'warm server 0', 'warm_up', undefined, 'not called', '6 1'],
+  ['and a minute shorter', '-.', 'opening warm', [], 'warm server 0', 'warm_up', undefined, 'not called', '4 -1'],
+  ['on iPhone too, one after another', 'mm+', 'opening warm', [], 'warm server 0', 'warm_up', undefined, 'not called', '8 3'],
+  ['whichever was tapped last', '+I.', 'opening warm', [], 'warm server 0', 'warm_up', undefined, 'not called', '6 1'],
+  ['shorter only while a minute is left', '------', 'opening warm', [], 'warm server 0', 'warm_up', undefined, 'not called', '2 -3'],
+  ['made longer just before its time, it isn’t called then', '+....', 'opening warming', [], 'warm server 0', '', undefined, 'not called', '1 1'],
+  ['nor made longer here once its time is up', 'f..+.', 'opening warming', [1], 'warm server 0', '', 'warmed_up', 'called', '0 0'],
+  ['but on iPhone, tapped as it came, it goes on, to be called at its new end', 'f..m.', 'opening warming', [1], 'warm server 0', '', 'warmed_up', 'not called', '1 1'],
+  ['with nothing still to be said of the one before it', 'g...m.h..', 'opening warming', [], 'warm server 0', '', undefined, 'not called', '1 1'],
+  ['and heard of a moment after it was to be over, it is called at once', 'J..', 'opening warm', [1], 'warm server 0', 'warm_up', 'warmed_up', 'called', '0 -5'],
   ['the coin says who won it and what they chose, and Play begins', 't..R..p.', 'opening named', [1, 2, 3], 'play begun 0 toss 1 false'],
   ['no point before play', 't..S..0.', 'opening named', [1, 2], 'play 1 toss 1 true'],
   ['Undo is another toss, or another server', 't..S..u.', 'opening named', [1, 2], 'server 1'],
@@ -109,6 +123,12 @@ const OPENED = [
   ['or by hand there', 'W.b.', 'opening warm', [2], 'play begun 1', 'warm_up'],
   ['but not once it is being played', 'A.0.b.', 'opening', [1, 2], 'play begun 0'],
 ];
+
+// asyncAfter may be late by a tenth of its wait, which no simulator shows, so the end of a long warm-up came too late to be said (30 December 2026)
+test('nothing the Watch does at its time waits for it by asyncAfter', () => {
+  const swift = readFileSync(join(root, 'targets/watch/Umpire.swift'), 'utf8');
+  assert.deepEqual(swift.split('\n').filter((line) => /asyncAfter/.test(line) && /timeIntervalSinceNow|\bleft\b/.test(line)), []);
+});
 
 test('faults, lets and a raised arm, as they are called', { skip: there ? false : 'no Swift compiler here' }, async (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'umpire-'));
@@ -131,7 +151,7 @@ test('faults, lets and a raised arm, as they are called', { skip: there ? false 
         assert.ok(!said[n].some((l) => /^(the arm|a twist) is/.test(l)), said[n].join('; '));
       });
     }
-    for (const [n, [what, , , calls, stands, began = '', over, tells]] of OPENED.entries()) {
+    for (const [n, [what, , , calls, stands, began = '', over, tells, ends]] of OPENED.entries()) {
       await t.test(what, () => {
         const lines = said[PLAYED.length + n];
         const all = lines.filter((l) => /^\d/.test(l)).map((l) => l.split(' '));
@@ -140,6 +160,7 @@ test('faults, lets and a raised arm, as they are called', { skip: there ? false 
         assert.equal(plain(lines.find((l) => l.startsWith('begins')).slice(7)), began, lines.join('; '));
         if (over) assert.deepEqual(all.map(([, , ...ids]) => ids.map(plain).join(' ')), [over], lines.join('; '));
         if (tells) assert.equal(lines.find((l) => l.startsWith('told')), `told ${tells}`, lines.join('; '));
+        if (ends) assert.equal(lines.find((l) => l.startsWith('ends in')), `ends in ${ends.replace(' ', ' added ')}`, lines.join('; '));
         assert.equal(lines.find((l) => l.startsWith('opens')).replace(/^opens| {2,}|\s+$/g, ' ').replace(/ +/g, ' ').trim(), stands);
       });
     }

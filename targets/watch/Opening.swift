@@ -5,32 +5,67 @@
 
 import SwiftUI
 
-/// The warm-up: what is left of it, as large as it goes, then Time; and at any moment the way on.
+/// The warm-up: what is left of it, as large as it goes, then Time; when it is over by the clock on the wall, between the two keys that make it a
+/// minute shorter or longer as it runs, as on iPhone (src/screens/Opening.js Ends); and at any moment the way on.
 struct WarmView: View {
     @EnvironmentObject private var umpire: Umpire
     @Environment(\.isLuminanceReduced) private var dimmed
     let warm: Warm
 
     var body: some View {
-        VStack(spacing: 4) {
-            Spacer(minLength: 0)
-            TimelineView(.periodic(from: warm.from, by: 1)) { clock in
-                let left = max(0, Int(warm.until.timeIntervalSince(clock.date).rounded(.up)))
-                VStack(spacing: 0) {
-                    if left > 0 { Text("Warm-Up").font(.system(size: 16, weight: .medium)).foregroundStyle(Color.soft) }
-                    // with the wrist down it may be drawn too seldom for seconds
-                    Text(left == 0 ? "Time" : dimmed ? "\((left + 59) / 60) min" : "\(left / 60):\(left % 60 < 10 ? "0" : "")\(left % 60)")
-                        .font(.system(size: 64, weight: .semibold))
-                        .monospacedDigit()
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.6)
+        GeometryReader { room in
+            let fit = Fit(room.size.width)
+            VStack(spacing: 2) {
+                TimelineView(.periodic(from: warm.from, by: 1)) { clock in
+                    let left = max(0, Int(warm.until.timeIntervalSince(clock.date).rounded(.up)))
+                    VStack(spacing: 0) {
+                        Spacer(minLength: 0)
+                        // with the wrist down it may be drawn too seldom for seconds
+                        Text(left == 0 ? "Time" : dimmed ? "\((left + 59) / 60) min" : "\(left / 60):\(left % 60 < 10 ? "0" : "")\(left % 60)")
+                            .font(.system(size: fit(54, 68), weight: .semibold))
+                            .monospacedDigit()
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.6)
+                            .accessibilityLabel(left == 0 ? "Time" : "Warm-up, \(spoken(left)) left")
+                            .accessibilityAdjustableAction { way in umpire.nudge(way == .increment ? 1 : -1) }
+                        Spacer(minLength: 0)
+                        HStack(spacing: 0) {
+                            if left > 0 { key(-1, "minus", "Take Off a Minute", left, fit) }
+                            VStack(spacing: 0) {
+                                Text(left > 0 ? "Ends" : "Ended").font(.system(size: fit(12, 14))).foregroundStyle(Color.soft)
+                                Text(CourtTimeView.words(warm.until)).font(.system(size: fit(17, 20), weight: .semibold)).monospacedDigit()
+                            }
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.6)
+                            .frame(maxWidth: .infinity)
+                            .accessibilityElement(children: .combine)
+                            if left > 0 { key(1, "plus", "Add a Minute", left, fit) }
+                        }
+                        .frame(height: 44)
+                    }
                 }
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(left == 0 ? "Time" : "Warm-up, \(spoken(left)) left")
+                MainButton(title: "End Warm-Up") { umpire.warmed() }
             }
-            Spacer(minLength: 0)
-            MainButton(title: "End Warm-Up") { umpire.warmed() }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
+    }
+
+    // held down, it goes on by itself
+    private func key(_ by: Int, _ symbol: String, _ name: String, _ left: Int, _ fit: Fit) -> some View {
+        let can = Warm.can(by, left: left)
+        return Button { umpire.nudge(by) } label: {
+            Image(systemName: symbol)
+                .font(.system(size: fit(16, 19), weight: .bold))
+                .frame(width: fit(36, 42), height: fit(36, 42))
+                .background(Circle().fill(Color.white.opacity(0.18)))
+                .frame(width: 46, height: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .buttonRepeatBehavior(.enabled)
+        .disabled(!can)
+        .opacity(can ? 1 : 0.4)
+        .accessibilityLabel(name)
     }
 
     // "1 minute 5 seconds", and "20 seconds" by itself

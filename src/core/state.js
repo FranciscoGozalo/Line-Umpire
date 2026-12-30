@@ -31,9 +31,9 @@ export function readStart(s, now = Date.now()) {
   return startOf(s.setup, Number(s.at), s.until);
 }
 
-/* How a match opens, where that is said here rather than on the Watch (screens/Opening.js): { id, at, warm, toss, server, player, play }, each
-   thing said since the Watch was last heard from: its warm-up is over, who won the toss and what they chose, or who serves first, and
-   play. All of it goes together, as only the latest word reaches a Watch that was away; it does it once (Start.swift Opens), and says so
+/* How a match opens, where that is said here rather than on the Watch (screens/Opening.js): { id, at, until, warm, toss, server, player, play }, each
+   thing said since the Watch was last heard from: when its warm-up is to be over now, that it is over, who won the toss and what they chose, or who
+   serves first, and play. All of it goes together, as only the latest word reaches a Watch that was away; it does it once (Start.swift Opens), and says so
    (opened). Until then it is shown here as it will be (asOpened). */
 export const opens = (was, match, step, now = Date.now()) => ({ ...(was && was.id === match.id ? was : null), ...step, id: match.id, at: now });
 export function asOpened({ match, warm, opens: said }) {
@@ -42,7 +42,8 @@ export function asOpened({ match, warm, opens: said }) {
   if (said.toss) m = tossIs(m, said.toss, m.at);
   if (said.server != null) m = servesFirst(m, said.server, said.player, m.at);
   if (said.play && m.waits === 'play') m = playBegins(m, m.at);
-  return { match: m, warm: said.warm || said.toss || said.server != null ? null : warm };
+  const over = said.warm || said.toss || said.server != null;
+  return { match: m, warm: over || !warm ? null : said.until ? warmTo(warm, said.until) : warm };
 }
 
 // What is called besides the score: a change of ends, who serves as a game begins, and faults.
@@ -67,9 +68,11 @@ export function withMatch(matches, match) {
 // A change of ends being timed, or the longer rest between sets: { until (ms), set }; null for none.
 export const restOf = (r) => (r && typeof r === 'object' && Number(r.until) > 0 ? { until: Number(r.until), set: r.set === true } : null);
 
-/* The warm-up before a match, until it is ended: { until (ms), called }, until being past where nobody has tapped End Warm-Up yet, and called
-   there once iPhone was asked to say that it is over. */
-export const warmOf = (w) => (w && typeof w === 'object' && Number(w.until) > 0 ? { until: Number(w.until), ...(w.called === true ? { called: true } : null) } : null);
+/* The warm-up before a match, until it is ended: { until (ms), added, called }, until being past where nobody has tapped End Warm-Up yet, added
+   the minutes it has been made longer by as it ran (or shorter, below none), and called there once iPhone was asked to say that it is over. */
+export const warmOf = (w) => (w && typeof w === 'object' && Number(w.until) > 0 ? { until: Number(w.until), ...(Number.isInteger(w.added) && w.added ? { added: w.added } : null), ...(w.called === true ? { called: true } : null) } : null);
+// made longer or shorter, to be over then: not called yet, whatever it was
+const warmTo = (warm, until) => { const added = (warm.added || 0) + Math.round((until - warm.until) / 60000); return { until, ...(added ? { added } : null) }; };
 
 /* A finished match put right on its own page: who played, the sets, or how it ended (match.js editMatch). The list as it was where that
    makes no match of it. */

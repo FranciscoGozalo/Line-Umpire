@@ -43,6 +43,8 @@ export const STATES = [
   ['rules', 'screen=new&step=1'], ['rules-one', 'screen=new&step=1&length=one'], ['rules-tiebreak', 'screen=new&step=1&length=tiebreak'], ['rules-court', 'screen=new&step=1&length=pro&until=5&menu=court'], ['rules-court-set', 'screen=new&step=1&until=5'],
   // a warm-up, and how long it is, which opens under it; and as long as one can be, on its clock
   ['rules-warm', 'screen=new&step=1&warm=5'], ['rules-warm-long', 'screen=new&step=1&length=one&warm=20&until=5'], ['warm-long', 'screen=board&match=warm&warm=20'],
+  // made longer and shorter as it runs; and with a Watch app from before it could be, which has only when it ends
+  ['warm-added', 'screen=board&match=warm&added=12'], ['warm-shorter', 'screen=board&match=warm&warm=8&added=-3'], ['warm-old', 'screen=board&match=warm&arm=none'],
   ['warm', 'screen=board&match=warm'], ['warm-time', 'screen=board&match=warmed&speaker=JBL%20Flip%206'], ['first', 'screen=board&match=first'], ['first-speaker', 'screen=board&match=first&speaker=Bose%20SoundLink%20Flex&hearing=speaker'], ['first-doubles', 'screen=board&match=first2'], ['first-coin', 'screen=board&match=first&menu=coin&won=1'], ['first-coin-pair', 'screen=board&match=first2&menu=coin&won=0'], ['ready', 'screen=board&match=ready'], ['ready-pair', 'screen=board&match=pair'],
   ['rules-singles', 'screen=new&step=1&names=again'],
   // Raised Arm among the rules: on, where the Watch can't watch for one, and with a Watch app from before it

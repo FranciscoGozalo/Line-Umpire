@@ -5,11 +5,11 @@
 import React, { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { asks, formatWords, playNames, sampleOf, sideLabels } from '../core/match';
-import { warmFor } from '../core/score';
+import { WARM, warmFor } from '../core/score';
 import { serverPicked, servers } from '../core/setup';
 import { hear, stopHearing, useHearing } from '../hearing';
 import { previewMenu } from '../preview';
-import { canServe, opening, setSound, useUmpire } from '../umpire';
+import { canServe, nudge, opening, setSound, useUmpire } from '../umpire';
 import { Card } from '../ui/card';
 import { HearRound } from '../ui/hear';
 import { FlagIcon, SpeakerIcon } from '../ui/icons';
@@ -18,12 +18,14 @@ import { Head, Setting } from '../ui/matchup';
 import { Page, usePaneWidth, useShape } from '../ui/page';
 import { SpeakerCapsule, useSpeaker } from '../ui/speaker';
 import { LINE } from '../ui/shape';
-import { useColours } from '../ui/theme';
+import { Stepper } from '../ui/stepper';
+import { useColours, useType } from '../ui/theme';
+import { clockOf } from '../when';
 import Toss from './Toss';
 
 const LARGEST = { phone: [46, 36], closed: [44, 34], tall: [52, 44], open: [66, 52], low: [32, 28] }; // names, in singles and in doubles
 
-// How much of the warm-up is left, "4:32", drawn again each second; then Time, until somebody ends it.
+// How much of the warm-up is left, in seconds, drawn again each of them; then none, until somebody ends it.
 function useLeft(until) {
   const left = Math.ceil((until - Date.now()) / 1000);
   const [, tick] = useState(0);
@@ -32,22 +34,48 @@ function useLeft(until) {
     const next = setTimeout(() => tick((n) => n + 1), Math.max(50, until - Date.now() - (left - 1) * 1000));
     return () => clearTimeout(next);
   });
-  return left > 0 ? `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}` : 'Time';
+  return Math.max(0, left);
 }
+// "4:32", then Time
 function Left({ until, size }) {
   const C = useColours(); // the card's own: it is asked for within it
-  const words = useLeft(until);
+  const left = useLeft(until);
+  const words = left ? `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}` : 'Time';
   return (
-    <View style={s.clock} accessible accessibilityRole="timer" accessibilityLabel={words === 'Time' ? 'Time' : `Warm-up, ${words} left`}>
+    <View accessible accessibilityRole="timer" accessibilityLabel={left ? `Warm-up, ${words} left` : 'Time'}>
       <Tx maxFontSizeMultiplier={1} numberOfLines={1} style={{ color: C.you, fontSize: size, lineHeight: Math.round(size * LINE), fontWeight: '600', letterSpacing: -size * 0.045, fontVariant: ['tabular-nums'] }}>{words}</Tx>
     </View>
   );
 }
-const Clock = ({ until, setup, w, tall, low }) => (
+/* When it is over, by the clock on the wall, between the two keys that make it a minute shorter or longer as it runs (Francisco, 30 December 2026:
+   "Allow the warm-up to be increased and reduced after the warm up is already running like the tennis broker does, saying when its due to finish
+   (time wise too)"); and under it what a key does, then what they have come to, as The Tennis Broker's clocks say it (ui/ClockKeys.js there). No keys
+   once its time is up. */
+function Ends({ warm }) {
+  const T = useType();
+  const { minutes } = useUmpire();
+  const left = useLeft(warm.until);
+  const whole = Math.floor(left / 60);
+  const [at, by] = [clockOf(warm.until), warm.added || 0];
+  const when = <Tx maxFontSizeMultiplier={1.2} numberOfLines={1} style={[T.head, T.num]}>{`${left ? 'Ends' : 'Ended'} ${at}`}</Tx>;
+  if (!left || !minutes) return <View style={s.ends}>{when}</View>;
+  return (
+    <Stepper label="Warm-up clock" value={whole} least={WARM.least} most={WARM.clock} said={`Ends at ${at}`} onChange={(to) => nudge(to - whole)}>
+      <View style={s.when}>
+        {when}
+        <Tx maxFontSizeMultiplier={1.2} numberOfLines={1} style={T.foot}>{by ? `${Math.abs(by)} min ${by > 0 ? 'added' : 'shorter'}` : '1 min each'}</Tx>
+      </View>
+    </Stepper>
+  );
+}
+const Clock = ({ warm, setup, w, tall, low }) => (
   <Card style={[s.card, { minHeight: tall }]}>
     <Head left={sideLabels(setup).join(' v ')} right={formatWords(setup.format).split(' · ')[0]} />
     {/* one size from its start to its end, though there is a figure fewer from 9:59 */}
-    <Left until={until} size={Math.min(low ? 84 : tall ? tall * 0.5 : 130, 170, Math.floor((w - 50) / (warmFor(setup.format) > 9 ? 3.1 : 2.4)))} />
+    <View style={s.clock}>
+      <Left until={warm.until} size={Math.min(low ? 84 : tall ? tall * 0.5 : 130, 170, Math.floor((w - 50) / (warmFor(setup.format) + (warm.added || 0) > 9 ? 3.1 : 2.4)))} />
+      <Ends warm={warm} />
+    </View>
   </Card>
 );
 
@@ -85,7 +113,7 @@ export default function Opening({ match, warm, home, end }) {
   const said = toss ? `${spoken(setup, toss.won)} won the toss and chose to ${toss.serve ? 'serve' : 'receive'}.` : null;
   const page = warm ? {
     title: 'Warm-Up',
-    left: <Clock until={warm.until} setup={setup} w={left} tall={tall} low={low} />,
+    left: <Clock warm={warm} setup={setup} w={left} tall={tall} low={low} />,
     foot: <Go title="End Warm-Up" onPress={() => opening({ warm: true })} />,
   } : {
     title: choosing ? 'Who Serves First?' : 'Ready to Play?',
@@ -133,6 +161,8 @@ const s = StyleSheet.create({
   parts: { gap: 18 },
   card: { paddingHorizontal: 22, paddingTop: 16, paddingBottom: 15 },
   clock: { flexGrow: 1, alignItems: 'center', justifyContent: 'center' },
+  ends: { height: 44, justifyContent: 'center' }, // as tall as the keys are
+  when: { minWidth: 128, alignItems: 'center' },
   beside: { flexDirection: 'row', gap: 10 },
   half: { flex: 1 },
   coin: { width: 36, height: 36, borderRadius: 18, backgroundColor: '#D5DAD7', borderWidth: 3, borderColor: '#F1F4F2', boxShadow: '0 0 0 1px rgba(15, 21, 18, 0.18)' }, // the silver one it is (ui/coin.js)

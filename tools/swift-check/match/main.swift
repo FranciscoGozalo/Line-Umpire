@@ -4,8 +4,9 @@
 // Ana's name changed to Anna on iPhone; s the score put at three games to two and 40–15; c the court booked for one more second; e the match
 // ended on iPhone, as side 1 couldn't go on; a and o Raised Arm turned on and off among a match's rules on iPhone, q as iPhone had it long
 // ago, O and F it and Record Faults turned off on the Watch. As it opens: w the warm-up ended; A and B who serves first, by hand; x and y which of the pair; D and C the deuce or the ad
-// court they receive in, and z x with a second tap straight after, where the deuce court has come up under the finger; g iPhone gone out of
-// reach and h here again; t the
+// court they receive in, and + and - the warm-up made a minute longer or shorter on the Watch, m and i on iPhone, I there a moment before now, and J there to have been over
+// three seconds ago; and z x with a second tap straight after, where the deuce court has come up under the finger; g iPhone gone out of
+// reach and h here again, and G gone, or back, with the Watch not knowing of it; t the
 // coin settled on side 1, S and R what they chose; p Play; and said on iPhone, W, T (the toss) and P each told of with what went before, or b
 // for side 1. The second is what is on: faults called, arm watched for, twist too, workout for a match that is
 // one, named for Ana and Ben playing, pairs for
@@ -38,10 +39,10 @@ DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
 var tapped: [Date] = []
 // what iPhone says of how it opens, all of it so far each time
 var opens: [String: Any] = [:]
-func told(_ more: [String: Any]) {
+func told(_ more: [String: Any], ago: Double = 0) {
     opens.merge(more) { $1 }
     opens["id"] = umpire.match?.id
-    opens["at"] = Match.now()
+    opens["at"] = Match.now() - ago
     var told = phone.receivedApplicationContext
     told["opens"] = opens
     umpire.session(phone, didReceiveApplicationContext: told)
@@ -70,7 +71,11 @@ func play(_ n: Int, waited: TimeInterval = 0) {
             told["dropped"] = ["Ana"]
             umpire.session(phone, didReceiveApplicationContext: told)
         case "w": umpire.warmed()
+        case "+", "-": umpire.nudge(tap == "+" ? 1 : -1)
+        case "m", "i", "I": if let warm = umpire.warm { told(["until": (warm.until.timeIntervalSince1970 + (tap == "m" ? 60 : -60)) * 1000], ago: tap == "I" ? 1500 : 0) }
+        case "J": told(["until": Match.now() - 3000])
         case "g", "h": phone.isReachable = tap == "h"
+        case "G": phone.lost.toggle()
         case "A", "B": umpire.first(tap == "B" ? 1 : 0)
         case "x", "y": if let side = umpire.asks { umpire.serves(side, tap == "y" ? 1 : 0) }
         case "D", "C": umpire.takes(tap == "D" ? .deuce : .ad)
@@ -123,7 +128,11 @@ func tell() -> Never {
     if let match = umpire.match, match.isOver { print("over", match.result) }
     if says.contains("opening"), let match = umpire.match { print("opens", umpire.warm == nil ? "" : "warm", match.waits?.rawValue ?? "play begun", match.setup.server, match.server.map { "\($0)" } ?? "", match.toss.map { "toss \($0.won) \($0.serve)" } ?? "") }
     // whether iPhone was last told that the warm-up has been called as over
-    if let warm = phone.told["warm"] as? [String: Any] { print("told", warm["called"] as? Bool == true ? "called" : "not called") }
+    if let warm = phone.told["warm"] as? [String: Any] {
+        print("told", warm["called"] as? Bool == true ? "called" : "not called")
+        // how long it has to go, in minutes, and how many longer or shorter it has been made
+        print("ends in", Int((((warm["until"] as? Double ?? 0) - Match.now()) / 60000).rounded(.up)), "added", warm["added"] as? Int ?? 0)
+    }
     // the court they receive in, whether it is being asked, and what iPhone was last told of it and of the heart
     if says.contains("sides"), let match = umpire.match {
         let beats = phone.match["beats"] as? String ?? ""

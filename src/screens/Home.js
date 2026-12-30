@@ -114,7 +114,7 @@ export default function Home({ go, tab }) {
   let card;
   let rest;
   if (live) {
-    card = <Playing match={live} warm={!!warm} w={left} onPress={() => go('board')} tall={tall} line={kind === 'open' ? h - head - pad.b - 250 : kind === 'phone' ? 190 : kind === 'closed' ? 160 : 0} short={kind === 'low'} />;
+    card = <Playing match={live} warm={warm} w={left} onPress={() => go('board')} tall={tall} line={kind === 'open' ? h - head - pad.b - 250 : kind === 'phone' ? 190 : kind === 'closed' ? 160 : 0} short={kind === 'low'} />;
     rest = (
       <View style={s.parts}>
         <Rows>

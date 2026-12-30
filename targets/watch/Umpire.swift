@@ -49,6 +49,12 @@ struct Warm: Equatable {
     let until: Date
     /// iPhone has been asked to say that it is over.
     var called = false
+    /// How many minutes longer it has been made since it began, on either; below none, shorter.
+    var added = 0
+
+    /// − and + as it runs, a minute at a time, as The Tennis Broker's clocks have them: one to go at least, and 99 at most (warmBy, src/core/score.js).
+    /// left: in seconds, as it is shown.
+    static func can(_ by: Int, left: Int) -> Bool { by < 0 ? left / 60 > 1 : left > 0 && left / 60 < 99 }
 }
 
 /// A half being held down, and what letting go of it will say of the point.
@@ -109,9 +115,11 @@ final class Umpire: NSObject, ObservableObject {
     private var lastTap = Date.distantPast
     private var captionWork: DispatchWorkItem? = nil
     private var litWork: DispatchWorkItem? = nil
-    private var restWork: [DispatchWorkItem] = []
-    private var warmWork: DispatchWorkItem? = nil
-    private var courtWork: [DispatchWorkItem] = []
+    private var restWork: [DispatchSourceTimer] = []
+    private var warmWork: DispatchSourceTimer? = nil
+    /// When it was last made longer or shorter here (ms): what iPhone said of it before then is out of date.
+    private var nudged: Double = 0
+    private var courtWork: [DispatchSourceTimer] = []
     private var heldWork: [DispatchWorkItem] = []
     // what was being held for as the finger left, for the point that lifting it gives a moment later
     private var letGo: (held: Held, at: Date)? = nil
@@ -161,8 +169,7 @@ final class Umpire: NSObject, ObservableObject {
         feels(saved["feel"] as? [String: Any] ?? [:])
         if let until = saved["booked"] as? Double, until > Date().timeIntervalSince1970 { booked = Date(timeIntervalSince1970: until) }
         if let until = saved["warm"] as? Double, let match, match.waits == .server {
-            warmUp(until: Date(timeIntervalSince1970: until))
-            warm?.called = saved["warmCalled"] as? Bool ?? false
+            warmUp(until: Date(timeIntervalSince1970: until), called: saved["warmCalled"] as? Bool ?? false, added: saved["warmAdded"] as? Int ?? 0)
         }
         if WCSession.isSupported() {
             WCSession.default.delegate = self
@@ -195,7 +202,7 @@ final class Umpire: NSObject, ObservableObject {
         guard shown == nil else { return }
         var out: [String: Any] = ["next": setup.plain, "settings": settings.plain, "people": people, "says": says.plain, "started": started, "cleared": cleared, "renamed": renamed, "opened": opened, "armAt": armAt, "twistAt": twistAt, "feel": feel]
         if let match { out["match"] = match.plain }
-        if let warm { out["warm"] = warm.until.timeIntervalSince1970 }
+        if let warm { out["warm"] = warm.until.timeIntervalSince1970; out["warmAdded"] = warm.added }
         if warmCalled { out["warmCalled"] = true }
         if let booked { out["booked"] = booked.timeIntervalSince1970 }
         UserDefaults.standard.set(out, forKey: Umpire.key)
@@ -281,7 +288,7 @@ final class Umpire: NSObject, ObservableObject {
     private func asked(_ word: Opens) {
         guard let match, word.id == match.id, word.at > opened else { return }
         opened = word.at
-        if word.warm { stopWarm() }
+        if word.warm { stopWarm() } else if let until = word.until, word.at > nudged { warmTo(until) }
         let next = word.done(match)
         if next != match { return open(next) }
         keep()
@@ -357,9 +364,7 @@ final class Umpire: NSObject, ObservableObject {
         for minutes in Match.courtLeft {
             let at = until.addingTimeInterval(-60 * TimeInterval(minutes))
             guard at > Date() else { continue }
-            let work = DispatchWorkItem { [weak self] in self?.courtLeft(minutes, at) }
-            courtWork.append(work)
-            DispatchQueue.main.asyncAfter(deadline: .now() + at.timeIntervalSinceNow, execute: work)
+            courtWork.append(timer(at) { [weak self] in self?.courtLeft(minutes, at) })
         }
     }
     private func courtLeft(_ minutes: Int, _ at: Date) {
@@ -367,11 +372,7 @@ final class Umpire: NSObject, ObservableObject {
         guard let match, !match.isOver, courtUntil != nil, at.timeIntervalSinceNow > -30 else { return }
         // a point just given is called first
         let since = Date().timeIntervalSince(lastTap)
-        guard since > 5 else {
-            let work = DispatchWorkItem { [weak self] in self?.courtLeft(minutes, at) }
-            courtWork.append(work)
-            return DispatchQueue.main.asyncAfter(deadline: .now() + 5.1 - since, execute: work)
-        }
+        guard since > 5 else { return courtWork.append(timer(Date().addingTimeInterval(5.1 - since)) { [weak self] in self?.courtLeft(minutes, at) }) }
         let words = minutes == 0 ? "Court time is up" : "\(minutes) minutes left"
         WKInterfaceDevice.current().play(.notification)
         flash(words)
@@ -383,21 +384,38 @@ final class Umpire: NSObject, ObservableObject {
 
     /// As long as they have set it to be, called as it starts, and felt and called as it is over. The match is there already, for iPhone to
     /// show, and who serves first is next, as soon as somebody ends it: at any time.
-    private func warmUp(until: Date) {
-        warm = Warm(from: until.addingTimeInterval(-TimeInterval((match?.setup.format.warmFor ?? Format.warmUsual) * 60)), until: until)
+    private func warmUp(until: Date, called: Bool = false, added: Int = 0) {
+        warm = Warm(from: until.addingTimeInterval(-TimeInterval((match?.setup.format.warmFor ?? Format.warmUsual) * 60)), until: until, called: called, added: added)
         warmWork?.cancel()
-        guard until > Date() else { return }
-        let work = DispatchWorkItem { [weak self] in
-            // with the app asleep meanwhile, too late to be said
-            guard let self, self.warm != nil, let match = self.match, until.timeIntervalSinceNow > -30 else { return }
+        // with the app asleep meanwhile, or iPhone's word of it out of reach, too late to be said
+        let late = { until.timeIntervalSinceNow <= -30 }
+        guard !called, !late() else { return }
+        warmWork = timer(until) { [weak self] in
+            guard let self, self.warm != nil, let match = self.match, !late() else { return }
             WKInterfaceDevice.current().play(.notification)
             AccessibilityNotification.Announcement("Time.").post()
             self.warm?.called = true
             self.say(match.warmed, within: 20)
             self.keep()
         }
-        warmWork = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + until.timeIntervalSinceNow, execute: work)
+    }
+
+    /// A minute more or less of it, tapped here as it runs (Francisco, 30 December 2026: "Allow the warm-up to be increased and reduced after the warm up
+    /// is already running like the tennis broker does"). This match's alone: the next is as long as Format says.
+    func nudge(_ by: Int) {
+        guard let warm, Warm.can(by, left: Int(warming.rounded(.up))) else { return }
+        nudged = Match.now()
+        warmTo(warm.until.addingTimeInterval(Double(by) * 60))
+        WKInterfaceDevice.current().play(.click)
+        keep()
+        tell()
+    }
+    /// Over then instead, here or as iPhone says, and called then, whether or not it had been.
+    private func warmTo(_ until: Date) {
+        guard let warm else { return }
+        if warm.called { unsaid = nil }
+        warmUp(until: until, added: warm.added + Int((until.timeIntervalSince(warm.until) / 60).rounded()))
+        played()
     }
 
     /// How much of it is left, in seconds; none without one.
@@ -620,12 +638,7 @@ final class Umpire: NSObject, ObservableObject {
         let until = from.addingTimeInterval(TimeInterval(seconds))
         guard until > Date() else { return }
         rest = Rest(from: from, until: until, set: seconds > 90)
-        let time = DispatchWorkItem { [weak self] in self?.time() }
-        let over = DispatchWorkItem { [weak self] in self?.playOn() }
-        restWork = [time, over]
-        let left = until.timeIntervalSinceNow
-        DispatchQueue.main.asyncAfter(deadline: .now() + max(0, left - TimeInterval(Score.time)), execute: time)
-        DispatchQueue.main.asyncAfter(deadline: .now() + left, execute: over)
+        restWork = [timer(until.addingTimeInterval(-TimeInterval(Score.time))) { [weak self] in self?.time() }, timer(until) { [weak self] in self?.playOn() }]
     }
 
     private func stopRest() {
@@ -652,6 +665,16 @@ final class Umpire: NSObject, ObservableObject {
 
     private func played() {
         if wantsWorkout { Workout.shared.tapped() }
+    }
+
+    /// Something to do at its time, however long that is off. asyncAfter saves power by being late, by up to a tenth of the wait and a minute at most
+    /// (_dispatch_after in Apple's libdispatch), which no simulator shows: a long warm-up, or a court booked for an hour, was over too late to be said.
+    private func timer(_ at: Date, _ work: @escaping () -> Void) -> DispatchSourceTimer {
+        let timer = DispatchSource.makeTimerSource(flags: .strict, queue: .main)
+        timer.schedule(wallDeadline: .now() + max(0, at.timeIntervalSinceNow), leeway: .milliseconds(50))
+        timer.setEventHandler(handler: work)
+        timer.resume()
+        return timer
     }
 
     /// The match is over, and iPhone is sent it. Its workout ends a moment later, as an Undo may have it go on; what it
@@ -889,7 +912,7 @@ final class Umpire: NSObject, ObservableObject {
         if !refused.isEmpty { out["refused"] = refused }
         if let rest { out["rest"] = ["until": (rest.until.timeIntervalSince1970 * 1000).rounded(), "set": rest.set] as [String: Any] }
         if let tossing { out["toss"] = tossing }
-        if let warm { out["warm"] = ["until": (warm.until.timeIntervalSince1970 * 1000).rounded(), "called": warmCalled] as [String: Any] }
+        if let warm { out["warm"] = ["until": (warm.until.timeIntervalSince1970 * 1000).rounded(), "called": warmCalled, "added": warm.added] as [String: Any] }
         do { try WCSession.default.updateApplicationContext(out) } catch { NSLog("[Umpire] not left for iPhone: %@", String(describing: error)) }
         guard inReach else { return }
         if let say { out["say"] = say }
@@ -898,6 +921,14 @@ final class Umpire: NSObject, ObservableObject {
             if say != nil { NSLog("[Umpire] said by iPhone: %@", (reply["said"] as? NSNumber)?.boolValue == true ? "yes" : "no") }
         }, errorHandler: { error in
             NSLog("[Umpire] iPhone was not reached: %@", String(describing: error))
+            // gone as a warm-up's time came, before the Watch knew of it: it is called as somebody ends it
+            guard say != nil else { return }
+            DispatchQueue.main.async {
+                guard self.warmCalled else { return }
+                self.warm?.called = false
+                self.keep()
+                self.tell()
+            }
         })
     }
 

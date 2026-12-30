@@ -16,8 +16,9 @@ import { playedIn, readRenames, renamed, renaming } from './core/rename';
 import { keptAs, linked, readLinks, readSayings, withSaying } from './core/groups';
 import { linesWith, tossLines } from './core/ahead';
 import { heardOf, idsOf, lineId } from './core/lines';
+import { warmBy } from './core/score';
 import { afresh, without } from './core/setup';
-import { PEOPLE_KEPT, calledOn, corrected, leftIn, letGo, letGoIfLeft, opens, readEnded, readMatches, readStart, remember, saysOf, startOf, takeIn } from './core/state';
+import { PEOPLE_KEPT, asOpened, calledOn, corrected, leftIn, letGo, letGoIfLeft, opens, readEnded, readMatches, readStart, remember, saysOf, startOf, takeIn } from './core/state';
 import { closeSample } from './sample';
 import { fileStore } from './store';
 import { forgetSummary, prepareSummary } from './summary';
@@ -240,16 +241,23 @@ export function callOff() {
   scoreboard(false);
 }
 
-/* How it opens, said here (screens/Opening.js), which the Watch does: { warm: true } for its warm-up over, { toss: { won, serve } }, { server,
+/* How it opens, said here (screens/Opening.js), which the Watch does: { until } for its warm-up made longer or shorter (nudge), { warm: true } for it over, { toss: { won, serve } }, { server,
    player } for who serves first, and { play: true }. A warm-up ended before its time is over is called here, at once, as a toss made here is;
    once it is, the Watch has called it. */
 export function opening(step) {
   if (!playing() || !state.match.waits) return;
+  const { warm } = asOpened(state);
   // a Watch from before 1.5.0 (20) doesn't say whether it has called it, which it does as its time comes
-  const called = state.warm && (state.minutes ? state.warm.called : state.warm.until <= Date.now());
-  if (step.warm && state.sound && state.warm && !called) { const call = toSay(warmed(state.match)); if (call.length) say(call); }
+  const called = warm && (state.minutes ? warm.called : warm.until <= Date.now());
+  if (step.warm && state.sound && warm && !called) { const call = toSay(warmed(state.match)); if (call.length) say(call); }
   set({ opens: opens(state.opens, state.match, step) });
   share();
+}
+/* A minute more or less of the warm-up as it runs (core/score.js warmBy). Shown at once; the Watch has it end then, and be called then. Only where
+   the Watch would (minutes): one from before it would go on to its own end. */
+export function nudge(by) {
+  const { warm } = asOpened(state);
+  if (warm && state.minutes && warmBy(Math.ceil((warm.until - Date.now()) / 1000), by)) opening({ until: warm.until + by * 60000 });
 }
 
 /* ---------- the end of it ---------- */
