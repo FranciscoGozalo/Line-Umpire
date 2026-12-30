@@ -1098,6 +1098,10 @@ broker uses, what should vary, where required is the text"; "scores are always t
   app archived by GitHub's Mac from 555d2cb, run 52609440775, and signed here), on Francisco's "Do everything yourself": "Tennis Umpire" under
   the icon; the double pinch a let while Raised Arm is on; Double Twist for an ace, with Practise and its readings; Receiving Side asked once a set
   in doubles; the heart's line kept all through a match. The same runtime as 1.5.0 (16) and (17), so an update reaches the three.
+- **The nineteenth update to 1.5.0**, sent on 30 December 2026 at 22:58 UTC to builds 16 to 21 (update group
+  `7a532953-96bc-47e3-b1f4-72f2feb9bbf1`, from `claude/umpire` 2520c44; JavaScript only; Francisco: "Send the update once it passes"): the six modern
+  styles of music and how they are asked for (Its styles are modern, above), and a set's time in the Match Report to the second. Checked
+  here: 500 tests and the Watch's 85, 57 walks. The music itself has been heard by nobody yet.
 - **The eighteenth update to 1.5.0**, sent on 30 December 2026 at 22:19 UTC to builds 16 to 21 (update group
   `eeb9754d-274d-49ae-a2d8-3bedfd5ff097`, from `claude/umpire` 6c67b28; JavaScript only): Apple Intelligence's sentence on a match followed live,
   written on iPhone after each game and sent with the match (the website and its Privacy Policy went live first, at 22:18), and the Match
