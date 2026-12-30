@@ -1272,7 +1272,7 @@ for reading a players list (src/broker.js).
   requires"): the words and addresses, Sports with Health & Fitness second, the copyright, the review's notes and contact, the age rating's
   answers (none of any of it, then), third-party content declared (Apple Weather, the voice) and the sixteen screenshots. Written again on
   30 December (Francisco: "Finish everything"): the words say what the site says, with Trends, the arm and the wrist in them and that an
-  Apple Watch is needed. Build 19 is chosen, and all twenty-six pictures were taken again and put on the page (iPhone's ten, iPhone Duo's
+  Apple Watch is needed. Build 20 is chosen (19 until 12:15 UTC that day), and all twenty-six pictures were taken again and put on the page (iPhone's ten, iPhone Duo's
   ten, new, and Apple Watch's six, whose clock says 10:10 as Apple's own do, where the ones before said 2:01), Trends among them; a
   headline of two sentences breaks between them ("You play. / It just knows."). Health or Wellness Topics is answered Yes since then,
   which makes the app 9+ (12+ in Vietnam, 10+ in Brazil): Apple counts exercise and diet advice there, and Trends has a tip on drinking,
