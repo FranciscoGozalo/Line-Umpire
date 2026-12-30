@@ -23,7 +23,8 @@ final class Arm {
     // which of the two are watched for, and who hears of it
     private var raises = false, twists = false
     private var then: ((Said) -> Void)? = nil
-    /// Where a twist or a raised arm is practised (PractiseView): what was made of each, whether it would do or not, and nothing said in a match.
+    /// Where a twist or a raised arm is practised (Practise.swift): what was made of each, whether it would do or not. A match in play comes
+    /// first: begun from iPhone, it can take the page they are practised on away.
     var practised: ((Twist.Seen) -> Void)? = nil { didSet { look() } }
     var lifted: ((Raise.Seen) -> Void)? = nil { didSet { look() } }
 
@@ -49,12 +50,11 @@ final class Arm {
             guard let self, let seen else { return }
             let swing = (seen.rotationRate.y * seen.rotationRate.y + seen.rotationRate.z * seen.rotationRate.z).squareRoot()
             if self.raises || self.lifted != nil, let made = self.raise.sees(seen.timestamp, hand: self.worn.hand(seen.gravity.x, left: self.left), turn: swing) {
-                if let lifted = self.lifted { lifted(made) } else if made.made == .fault { self.then?(.raised) }
+                if self.raises { if made.made == .fault { self.then?(.raised) } } else { self.lifted?(made) }
             }
             // along the forearm is across the screen
             guard self.twists || self.practised != nil, let made = self.twist.sees(seen.timestamp, roll: seen.rotationRate.x, swing: swing) else { return }
-            if let practised = self.practised { return practised(made) }
-            if made.made == .ace { self.then?(.twisted) }
+            if self.twists { if made.made == .ace { self.then?(.twisted) } } else { self.practised?(made) }
         }
     }
 

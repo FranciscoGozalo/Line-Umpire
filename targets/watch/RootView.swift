@@ -15,11 +15,11 @@ struct RootView: View {
                 } else {
                     TabView(selection: $umpire.page) {
                         if let warm = umpire.warm { WarmView(warm: warm).tag(0) } else { CourtView(front: umpire.page == 0).tag(0) }
-                        // not while the coin's page is over the court: with nothing on it to scroll, the Digital Crown's bar beside it was
-                        // this page's, as if there were more of the toss below
-                        if !umpire.tossIsOpen { MoreView(page: $umpire.page).tag(1) }
+                        MoreView(page: $umpire.page).tag(1)
                     }
                     .tabViewStyle(.verticalPage)
+                    // with a page over the match, watchOS 27 made its two dots into a white bar beside that page, as if there were more of it below
+                    .scrollIndicators(umpire.covers > 0 ? .never : .automatic)
                     .onChange(of: umpire.page) { _, page in if Sample.touching { NSLog("[Umpire] touch: page %d", page) } }
                 }
             }
@@ -293,7 +293,7 @@ struct ResultView: View {
                 if let measured = match.body {
                     MeasuredView(of: measured)
                 } else if umpire.settings.workout && Workout.shared.refused {
-                    note("Heart rate and calories weren’t measured. On iPhone, go to Settings, Privacy & Security, Health, then Umpire.")
+                    note("Heart rate and calories weren’t measured. On iPhone, go to Settings, Privacy & Security, Health, then Tennis Umpire.")
                 }
                 note("See its numbers and make a reel on iPhone.")
                 MainButton(title: "Done") { umpire.done() }

@@ -7,12 +7,11 @@ import SwiftUI
 import WatchKit
 
 /// One look for the three: what was made of the last try, what to do next, and how it has gone so far.
-private struct Tried<More: View>: View {
+private struct Tried: View {
     let title: String
     let detail: String
     let counts: Bool
     let soFar: [String]
-    @ViewBuilder let more: More
 
     var body: some View {
         ScrollView {
@@ -22,16 +21,18 @@ private struct Tried<More: View>: View {
                     .foregroundStyle(counts ? Color.lime : Color.white)
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
+                    .padding(.horizontal, 10)
                     .accessibilityAddTraits(.isHeader)
                 Text(detail)
                     .font(.system(size: 15))
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
-                more
                 if !soFar.isEmpty {
                     VStack(spacing: 1) { ForEach(soFar, id: \.self) { Text($0) } }
                         .font(.system(size: 13).monospacedDigit())
                         .foregroundStyle(Color.soft)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
                         .padding(.top, 6)
                 }
             }
@@ -53,7 +54,7 @@ struct PractiseTwistView: View {
     @State private var counted = 0
 
     var body: some View {
-        Tried(title: title(seen), detail: detail(seen), counts: seen?.made == .ace, soFar: soFar) { EmptyView() }
+        Tried(title: title(seen), detail: detail(seen), counts: seen?.made == .ace, soFar: soFar)
             .onAppear {
                 // for its photograph (Sample)
                 if umpire.shown == "practised" { (seen, tried, counted) = (Twist.Seen(made: .ace, turns: 4, quick: 9.4, far: 1.08), 5, 4) }
@@ -101,19 +102,23 @@ struct PractiseTwistView: View {
 struct PractiseArmView: View {
     @EnvironmentObject private var umpire: Umpire
     @Environment(\.scenePhase) private var phase
+    @Environment(\.dismiss) private var dismiss
     @State private var seen: Raise.Seen? = nil
     @State private var tried = 0
     @State private var counted = 0
     @State private var able = true
 
     var body: some View {
-        Tried(title: title(seen), detail: detail(seen), counts: able && seen?.made == .fault, soFar: soFar) { EmptyView() }
+        Tried(title: title(seen), detail: detail(seen), counts: able && seen?.made == .fault, soFar: able ? soFar : [])
             .onAppear {
                 // for its photograph (Sample)
                 if umpire.shown == "practisedarm" { (seen, tried, counted) = (Raise.Seen(made: .fault, quick: 10.2, took: 0.34), 5, 4) }
                 guard umpire.shown == nil else { return }
+                Workout.shared.lost = { dismiss() }
                 begin()
                 Arm.shared.lifted = { made in
+                    // with the wrist up it is seen without a workout, but not with the arm down
+                    guard able else { return }
                     seen = made
                     tried += 1
                     if made.made == .fault { counted += 1 }
@@ -125,20 +130,27 @@ struct PractiseArmView: View {
                 // the Watch has just been tapped, so it is being read: which way up it is then is the way it is worn
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { Arm.shared.tapped() }
             }
-            // looked at again after it had been left alone
-            .onChange(of: phase) { _, now in if now == .active, umpire.shown == nil { begin() } }
+            // allowed on iPhone meanwhile
+            .onChange(of: phase) { _, now in if now == .active, !able, umpire.shown == nil { begin() } }
             .onDisappear {
                 Arm.shared.lifted = nil
+                Workout.shared.lost = nil
                 Workout.shared.practised()
             }
     }
 
-    private func begin() { Workout.shared.practise { able = $0 } }
+    private func begin() {
+        Workout.shared.practise { can in
+            let could = able
+            able = can
+            if could, !can { say(title(nil), detail(nil)) }
+        }
+    }
 
     private var soFar: [String] {
         guard let seen else { return [] }
         // one that didn't begin with the arm by the side has no start to be timed from
-        return ["\(counted) of \(tried) counted"] + (seen.took > 0 ? [String(format: "Speed %.1f · Up in %.2f s", seen.quick, seen.took)] : [])
+        return ["\(counted) of \(tried) counted"] + (seen.made != .start && seen.took > 0 ? [String(format: "Speed %.1f · Up in %.2f s", seen.quick, seen.took)] : [])
     }
     private func title(_ seen: Raise.Seen?) -> String {
         guard able else { return "Not Available" }
@@ -149,11 +161,11 @@ struct PractiseArmView: View {
         case .start: return "Start Lower"
         case .round: return "Not Straight"
         case .low: return "Too Low"
-        case .dropped: return "Too Short"
+        case .dropped: return "Not Held"
         }
     }
     private func detail(_ seen: Raise.Seen?) -> String {
-        guard able else { return "Raised Arm needs Umpire to add workouts. On iPhone, go to Settings, Privacy & Security, Health, then Umpire." }
+        guard able else { return "Raised Arm needs Umpire to add workouts. On iPhone, go to Settings, Privacy & Security, Health, then Tennis Umpire." }
         guard let seen else { return "Let it hang by your side, then raise it sharply, straight up, until you feel a tap." }
         switch seen.made {
         case .fault: return "That counts."
@@ -161,50 +173,81 @@ struct PractiseArmView: View {
         case .start: return "Let your arm hang by your side first."
         case .round: return "Raise it straight up, without swinging it round."
         case .low: return "Point your hand straight up."
-        case .dropped: return "Keep it up until you feel a tap."
+        case .dropped: return "Hold it straight up, and still, until you feel a tap."
         }
     }
 }
 
 /// The index finger and thumb tapped together twice, Apple's Double Tap: the match's own button, Let while a raised arm is for faults and Fault
-/// otherwise (Umpire.pinchLets), pressed with no hand on the screen. watchOS says only when it felt one, so there is no reading, and nothing of a miss.
+/// otherwise (Umpire.pinchLets), pressed with no hand on the screen. watchOS presses a button for it and says nothing else, so there is no
+/// reading, and nothing of a miss; and only one that is on the screen, so the button keeps to the foot of it, whatever the words over it take. A
+/// finger on the button is said to be one, and isn't counted.
 struct PractiseTapView: View {
+    private enum Felt { case pinched, touched }
+
     @EnvironmentObject private var umpire: Umpire
+    @State private var last: Felt? = nil
+    @State private var waited = false
     @State private var counted = 0
-    @State private var lit = false
+    @State private var lit = 0
+    @State private var finger = Date.distantPast
 
     private var word: String { umpire.pinchLets ? "Let" : "Fault" }
 
     var body: some View {
-        Tried(title: counted > 0 ? word : "Tap Twice", detail: counted > 0 ? "That counts." : "With your wrist raised, tap your index finger and thumb together twice.",
-              counts: counted > 0, soFar: counted > 0 ? ["\(counted) counted"] : []) {
-            Press(tall: 40, lit: lit, tap: felt) {
-                Text(word)
-                    .font(.system(size: 17, weight: .semibold))
-                    .foregroundStyle(lit ? Color.onLime : Color.white)
+        Tried(title: title(last), detail: detail(last), counts: last == .pinched, soFar: counted > 0 ? ["\(counted) counted"] : [])
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                // whether a finger pressed it is known only once the touch has been heard of too
+                Press(tall: 40, lit: lit > 0, tap: { DispatchQueue.main.async { felt(Date().timeIntervalSince(finger) > 0.5 ? .pinched : .touched) } }) {
+                    Text(word)
+                        .font(.system(size: 17, weight: .semibold))
+                        .foregroundStyle(lit > 0 ? Color.onLime : Color.white)
+                }
+                .modifier(Pinch(on: true))
+                .simultaneousGesture(TapGesture().onEnded { finger = Date() })
+                .padding(.top, 10)
+                .padding(.horizontal, 4)
+                // the words go out under it as they are scrolled
+                .background { LinearGradient(colors: [.black.opacity(0), .black], startPoint: .top, endPoint: .center).ignoresSafeArea() }
             }
-            .modifier(Pinch(on: true))
-            .padding(.top, 8)
-            .padding(.horizontal, 4)
-            if counted == 0 {
-                Text("If nothing happens, make sure Double Tap is on. On Apple Watch, go to Settings, then Gestures.")
-                    .font(.system(size: 13))
-                    .foregroundStyle(Color.soft)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.top, 8)
+            .onAppear {
+                // for its photographs (Sample)
+                if umpire.shown == "practisedtap" { (last, counted) = (.pinched, 3) }
+                if umpire.shown == "practisetapoff" { waited = true }
             }
-        }
-        .onAppear { if umpire.shown == "practisedtap" { counted = 3 } }
+            // nothing after a while: the Watch has it turned off, most likely, which an app can't ask it
+            .task {
+                guard umpire.shown == nil, (try? await Task.sleep(nanoseconds: 10_000_000_000)) != nil, last == nil else { return }
+                waited = true
+                say(title(nil), detail(nil))
+            }
     }
 
-    private func felt() {
-        let this = counted + 1
-        counted = this
-        lit = true
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { if counted == this { lit = false } }
+    private func title(_ felt: Felt?) -> String {
+        switch felt {
+        case nil: return waited ? "Nothing Yet?" : "Double Tap"
+        case .pinched?: return word
+        case .touched?: return "Touched"
+        }
+    }
+    private func detail(_ felt: Felt?) -> String {
+        switch felt {
+        // two lines of each, clear of the button on the smallest Watch too
+        case nil: return waited ? "Turn on Double Tap in Settings, Gestures." : "Tap your finger and thumb together twice."
+        case .pinched?: return "That counts."
+        case .touched?: return "Tap finger and thumb, not the screen."
+        }
+    }
+
+    private func felt(_ how: Felt) {
+        last = how
+        if how == .pinched {
+            counted += 1
+            lit += 1
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { lit -= 1 }
+        }
         // felt as it is in a match
-        WKInterfaceDevice.current().play(umpire.pinchLets ? .retry : .click)
-        say(word, "That counts.")
+        WKInterfaceDevice.current().play(how == .pinched && umpire.pinchLets ? .retry : .click)
+        say(title(how), detail(how))
     }
 }

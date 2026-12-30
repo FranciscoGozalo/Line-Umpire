@@ -109,8 +109,9 @@ struct Raise {
     private func lift(to top: Int) -> Seen {
         // back to where it was last at rest and low, which is where the lift began
         guard let rest = seen[..<top].lastIndex(where: { $0.turn <= feel.calm && $0.hand < feel.low }) else { return Seen(made: .start, quick: 0, took: 0) }
-        // one raised slowly is as good as at rest all the way up: it began where it last hung
-        let hung = seen[rest].hand <= feel.down ? rest : seen[..<rest].lastIndex { $0.hand <= feel.down }
+        // one raised slowly is as good as at rest all the way up: it began where it last hung, a moment before. One that had been waiting higher
+        // than that began there, too high, however fast it then went
+        let hung = seen[rest].hand <= feel.down ? rest : seen[..<rest].lastIndex { $0.hand <= feel.down && seen[rest].at - $0.at <= 1 }
         let from = hung ?? rest
         // how fast it got, over two moments together: a knock on the wrist, which is one, counts for half
         var swung = 0.0, fastest = 0.0
@@ -120,7 +121,7 @@ struct Raise {
             fastest = max(fastest, turn)
         }
         let lifted = asin(min(1, max(-1, seen[top].hand))) - asin(min(1, max(-1, seen[from].hand))), took = seen[top].at - seen[from].at
-        let made: Made = hung == nil ? .start : hung != rest || took > feel.within || fastest < feel.quick ? .slow : lifted < feel.straight * swung ? .round : .fault
+        let made: Made = hung == nil ? .start : took > feel.within || fastest < feel.quick ? .slow : hung != rest ? .start : lifted < feel.straight * swung ? .round : .fault
         return Seen(made: made, quick: fastest, took: took)
     }
 

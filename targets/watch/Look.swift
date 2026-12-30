@@ -58,5 +58,19 @@ struct Ball: View {
 
 extension View {
     /// A page over the match (Set Score, the toss): on a ground of its own, or the lime under it glows through watchOS's glass.
-    func sheetLook() -> some View { tint(Color.key).presentationBackground(Color.black) }
+    func sheetLook() -> some View { modifier(OverTheMatch()) }
+}
+
+private struct OverTheMatch: ViewModifier {
+    @EnvironmentObject private var umpire: Umpire
+
+    func body(content: Content) -> some View {
+        content
+            .tint(Color.key)
+            .presentationBackground(Color.black)
+            // its own, where it has more than fits: only the match's are away while it is over them (RootView)
+            .scrollIndicators(.automatic)
+            .onAppear { umpire.covers += 1 }
+            .onDisappear { umpire.covers = max(0, umpire.covers - 1) }
+    }
 }

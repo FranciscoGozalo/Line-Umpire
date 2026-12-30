@@ -101,8 +101,8 @@ final class Umpire: NSObject, ObservableObject {
     let shown: String?
     /// The page on screen in a match: the court, or what is below it (RootView). A half slid upwards turns to it too (CourtView).
     @Published var page = 0
-    /// The coin's own page is over the court (RootView).
-    @Published private(set) var tossIsOpen = false
+    /// How many pages are over it (sheetLook): the toss, Set Score and the rest.
+    @Published var covers = 0
     private static let key = "umpire"
     private var lastTap = Date.distantPast
     private var captionWork: DispatchWorkItem? = nil
@@ -202,7 +202,6 @@ final class Umpire: NSObject, ObservableObject {
     /// The page of the toss is open, and then the coin is in the air with the side it will settle on: iPhone hears of both, to have
     /// ready whatever may be said of whoever wins it (src/core/ahead.js tossLines).
     func tossOpen(_ open: Bool) {
-        tossIsOpen = open
         tossing = open ? ["setup": playing.plain, "way": tosses + 1] : nil
         tell()
     }
@@ -965,7 +964,7 @@ extension Umpire: WCSessionDelegate {
 enum Sample {
     static func asked() -> String? {
         let words = UserDefaults.standard.string(forKey: "umpireShow") ?? ""
-        return ["start", "first", "pair", "toss", "tossing", "tossed", "tossfilm", "which", "ready", "side", "switch", "siding", "moredoubles", "players", "format", "deuce", "warmup", "options", "faults", "arm", "twist", "practise", "practised", "practisearm", "practisedarm", "practisetap", "practisedtap", "match", "long", "called", "ace", "winner", "won", "fault", "let", "second", "double", "advantage", "sudden", "rest", "time", "warm", "warmed", "tiebreak", "alone", "pro", "serves", "doubles", "names", "plain", "more", "morearm", "moretwist", "server", "put", "court", "ending", "retired", "over"].contains(words) ? words : nil
+        return ["start", "first", "pair", "toss", "tossing", "tossed", "tossfilm", "which", "ready", "side", "switch", "siding", "moredoubles", "players", "format", "deuce", "warmup", "options", "faults", "arm", "twist", "practise", "practised", "practisearm", "practisedarm", "practisetap", "practisetapoff", "practisedtap", "match", "long", "called", "ace", "winner", "won", "fault", "let", "second", "double", "advantage", "sudden", "rest", "time", "warm", "warmed", "tiebreak", "alone", "pro", "serves", "doubles", "names", "plain", "more", "morearm", "moretwist", "server", "put", "court", "ending", "retired", "over"].contains(words) ? words : nil
     }
 
     /// A real match, played by itself on the simulator with the iPhone app beside it (-umpirePlay 0f011f0, f Fault, l Let, r an arm raised, a
@@ -1075,6 +1074,6 @@ enum Sample {
         if what == "over" { m.measured(Measured(kcal: 486, heart: 139, peak: 172, metres: 3420)) }
         // the next quarter of an hour but two
         if ["more", "morearm", "moretwist", "court"].contains(what) { m.court(until: Match.courtTimes()[2]) }
-        umpire.sample(none ? nil : m, setup: setup, people: ["Morag", "Sam", "Ewan", "Priya", "Callum"], caption: caption, lit: lit, faults: what != "plain", arm: ["arm", "morearm", "practisearm", "practisedarm", "practisetap", "practisedtap"].contains(what), twist: ["twist", "practise", "practised", "moretwist"].contains(what), rest: rest, held: held, warm: warm)
+        umpire.sample(none ? nil : m, setup: setup, people: ["Morag", "Sam", "Ewan", "Priya", "Callum"], caption: caption, lit: lit, faults: what != "plain", arm: ["arm", "morearm", "practisearm", "practisedarm", "practisetap", "practisetapoff", "practisedtap"].contains(what), twist: ["twist", "practise", "practised", "moretwist"].contains(what), rest: rest, held: held, warm: warm)
     }
 }

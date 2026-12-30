@@ -42,7 +42,7 @@ struct StartView: View {
                 case "court": CourtTimeView { path.removeLast() }
                 case "practise": PractiseTwistView()
                 case "practisearm": PractiseArmView()
-                case "practisetap": PractiseTapView()
+                case "practisetap", "practisetapoff": PractiseTapView()
                 default: OptionsView()
                 }
             }
@@ -215,7 +215,7 @@ struct OptionsView: View {
             }
             Toggle(isOn: Binding(get: { umpire.settings.workout }, set: { on in umpire.change { $0.workout = on } })) {
                 words("Match as a Workout", Workout.shared.refused && umpire.settings.workout
-                    ? "Umpire can’t add workouts. On iPhone, go to Settings, Privacy & Security, Health, then Umpire."
+                    ? "Umpire can’t add workouts. On iPhone, go to Settings, Privacy & Security, Health, then Tennis Umpire."
                     : "Keeps the score on screen and adds your match to Fitness.")
             }
         }
