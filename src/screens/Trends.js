@@ -46,7 +46,7 @@ function Form({ t, onPoints }) {
         <Pressable onPress={onPoints} accessibilityRole="button" accessibilityLabel={`Points won: ${points.words}${changeSaid(points)}`} accessibilityHint="Says what it means" style={({ pressed }) => [s.under, { borderColor: C.line, opacity: pressed ? 0.6 : 1 }]}>
           <View style={s.grow}>
             <Tx style={T.foot}>Points won</Tx>
-            <Tx maxFontSizeMultiplier={1.3} style={[s.points, T.num, { color: C.ink }]}>{points.words}<Tx style={[T.soft, s.from]}>{points.diff ? `  ${points.diff > 0 ? 'up' : 'down'} from ${points.was}` : '  as it was'}</Tx></Tx>
+            <Tx maxFontSizeMultiplier={1.3} style={[s.points, T.num, { color: C.ink }]}>{points.words}<Tx style={[T.soft, s.from]}>{points.diff ? `  ${points.diff > 0 ? 'up' : 'down'} from\u00a0${points.was}` : '  as it was'}</Tx></Tx>
           </View>
           <Spark values={points.line} colour={C.lime} w={96} h={34} />
           <Chevron dir="right" size={14} color={C.faint} />
