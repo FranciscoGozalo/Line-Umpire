@@ -179,6 +179,8 @@ const pointsOf = (n) => `${n} ${n === 1 ? 'point' : 'points'}`;
 const tall = (words, broke) => { const need = words.length * (broke ? 6.1 : 5.9) + (broke ? 44 : 0); return 22 + (need <= 306 ? 0 : Math.ceil(need / 280) - 1) * 14; };
 // a set's or a game's points and how long it took, at the end of its line; neither of games nobody saw
 const ends = ({ points, took }) => `<i>${esc(points || '')}</i><i>${esc(took || '')}</i>`;
+// a set's time as its games' are written, to the second, so that they add up to it, and the sets to the match
+const timed = (seconds) => (seconds < 3600 ? clock(seconds) : `${Math.floor(seconds / 3600)}:${clock(seconds % 3600).padStart(5, '0')}`);
 // Each set's games: how it stood after each, how it went that way, its points and its time, with the set's own over them.
 function gamesOf(match, stats, names) {
   const out = [];
@@ -198,7 +200,7 @@ function gamesOf(match, stats, names) {
   return out.filter(Boolean).map((x) => {
     const seen = !x.of.some((g) => g.unseen);
     const seconds = x.of.reduce((n, g) => n + g.seconds, 0);
-    return { ...x, score: x.rows[x.rows.length - 1].after, points: seen ? pointsOf(x.of.reduce((n, g) => n + g.points[0] + g.points[1], 0)) : null, took: seen && seconds > 0 ? long(Math.max(1, Math.round(seconds / 60))) : null };
+    return { ...x, score: x.rows[x.rows.length - 1].after, points: seen ? pointsOf(x.of.reduce((n, g) => n + g.points[0] + g.points[1], 0)) : null, took: seen && seconds > 0 ? timed(seconds) : null };
   });
 }
 const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);

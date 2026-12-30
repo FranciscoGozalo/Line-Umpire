@@ -1093,7 +1093,8 @@ broker uses, what should vary, where required is the text"; "scores are always t
   written on iPhone after each game and sent with the match (the website and its Privacy Policy went live first, at 22:18), and the Match
   Report's line for every game, with its points and its time, the totals of each set and the match, and the promise under the app's name (all
   above). Checked here: 499 tests and the Watch's 85, 57 walks, 72 kinds of report measured, and a match followed on the live site in three
-  languages. TestFlight's notes of build 21 say so. The builds before 21 lack four of its recordings, so those calls go unsaid there. Not
+  languages. TestFlight's notes of build 21 say so. Printed on real iOS afterwards, singles and doubles (Mac run 52850925677): right, but that
+  the sets' times, rounded to a minute, didn't add up to the match's; they are to the second since, for the next update. The builds before 21 lack four of its recordings, so those calls go unsaid there. Not
   tried by anyone: Apple's own model writing those sentences, which only an iPhone with Apple Intelligence can show.
 - **The seventeenth update to 1.5.0**, sent on 30 December 2026 at 04:01 UTC to builds 16, 17, 18 and 19 (update group
   `b5f107f1-6cbd-45b6-97aa-565e11b7a56c`, from `claude/umpire` 621f2ff; JavaScript only), the first that reaches build 19: words cut at the text

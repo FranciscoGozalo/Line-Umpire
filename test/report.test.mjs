@@ -62,7 +62,13 @@ test('every game has a line of its own, with its points and its time, and each s
     });
     const sets = [...html.matchAll(/<h3 class="set"><b>[^<]+<\/b><span>([^<]+)<\/span><i>([^<]*)<\/i><i>([^<]*)<\/i><\/h3>/g)];
     assert.deepEqual(sets.map((s) => s[1]), resultOf(m).sets.map((s) => s.join('–')));
-    if (!stats.unseen) assert.equal(sets.reduce((n, s) => n + parseInt(s[2], 10), 0), stats.played);
+    if (!stats.unseen) {
+      assert.equal(sets.reduce((n, s) => n + parseInt(s[2], 10), 0), stats.played);
+      // the times add up as they are read: the games to their set, and the sets to the match
+      const secondsOf = (t) => t.split(':').reduce((n, x) => n * 60 + Number(x), 0);
+      assert.equal(sets.reduce((n, s) => n + secondsOf(s[3]), 0), games.reduce((n, g) => n + secondsOf(g[5]), 0));
+      assert.ok(sets.every((s) => /^(\d:)?\d{1,2}:\d\d$/.test(s[3])), sets.map((s) => s[3]).join(' '));
+    }
     assert.match(html, new RegExp(`Every game<span>${stats.list.length} games · ${stats.unseen ? '' : `${stats.played} points · `}`));
     // and no two of its parts go by one name
     const heads = [...html.matchAll(/<h2[^>]*>([^<]+)/g)].map((x) => x[1]);
