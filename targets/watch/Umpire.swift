@@ -47,7 +47,7 @@ struct Rest: Equatable {
 struct Warm: Equatable {
     let from: Date
     let until: Date
-    /// The umpire has said that it is over.
+    /// iPhone has been asked to say that it is over.
     var called = false
 }
 
@@ -160,7 +160,10 @@ final class Umpire: NSObject, ObservableObject {
         twistAt = saved["twistAt"] as? Double ?? 0
         feels(saved["feel"] as? [String: Any] ?? [:])
         if let until = saved["booked"] as? Double, until > Date().timeIntervalSince1970 { booked = Date(timeIntervalSince1970: until) }
-        if let until = saved["warm"] as? Double, let match, match.waits == .server { warmUp(until: Date(timeIntervalSince1970: until)) }
+        if let until = saved["warm"] as? Double, let match, match.waits == .server {
+            warmUp(until: Date(timeIntervalSince1970: until))
+            warm?.called = saved["warmCalled"] as? Bool ?? false
+        }
         if WCSession.isSupported() {
             WCSession.default.delegate = self
             WCSession.default.activate()
@@ -193,6 +196,7 @@ final class Umpire: NSObject, ObservableObject {
         var out: [String: Any] = ["next": setup.plain, "settings": settings.plain, "people": people, "says": says.plain, "started": started, "cleared": cleared, "renamed": renamed, "opened": opened, "armAt": armAt, "twistAt": twistAt, "feel": feel]
         if let match { out["match"] = match.plain }
         if let warm { out["warm"] = warm.until.timeIntervalSince1970 }
+        if warmCalled { out["warmCalled"] = true }
         if let booked { out["booked"] = booked.timeIntervalSince1970 }
         UserDefaults.standard.set(out, forKey: Umpire.key)
     }
@@ -323,8 +327,9 @@ final class Umpire: NSObject, ObservableObject {
         WKInterfaceDevice.current().play(.start)
         let warms = next.setup.format.warm
         if warms { warmUp(until: Date().addingTimeInterval(TimeInterval(next.setup.format.warmFor * 60))) }
-        // its first call waits for who serves first, but for its warm-up's, whose page says what it is
-        said(warms ? next.warming : [], shown: [])
+        // its first call waits for who serves first, but for its warm-up's, whose page says what it is: made as the app opens, it may be a
+        // while before iPhone is in reach
+        said(warms ? next.warming : [], shown: [], within: 10)
         if settings.workout { Workout.shared.start() }
     }
 
@@ -388,25 +393,33 @@ final class Umpire: NSObject, ObservableObject {
             WKInterfaceDevice.current().play(.notification)
             AccessibilityNotification.Announcement("Time.").post()
             self.warm?.called = true
-            self.say(match.warmed)
+            self.say(match.warmed, within: 20)
+            self.keep()
         }
         warmWork = work
         DispatchQueue.main.asyncAfter(deadline: .now() + until.timeIntervalSinceNow, execute: work)
     }
 
+    /// It has been called as over: not so if that call is still waiting for iPhone to be in reach.
+    private var warmCalled: Bool { warm?.called == true && unsaid == nil }
+
     private func stopWarm() {
         warmWork?.cancel()
         warmWork = nil
-        if warm != nil { warm = nil }
+        guard warm != nil else { return }
+        warm = nil
+        // nor is it said any more that it has started
+        unsaid = nil
     }
 
     /// The warm-up is over, its time up or not: called now, unless it was as its time came. Ended on iPhone, it is called there (asked, above).
     func warmed() {
-        guard let over = warm, let match else { return }
+        guard warm != nil, let match else { return }
+        let called = warmCalled
         stopWarm()
         lastTap = Date()
         WKInterfaceDevice.current().play(.click)
-        said(over.called ? [] : match.warmed, shown: [])
+        said(called ? [] : match.warmed, shown: [])
         played()
     }
 
@@ -788,22 +801,23 @@ final class Umpire: NSObject, ObservableObject {
     // MARK: What is said
 
     /// A call in the match: kept and told, on the screen for a moment (shown, where that isn't all of it), and said by iPhone.
-    private func said(_ call: [Line], shown: [Line]? = nil, shot: Shot? = nil) {
+    private func said(_ call: [Line], shown: [Line]? = nil, shot: Shot? = nil, within: TimeInterval = 4) {
         keep()
         show(shown ?? call, shot)
         guard match != nil else { return tell() }
-        say(call)
+        say(call, within: within)
     }
 
     /// Has iPhone say it, where it is calling; the Watch itself never makes a sound. What is asked for is each sentence's own
-    /// recording and what stands in for it, and iPhone says whichever it has (Voice.swift).
-    private func say(_ call: [Line]) {
+    /// recording and what stands in for it, and iPhone says whichever it has (Voice.swift). within: how long it is still worth saying, for an
+    /// iPhone out of reach meanwhile; a score is soon out of date.
+    private func say(_ call: [Line], within: TimeInterval = 4) {
         unsaid = nil
         let parts = call.map { $0.ids }.filter { !$0.isEmpty }
         guard !parts.isEmpty else { return tell() }
         if board, inReach { return tell(say: parts) }
         // out of reach for a moment, or told only now of a match it will call: a match's first call, most often
-        unsaid = (parts, Date().addingTimeInterval(4))
+        unsaid = (parts, Date().addingTimeInterval(within))
         tell()
     }
 
@@ -873,7 +887,7 @@ final class Umpire: NSObject, ObservableObject {
         if !refused.isEmpty { out["refused"] = refused }
         if let rest { out["rest"] = ["until": (rest.until.timeIntervalSince1970 * 1000).rounded(), "set": rest.set] as [String: Any] }
         if let tossing { out["toss"] = tossing }
-        if let warm { out["warm"] = ["until": (warm.until.timeIntervalSince1970 * 1000).rounded()] }
+        if let warm { out["warm"] = ["until": (warm.until.timeIntervalSince1970 * 1000).rounded(), "called": warmCalled] as [String: Any] }
         do { try WCSession.default.updateApplicationContext(out) } catch { NSLog("[Umpire] not left for iPhone: %@", String(describing: error)) }
         guard inReach else { return }
         if let say { out["say"] = say }
@@ -890,7 +904,10 @@ final class Umpire: NSObject, ObservableObject {
         guard shown == nil, inReach else { return }
         let late = unsaid
         unsaid = nil
-        if let late, board, late.until > Date() { tell(say: late.parts) } else { tell() }
+        if let late, board, late.until > Date() { return tell(say: late.parts) }
+        // too late by now: a warm-up that is over is called as somebody ends it
+        if late != nil { warm?.called = false }
+        tell()
     }
 
     private func heard(_ dict: [String: Any]) {
@@ -920,8 +937,8 @@ final class Umpire: NSObject, ObservableObject {
             self.people = Array(self.people.prefix(60))
             self.keep()
             if let ended = Ended(dict["ended"] as? [String: Any]), ended.ends(self.match) { self.endMatch(at: self.match?.at, retired: ended.retired) }
-            if self.board, self.unsaid != nil { self.reached() }
             if let word = Opens(dict["opens"] as? [String: Any]) { self.asked(word) }
+            if self.board, self.unsaid != nil { self.reached() }
             // last, so that its first call is made with all of the above
             if let start = Start(dict["start"] as? [String: Any]) { self.asked(start) }
         }

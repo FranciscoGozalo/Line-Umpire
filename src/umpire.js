@@ -242,7 +242,9 @@ export function callOff() {
    once it is, the Watch has called it. */
 export function opening(step) {
   if (!playing() || !state.match.waits) return;
-  if (step.warm && state.sound && state.warm && state.warm.until > Date.now()) { const call = toSay(warmed(state.match)); if (call.length) say(call); }
+  // a Watch from before 1.5.0 (20) doesn't say whether it has called it, which it does as its time comes
+  const called = state.warm && (state.minutes ? state.warm.called : state.warm.until <= Date.now());
+  if (step.warm && state.sound && state.warm && !called) { const call = toSay(warmed(state.match)); if (call.length) say(call); }
   set({ opens: opens(state.opens, state.match, step) });
   share();
 }

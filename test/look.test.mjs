@@ -221,6 +221,8 @@ test('the warm-up comes before a match, and is no part of how long it was', () =
   const begun = startMatch(warm, t);
   const mine = takeIn({ match: null, matches: [], people: [] }, { by: 'watch', match: begun, sentAt: t, warm: { until: t + 300000 } });
   assert.deepEqual(mine.warm, { until: t + 300000 });
+  const over = (called) => takeIn(mine, { by: 'watch', match: begun, sentAt: t + 1000, warm: { until: t + 300000, called } }).warm;
+  assert.deepEqual([over(true), over(false)], [{ until: t + 300000, called: true }, { until: t + 300000 }], 'whether it has been called as over');
   assert.equal(takeIn(mine, { by: 'watch', match: playBegins(begun, t + 100000), sentAt: t + 100000 }).warm, null);
   assert.equal(takeIn(mine, { by: 'watch', sentAt: t + 100000 }).warm, null, 'nor without a match');
 });

@@ -4,12 +4,13 @@
 // Ana's name changed to Anna on iPhone; s the score put at three games to two and 40–15; c the court booked for one more second; e the match
 // ended on iPhone, as side 1 couldn't go on; a and o Raised Arm turned on and off among a match's rules on iPhone, q as iPhone had it long
 // ago, O and F it and Record Faults turned off on the Watch. As it opens: w the warm-up ended; A and B who serves first, by hand; x and y which of the pair; D and C the deuce or the ad
-// court they receive in, and z x with a second tap straight after, where the deuce court has come up under the finger; t the
+// court they receive in, and z x with a second tap straight after, where the deuce court has come up under the finger; g iPhone gone out of
+// reach and h here again; t the
 // coin settled on side 1, S and R what they chose; p Play; and said on iPhone, W, T (the toss) and P each told of with what went before, or b
 // for side 1. The second is what is on: faults called, arm watched for, twist too, workout for a match that is
 // one, named for Ana and Ben playing, pairs for
-// two each; opening not to have it opened already, warm to have a warm-up, and warming to be opened again with one it kept, a second and a
-// half before it is over.
+// two each; opening not to have it opened already, warm to have a warm-up, warming to be opened again with one it kept, a second and a
+// half before it is over, and far to begin with iPhone out of reach.
 // What iPhone was asked to say comes back a line at a time: which tap was the last before it, how long after it, and which recordings. (From
 // that tap, as a Mac lets every timer run up to a tenth late.)
 import Foundation
@@ -18,6 +19,7 @@ setvbuf(stdout, nil, _IONBF, 0)
 let taps = Array(CommandLine.arguments[1]), says = CommandLine.arguments[2]
 let phone = WCSession.default
 phone.receivedApplicationContext = ["board": true, "says": ["ends": true, "server": false, "faults": says.contains("faults")] as [String: Any]]
+phone.isReachable = !says.contains("far")
 let warming = says.contains("warming")
 if warming {
     let kept = Match(Setup(["kind": "singles", "format": ["warm": true, "warmFor": 12] as [String: Any]]), waits: .server)
@@ -68,6 +70,7 @@ func play(_ n: Int, waited: TimeInterval = 0) {
             told["dropped"] = ["Ana"]
             umpire.session(phone, didReceiveApplicationContext: told)
         case "w": umpire.warmed()
+        case "g", "h": phone.isReachable = tap == "h"
         case "A", "B": umpire.first(tap == "B" ? 1 : 0)
         case "x", "y": if let side = umpire.asks { umpire.serves(side, tap == "y" ? 1 : 0) }
         case "D", "C": umpire.takes(tap == "D" ? .deuce : .ad)
@@ -119,6 +122,8 @@ func tell() -> Never {
     print("arm", umpire.settings.arm ? "on" : "off", umpire.settings.faults ? "faults" : "no faults", "told", (arm?["on"] as? Bool).map { $0 ? "on" : "off" } ?? "nothing", (arm?["at"] as? Double ?? 0) > 1000 ? "since" : "as it was", arm?["can"] as? Bool == false ? "cannot" : "can")
     if let match = umpire.match, match.isOver { print("over", match.result) }
     if says.contains("opening"), let match = umpire.match { print("opens", umpire.warm == nil ? "" : "warm", match.waits?.rawValue ?? "play begun", match.setup.server, match.server.map { "\($0)" } ?? "", match.toss.map { "toss \($0.won) \($0.serve)" } ?? "") }
+    // whether iPhone was last told that the warm-up has been called as over
+    if let warm = phone.told["warm"] as? [String: Any] { print("told", warm["called"] as? Bool == true ? "called" : "not called") }
     // the court they receive in, whether it is being asked, and what iPhone was last told of it and of the heart
     if says.contains("sides"), let match = umpire.match {
         let beats = phone.match["beats"] as? String ?? ""

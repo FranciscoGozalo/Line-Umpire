@@ -67,8 +67,9 @@ export function withMatch(matches, match) {
 // A change of ends being timed, or the longer rest between sets: { until (ms), set }; null for none.
 export const restOf = (r) => (r && typeof r === 'object' && Number(r.until) > 0 ? { until: Number(r.until), set: r.set === true } : null);
 
-// The warm-up before a match, until it is ended: { until (ms) }, which may be past, as nobody has tapped End Warm-Up yet.
-export const warmOf = (w) => (w && typeof w === 'object' && Number(w.until) > 0 ? { until: Number(w.until) } : null);
+/* The warm-up before a match, until it is ended: { until (ms), called }, until being past where nobody has tapped End Warm-Up yet, and called
+   there once iPhone was asked to say that it is over. */
+export const warmOf = (w) => (w && typeof w === 'object' && Number(w.until) > 0 ? { until: Number(w.until), ...(w.called === true ? { called: true } : null) } : null);
 
 /* A finished match put right on its own page: who played, the sets, or how it ended (match.js editMatch). The list as it was where that
    makes no match of it. */
