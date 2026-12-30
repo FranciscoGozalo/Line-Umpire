@@ -206,6 +206,12 @@ test('a match is followed from its link as it is played, and is among the matche
   m = endMatch(more, NOW(201), 1).match;
   await x.ask('PUT', '/api/live', { match: m });
   assert.deepEqual([(await y.ask('GET', `/api/shared/${link}`)).live, (await x.ask('GET', '/api/matches')).matches.map((k) => [k.id, k.won, k.link])], [false, [[m.id, '01', link]]]);
+  // Sam's was kept before that: it isn't said to be theirs until they keep it as it ended
+  assert.equal((await y.ask('GET', `/api/shared/${link}`)).has, false);
+  await y.ask('POST', '/api/keep', { token: link, side: 1, i: 0 });
+  assert.equal((await y.ask('GET', `/api/shared/${link}`)).has, true);
+  assert.deepEqual((await y.ask('GET', '/api/matches')).matches.map((k) => [k.id, k.won, k.kept]), [[m.id, '10', true]], 'the one match, whole, from Sam’s side');
+  assert.equal((await x.ask('GET', `/api/shared/${link}`)).has, true, 'whoever scored it has it whatever its state');
   // one that was never finished goes as the next begins, and its link with it
   const [a, b] = [DAY(8), DAY(9)].map((at) => startMatch(m.setup, Date.parse(at)));
   await x.ask('PUT', '/api/live', { match: a });

@@ -202,7 +202,8 @@ const routes = {
     const mark = `${found.match.rev}.${found.match.at}.${found.live ? 1 : 0}${found.names}`;
     if (url.searchParams.get('at') === mark) return { body: { same: true } };
     const who = await whoIs(request);
-    const [has] = who ? await query('SELECT kept FROM matches WHERE account_id = $1 AND id = $2 AND NOT gone', [who.id, found.match.id]) : [];
+    // (one kept before it was finished, or put right since, can be kept again)
+    const [has] = who ? await query("SELECT kept FROM matches WHERE account_id = $1 AND id = $2 AND NOT gone AND (NOT kept OR (data->>'rev')::bigint >= $3)", [who.id, found.match.id, found.match.rev]) : [];
     return { body: { match: found.match, mark, live: found.live, name: who ? who.name : null, has: !!has } };
   },
   async 'POST keep'({ request, body }) {

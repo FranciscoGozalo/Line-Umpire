@@ -102,13 +102,15 @@ function linkPage() {
   if (link.live) livePage();
   else if (!lasts(toAnyone(link.match), linkPage)) finished(overPage);
 }
+// it is among yours, as it is now: one kept before it was finished, or put right since, can be kept again
+const has = (m) => !!me && me.matches.some((x) => x.id === m.id && !(x.kept && x.rev < m.rev));
 function overPage() {
   pace(false);
   const m = toAnyone(link.match);
   const others = seatsIn(link.match).filter((s) => s.side || s.i);
   const one = others.length === 1;
   const button = (s) => `<button class="go" data-seat="${s.side}${s.i}">${one ? (s.name ? t('Yes, I’m {name}', { name: esc(s.name) }) : t('Yes, That Was Me')) : s.name ? esc(s.name) : t(s.side ? 'An Opponent' : 'The Partner')}</button>`;
-  const mine = me && me.matches.some((x) => x.id === m.id);
+  const mine = has(m);
   const keep = mine || link.has
     ? `<section class="panel ask"><h2>${t('This match is with yours.')}</h2><a class="go" href="/matches/${addressOf(m.id)}" style="margin-top:14px">${t('See It There')}</a></section>`
     : `<section class="panel ask"><h2>${one ? (others[0].name ? t('Were you {name}?', { name: esc(others[0].name) }) : t('Were you on the other side?')) : t('Did you play in this?')}</h2><p>${t('Keep the match with yours, seen from your side of the net.')}${one ? '' : ` ${t('Choose who you were.')}`}</p><div class="seats">${others.map(button).join('')}</div></section>`;
@@ -286,7 +288,7 @@ async function entered() {
     const who = seat;
     seat = null;
     // whose link it is may be the one signing in
-    if (!me.matches.some((m) => m.id === link.match.id)) { await ask('POST', 'keep', { token: link.token, side: Number(who[0]), i: Number(who[1]) }); await load(); }
+    if (!has(link.match)) { await ask('POST', 'keep', { token: link.token, side: Number(who[0]), i: Number(who[1]) }); await load(); }
     link.has = true;
     close();
     toast(t('Kept with your matches'));

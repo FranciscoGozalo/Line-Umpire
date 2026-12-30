@@ -249,7 +249,7 @@ test('the light on the ground is the app’s own, and moves as the app’s does'
   assert.match(js, /import \{ LIVELY \} from '\.\.\/\.\.\/src\/core\/wash\.js';/);
   assert.match(js, /a\.updatePlaybackRate\(lively \? LIVELY : 1\)/);
   assert.match(js, /function livePage\(\) \{(?:(?!\n\}\n)[\s\S])*\n  pace\(true\);\n\}/, 'a match being played');
-  assert.match(js, /if \(link\.live\) livePage\(\);\n  else if \(!lasts\([^\n]+\)\) finished\(overPage\);\n\}\nfunction overPage\(\) \{\n  pace\(false\);/, 'and calm again once it is over');
+  assert.match(js, /if \(link\.live\) livePage\(\);\n  else if \(!lasts\([^\n]+\)\) finished\(overPage\);\n\}\n[\s\S]{0,300}function overPage\(\) \{\n  pace\(false\);/, 'and calm again once it is over');
   assert.ok(LIVELY > 1);
 });
 

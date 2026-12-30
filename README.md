@@ -1338,8 +1338,11 @@ for reading a players list (src/broker.js).
     `tools/voice.mjs` from the app's masters; `site/heard.js`), in English in every language. The last point alone when several come at once.
   - **The last point** is seen on the board for ten seconds before the finished match's page takes its place; a match ended by hand goes there at
     once. While somebody reads further down, nothing under their thumb moves.
+  - **Kept too early**, at a match point taken back after it, a match can be kept again from its link once it is over, whole; so can one whose
+    score was put right since.
   - Held by `test/tv.test.mjs`, `test/sofar.test.mjs`, the site's tests (each language against the English, every recording there) and its walk.
     Played through in a browser at fifteen sizes in the three languages: nothing cut, crossed or past an edge, every figure the match's own.
+    Live since 30 December 2026.
 - **Live** at the-tennis-umpire.netlify.app since 27 December 2026 (Francisco: "same domain style except instead of the Tennis broker;
   Umpire instead"). A passkey belongs for good to the address it was made at, and the address is among the app's Associated Domains, so it
   never changes. The Privacy Policy and the Terms of Service (pages/) have Francisco's yes (27 December 2026: "Terms and privacy are ok"); a
