@@ -6,8 +6,8 @@ const $ = (id) => document.getElementById(id);
 // the few words it puts on the page itself, in the page's language
 const SAY = {
   en: { stop: 'Stop', trouble: 'It couldn’t play. Check your connection and try again.', get: 'Get the App' },
-  'pt-BR': { stop: 'Parar', trouble: 'Não foi possível reproduzir. Verifique sua conexão e tente de novo.', get: 'Baixar o App' },
-  es: { stop: 'Parar', trouble: 'No se ha podido reproducir. Comprueba tu conexión y vuelve a intentarlo.', get: 'Descargar la app' },
+  'pt-BR': { stop: 'Parar', trouble: 'Não foi possível reproduzir. Verifique sua conexão e tente de novo.', get: 'Baixar o app' },
+  es: { stop: 'Detener', trouble: 'No se ha podido reproducir. Comprueba tu conexión y vuelve a intentarlo.', get: 'Descargar la app' },
 }[document.documentElement.dataset.language] || {};
 
 const dark = matchMedia('(prefers-color-scheme: dark)');
@@ -63,6 +63,7 @@ for (const figure of document.querySelectorAll('figure[data-film="game-iphone"],
     if (film) film.pause();
     figure.classList.remove('filming');
     button.classList.remove('playing');
+    button.style.minWidth = '';
     label.textContent = says;
     if (stop === rest) stop = () => {};
   };
@@ -70,11 +71,16 @@ for (const figure of document.querySelectorAll('figure[data-film="game-iphone"],
     stop();
     stop = rest;
     trouble.textContent = '';
+    button.style.minWidth = `${button.offsetWidth}px`; // Stop is a shorter word: the disc stays under the finger
     button.classList.add('playing');
     label.textContent = SAY.stop;
     const first = !film;
     film = filmOf(figure, false);
-    if (first) film.addEventListener('ended', rest);
+    if (first) {
+      // over, or stopped from somewhere else: headphones, a keyboard's own keys, another app
+      for (const done of ['ended', 'pause']) film.addEventListener(done, rest);
+      film.addEventListener('error', () => { if (!film.getAttribute('src')) return; film.removeAttribute('src'); rest(); trouble.textContent = SAY.trouble; });
+    }
     try { await film.play(); } catch (e) {
       if (e.name === 'AbortError') return; // stopped before it began
       film.removeAttribute('src'); // asked for afresh the next time
@@ -141,7 +147,7 @@ if (badges.length && account) {
   const fit = () => { bar.classList.remove('tight'); bar.classList.toggle('tight', !get.hidden && get.getBoundingClientRect().right > wrap.getBoundingClientRect().right - parseFloat(getComputedStyle(wrap).paddingRight) + 0.5); };
   const seen = (el) => { const r = el.getBoundingClientRect(); return r.bottom > 0 && r.top < innerHeight; };
   let asked = false;
-  const set = () => { asked = false; const was = get.hidden; get.hidden = !(badges[0].getBoundingClientRect().bottom <= 0 && !badges.some(seen)); if (was !== get.hidden) fit(); };
+  const set = () => { asked = false; const was = get.hidden; get.hidden = !(badges[0].isConnected && badges[0].getBoundingClientRect().bottom <= 0 && !badges.some(seen)); if (was !== get.hidden) fit(); };
   const ask = () => { if (!asked) { asked = true; requestAnimationFrame(set); } };
   addEventListener('scroll', ask, { passive: true });
   addEventListener('resize', () => { ask(); fit(); });

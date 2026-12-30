@@ -9,7 +9,7 @@ import { CHROME, pathIn } from '../shared/chrome.js';
 import { accountIn, esc, footIn, tabsIn } from '../shared/shell.js';
 import { NAME } from '../shared/site.js';
 import { seatsIn } from '../shared/turn.js';
-import { addressOf, boardOf, cardOf, dated, day, drawFlow, drawLine, figuresOf, month, rowOf, said, toAnyone, wordsOf } from './match.js';
+import { FROM, addressOf, boardOf, cardOf, dated, day, drawFlow, drawLine, figuresOf, month, rowOf, said, toAnyone, wordsOf } from './match.js';
 import { make, offered, use } from './passkeys.js';
 import { LOCALE, lang, t } from './tongue.js';
 import SAMPLE from './sample.json';
@@ -123,8 +123,10 @@ function livePage() {
   const quiet = Date.now() - m.at > QUIET;
   const news = link.lost ? t('No connection. Trying again.') : quiet ? t('Last heard at {time}', { time: new Date(m.at).toLocaleTimeString(lang === 'en' ? [] : LOCALE, { hour: 'numeric', minute: '2-digit' }) }) : m.won ? '' : t('The first point is on its way.');
   page.className = 'wrap open';
+  const on = document.activeElement && document.activeElement.type === 'range'; // whoever is moving along the line stays on it
   page.innerHTML = `<div class="stack" style="max-width:860px;margin:0 auto">${boardOf(m, news)}${m.won.length >= 8 ? figuresOf(m) : ''}<p class="foot">${t('Each point comes here as it’s scored on Apple Watch. Afterwards this link shows the match.')}</p></div>`;
   drawFlow(m);
+  if (on) page.querySelector('.flow input')?.focus();
   pace(true);
 }
 async function hearMore() {
@@ -206,12 +208,11 @@ function about() {
 }
 
 // the first page's match, to try
-function sample() { const at = $('sample'); if (at) { at.innerHTML = cardOf(SAMPLE); drawFlow(SAMPLE); } crowd(); }
+function sample() { const at = $('sample'); if (at) { at.innerHTML = cardOf(SAMPLE, 'h3'); drawFlow(SAMPLE); } crowd(); }
 
 /* The first page's match as whoever has its link follows it: a match tie-break, three match points down, and each of them saved, a point
    landing every couple of seconds while it is looked at, until it is match point the other way. What came of it is in the chapter after
    (sample). With Reduce Motion it stands there from the start. */
-const FROM = 7; // points before the last
 const LANDS = 2300;
 let shown = 0;
 function crowd() {

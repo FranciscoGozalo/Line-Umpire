@@ -89,7 +89,9 @@ test('nobody’s email address is on a page, and nothing says a price', () => {
     assert.doesNotMatch(html, /[A-Z0-9._%+-]+@[A-Z0-9-]+\.[A-Z]{2,}/i, `${file}: no email address`);
     assert.doesNotMatch(html, /mailto:/i, `${file}: no link that writes an email`);
   }
-  for (const dir of [soon, sale]) for (const at of FOLDERS) assert.doesNotMatch(text(read(dir, `${at}index.html`)), /[£$€]|\bprice|\bbuy\b|\bpurchase|\bsubscri|\bpaid\b|\bfree of charge|\bpreço|\bprecio|\bcomprar?\b|\bassinatura|\bsuscri|\bgr[aá]tis/i, 'the first page leaves the price to the App Store');
+  // but for ElevenLabs' own plan, which composing a song needs
+  const words = (dir, at) => text(read(dir, `${at}index.html`)).replace('With a paid ElevenLabs plan', '');
+  for (const dir of [soon, sale]) for (const at of FOLDERS) assert.doesNotMatch(words(dir, at), /[£$€]|\bprice|\bbuy\b|\bpurchase|\bsubscri|\bpaid\b|\bfree of charge|\bpreço|\bprecio|\bcomprar?\b|\bassinatura|\bsuscri|\bgr[aá]tis/i, 'the first page leaves the price to the App Store');
 });
 
 test('the first page: the promise, a match in order, and pictures that keep their room and say what they show', () => {
@@ -115,8 +117,12 @@ test('the first page: the promise, a match in order, and pictures that keep thei
   assert.ok(followed.length >= 7);
   for (const [, dark, light] of followed) assert.equal(dark, light.replace('-light.webp', '-dark.webp'));
   assert.match(html, /<a class="text-link" href="\/matches">See Your Matches<\/a>/, 'the way to your matches');
-  assert.match(html, /<div id="sample"><\/div>/, 'the match to slide along');
-  assert.match(html, /<div class="crowd-board" id="crowd-board" role="img" aria-label="[^"]{30,}"><\/div>/, 'and the same match followed live, which says what it shows');
+  // both drawn as the page is built, in its language, so that neither is an empty place before its script or without it
+  for (const [at, live, won] of [['', 'Live', 'Morag won'], ['pt-br/', 'Ao vivo', 'Morag venceu'], ['es/', 'En directo', 'Ganó Morag']]) {
+    const own = read(soon, `${at}index.html`);
+    assert.match(own, new RegExp(`<div id="sample"><section class="card"><p class="sides"><b>Morag</b> [^<]*Sam</p><h3 class="h1">${won}</h3>`), `the match to slide along (${at || 'en'})`);
+    assert.match(own, new RegExp(`<div class="crowd-board" id="crowd-board" role="img" aria-label="[^"]{30,}"><div class="card"><p class="sides"><i class="now"></i><b>${live}</b>`), `and the same match followed live, which says what it shows (${at || 'en'})`);
+  }
   assert.match(html, /href="https:\/\/the-tennis-broker\.netlify\.app\/"/, 'The Tennis Broker, by the same developer');
   for (const at of FOLDERS) {
     const page = read(soon, `${at}index.html`);
@@ -153,7 +159,7 @@ test('what the page says of Raised Arm, of who writes Trends and of the voice is
   assert.match(app('core/insights.js'), /no model is asked/);
   assert.match(app('core/reading.js'), /insightOf\(t, key, \{ measured: false \}\)/, 'what the model is given is without what Apple Watch measured');
   assert.match(app('screens/Insight.js'), /useInsight\(/, 'and the app shows what it writes');
-  assert.match(words, /Who writes what Trends says\? On an iPhone with Apple.Intelligence, Apple’s model writes what a figure means, and Umpire checks it/);
+  assert.match(words, /Who writes what Trends says\? On an iPhone with Apple.Intelligence turned on, Apple’s model writes what most figures mean, and Umpire checks it/);
   assert.match(words, /your heart rate is never given to the model/);
   assert.doesNotMatch(words, /reads the court calls|calls the courts/, 'The Tennis Broker voice speaks the alarms there, not the court calls');
 });
@@ -176,7 +182,7 @@ test('what plays on the page is the app itself: a film on the screen’s own pla
     assert.match(at[1], /<img src="\/site\/iphone-[a-z-]+\.webp" alt="[^"]{30,}"/, `${name}: its picture stands without the film, and says what it shows`);
     assert.equal(at[2], says);
     if (heard) assert.match(own, /<p class="play-trouble" role="status"><\/p>/, `${name}: somewhere to say that it can’t play`);
-    if (name === 'reel') assert.match(own, /ElevenLabs key/, 'the narrator heard in it needs a key of one’s own, and the page says so beside it');
+    if (name === 'reel') assert.match(own, /your own ElevenLabs account/, 'the narrator heard in it needs an account of one’s own, and the page says so beside it');
     for (const file of files.map((f) => `${name}${f}.mp4`)) {
       const path = join(soon, 'site', file);
       assert.ok(existsSync(path), `${file} is with the site`);
@@ -238,7 +244,7 @@ test('the light on the ground is the app’s own, and moves as the app’s does'
   const js = readFileSync(join(web, 'site', 'app.js'), 'utf8');
   assert.match(js, /import \{ LIVELY \} from '\.\.\/\.\.\/src\/core\/wash\.js';/);
   assert.match(js, /a\.updatePlaybackRate\(lively \? LIVELY : 1\)/);
-  assert.match(js, /drawFlow\(m\);\n  pace\(true\);\n\}/, 'a match being played');
+  assert.match(js, /function livePage\(\) \{(?:(?!\n\}\n)[\s\S])*\n  pace\(true\);\n\}/, 'a match being played');
   assert.match(js, /if \(link\.live\) \{ livePage\(\); return; \}\n  pace\(false\);/, 'and calm again once it is over');
   assert.ok(LIVELY > 1);
 });

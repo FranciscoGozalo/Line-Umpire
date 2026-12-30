@@ -85,7 +85,7 @@ test('every word the signed-in pages ask for is there in each language, and what
 
 /* The page's own drawing, as a browser of each language runs it: site/match.js bundled with a page that says which it is. */
 const drawing = async (lang) => {
-  const page = `const els = {}; const document = { documentElement: { dataset: { language: '${lang}' } }, getElementById: (id) => (els[id] ??= { clientWidth: 361, style: {}, addEventListener() {}, setAttribute() {}, lastElementChild: { setAttribute() {} } }) }; const window = {}; export const seen = els;`;
+  const page = `const els = {}; const document = { documentElement: { dataset: { language: '${lang}' } }, getElementById: (id) => (els[id] ??= { clientWidth: 361, dataset: { label: '' }, querySelector: () => ({ value: '3', setAttribute() {}, addEventListener() {} }), style: {}, addEventListener() {}, setAttribute() {}, lastElementChild: { setAttribute() {} } }) }; const window = {}; export const seen = els;`;
   const { outputFiles } = await build({ stdin: { contents: "export * from './site/match.js'; export { t } from './site/tongue.js';", resolveDir: fileURLToPath(web('.')) }, bundle: true, write: false, format: 'esm', banner: { js: page }, logLevel: 'silent' });
   return import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`);
 };
@@ -99,7 +99,7 @@ function played(i) {
   const n = 1 + Math.floor((m.won.length * ((i * 37) % 100)) / 100);
   return endMatch({ ...m, won: m.won.slice(0, n), when: m.when.slice(0, n), faults: m.faults.slice(0, n), shots: (m.shots || '').slice(0, n), order: '' }, m.at, i % 9 === 4 ? i % 2 : null).match;
 }
-const plainText = (html) => html.replace(/<style[\s\S]*?<\/style>/g, '').replace(/(?:aria-label|alt)="([^"]*)"/g, '>$1<').split(/<[^>]*>|[<>]/).map((x) => x.replace(/&amp;/g, '&').trim()).filter(Boolean);
+const plainText = (html) => html.replace(/<style[\s\S]*?<\/style>/g, '').replace(/(?:aria-label|data-label|alt)="([^"]*)"/g, '>$1<').split(/<[^>]*>|[<>]/).map((x) => x.replace(/&amp;/g, '&').trim()).filter(Boolean);
 test('a match’s page has nothing of the English left in it, over every kind of match, and the same figures in its sentences', async () => {
   const [en, ...others] = await Promise.all(LANGS.map(drawing));
   const page = (d, m, live) => {

@@ -3,21 +3,29 @@
 
    Devices are Apple's own images with the app's screens inside, shown as they are: no shadows, tilts or overlaps. Where two stand
    together they keep their true sizes beside each other: Apple Watch at 0.533 of iPhone's width, and iPhone Duo closed at 219 to
-   430 of it open on its side. On a phone, iPhone stands alone beside words, and a row of iPhones is swiped across. */
+   430 of it open on its side. On a phone the opening has the two together, a chapter iPhone alone beside its words, and a row of iPhones
+   is swiped across.
+
+   The type, the questions, About the Developer, the other app's card and the foot are set as The Tennis Broker's site sets them
+   (Francisco, 29 December 2026: "bring both closer… Keep it consistent as they are both from the same "family" suite"): headlines at
+   800, 36 points on a phone, 44 from 600 and 52 from 900, the line over each at 17, words at 18 and 20. */
 .first{display:grid;gap:clamp(76px,11vw,148px);padding-block:clamp(20px,4.4vw,60px) clamp(64px,9vw,120px)}
 .first section{scroll-margin-top:84px}
 /* a section centred by its margins is as wide as its words unless it's told its width */
 .first>.wrap{width:100%}
-.first h1,.first h2{text-wrap:balance;font-weight:700}
-/* the promise is two lines at every width, "Your own umpire," and "on every court.": the first is 7.76 times its type's size wide, so the
+.first h1,.first h2{text-wrap:balance;font-weight:800}
+/* the promise is two lines at every width, "Your own umpire," and "on every court.": the first is 8.19 times its type's size wide, so the
    type is sized from the room there is for it (a page keeps 18px either side) */
-.first h1{font-size:clamp(34px,calc((100vw - 36px)/7.9),80px);line-height:.98;letter-spacing:-.05em}
-.first h2{font-size:clamp(32px,5.4vw,52px);line-height:1.04;letter-spacing:-.042em}
+.first h1{font-size:clamp(34px,calc((100vw - 36px)/8.3),72px);line-height:1.02;letter-spacing:-.03em}
+.first h2{font-size:36px;line-height:1.08;letter-spacing:-.022em}
+@media(min-width:600px){.first h2{font-size:44px}}@media(min-width:900px){.first h2{font-size:52px}}
 .keep{display:inline-block} /* a sentence that goes to the next line whole, where it fits there */
-.kicker{font-size:15px;line-height:1.3;font-weight:600;color:var(--you);margin-bottom:10px}
-.lead{font-size:clamp(19px,2.1vw,23px);line-height:1.4;color:var(--soft);text-wrap:pretty}
+.kicker{font-size:17px;line-height:22px;font-weight:600;color:var(--you);margin-bottom:12px}
+.lead{font-size:19px;line-height:1.45;color:var(--soft);text-wrap:pretty}
+@media(min-width:600px){.lead{font-size:21px}}@media(min-width:900px){.lead{font-size:22px}}
 .chapter-text{max-width:34em}
-.chapter-text>p:not(.kicker):not(.more){font-size:clamp(17px,1.7vw,20px);line-height:1.45;color:var(--soft);margin-top:16px;text-wrap:pretty}
+.chapter-text>p:not(.kicker):not(.more){font-size:18px;line-height:1.5;color:var(--soft);margin-top:12px;text-wrap:pretty}
+@media(min-width:900px){.chapter-text>p:not(.kicker):not(.more){font-size:20px}}
 .first figure{margin:0}
 .first figure img{display:block;width:100%;height:auto}
 .first figcaption{font-size:14px;line-height:1.3;font-weight:500;color:var(--soft);text-align:center;margin-top:12px}
@@ -40,19 +48,20 @@
 .device.filming video{opacity:1}
 .device.iphone{width:clamp(200px,58vw,270px)}
 .device.watch{display:none}
-.hero-devices .iphone{width:clamp(200px,60vw,300px)}
 /* from here iPhone has Apple Watch beside it (a duet), or another iPhone (a pair): each as large as its room allows, at one scale */
 @media(min-width:600px){
  .device.watch{display:block}
  .devices.duet .iphone{width:min(270px,calc((100% - var(--gap))*.652))}
  .devices.duet .watch{width:min(144px,calc((100% - var(--gap))*.348))}
- .hero-devices.duet .iphone{width:min(300px,calc((100% - var(--gap))*.652))}
- .hero-devices.duet .watch{width:min(160px,calc((100% - var(--gap))*.348))}
  .devices.pair .iphone{width:min(270px,calc((100% - var(--gap))/2))}
 }
+/* the opening has the two of them on a phone as well: its promise is a touch on Apple Watch */
+.hero-devices .watch{display:block}
+.hero-devices.duet .iphone{width:min(300px,calc((100% - var(--gap))*.652))}
+.hero-devices.duet .watch{width:min(160px,calc((100% - var(--gap))*.348))}
 @media(min-width:900px){
- .hero{grid-template-columns:minmax(0,1.12fr) minmax(0,1fr);text-align:left;justify-items:start;align-items:center;min-height:min(640px,calc(100svh - 150px))}
- .hero h1{font-size:min(71px,6vw)}
+ .hero{grid-template-columns:minmax(0,1.18fr) minmax(0,1fr);text-align:left;justify-items:start;align-items:center;min-height:min(640px,calc(100svh - 150px))}
+ .hero h1{font-size:min(70px,5.8vw)}
  .hero .lead{margin-inline:0}
  .hero-devices{justify-self:center}
 }
@@ -64,7 +73,7 @@
 .park{position:relative;overflow:hidden;width:100%;aspect-ratio:16/9;max-height:min(920px,max(420px,94svh));background:#1C2A1D;color:#fff}
 .park img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 30%}
 .park::after{content:'';position:absolute;inset:0 26% 48% 0;background:linear-gradient(rgba(8,20,13,.5),rgba(8,20,13,.38) 55%,transparent);-webkit-mask:linear-gradient(90deg,#000 60%,transparent);mask:linear-gradient(90deg,#000 60%,transparent)}
-.first .park h2{position:absolute;z-index:1;left:max(18px,calc(50% - 562px));top:9.5%;font-size:clamp(34px,6.4vw,100px);line-height:1;letter-spacing:-.05em}
+.first .park h2{position:absolute;z-index:1;left:max(18px,env(safe-area-inset-left),calc(50% - var(--wrap,1160px)/2 + 18px));top:9.5%;font-size:clamp(34px,6.4vw,100px);line-height:1;letter-spacing:-.05em}
 .park span{display:block}.park span+span{color:var(--lime)}
 @media(max-width:699px) and (orientation:portrait){
  .park{aspect-ratio:860/979;max-height:none}
@@ -142,7 +151,7 @@
 /* the sample match to slide along */
 .demo{display:grid;gap:28px;align-items:center}
 /* its heading breaks where it is said, after the moment, wherever that fits */
-.first .demo h2{text-wrap:wrap}
+@media(min-width:360px){.first .demo h2{text-wrap:wrap}}
 @media(min-width:900px){.demo{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:clamp(40px,6vw,72px)}}
 
 /* iPhone Duo, closed and open at one scale */
@@ -170,45 +179,44 @@
 .tile::after{content:'';position:absolute;right:12px;top:18px;width:7px;height:7px;border:solid var(--you);border-width:0 2px 2px 0;opacity:.6;transform:rotate(45deg);transition:transform .25s ease,top .25s ease,opacity .25s ease}
 .tile[aria-expanded=true]{color:var(--you)}.tile[aria-expanded=true]::after{top:23px;opacity:1;transform:rotate(-135deg)}
 .tile:active{background:var(--edge)}
-@media(prefers-reduced-motion:reduce){.tile::after{transition:none}}
 @media(max-width:599px){
  .taps .tiles{grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-flow:row dense;gap:0 8px;padding:10px 8px}
  .taps .tiles li{display:contents}
  .taps .tiles p{grid-column:1/-1;padding:0 8px 12px}
 }
 .questions{justify-items:center}
-.asked{width:100%;max-width:760px;background:var(--panel);border:1px solid var(--edge);border-radius:24px;box-shadow:0 5px 18px var(--shade);overflow:hidden}
+.asked{width:100%;max-width:760px;background:var(--panel);border:1px solid var(--edge);border-radius:24px;box-shadow:0 5px 18px var(--shade);padding:4px 24px}
 .asked details+details{border-top:1px solid var(--line)}
-.asked summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:60px;padding:14px 22px;font-size:18px;line-height:1.3;font-weight:600;letter-spacing:-.015em}
+.asked summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:60px;padding:18px 4px 18px 0;font-size:17px;line-height:24px;font-weight:600}
 .asked summary::-webkit-details-marker{display:none}
-.asked summary::after{content:'';flex:none;width:10px;height:10px;border-right:2px solid var(--soft);border-bottom:2px solid var(--soft);transform:translateY(-3px) rotate(45deg);transition:transform .2s}
+.asked summary::after{content:'';flex:none;width:9px;height:9px;border-right:2px solid var(--you);border-bottom:2px solid var(--you);transform:translateY(-3px) rotate(45deg);transition:transform .2s}
 .asked details[open] summary::after{transform:translateY(3px) rotate(-135deg)}
-.asked summary:hover{background:var(--fill)}
-.asked summary:focus-visible{outline-offset:-4px;border-radius:24px}
-.asked details p{padding:0 22px 20px;font-size:17px;line-height:1.5;color:var(--soft);text-wrap:pretty;max-width:62ch}
+@media(prefers-reduced-motion:reduce){.tile::after,.asked summary::after{transition:none}}
+@media(hover:hover){.asked summary{transition:color .15s}.asked summary:hover{color:var(--you)}}
+.asked summary:focus-visible{border-radius:8px}
+.asked details p{padding:0 0 20px;font-size:16px;line-height:24px;color:var(--soft);text-wrap:pretty}
 .questions .more{margin-top:0;color:var(--soft);text-align:center}
 
 /* who makes it */
 .maker{display:grid;justify-items:center}
-.maker-card{width:100%;max-width:760px;background:var(--panel);border:1px solid var(--edge);border-radius:32px;box-shadow:0 5px 18px var(--shade);padding:clamp(26px,4.4vw,48px)}
-.eyebrow{font-size:14px;font-weight:600;color:var(--you);margin-bottom:10px}
-.first .maker-card h2{font-size:clamp(26px,3.6vw,38px);line-height:1.08;letter-spacing:-.035em}
-.maker-card>p:not(.eyebrow){font-size:18px;line-height:1.5;color:var(--soft);margin-top:14px;text-wrap:pretty}
-.signed{display:flex;align-items:center;gap:14px;margin-top:26px}
-.monogram{flex:none;width:48px;height:48px;border-radius:50%;background:linear-gradient(#255A45,#1A4331);color:#D7F24A;display:grid;place-items:center;font-size:17px;font-weight:600;letter-spacing:0}
-.signed-name{display:grid;line-height:1.3}.signed-name b{font-weight:600}.signed-name span{font-size:14px;color:var(--soft)}
+.maker-card{width:100%;max-width:800px;background:var(--panel);border:1px solid var(--edge);border-radius:22px;box-shadow:0 5px 18px var(--shade);padding:22px;display:grid;gap:14px;justify-items:start}
+.eyebrow{padding:5px 12px;border-radius:15px;background:var(--fill);font-size:13px;line-height:18px;font-weight:600;color:var(--you)}
+.first .maker-card h2{font-size:28px}
+.maker-card>p:not(.eyebrow){font-size:16px;line-height:24px;color:var(--soft);text-wrap:pretty}
+.signed{display:flex;align-items:center;gap:12px}
+.monogram{flex:none;width:48px;height:48px;border-radius:50%;background:#2F6B4F;color:#D7F24A;display:grid;place-items:center;font-size:17px;font-weight:800;letter-spacing:.5px}
+.signed-name{display:grid}.signed-name b{font-size:15px;line-height:20px;font-weight:600}.signed-name span{font-size:13px;line-height:18px;color:var(--soft)}
+@media(min-width:900px){.maker-card{padding:32px}.first .maker-card h2{font-size:32px}.maker-card>p:not(.eyebrow){font-size:18px;line-height:27px}}
 
 /* the close: the promise again, and the way to the App Store */
 .end{display:grid;justify-items:center;text-align:center;padding-block:clamp(8px,3vw,40px)}
-.first .end h2{font-size:clamp(34px,calc((100vw - 36px)/7.9),84px);line-height:.98;letter-spacing:-.05em}
+.first .end h2{font-size:clamp(34px,calc((100vw - 36px)/8.3),72px);line-height:1.02;letter-spacing:-.03em}
 .end .lead{margin-top:18px}
 
 /* a very wide screen: the page and every device on it grow together, a tenth larger, so the app isn't lost in the middle */
 @media(min-width:1600px){
  :root{--wrap:1280px}
- .first h2{font-size:57px}
- .hero h1{font-size:79px}
- .lead{font-size:25px}
+ .hero h1{font-size:72px}
  .device.iphone{width:297px}
  .devices.duet .iphone,.devices.pair .iphone{width:min(297px,calc((100% - var(--gap))*.652))}
  .devices.pair .iphone{width:min(297px,calc((100% - var(--gap))/2))}
@@ -220,17 +228,18 @@
  .watches{max-width:1040px}
  .watches figure{width:min(190px,100%)}
  .duo-pair{max-width:968px}
- .first .end h2{font-size:92px}
 }
 
 /* The Tennis Broker, by the same developer: a card in its own deep green, dark in either appearance, with its iPhone picture whole beside the
    words */
-.companion-card{color-scheme:dark;color:#fff;overflow:hidden;border-radius:32px;background:radial-gradient(60% 90% at 100% 0,rgba(215,242,74,.16),transparent 70%),linear-gradient(#2F6B4F,#235540);display:grid;gap:clamp(28px,5vw,64px);padding:clamp(28px,5vw,56px) clamp(24px,5vw,64px);justify-items:center}
+.companion-card{color-scheme:dark;color:#fff;overflow:hidden;border-radius:22px;background:radial-gradient(60% 90% at 100% 0,rgba(215,242,74,.16),transparent 70%),linear-gradient(#2F6B4F,#235540);display:grid;gap:32px;padding:28px 22px 32px;justify-items:center}
 .companion-words{align-self:center}
 .companion-name{display:flex;align-items:center;gap:12px;font-size:17px;font-weight:600}
 .broker-mark{flex:none;width:44px;height:44px;border-radius:11px;background:#D7F24A url(/site/broker-icon.svg) center/cover no-repeat}
-.first .companion h2{font-size:clamp(30px,4.6vw,48px);line-height:1.05;letter-spacing:-.04em;margin-top:18px}
-.companion-words>p:not(.companion-name){font-size:clamp(17px,1.6vw,19px);line-height:1.45;color:rgba(255,255,255,.86);margin-top:14px;text-wrap:pretty}
-.companion-words .go{margin-top:10px;text-decoration:none;background:var(--lime);color:var(--onLime)}
-.companion .device{width:clamp(190px,54vw,240px)}
-@media(min-width:760px){.companion-card{grid-template-columns:minmax(0,1.25fr) auto;justify-items:start}}
+.first .companion h2{font-size:34px;margin-top:18px}
+.companion-words>p:not(.companion-name){font-size:18px;line-height:1.5;color:rgba(255,255,255,.86);margin-top:14px;text-wrap:pretty}
+.companion-words .go{margin-top:6px;min-height:50px;padding:0 min(24px,6vw);border-radius:25px;font-size:17px;white-space:nowrap;text-decoration:none;background:var(--lime);color:var(--onLime)}
+@media(hover:hover){.companion-words .go{transition:background-color .15s}.companion-words .go:hover{background:#E2F877}}
+.companion .device{width:200px}
+@media(min-width:900px){.companion-card{grid-template-columns:minmax(0,1fr) auto;justify-items:start;gap:56px;padding:56px}.first .companion h2{font-size:44px}.companion-words>p:not(.companion-name){font-size:19px}.companion .device{width:220px}}
+@media(min-width:1600px){.companion .device{width:261px}}

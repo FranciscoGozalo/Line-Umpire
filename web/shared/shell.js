@@ -19,10 +19,13 @@ export const tabsIn = (lang) => `<a href="/matches">${CHROME[lang].matches}</a><
 export const accountIn = (lang) => `${PERSON}<span class="account-word">${CHROME[lang].account}</span>`;
 export const footIn = (lang, store = APP_STORE) => {
   const c = CHROME[lang];
-  return `<nav aria-label="${named(c.about)}">${c.foot.map(([to, words]) => `<a href="${pathIn(lang, to)}">${words}</a>`).join('')}</nav>
+  const [help, contact, accessibility, privacy, terms] = c.foot.map(([to, words]) => `<a href="${pathIn(lang, to)}">${words}</a>`);
+  const dot = '<span class="dot-of" aria-hidden="true"> · </span>';
+  const of = '<span class="dot-in" aria-hidden="true"> · </span>';
+  return `<nav aria-label="${named(c.about)}"><span class="pair-of">${help}${of}${contact}</span>${dot}<span class="pair-of">${accessibility}</span>${dot}<span class="pair-of">${privacy}${of}${terms}</span></nav>
 <p class="also">${c.also.replace('{BROKER}', `<a href="${brokerIn(lang)}">${esc(BROKER.name)}</a>`)}</p>
-<p>© 2026 Francisco Gozalo</p>
-<p class="credit">${c.credit(store)}</p>`;
+<p class="credit">${c.credit(store)}</p>
+<p class="credit">© 2026 Francisco Gozalo</p>`;
 };
 
 /* lang: the language it is written in; own: it puts its own words in, in whichever the reader has (your matches, a match's link).

@@ -39,6 +39,9 @@ export function said(kept, live) {
   return { title: `${wonBy(match, r.winner)} ${r.sets.map((g) => `${g[w]}–${g[1 - w]}`).join(' ')}`, about: `${versus(match)}, ${day(match.id, true)}. ${taleOf(match, statsFor(match))}` };
 }
 
+// the first page's match followed live begins this many points before its last (app.js crowd)
+export const FROM = 7;
+
 let n = 0;
 function halves(base, w, h) { const id = `h${++n}`; return { id, defs: `<clipPath id="${id}a"><rect x="-4" y="-4" width="${w + 8}" height="${base + 4}"/></clipPath><clipPath id="${id}b"><rect x="-4" y="${base}" width="${w + 8}" height="${h - base + 4}"/></clipPath>` }; }
 function spark(m) {
@@ -69,17 +72,18 @@ export function boardOf(m, said, alone = false) {
   if (alone) return `<div class="card">${now}${board}</div>`;
   return `<section class="card">${now}<h1 class="unseen">${esc(rows[1].name)} ${t('v')} ${esc(rows[0].name)}</h1><p class="unseen" role="status">${esc(words)}</p>
     ${board}
-    ${m.won ? `<div class="over num"><b id="flow-say">${t('Point by point')}</b><span id="heard">${said}</span></div><div class="flow" id="flow" role="img" aria-label="${t('The match so far, point by point')}"></div><div class="under" id="flow-sets" aria-hidden="true"></div>` : `<div class="over"><span id="heard">${said}</span></div>`}</section>`;
+    ${m.won ? `<div class="over num"><b id="flow-say">${t('Point by point')}</b><span id="heard">${said}</span></div><div class="flow" id="flow" data-label="${t('The match so far, point by point')}"></div><div class="under" id="flow-sets" aria-hidden="true"></div>` : `<div class="over"><span id="heard">${said}</span></div>`}</section>`;
 }
 
-export function cardOf(m) {
+// h: its heading's level where it stands under another, as on the first page
+export function cardOf(m, h = 'h1') {
   const r = resultOf(m);
   const names = labels(m);
-  return `<section class="card"><p class="sides"><b>${esc(names[0])}</b> ${t('v')} ${esc(names[1])}</p><h1>${esc(r.winner == null ? t('Not Finished') : wonBy(m, r.winner))}</h1>
+  return `<section class="card"><p class="sides"><b>${esc(names[0])}</b> ${t('v')} ${esc(names[1])}</p><${h} class="h1">${esc(r.winner == null ? t('Not Finished') : wonBy(m, r.winner))}</${h}>
     <div class="big num">${r.sets.map((g) => `<span><b>${g[0]}</b>–${g[1]}</span>`).join('')}</div>
     <p class="tale">${esc(taleOf(m, statsFor(m), t))}</p>
     <div class="over num"><b id="flow-say">${t('Point by point')}</b><span>${long(r.minutes)}</span></div>
-    <div class="flow" id="flow" role="img" aria-label="${t('The match point by point')}"></div><div class="under" id="flow-sets" aria-hidden="true"></div></section>`;
+    <div class="flow" id="flow" data-label="${t('The match point by point')}"></div><div class="under" id="flow-sets" aria-hidden="true"></div></section>`;
 }
 // The match in a paragraph or two, of Umpire's own writing: what is written on iPhone stays there.
 export const wordsOf = (m) => (writable(m) ? `<section class="panel told">${inParagraphs(voice ? summaryOf(m, sides(m), voice) : summaryOf(m)).map((p) => `<p>${esc(p)}</p>`).join('')}</section>` : '');
@@ -124,19 +128,26 @@ export function drawFlow(m) {
     ${pins.some((p) => p.at === last) ? '' : `<circle cx="${x(last)}" cy="${y(last)}" r="5" fill="${y(last) > base + 1 ? '#fff' : '#D7F24A'}"/>`}
     ${pins.map((p) => `<circle cx="${p.x}" cy="${p.y}" r="4.5" fill="#225340" stroke="#fff" stroke-width="2.2"/>`).join('')}
     <g id="dot" style="display:none"><path stroke="rgba(255,255,255,.6)" d="M0 0V${h}"/><circle r="7" fill="#D7F24A" stroke="#1A4331" stroke-width="3"/></g></svg>
-    ${pins.map((p) => `<span class="said" style="left:${p.left}px;top:${p.top}px;width:${p.width}px;text-align:${p.right ? 'right' : 'left'}">${p.words.map(esc).join('<br>')}</span>`).join('')}`;
+    ${pins.map((p) => `<span class="said" aria-hidden="true" style="left:${p.left}px;top:${p.top}px;width:${p.width}px;text-align:${p.right ? 'right' : 'left'}">${p.words.map(esc).join('<br>')}</span>`).join('')}
+    <input type="range" min="0" max="${last}" step="1" value="${last}" aria-label="${box.dataset.label}">`;
   document.getElementById('flow-sets').innerHTML = setWords(m, st, w, t).map((s) => `<span style="${s.right ? 'right:0' : `left:${s.left}px`}">${esc(s.words)}</span>`).join('');
-  // the pointer along it says how things stood
+  // the pointer along it says how things stood; so do the arrow keys and VoiceOver, which move the control lying over it (never seen itself)
   const say = document.getElementById('flow-say');
   const dot = document.getElementById('dot');
-  const move = (e) => {
-    const i = Math.max(0, Math.min(last, Math.round(((e.clientX - box.getBoundingClientRect().left - 2) / (x(last) - 2)) * last)));
+  const slide = box.querySelector('input');
+  const stood = (i) => (i && standing(m, st, i).replace(/Ad (in|out)$/, (x) => t(x))) || t('Point by point');
+  const at = (i) => {
     dot.style.display = '';
     dot.setAttribute('transform', `translate(${x(i)} 0)`);
     dot.lastElementChild.setAttribute('cy', y(i));
-    say.textContent = (i && standing(m, st, i).replace(/Ad (in|out)$/, (x) => t(x))) || t('Point by point');
+    say.textContent = stood(i);
   };
+  const move = (e) => at(Math.max(0, Math.min(last, Math.round(((e.clientX - box.getBoundingClientRect().left - 2) / (x(last) - 2)) * last))));
   const leave = () => { dot.style.display = 'none'; say.textContent = t('Point by point'); };
+  const told = () => slide.setAttribute('aria-valuetext', stood(+slide.value));
+  told();
+  slide.addEventListener('input', () => { at(+slide.value); told(); });
+  slide.addEventListener('blur', leave);
   Object.assign(box, { onpointermove: move, onpointerdown: move, onpointerleave: leave, onpointercancel: leave });
 }
 

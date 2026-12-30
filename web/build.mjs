@@ -80,16 +80,29 @@ const SAID = {
   },
   'pt-BR': {
     first: `Jogue o ponto, toque no Apple Watch, e o iPhone anuncia o placar, como faz um juiz de cadeira. ${NAME}, para iPhone e Apple Watch.`,
-    help: ['Ajuda', `Respostas sobre suas partidas e sua conta no ${NAME}.`], contact: ['Fale Conosco', 'Escreva para a gente, e respondemos por e-mail.'], privacy: ['Política de Privacidade', `O que o ${NAME} guarda, onde e por quanto tempo.`],
-    accessibility: ['Acessibilidade', `O que o ${NAME} oferece no iPhone e no Apple Watch.`], thanks: ['Mensagem Enviada'], 404: ['Página Não Encontrada'],
+    help: ['Ajuda', `Respostas sobre suas partidas e sua conta no ${NAME}.`], contact: ['Fale conosco', 'Escreva para a gente, e respondemos por e-mail.'], privacy: ['Política de privacidade', `O que o ${NAME} guarda, onde e por quanto tempo.`],
+    accessibility: ['Acessibilidade', `O que o ${NAME} oferece no iPhone e no Apple Watch.`], thanks: ['Mensagem enviada'], 404: ['Página não encontrada'],
   },
   es: {
     first: `Juega el punto, toca el Apple Watch, y el iPhone canta el marcador, como un juez de silla. ${NAME}, para iPhone y Apple Watch.`,
-    help: ['Ayuda', `Respuestas sobre tus partidos y tu cuenta en ${NAME}.`], contact: ['Contacto', 'Escríbenos y te respondemos por correo electrónico.'], privacy: ['Política de privacidad', `Qué guarda ${NAME}, dónde y durante cuánto tiempo.`],
+    help: ['Ayuda', `Respuestas sobre tus partidos y tu cuenta en ${NAME}.`], contact: ['Contactar con nosotros', 'Escríbenos y te respondemos por correo electrónico.'], privacy: ['Política de privacidad', `Qué guarda ${NAME}, dónde y durante cuánto tiempo.`],
     accessibility: ['Accesibilidad', `Lo que ofrece ${NAME} en el iPhone y el Apple Watch.`], thanks: ['Mensaje enviado'], 404: ['Página no encontrada'],
   },
 };
 const LISTED = ['help', 'contact', 'privacy', 'accessibility'];
+
+/* The first page's match, invented: the one its reel, its picture and its report tell (tools/films.mjs, tools/made.mjs), from a set down with
+   three match points saved. What the script draws of it (site/app.js) stands in the page as it is built, in the page's language: the match
+   followed live as the script begins it, and its card. So neither is an empty place before the script is here, or without it. */
+const sample = pastMatches()[0];
+async function drawnIn(lang) {
+  const { outputFiles: [made] } = await build({
+    stdin: { contents: "export { FROM, boardOf, cardOf } from './site/match.js';", resolveDir: here('.').pathname }, bundle: true, write: false, format: 'esm', platform: 'node', logLevel: 'warning',
+    banner: { js: `const document = { documentElement: { dataset: { language: '${lang}' } } };` }, // the language a page says it is in (site/tongue.js)
+  });
+  const { FROM, boardOf, cardOf } = await import(`data:text/javascript;base64,${Buffer.from(made.contents).toString('base64')}`);
+  return { '{BOARD}': boardOf({ ...sample, won: sample.won.slice(0, sample.won.length - FROM) }, '', true), '{CARD}': cardOf(sample, 'h3') };
+}
 for (const lang of LANGS) {
   const folder = `${PATHS[lang].slice(1)}${lang === 'en' ? '' : '/'}`;
   if (folder) mkdirSync(out(folder), { recursive: true });
@@ -98,6 +111,7 @@ for (const lang of LANGS) {
     const own = JSON.parse(readFileSync(here(`words/first.${lang}.json`), 'utf8'));
     main = linksIn(lang, eachUnit(main, (said) => { if (!own[said]) throw new Error(`words/first.${lang}.json has no words for: ${said}`); return own[said]; }));
   }
+  for (const [place, html] of Object.entries(await drawnIn(lang))) main = main.replace(place, () => html);
   const first = icons(pictures(main.replaceAll('{NAME}', NAME).replaceAll('{STORE}', storeIn(lang)), lang));
   if (/\{[A-Z]+\}|<(pic|icon)\b/.test(first)) throw new Error(`The first page (${lang}) has something left to fill in`);
   page('index', { lang, main: first, index: true, path: '/', first: true, about: SAID[lang].first }, folder);
@@ -107,9 +121,6 @@ for (const lang of LANGS) {
 page('terms', { title: 'Terms of Service', about: `What you agree to when you use ${NAME}.`, main: words('terms'), index: true, path: '/terms' });
 page('app', { own: true, title: 'Your Matches', about: 'Every match you’ve scored, point by point.' });
 
-/* The first page's match, invented: the one its reel, its picture and its report tell (tools/films.mjs, tools/made.mjs), from a set down with
-   three match points saved. */
-const sample = pastMatches()[0];
 const browsers = ['safari16', 'chrome110', 'firefox115'];
 await build({
   entryPoints: [here('site/app.js').pathname], outfile: out('app.js').pathname, bundle: true, minify: true, format: 'iife', target: browsers, legalComments: 'none', logLevel: 'warning',
