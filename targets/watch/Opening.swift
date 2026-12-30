@@ -26,17 +26,15 @@ struct WarmView: View {
                     VStack(spacing: 0) {
                         Spacer(minLength: 0)
                         // with the wrist down it may be drawn too seldom for seconds
-                        let time = Text(left == 0 ? "Time" : dimmed ? "\((left + 59) / 60) min" : "\(left / 60):\(left % 60 < 10 ? "0" : "")\(left % 60)")
+                        Text(left == 0 ? "Time" : dimmed ? "\((left + 59) / 60) min" : "\(left / 60):\(left % 60 < 10 ? "0" : "")\(left % 60)")
                             .font(.system(size: fit(54, 68), weight: .semibold))
                             .monospacedDigit()
                             .lineLimit(1)
                             .minimumScaleFactor(0.6)
-                        if left > 0 {
-                            time
-                                .accessibilityLabel("Warm-up, \(spoken(left)) left")
-                                .accessibilityValue("Ends at \(CourtTimeView.words(warm.until))")
-                                .accessibilityAdjustableAction { way in umpire.nudge(way == .increment ? 1 : -1) }
-                        } else { time }
+                            .accessibilityLabel(left == 0 ? "Time" : "Warm-up, \(spoken(left)) left")
+                            .accessibilityValue(left == 0 ? "" : "Ends at \(CourtTimeView.words(warm.until))")
+                            // at its time too, though there is nothing left to adjust: one without it would be another Text, and VoiceOver lose its place
+                            .accessibilityAdjustableAction { way in umpire.nudge(way == .increment ? 1 : -1) }
                         Spacer(minLength: 0)
                         if left > 0 {
                             HStack(spacing: 0) {
