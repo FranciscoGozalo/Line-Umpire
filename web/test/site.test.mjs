@@ -163,7 +163,7 @@ test('what the page says of Raised Arm, of who writes Trends and of the voice is
 const PLAYS = {
   'toss-iphone': { in: 'toss', id: 'toss-again', says: 'Toss Again', files: ['-light', '-dark'], heard: false, long: [2, 7], most: 300 },
   'game-iphone': { in: 'calls', id: 'hear', says: 'Hear a Game', files: ['-light', '-dark'], heard: true, long: [10, 16], most: 600 },
-  reel: { in: 'share', id: 'play-reel', says: 'Play With Sound', files: [''], heard: true, size: [720, 1280], long: [20, 32], most: 1250 },
+  reel: { in: 'share', id: 'play-reel', says: 'Play With Sound', files: [''], heard: true, size: [720, 1280], long: [34, 48], most: 1600 },
 };
 test('what plays on the page is the app itself: a film on the screen’s own place in Apple’s image, its button under it, and the picture without it', async () => {
   const { PLACE } = await import('../tools/films.mjs');
@@ -176,6 +176,7 @@ test('what plays on the page is the app itself: a film on the screen’s own pla
     assert.match(at[1], /<img src="\/site\/iphone-[a-z-]+\.webp" alt="[^"]{30,}"/, `${name}: its picture stands without the film, and says what it shows`);
     assert.equal(at[2], says);
     if (heard) assert.match(own, /<p class="play-trouble" role="status"><\/p>/, `${name}: somewhere to say that it can’t play`);
+    if (name === 'reel') assert.match(own, /ElevenLabs key/, 'the narrator heard in it needs a key of one’s own, and the page says so beside it');
     for (const file of files.map((f) => `${name}${f}.mp4`)) {
       const path = join(soon, 'site', file);
       assert.ok(existsSync(path), `${file} is with the site`);

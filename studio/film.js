@@ -77,7 +77,7 @@ export function gapAt(silence, plays, length) {
   return heard ? heard.at + silence : null;
 }
 // What brings a recording to the loudness of the rest: by its louder half, so that its pauses don't count.
-function toVoice(buffer) {
+export function toVoice(buffer) {
   const s = buffer.getChannelData(0);
   const n = Math.round(buffer.sampleRate * 0.05);
   const all = [];

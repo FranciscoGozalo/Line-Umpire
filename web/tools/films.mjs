@@ -11,7 +11,9 @@
    game   the end of a match on iPhone's scoreboard (src/screens/Board.js), as it is at the court: a stand-in for Apple Watch says each
           point (live.mjs), and the umpire's own recordings are put where each is called (CALLS). It starts from the picture it plays
           over, which is made with it: iphone-called-*.webp. And the calls by themselves, for a page without its script.
-   reel   a match's reel, made by the app's own studio (tools/film.mjs), as iPhone plays a film: across the screen, on black. Its last
+   reel   a match's reel, made by the app's own studio (tools/film.mjs), as iPhone plays a film: across the screen, on black. Its narrator
+          is The Tennis Broker, as the app records one with an ElevenLabs key (web/assets/narrator: the lines the app itself told of this
+          match, asked for as src/narrator.js asks, one MP3 each). Its last
           page has no App Store badge until the app is on the App Store. The picture it plays over is one of its own pages, made with it:
           iphone-reel-playing.webp.
    watch  Apple Watch's toss is its own too, filmed by a Mac's simulator (.github/workflows/ios-simulator.yml, pages: tossfilm; the app
@@ -58,8 +60,8 @@ const CALLED = 140; // from Apple Watch, to iPhone, to the first of the umpire's
 const GAME_MS = 12900;
 const SETTLED = 700; // after a point, when the score has risen into its place
 /* A reel worth a minute of anybody's time: who played, who led, where it turned and how it ended, told by the app itself. */
-export const REEL = ['--match', '0', '--sections', 'meet,flow,turn', '--style', 'trailer', '--colour', 'lime', '--photo', 'racquet', '--no-badge'];
-const REEL_AT = 0.46; // how far into it the picture it plays over was taken
+export const REEL = ['--match', '0', '--sections', 'meet,flow,turn', '--style', 'trailer', '--colour', 'lime', '--photo', 'racquet', '--narrator', 'web/assets/narrator', '--no-badge'];
+const REEL_AT = 0.5; // how far into it the picture it plays over was taken
 
 const ffmpeg = (list) => execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', ...list], { stdio: ['ignore', 'inherit', 'inherit'] });
 /* A film of numbered PNGs, small and exact in its colours: H.264 that any browser plays, BT.709 said and used. sound: a file to go with it. */

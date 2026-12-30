@@ -26,7 +26,7 @@ import { pastMatches, sampleConditions } from '../src/core/sample.js';
 import { statsOf } from '../src/core/stats.js';
 import { checked, plotOf } from '../src/core/story.js';
 import { tellable } from '../src/core/brief.js';
-import { levels, playings } from '../studio/film.js';
+import { levels, playings, toVoice } from '../studio/film.js';
 
 const require = createRequire(import.meta.url);
 const root = resolve(new URL('..', import.meta.url).pathname);
@@ -97,7 +97,10 @@ if (still) {
     const page = await pageOf();
     while (next < count) { const n = next++; writeFileSync(join(dir, `${String(n).padStart(5, '0')}.jpg`), await frame(page, (n * 1000) / FPS, 'image/jpeg')); }
   }));
-  // mixed as studio/film.js mixes it, but for bringing the voices to one loudness
+  // mixed as studio/film.js mixes it, each voice brought to the loudness of the rest by its own rule
+  const RATE = 48000;
+  const heard = (f) => { const pcm = execFileSync('ffmpeg', ['-v', 'error', '-i', f, '-ac', '1', '-ar', String(RATE), '-f', 'f32le', '-'], { maxBuffer: 1 << 28 }); return new Float32Array(pcm.buffer.slice(pcm.byteOffset, pcm.byteOffset + pcm.length)); };
+  const loudness = (f) => { const samples = heard(f); return toVoice({ sampleRate: RATE, getChannelData: () => samples }); };
   const track = join(root, `modules/umpire/ios/music/music_${content.music}.mp3`);
   const spans = [];
   const voices = [];
@@ -114,7 +117,7 @@ if (still) {
     const plays = playings(ms / 1000, lasts, spans);
     const inputs = [...plays.map(() => track), ...voices.map(([f]) => f)];
     const music = plays.map((p, i) => `[${i + 1}:a]aresample=48000,adelay=${Math.round(p.at * 1000)}:all=1${p.from != null ? `,afade=t=in:st=${p.from}:d=0.8` : ''}${p.to != null ? `,afade=t=out:st=${p.to - 0.8}:d=0.8` : ''}[p${i}];`).join('');
-    const said = voices.map(([, at], i) => `[${plays.length + i + 1}:a]aresample=48000,aformat=channel_layouts=stereo,adelay=${Math.round(at * 1000)}:all=1[v${i}];`).join('');
+    const said = voices.map(([f, at], i) => `[${plays.length + i + 1}:a]aresample=48000,aformat=channel_layouts=stereo,volume=${loudness(f).toFixed(3)},adelay=${Math.round(at * 1000)}:all=1[v${i}];`).join('');
     const mix = `${music}${plays.map((_, i) => `[p${i}]`).join('')}amix=inputs=${plays.length}:normalize=0,volume='${level}':eval=frame[m];${said}[m]${voices.map((_, i) => `[v${i}]`).join('')}amix=inputs=${voices.length + 1}:normalize=0:duration=longest,alimiter=limit=0.95:level=0,atrim=0:${ms / 1000}[a]`;
     sound = [...inputs.flatMap((f) => ['-i', f]), '-filter_complex', mix, '-map', '0:v', '-map', '[a]', '-c:a', 'aac', '-b:a', '160k', '-shortest'];
   }

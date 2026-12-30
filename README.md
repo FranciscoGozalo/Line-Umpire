@@ -1102,9 +1102,13 @@ for reading a players list (src/broker.js).
     what the app would say (`test/site.test.mjs` plays the points through the app's rules). Without a script, the calls alone (`hear-a-game.mp3`).
   - *What the crowd sees*: the page a match's link opens (`site/match.js`), live, from three match points down to the last point. It isn't a film.
   - *Its reel, with sound* (Francisco: "Add a short reel with audio for the user to experience it in its corresponding section"): Play With
-    Sound plays the app's own reel of that match, 25 seconds, in Umpire's own words, with the music built into the app and the umpire's calls,
-    beside its picture and its report's cover. No narrator, since a narrator's voice comes with an ElevenLabs account of one's own. Its last page
-    has no App Store badge until Umpire is on the App Store: `node tools/films.mjs --only reel` makes it again then.
+    Sound plays the app's own reel of that match, 40 seconds, in Umpire's own words, with its narrator, the music built into the app and the
+    umpire's calls, beside its picture and its report's cover. The narrator came a few hours after it (Francisco, of the first, which had none:
+    "it has a soundtrack but has no voice over it. That's key"): the five lines the app tells of this match, recorded once in The Tennis
+    Broker voice as `src/narrator.js` asks for them, and kept (`web/assets/narrator`; 306 ElevenLabs credits for two takes of each, the one
+    whose sentence comes down at its end kept). In the app a narrator comes with an ElevenLabs key of one's own, and the page says so under the
+    button. Its last page has no App Store badge until Umpire is on the App Store: `node tools/films.mjs --only reel` makes it again then.
+    Each voice is brought to one loudness as the app does it (`studio/film.js` `toVoice`), which `tools/film.mjs` left out until then.
   - `tools/live.mjs` is the app in a browser with its clock held, so that a film is the app frame by frame, 62.5 a second; it needs the
     app's web export (`npx expo export --platform web`) and Apple's device images (`--bezels`). With Reduce Motion nothing plays until it is tapped.
 - **In three languages, and the bar as The Tennis Broker's** (Francisco, 29 December 2026: "Have the site languages available and presented
