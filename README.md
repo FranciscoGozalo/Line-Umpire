@@ -1010,6 +1010,18 @@ broker uses, what should vary, where required is the text"; "scores are always t
   shapes in light, dark and at Larger Text. Sent before a Mac had photographed it on real iOS: GitHub's Macs were hours behind that
   day, and what an update carries is checked in a browser here; the photographs follow it. The App Store's draft screenshots and the
   website's pictures still show Matches as it was, and are made again once Francisco has seen the new pages on his own iPhone.
+- **1.5.0 (20)**, in TestFlight on 30 December 2026 at 12:15 UTC with its notes, made as (18) and (19) were (the app archived by GitHub's Mac
+  from 698b8c4, run 52745282135, and signed here), on Francisco's "Yes" to recording its lines and sending it: a warm-up as long as they
+  like, called as it starts and once it is over, made longer or shorter as it runs, with when it ends (above); and what has to come at its
+  time on the Watch coming then, Court Time's calls among it (above). The six lines a warm-up ends with were recorded that morning by a one-off
+  on The Tennis Broker's server (TTB PRs #143 and #144; 605 ElevenLabs credits, two of the six taken twice); those it starts with are The
+  Tennis Broker's own. The same runtime as (16) to (19), so an update reaches the five. Checked here: 462 tests and the Watch's 85, 52 walks,
+  the pages at the six shapes in light, dark and at Larger Text, and three reviews, which found among others a time that stood still on the
+  Watch after a minute was added as it began, and a match iPhone kept silent about when the one before it had been ended in its warm-up (above).
+  On real iOS: a warm-up's length touched and held by a finger (run 52724758885), and its card on iPhone Duo, − and + in one place at any
+  length (run 52741289205). On the largest and the smallest Watch: its page and the question before it is ended, on watchOS 26.5 (run
+  52740830425) and, but for the last changes, on 27 (run 52738830708). Not tried by anyone: a real pair of iPhone and Apple Watch, where a
+  tap on one shows on the other and iPhone makes the call.
 - **1.5.0 (19)**, in TestFlight on 30 December 2026 at 02:40 UTC with its notes, made as (18) was, without one of Expo's builds (the app
   archived by GitHub's Mac from 6a99fec, run 52660682889, and signed here), on Francisco's "Finish everything. You have full powers and
   permissions" and "On the watch add practice for the let and also the fault like you have for the wrist": Practise Raised Arm and Practise
