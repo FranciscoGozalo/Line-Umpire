@@ -65,6 +65,17 @@
 .word{--row:1.36;flex:none;display:grid;align-content:center;align-items:center;margin-inline:var(--pad);padding-block:var(--air) calc(var(--air) - 1px);min-height:calc(var(--rows,2)*1em*var(--row) + 2*var(--air));border-bottom:1px solid var(--line);font-size:var(--told);line-height:var(--row);font-weight:500;letter-spacing:-.018em}
 .word>p{grid-area:1/1;text-wrap:balance}
 .word i{display:inline-block;font-style:normal}
+.ai{position:relative;display:inline-block;width:1.16em;height:1.16em;margin:0 .32em 0 -.08em;vertical-align:-.22em;color:var(--you)}
+.ai svg{display:block;width:100%;height:100%;overflow:visible}.ai path{transform-box:fill-box;transform-origin:center}
+button.ai::after{content:'';position:absolute;inset:-14px}button.ai:active{opacity:.5}
+/* being written: where its lines will be, faint */
+.word .soon{position:relative;width:100%}
+.soon .ai{position:absolute;top:calc((1em*var(--row) - 1.16em)/2)}
+.word .soon i{display:block;height:.7em;margin-block:calc((1em*var(--row) - .7em)/2);border-radius:1em;background:var(--fill);width:58%}
+.word .soon .ai+i{width:auto;margin-left:1.5em}
+.soon path{animation:twinkles 2.1s linear infinite}.soon path+path{animation-delay:.35s}.soon path+path+path{animation-delay:.7s}
+@keyframes twinkles{25%{opacity:.25}0%,50%,100%{opacity:1}}
+@media(prefers-reduced-motion:reduce){.soon path{animation:none}}
 
 /* ---------- what is up, and the way to all of them ---------- */
 .naming{position:relative;z-index:3;flex:none;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:clamp(7px,1.3*var(--svh),14px) var(--pad) 0}

@@ -145,7 +145,7 @@ test('a link shows one match to anyone, until it is stopped or the match deleted
   const seen = await anyone.ask('GET', `/api/shared/${link}`);
   assert.equal(seen.match.id, a.id);
   assert.deepEqual([seen.name, seen.has], [null, false]);
-  assert.deepEqual(Object.keys(seen).sort(), ['has', 'live', 'mark', 'match', 'name', 'set', 'status']);
+  assert.deepEqual(Object.keys(seen).sort(), ['has', 'live', 'mark', 'match', 'name', 'set', 'status', 'words']);
   assert.equal((await anyone.ask('GET', `/api/shared/${link}?at=${seen.mark}`)).same, true);
   // by their initials alone, from then on, and in full again
   assert.equal((await x.ask('POST', '/api/links', { match: a.id, initials: true })).link, link);
@@ -221,6 +221,41 @@ test('a match is followed from its link as it is played, and is among the matche
   assert.equal((await y.ask('GET', `/api/shared/${link}`)).status, 200);
   await x.ask('PUT', '/api/matches', { matches: [], gone: [b.id] });
   assert.equal((await q('SELECT count(*)::int n FROM matches WHERE live'))[0].n, 0);
+});
+
+test('what Apple’s model writes of a match as it is played goes with it to whoever follows it, and is gone once it is over', async () => {
+  const [x, y] = [visitor(answer, { app: true }), visitor(answer)];
+  await x.join('Morag');
+  const began = Date.parse(DAY(12));
+  let m = startMatch({ kind: 'singles', players: [['Morag', ''], ['Ewan', '']], server: 0, format: { sets: 1 } }, began);
+  for (let i = 0; i < 4; i++) m = give(m, 0, {}, began + i * 9000 + 60000).match;
+  const lines = ['{0} holds to love for a 1–0 lead.', null, '{1} serves next, and a hold would make it 1–1.'];
+  const send = (words) => x.ask('PUT', '/api/live', { match: m, words });
+  await send(undefined);
+  const { link } = await x.ask('POST', '/api/links', { match: m.id });
+  const see = (at = '') => y.ask('GET', `/api/shared/${link}?at=${at}`);
+  const first = await see();
+  assert.equal(first.words, null, 'an app from before sends none');
+  // the page hears that they are on their way, and then of them, though not a point has been played
+  await send({ game: 4, writing: true, lines, name: 'Morag' });
+  const soon = await see(first.mark);
+  assert.deepEqual(soon.words, { game: 4, writing: true });
+  await send({ game: 4, lines });
+  const then = await see(soon.mark);
+  assert.deepEqual([then.words, then.match.won, 'words' in then.match], [{ game: 4, lines }, '0000', false]);
+  assert.deepEqual((await see(then.mark)).same, true);
+  // only what they should be: three short lines of plain text, of a game that has been played
+  for (const no of ['Morag leads', { game: 4 }, { game: 9, lines }, { game: 0, writing: true }, { game: '4', lines }, { game: 4, lines: lines.slice(1) }, { game: 4, lines: ['<b>x</b>', 7, 'x'.repeat(241)] }]) {
+    await send(no);
+    assert.equal((await see()).words, null, JSON.stringify(no).slice(0, 80));
+  }
+  await send({ game: 4, lines: ['<img src=x>', lines[0], '  '] });
+  assert.deepEqual((await see()).words, { game: 4, lines: [null, lines[0], null] });
+  // over, they are nowhere: not at the link, not among the matches, not in what is kept
+  await x.ask('PUT', '/api/live', { match: endMatch(m, began + 999999, 1).match, words: { game: 4, lines } });
+  assert.deepEqual([(await see()).live, (await see()).words], [false, null]);
+  assert.equal((await q("SELECT count(*)::int n FROM matches WHERE data ? 'words'"))[0].n, 0);
+  assert.equal(JSON.stringify((await x.ask('GET', '/api/matches')).matches).includes('would make'), false);
 });
 
 test('an opponent keeps the match from the link, on their own side of it, and it stays theirs', async () => {

@@ -130,7 +130,7 @@ function livePage() {
   const quiet = Date.now() - m.at > QUIET;
   const news = link.lost ? t('No connection. Trying again.') : quiet ? t('Last heard at {time}', { time: new Date(m.at).toLocaleTimeString(lang === 'en' ? [] : LOCALE, { hour: 'numeric', minute: '2-digit' }) }) : m.won ? '' : t('The first point is on its way.');
   page.className = 'wrap open';
-  show(m, { news, toast });
+  show(m, { words: link.words, news, toast });
   pace(true);
 }
 async function hearMore(back) {

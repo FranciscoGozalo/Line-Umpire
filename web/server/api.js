@@ -19,7 +19,7 @@ import { GUARD } from '../shared/guard.js';
 import { NAME } from '../shared/site.js';
 import { seatsIn, seenBy } from '../shared/turn.js';
 import { query, together } from './db.js';
-import { AT_ONCE, MOST, kept } from './matches.js';
+import { AT_ONCE, MOST, kept, wordsWith } from './matches.js';
 
 const BODY = 2_000_000;
 const SIGNED = 180; // days without being used before a sign-in ends
@@ -170,7 +170,8 @@ const routes = {
   },
 
   /* The one being played, sent after each point. It is seen from its link alone, isn't among the matches until it is over, and any
-     other left like it, from a match that was never finished, goes. With its last point it is kept as the others are. One that was over and
+     other left like it, from a match that was never finished, goes. What Apple's model wrote of it comes with it and goes with it: the
+     next that is sent takes its place, and so does the finished match. With its last point it is kept as the others are. One that was over and
      is played again is live again: a match point taken back, or a match let go of and finished another day. */
   async 'PUT live'({ request, body }) {
     const who = await signedIn(request);
@@ -179,7 +180,7 @@ const routes = {
     await query('DELETE FROM matches WHERE account_id = $1 AND live AND id <> $2', [who.id, match.id]);
     await query(`INSERT INTO matches (account_id, id, data, live, rev) SELECT id, $2, $3::jsonb, true, rev FROM accounts WHERE id = $1
       ON CONFLICT (account_id, id) DO UPDATE SET data = excluded.data, live = true WHERE matches.live OR (NOT matches.gone AND NOT matches.kept
-        AND ((matches.data->>'rev')::bigint, (matches.data->>'at')::numeric) < ((excluded.data->>'rev')::bigint, (excluded.data->>'at')::numeric))`, [who.id, match.id, JSON.stringify(match)]);
+        AND ((matches.data->>'rev')::bigint, (matches.data->>'at')::numeric) < ((excluded.data->>'rev')::bigint, (excluded.data->>'at')::numeric))`, [who.id, match.id, JSON.stringify({ ...match, words: wordsWith(body.words, match) })]);
     return { body: {} };
   },
 
@@ -199,12 +200,13 @@ const routes = {
   },
   async 'GET shared'({ request, rest, url }) {
     const found = (await shared(rest)) || refuse(404, LOST_LINK);
-    const mark = `${found.match.rev}.${found.match.at}.${found.live ? 1 : 0}${found.names}`;
+    const { match, words } = found;
+    const mark = `${match.rev}.${match.at}.${found.live ? 1 : 0}${found.names}${words ? `.${words.game}${words.writing ? 'w' : ''}` : ''}`;
     if (url.searchParams.get('at') === mark) return { body: { same: true } };
     const who = await whoIs(request);
     // (one kept before it was finished, or put right since, can be kept again)
     const [has] = who ? await query("SELECT kept FROM matches WHERE account_id = $1 AND id = $2 AND NOT gone AND (NOT kept OR (data->>'rev')::bigint >= $3)", [who.id, found.match.id, found.match.rev]) : [];
-    return { body: { match: found.match, mark, live: found.live, name: who ? who.name : null, has: !!has } };
+    return { body: { match, words, mark, live: found.live, name: who ? who.name : null, has: !!has } };
   },
   async 'POST keep'({ request, body }) {
     const who = await signedIn(request);
@@ -226,11 +228,13 @@ const styleOf = ({ names, initials }) => names || (initials ? 'initials' : 'init
 // A match taken from a link, as it is kept by whoever took it: the names the link showed are all that is known of who played
 const asKept = ({ setup: { asIs, ...setup }, ...match }) => ({ ...match, setup });
 
-/* The match a link shows, as it shows it, and whose it is: { account, match, live, names }; null where there is none. live: it is still
-   being played. Nobody's whole name leaves here unless the link says Full Name (src/core/naming.js). */
+/* The match a link shows, as it shows it, and whose it is: { account, match, live, names, words }; null where there is none. live: it is
+   still being played, and words what Apple's model has written of it so far, if anything (matches.js wordsWith). Nobody's whole name leaves here unless the link says Full Name (src/core/naming.js). */
 export async function shared(token) {
   const [row] = await query('SELECT m.account_id AS account, m.data AS match, m.live, l.initials, l.names FROM links l JOIN matches m ON m.account_id = l.account_id AND m.id = l.match_id WHERE l.token = $1 AND NOT m.gone', [String(token || '')]);
-  return row ? { ...row, names: styleOf(row), match: namedFor(row.match, styleOf(row)) } : null;
+  if (!row) return null;
+  const { words = null, ...match } = row.match;
+  return { ...row, names: styleOf(row), match: namedFor(match, styleOf(row)), words: row.live ? words : null };
 }
 
 const json = (status, body, set) => new Response(JSON.stringify(body), { status, headers: { ...GUARD, 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...(set ? { 'set-cookie': set } : {}) } });

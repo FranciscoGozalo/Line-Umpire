@@ -4,6 +4,8 @@
 
      soFar(match, tongue)   { game, lines: [what the game meant, the match until now, what comes next] }, or null before the first game is
                             over and once the match is. game: how many points had been played as it ended
+     linesAs(lines, match)  the same three as Apple's model wrote them (livewords.js), with whoever is playing in them as the match names
+                            them; null for one there is none of
      ENGLISH                how it is all put. The website's other languages have the same (web/words/ live)
 
    Umpire writes these itself, from the score and who served, and says only what it knows: of games nobody counted point by point (match.js
@@ -11,7 +13,7 @@
 import { isOver, sideLabels } from './match.js';
 import { inWords } from './saying.js';
 import { newScore, point, serverNow } from './score.js';
-import { plain } from './wording.js';
+import { oneStop, plain } from './wording.js';
 
 const other = (side) => 1 - side;
 const whole = (x) => x.charAt(0).toUpperCase() + x.slice(1);
@@ -20,7 +22,7 @@ const nth = (match, k) => (match.setup.format.sets === 1 ? null : k); // which s
 const from = (side, [a, b]) => (side ? [b, a] : [a, b]).join('–'); // a score, as one side has it
 
 /* Every game that has ended, in order, each with what is known of it. */
-function gamesOf(match) {
+export function gamesOf(match) {
   let s = newScore({ server: match.setup.server, format: match.setup.format });
   const games = [];
   let now = null;
@@ -42,9 +44,9 @@ function gamesOf(match) {
   return games;
 }
 
-const run = (games) => { let n = 0; while (n < games.length && games[games.length - 1 - n].won === games[games.length - 1].won) n++; return n; };
+export const run = (games) => { let n = 0; while (n < games.length && games[games.length - 1 - n].won === games[games.length - 1].won) n++; return n; };
 // whether a side would win the set, or the match, by winning the game about to begin
-function wins(s, side, type) {
+export function wins(s, side, type) {
   for (let at = s; ;) {
     const { state, events } = point(at, side);
     if (has(events, 'game')) return has(events, type);
@@ -107,16 +109,22 @@ function next(say, W, { after: s, over }, k) {
   return say.serves(W[S], { k: mine === theirs ? 'level' : mine > theirs ? 'leads' : 'trails', n: mine, score: `${mine}–${theirs}` });
 }
 
-export function soFar(match, say = ENGLISH, put = plain) {
+export const soFar = (match, say = ENGLISH, put = plain) => soFarOf(match, sideLabels(match.setup, put).map((name) => ({ is: say.name(name), many: name.includes(' & ') })), say);
+// the same, of two called something else: whoever stands in for them where a model is asked (livewords.js)
+export function soFarOf(match, W, say = ENGLISH) {
   if (isOver(match)) return null;
   const games = gamesOf(match);
   const game = games[games.length - 1];
   if (!game) return null;
-  const W = sideLabels(match.setup, put).map((name) => ({ is: say.name ? say.name(name) : name, many: name.includes(' & ') }));
   const set = games.filter((g) => g.set === game.set);
   const k = nth(match, game.set);
   const lines = [meant(say, W, game, set, k), until(say, W, game, set, games, k), next(say, W, game, nth(match, game.after.sets.length))];
   return { game: game.ended, lines: lines.map(whole) };
+}
+
+export function linesAs(lines, match) {
+  const who = sideLabels(match.setup).map(ENGLISH.name);
+  return lines.map((line) => line && whole(oneStop(line.replace(/\{([01])\}/g, (_, side) => who[side]))));
 }
 
 const v = (W, one, many) => (W.many ? many : one);

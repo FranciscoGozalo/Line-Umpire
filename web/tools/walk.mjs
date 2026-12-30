@@ -4,7 +4,8 @@
 import { mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { playedOut } from '../../src/core/sample.js';
-import { endMatch, give, startMatch } from '../../src/core/match.js';
+import { endedAt } from '../../src/core/livewords.js';
+import { endMatch, give, startMatch, stateOf } from '../../src/core/match.js';
 import { serve } from './serve.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
@@ -132,7 +133,8 @@ await step('a match followed from its link as it is played, by initials when Mor
   const now = Date.now();
   let m = startMatch({ kind: 'singles', players: [['Morag', ''], ['Sam', '']], server: 0, format: {} }, now - 20 * 60000);
   const points = (all) => { for (const side of all) m = give(m, Number(side), {}, m.at + 20000).match; m = { ...m, at: Date.now() }; };
-  const told = () => morag.page.evaluate((match) => fetch('/api/live', { method: 'PUT', body: JSON.stringify({ match }) }).then((r) => r.status), m);
+  let words = null; // what Apple's model on Morag's iPhone has written of it (src/core/livewords.js)
+  const told = () => morag.page.evaluate((body) => fetch('/api/live', { method: 'PUT', body: JSON.stringify(body) }).then((r) => r.status), { match: m, words });
   m = { ...m, at: now };
   await told();
   const { link: to } = await morag.page.evaluate((match) => fetch('/api/links', { method: 'POST', body: JSON.stringify({ match, initials: false }) }).then((r) => r.json()), m.id);
@@ -150,8 +152,22 @@ await step('a match followed from its link as it is played, by initials when Mor
   await told();
   await anyone.page.waitForFunction(() => document.querySelector('.board .games')?.textContent === '2', null, { timeout: 9000 });
   await anyone.shot('live-phone');
+  // the next game ends: the sparkles while the iPhone writes, then what it wrote, and another of the three as the page is opened again
+  const before = endedAt(m);
+  while (endedAt(m) === before) points('0');
+  words = { game: endedAt(m), writing: true };
+  await told();
+  await anyone.page.locator('.word .soon').waitFor({ timeout: 9000 });
+  words = { game: endedAt(m), lines: ['{0} takes that game from {1}.', '{0} leads {1} until now.', '{1} serves to {0} next.'] };
+  await told();
+  await anyone.page.locator('.word', { hasText: 'Morag takes that game from Sam.' }).waitFor({ timeout: 9000 });
+  await anyone.page.getByRole('button', { name: 'Written by Apple Intelligence' }).click();
+  await anyone.see('It can make mistakes.');
+  await anyone.shot('live-apple-phone');
   await morag.page.evaluate((match) => fetch('/api/links', { method: 'POST', body: JSON.stringify({ match, initials: true }) }), m.id);
   await anyone.page.waitForFunction(() => document.querySelector('.board .who')?.textContent === 'M', null, { timeout: 9000 });
+  await anyone.open(`/m/${to}`);
+  await anyone.page.locator('.word', { hasText: 'M leads S until now.' }).waitFor({ timeout: 9000 });
   m = endMatch(m, Date.now(), 1).match;
   await told();
   await anyone.page.locator('.card h1', { hasText: 'M won' }).waitFor({ timeout: 9000 });
@@ -162,7 +178,7 @@ await step('a match followed from its link as it is played, by initials when Mor
   const over = m;
   m = { ...m, ended: null, retired: null, rev: m.rev + 1, at: Date.now() };
   await told();
-  await anyone.page.waitForFunction(() => document.querySelector('.board .games')?.textContent === '2', null, { timeout: 9000 });
+  await anyone.page.waitForFunction((games) => document.querySelector('.board .games')?.textContent === games, String(stateOf(m).games[0]), { timeout: 9000 });
   m = { ...over, rev: m.rev + 1, at: Date.now() };
   await told();
   await anyone.page.locator('.card h1', { hasText: 'M won' }).waitFor({ timeout: 9000 });

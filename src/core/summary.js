@@ -15,7 +15,7 @@ import { resultOf, sideNames, stateOf, winnerOf } from './match.js';
 import { NEVER, STOCK, numbersIn, plotOf } from './story.js';
 import { untrue } from './conditions.js';
 import { percent, statsOf } from './stats.js';
-import { ENGLISH } from './wording.js';
+import { ENGLISH, oneStop } from './wording.js';
 
 const other = (x) => 1 - x;
 const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
@@ -144,7 +144,7 @@ export function summaryOf(match, who = sidesOf(match), v = ENGLISH) {
   const said = (list) => list.map((t) => `${cap(t)}.`);
   return { first: said(first), second: said(second), spare: said(found.filter((x) => !chosen.some((c) => c.say === x.say)).map((x) => x.say(x.by == null ? null : who[x.by]))) };
 }
-export const inParagraphs = ({ first, second }) => [first, second].filter((x) => x.length).map((x) => x.join(' '));
+export const inParagraphs = ({ first, second }) => [first, second].filter((x) => x.length).map((x) => oneStop(x.join(' ')));
 
 /* ---------- asked of Apple's model on this iPhone ---------- */
 
@@ -268,13 +268,13 @@ export function readSummary(text, match) {
 export function shownIn(paragraphs, match) {
   const given = standIns(match);
   const real = sidesOf(match);
-  return paragraphs.map((p) => given.reduce((t, w, side) => {
+  return paragraphs.map((p) => oneStop(given.reduce((t, w, side) => {
     if (w === you) return t;
     const bare = w.is.replace(/^the /, '');
     return t.replace(new RegExp(`(^|[.!?]\\s+)?(?:the )?${bare}(’s|’)?(?![\\p{L}])`, 'giu'), (all, start, own) => {
       const word = own ? real[side].own : real[side].is;
       return `${start || ''}${start != null || all[0] === 'T' ? cap(word) : word}`;
     });
-  }, p));
+  }, p)));
 }
 export const writable = (match) => { const s = stateOf(match); return s.games[0] + s.games[1] + s.sets.length > 0; };

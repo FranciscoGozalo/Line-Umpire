@@ -1172,6 +1172,69 @@ const WALKS = {
       await w.sees('Look closer');
     }
   },
+  /* A match followed from its link as it is played (src/account.js), the server's part and Apple's model's played by this script: it is sent
+     after each point, and once a game is over so are the three sentences written of it (src/followed.js): that they are being written, then
+     what was right of them, never a name, and none where the model doesn't answer. */
+  'a match followed live, with what Apple’s model writes of it': async (w) => {
+    const sent = [];
+    let how = 'well';
+    let asked = 0;
+    await w.page.addInitScript(() => { window.umpirePasskey = true; });
+    await w.page.route('**/api/**', async (route) => {
+      const request = route.request();
+      const what = `${request.method()} ${new URL(request.url()).pathname.split('/')[2]}`;
+      const body = request.postDataJSON() || {};
+      if (what === 'PUT live') sent.push(body);
+      await route.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }, json: { 'POST passkey': { rpId: 'x', challenge: 'x' }, 'POST sign-in': { token: 'one', name: 'Morag' }, 'GET matches': { matches: [], gone: [], rev: 1, name: 'Morag' }, 'POST links': { link: 'abc' } }[what] || {} });
+    });
+    await w.page.exposeFunction('umpireWrites', async ({ content }) => {
+      asked++;
+      if (how === 'never') return new Promise(() => {});
+      // a fact or two of each, joined; the first time with a word no score says
+      const facts = content.split(/For line \d/).slice(1).map((x) => x.split('\n').filter((l) => l.startsWith('- ')).map((l) => l.slice(2, -1)));
+      const join = ([a, b]) => (b ? `${a}, and ${b.replace(/^(If|The|That|Nobody|There)\b/, (x) => x.toLowerCase()).replace(new RegExp(`^${a.split(' ')[0]} `), '')}` : a);
+      return facts.map((of, i) => `${i + 1}. ${join(of)}${asked === 1 && !i ? ' in a crucial game' : ''}.`).join('\n');
+    });
+    const last = () => sent[sent.length - 1];
+    const until = async (is, why) => { for (let i = 0; i < 40; i++) { if (last() && is(last())) return; await w.later(400); await w.page.waitForTimeout(25); } throw new Error(`${why}: ${JSON.stringify(last()?.words)}`); };
+    await w.open();
+    await w.tap('Settings');
+    await w.tap(/^Your Account/);
+    await w.tap('Sign in to your account');
+    await w.sees(/^Sign Out/);
+    await w.out();
+    await w.out();
+    const from = await w.now() - 40 * 60000;
+    let m = startMatch({ ...SETUP, format: { sets: 3 } }, from);
+    const point = async (side) => { m = give(m, side, {}, m.at + 20000).match; await w.says({ match: m }); };
+    for (let i = 0; i < 3; i++) await point(0);
+    await w.tap('Close the Scoreboard');
+    await w.tap(/^Follow live/i);
+    await w.sees('Follow Live');
+    await w.tap('Share Link');
+    await until((x) => x.match.won === '000' && !x.words, 'the match as it stands');
+    // her game: they are being written, and then they are there, all three, though the first answer had one wrong
+    await point(0);
+    await until((x) => x.match.won === '0000' && x.words?.game === 4 && x.words.lines, 'what was written of the first game');
+    if (!sent.some((x) => x.match.won === '0000' && x.words?.writing)) throw new Error('it never said that they were being written');
+    if (asked !== 2) throw new Error(`asked ${asked} times`);
+    if (!last().words.lines[0].startsWith('{0} holds to love') || /crucial|Morag|Sam|Alder|Birch/.test(JSON.stringify(last().words))) throw new Error(JSON.stringify(last().words));
+    // the same three go with the points after it, and nothing is asked again until the next game is over
+    const first = JSON.stringify(last().words);
+    await point(1);
+    await until((x) => x.match.won === '00001', 'the next point');
+    if (JSON.stringify(last().words) !== first || asked !== 2) throw new Error('a point changed what is said of the game before it');
+    // no answer: the score goes on without them
+    how = 'never';
+    for (let i = 0; i < 3; i++) await point(1);
+    await until((x) => x.match.won === '00001111' && x.words?.writing, 'the second game');
+    await until((x) => x.match.won === '00001111' && !x.words, 'the second game, with nothing written of it');
+    // over, there is nothing more to say here: it is one of the finished ones
+    const many = sent.length;
+    await w.finished(endMatch(m, m.at + 60000, 1).match);
+    await w.later(8000);
+    if (sent.length !== many) throw new Error('a finished match is still sent as one being played');
+  },
   /* What a figure means as Apple's model writes it (src/reading.js), its part played by this script: written and said to be, kept for the
      next tap, asked for again where it was wrong, Umpire's own words where it stays wrong or never comes, and nothing the Watch measured
      ever given to it. */

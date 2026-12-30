@@ -7,6 +7,7 @@ import { addressOf, follow, linkTo, unlink, useAccount } from '../account';
 import { isOver } from '../core/match';
 import { previewScreen } from '../preview';
 import { codeOf } from '../qr';
+import { writesState } from '../summary';
 import { useUmpire } from '../umpire';
 import { useAsk } from '../ui/ask';
 import { Panel } from '../ui/card';
@@ -48,7 +49,7 @@ export default function Link({ go, back, id }) {
         onBack={back}
         left={(
           <View style={s.parts}>
-            <Tx style={T.say}>{playing ? 'Anyone with the link can follow the score as it’s played, without an account. Afterwards, it shows the match.' : 'Anyone with the link can see this match and its numbers, without an account. Anyone who played in it can keep it with their own matches.'}</Tx>
+            <Tx style={T.say}>{playing ? `Anyone with the link can follow the score as it’s played, without an account. ${writesState() === 'ready' ? 'After each game, Apple Intelligence sums up the match for them. ' : ''}Afterwards, it shows the match.` : 'Anyone with the link can see this match and its numbers, without an account. Anyone who played in it can keep it with their own matches.'}</Tx>
             {token ? <Panel style={s.panel}><Code address={addressOf(token)} size={kind === 'low' || kind === 'closed' ? 132 : 168} /></Panel> : null}
             {trouble ? <Tx style={[T.foot, { color: C.danger }]} accessibilityLiveRegion="polite">{trouble}</Tx> : null}
           </View>

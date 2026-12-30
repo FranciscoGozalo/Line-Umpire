@@ -47,7 +47,8 @@ export async function bytes(id) {
 export const keepLine = async (id, uri) => { CLIPS[id] = uri; return true; };
 export const forgetLines = (ids) => { for (const id of ids) delete CLIPS[id]; };
 export const openWatch = async () => false;
-export const passkey = async () => ({ state: 'cancelled' });
+// (one there is, for a walk that signs in: tools/walk.mjs)
+export const passkey = async () => (typeof window !== 'undefined' && window.umpirePasskey ? { state: 'ready', credentialId: 'one' } : { state: 'cancelled' });
 export const newPasskey = passkey;
 export const cloudStands = () => 'none';
 export const cloudKeep = () => false;

@@ -65,7 +65,7 @@ const UNCHECKED = {
    "How can I tell if the apple ai model is working?"): its own words appear at once and Apple's take seconds, so the two were hard to
    tell apart but for the sparkles before a summary. Looked at again as the app comes back, since it is turned on in the Settings app. */
 const WRITES = {
-  ready: ['Ready', 'Apple Intelligence writes each match’s summary on this iPhone, and what your figures in Trends mean. Sparkles mark its words. Nothing is sent anywhere.'],
+  ready: ['Ready', 'Apple Intelligence writes each match’s summary on this iPhone, and what your figures in Trends mean. It also writes for whoever follows a match live, and only those words are sent. Sparkles mark its words.'],
   wait: ['Getting Ready', 'Apple Intelligence is still getting ready on this iPhone. Until it is, Umpire writes each match’s summary and what your figures in Trends mean.'],
   none: ['Not Available', 'Umpire writes each match’s summary and what your figures in Trends mean. Apple Intelligence writes them where iPhone has it turned on, with iOS 26 or later.'],
 };
@@ -78,7 +78,7 @@ function Writes() {
   }, []);
   const [value, footer] = WRITES[state] || WRITES.none;
   // where Apple's larger model may write it too, the section after this one says what is sent
-  const said = state === 'ready' && largerOffered() ? footer.replace(' Nothing is sent anywhere.', '') : footer;
+  const said = state === 'ready' && largerOffered() ? footer.replace(', and only those words are sent', '') : footer;
   return <Section title="Summaries and Trends" footer={said}><Rows><Row title="Apple Intelligence" left={<SparklesIcon size={22} color={C.you} />} value={value} /></Rows></Section>;
 }
 /* Apple's larger model, on its servers, for a match's summary and Trends' figures: only in a build that has Apple's leave for it, on an iPhone that has it

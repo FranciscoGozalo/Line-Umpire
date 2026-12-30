@@ -14,6 +14,7 @@ import { SITE } from './core/brand';
 import { isOver } from './core/match';
 import { AT_ONCE, bare, sentOf, takeFrom, toSend } from './core/sync';
 import { previewed } from './preview';
+import { liveWords } from './followed';
 import { getSecret, setSecret } from './secure';
 import { fileStore } from './store';
 import { listen, stateNow, takeMatches } from './umpire';
@@ -173,7 +174,7 @@ export async function unlink(id) {
 }
 
 /* The match being played, sent on as it goes to whoever has its link: each point as it is scored, the last of those scored together, for as
-   long as it lasts. Over, it is one of the finished ones, and its link shows it from then on. */
+   long as it lasts, and with it what Apple's model has written of the last game. Over, it is one of the finished ones, and its link shows it from then on. */
 export async function follow(names = 'initial') {
   const playing = () => { const { match } = stateNow(); return match && !isOver(match) ? match : null; };
   if (!playing() || state.busy) return null;
@@ -182,25 +183,28 @@ export async function follow(names = 'initial') {
   if (toSend(here()).matches.some((m) => state.links[m.id])) await sync();
   const match = playing();
   if (!match) { set({ busy: null }); return null; }
-  const sent = await ask('PUT', 'live', { match: bare(match) }, await getSecret(TOKEN));
+  const words = liveWords(match, tellFollowing);
+  const sent = await ask('PUT', 'live', { match: bare(match), words }, await getSecret(TOKEN));
   if (sent.status === 401) { out(ENDED); return null; }
   if (sent.status !== 200) { set({ busy: null, trouble: why(sent) }); return null; }
-  told = match;
+  told = [match, words];
   set({ busy: null, live: match.id });
   keep();
   return linkTo(match.id, names);
 }
-let told = null; // the match as those following have it
+let told = []; // the match as those following have it, and what Apple's model has written of it (followed.js)
 let telling = false;
 let wait = null;
 async function tellFollowing() {
   clearTimeout(wait);
   const { match } = stateNow();
-  if (telling || !state.live || !match || match.id !== state.live || match === told) return;
+  if (telling || !state.live || !match || match.id !== state.live) return;
+  const words = liveWords(match, tellFollowing);
+  if (match === told[0] && words === told[1]) return;
   telling = true;
-  const got = await ask('PUT', 'live', { match: bare(match) }, await getSecret(TOKEN));
+  const got = await ask('PUT', 'live', { match: bare(match), words }, await getSecret(TOKEN));
   telling = false;
-  if (got.status === 200) told = match;
+  if (got.status === 200) told = [match, words];
   if (got.status === 401) { out(ENDED); return; }
   // with no signal it is tried again, for as long as there is anything new to say
   wait = setTimeout(tellFollowing, got.status === 200 ? EACH : 5000);

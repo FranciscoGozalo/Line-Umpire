@@ -9,6 +9,8 @@
 import { inWords } from './saying.js';
 
 export const plain = (words, given) => (given ? words.replace(/\{(\w+)\}/g, (_, k) => given[k]) : words);
+// A name that ends in an initial, at the end of a sentence somebody else wrote (Apple's model), has its full stop already: "Priya S."
+export const oneStop = (words) => words.replace(/(\p{Lu}\.)\.(?!\.)/gu, '$1');
 
 const small = (n) => (n < 11 ? inWords(n) : String(n));
 const several = (n, word, many = `${word}s`) => `${small(n)} ${n === 1 ? word : many}`;

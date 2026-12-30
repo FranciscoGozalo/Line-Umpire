@@ -4,15 +4,16 @@
    one figure at a time, chosen for what has just happened (src/core/tv.js), which opens into all of them; and one button has each point
    called aloud. It is told of the match each time there is something new, the whole of it:
 
-     show(match, { news, toast })   the match as it stands. news: what there is to say of the connection, if anything; toast: how a word is
-                                    said over the page
+     show(match, { words, news, toast })   the match as it stands. words: what Apple's model has written of it on the iPhone at the court
+                                    (src/core/livewords.js), if anything; news: what there is to say of the connection, if anything; toast: how
+                                    a word is said over the page
      lasts(match, then)             it is over. Where the page saw it won, its last point and the last set's own figures stay up a while
                                     before then() is called: true. Otherwise false, and nothing is done
      finished(draws)                the page gives way to the one a finished match has, which draws() puts there
      away()                         another page is coming */
 import { isOver, sideLabels, stateOf } from '../../src/core/match.js';
 import { liveOf } from '../../src/core/live.js';
-import { ENGLISH, soFar } from '../../src/core/sofar.js';
+import { ENGLISH, linesAs, soFar } from '../../src/core/sofar.js';
 import { statsFor } from '../../src/core/players.js';
 import { taleOf } from '../../src/core/stats.js';
 import { showOf } from '../../src/core/tv.js';
@@ -256,20 +257,40 @@ function under() {
 }
 
 /* ---------- the match so far, in a sentence ---------- */
-/* Umpire's own words (src/core/sofar.js), three of them as each game ends. A page left open has the first as they come, what the game meant.
-   One that is opened has another each time, the match until now before the rest: never the one this browser had last. */
+/* Three sentences as each game ends. A page left open has the first as they come, what the game meant. One that is opened has another each
+   time, the match until now before the rest: never the one this browser had last.
+
+   Apple's model writes them on the iPhone at the court, where it has one, and they come with the match: they have the sparkles, as in the
+   app, which say whose they are. From the game's end until they are here the sparkles twinkle where they will be; and where none come, or
+   the page is being read in another language, the words are Umpire's own (src/core/sofar.js), as is any one of the three that is missing. */
 const TONGUE = WORDS[lang] ? WORDS[lang].live : ENGLISH;
 const OPENED = [1, 2, 0]; // the order they come up in as the page is opened again
 const LAST_HAD = 'umpire:words';
 const lastHad = () => { try { return JSON.parse(localStorage.getItem(LAST_HAD)) || {}; } catch { return {}; } };
 const nowHas = (what) => { try { localStorage.setItem(LAST_HAD, JSON.stringify(what)); } catch { /* then it begins again with the first */ } };
 
-let told = null; // the game whose words are up, by the points played as it ended; 'over' for the match's own
+const star = (x, y, r, k = r * 0.17) => `M${x} ${y - r}Q${x + k} ${y - k} ${x + r} ${y}Q${x + k} ${y + k} ${x} ${y + r}Q${x - k} ${y + k} ${x - r} ${y}Q${x - k} ${y - k} ${x} ${y - r}z`; // (src/ui/icons.js)
+const SPARKLES = `<svg viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" aria-hidden="true"><path d="${star(9.6, 13.2, 8.4)}"/><path d="${star(18.6, 5.8, 4.2)}"/><path d="${star(18.4, 19.4, 3)}"/></svg>`;
+const SOON = 16000; // the longest they are waited for: past it Umpire's own are up, and stay up until the next game's
+const LATE = 60000; // after the last point, they aren't coming
+
+let given = null; // what Apple's model has written, as it came with the match
+let told = null; // the game whose words are up, by the points played as it ended; 'over' for the match's own, 'soon' while they are written
 let telling = 0;
 function worded(m, opened) {
-  const words = isOver(m) ? { game: 'over', lines: [taleOf(m, statsFor(m), t)] } : soFar(m, TONGUE, t);
-  const game = words && words.game;
+  const own = isOver(m) ? { game: 'over', lines: [taleOf(m, statsFor(m), t)] } : soFar(m, TONGUE, t);
+  const theirs = own && lang === 'en' && given && given.game === own.game ? given : null;
+  const game = own && own.game;
   if (!opened && told === game) return;
+  if (theirs && theirs.writing && Date.now() - m.at < LATE) {
+    if (!opened && told === `soon ${game}`) return;
+    clearTimeout(telling);
+    told = `soon ${game}`;
+    telling = setTimeout(() => { soon(); telling = setTimeout(() => { given = null; worded(match); }, SOON); }, opened ? 0 : AFTER);
+    return;
+  }
+  const apple = theirs && theirs.lines ? linesAs(theirs.lines, m) : [];
+  const words = own && { game, lines: own.lines.map((line, i) => apple[i] || line) };
   clearTimeout(telling);
   told = game;
   if (!words) { $('word').hidden = true; under(); return; } // nothing is said of a match before its first game is over
@@ -278,21 +299,34 @@ function worded(m, opened) {
   const n = opened ? OPENED[again ? (OPENED.indexOf(had.n) + 1) % OPENED.length : 0] : 0;
   nowHas({ id: m.id, game, n });
   const line = words.lines[n % words.lines.length];
-  if (opened) write(line, true); else telling = setTimeout(() => write(line), AFTER);
+  const mark = !!apple[n];
+  if (opened) write(line, mark, true); else telling = setTimeout(() => write(line, mark), $('word').querySelector('.soon') ? 0 : AFTER);
 }
-// the old one fades, and the new one comes in word by word
-function write(line, quiet) {
+function comes(fresh, quiet) {
   const box = $('word');
-  if (!box) return;
-  const fresh = made(`<p><span class="unseen">${esc(line)}</span><span aria-hidden="true">${line.split(' ').map((w) => `<i>${esc(w)}</i>`).join(' ')}</span></p>`);
   for (const old of box.children) if (quiet) old.remove(); else leave(old);
   box.append(fresh);
   box.hidden = false;
   under();
+}
+function soon() {
+  if (!$('word')) return;
+  const fresh = made(`<p class="soon" aria-hidden="true"><span class="ai">${SPARKLES}</span><i></i><i></i></p>`);
+  comes(fresh);
+  appear(fresh, 300);
+}
+// the old one fades, and the new one comes in word by word, behind the sparkles where it has them
+function write(line, mark, quiet) {
+  const box = $('word');
+  if (!box) return;
+  const waited = !!box.querySelector('.soon');
+  const fresh = made(`<p>${mark ? `<button class="ai" id="ai" type="button" aria-label="Written by Apple Intelligence">${SPARKLES}</button>` : ''}<span class="unseen">${esc(line)}</span><span aria-hidden="true">${line.split(' ').map((w) => `<i>${esc(w)}</i>`).join(' ')}</span></p>`);
+  comes(fresh, quiet);
   // room for as many lines as it has had until now, so that the figure under it stays where it is
   const rows = Math.round(fresh.offsetHeight / parseFloat(getComputedStyle(fresh).lineHeight));
   if (rows > (Number(box.style.getPropertyValue('--rows')) || 2)) box.style.setProperty('--rows', rows);
   if (still.matches) { appear(fresh, 340); return; }
+  if (!waited) fresh.querySelectorAll('.ai path').forEach((x, i) => move(x, { opacity: 0, transform: 'scale(.3)' }, HERE, 520, { delay: 120 + i * 130 }));
   fresh.querySelectorAll('i').forEach((x, i) => move(x, { opacity: 0, transform: 'translateY(.2em)', filter: 'blur(.16em)' }, HERE, 520, { delay: 160 + i * 45 }));
 }
 
@@ -742,12 +776,13 @@ document.addEventListener('fullscreenchange', () => {
 });
 
 /* ---------- the page ---------- */
-export function show(m, { news = '', toast: said0 = toast } = {}) {
+export function show(m, { words = null, news = '', toast: said0 = toast } = {}) {
   toast = said0;
-  const now = JSON.stringify([m.id, m.won, m.faults, m.shots, m.second, m.waits, m.order, m.ended, m.setup, news]);
+  const now = JSON.stringify([m.id, m.won, m.faults, m.shots, m.second, m.waits, m.order, m.ended, m.setup, words, news]);
   const first = !$('tv') || !$('flow') === !!m.won || match?.id !== m.id;
   if (!first && now === heard) return;
   heard = now;
+  given = words;
   clearTimeout(lasting);
   lasting = 0;
   const same = !first && match.won === m.won && match.faults === m.faults && match.shots === m.shots && match.ended === m.ended;
@@ -756,7 +791,7 @@ export function show(m, { news = '', toast: said0 = toast } = {}) {
   match = m;
   if (first) { frame(m, news); [up, told] = [null, null]; if (on) stayAwake(); }
   score(m, news, first);
-  if (same) return; // only the serve, or the connection
+  if (same) { worded(m); return; } // only the serve, the connection, or what is written of it
   said = showOf(m, t);
   $('board').querySelector('[role=status]').textContent = [liveOf(m, t).words, said.matters?.words].filter(Boolean).join('. ');
   tagged(said.matters, news, first);
@@ -842,6 +877,7 @@ page?.addEventListener('click', (e) => {
     $('toast').textContent = t(on ? 'Each new point is called aloud.' : 'The calls are off.'); // for VoiceOver: the button shows it, and is heard
   }
   if (b.id === 'larger') larger();
+  if (b.id === 'ai') toast('Written by Apple Intelligence on iPhone, from this match’s score. It can make mistakes.'); // (there are none but in English)
 });
 function scrolled() { if (!$('tv')) return; $('top').classList.toggle('on', scrollY > 12 || going.length > 0); sticks(); }
 addEventListener('scroll', scrolled, { passive: true });
