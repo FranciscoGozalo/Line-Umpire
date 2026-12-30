@@ -237,7 +237,7 @@ function crowd() {
 
 /* ---------- what is asked over the page ---------- */
 let off = 0;
-function toast(words) { $('toast').textContent = words; $('toast').classList.add('on'); clearTimeout(off); off = setTimeout(() => $('toast').classList.remove('on'), 2800); }
+function toast(words) { $('toast').textContent = words; $('toast').classList.add('on'); clearTimeout(off); off = setTimeout(() => $('toast').classList.remove('on'), Math.max(2800, words.length * 70)); } // two lines take longer to read
 function box(title, html) { $('box').innerHTML = `<h2 id="box-title">${title}</h2>${html}`; $('box').setAttribute('aria-labelledby', 'box-title'); if (!$('box').open) $('box').showModal(); }
 const close = () => $('box').close();
 const DONE = `<button class="plain" data-close>${t('Done')}</button>`;

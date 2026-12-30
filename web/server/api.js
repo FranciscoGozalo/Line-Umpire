@@ -15,6 +15,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { generateAuthenticationOptions, generateRegistrationOptions, verifyAuthenticationResponse, verifyRegistrationResponse } from '@simplewebauthn/server';
 import { NAME_STYLES, namedFor } from '../../src/core/naming.js';
 import { cleanName, isOver } from '../../src/core/match.js';
+import { GUARD } from '../shared/guard.js';
 import { NAME } from '../shared/site.js';
 import { seatsIn, seenBy } from '../shared/turn.js';
 import { query, together } from './db.js';
@@ -229,7 +230,7 @@ export async function shared(token) {
   return row ? { ...row, names: styleOf(row), match: namedFor(row.match, styleOf(row)) } : null;
 }
 
-const json = (status, body, set) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...(set ? { 'set-cookie': set } : {}) } });
+const json = (status, body, set) => new Response(JSON.stringify(body), { status, headers: { ...GUARD, 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...(set ? { 'set-cookie': set } : {}) } });
 
 export async function answer(request) {
   try {

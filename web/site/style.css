@@ -37,7 +37,10 @@ h1,h2,h3,p,dl,dd,ul{margin:0;padding:0}ul{list-style:none}
 .num{font-variant-numeric:tabular-nums}
 .wrap{max-width:var(--wrap,1160px);margin:0 auto;padding-left:max(18px,env(safe-area-inset-left));padding-right:max(18px,env(safe-area-inset-right))}
 
-header{position:sticky;top:0;z-index:5}
+/* The bar, the foot, a match's figures and its board each say how wide they are by the size of their own words (em), so that they are
+   laid out alike on a narrow screen, on a page read at twice its size and where a phone's text alone is larger; and by their letters'
+   own width too (ch) where some browsers enlarge the letters alone and an em stays as it was. */
+header{position:sticky;top:0;z-index:5;container:bar/inline-size}
 header .wrap{display:flex;align-items:center;gap:14px;padding-block:8px}
 /* frosted once anything is under it, as the app's own top edge is; solid where transparency is reduced */
 header::before{content:'';position:absolute;inset:0;background:color-mix(in srgb,var(--bg) 76%,transparent);-webkit-backdrop-filter:saturate(170%) blur(22px);backdrop-filter:saturate(170%) blur(22px);border-bottom:1px solid var(--line);pointer-events:none;z-index:-1;opacity:0;transition:opacity .2s}
@@ -65,6 +68,8 @@ header.on::before{opacity:1}
 .lang-menu{position:absolute;top:52px;right:0;z-index:30;min-width:232px;max-width:calc(100vw - 32px);padding:6px;border-radius:18px;background:var(--card);border:1px solid var(--line);box-shadow:0 14px 36px light-dark(rgba(15,21,18,.2),rgba(0,0,0,.5));text-align:left}
 .lang-menu a{display:flex;align-items:center;gap:12px;min-height:44px;padding:0 10px;border-radius:12px;font-size:16px;white-space:nowrap}
 .lang-menu a[aria-checked=true]{font-weight:600}.lang-menu a:hover{background:var(--fill)}
+/* where it has no room beside the flag, the bar's whole width */
+@container bar (max-width:20em){[data-language-switch]{position:static}.lang-menu{top:100%;left:16px;right:16px;min-width:0;max-width:none}.lang-menu a{white-space:normal}}
 .lang-menu .lang-flag{width:24px;height:24px}.lang-tick{margin-left:auto;width:18px;height:18px;flex:none;color:var(--tint)}
 .language-note{font-size:15px;color:var(--soft)}
 .go{min-height:44px;padding:0 20px;border-radius:22px;background:var(--lime);color:var(--onLime);font-weight:600;font-size:16px;display:inline-flex;align-items:center;justify-content:center;text-align:center}
@@ -76,15 +81,18 @@ main{padding-block:14px 40px}
 h1,.h1{font-size:34px;line-height:1.15;letter-spacing:-.026em;font-weight:700}h1,h2,.h1{overflow-wrap:anywhere}
 /* No word is wider than what it stands in: a page read at twice its size is 197 points across on iPhone, and a phone can double its text
    alone. As The Tennis Broker's. */
-body{overflow-wrap:break-word}@media(max-width:319px){h1,.h1{font-size:10.6vw}}
+body{overflow-wrap:break-word}
+/* narrower than any phone, as a page read at twice its size is */
+@media(max-width:319px){h1,.h1{font-size:10.6vw}}
 .two{display:grid;gap:30px 40px;grid-template-columns:minmax(0,1fr)}
 .stack{display:grid;gap:16px;align-content:start}
 .panel{background:var(--panel);border:1px solid var(--edge);border-radius:24px;box-shadow:0 5px 18px var(--shade);overflow:hidden}
 .sub{font-size:15px;color:var(--soft);font-weight:500;padding:8px 18px 0}
 .foot{font-size:13.5px;line-height:1.4;color:var(--soft);padding:0 18px}
-.tally{display:flex;padding:15px 0}
-.tally div{flex:1;padding:0 18px;border-left:1px solid var(--line)}.tally div:first-child{border:0}
-.tally b{display:block;font-size:25px;line-height:1.15;font-weight:600;letter-spacing:-.02em}.tally span{font-size:13.5px;color:var(--soft)}
+.tally{display:flex;flex-wrap:wrap;row-gap:14px;padding:15px 0}
+.tally div{flex:1;min-width:min-content;padding:0 18px;border-left:1px solid var(--line)}.tally div:first-child{border:0}
+@media(max-width:319px){.tally{overflow:hidden}.tally div{margin-left:-1px}} /* no line beside a figure that has gone to the next row */
+.tally b{display:block;white-space:nowrap;font-size:25px;line-height:1.15;font-weight:600;letter-spacing:-.02em}.tally span{font-size:13.5px;color:var(--soft)}
 .tally .on b{color:var(--you)}
 .chips{display:flex;gap:8px;flex-wrap:wrap}
 .chip{display:inline-flex;align-items:center;min-height:40px;padding:0 16px;border-radius:20px;background:var(--fill);font-size:15px}
@@ -99,28 +107,30 @@ li:first-child>.row{border-top:0}
 .sets i{font-style:normal;display:grid;min-width:1.1em}.sets .lost{color:var(--faint);font-weight:500;opacity:.8}.sets .mine:not(.lost){color:var(--you)}
 .row .when{font-size:13.5px;color:var(--soft);align-self:center}
 .row svg{display:block;width:84px;height:26px;justify-self:end}
+/* with no room for the names beside the sets, the sets have the line under them, each side still in its own colour */
+li:has(>.row){container-type:inline-size}@container(max-width:14em){.row{grid-template-columns:minmax(0,1fr);padding-inline:14px}.row .who span{white-space:normal}.sets,.row svg{justify-self:start}.sets{text-align:left}}
 
 .card{position:relative;border-radius:28px;overflow:hidden;color:#fff;background:linear-gradient(#255A45,#1A4331);border:1px solid rgba(255,255,255,.13);box-shadow:0 8px 22px var(--cast);padding:20px 22px 16px;--c-soft:rgba(255,255,255,.86);--c-faint:rgba(255,255,255,.6)}
 .card::before{content:'';position:absolute;right:-150px;top:-150px;width:420px;height:300px;background:radial-gradient(closest-side,rgba(215,242,74,.16),transparent);pointer-events:none}
 .card .h1,.card h1{position:relative}
-.big{display:flex;flex-wrap:wrap;gap:0 .36em;font-size:min(52px,calc((100vw - 82px)/7.8));white-space:nowrap;line-height:1.12;font-weight:600;letter-spacing:-.045em;color:var(--c-faint);margin-top:6px}.big b{color:var(--lime);font-weight:600}
+.big{display:flex;flex-wrap:wrap;gap:0 .36em;font-size:clamp(24px,calc((100vw - 82px)/7.8),52px);white-space:nowrap;line-height:1.12;font-weight:600;letter-spacing:-.045em;color:var(--c-faint);margin-top:6px}.big b{color:var(--lime);font-weight:600}
 .tale{font-size:19px;line-height:1.36;color:var(--c-soft);margin-top:8px;text-wrap:pretty}
-.over{display:flex;justify-content:space-between;gap:12px;margin-top:18px;font-size:15px;min-height:22px}.over b{font-weight:600}.over span{color:var(--c-soft)}
+.over{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 12px;margin-top:18px;font-size:15px;min-height:22px}.over b{font-weight:600}.over span{color:var(--c-soft)}
 .flow{position:relative;touch-action:pan-y;cursor:crosshair;margin-top:4px}
 .flow svg{display:block;width:100%;overflow:visible}
 /* the line as a control, for a keyboard and VoiceOver: over the drawing, never seen; the line itself shows that it's the one being moved */
 .flow input{position:absolute;inset:0;width:100%;height:100%;min-height:0;margin:0;padding:0;opacity:0;pointer-events:none}.flow:has(input:focus-visible){outline:2px solid var(--lime);outline-offset:6px;border-radius:6px}
 .flow .said{position:absolute;font-size:14px;line-height:17px;font-weight:600;white-space:nowrap;pointer-events:none}
-.under{position:relative;height:22px;font-size:13.5px;color:var(--c-soft);margin-top:7px}.under span{position:absolute;white-space:nowrap}
+.under{position:relative;height:22px;font-size:13.5px;color:var(--c-soft);margin-top:7px}.flow .said,.under{-webkit-text-size-adjust:100%;text-size-adjust:100%}.under span{position:absolute;white-space:nowrap}
 
-.pair{display:flex;justify-content:space-between;gap:16px;padding:13px 18px;font-weight:600}.pair :first-child{color:var(--you)}
+.pair{display:flex;justify-content:space-between;gap:16px;padding:13px 18px;font-weight:600}.pair span{max-width:64%}.pair :first-child{color:var(--you)}.pair :last-child{text-align:right} /* however long one side's names, the other's are whole */
 .cmp{container-type:inline-size;padding:13px 18px 15px;border-top:1px solid var(--line)}
 .cmp:first-child{border-top:0}
 .cmp div{display:grid;grid-template-columns:minmax(max-content,1fr) minmax(0,auto) minmax(max-content,1fr);align-items:baseline;gap:8px}
 .cmp b{font-size:22px;line-height:1.25;font-weight:600;letter-spacing:-.02em;white-space:nowrap}.cmp b:first-child{color:var(--you)}.cmp b:last-child{text-align:right}
 .cmp span{font-size:15px;color:var(--soft);text-align:center}
-/* on the narrowest phone, what a row is stands above its two figures */
-@container(max-width:260px){.cmp div:has(span){grid-template-columns:1fr 1fr}.cmp span{grid-column:1/-1;order:-1}}
+/* on the narrowest phone, and where its words are larger, what a row is stands above its two figures */
+@container (max-width:16.25em) or (max-width:26ch){.cmp div:has(span){grid-template-columns:1fr 1fr}.cmp span{grid-column:1/-1;order:-1}}@container (max-width:10em) or (max-width:16ch){.cmp b{font-size:17px;white-space:normal}}
 .cmp p{display:flex;gap:3px;margin-top:9px}.cmp i{height:4px;border-radius:2px;background:var(--you);min-width:3px}.cmp i+i{background:var(--faint);opacity:.6}
 .acts{display:flex;gap:10px;flex-wrap:wrap}
 .back{display:inline-flex;align-items:center;gap:6px;min-height:44px;font-weight:500;color:var(--you)}.back svg{width:18px}
@@ -129,25 +139,33 @@ li:first-child>.row{border-top:0}
 li:first-child>.face{border-top:0}.face:hover{background:var(--fill)}
 .disc{width:40px;height:40px;border-radius:50%;background:var(--fill);display:grid;place-items:center;font-weight:600}
 .face b{font-size:17px;font-weight:600;display:block}.face small{font-size:13.5px;color:var(--soft)}.face .n{font-size:17px;font-weight:600;text-align:right}
-.kv{display:flex;justify-content:space-between;gap:16px;padding:13px 18px;border-top:1px solid var(--line)}.kv:first-child{border-top:0}.kv b{font-weight:600}
+li:has(>.face){container-type:inline-size}@container(max-width:13em){.face{grid-template-columns:40px minmax(0,1fr);padding-inline:14px}.face .n{grid-column:2;text-align:left}}
+/* what a row is and its figure, the figure under it where the two have no room side by side */
+.kv{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 16px;padding:13px 18px;border-top:1px solid var(--line)}.kv:first-child{border-top:0}.kv b{font-weight:600}
 .line svg{display:block;width:100%}
 dialog{border:0;border-radius:30px;padding:26px 24px 22px;width:min(400px,calc(100vw - 32px));background:var(--bg);color:var(--ink);box-shadow:0 24px 80px rgba(0,0,0,.35)}
 dialog::backdrop{background:rgba(8,14,11,.45)}
 dialog h2{font-size:26px;letter-spacing:-.025em;line-height:1.15}dialog p{color:var(--soft);margin:10px 0 20px;text-wrap:pretty}dialog .stack{gap:10px}
 dialog .plain{width:100%;min-height:50px;border-radius:25px;font-size:16px}
-.toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translate(-50%,20px);background:var(--ink);color:var(--bg);border-radius:24px;padding:13px 22px;font-weight:500;opacity:0;transition:.25s;pointer-events:none;z-index:9;white-space:nowrap}
+.toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translate(-50%,20px);background:var(--ink);color:var(--bg);border-radius:24px;padding:13px 22px;font-weight:500;opacity:0;transition:.25s;pointer-events:none;z-index:9;width:max-content;max-width:calc(100vw - 32px);text-align:center;text-wrap:balance}
 .toast.on{opacity:1;transform:translate(-50%,0)}
 /* The foot, as The Tennis Broker's: its links in the middle, in pairs each kept whole, so no dot is left at a line's end: one line where
    they fit, and on a phone a pair to a line, Accessibility between the two; then the other app by name, and the credits. */
-footer{font-size:14px;line-height:20px;color:var(--soft);overflow-x:clip}
+footer{font-size:14px;line-height:20px;color:var(--soft);overflow-x:clip;container:foot/inline-size}
 footer .wrap{display:grid;gap:10px;justify-items:center;text-align:center;padding-block:32px max(28px,env(safe-area-inset-bottom))}
 footer nav a{display:inline-block;min-height:44px;padding:12px 4px;color:var(--tint)}
 footer nav .pair-of{display:inline-block;max-width:100%}
-@media(max-width:599px){footer nav .pair-of{display:block}footer nav .dot-of{display:none}}
-/* longer words: on the narrowest screens each has a line of its own, as on The Tennis Broker's site */
-@media(max-width:359px){footer:is(:lang(es),:lang(pt)) nav .pair-of a{display:block}footer:is(:lang(es),:lang(pt)) nav .dot-in{display:none}}
+/* (each width is a little more than that language's links take, in the foot's own words of 14 points: 42.8em is 599 points) */
+@container foot (max-width:42.8em){footer nav .pair-of{display:block}footer nav .dot-of{display:none}}
+@container foot (max-width:45em){footer:lang(pt) nav .pair-of{display:block}footer:lang(pt) nav .dot-of{display:none}}
+@container foot (max-width:51.5em){footer:lang(es) nav .pair-of{display:block}footer:lang(es) nav .dot-of{display:none}}
+/* a pair that doesn't fit has a line for each: on the narrowest screens in the longer languages, as on The Tennis Broker's site, and where a
+   page is read at twice its size in any */
+@container foot (max-width:19.5em){footer nav .pair-of a{display:block}footer nav .dot-in{display:none}}
+@container foot (max-width:25.6em){footer:lang(pt) nav .pair-of a{display:block}footer:lang(pt) nav .dot-in{display:none}}
+@container foot (max-width:26.7em){footer:lang(es) nav .pair-of a{display:block}footer:lang(es) nav .dot-in{display:none}}
 footer .also{padding:2px 8px;text-wrap:balance}
-footer .also a{position:relative;color:var(--tint);white-space:nowrap}footer .also a::before{content:'';position:absolute;inset:-14px -6px}
+footer .also a{position:relative;color:var(--tint);white-space:nowrap}footer .also a::before{content:'';position:absolute;inset:-12px -6px -16px}
 footer .credit{font-size:12px;line-height:18px;max-width:60em;text-wrap:pretty}
 .wideonly{display:none}
 @media(min-width:900px){
@@ -161,21 +179,25 @@ footer .credit{font-size:12px;line-height:18px;max-width:60em;text-wrap:pretty}
 @container(min-width:640px){.figs{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
 @media(max-width:899px){main.open .list{display:none}main.open{padding-top:4px}main:not(.open) .detail{display:none}}
 /* on a phone the name gives way to your matches' tabs, and to anything narrower than it fits */
-@media(max-width:480px){#nav a{padding:0 12px}header .wrap{gap:10px}}
-@media(max-width:379px){.brand span{display:none}}
-@media(max-width:700px){header:has(#nav:not([hidden])) .brand span{display:none}}
+@container bar (max-width:480px){#nav a{padding:0 12px}header .wrap{gap:10px}}
+@container bar (max-width:23.7em){.brand span{display:none}}
+@container bar (max-width:43.75em){header:has(#nav:not([hidden])) .brand span{display:none}}
 /* too narrow for the two of them beside the flag and the account, the tabs have a line of their own */
-@media(max-width:359px){header:has(#nav:not([hidden])) .wrap{flex-wrap:wrap}#nav{order:3;width:100%}#nav a{flex:1;justify-content:center}}
+@container bar (max-width:22.45em) or (max-width:35ch){header:has(#nav:not([hidden])) .wrap{flex-wrap:wrap}#nav{order:3;width:100%}#nav a{flex:1;justify-content:center}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 a{color:inherit;text-decoration:none}main p a,footer a:hover,.words a{text-decoration:underline;text-underline-offset:2px}
 .whole{position:relative;min-height:100dvh;display:flex;flex-direction:column}main{flex:1 0 auto;width:100%}
 .unseen{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .told{padding:16px 18px 18px;display:grid;gap:12px}.told p{font-size:17px;line-height:1.48;text-wrap:pretty;max-width:68ch}
-.kv small{display:block;font-size:13.5px;color:var(--soft)}.kv>span{min-width:0}.kv b{flex:none;white-space:nowrap}a.kv:hover{background:var(--fill)}
+.kv small{display:block;font-size:13.5px;color:var(--soft)}.kv>span{flex:1 1 7.5em;min-width:0}.kv b{flex:none;white-space:nowrap}a.kv:hover{background:var(--fill)}
 li:first-child>.kv{border-top:0}li:not(:first-child)>.kv{border-top:1px solid var(--line)}
-.four{font-size:15px}.four [role=row]{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px 6px;padding:12px 12px 13px;border-top:1px solid var(--line);text-align:center}.four [role=row]:first-child{border-top:0;font-weight:600}.four [role=rowheader]{grid-column:1/-1;font-size:13.5px;color:var(--soft)}.four [role=columnheader]{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.four [role=cell]{font-size:20px;font-weight:600;letter-spacing:-.02em;color:var(--soft)}.four .best{color:var(--ink)}.four [role=columnheader].mine,.four .mine.best{color:var(--you)}
+.four{font-size:15px;container-type:inline-size}.four [role=row]{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px 6px;padding:12px 12px 13px;border-top:1px solid var(--line);text-align:center}.four [role=row]:first-child{border-top:0;font-weight:600}.four [role=rowheader]{grid-column:1/-1;font-size:13.5px;color:var(--soft)}.four [role=columnheader]{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.four [role=cell]{font-size:20px;font-weight:600;letter-spacing:-.02em;color:var(--soft)}.four .best{color:var(--ink)}.four [role=columnheader].mine,.four .mine.best{color:var(--you)}
+.four.two [role=row]{grid-template-columns:repeat(2,minmax(0,1fr))}@container (max-width:16.25em) or (max-width:26ch){.four [role=row]{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .now{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--lime);margin-right:8px;animation:now 2s ease-in-out infinite}@keyframes now{50%{opacity:.35}}
-.board{display:grid;margin-top:8px}.side{display:flex;align-items:center;gap:clamp(12px,3.4vw,22px);padding:12px 0;font-size:clamp(24px,6.4vw,34px);line-height:1.15;font-weight:600;letter-spacing:-.03em}.side+.side{border-top:1px solid rgba(255,255,255,.18)}.side .who{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:clamp(20px,5.4vw,28px)}.side .was{color:var(--c-faint)}.side .games{min-width:.7em;text-align:center}.side b{min-width:1.75em;text-align:center;border-radius:12px;padding:6px 4px;background:rgba(255,255,255,.12)}.side b.behind{opacity:.5}.side.mine b{background:var(--lime);color:var(--onLime)}.ball{display:inline-block;width:.42em;height:.42em;border-radius:50%;background:var(--lime);margin-left:.5em;vertical-align:.12em}
+/* a match followed live: a name with no room beside its figures has the line above them */
+.board{display:grid;margin-top:8px;container-type:inline-size}
+.side{display:flex;align-items:center;gap:clamp(12px,3.4vw,22px);padding:12px 0;font-size:clamp(24px,6.4vw,34px);line-height:1.15;font-weight:600;letter-spacing:-.03em}.side+.side{border-top:1px solid rgba(255,255,255,.18)}.side .who{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:clamp(20px,5.4vw,28px)}.side .was{color:var(--c-faint)}.side .games{min-width:.7em;text-align:center}.side b{min-width:1.75em;text-align:center;border-radius:12px;padding:6px 4px;background:rgba(255,255,255,.12)}.side b.behind{opacity:.5}.side.mine b{background:var(--lime);color:var(--onLime)}.ball{display:inline-block;width:.42em;height:.42em;border-radius:50%;background:var(--lime);margin-left:.5em;vertical-align:.12em}
+@container(max-width:13em){.side{flex-wrap:wrap;justify-content:flex-end;gap:2px 12px}.side .who{flex:1 0 100%}}
 dialog .tick,.words .tick{display:flex;align-items:center;gap:12px;font-weight:400;min-height:44px}.about{padding:8px 18px 16px}.about p{color:var(--soft);white-space:pre-line;margin:0!important;overflow-wrap:anywhere}
 .tick input{width:22px;min-height:22px;height:22px;padding:0;flex:none;accent-color:#24744F}
 .sides{position:relative;font-size:15px;color:var(--c-soft);margin-bottom:5px}.sides b{color:var(--lime);font-weight:600}
@@ -183,7 +205,7 @@ dialog .tick,.words .tick{display:flex;align-items:center;gap:12px;font-weight:4
 .quiet{color:var(--danger);font-weight:500;min-height:44px;padding:0 18px;justify-self:start}
 .go[disabled],.plain[disabled]{opacity:.5;cursor:default}
 .seats{display:flex;gap:10px;flex-wrap:wrap}
-.empty{max-width:460px;margin:9vh auto;text-align:center;display:grid;gap:14px;justify-items:center;padding:0 8px}.empty h1{font-size:30px}.empty p{color:var(--soft);text-wrap:pretty}
+.empty{max-width:460px;margin:9vh auto;text-align:center;display:grid;gap:14px;justify-items:center;padding:0 8px}.empty h1{font-size:min(30px,10.6vw)}.empty p{color:var(--soft);text-wrap:pretty}
 .wait{height:46vh}
 dialog label{display:grid;gap:7px;font-size:15px;font-weight:500;margin-bottom:16px}
 input,textarea{width:100%;min-height:50px;border-radius:16px;border:1px solid var(--line);background:var(--fill);padding:12px 16px;font-size:17px}textarea{min-height:150px;resize:vertical;line-height:1.4}

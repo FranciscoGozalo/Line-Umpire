@@ -49,8 +49,8 @@ if (d.go) location.replace(carried(d.go));
 if (page && d.family) write('sessionStorage', page);
 else if (LANGS.includes(asked)) write('sessionStorage', asked);
 window.umpireLanguage = { want: d.want, current: d.current, show };
-// As the link is touched, so that opening it in a new tab goes there too.
-for (const touched of ['pointerdown', 'click']) {
+// As the link is touched, or its menu opened from the keyboard, so that opening it in a new tab goes there too.
+for (const touched of ['pointerdown', 'contextmenu', 'click']) {
   document.addEventListener(touched, (e) => {
     const a = e.target.closest?.(`a[href^="${brokerIn('en')}"]`);
     if (a) a.href = takenAlong(a.href, { current: d.current, tags, offered: LANGS });

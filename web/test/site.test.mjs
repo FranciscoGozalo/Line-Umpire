@@ -97,7 +97,7 @@ test('nobody’s email address is on a page, and nothing says a price', () => {
 test('the first page: the promise, a match in order, and pictures that keep their room and say what they show', () => {
   const html = read(soon, 'index.html');
   for (const l of LANGS) assert.ok(read(soon, `${PATHS[l] ? `${PATHS[l].slice(1)}/` : ''}index.html`).includes(`<title>${NAME}: ${CHROME[l].promise}</title>`), 'its title is the name, then the promise');
-  assert.match(html, /<h1 id="promise">Your own umpire, on&nbsp;every&nbsp;court\.<\/h1>/);
+  assert.match(html, /<h1 id="promise">Your own umpire, <span class="keep">on every court\.<\/span><\/h1>/);
   const order = ['toss', 'apple-watch', 'calls', 'crowd', 'after', 'share', 'trends', 'iphone-duo', 'privacy', 'more', 'questions', 'about', 'companion', 'get'];
   const found = [...html.matchAll(/<section class="[^"]*" id="([a-z-]+)"/g)].map((m) => m[1]);
   assert.deepEqual(found, order, 'its chapters, one match from the coin to the weeks after it');

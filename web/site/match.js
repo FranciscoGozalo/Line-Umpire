@@ -106,6 +106,11 @@ export function figuresOf(m) {
 }
 
 export function drawFlow(m) {
+  // in doubles, the four names side by side while each of them is whole, else two and two
+  for (const f of document.querySelectorAll('.four')) {
+    f.classList.remove('two');
+    f.classList.toggle('two', [...f.querySelectorAll('[role=columnheader]')].some((n) => n.scrollWidth > n.clientWidth));
+  }
   const box = document.getElementById('flow');
   if (!box || !box.clientWidth) return;
   const st = statsFor(m);
@@ -170,5 +175,16 @@ export function drawLine(line) {
   const small = 'fill="rgba(255,255,255,.86)" font-size="13.5"';
   box.innerHTML = `<svg viewBox="0 0 ${w} ${h + 28}" height="${h + 28}" role="img" aria-label="${t('Points won on serve, match by match: {list}', { list: v.map((k) => t(`${k}%`)).join(', ') })}">${ticks.map((k) => `<path d="M${left} ${y(k)}H${w}" stroke="rgba(255,255,255,.2)"/><text x="0" y="${y(k) + 4.5}" ${small}>${t(`${k}%`)}</text>`).join('')}
     <path d="${through(v.map((k, i) => [x(i), y(k)]))}" fill="none" stroke="#D7F24A" stroke-width="2.4" stroke-linecap="round"/>${v.map((k, i) => `<circle cx="${x(i)}" cy="${y(k)}" r="${i === end ? 6 : 4.5}" fill="#D7F24A" stroke="#1F4B39" stroke-width="2"/>`).join('')}
-    <text x="${x(end) + 6}" y="${y(v[end]) + (under ? 25 : -13)}" text-anchor="end" fill="#fff" font-weight="600" font-size="16">${t(`${v[end]}%`)}</text><text x="${left}" y="${h + 20}" ${small}>${dated(line[0].id)}</text><text x="${w}" y="${h + 20}" text-anchor="end" ${small}>${dated(line[end].id)}</text></svg>`;
+    <text x="${x(end) + 6}" y="${y(v[end]) + (under ? 25 : -13)}" text-anchor="end" fill="#fff" font-weight="600" font-size="16">${t(`${v[end]}%`)}</text><text class="day" x="${left}" y="${h + 20}" ${small}>${dated(line[0].id)}</text><text class="day" x="${w}" y="${h + 20}" text-anchor="end" ${small}>${dated(line[end].id)}</text></svg>`;
+  // the first match's day and the last one's, one above the other where they'd touch
+  const svg = box.firstElementChild;
+  const [first, latest] = svg.querySelectorAll('.day');
+  const [a, b] = [first.getBBox(), latest.getBBox()];
+  if (a.x + a.width + 10 <= b.x) return;
+  const more = Math.ceil(a.height) + 2;
+  if (a.x + a.width > w) first.setAttribute('x', 0);
+  if (b.width > w) for (const d of [first, latest]) d.setAttribute('font-size', (13.5 * w) / b.width);
+  latest.setAttribute('y', h + 20 + more);
+  svg.setAttribute('viewBox', `0 0 ${w} ${h + 28 + more}`);
+  svg.setAttribute('height', h + 28 + more);
 }

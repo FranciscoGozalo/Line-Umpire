@@ -47,6 +47,10 @@ test('someone who chose English on a phone in another language takes it along to
   assert.equal(along(`${broker}voices.html`, { current: 'en', tags: ['es-ES', 'en'] }), `${broker}voices.html?lang=en`);
   assert.equal(along(`${broker}?lang=en`, { current: 'en', tags: ['pt-BR'] }), `${broker}?lang=en`, 'touched, then followed: once');
   for (const as of [{ current: 'en', tags: ['en-GB'] }, { current: 'en', tags: ['de-DE'] }, { current: 'es', tags: ['es-ES'] }]) assert.equal(along(broker, as), broker);
+  // the Terms are in English alone, their link with them: a language chosen with the flag goes along
+  assert.equal(along(broker, { current: 'es', tags: ['en-GB'] }), `${broker}?lang=es`);
+  assert.equal(along(broker, { current: 'pt-BR', tags: ['es-ES'] }), `${broker}?lang=pt-BR`);
+  assert.equal(along(brokerIn('es'), { current: 'es', tags: ['en-GB'] }), brokerIn('es'), 'an address in it already says so');
 });
 
 test('an address stays in the language it is read in, where there is a page in it', () => {
@@ -94,7 +98,7 @@ test('every word the signed-in pages ask for is there in each language, and what
 
 /* The page's own drawing, as a browser of each language runs it: site/match.js bundled with a page that says which it is. */
 const drawing = async (lang) => {
-  const page = `const els = {}; const document = { documentElement: { dataset: { language: '${lang}' } }, getElementById: (id) => (els[id] ??= { clientWidth: 361, dataset: { label: '' }, querySelector: () => ({ value: '3', setAttribute() {}, addEventListener() {} }), style: {}, addEventListener() {}, setAttribute() {}, lastElementChild: { setAttribute() {} } }) }; const window = {}; export const seen = els;`;
+  const page = `const els = {}; const document = { documentElement: { dataset: { language: '${lang}' } }, querySelectorAll: () => [], getElementById: (id) => (els[id] ??= { clientWidth: 361, dataset: { label: '' }, querySelector: () => ({ value: '3', setAttribute() {}, addEventListener() {} }), style: {}, addEventListener() {}, setAttribute() {}, lastElementChild: { setAttribute() {} } }) }; const window = {}; export const seen = els;`;
   const { outputFiles } = await build({ stdin: { contents: "export * from './site/match.js'; export { t } from './site/tongue.js';", resolveDir: fileURLToPath(web('.')) }, bundle: true, write: false, format: 'esm', banner: { js: page }, logLevel: 'silent' });
   return import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`);
 };

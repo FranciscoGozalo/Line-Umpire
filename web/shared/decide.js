@@ -24,10 +24,11 @@ export function decide({ page = '', alternates = {}, asked = '', chosen = '', ta
   const go = family && want !== page && alternates[want] && (page === 'en' || on(asked)) ? alternates[want] : null;
   return { want, current: page && family ? page : want, go, note: page === 'en' && want !== 'en' && !alternates[want], family };
 }
-/* Where a link to The Tennis Broker's site leads: it has the same languages and reads the browser's own, so someone reading in English on a
-   phone in another language takes the English along. */
+/* Where a link to The Tennis Broker's site leads: it has the same languages and reads the browser's own, so someone reading in another than
+   their browser's (English on a phone in Spanish, or Spanish chosen with the flag) takes it along, unless the address is in it already. */
 export function takenAlong(href, { current, tags = [], offered = ['en'] }) {
   const to = new URL(href);
-  if (current === 'en' && fromTags(tags, offered) !== 'en' && !to.searchParams.has('lang')) to.searchParams.set('lang', 'en');
+  const says = offered.some((l) => l !== 'en' && to.pathname.startsWith(`/${l.toLowerCase()}/`));
+  if (!says && current !== fromTags(tags, offered) && !to.searchParams.has('lang')) to.searchParams.set('lang', current);
   return to.href;
 }

@@ -19,7 +19,7 @@
 .first h1{font-size:clamp(34px,calc((100vw - 36px)/8.3),72px);line-height:1.02;letter-spacing:-.03em}
 .first h2{font-size:min(36px,10.9vw);line-height:1.08;letter-spacing:-.022em}
 @media(min-width:600px){.first h2{font-size:44px}}@media(min-width:900px){.first h2{font-size:min(52px,5.55vw)}}
-.keep{display:inline-block} /* a sentence that goes to the next line whole, where it fits there */
+.keep{display:inline-block} /* words that go to the next line together, where they fit there, and break between them where they don't */
 .kicker{font-size:17px;line-height:22px;font-weight:600;color:var(--you);margin-bottom:12px}
 .lead{font-size:19px;line-height:1.45;color:var(--soft);text-wrap:pretty}
 @media(min-width:600px){.lead{font-size:21px}}@media(min-width:900px){.lead{font-size:22px}}
@@ -252,4 +252,6 @@
 @media(min-width:1600px){.companion .device{width:261px}}
 
 /* narrower than any phone: one read at 150 or 200 per cent. The headlines, large already, give way first */
-@media(max-width:319px){.first h1,.first h2,.first .companion h2{font-size:10vw}.taps .tiles,.watches{grid-template-columns:minmax(0,1fr)}.device.iphone{max-width:calc(100vw - 24px)}}
+@media(max-width:319px){.first h1,.first h2,.first .companion h2,.first .end h2,.first .maker-card h2{font-size:10vw}.taps .tiles,.watches{grid-template-columns:minmax(0,1fr)}.taps .tile{overflow-wrap:break-word}
+ .asked{padding:4px 12px}.asked summary{gap:8px;padding-right:2px;font-size:16px;line-height:22px}.companion-card{padding-inline:16px}.companion-words>p:not(.companion-name){font-size:16px}.signed{flex-wrap:wrap}
+ .device.iphone{max-width:calc(100vw - 24px)}}

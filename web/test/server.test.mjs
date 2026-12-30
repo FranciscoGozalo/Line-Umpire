@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { after, before, test } from 'node:test';
 import { endMatch, give, isOver, readMatch, startMatch } from '../../src/core/match.js';
 import { playedOut } from '../../src/core/sample.js';
+import link from '../netlify/functions/link.mjs';
 import { answer } from '../server/api.js';
+import { GUARD } from '../shared/guard.js';
 import { SITE, authenticator, startDatabase, visitor } from './support.mjs';
 
 let db;
@@ -251,4 +254,12 @@ test('nothing it is sent makes it fail: an address of nothing, words that arenâ€
   assert.equal((await x.ask('PUT', '/api/matches', { matches: Array(101).fill({}) })).status, 413);
   for (const body of [{ matches: 'x', gone: 7 }, { matches: [[], 7, 'x', { id: DAY(1), won: 5 }], gone: [null, {}] }, []]) assert.equal((await x.ask('PUT', '/api/matches', body)).status, 200);
   assert.equal((await x.ask('GET', '/api/matches?since=-4x')).status, 200);
+});
+
+test('what a browser may do is said of what a function answers too: Netlifyâ€™s own headers are for the files it serves alone', async () => {
+  const [, said] = /for = "\/\*"\n {2}\[headers\.values\]\n((?: {4}.+\n)+)/.exec(readFileSync(new URL('../../netlify.toml', import.meta.url), 'utf8'));
+  assert.deepEqual(GUARD, Object.fromEntries([...said.matchAll(/^ {4}([\w-]+) = "(.*)"$/gm)].map(([, name, value]) => [name.toLowerCase(), value])), 'the same words in both places');
+  for (const r of [await link(new Request(`${SITE}/m/nobodys`)), await answer(new Request(`${SITE}/api/me`)), await answer(new Request(`${SITE}/api/nothing`))]) {
+    for (const [name, value] of Object.entries(GUARD)) assert.equal(r.headers.get(name), value, name);
+  }
 });
