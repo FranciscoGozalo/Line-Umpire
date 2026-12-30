@@ -195,7 +195,7 @@ struct PractiseTapView: View {
     private var word: String { umpire.pinchLets ? "Let" : "Fault" }
 
     var body: some View {
-        Tried(title: title(last), detail: detail(last), counts: last == .pinched, soFar: counted > 0 ? ["\(counted) counted"] : [])
+        Tried(title: title(last), detail: detail(last), counts: last == .pinched, soFar: [])
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 // whether a finger pressed it is known only once the touch has been heard of too
                 Press(tall: 40, lit: lit > 0, tap: { DispatchQueue.main.async { felt(Date().timeIntervalSince(finger) > 0.5 ? .pinched : .touched) } }) {
@@ -232,9 +232,9 @@ struct PractiseTapView: View {
     }
     private func detail(_ felt: Felt?) -> String {
         switch felt {
-        // two lines of each, clear of the button on the smallest Watch too
+        // two lines of each at most, clear of the button on the smallest Watch too: how many have counted is said with the words, not under them
         case nil: return waited ? "Turn on Double Tap in Settings, Gestures." : "Tap your finger and thumb together twice."
-        case .pinched?: return "That counts."
+        case .pinched?: return counted > 1 ? "That counts. \(counted) so far." : "That counts."
         case .touched?: return "Tap finger and thumb, not the screen."
         }
     }
