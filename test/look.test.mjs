@@ -246,11 +246,12 @@ test('a warm-up is as long as they set it, from one minute to twenty, and five u
 });
 
 test('New Match offers how long a warm-up is where the Watch has one of any length', () => {
-  const row = (x, any) => rules(x, any).clock.find((r) => r.id === 'warm');
+  const row = (x, any, behind) => rules(x, any, behind).clock.find((r) => r.id === 'warm');
   const ten = warmUpFor(setupOf(ruled(setup, 'warm')), 10);
   assert.deepEqual([row(ten).minutes, row(ten).on, row(setup).minutes, row(setup).on], [10, true, 5, false]);
   assert.equal(row(ten, false).minutes, null, 'and not with a Watch app from before it');
   assert.match(row(ten, false).detail, /^Five minutes /);
+  assert.deepEqual([row(ten, false, true).minutes, row(ten, false, true).detail], [null, 'Five minutes. To set how long, open the latest version of Umpire on Apple Watch.'], 'and what to do about it');
   assert.doesNotMatch(row(ten).detail, /five|\d/i);
   // as the Watch says how things stand it says whether it has it; a finished match by itself says nothing of it
   const t = Date.UTC(2026, 11, 30, 10, 0);

@@ -325,9 +325,16 @@ const WALKS = {
     await w.says({});
     await w.players(['Morag', 'Sam']);
     await w.page.getByRole('switch', { name: 'Warm-Up', exact: true }).click();
-    await w.page.getByText('Five minutes before the first point.').waitFor({ timeout: 4000 });
+    // iPhone's app has it, and the Watch's was last heard from as the one before: what to do is said there
+    await w.page.getByText('Five minutes. To set how long, open the latest version of Umpire on Apple Watch.').waitFor({ timeout: 4000 });
     await w.page.waitForTimeout(500);
     if (await w.page.getByText('Length', { exact: true }).count()) throw new Error('offers what the Watch hasn’t got');
+    // and once it has been opened there, the length is there to set, with the page still open
+    await w.says({ minutes: true });
+    await w.page.getByText('Length', { exact: true }).waitFor({ timeout: 4000 });
+    await w.page.getByText('Called as it starts and ends.').waitFor({ timeout: 4000 });
+    await w.says({});
+    await w.page.getByText('Length', { exact: true }).waitFor({ state: 'detached', timeout: 4000 });
     await w.tap('Start on Apple Watch');
     const { start } = await w.told();
     if (start.setup.format.warm !== true || 'warmFor' in start.setup.format) throw new Error(`the Watch is told ${JSON.stringify(start.setup.format)}`);

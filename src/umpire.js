@@ -127,6 +127,9 @@ export const canServe = (spoken) => !!spoken && canSay(`${spoken} to serve.`);
 /* Whether a warm-up can be of any length, and is called as it starts and ends: as the Watch says (minutes), and until it has said anything
    as this build of iPhone's app has it, its recordings being here and its Watch app of the same day. */
 export const anyWarmUp = ({ minutes }) => (minutes == null ? here('warm_up') : minutes);
+/* And where the Watch's app is all that is behind: iPhone's is updated and opened first, more often than not, and what it then has of the
+   Watch is what the app before said last. New Match says what to do about it. */
+export const warmUpBehind = ({ minutes }) => minutes === false && here('warm_up');
 // a sentence just recorded is said from the next call
 export const linesChanged = () => set({ recorded: state.recorded + 1 });
 /* The players: added as a match is set up or on their own page, and kept. Answers with the name as it is kept, which for one

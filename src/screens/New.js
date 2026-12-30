@@ -11,7 +11,7 @@ import { WARM } from '../core/score';
 import { lengths, ruled, rules, warmUpFor } from '../core/setup';
 import { STOPPED, useStopped } from '../names';
 import { previewMenu } from '../preview';
-import { anyWarmUp, begin, canSay, setArm, setTwist, setUp, useUmpire } from '../umpire';
+import { anyWarmUp, warmUpBehind, begin, canSay, setArm, setTwist, setUp, useUmpire } from '../umpire';
 import { Panel } from '../ui/card';
 import { SpeakerIcon, WatchIcon } from '../ui/icons';
 import { Journey } from '../ui/journey';
@@ -63,7 +63,7 @@ function Rules({ setup, change, go, back, start }) {
   const silent = stopped ? linesFor(setup, says).find((l) => l.own[1] && !canSay(l.words)) : null;
   const unsaid = silent ? silent.own[1] : null;
   const big = useBig(); // too tall then to stand above the fold
-  const { score, clock } = rules(setup, anyWarmUp({ minutes }));
+  const { score, clock } = rules(setup, anyWarmUp({ minutes }), warmUpBehind({ minutes }));
   const turn = (id) => () => change(ruled(setup, id));
   const switches = (list) => list.map((x) => <SwitchRow key={x.id} title={x.name} detail={x.detail} value={x.on} onChange={turn(x.id)} />);
   // how long the warm-up is opens under it as it is turned on

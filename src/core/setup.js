@@ -47,8 +47,9 @@ const lengthOf = ({ sets, games }) => (sets === 3 ? 'three' : games === 0 ? 'tie
 const short = (f) => f.games === 4;
 export const lengths = ({ format }) => LENGTHS.map(([id, name]) => ({ id, name, on: lengthOf(format) === id }));
 /* The rules that go with it, only those it has a use for: how it is scored, then its clocks. any: whether the Watch has a warm-up of any
-   length (state.js), which is then called as it starts and as it is over; one from before 1.5.0 (20) has five minutes and "Time." */
-export function rules({ format: f }, any = true) {
+   length (state.js), which is then called as it starts and as it is over; one from before 1.5.0 (20) has five minutes and "Time." behind:
+   whether opening the Watch's app of the same day as iPhone's would change that. */
+export function rules({ format: f }, any = true, behind = false) {
   const length = lengthOf(f);
   return {
     score: [
@@ -57,7 +58,7 @@ export function rules({ format: f }, any = true) {
       length === 'tiebreak' ? null : { id: 'deciding', name: 'Sudden-Death Deuce', detail: 'The next point wins the game.', on: f.deciding },
     ].filter(Boolean),
     clock: [
-      { id: 'warm', name: 'Warm-Up', detail: any ? 'Called as it starts and ends.' : 'Five minutes before the first point.', on: f.warm, minutes: any ? warmFor(f) : null },
+      { id: 'warm', name: 'Warm-Up', detail: any ? 'Called as it starts and ends.' : behind ? 'Five minutes. To set how long, open the latest version of Umpire on Apple Watch.' : 'Five minutes before the first point.', on: f.warm, minutes: any ? warmFor(f) : null },
       length === 'tiebreak' ? null : { id: 'timed', name: 'Timed Change of Ends', detail: '90 seconds, then time is called.', on: f.timed },
     ].filter(Boolean),
   };

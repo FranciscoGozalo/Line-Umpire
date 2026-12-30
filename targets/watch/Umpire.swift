@@ -1049,8 +1049,9 @@ enum Sample {
         setup.doubles = four
         setup.format.timed = true
         setup.format.deciding = ["sudden", "format", "deuce"].contains(what)
-        // with how long it is, which is there once it is on
+        // with how long it is, which is there once it is on: as long as one can be, for the room that takes
         setup.format.warm = what == "warmup"
+        if what == "warmup" { setup.format.warmFor = Format.warmUps.upperBound }
         if what == "alone" { setup.format.length = .tiebreak }
         if what == "pro" { setup.format.length = .pro }
         var m = Match(setup)

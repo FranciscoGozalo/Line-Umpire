@@ -138,7 +138,7 @@ struct FormatView: View {
     var body: some View {
         ScrollViewReader { page in
             list
-                .onAppear { if let shown = umpire.shown, ["deuce", "warmup"].contains(shown) { page.scrollTo(shown, anchor: .top) } }
+                .onAppear { if let to = ["deuce": "deuce", "warmup": "length"][umpire.shown ?? ""] { page.scrollTo(to, anchor: .top) } }
                 // how long it is opens at the foot of the page, out of sight on a small Watch: it is brought up, once it is there
                 .onChange(of: umpire.setup.format.warm) { _, on in
                     if on { DispatchQueue.main.async { withAnimation { page.scrollTo("length", anchor: .center) } } }
@@ -170,11 +170,16 @@ struct FormatView: View {
                 }
             }
             Toggle(isOn: $umpire.setup.format.warm) { words("Warm-Up", "A tap on the wrist when it’s over.") }
-                .id("warmup")
             if umpire.setup.format.warm {
                 let minutes = umpire.setup.format.warmFor
+                // the number by itself, and what it counts under it: between the two buttons "5 min" was cut to "5…" on every Watch
                 Stepper(value: $umpire.setup.format.warmFor, in: Format.warmUps) {
-                    Text("\(minutes) min").monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
+                    VStack(spacing: 0) {
+                        Text("\(minutes)").font(.system(size: 26, weight: .semibold)).monospacedDigit()
+                        Text(minutes == 1 ? "minute" : "minutes").font(.system(size: 12)).foregroundStyle(Color.soft)
+                    }
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
                 }
                 .id("length")
                 .accessibilityLabel("Warm-Up Length")
