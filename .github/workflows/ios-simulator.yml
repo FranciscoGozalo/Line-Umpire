@@ -360,6 +360,7 @@ jobs:
           # a match whose summary Apple's model wrote, as the one on Francisco's iPhone had: its report can be shared
           cover "screen=report&summary=apple&colour=coral" iphone-14-report-written
           report "screen=report" iphone-14-report-shared
+          report "screen=report&about=1" iphone-14-report-doubles-shared
           report "screen=report&summary=apple&colour=sky&cover=net&account=linked" iphone-14-report-written-shared
           # a reel while it is made: its own pages in its frame, and nothing drawn over them (a simulator has made a real one before
           # it can be photographed, so this is the page as it stands part of the way through)
