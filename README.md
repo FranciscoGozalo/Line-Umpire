@@ -1043,6 +1043,17 @@ broker uses, what should vary, where required is the text"; "scores are always t
   shapes in light, dark and at Larger Text. Sent before a Mac had photographed it on real iOS: GitHub's Macs were hours behind that
   day, and what an update carries is checked in a browser here; the photographs follow it. The App Store's draft screenshots and the
   website's pictures still show Matches as it was, and are made again once Francisco has seen the new pages on his own iPhone.
+- **1.5.0 (21)**, in TestFlight on 30 December 2026 at 21:32 UTC with its notes, made as (18) to (20) were (the app archived by GitHub's
+  Mac from f49196b, run 52839072056, and signed here), on Francisco's "Yes; 2, 3… 8": a match tie-break agreed at the net at one set all, an
+  ending called for every match, "Final set.", and a match left waiting no longer counted as play (each above). Two independent reviews went
+  through it before it was made, each checked by somebody trying to prove it wrong, and what they found is in it: a match of three full sets with
+  a score put right couldn't be opened on iPhone; Undo after two Set Scores took back both; Edit Match threw away points it had seen, for good, on
+  a match stopped early and on a match tie-break put right by a point; a match over where iPhone has no signal lost its link; and figures and
+  sentences that spoke of points nobody saw. The same runtime as (16) to (20), but its JavaScript asks for recordings and a Watch the builds before
+  it don't have, so it isn't sent to them as an update. Checked here: 489 tests and the Watch's 85, 56 walks. Left as they were, each to look at
+  again only if somebody meets it: who serves after an earlier set is put right by hand, at what score a turning point is told in a
+  match with games put in, and who serves not said once in a player's own voice after Set Score on the Watch. Not tried by anyone: a real change
+  of ends at one set all.
 - **1.5.0 (20)**, in TestFlight on 30 December 2026 at 12:15 UTC with its notes, made as (18) and (19) were (the app archived by GitHub's Mac
   from 698b8c4, run 52745282135, and signed here), on Francisco's "Yes" to recording its lines and sending it: a warm-up as long as they
   like, called as it starts and once it is over, made longer or shorter as it runs, with when it ends (above); and what has to come at its
