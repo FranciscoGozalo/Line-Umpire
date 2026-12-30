@@ -343,3 +343,16 @@ test('what a script calls the four names set two and two is nobody else’s name
   assert.ok(uses.length > 0, 'style.css says how they are laid out');
   assert.deepEqual(uses.filter((selector) => !selector.startsWith('.four.')), [], 'and says it of the four names alone');
 });
+
+test('an iPhone that stops at iOS 16 has no light-dark(): the page’s colours are said once more the older way, the same ones, for it alone', () => {
+  const written = /:root\{([^}]*)\}/.exec(readFileSync(join(web, 'site', 'style.css'), 'utf8'))[1];
+  const [, light, dark] = /@supports not \(color:light-dark\(#000,#fff\)\)\{:root\{([^}]*)\}@media\(prefers-color-scheme:dark\)\{:root\{([^}]*)\}\}\}\s*$/.exec(read(soon, 'style.css')) || [];
+  assert.ok(light && dark, 'last in the page’s own style');
+  const names = [...written.matchAll(/(--[\w-]+):light-dark\(/g)].map(([, name]) => name);
+  assert.ok(names.length > 12 && names.includes('--card') && names.includes('--ink'));
+  const as = (said) => Object.fromEntries(said.split(/;(?=--)/).map((one) => [one.slice(0, one.indexOf(':')), one.slice(one.indexOf(':') + 1)]));
+  const [day, night] = [as(light), as(dark)];
+  assert.deepEqual([Object.keys(day), Object.keys(night)], [names, names], 'every colour that has two');
+  for (const name of names) assert.ok(written.includes(`${name}:light-dark(${day[name]},${night[name]})`), `${name} as it is written`);
+  assert.ok(!/(^|[;{])(color|background|border(-color)?|fill|stroke):[^;}]*light-dark\(/.test(readFileSync(join(web, 'site', 'style.css'), 'utf8').replace(written, '')), 'and no other rule takes a colour from light-dark() itself');
+});

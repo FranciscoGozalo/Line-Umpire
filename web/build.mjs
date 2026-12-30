@@ -3,7 +3,7 @@
 
    Two settings from outside, for the tests alone: OUT, another folder to build into, and APP_STORE, an address to build with in place of
    shared/store.js's. */
-import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { build } from 'esbuild';
 import { pastMatches } from '../src/core/sample.js';
 import { CHROME, LANGS, PATHS, linksIn } from './shared/chrome.js';
@@ -128,6 +128,14 @@ await build({
 });
 for (const script of ['first', 'language']) await build({ entryPoints: [here(`site/${script}.js`).pathname], outfile: out(`${script}.js`).pathname, bundle: true, minify: true, format: 'iife', target: browsers, legalComments: 'none', logLevel: 'warning' });
 for (const sheet of ['style', 'first']) await build({ entryPoints: [here(`site/${sheet}.css`).pathname], outfile: out(`${sheet}.css`).pathname, minify: true, logLevel: 'warning', target: ['safari17.5', 'chrome123', 'firefox120'] });
+/* An iPhone that stops at iOS 16 (8 and X) has no light-dark(), and without its colours what stands on a card is seen through: the
+   languages' menu, a message, signing in. So they are said once more the older way, for those browsers alone, from the same line. */
+const PAIR = /(--[\w-]+):light-dark\((rgba?\([^)]*\)|[^,()]+),(rgba?\([^)]*\)|[^,()]+)\)/g;
+const [, colours] = /:root\{([^}]*)\}/.exec(readFileSync(here('site/style.css'), 'utf8'));
+const pairs = [...colours.matchAll(PAIR)];
+if (pairs.length !== colours.split('light-dark(').length - 1) throw new Error('A colour in site/style.css isn’t written as light-dark(one,other)');
+const rootOf = (n) => `:root{${pairs.map((pair) => `${pair[1]}:${pair[n]}`).join(';')}}`;
+appendFileSync(out('style.css'), `@supports not (color:light-dark(#000,#fff)){${rootOf(2)}@media(prefers-color-scheme:dark){${rootOf(3)}}}\n`);
 cpSync(here('public/'), out(''), { recursive: true });
 if (!store) for (const lang of LANGS) rmSync(out(badge(lang))); // Apple's badge is published only once there is somewhere for it to lead
 cpSync(here('../assets/icon.svg'), out('icon.svg'));
