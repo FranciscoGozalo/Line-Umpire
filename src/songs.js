@@ -15,7 +15,7 @@ const SPARE = 6; // songs that stay without being kept: one of each style, for a
 const index = fileStore('songs.json');
 const folder = () => new Directory(Paths.document, '.songs');
 const fileOf = (song) => new File(folder(), `${song.id}.mp3`);
-const SAMPLE = [{ id: 's1', style: 'clay', seconds: 30, label: 'Morag v Sam, Sun 20 Dec', kept: true }, { id: 's2', style: 'park', seconds: 40, label: 'Morag & Ewan v Priya & Callum, Wed 16 Dec', kept: true }];
+const SAMPLE = [{ id: 's1', style: 'garage', seconds: 30, label: 'Morag v Sam, Sun 20 Dec', kept: true }, { id: 's2', style: 'afrohouse', seconds: 40, label: 'Morag & Ewan v Priya & Callum, Wed 16 Dec', kept: true }];
 
 const all = () => (previewScreen ? (previewKeys ? SAMPLE : []) : Array.isArray(index.read().all) ? index.read().all : []);
 const write = (list) => { if (!previewScreen) index.write({ all: list }); };

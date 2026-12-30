@@ -696,6 +696,16 @@ highlights", not a report). One reel, in place of the plain one and the trailer 
   which forbade any change of level, at 128 kbit/s; it is asked for now in the model's own format (48 kHz, 192 kbit/s), and where
   ElevenLabs refuses a request the same is asked in the older format, then in the plain words as before (`SONG_WAYS`, `songRetry`). Not
   heard yet: ElevenLabs can't be reached from where this was written, so the first songs made on an iPhone are the test.
+- **Its styles are modern** (Francisco, 30 December 2026: "The song styles so far for the umpire are not good at all; they should be modern").
+  They were strings and piano, Spanish guitar, a plain electronic one, seventies funk, a guitar band and a film's drums; and whatever the
+  style, the request called it "the score of a film", with a main theme, held notes, "real players and a wide, warm mix", so all of them came
+  out as background music for one. The six are tech house (Hard Court), afro house (Clay Court), electronic pop (Grass Court), UK garage
+  (Indoor Court), drum and bass (Park Court) and trap (Show Court), each asked for by its genre, tempo, key, what plays and how it is
+  produced, as ElevenLabs' guide says ("Any question you leave open, the model answers with the most statistically likely choice"), and the
+  reel's story in a producer's words: a build, a breakdown, a drop, the hook at its fullest on the last page, four moves at most after the
+  first. A song kept in one of the old styles still plays, under its name. Not heard from here: this session has no ElevenLabs key that works.
+  Home Court, the one in the app, is still The Tennis Broker's own first style. A track longer than its reel is already played so that both
+  end together, so one recording of a minute would be enough to put any of these in the app for everyone.
 - **Once made it is watched there**, with its sound and iPhone's own controls ("once itself ready, allow me to watch it with sound
   on the app"), then shared. Record the Narrator Again lets that reel's recordings go, for a line that came out wrong.
 - **Its words are one story** (Francisco, 26 December 2026, of a reel told with the app's own lines: "what is being narrated makes

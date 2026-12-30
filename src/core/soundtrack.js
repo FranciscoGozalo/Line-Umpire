@@ -11,49 +11,51 @@
    asks for this: "Narrate the arrangement in order, the way you'd brief a band", with moments given in seconds
    (elevenlabs.io/docs/overview/capabilities/music/best-practices, read 28 December 2026). */
 
-// How each kind of story sounds, from its first bar to its last.
+// How each kind of story sounds, from its first bar to its last. In a producer's words, not a film composer's: asked for as "the score of a
+// film", with a main theme, held notes and real players, every style came out as background music for a film (Francisco, 30 December 2026:
+// "not good at all; they should be modern").
 const ARC = {
-  unfinished: 'It builds as if towards a finish and is left open: hopeful and unresolved.',
-  retired: 'It is gentle and respectful, with no triumph in it.',
-  escape: 'It is tense and close to the edge, holds its breath once near the end, then breaks into relief and joy.',
-  comeback: 'It begins subdued and a little doubtful, turns halfway, and ends far brighter than it began.',
-  rematch: 'It has an old score to settle: determined at first, and free by the end.',
-  decider: 'It is taut and evenly balanced all the way, with nothing given until the last bars.',
-  turnaround: 'It falls behind, gathers itself and surges back.',
-  margins: 'It is poised and exact, with tension under a calm surface.',
-  deceptive: 'It sounds easy on the surface, with a restless pulse underneath.',
-  wall: 'It is steady and unshakeable: one strong pulse that nothing moves.',
-  runaway: 'It is quick, light on its feet and sure of itself from the first bar.',
-  control: 'It is assured and unhurried, and gathers towards one decisive passage.',
+  unfinished: 'The energy climbs all the way and never quite resolves.',
+  retired: 'It is stripped back and warm over a soft beat, with no triumph in it.',
+  escape: 'It is tense and stripped back for most of the way, then everything opens up near the end.',
+  comeback: 'It starts dark and stripped back, and is bright and wide open by the end.',
+  rematch: 'It is dark and determined at first, and light by the end.',
+  decider: 'It is taut: drums and bass hold steady, and the hook is held back until late.',
+  turnaround: 'It thins out early, gathers itself and comes back harder.',
+  margins: 'It is precise and restrained, with the tension in the bass.',
+  deceptive: 'It is easy on top and restless underneath.',
+  wall: 'It is one solid groove that nothing shakes.',
+  runaway: 'It is all energy and confidence from the first beat.',
+  control: 'It is assured and unhurried, with one big lift.',
 };
-// How its narrator tells it (styles.js), as a way of scoring.
+// How its narrator tells it (styles.js), as a way of producing it.
 const TOLD = {
-  trailer: 'Score it as a film trailer is scored: weight, space and slow-burning drama.',
-  record: 'Score it as a documentary is scored: dignified and restrained.',
-  wild: 'Score it as a nature film is scored: curious, airy and full of wonder.',
-  dry: 'Keep a straight face: understated, and a little wry.',
-  live: 'Score it as live sport is scored: bright, eager and quick on its feet.',
-  tale: 'Score it as a storybook is scored: gentle, with a little magic.',
+  trailer: 'Give it weight and space, with a big low end.',
+  record: 'Keep it cool and restrained.',
+  wild: 'Make it airy and curious, with light percussion.',
+  dry: 'Keep it deadpan and minimal.',
+  live: 'Make it eager, loud and quick.',
+  tale: 'Give it soft edges and a little sparkle.',
 };
 // What the music does as a line of each tone begins (story.js TONES). null: it carries on as it is.
 const MOVE = {
   plain: null,
-  building: 'build, bringing in more of the band and pushing forward',
-  still: 'drop to just a soft pulse and one held note, as if holding a breath, and keep it playing',
-  struck: 'one bold accent, then the full band',
-  warm: 'open up, warmer and fuller',
-  wry: 'a light, playful turn',
+  building: 'open the filter and add drums, building towards a drop',
+  still: 'break it down to the bass pulse and a filtered hook, and keep it moving',
+  struck: 'drop into the full beat, with the bass at once',
+  warm: 'open the chords out, wider and brighter',
+  wry: 'strip it to the drums and one odd little sound',
 };
 // How it starts, by the tone of the first line: at once, as a reel has no room for a slow start.
 const START = {
-  plain: 'stated simply', building: 'already leaning forward', still: 'kept spare', struck: 'boldly', warm: 'warmly', wry: 'with a light touch',
+  plain: 'tight and clean', building: 'already pushing forward', still: 'kept lean', struck: 'hard', warm: 'warm and wide', wry: 'with a light touch',
 };
 // The pages that are moments of their own, whatever is said over them.
 const PAGE = {
-  turn: { lead: 'the turning point', plain: 'a clear change of gear' },
+  turn: { lead: 'the turning point', plain: 'switch to a harder groove' },
   last: { lead: 'the last stretch', plain: 'everything climbs' },
 };
-const MOST = 6; // cues after the first: more than a short piece can follow
+const MOST = 4; // cues after the first: a build, a breakdown and a drop or two are as much as a track this short can follow
 
 const toneOf = (scene) => { const line = scene.parts.find((p) => p.who === 'narrator' && p.tone); return line ? line.tone : 'plain'; };
 const seconds = (ms) => Math.round(ms / 1000);
@@ -64,14 +66,14 @@ export function scoreOf(reel, plot, style) {
   const gentle = arc === 'retired';
   const scenes = reel.scenes.filter((s) => s.id !== 'result');
   const first = scenes[0] || reel.scenes[0];
-  const cues = [{ at: 0, does: `Start at once with the main theme, ${START[toneOf(first)]}, with the rhythm in from the first beat` }];
+  const cues = [{ at: 0, does: `Start at once on the full groove, ${START[toneOf(first)]}, with the drums and the bass in from the first beat` }];
   let was = cues[0].does;
   for (const scene of scenes.slice(1)) {
     const tone = toneOf(scene);
     const page = PAGE[scene.id];
-    const hushed = / held /.test(was);
+    const hushed = /^(the [a-z ]+: )?(break it down|hold it there)/.test(was);
     // quiet that follows quiet stays where it is, and grows; and whatever follows quiet is heard again
-    const move = tone === 'still' && hushed ? 'hold it there, the pulse growing a little stronger' : MOVE[tone] || (page ? page.plain : hushed ? 'bring the theme and the rhythm back' : null);
+    const move = tone === 'still' && hushed ? 'hold it there, the pulse growing stronger' : MOVE[tone] || (page ? page.plain : hushed ? 'bring the full groove back' : null);
     const does = move && page ? `${page.lead}: ${move}` : move;
     if (!does || does === was) continue;
     cues.push({ at: seconds(scene.at), does, weight: page ? 3 : tone === 'still' || tone === 'struck' ? 2 : 1 });
@@ -85,12 +87,12 @@ export function scoreOf(reel, plot, style) {
   const result = reel.scenes.find((s) => s.id === 'result');
   const close = {
     at: seconds(result ? result.at : reel.end),
-    does: open ? 'gather as if towards a finish' : gentle ? 'settle: the theme once more, gently' : 'arrive: the main theme at its fullest',
+    does: open ? 'build as if towards a drop' : gentle ? 'settle: the hook once more, gently' : 'the final drop: the hook at its fullest',
   };
   return {
     seconds: seconds(reel.ms), about: ARC[arc], told: TOLD[style] || '',
     cues: cues.map(({ at, does }) => ({ at, does })), close,
-    end: open ? 'End on an open chord that is left hanging' : gentle ? 'End softly on one warm chord' : 'End on one resolved final chord',
+    end: open ? 'End on an open chord that is left hanging' : gentle ? 'End softly on one warm chord' : 'End on one clean, resolved final hit',
   };
 }
 
@@ -100,13 +102,12 @@ const moment = (s, long) => (long > 60 ? clock(s) : `${s} seconds`);
 
 export function scoreWords({ seconds: long, about, told, cues, close, end }) {
   return [
-    `It is the score of a ${long}-second film that tells the story of a tennis match, and a narrator speaks over it: keep the melody simple and leave room for the voice.`,
+    `A ${long}-second track for a short sports video, and someone speaks over it: keep the hook short and rhythmic, and the middle clear for the voice.`,
     `${about}${told ? ` ${told}` : ''}`,
-    'Play it as one piece, with one theme and one tempo, and follow the film.',
+    'One track, one hook, one tempo.',
     `${cues[0].does}.`,
     ...cues.slice(1).map((c) => `At ${moment(c.at, long)}, ${c.does}.`),
     `At ${moment(close.at, long)}, ${close.does}.`,
     `${end} at ${moment(long, long)} exactly, with no fade-out.`,
-    'Polished modern production, with real players and a wide, warm mix.',
   ].join(' ');
 }

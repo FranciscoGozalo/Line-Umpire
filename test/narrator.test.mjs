@@ -193,39 +193,39 @@ test('a song is composed once with one’s own key, stays with its match, and is
   const about = { match: 'm1', label: 'Morag v Sam, Sun 20 Dec' };
   const songs = () => [...p.files.keys()].filter((k) => k.includes('.songs/')).length;
   let asked = composer([]);
-  assert.equal((await composeSong('clay', 47.36, about)).state, 'none');
+  assert.equal((await composeSong('garage', 47.36, about)).state, 'none');
   assert.equal(asked.length, 0, 'nothing is asked of anyone without a key');
 
   await keepKey(KEY);
   asked = composer([[200, SONG(47)]]);
-  const both = [composeSong('clay', 47.36, about), composeSong('clay', 47.36, about)];
-  assert.ok(composing('m1', 'clay') && !composing('m1', 'park'));
+  const both = [composeSong('garage', 47.36, about), composeSong('garage', 47.36, about)];
+  assert.ok(composing('m1', 'garage') && !composing('m1', 'drumandbass'));
   const [one, two] = await Promise.all(both);
   assert.equal(asked.length, 1, 'asked for twice while it is being composed, it is paid for once');
   assert.equal(one.song.id, two.song.id);
-  assert.ok(!composing('m1', 'clay'));
+  assert.ok(!composing('m1', 'garage'));
   const [req] = asked;
   assert.deepEqual([req.method, req.url.split('?')[0], req.headers['xi-api-key'], req.timeout], ['POST', 'https://api.elevenlabs.io/v1/music', KEY, 240000]);
   assert.equal(req.body.music_length_ms, 47360);
-  assert.equal(songFor('m1', 'clay').id, one.song.id);
-  assert.equal(songFor('m2', 'clay'), null);
+  assert.equal(songFor('m1', 'garage').id, one.song.id);
+  assert.equal(songFor('m2', 'garage'), null);
   assert.equal(Buffer.from(songData(one.song), 'base64').length, 47 * 16000);
   assert.deepEqual(keptSongs(), []);
 
   // one style beside another for the same match, both there; another of the same style takes its place, but for one that is kept
   const make = async (style, match = 'm1') => { composer([[200, SONG(30)]]); await new Promise((ok) => setTimeout(ok, 5)); return (await composeSong(style, 30, { ...about, match })).song; };
-  const park = await make('park');
-  assert.deepEqual([songs(), songFor('m1', 'clay').id, songFor('m1', 'park').id], [2, one.song.id, park.id]);
-  const again = await make('park');
-  assert.deepEqual([songs(), songById(park.id), songFor('m1', 'park').id], [2, null, again.id]);
+  const park = await make('drumandbass');
+  assert.deepEqual([songs(), songFor('m1', 'garage').id, songFor('m1', 'drumandbass').id], [2, one.song.id, park.id]);
+  const again = await make('drumandbass');
+  assert.deepEqual([songs(), songById(park.id), songFor('m1', 'drumandbass').id], [2, null, again.id]);
   keepSong(one.song.id, true);
-  await make('clay');
+  await make('garage');
   assert.equal(songs(), 3);
   // and of those nobody kept, the latest few
-  for (const style of ['grass', 'hard', 'carpet', 'show', 'park']) await make(style, 'm2');
+  for (const style of ['electropop', 'techhouse', 'afrohouse', 'trap', 'drumandbass']) await make(style, 'm2');
   assert.equal(songs(), 7);
-  assert.equal(songFor('m1', 'park'), null);
-  assert.deepEqual(keptSongs().map((s) => [s.style, s.label]), [['clay', about.label]]);
+  assert.equal(songFor('m1', 'drumandbass'), null);
+  assert.deepEqual(keptSongs().map((s) => [s.style, s.label]), [['garage', about.label]]);
   removeSong(one.song.id);
   assert.deepEqual([keptSongs().length, songs(), songData(one.song)], [0, 6, null]);
 });

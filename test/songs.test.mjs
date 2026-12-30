@@ -2,7 +2,7 @@
 // new reel starts with.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { OWN, SONGS, SONG_WAYS, mp3Length, silenceIn, songRequest, songRetry, songStyle, songToStart, songTrouble } from '../src/core/songs.js';
+import { MODERN, OWN, SONGS, SONG_WAYS, mp3Length, silenceIn, songRequest, songRetry, songStyle, songToStart, songTrouble } from '../src/core/songs.js';
 
 test('six styles, each asked for as an instrumental of the reel’s own length', () => {
   assert.equal(new Set(SONGS.map((s) => s.id)).size, 6);
@@ -22,6 +22,24 @@ test('six styles, each asked for as an instrumental of the reel’s own length',
   assert.equal(SONG_WAYS, 3);
   assert.equal(songStyle('own'), OWN);
   assert.equal(songStyle('gone'), null);
+});
+
+test('every style is a genre of now, with its tempo and its key, and none is asked for as an orchestra or a band', () => {
+  assert.equal(new Set(SONGS.map((s) => s.title)).size, 6);
+  assert.equal(new Set(SONGS.map((s) => s.sound.match(/(\d+) BPM/)[1])).size, 6, 'six tempos');
+  for (const s of SONGS) {
+    assert.match(s.sound, /^(Modern|Contemporary) [^,]+, \d{3} BPM/, s.id);
+    assert.match(s.sound, /\b[A-G] (minor|major)\b/, s.id);
+    // what plays in it is electronic: the old ones were strings, Spanish guitar, seventies funk
+    assert.ok(!/string|orchestr|guitar|brass stabs|upright|seventies|cinematic|horn|live band/i.test(s.sound), s.sound);
+    assert.ok(songRequest(s.id, 30).body.prompt.endsWith(MODERN));
+  }
+  // a song kept in one of the styles there were is still called by its name, and none of them is offered
+  for (const id of ['grass', 'clay', 'hard', 'carpet', 'park', 'show']) {
+    assert.ok(songStyle(id).title);
+    assert.ok(!SONGS.some((s) => s.id === id));
+    assert.equal(songToStart(id, null, []), 'own');
+  }
 });
 
 test('a refusal says what to do about it', () => {
@@ -49,14 +67,14 @@ test('a silence in a song is found, but for a rest and its own end', () => {
 });
 
 test('a new reel starts with music that is here, and never with a song to pay for', () => {
-  const kept = [{ id: '9', style: 'clay' }, { id: '7', style: 'park' }];
+  const kept = [{ id: '9', style: 'garage' }, { id: '7', style: 'trap' }];
   assert.equal(songToStart(undefined), 'own');
   assert.equal(songToStart(true), 'own', 'as it was kept when there was one track');
   assert.equal(songToStart(false), 'none');
   assert.equal(songToStart('none', null, kept), 'none');
-  assert.equal(songToStart('clay', { id: '1' }, kept), 'clay', 'composed for this match');
-  assert.equal(songToStart('clay', null, kept), 'song:9', 'kept from another');
-  assert.equal(songToStart('hard', null, kept), 'own');
+  assert.equal(songToStart('garage', { id: '1' }, kept), 'garage', 'composed for this match');
+  assert.equal(songToStart('garage', null, kept), 'song:9', 'kept from another');
+  assert.equal(songToStart('techhouse', null, kept), 'own');
   assert.equal(songToStart('song:7', null, kept), 'song:7');
   assert.equal(songToStart('song:8', null, kept), 'own', 'deleted since');
 });

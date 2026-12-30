@@ -8,7 +8,7 @@ import { endMatch } from '../src/core/match.js';
 import { ARCS, TONES, plotOf } from '../src/core/story.js';
 import { SECTIONS, reelOf } from '../src/core/reel.js';
 import { STYLES } from '../src/core/styles.js';
-import { SONGS, songRequest } from '../src/core/songs.js';
+import { MODERN, SONGS, songRequest } from '../src/core/songs.js';
 import { ownTelling } from '../src/core/telling.js';
 import { scoreOf, scoreWords } from '../src/core/soundtrack.js';
 
@@ -56,7 +56,7 @@ test('the score follows the reel: each cue at its page’s own moment, in order,
     assert.equal(score.seconds, Math.round(reel.ms / 1000));
     assert.equal(score.cues[0].at, 0);
     assert.match(score.cues[0].does, /^Start at once/);
-    assert.ok(score.cues.length <= 7, `${score.cues.length} cues`);
+    assert.ok(score.cues.length <= 5, `${score.cues.length} cues`);
     const times = [...score.cues.map((c) => c.at), score.close.at];
     for (let i = 1; i < times.length; i++) assert.ok(times[i] > times[i - 1], `${times.join(' ')}`);
     assert.ok(score.close.at < score.seconds);
@@ -70,7 +70,7 @@ test('the score follows the reel: each cue at its page’s own moment, in order,
     // a story left open isn't closed, and one cut short has no triumph
     if (plot.arc === 'unfinished') assert.match(score.end, /left hanging/);
     else if (plot.arc === 'retired') assert.match(score.end, /softly/);
-    else assert.match(score.end, /resolved final chord/);
+    else assert.match(score.end, /resolved final hit/);
   }
 });
 
@@ -87,8 +87,8 @@ test('a line’s tone is heard where its page is', () => {
     const there = score.cues.find((c) => c.at === Math.round(turn.at / 1000));
     assert.ok(there, `${tone}: nothing at the turning point`);
     assert.match(there.does, /^the turning point: /);
-    if (tone === 'still') assert.match(there.does, /just a soft pulse and one held note|hold it there/);
-    if (tone === 'struck') assert.match(there.does, /one bold accent/);
+    if (tone === 'still') assert.match(there.does, /break it down to the bass pulse|hold it there/);
+    if (tone === 'struck') assert.match(there.does, /drop into the full beat/);
     if (tone === 'building') assert.match(there.does, /build/);
   }
   // quiet is asked for as something still playing, never as silence
@@ -112,7 +112,7 @@ test('what ElevenLabs is asked says nothing of the match but its shape', () => {
       // none of the story's sentences
       for (const part of reel.scenes.flatMap((s) => s.parts)) if (part.words && part.words.length > 12) assert.ok(!asked.includes(part.words), part.words);
       // no score: the only figures are the style's tempo, the film's length and its moments
-      const figures = asked.slice(song.sound.length).match(/\d+(:\d+)?/g) || [];
+      const figures = asked.slice(song.sound.length).replace(MODERN, '').match(/\d+(:\d+)?/g) || [];
       const moments = new Set([score.seconds, ...score.cues.map((c) => c.at), score.close.at].flatMap((s) => [String(s), `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`]));
       // one way of writing a moment all through
       assert.equal(/\d:\d\d/.test(asked.slice(song.sound.length)), score.seconds > 60, asked);
@@ -120,10 +120,10 @@ test('what ElevenLabs is asked says nothing of the match but its shape', () => {
       assert.ok(asked.includes(`${score.end} at `) && asked.includes('with no fade-out'));
     }
     // where ElevenLabs can't take that, the same in the format songs had before, and then exactly what was asked before
-    const [a, b, c] = [0, 1, 2].map((way) => songRequest('grass', reel.ms / 1000, score, way));
+    const [a, b, c] = [0, 1, 2].map((way) => songRequest('garage', reel.ms / 1000, score, way));
     assert.equal(b.body.prompt, a.body.prompt);
     assert.ok(b.url.endsWith('?output_format=mp3_44100_128') && c.url === b.url);
-    assert.deepEqual(c.body, songRequest('grass', reel.ms / 1000, null, 2).body);
+    assert.deepEqual(c.body, songRequest('garage', reel.ms / 1000, null, 2).body);
     assert.ok(c.body.prompt.includes('from the very first beat'));
   }
 });

@@ -6,15 +6,23 @@
    What a reel is set to is one of: 'own' (the app's track), a style's id, 'song:<id>' (one that was kept), or 'none'. */
 import { scoreWords } from './soundtrack.js';
 export const OWN = { id: 'own', title: 'Home Court', line: 'Warm and quietly proud.' };
+/* Modern, every one (Francisco, 30 December 2026: "The song styles so far for the umpire are not good at all; they should be modern").
+   They had been strings, Spanish guitar and seventies funk. Each is a genre of now, asked for as ElevenLabs' guide says to: the genre, its
+   tempo and key, what plays, the mood and how it is produced, since "any question you leave open, the model answers with the most
+   statistically likely choice". */
 export const SONGS = [
-  { id: 'grass', title: 'Grass Court', line: 'Strings and a light piano.', sound: 'Elegant and playful chamber pop: plucked and bowed strings, bright upright piano, light brushed drums and a dancing bass line, 116 BPM, major key, poised and full of quiet joy' },
-  { id: 'clay', title: 'Clay Court', line: 'Spanish guitar and hand claps.', sound: 'Warm Mediterranean groove: rhythmic nylon-string guitar, crisp hand claps, cajón, shakers and an upright bass, 104 BPM, sun-warmed, earthy and patient, with a proud melody' },
-  { id: 'hard', title: 'Hard Court', line: 'Fast and electronic.', sound: 'Modern driving electronic: a tight four-on-the-floor kick, pulsing analogue bass, bright plucked synths and crisp hats, 126 BPM, confident and clean, urgent without being harsh' },
-  { id: 'carpet', title: 'Indoor Carpet', line: 'Seventies funk, with a strut.', sound: 'Seventies funk: a strutting slap bass, wah-wah rhythm guitar, clavinet, tight dry drums and short brass stabs, 110 BPM, cheeky, warm and a little showy' },
-  { id: 'park', title: 'Park Court', line: 'Guitars, easy and sunny.', sound: 'Sunny indie pop with a live band: jangling electric guitars, strummed acoustic guitar, tambourine, bouncing bass and open drums, 122 BPM, friendly, bright and easy-going' },
-  { id: 'show', title: 'Show Court', line: 'Big drums and low strings.', sound: 'Cinematic and tense, then triumphant: deep ensemble drums, driving low strings in short notes, a rising horn melody and a big resolved finish, 100 BPM, grand but never gloomy' },
+  { id: 'techhouse', title: 'Hard Court', line: 'Tech house, tight and driving.', sound: 'Modern tech house, 127 BPM, G minor: a punchy four-on-the-floor kick, a rolling sidechained bass with a one-bar hook, crisp off-beat hats, dry claps, short metallic percussion and one chopped synth stab, confident and physical' },
+  { id: 'afrohouse', title: 'Clay Court', line: 'Afro house, warm and rolling.', sound: 'Contemporary afro house, 121 BPM, A minor: a deep round kick, layered hand percussion and shakers, a warm log-drum bass line, airy synth pads and a simple hypnotic plucked hook, sunlit and patient' },
+  { id: 'electropop', title: 'Grass Court', line: 'Bright, punchy electronic pop.', sound: 'Modern electronic pop, 124 BPM, D major: wide sidechained synth chords, a punchy kick with layered claps, a bouncing synth bass and a short catchy plucked hook, fresh and bright' },
+  { id: 'garage', title: 'Indoor Court', line: 'UK garage, quick on its feet.', sound: 'Modern UK garage, 132 BPM, F minor: shuffled two-step drums, skipping hats, a warm bending sub bass, chopped chord stabs and a tiny pitched synth hook, playful and cool' },
+  { id: 'drumandbass', title: 'Park Court', line: 'Drum and bass, light and fast.', sound: 'Modern liquid drum and bass, 174 BPM, E minor: a crisp rolling breakbeat, a deep smooth sub bass, soft electric-piano chords, airy pads and a simple soaring synth hook, open-air and uplifting' },
+  { id: 'trap', title: 'Show Court', line: 'Trap, made for a big entrance.', sound: 'Modern trap instrumental, 142 BPM with a half-time feel, C minor: deep gliding 808 bass, a hard snapping snare, quick hi-hat rolls, a dark plucked bell hook and short synth-brass hits, all swagger, made for an arena' },
 ];
-export const songStyle = (id) => (id === OWN.id ? OWN : SONGS.find((s) => s.id === id) || null);
+// How all of them are produced, and what none of them is.
+export const MODERN = 'Sleek production of the mid-2020s: tight deep low end, sidechained, punchy, wide and clean. Entirely electronic: no orchestra, no strings, no acoustic guitar, and nothing that sounds like stock or corporate music.';
+// The six there were before, by their names: a song kept in one of them is still played, and none is composed any more.
+const BEFORE = [['grass', 'Grass Court'], ['clay', 'Clay Court'], ['hard', 'Hard Court'], ['carpet', 'Indoor Carpet'], ['park', 'Park Court'], ['show', 'Show Court']].map(([id, title]) => ({ id, title }));
+export const songStyle = (id) => (id === OWN.id ? OWN : [...SONGS, ...BEFORE].find((s) => s.id === id) || null);
 
 const MODEL = 'music_v2_5';
 const MUSIC = 'https://api.elevenlabs.io/v1/music';
@@ -31,8 +39,8 @@ const AS_BEFORE = '?output_format=mp3_44100_128';
 export const SONG_WAYS = 3;
 export function songRequest(id, seconds, score = null, way = 0) {
   const { sound } = songStyle(id);
-  const plain = `${sound}. Instrumental, no vocals. The full groove plays from the very first beat at full level: no intro, no build-up. It is continuous all the way through, with no breaks, stops, pauses or drops to silence. It ends on one resolved final chord exactly at the end, with no pause before it and no fade-out.`;
-  const scored = score && way < 2 ? `${sound}. Instrumental only. ${scoreWords({ ...score, seconds: Math.round(seconds) })}` : plain;
+  const plain = `${sound}. Instrumental, no vocals. The full groove plays from the very first beat at full level: no intro, no build-up. It is continuous all the way through, with no breaks, stops, pauses or drops to silence. It ends on one resolved final chord exactly at the end, with no pause before it and no fade-out. ${MODERN}`;
+  const scored = score && way < 2 ? `${sound}. Instrumental only. ${scoreWords({ ...score, seconds: Math.round(seconds) })} ${MODERN}` : plain;
   return {
     url: `${MUSIC}${way === 0 ? '' : AS_BEFORE}`,
     body: { prompt: scored, music_length_ms: Math.round(seconds * 1000), force_instrumental: true, model_id: MODEL },
