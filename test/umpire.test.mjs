@@ -4,9 +4,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFile, execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { WARM } from '../src/core/score.js';
 
 const root = new URL('..', import.meta.url).pathname;
 const swiftc = process.env.SWIFTC || 'swiftc';
@@ -128,6 +129,15 @@ const OPENED = [
 test('nothing the Watch does at its time waits for it by asyncAfter', () => {
   const swift = readFileSync(join(root, 'targets/watch/Umpire.swift'), 'utf8');
   assert.deepEqual(swift.split('\n').filter((line) => /asyncAfter/.test(line) && /timeIntervalSinceNow|\bleft\b/.test(line)), []);
+});
+
+// a view drawn each second from a start still to come is drawn once and stands still until then: a minute added as a warm-up began, its time
+// would have stood for most of one, and no photograph shows it (found in review, 30 December 2026)
+test('what counts down on the Watch does so from a moment that is past', () => {
+  const starts = readdirSync(join(root, 'targets/watch')).filter((file) => file.endsWith('.swift'))
+    .flatMap((file) => [...readFileSync(join(root, 'targets/watch', file), 'utf8').matchAll(/\.periodic\(from: (.+?), by:/g)].map((found) => found[1]));
+  assert.deepEqual(starts.sort(), ['rest.from', 'warm.until.addingTimeInterval(-6000)']); // a rest begins as it is begun
+  assert.equal((WARM.clock + 1) * 60, 6000, 'the longest there is of a warm-up to come');
 });
 
 test('faults, lets and a raised arm, as they are called', { skip: there ? false : 'no Swift compiler here' }, async (t) => {

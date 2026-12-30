@@ -5,6 +5,7 @@
 # December 2026; Line Umpire's was the same), so a match set up on iPhone and its calls show only on real ones. Nothing is signed or reaches Apple.
 # Start it by hand: Actions > iPhone simulator > Run workflow.
 name: iPhone simulator
+run-name: ${{ inputs.only }} on ${{ inputs.mac }} ${{ inputs.device }} ${{ inputs.pages }}
 
 on:
   workflow_dispatch:
@@ -119,6 +120,8 @@ jobs:
               # the toss opens a moment after the page under it (CourtView)
               case "$PAGE" in toss*) sleep 8;; warmon) sleep 6;; *) sleep 4;; esac
               xcrun simctl io "$SIM" screenshot "sim-shots/watch-$1-$PAGE.png"
+              # and again, for its time to be seen going down
+              if [ "$PAGE" = warmlong ]; then sleep 7; xcrun simctl io "$SIM" screenshot "sim-shots/watch-$1-$PAGE-later.png"; fi
             done
           }
           shoot large 'Series.*46mm'

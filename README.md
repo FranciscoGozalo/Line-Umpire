@@ -78,7 +78,8 @@ tennis broker"), wherever it is given whole (`src/core/brand.js`); under its ico
 - **What has to come at its time** on the Watch (the end of a warm-up, "Time" at a change of ends, ten and five minutes of the court left)
   waits by a timer that keeps to it (`timer` in `Umpire.swift`). Until 1.5.0 (20) it was `asyncAfter`, which saves power by being late, by up
   to a tenth of the wait and a minute at most, and what is more than half a minute late isn't said: a court booked for an hour could run out
-  with no word of it. No simulator shows that.
+  with no word of it. No simulator shows that. Nor does a photograph show that a view drawn each second (`TimelineView`) stands still until
+  its own start has come: a warm-up's is counted from a moment that is past however much is added to it.
 - **Umpire on the Watch's face** (`targets/watch-face`, WidgetKit): the umpire's chair, which opens the app, in every place a face
   has for one, and in the Smart Stack. It shows nothing that changes.
 - **What a match's page has, from 1.4.0** (Francisco, 27 December 2026: "Build everything except 15. Also add build report like the

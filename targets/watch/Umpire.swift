@@ -45,7 +45,6 @@ struct Rest: Equatable {
 
 /// The warm-up before a match, and after it "Time" until somebody ends it.
 struct Warm: Equatable {
-    let from: Date
     let until: Date
     /// iPhone has been asked to say that it is over.
     var called = false
@@ -385,7 +384,7 @@ final class Umpire: NSObject, ObservableObject {
     /// As long as they have set it to be, called as it starts, and felt and called as it is over. The match is there already, for iPhone to
     /// show, and who serves first is next, as soon as somebody ends it: at any time.
     private func warmUp(until: Date, called: Bool = false, added: Int = 0) {
-        warm = Warm(from: until.addingTimeInterval(-TimeInterval((match?.setup.format.warmFor ?? Format.warmUsual) * 60)), until: until, called: called, added: added)
+        warm = Warm(until: until, called: called, added: added)
         warmWork?.cancel()
         // with the app asleep meanwhile, or iPhone's word of it out of reach, too late to be said
         let late = { until.timeIntervalSinceNow <= -30 }
@@ -1119,9 +1118,9 @@ enum Sample {
         case "time": games(first + "010"); resting(28)
         case "first", "pair", "toss", "tossing", "tossed", "tossfilm": m = Match(setup, waits: .server)
         case "which", "ready": m = Match(setup, waits: .server); m.toss(Toss(won: 1, serve: true))
-        case "warm", "warmask": m = Match(setup, waits: .server); warm = Warm(from: Date().addingTimeInterval(-28), until: Date().addingTimeInterval(272))
-        case "warmlong": m = Match(setup, waits: .server); warm = Warm(from: Date().addingTimeInterval(-28), until: Date().addingTimeInterval(1172))
-        case "warmed": m = Match(setup, waits: .server); warm = Warm(from: Date().addingTimeInterval(-310), until: Date().addingTimeInterval(-10))
+        case "warm", "warmask": m = Match(setup, waits: .server); warm = Warm(until: Date().addingTimeInterval(272))
+        case "warmlong": m = Match(setup, waits: .server); warm = Warm(until: Date().addingTimeInterval(1172))
+        case "warmed": m = Match(setup, waits: .server); warm = Warm(until: Date().addingTimeInterval(-10))
         case "alone": points("0010101")
         case "pro": games("0101010101010"); points("001")
         case "tiebreak": games(first + "010101010101"); points("0010101")

@@ -13,12 +13,14 @@ struct WarmView: View {
     @Environment(\.isLuminanceReduced) private var dimmed
     let warm: Warm
     @State private var asking = false
+    @State private var asked = Date.distantPast
 
     var body: some View {
         GeometryReader { room in
             let fit = Fit(room.size.width)
             VStack(spacing: 2) {
-                TimelineView(.periodic(from: warm.from, by: 1)) { clock in
+                // each second from a moment that is past however much is added to it (Warm.can): until its start has come, it would stand still
+                TimelineView(.periodic(from: warm.until.addingTimeInterval(-6000), by: 1)) { clock in
                     let left = max(0, Int(warm.until.timeIntervalSince(clock.date).rounded(.up)))
                     VStack(spacing: 0) {
                         Spacer(minLength: 0)
@@ -49,13 +51,18 @@ struct WarmView: View {
                         }
                     }
                 }
-                MainButton(title: "End Warm-Up") { if umpire.warming > 0 { asking = true } else { umpire.warmed() } }
+                MainButton(title: "End Warm-Up") {
+                    guard umpire.warming > 0 else { return umpire.warmed() }
+                    asked = Date()
+                    asking = true
+                }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .onAppear { asking = umpire.shown == "warmask" }
         .confirmationDialog("End the warm-up?", isPresented: $asking, titleVisibility: .visible) {
-            Button("End Warm-Up") { umpire.warmed() }
+            // not by the next of a run of taps on +, where this may have come up
+            Button("End Warm-Up") { if Date().timeIntervalSince(asked) > 0.6 { umpire.warmed() } }
             Button("Cancel", role: .cancel) {}
         }
     }
