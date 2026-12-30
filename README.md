@@ -65,7 +65,7 @@ tennis broker"), wherever it is given whole (`src/core/brand.js`); under its ico
   wrist too, in six of its own, which say to get ready for the match and come to the net for the toss, as that is what follows. Ended
   early, by End Warm-Up on either, it is called then, and never twice (`Warm.called` in `Umpire.swift`, `opening` in `src/umpire.js`).
   New Match on iPhone offers how long it is where the Watch says it has it, and until it has said anything, where this iPhone's own build
-  does (`anyWarmUp`). Nothing is tapped or called while it lasts, which can be longer than the quarter of an hour the Watch's workout and
+  does (`anyWarmUp`); updated before the Watch's, it says to open the latest version there (`warmUpBehind`). Nothing is tapped or called while it lasts, which can be longer than the quarter of an hour the Watch's workout and
   iPhone's tone go on for with neither: both count from its end (`Workout.tapped`, `Voice.next`).
 - **Umpire on the Watch's face** (`targets/watch-face`, WidgetKit): the umpire's chair, which opens the app, in every place a face
   has for one, and in the Smart Stack. It shows nothing that changes.
