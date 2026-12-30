@@ -210,6 +210,12 @@ jobs:
           # iPhone Duo has two displays, each photographed and filmed by its own number (simctl says them when it isn't told which)
           DISPLAYS=$(xcrun simctl io "$DEVICE" screenshot /tmp/which.png 2>&1 | sed -n 's/.*--display=\([0-9]*\).*/\1/p' | tr '\n' ' ')
           echo "displays: ${DISPLAYS:-one}"
+          # It starts folded, its open display black. What this Mac's own tools say of folding, by every command they have, so it can be opened
+          if [ -n "$DISPLAYS" ]; then
+            for C in $(xcrun simctl help 2>&1 | sed -n 's/^[[:space:]]\{1,\}\([a-z_]\{2,\}\)[[:space:]].*/\1/p' | sort -u); do
+              xcrun simctl help "$C" 2>&1 | grep -i -E 'fold|hinge|posture' | sed "s/^/simctl $C: /" || true
+            done
+          fi
           photograph() {
             if [ -z "$DISPLAYS" ]; then xcrun simctl io "$DEVICE" screenshot "sim-shots/$1.png"; fi
             for D in $DISPLAYS; do xcrun simctl io "$DEVICE" screenshot --display="$D" "sim-shots/$1-display-$D.png" || true; done
