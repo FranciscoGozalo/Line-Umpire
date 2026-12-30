@@ -382,7 +382,8 @@ export function canSettle(match) {
 // final: 'tiebreak' or 'set'
 export function settle(match, final, options = {}, now = Date.now()) {
   if (!canSettle(match) || match.setup.format.final === final) return { match, call: [] };
-  const next = changed(match, { setup: { ...match.setup, format: formatOf({ ...match.setup.format, final }) } }, now);
+  // a fault before they agreed is no part of it
+  const next = changed(match, { setup: { ...match.setup, format: formatOf({ ...match.setup.format, final }) }, second: false }, now);
   return { match: next, call: settled(stateOf(next), options.server ? serving(next, stateOf(next)) : null) };
 }
 
@@ -499,12 +500,16 @@ export function setScore(left, games, points = null, now = Date.now()) {
 /* A finished match put right on iPhone (Edit Match): its sets as they were, [[6, 4], [3, 6], [2, 1]], a match tie-break's points
    among them. The games that were seen stay where they fit, and with a set as it was, all of it. final: what the third of them was, where
    that isn't what the match was set up with. null where no match can go so. */
-export function withSets(match, sets, final = match.setup.format.final) {
+export const withSets = (match, sets, final) => setsPut(match, sets, final).kept || null;
+/* What it is that no match can have, for whoever is putting it in: 'set' or 'tiebreak', a score one can't have, or 'over', a set after
+   the match was won; null where they make a match. */
+export const wrongWith = (match, sets, final) => setsPut(match, sets, final).wrong || null;
+function setsPut(match, sets, final = match.setup.format.final) {
   const { sets: seen, from } = gamesOf(match);
   const was = stateOf(match);
   const b = rebuilt({ ...match, setup: { ...match.setup, format: { ...match.setup.format, final } } });
   for (let n = 0; n < sets.length; n++) {
-    if (b.state.over) return null;
+    if (b.state.over) return { wrong: 'over' };
     const target = sets[n].map((x) => Math.max(0, Math.round(Number(x) || 0)));
     const s = b.state;
     const old = was.sets[n];
@@ -513,12 +518,13 @@ export function withSets(match, sets, final = match.setup.format.final) {
     const own = (alike && seen[n]) || [];
     const begins = own.length ? own[0].from : n === was.sets.length ? from : match.won.length;
     const ends = old && own.length ? own[own.length - 1].to : n === was.sets.length ? match.won.length : begins;
-    const stood = old ? (old.match ? old.tiebreak : old.games) : n === was.sets.length ? (was.tiebreak?.match ? was.points : was.games) : null;
+    // what it already stands at: a set that was played, or the one they were in, where there still was one
+    const stood = old ? (old.match ? old.tiebreak : old.games) : n === was.sets.length && !was.over ? (was.tiebreak?.match ? was.points : was.games) : null;
     if (stood && stood[0] === target[0] && stood[1] === target[1] && alike) {
       for (let i = begins; i < ends; i++) b.take(i);
     } else if (s.tiebreak?.match) {
       const [most, least] = [Math.max(...target), Math.min(...target)];
-      if (most > s.tiebreak.to && most - least > 2) return null;
+      if (most > s.tiebreak.to && most - least > 2) return { wrong: 'tiebreak' };
       pointsTo(b, target, match, match.won.length);
     } else {
       const { games } = s.format;
@@ -530,14 +536,15 @@ export function withSets(match, sets, final = match.setup.format.final) {
         if (tie && tie.side === side) for (let i = tie.from; i < tie.to; i++) b.take(i);
         else for (let k = 0; k < 7; k++) b.fill(side);
       } else {
-        if (!canStand(s.format, target)) return null;
-        gamesTo(b, target, own);
+        if (!canStand(s.format, target)) return { wrong: 'set' };
+        // the points of a tie-break there turns out not to have been are nobody's game
+        gamesTo(b, target, own.slice(0, 2 * games));
       }
     }
     // only the last may be left where it stands
-    if (n < sets.length - 1 && b.state.sets.length !== n + 1) return null;
+    if (n < sets.length - 1 && b.state.sets.length !== n + 1) return { wrong: s.tiebreak?.match ? 'tiebreak' : 'set' };
   }
-  return b.kept();
+  return { kept: b.kept() };
 }
 /* The same with who played: { players, sets, final, retired }, retired 0 or 1 where that side couldn't go on. It stays as long as it was
    played, and is newer than anything the Watch may still have to say of it. null where the sets make no match. */
@@ -545,6 +552,8 @@ export const EDITED = 1000;
 export function editMatch(match, { players = match.setup.players, sets = null, final = match.setup.format.final, retired = match.retired } = {}) {
   const points = sets ? withSets(match, sets, final) : {};
   if (!points || (sets && !points.won)) return null;
+  // games put in last took what was left of it, as nobody saw how long each was
+  if (sets && points.filled.endsWith('1') && points.when.length && match.when.length === match.won.length) points.when = [...points.when.slice(0, -1), Math.max(points.when[points.when.length - 1], match.when[match.when.length - 1])];
   const setup = setupOf({ ...match.setup, players, ...(sets ? { format: { ...match.setup.format, final } } : null) });
   const next = { ...match, ...points, setup, second: false, ended: null, retired: null, rev: match.rev + EDITED };
   if (!stateOf(next).over) return { ...next, ended: match.ended || match.at, retired: retired === 0 || retired === 1 ? retired : null };

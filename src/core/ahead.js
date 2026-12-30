@@ -51,8 +51,8 @@ export function linesAhead(match, says = {}, far = FAR) {
     if (!n && games && !deciding) for (const side of [0, 1]) give({ ...startMatch(match.setup), won: '010101' }, side).call.forEach(keep);
     level = next;
   }
-  // somebody may have to stop at any point: last, and once for each player, as every match after has it
-  if (match.won) for (const side of [0, 1]) closing(match, side, match.at).forEach(keep);
+  // somebody may have to stop at any point, or both of them: last, and for each player once, as every match after has it
+  if (match.won) for (const side of [null, 0, 1]) closing(match, side, match.at).forEach(keep);
   return [...out.values()];
 }
 // Before there is a match: what may be said of whoever is chosen, on whichever wording it starts.

@@ -71,10 +71,14 @@ export const placeKey = (place) => (!place ? '' : place.indoors ? 'indoors' : `$
 
 // The hours a match was played in, for Apple to be asked about: from the start of its first to the end of its last.
 export function hoursOf(match, minutes) {
-  const from = startOfPlay(match);
+  const from = begunAt(match);
   if (!Number.isFinite(from)) return null;
-  return { from: Math.floor(from / HOUR) * HOUR, to: (Math.floor((from + minutes * 60000) / HOUR) + 1) * HOUR };
+  return { from: Math.floor(from / HOUR) * HOUR, to: (Math.floor(endedAt(match, minutes) / HOUR) + 1) * HOUR };
 }
+/* The time of day it began, which is the one shown of it, and the one its last point was played at. In between it may have waited, for the
+   rain or until another day, and the start of play has moved on by as much (match.js takenUp): that is no time of day. */
+const begunAt = (match) => Date.parse(match.id);
+const endedAt = (match, minutes) => startOfPlay(match) + minutes * 60000;
 export function readHours(list) {
   if (!Array.isArray(list)) return null;
   const all = list.filter((h) => h && [h.at, h.c, h.kmh].every(Number.isFinite) && typeof h.kind === 'string' && KINDS[h.kind]).map(({ at, c, kind, kmh, day }) => ({ at, c: Math.round(c * 10) / 10, kind, kmh: Math.round(kmh), day: day !== false }));
@@ -94,14 +98,14 @@ export const partOf = (hour) => (hour < 5 ? null : hour < 12 ? 'morning' : hour 
 /* hours: readHours', where the weather has been found. units: { f: Fahrenheit, mph }, as the iPhone is set. time: when it began,
    as this iPhone writes it (src/when.js). hour: the hour it began, by this iPhone's clock. */
 export function sceneOf(match, minutes, { place = null, hours = null, units = {}, time = '', hour } = {}) {
-  const began = startOfPlay(match);
+  const began = begunAt(match);
   if (!Number.isFinite(began)) return null;
   const scene = { part: partOf(hour == null ? new Date(began).getHours() : hour), time, minutes, indoors: !!(place && place.indoors), weather: null };
   if (!place || place.indoors || !hours) return scene;
   const at = (t) => hours.find((h) => t >= h.at && t < h.at + HOUR);
   const first = at(began);
   if (!first) return scene;
-  const last = at(began + minutes * 60000) || first;
+  const last = at(endedAt(match, minutes)) || first;
   const [title, said, sky, truths] = kindOf(first);
   const then = kindOf(last);
   const degrees = (c) => Math.round(units.f ? (c * 9) / 5 + 32 : c);

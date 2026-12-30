@@ -201,13 +201,27 @@ kept.plays(at: 1000)
 _ = kept.give(0, at: 31000)
 var since = kept
 since.serves(1, at: 31000 + 3600 * 1000)
-since.measured(Measured(kcal: 40, heart: 120, peak: 140, metres: 300), at: 32000 + 3600 * 1000)
+since.measured(Measured(kcal: 40, heart: 120, peak: 140, metres: 300))
+if since.at != 31000 + 3600 * 1000 { print("a workout that ends isn't somebody touching the match"); exit(1) }
+since.court(until: 9000 * 1000, at: 31500 + 3600 * 1000)
 let undone = kept.inPlace(of: since, at: 40000 + 3600 * 1000)
+if undone.until != 9000 * 1000 { print("until when the court is theirs is turned back with a change"); exit(1) }
 if undone.server != kept.server || undone.from != 1000 + 3600 * 1000 || undone.body?.kcal != 40 || undone.rev != since.rev + 1 || undone.at != 40000 + 3600 * 1000 { print("a change taken back"); exit(1) }
 // ended by hand, it is closed aloud there and then, and not once it has been left, nor without a point, nor twice
 if kept.closing(at: 31000 + Match.away).isEmpty || !kept.closing(at: 31001 + Match.away).isEmpty || !Match(Setup(), at: 1000).closing(at: 2000).isEmpty { print("an ending said too late, or of nothing"); exit(1) }
 kept.end(at: 40000, retired: 0)
 if !kept.closing(at: 41000).isEmpty || kept.canSettle { print("a match over is closed again"); exit(1) }
+// play begins when Play is tapped, however long they knocked up after the toss, and a fault before they settled the last set is no part of it
+var knocked = Match(Setup(), waits: .server, at: 1000)
+knocked.toss(Toss(won: 0, serve: true), at: 2000)
+knocked.plays(at: 2000 + 20 * 60000)
+if knocked.from != 2000 + 20 * 60000 || knocked.at != 2000 + 20 * 60000 || knocked.waits != nil { print("play begun twenty minutes after the toss begins at \(knocked.from ?? 0)"); exit(1) }
+_ = knocked.give(0, at: 2000 + 21 * 60000)
+if knocked.when != [60] { print("a point a minute into play is at \(knocked.when)"); exit(1) }
+var level = Match(Setup(), at: 1000)
+for side in [0, 1] { for n in 0..<24 { _ = level.give(side, at: 2000 + Double(side * 24 + n) * 1000) } }
+_ = level.fault(at: 60000)
+if !level.second || !level.canSettle || level.settle(tiebreak: true, server: true, at: 61000).isEmpty || level.second { print("a fault before they settled how to finish goes with it"); exit(1) }
 
 // two workouts of one match are one: 300 kcal at 140 and 100 at 120 is 135, and a piece with no heart rate changes none
 let two = Measured(kcal: 300, heart: 140, peak: 171, metres: 2100).and(Measured(kcal: 100, heart: 120, peak: 150, metres: 700))

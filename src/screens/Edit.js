@@ -2,7 +2,7 @@
    it still fits (core/match.js editMatch); games put in have no points, and the numbers say so. Nothing changes until Save. */
 import React, { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { cleanName, formatWords, isOver, resultOf, sideLabels, stateOf } from '../core/match';
+import { cleanName, formatWords, isOver, resultOf, sideLabels, stateOf, wrongWith } from '../core/match';
 import { corrected } from '../core/state';
 import { rosterOf } from '../core/players';
 import { seat, seatOf, seatsOf, seatWords } from '../core/setup';
@@ -54,8 +54,12 @@ export default function Edit({ back, id }) {
   const touched = !same(given, had) || other || retired !== match.retired || JSON.stringify(setup.players) !== JSON.stringify(match.setup.players);
   const fill = (name) => { const { setup: to } = seat(setup, name, picked); setSetup({ ...setup, ...to }); setPicked(null); setTyped(''); };
   const save = () => { correct(id, change); back(); };
-  const wrong = !stands && given.length ? `These scores don’t make a match. ${tie(given.length - 1) ? 'A match tie-break is won at ten or later, by two points.' : 'A set is won by two games, or on a tie-break at 7–6.'}`
-    : !given.length ? 'Put in at least one game.' : null;
+  const why = () => ({
+    set: `A set is won by two games, or on a tie-break at ${format.games + 1}–${format.games}.`,
+    tiebreak: 'A match tie-break is won at ten or later, by two points.',
+    over: 'The first two sets already win it, so there was no third.',
+  }[wrongWith(match, given, final)] || '');
+  const wrong = !given.length ? 'Put in at least one game.' : stands ? null : `These scores don’t make a match. ${why()}`.trim();
   const roster = picked ? narrowed(rosterOf(people, matches), typed, (p) => p.name) : [];
   return (
     <Page

@@ -167,7 +167,7 @@ function gamesOf(match, stats, names) {
   const own = { You: 'You', Us: 'We', Them: 'They' };
   for (const g of stats.list) {
     if (!out[g.set]) out[g.set] = { title: g.tiebreak === 'match' ? 'Match tie-break' : cap(setWords(match, g.set)), rows: [] };
-    const after = g.tiebreak === 'match' ? g.points : g.before.map((n, x) => n + (x === g.side ? 1 : 0));
+    const after = g.tiebreak === 'match' ? stats.sets[g.set].games : g.before.map((n, x) => n + (x === g.side ? 1 : 0));
     const least = g.points[1 - g.side];
     const by = own[names[g.side]] || names[g.side];
     const broke = !g.tiebreak && g.server !== g.side;

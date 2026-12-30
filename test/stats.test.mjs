@@ -3,11 +3,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { boardOf, endMatch, fault, give, readMatch, resultOf, startMatch, stateOf, takeBack } from '../src/core/match.js';
+import { boardOf, editMatch, endMatch, fault, give, readMatch, resultOf, setScore, startMatch, stateOf, takeBack } from '../src/core/match.js';
 import { playedOut, sampleFor } from '../src/core/sample.js';
 import { playerOf, playersOf } from '../src/core/players.js';
 import { heartIn, lengthOf } from '../src/core/chart.js';
-import { bySetRows, decidersRow, heartWords, momentsOf, playersTable, pressureRows, rowsOf, serveRows, statsOf, storyOf } from '../src/core/stats.js';
+import { bySetRows, decidersRow, heartWords, momentsOf, playersTable, pressureRows, rowsOf, serveRows, statsOf, storyOf, taleOf } from '../src/core/stats.js';
+import { plotOf } from '../src/core/story.js';
+import { inParagraphs, summaryOf } from '../src/core/summary.js';
+import { ownTelling } from '../src/core/telling.js';
 import { words } from '../src/core/calls.js';
 import { page, written } from '../studio/build.mjs';
 import { secondsIn } from '../studio/length.js';
@@ -53,6 +56,29 @@ test('the story is about both who played, and speaks of a side with no name as i
   assert.equal(storyOf(pairs, statsOf(pairs)), 'They win in straight sets.');
   const stopped = endMatch(play(games('010'))).match;
   assert.equal(storyOf(stopped, statsOf(stopped)), 'Not finished.');
+});
+
+test('of games nobody saw, only their score is said', () => {
+  const said = (m) => {
+    const plot = plotOf(m);
+    return [taleOf(m, statsOf(m)), ...inParagraphs(summaryOf(m)), ...plot.facts.map((f) => f.text), ...ownTelling(m, plot, ['sets', 'flow', 'numbers', 'runs']).lines.map((l) => l.line)].join(' | ');
+  };
+  const put = (won, sets, more) => { const m = play(games(won)); return editMatch(endMatch(m, m.at).match, { sets, ...more }); };
+  const isMargins = (plot) => plot.arc === 'margins';
+  // two sets that were seen, in which Ana won the fewer points, and a third put in: whose the points of that were, nobody knows
+  const third = put('0101010100' + '110101011', [[6, 4], [3, 6], [6, 2]]);
+  const st = statsOf(third);
+  assert.deepEqual([st.unseen, st.points], [8, [36, 40]]);
+  for (const m of [third, put('0101010100' + '110101011', [[6, 4], [3, 6], [10, 7]], { final: 'tiebreak' }), put('0', [[6, 3], [6, 4]]), endMatch(setScore(play(games('0101')), [5, 3], null, 500000), 500000).match]) {
+    const all = said(m);
+    assert.ok(statsOf(m).unseen && !isMargins(plotOf(m)));
+    // no points more or fewer, nobody never behind, no order they were won in, nobody's service games
+    assert.doesNotMatch(all, /fewer points|between them|never behind|points clear|changed hands|led from|games in a row|break of serve[^.]*final|held serve|every time|never lost/i, all);
+    assert.match(all, /that were counted/);
+  }
+  // what was seen is said as ever
+  assert.match(said(third), /Ana took the first set with its only break of serve, and Ben the second with two breaks of serve to none\. Ana took the final set\./);
+  assert.deepEqual([st.held.of[0] + st.held.of[1], st.runs.games], [19, [2, 2]]);
 });
 
 // taps as they are made: 0 and 1 a side, f a fault

@@ -4,7 +4,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { COINS, TOSS_WAYS, coins, linesOf, recordings, toServe, tossWon, tossed, warmUp, warmedUp, whoFor, words } from '../src/core/calls.js';
 import { linesAhead, linesFor, linesWith, tossLines } from '../src/core/ahead.js';
-import { AWAY, answered, asks, begin, canSettle, canTakeBack, closing, editMatch, endMatch, fault, formatWords, give, letServe, newer, isOver, readMatch, resultOf, sampleOf, sayAgain, serverOf, serves, setScore, settle, startMatch, startingOn, stateOf, takeBack, timeUp, waiting, warmed, warming } from '../src/core/match.js';
+import { AWAY, answered, asks, begin, canSettle, canTakeBack, closing, editMatch, endMatch, fault, formatWords, give, letServe, newer, isOver, readMatch, resultOf, sampleOf, sayAgain, serverOf, serves, setScore, settle, startMatch, startingOn, stateOf, takeBack, timeUp, waiting, warmed, warming, wrongWith } from '../src/core/match.js';
 import { HOW, heardOf, idsOf, lineId, nextOf } from '../src/core/lines.js';
 import { RATE, partsOf, passageOf, wavOf } from '../src/core/passage.js';
 import { LEFT, SOON, START_FRESH, calledOn, leftIn, letGo, letGoIfLeft, readEnded, readMatches, readStart, remember, restOf, saysOf, startOf, takeIn, withMatch } from '../src/core/state.js';
@@ -91,6 +91,9 @@ test('the set that decides it is called as it begins, and at one set all it can 
   const back = settle(to.match, 'set', { server: false }, m.at + 9000);
   assert.equal(words(back.call), 'Final set.');
   assert.deepEqual(stateOf(back.match), stateOf(m));
+  // a fault before they agreed is no part of it, whichever way they settled it
+  const faulted = fault(m, how, m.at + 1000).match;
+  assert.deepEqual([faulted.second, settle(faulted, 'tiebreak', how).match.second, words(give(settle(faulted, 'tiebreak', how).match, 0, how).call)], [true, false, 'One–zero, Ana.']);
   // it is then a match like any other of its kind
   let on = to.match;
   for (const w of '0010100000100') if (!isOver(on)) on = give(on, Number(w), {}, on.at + 1000).match;
@@ -113,6 +116,12 @@ test('a match ended by hand is closed aloud: how it stands, or who couldn’t go
   // with nobody named, "First game." would say nothing of how it stands
   assert.equal(said(at(games('0'), plain)), 'Players, that concludes play.');
   assert.equal(said(at(games('0010'), plain)), 'Play ends there, players. Three games to one.');
+  // down in sets and ahead in games: whose games they are is said, or, with nobody named, nothing, so that they aren't heard as the other side's
+  assert.equal(said(at(games('0000001110'))), 'Play ends there, players. Ana leads one set to love. Ben leads three games to one.');
+  assert.equal(said(at(games('0000001110'), plain)), 'Play ends there, players. One set to love.');
+  assert.equal(said(at(games('0000001000'), plain)), 'Play ends there, players. One set to love. Three games to one.');
+  assert.equal(said(at(`${games('000000010101010101')}110`)), 'Play ends there, players. Ana leads one set to love. Six games all. Two–one, Ben.');
+  assert.equal(said(at(`${games('000000010101010101')}110`, plain)), 'Play ends there, players. One set to love. Six games all.');
   // somebody couldn't go on: no score, as they may be hurt or well beaten
   for (const won of ['0', games('000001'), games('000000111111')]) {
     assert.equal(said(at(won), 1), 'Ben retires. Game, set and match, Ana.');
@@ -176,6 +185,39 @@ test('Edit Match: a third set they settled with a match tie-break, and the other
   // left as it is, what was seen of it stays, and a change of who played says nothing of how it was settled
   assert.equal(editMatch(left, { sets: [[6, 0], [0, 6], [3, 1]] }).won, left.won);
   assert.equal(editMatch(left, { players: [['Ana', ''], ['Cat', '']], final: 'tiebreak' }).setup.format.final, 'set');
+});
+
+test('Edit Match: every set put in is kept, whatever was there before it, and what can’t be is told apart', () => {
+  const at = (won) => run(won).m;
+  const put = (m, sets, more = {}) => editMatch(m, { sets, ...more });
+  // but for the next set, where there is one, of which nothing has been played
+  const setsOf = (m) => resultOf(m).sets.filter((g) => g[0] + g[1]);
+  // a set with the score of the last one played, put in after it
+  for (const [won, sets, words_] of [
+    ['000000111111000000', [[6, 0], [0, 6], [6, 0]], 'Ana beat Ben 6–0 0–6 6–0'],
+    ['000000111111', [[6, 0], [0, 6], [0, 6]], 'Ben beat Ana 0–6 6–0 6–0'],
+    ['000000111111', [[6, 0], [0, 6], [6, 0]], 'Ana beat Ben 6–0 0–6 6–0'],
+  ]) {
+    const to = put(endMatch(at(games(won))).match, sets);
+    assert.deepEqual([resultOf(to).sets, resultOf(to).words], [sets, words_]);
+  }
+  const over = at(games('000000000000'));
+  assert.ok(isOver(over));
+  for (const last of [[6, 0], [2, 6], [6, 3]]) assert.deepEqual(setsOf(put(over, [[6, 0], [2, 6], last])), [[6, 0], [2, 6], last], 'a set after the one that won it, whatever that one’s score was');
+  // a tie-break there turns out not to have been: its points are nobody's game, and the sets after it are as they were put in
+  const tied = at(`${games('010101010101')}0000000${games('111111')}`);
+  assert.deepEqual(setsOf(tied), [[7, 6], [0, 6]]);
+  for (const sets of [[[7, 5], [0, 6]], [[7, 5], [0, 6], [6, 3]], [[5, 7], [0, 6]], [[6, 4], [0, 6], [6, 3]]]) assert.deepEqual(setsOf(put(tied, sets)), sets, JSON.stringify(sets));
+  // the last of it took the time that was left
+  const late = endMatch(at(games('0000001111')), at(games('0000001111')).at + 40 * 60000).match;
+  const done = put(give(late, 0).match, [[6, 0], [6, 4]]);
+  assert.equal(done.when[done.when.length - 1], late.when[late.when.length - 1]);
+  assert.ok(done.when.every((x, i, all) => !i || x >= all[i - 1]));
+  // what is wrong with one no match can have
+  for (const [sets, final, wrong] of [
+    [[[6, 0], [0, 6], [6, 4]], 'set', null], [[[6, 0], [0, 6], [10, 7]], 'set', 'set'], [[[6, 0], [0, 6], [12, 7]], 'tiebreak', 'tiebreak'], [[[6, 0], [0, 6], [10, 7]], 'tiebreak', null],
+    [[[6, 5], [0, 6]], 'set', 'set'], [[[6, 5], [0, 6], [10, 7]], 'tiebreak', 'set'], [[[6, 0], [6, 0], [6, 0]], 'set', 'over'], [[[7, 4]], 'set', 'set'],
+  ]) assert.equal(wrongWith(at(games('0')), sets, final), wrong, JSON.stringify(sets));
 });
 
 test('every line is said one way only, and the coin alone is heard in several', () => {
@@ -314,6 +356,8 @@ test('a match’s own sentences are looked for ahead, so that each is there befo
       say(begin(m).call);
       while (!isOver(m)) {
         linesAhead(m, says).forEach((l) => { assert.ok(l.own); there.add(l.id); });
+        // and how it stands, should they both stop here
+        say(closing(m, null, m.at));
         if (asks(m) != null) m = serves(m, asks(m), 0).match;
         const r = give(m, chance() < 0.5 ? 0 : 1, says, m.at + 30000);
         m = r.match;

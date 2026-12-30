@@ -49,7 +49,7 @@ struct MoreView: View {
                     if let match = umpire.match, match.canSettle {
                         let now = match.setup.format.finalTiebreak
                         Button { umpire.settle(tiebreak: !now); page = 0 } label: {
-                            label(now ? "Final Set" : "Match Tie-Break", now ? "3.circle.fill" : "10.circle.fill", value: now ? "Instead of the tie-break" : "Instead of a final set")
+                            label(now ? "Final Set" : "Match Tie-Break", now ? "3.circle.fill" : "10.circle.fill", value: now ? "A full set" : "First to ten")
                         }
                     }
                     // from iPhone, where it is calling: the Watch itself never makes a sound
@@ -147,7 +147,7 @@ struct MoreView: View {
             Image(systemName: symbol).frame(width: 21).foregroundStyle(colour ?? Color.soft)
             VStack(alignment: .leading, spacing: 0) {
                 Text(title).foregroundStyle(colour ?? Color.white).lineLimit(1).minimumScaleFactor(0.7)
-                if let value { Text(value).font(.system(size: 13)).foregroundStyle(lit ? Color.lime : Color.soft).lineLimit(2).fixedSize(horizontal: false, vertical: true) }
+                if let value { Text(value).font(.system(size: 13)).foregroundStyle(lit ? Color.lime : Color.soft).lineLimit(2).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }

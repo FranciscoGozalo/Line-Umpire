@@ -150,8 +150,9 @@ export function statsOf(match) {
       for (let k = from; k <= i; k++) if (seen(k)) taken[Number(match.won[k])]++;
       if (!whole) out.unseen++;
       out.list.push({ side, server: before.tiebreak ? null : b.server, set: before.sets.length, before: before.games.slice(), points: taken, deuces, seconds: at(i + 1) - at(from), tiebreak: kind, from, to: i + 1, ...(whole ? null : { unseen: true }) });
-      if (kind !== 'match') {
-        streak = prior && prior.side === side && prior.set === before.sets.length ? streak + 1 : 1;
+      // in what order games nobody saw were won, and on whose serve, is only how the app puts them in: they are in no row, and nobody's held
+      if (kind !== 'match' && whole) {
+        streak = prior && !prior.unseen && prior.side === side && prior.set === before.sets.length ? streak + 1 : 1;
         out.runs.games[side] = Math.max(out.runs.games[side], streak);
       }
       if (deuces && whole) out.deuce[side]++;
@@ -165,7 +166,7 @@ export function statsOf(match) {
           if (timed) served[b.server].push(at(i + 1) - at(from));
         }
       }
-      if (!kind) {
+      if (!kind && whole) {
         // the service game after a break, whichever side has it
         if (broken != null && prior && prior.set === before.sets.length) {
           if (b.server !== broken) { out.backed.of[b.server]++; if (held) out.backed.won[b.server]++; out.replied.of[broken]++; if (!held) out.replied.won[broken]++; }
@@ -173,7 +174,7 @@ export function statsOf(match) {
         broken = held ? null : b.server;
       } else broken = null;
       out.games[side]++;
-      if (!before.tiebreak) {
+      if (!before.tiebreak && whole) {
         out.held.of[b.server]++;
         if (held) out.held.won[side]++;
         if (server) count(server.held);
@@ -398,9 +399,10 @@ export function taleOf(match, stats, say = plain) {
   const how = sets[0] !== w ? 'From a set down' : sets.length === 3 ? (last.match ? 'In a match tie-break' : 'In a final set')
     : sets.length === 1 ? (last.match ? 'In a match tie-break' : last.tiebreak ? 'In a tie-break' : 'In one set') : 'In straight sets';
   const more = stats.saved ? (stats.saved === 1 ? ['with one match point saved'] : ['with {n} match points saved', { n: COUNT[stats.saved] || stats.saved, count: stats.saved }])
-    : stats.points[w] < stats.points[other(w)] ? ['with fewer points won']
+    // whose the points were of games nobody saw, nobody can say
+    : !stats.unseen && stats.points[w] < stats.points[other(w)] ? ['with fewer points won']
       : stats.back && stats.back.side === w ? (sets.length > 1 ? ['after trailing {score} in the {set}', { score: stats.back.from.join('–'), set: say(setWords(match, stats.back.set)) }] : ['after trailing {score}', { score: stats.back.from.join('–') }])
-        : stats.ahead === 1 ? ['never behind'] : null;
+        : !stats.unseen && stats.ahead === 1 ? ['never behind'] : null;
   return `${say(how)}${more ? `, ${say(...more)}` : ''}.`;
 }
 

@@ -31,6 +31,15 @@ test('the cover says the match’s rules in pills, and the winner’s side alone
   assert.ok(!coverOf(reportOf(unfinished, told)).includes('>Winner<'));
 });
 
+test('a set put in is there with its score, a match tie-break too', () => {
+  const at = resultOf(all[0]).sets;
+  const put = editMatch(all[0], { sets: [at[0], [at[0][1], at[0][0]], [10, 7]], final: 'tiebreak' });
+  const html = reportOf(put, told);
+  assert.match(html, /Match tie-break/);
+  assert.match(html, /10–7/);
+  assert.ok(!html.includes('0–0'), 'its score is what was put in');
+});
+
 test('a break of serve is marked among the games, once for each there was', () => {
   for (const m of all) {
     const breaks = statsOf(m).list.filter((g) => !g.tiebreak && !g.unseen && g.server !== g.side).length;

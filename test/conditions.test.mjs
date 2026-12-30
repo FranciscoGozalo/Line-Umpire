@@ -4,6 +4,7 @@ import { factsIn, hoursOf, partOf, placeFrom, placeKey, readHours, sceneKey, sce
 import { askFor, askedPlainly, tellable } from '../src/core/brief.js';
 import { inPages, reelOf, sectionsOf } from '../src/core/reel.js';
 import { SKIES } from '../src/core/skies.js';
+import { endMatch, give, startMatch } from '../src/core/match.js';
 import { pastMatches } from '../src/core/sample.js';
 import { statsOf } from '../src/core/stats.js';
 import { checked, plotOf } from '../src/core/story.js';
@@ -46,6 +47,24 @@ test('the weather is what it was as the match began, and what it had become by i
   assert.deepEqual([dark.weather.title, dark.weather.sky, dark.weather.is], ['Clear', 'moon', ['cold']]);
   // no weather indoors, for a place nobody gave, or for hours Apple didn't have
   for (const more of [{ place: { indoors: true }, hours: hours(m, ['rain', 5]) }, { place: null, hours: hours(m, ['rain', 5]) }, { hours: null }, { hours: [{ at: 0, c: 1, kind: 'rain', kmh: 1, day: true }] }]) assert.equal(scene(m, more).weather, null);
+});
+
+test('a match left and finished another day has the weather of the hour it began, and of the hour it ended', () => {
+  const day = 24 * HOUR;
+  const t = Date.UTC(2026, 11, 20, 18, 10);
+  let m = startMatch(matches[0].setup, t);
+  for (let i = 0; i < 40; i++) m = give(m, i % 3 ? 0 : 1, {}, m.at + 30000).match;
+  for (let i = 0; i < 8; i++) m = give(m, 0, {}, m.at + (i ? 30000 : 3 * day)).match;
+  m = endMatch(m, m.at).match;
+  const { minutes } = statsOf(m);
+  assert.ok(minutes < 60 && m.from === t + 3 * day);
+  const asked = hoursOf(m, minutes);
+  assert.deepEqual(asked, { from: Date.UTC(2026, 11, 20, 18), to: Date.UTC(2026, 11, 23, 19) });
+  // rain that evening, and clear three days on
+  const over = Array.from({ length: 74 }, (_, i) => ({ at: asked.from + i * HOUR, kind: i < 5 ? 'rain' : 'clear', c: i < 5 ? 4 : 9, kmh: 8, day: false }));
+  const s = sceneOf(m, minutes, { time: '6:10pm', place: court, hours: readHours(over) });
+  assert.deepEqual([s.weather.title, s.weather.temp, s.weather.later && s.weather.later.title, s.weather.later && s.weather.later.temp], ['Rain', 4, 'Clear', 9]);
+  assert.equal(s.part, partOf(new Date(t).getHours()));
 });
 
 test('nothing is said of the weather or the time of day but what is known', () => {

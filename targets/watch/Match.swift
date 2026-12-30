@@ -443,12 +443,13 @@ struct Match: Equatable {
         changed(time)
     }
 
-    /// Play begins now.
+    /// Play begins now. It is touched while it still waits for that: a match not in play has no wait to be taken out of it (takenUp), however long
+    /// they knocked up after the toss.
     mutating func plays(at time: Double = Match.now()) {
         guard won.isEmpty else { return }
+        changed(time)
         from = time
         waits = nil
-        changed(time)
     }
 
     // MARK: Court Time
@@ -480,11 +481,11 @@ struct Match: Equatable {
     }
 
     /// What was measured, kept with the match once its workout has ended, and added to what an earlier one measured.
-    mutating func measured(_ body: Measured, at time: Double = Match.now()) {
+    mutating func measured(_ body: Measured) {
         guard !body.isEmpty else { return }
         self.body = self.body?.and(body) ?? body
-        // a match over is as long as it was played, however long its workout took to be saved
-        if isOver { rev += 1 } else { changed(time) }
+        // nobody has touched the match: a workout may end by itself an hour after the last tap, or be saved after the match is over
+        rev += 1
     }
 
     /// What can be a heart rate; 0 for anything else.
@@ -522,14 +523,15 @@ struct Match: Equatable {
         resumed.at = time
     }
 
-    /// This one again, in place of what it has since become: Undo, of whatever wasn't a point. Neither the clock nor what was measured is turned
-    /// back with it.
+    /// This one again, in place of what it has since become: Undo, of whatever wasn't a point. Neither the clock, nor what was measured, nor until
+    /// when the court is theirs is turned back with it.
     func inPlace(of now: Match, at time: Double = Match.now()) -> Match {
         var back = self
         back.from = now.from
         back.at = now.at
         back.resumed = now.resumed
         back.body = now.body
+        back.until = now.until
         back.changed(time)
         back.rev = now.rev + 1
         return back
@@ -596,9 +598,12 @@ struct Match: Equatable {
         guard canSettle, setup.format.finalTiebreak != tiebreak else { return [] }
         setup.format.finalTiebreak = tiebreak
         score = Match.play(setup, won)
+        second = false // a fault before they agreed is no part of it
         changed(time)
-        return Calls.settled(score, names ? serving : nil)
+        return settled(server: names)
     }
+    /// Which of the two it is, and who serves.
+    func settled(server names: Bool = false) -> [Line] { Calls.settled(score, names ? serving : nil) }
 
     /// What the umpire says as it is ended by hand, there and then: nothing of one without a point, nor of one left open and only now let go of.
     func closing(retired: Int? = nil, at time: Double = Match.now()) -> [Line] {

@@ -752,12 +752,16 @@ final class Umpire: NSObject, ObservableObject {
             return said([])
         }
         if let was = before, let now = match {
-            match = was.inPlace(of: now)
+            let back = was.inPlace(of: now)
+            match = back
             before = nil
             ending?.cancel()
             ending = nil
             WKInterfaceDevice.current().play(.click)
-            return said([])
+            // the choice at one set all was said aloud, to both of them: so is its being taken back
+            guard back.canSettle, back.setup.format.finalTiebreak != now.setup.format.finalTiebreak else { return said([]) }
+            let call = back.settled(server: says.server)
+            return said(call, shown: call.first.map { [$0] })
         }
         guard var next = match, next.canTakeBack else { return }
         drop()

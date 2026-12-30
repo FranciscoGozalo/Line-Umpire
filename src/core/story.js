@@ -52,6 +52,7 @@ function replay(match) {
   const states = [s];
   const events = [];
   const games = [];
+  let from = 0;
   [...match.won].forEach((ch, i) => {
     const before = s;
     const next = point(s, Number(ch));
@@ -61,20 +62,22 @@ function replay(match) {
     if (next.events.some((e) => e.type === 'game')) {
       const after = before.games.slice();
       after[Number(ch)]++;
-      games.push({ side: Number(ch), set: before.sets.length, before: before.games.slice(), after, at: i + 1, tiebreak: before.tiebreak });
+      games.push({ side: Number(ch), set: before.sets.length, before: before.games.slice(), after, at: i + 1, tiebreak: before.tiebreak, unseen: (match.filled || '').slice(from, i + 1).includes('1') });
+      from = i + 1;
     }
   });
   return { states, events, games };
 }
 
-// The most games in a row won by a side within one set: { games, set, from, to, at }, or null.
+// The most games in a row won by a side within one set, all of them seen: { games, set, from, to, at }, or null.
 function streakOf(games, side) {
   let best = null;
   let from = null;
   let n = 0;
   let last = null;
   for (const g of games) {
-    if (g.tiebreak && g.tiebreak.match) continue;
+    if (g.unseen) last = null;
+    if (g.unseen || (g.tiebreak && g.tiebreak.match)) continue;
     if (g.side !== side || !last || last.set !== g.set || last.side !== side) { n = 0; from = g; }
     if (g.side === side) {
       n++;
@@ -155,8 +158,8 @@ export function plotOf(match, { matches = [], heard = () => false, scene = null 
   factsIn(scene).forEach((f) => fact(f.id, f.text, f.numbers));
   fact('points', `${played} points were played`, [played]);
   const apart = Math.abs(points[0] - points[1]);
-  fact('margin', apart ? `${A} won ${pts(points[a])} and ${B} won ${points[b]}: ${pts(apart)} between them` : `both sides won ${pts(points[a])}: not one between them`, [points[a], points[b], apart, ...(apart ? [] : [1])]);
-  if (over && points[a] < points[b]) fact('fewer', `${A} won the match but fewer points than ${B}, by ${apart}`, [apart]);
+  fact('margin', stats.unseen ? `of the points that were counted, ${A} won ${points[a]} and ${B} won ${points[b]}` : apart ? `${A} won ${pts(points[a])} and ${B} won ${points[b]}: ${pts(apart)} between them` : `both sides won ${pts(points[a])}: not one between them`, [points[a], points[b], ...(stats.unseen ? [] : apart ? [apart] : [0, 1])]);
+  if (over && !stats.unseen && points[a] < points[b]) fact('fewer', `${A} won the match but fewer points than ${B}, by ${apart}`, [apart]);
   const won = end.sets.map((x) => { const g = x.match ? x.tiebreak : x.games; return { g, match: x.match, side: g[0] > g[1] ? 0 : 1, tiebreak: !x.match && !!x.tiebreak }; });
   won.forEach((x, i) => {
     const which = match.setup.format.sets === 1 ? 'the set' : `the ${SETS[i]}`;
@@ -224,9 +227,9 @@ export function plotOf(match, { matches = [], heard = () => false, scene = null 
   if (breaks.of[a] + breaks.of[b]) {
     fact('breaks', `break points: ${A} won ${breaks.won[a]} of ${breaks.of[a]}, ${B} won ${breaks.won[b]} of ${breaks.of[b]}`, [breaks.won[a], breaks.of[a], breaks.won[b], breaks.of[b], ...(breaks.of[b] ? [] : [1])]);
   }
-  const held = (side) => stats.held.of[side] > 2 && stats.held.won[side] === stats.held.of[side];
+  const held = (side) => !stats.unseen && stats.held.of[side] > 2 && stats.held.won[side] === stats.held.of[side];
   if (held(a)) fact('held', `${A} held serve every time, all ${stats.held.of[a]} service games${breaks.of[b] ? `, saving ${breaks.of[b]} break ${breaks.of[b] === 1 ? 'point' : 'points'}` : ', without facing a break point'}`, [stats.held.of[a], breaks.of[b], ...(breaks.of[b] ? [] : [1])]);
-  if (doubles && !held(a)) {
+  if (doubles && !held(a) && !stats.unseen) {
     stats.players.forEach((p) => {
       if (p.held.of > 2 && p.held.won === p.held.of) fact(`held${p.side === a ? 'A' : 'B'}${p.i + 1}`, `{${p.side === a ? 'A' : 'B'}${p.i + 1}} held serve every time, all ${p.held.of} of their own service games`, [p.held.of]);
     });
@@ -272,7 +275,7 @@ export function plotOf(match, { matches = [], heard = () => false, scene = null 
     return ` (${said.join(', ')})`;
   };
   const firstIs = A === '{A}' ? ' Scores are {A}’s first' : '';
-  fact('lead', stats.ahead === 1 ? `${A} led from the first point to the last` : `the lead in points changed hands ${stats.lead.changes} ${stats.lead.changes === 1 ? 'time' : 'times'}${changed()}; ${A} was at most ${pts(stats.lead.most[a])} ahead${most(a)}, ${B} at most ${stats.lead.most[b]}${most(b)}.${most(a) || most(b) ? firstIs : ''}`, [1, stats.lead.changes, ...stats.lead.most, ...[a, b].flatMap((side) => numbersIn(most(side))), ...numbersIn(changed())]);
+  if (!stats.unseen) fact('lead', stats.ahead === 1 ? `${A} led from the first point to the last` : `the lead in points changed hands ${stats.lead.changes} ${stats.lead.changes === 1 ? 'time' : 'times'}${changed()}; ${A} was at most ${pts(stats.lead.most[a])} ahead${most(a)}, ${B} at most ${stats.lead.most[b]}${most(b)}.${most(a) || most(b) ? firstIs : ''}`, [1, stats.lead.changes, ...stats.lead.most, ...[a, b].flatMap((side) => numbersIn(most(side))), ...numbersIn(changed())]);
 
   const arc = retired ? 'retired' : !over ? 'unfinished'
     : saved.length ? 'escape'
@@ -280,7 +283,7 @@ export function plotOf(match, { matches = [], heard = () => false, scene = null 
     : lostFirst ? 'comeback'
     : won.length === 3 || won[won.length - 1].tiebreak && won.length === 1 ? 'decider'
     : back && back.from[1] - back.from[0] >= 3 ? 'turnaround'
-    : apart * 14 <= played || (won.some((x) => x.tiebreak) && apart * 9 <= played) ? 'margins'
+    : !stats.unseen && (apart * 14 <= played || (won.some((x) => x.tiebreak) && apart * 9 <= played)) ? 'margins'
     : lostGames <= 2.5 * won.length && ((deuce[0] + deuce[1]) * 2 >= stats.list.length || breaks.of[b] >= 5) ? 'deceptive'
     : held(a) ? 'wall'
     : lostGames <= 2.5 * won.length ? 'runaway'

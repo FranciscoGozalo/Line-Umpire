@@ -69,6 +69,8 @@ const PAGES = {
     const { most, changes } = stats.lead;
     const top = Math.max(...most);
     const X = most[0] >= most[1] ? 0 : 1;
+    // with games nobody saw, how far anybody ever was ahead isn't known
+    if (stats.unseen) return [f(0, 'Every point that was counted, from the first to the last.')];
     return [
       !k.secret && k.over && stats.ahead === 1 && f(1, `${k.A} ${k.was('A')} never behind. Not for a single point.`),
       changes >= 4 && f(-1, `The lead changed hands ${times(changes)}.`),
@@ -82,6 +84,7 @@ const PAGES = {
     const { points, breaks } = stats;
     const won = breaks.won[k.side];
     const lost = breaks.won[1 - k.side];
+    if (stats.unseen) return [f(0, 'The numbers only saw part of it.')];
     return [
       k.gap === 0 && f(-1, `${cap(inWords(points[0]))} points each. Not one between them.`),
       k.gap > 0 && k.gap <= 6 && f(-1, `Only ${inWords(k.gap)} ${k.gap === 1 ? 'point' : 'points'} came between them.`),

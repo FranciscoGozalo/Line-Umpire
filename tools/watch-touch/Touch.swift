@@ -164,7 +164,12 @@ final class Touch: XCTestCase {
         tap(row("Match Tie-Break")); points("a match tie-break instead", "0", "0")
         below(); hold(row("Final Set").exists && !row("Match Tie-Break").exists, "once it is a tie-break: not Final Set alone")
         tap(row("Final Set")); points("the set after all", "love", "love")
-        app.buttons["undo"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap(); points("Undo", "0", "0")
+        app.buttons["undo"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        // which of the two it is again is said, as it was when it was chosen
+        let again = app.staticTexts.allElementsBoundByIndex.map(\.label)
+        print("TOUCH \(tag)as it is undone: \(again)")
+        hold(again.contains { $0.localizedCaseInsensitiveContains("match tie-break") }, "Undo: doesn't say which it is again")
+        points("Undo", "0", "0")
         tap(mine); points("a point of it", "1", "0")
         below(); hold(!row("Final Set").exists && !row("Match Tie-Break").exists, "with a point of it played: it can still be changed")
         let end = row("End Match")

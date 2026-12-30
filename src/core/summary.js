@@ -70,6 +70,8 @@ export function summaryOf(match, who = sidesOf(match), v = ENGLISH) {
     if (stats.back && stats.back.set === i && stats.back.side === side) return { k: 'down', from: stats.back.from };
     if (tiebreak) return { k: 'tiebreak' };
     if (!lost) return { k: 'love' };
+    // games put in are in no order they were won in
+    if (games.some((g) => g.unseen)) return null;
     if (most >= 4 && most < won) return { k: 'run', n: most };
     if (mine === 1 && !theirs) return { k: 'only' };
     if (mine > theirs + 1 || (mine > 1 && !theirs)) return { k: 'breaks', mine, theirs };
@@ -202,7 +204,7 @@ const claims = (plot, stats) => [
   [/\bmatch tie[- ]?break/i, stats.list.some((g) => g.tiebreak === 'match')],
   [/\btie[- ]?break/i, stats.list.some((g) => g.tiebreak)],
   [/\b(come|came|coming|fought|fighting|battled|rallied) (back|from behind)|comeback|turned (it|the match) (a)?round\b/i, !!stats.back || plot.sets.some((x) => x.side !== plot.a)],
-  [/\b(never (lost|dropped) serve|without (losing|dropping) serve|held (serve )?throughout|unbroken)\b/i, stats.held.of[plot.a] > 0 && stats.held.won[plot.a] === stats.held.of[plot.a]],
+  [/\b(never (lost|dropped) serve|without (losing|dropping) serve|held (serve )?throughout|unbroken)\b/i, !stats.unseen && stats.held.of[plot.a] > 0 && stats.held.won[plot.a] === stats.held.of[plot.a]],
   [/\b(dominat\w*|cruis\w*|comfortabl\w*|one-sided|rout|easily|convincing\w*)\b/i, ['runaway', 'wall', 'control', 'deceptive'].includes(plot.arc)],
   [/\bdouble faults?\b/i, stats.tapped[0] || stats.tapped[1]],
   [/\b(aces?|winners?)\b/i, !!stats.shots],

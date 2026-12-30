@@ -216,10 +216,12 @@ export function closing(s, who, retired = null, way = 0) {
 function stands(s, who, way) {
   const [a, b] = s.games;
   const out = [s.sets.length ? setsLine(s, who) : null];
+  // whose sets they are has just been said: a score the other side is ahead in is said only with their name, or it is heard as the same side's
+  const theirs = ([x, y], l) => (!l || x === y || s.won[0] === s.won[1] || x > y === s.won[0] > s.won[1] ? l : who.names[x > y ? 0 : 1] ? { ...l, say: [] } : null);
   // "First game." is no way to say how a match stands: one game is said only of somebody with a name
   if (a + b === 1) out.push(who.names[a ? 0 : 1] ? { ...gamesLine(s, who, 1), say: [] } : null);
-  else if (a + b) out.push(gamesLine(s, who, s.tiebreak ? 0 : way));
-  if (s.tiebreak) out.push(standing(s, who, false, way));
+  else if (a + b) out.push(theirs(s.games, gamesLine(s, who, s.tiebreak ? 0 : way)));
+  if (s.tiebreak) out.push(theirs(s.points, standing(s, who, false, way)));
   return out.filter(Boolean);
 }
 

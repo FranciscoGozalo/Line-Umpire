@@ -889,6 +889,20 @@ const WALKS = {
     await w.page.getByRole('switch', { name: 'Match Tie-Break' }).click({ timeout: 4000 });
     await w.sees('Final set');
     await w.page.getByText('How it ended', { exact: true }).waitFor({ timeout: 4000 });
+    // what is wrong with scores no match can have is said, and Save waits until it is put right
+    const taps = async (label, n, times) => { for (let i = 0; i < times; i++) await w.page.getByLabel(label, { exact: true }).nth(n).click({ timeout: 4000 }); };
+    const why = (words) => w.page.getByText(`These scores don’t make a match. ${words}`, { exact: true }).waitFor({ timeout: 4000 });
+    await taps('More', 5, 1); // a game of the third
+    await taps('Less', 2, 1); // 3–5 in the second
+    await why('A set is won by two games, or on a tie-break at 7–6.');
+    await taps('More', 3, 3); // 6–5
+    await why('A set is won by two games, or on a tie-break at 7–6.');
+    await taps('Less', 2, 1); // 6–4: Morag’s, as the first was
+    await why('The first two sets already win it, so there was no third.');
+    await taps('Less', 5, 1);
+    await w.tap('Save');
+    await w.sees('Morag won');
+    await w.page.waitForFunction(() => document.body.innerText.replace(/\s+/g, ' ').includes('Morag won 6–4 6–4 In straight sets'), null, { timeout: 4000 });
   },
   'the court booked, and the Watch told until when': async (w) => {
     await w.open();

@@ -216,13 +216,18 @@ enum Calls {
     private static func stands(_ s: Score, _ who: Who, _ way: Int) -> [Line] {
         var out = s.sets.isEmpty ? [] : [setsLine(s, who)]
         let played = s.games[0] + s.games[1]
+        // whose sets they are has just been said: a score the other side is ahead in is said only with their name, or it is heard as the same side's
+        func theirs(_ n: [Int], _ line: Line) -> [Line] {
+            if n[0] == n[1] || s.won[0] == s.won[1] || (n[0] > n[1]) == (s.won[0] > s.won[1]) { return [line] }
+            return who.names[n[0] > n[1] ? 0 : 1].isEmpty ? [] : [Line(own: line.words)]
+        }
         // "First game." is no way to say how a match stands: one game is said only of somebody with a name
         if played == 1 {
             if !who.names[s.games[0] > 0 ? 0 : 1].isEmpty { out.append(Line(own: gamesLine(s, who, way: 1).words)) }
         } else if played > 1 {
-            out.append(gamesLine(s, who, way: s.tiebreak == nil ? way : 0))
+            out += theirs(s.games, gamesLine(s, who, way: s.tiebreak == nil ? way : 0))
         }
-        if s.tiebreak != nil, let now = standing(s, who, fromLove: false, way: way) { out.append(now) }
+        if s.tiebreak != nil, let now = standing(s, who, fromLove: false, way: way) { out += theirs(s.points, now) }
         return out
     }
 

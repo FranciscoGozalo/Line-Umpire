@@ -193,7 +193,19 @@ test('a match is followed from its link as it is played, and is among the matche
   await y.ask('POST', '/api/keep', { token: link, side: 1, i: 0 });
   assert.equal((await y.ask('GET', '/api/matches')).matches[0].retired, 0, 'Sam retired, seen from Sam’s side');
   await x.ask('PUT', '/api/live', { match: { ...m, ended: null, retired: null } });
-  assert.equal((await x.ask('GET', '/api/matches')).matches[0].retired, 1, 'what is over isn’t opened again');
+  assert.equal((await x.ask('GET', '/api/matches')).matches[0].retired, 1, 'what is over isn’t opened again by what came late');
+  assert.equal((await y.ask('PUT', '/api/live', { match: { ...m, ended: null, retired: null, rev: m.rev + 9, at: NOW(9) } })).status, 200);
+  assert.equal((await y.ask('GET', '/api/matches')).matches[0].retired, 0, 'nor is one kept from somebody else’s link');
+  // but played again, after a match point taken back or one let go of and finished another day, it is followed again, at the same address
+  const more = { ...give({ ...m, ended: null, retired: null }, 1, {}, NOW(200)).match };
+  assert.ok(more.rev > m.rev && !isOver(more));
+  await x.ask('PUT', '/api/live', { match: more });
+  const again = await y.ask('GET', `/api/shared/${link}?at=${last.mark}`);
+  assert.deepEqual([again.live, again.match.won, again.match.retired], [true, '01', null]);
+  assert.deepEqual((await x.ask('GET', '/api/matches')).matches, []);
+  m = endMatch(more, NOW(201), 1).match;
+  await x.ask('PUT', '/api/live', { match: m });
+  assert.deepEqual([(await y.ask('GET', `/api/shared/${link}`)).live, (await x.ask('GET', '/api/matches')).matches.map((k) => [k.id, k.won, k.link])], [false, [[m.id, '01', link]]]);
   // one that was never finished goes as the next begins, and its link with it
   const [a, b] = [DAY(8), DAY(9)].map((at) => startMatch(m.setup, Date.parse(at)));
   await x.ask('PUT', '/api/live', { match: a });

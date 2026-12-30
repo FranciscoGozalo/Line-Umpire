@@ -114,10 +114,11 @@ function linkPage() {
 }
 
 /* A match followed as it is played: asked for again every few seconds while the page is being looked at, and drawn again only when something
-   has changed. Over, it is a match like any other. */
+   has changed. Over, it is a match like any other, but for the first few minutes: a match point may yet be taken back. */
 const EACH = 6000;
 const QUIET = 10 * 60000; // without a point for as long, when the last one was is said
 let next = 0;
+const going = () => !!link && (link.live || Date.now() - link.match.at < QUIET);
 function livePage() {
   const m = toAnyone(link.match);
   const quiet = Date.now() - m.at > QUIET;
@@ -131,7 +132,7 @@ function livePage() {
 }
 async function hearMore() {
   clearTimeout(next);
-  if (!link?.live || !location.pathname.startsWith('/m/') || document.hidden) return;
+  if (!going() || !location.pathname.startsWith('/m/') || document.hidden) return;
   const { token } = link;
   const lost = !!link.lost;
   try {
@@ -141,7 +142,7 @@ async function hearMore() {
   } catch (e) {
     if (link?.token !== token) return;
     if (e.status === 404) { link = null; troublePage(e); return; }
-    if (!lost) { link.lost = true; draw(); }
+    if (!lost && link.live) { link.lost = true; draw(); }
   }
   next = setTimeout(hearMore, EACH);
 }
@@ -183,7 +184,7 @@ async function go(top = true) {
   } catch (e) { draw = () => {}; troublePage(e); }
   bar();
   clearTimeout(next);
-  if (what === 'm' && link?.live) next = setTimeout(hearMore, EACH);
+  if (what === 'm' && going()) next = setTimeout(hearMore, EACH);
   if (mine) document.title = `${t(what === 'players' ? 'Players' : 'Your Matches')} – ${NAME}`;
   else if (link && what === 'm' && lang !== 'en') document.title = `${said(link.match, link.live).title} – ${NAME}`;
   if (top) scrollTo(0, 0);

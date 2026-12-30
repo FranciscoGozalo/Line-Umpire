@@ -158,6 +158,14 @@ await step('a match followed from its link as it is played, by initials when Mor
   await anyone.see('Were you S?');
   if (await light() !== 'running 1, running 1, running 1') throw new Error(`the light once the match is over: ${await light()}`);
   await anyone.shot('live-over-phone');
+  // and not over after all: whoever still has the page open is following it again, and sees it end once more
+  const over = m;
+  m = { ...m, ended: null, retired: null, rev: m.rev + 1, at: Date.now() };
+  await told();
+  await anyone.page.waitForFunction(() => document.querySelector('.board .games')?.textContent === '2', null, { timeout: 9000 });
+  m = { ...over, rev: m.rev + 1, at: Date.now() };
+  await told();
+  await anyone.page.locator('.card h1', { hasText: 'M won' }).waitFor({ timeout: 9000 });
   await morag.send([]);
   await morag.page.evaluate((id) => fetch('/api/matches', { method: 'PUT', body: JSON.stringify({ gone: [id] }) }), m.id);
   await anyone.open(`/m/${to}`);

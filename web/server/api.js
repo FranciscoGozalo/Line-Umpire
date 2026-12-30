@@ -170,14 +170,16 @@ const routes = {
   },
 
   /* The one being played, sent after each point. It is seen from its link alone, isn't among the matches until it is over, and any
-     other left like it, from a match that was never finished, goes. With its last point it is kept as the others are. */
+     other left like it, from a match that was never finished, goes. With its last point it is kept as the others are. One that was over and
+     is played again is live again: a match point taken back, or a match let go of and finished another day. */
   async 'PUT live'({ request, body }) {
     const who = await signedIn(request);
     const match = kept(body.match, { live: true }) || refuse(400, 'That match couldn’t be read.');
     if (isOver(match)) return routes['PUT matches']({ request, body: { matches: [match] } });
     await query('DELETE FROM matches WHERE account_id = $1 AND live AND id <> $2', [who.id, match.id]);
     await query(`INSERT INTO matches (account_id, id, data, live, rev) SELECT id, $2, $3::jsonb, true, rev FROM accounts WHERE id = $1
-      ON CONFLICT (account_id, id) DO UPDATE SET data = excluded.data WHERE matches.live`, [who.id, match.id, JSON.stringify(match)]);
+      ON CONFLICT (account_id, id) DO UPDATE SET data = excluded.data, live = true WHERE matches.live OR (NOT matches.gone AND NOT matches.kept
+        AND ((matches.data->>'rev')::bigint, (matches.data->>'at')::numeric) < ((excluded.data->>'rev')::bigint, (excluded.data->>'at')::numeric))`, [who.id, match.id, JSON.stringify(match)]);
     return { body: {} };
   },
 
