@@ -5,6 +5,8 @@
 //
 // A match nobody ended isn't hours of tennis: with no tap for a quarter of an hour the workout pauses, and after an hour
 // it ends. The next tap takes it up again.
+//
+// Practising Raised Arm (Practise.swift) needs one too, as an arm that hangs has the wrist down: nothing is read of it, or saved.
 
 import Combine
 import Foundation
@@ -38,6 +40,7 @@ final class Workout: NSObject, HKWorkoutSessionDelegate, HKLiveWorkoutBuilderDel
     static let shared = Workout()
     static let pauses: TimeInterval = 15 * 60
     static let ends: TimeInterval = 60 * 60
+    static let practises: TimeInterval = 3 * 60
 
     private let store = HKHealthStore()
     private var session: HKWorkoutSession? = nil
@@ -47,6 +50,10 @@ final class Workout: NSObject, HKWorkoutSessionDelegate, HKLiveWorkoutBuilderDel
     private var idle: [DispatchWorkItem] = []
     // another app's workout took this one's place: it isn't taken back until the next match
     private var gaveWay = false
+    // the one an arm is practised in, and when it is given up if none goes up
+    private var practice: HKWorkoutSession? = nil
+    private var practising = false
+    private var given: DispatchWorkItem? = nil
 
     private static let energy = HKQuantityType(.activeEnergyBurned)
     private static let heart = HKQuantityType(.heartRate)
@@ -60,6 +67,7 @@ final class Workout: NSObject, HKWorkoutSessionDelegate, HKLiveWorkoutBuilderDel
     func start() {
         guard HKHealthStore.isHealthDataAvailable(), session == nil else { return }
         gaveWay = false
+        practised()
         store.requestAuthorization(toShare: [HKObjectType.workoutType()], read: [Workout.energy, Workout.heart, Workout.distance]) { [weak self] _, error in
             if let error { NSLog("[Umpire] Health: %@", String(describing: error)) }
             DispatchQueue.main.async { self?.begin() }
@@ -79,6 +87,43 @@ final class Workout: NSObject, HKWorkoutSessionDelegate, HKLiveWorkoutBuilderDel
             if let error { NSLog("[Umpire] the workout isn't collecting: %@", String(describing: error)) }
         }
         tapped()
+    }
+
+    /// Raised Arm is being practised, or an arm has just gone up there: with the wrist down the Watch goes on seeing it only while a workout runs.
+    /// This one collects nothing, so there is nothing to save, and it ends once no arm has gone up for a while. then: whether one may be had.
+    func practise(then: @escaping (Bool) -> Void) {
+        practising = true
+        given?.cancel()
+        let over = DispatchWorkItem { [weak self] in self?.practised() }
+        given = over
+        DispatchQueue.main.asyncAfter(deadline: .now() + Workout.practises, execute: over)
+        guard practice == nil, session == nil else { return }
+        guard HKHealthStore.isHealthDataAvailable() else { return then(false) }
+        store.requestAuthorization(toShare: [HKObjectType.workoutType()], read: [Workout.energy, Workout.heart, Workout.distance]) { [weak self] _, error in
+            if let error { NSLog("[Umpire] Health: %@", String(describing: error)) }
+            DispatchQueue.main.async {
+                guard let self, self.practising, self.practice == nil, self.session == nil else { return }
+                guard self.store.authorizationStatus(for: HKObjectType.workoutType()) == .sharingAuthorized else { return then(false) }
+                let what = HKWorkoutConfiguration()
+                what.activityType = .tennis
+                what.locationType = .unknown
+                guard let made = try? HKWorkoutSession(healthStore: self.store, configuration: what) else { return then(false) }
+                made.delegate = self
+                self.practice = made
+                made.startActivity(with: Date())
+                then(true)
+            }
+        }
+    }
+
+    /// The page is left, or left alone. Ended with nothing collected, it isn't added to Fitness.
+    func practised() {
+        practising = false
+        given?.cancel()
+        given = nil
+        let was = practice
+        practice = nil
+        was?.end()
     }
 
     /// The session, and what it collects: set again on one watchOS gives back, too.
@@ -182,12 +227,13 @@ final class Workout: NSObject, HKWorkoutSessionDelegate, HKLiveWorkoutBuilderDel
     func workoutSession(_ workoutSession: HKWorkoutSession, didFailWithError error: Error) {
         NSLog("[Umpire] the workout stopped: %@", String(describing: error))
         DispatchQueue.main.async {
-            if (error as? HKError)?.code == .errorAnotherWorkoutSessionStarted { self.gaveWay = true }
+            if self.session === workoutSession, (error as? HKError)?.code == .errorAnotherWorkoutSessionStarted { self.gaveWay = true }
             self.gone(workoutSession)
         }
     }
 
     private func gone(_ stopped: HKWorkoutSession) {
+        if practice === stopped { practice = nil }
         // not told to from here
         if session === stopped { Umpire.shared.left() }
         close(stopped)

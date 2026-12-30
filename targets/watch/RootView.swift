@@ -15,7 +15,9 @@ struct RootView: View {
                 } else {
                     TabView(selection: $umpire.page) {
                         if let warm = umpire.warm { WarmView(warm: warm).tag(0) } else { CourtView(front: umpire.page == 0).tag(0) }
-                        MoreView(page: $umpire.page).tag(1)
+                        // not while the coin's page is over the court: with nothing on it to scroll, the Digital Crown's bar beside it was
+                        // this page's, as if there were more of the toss below
+                        if !umpire.tossIsOpen { MoreView(page: $umpire.page).tag(1) }
                     }
                     .tabViewStyle(.verticalPage)
                     .onChange(of: umpire.page) { _, page in if Sample.touching { NSLog("[Umpire] touch: page %d", page) } }

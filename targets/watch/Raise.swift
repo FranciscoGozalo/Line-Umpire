@@ -1,5 +1,6 @@
 // An arm thrown up for a fault, as a line judge's is: fast, straight up, and stopped there. What is seen of the arm goes in, moment by
-// moment, and it says when that has happened (test/raise.test.mjs plays arms of every kind through it; Arm.swift has the Watch's).
+// moment, and it says when that has happened, or why it hasn't, for where it is practised (Practise.swift); test/raise.test.mjs plays
+// arms of every kind through it, and Arm.swift has the Watch's.
 //
 // It began as an arm raised quickly and held for a second, which was sure but slow (Francisco, 28 December 2026: "The raised arm should
 // require a more abrupt motion and pick up quicker", and "only picks a really fast movement that raises the arm (not to be confused with
@@ -49,57 +50,87 @@ struct Raise {
         var plain: [String: Any] { ["high": high, "low": low, "down": down, "within": within, "quick": quick, "calm": calm, "straight": straight, "held": held, "still": still, "gives": gives] }
     }
 
+    /// What was made of an arm that went up: a fault, or why it wasn't one, which is said only where it is practised.
+    enum Made: String {
+        case fault
+        /// not from the side; not fast enough; swung round rather than lifted; never quite up; up, and not kept there
+        case start, slow, round, low, dropped
+    }
+    /// quick: how fast it turned at its fastest (radians a second, over two moments together); took: how long until it was up (seconds).
+    struct Seen: Equatable {
+        let made: Made
+        let quick: Double
+        let took: TimeInterval
+    }
+
     var feel = Feel()
     // the last moments of it: when, how far up, how fast it swings
     private var seen: [(at: TimeInterval, hand: Double, turn: Double)] = []
     // it has been low since the last time it went up: an arm that is up has to come down before it can be raised again
     private var lowered = false
-    // raised as it should be, and since when it has been still
-    private var up: (at: TimeInterval, since: TimeInterval)? = nil
+    // raised as it should be, since when it has been still, and how it got there
+    private var up: (at: TimeInterval, since: TimeInterval, lift: Seen)? = nil
+    // how much of it is looked back on (seconds): far longer than a raise that counts, to say of a slow one that it was
+    private static let memory: TimeInterval = 3
+    // and how far up a hand has to have come, short of being raised, for it to have been meant: a glance at the Watch isn't
+    private static let meant = 0.6
 
     init(_ feel: Feel = Feel()) { self.feel = feel }
 
-    /// at: seconds, from any start; hand: how far up it points; turn: how fast the forearm swings. True once for each raise.
-    mutating func sees(_ at: TimeInterval, hand: Double, turn: Double) -> Bool {
+    /// at: seconds, from any start; hand: how far up it points; turn: how fast the forearm swings. What was made of an arm that went up, once.
+    mutating func sees(_ at: TimeInterval, hand: Double, turn: Double) -> Seen? {
         // nothing seen for a while, as with the app asleep: begun again
         if let last = seen.last?.at, at < last || at - last > 0.5 { self = Raise(feel) }
-        seen.removeAll { at - $0.at > feel.within + 0.2 }
+        seen.removeAll { at - $0.at > Raise.memory }
         seen.append((at, hand, turn))
         if hand < feel.low {
+            let was = up, short = lowered ? tooLow() : nil
             lowered = true
             up = nil
-            return false
+            return was.map { Seen(made: .dropped, quick: $0.lift.quick, took: $0.lift.took) } ?? short
         }
         if let now = up {
-            if hand < feel.high - 0.1 || at - now.at > feel.gives { up = nil; return false }
-            if turn > feel.still { up = (now.at, at); return false }
-            guard at - now.since >= feel.held else { return false }
+            if hand < feel.high - 0.1 || at - now.at > feel.gives { up = nil; return Seen(made: .dropped, quick: now.lift.quick, took: now.lift.took) }
+            if turn > feel.still { up = (now.at, at, now.lift); return nil }
+            guard at - now.since >= feel.held else { return nil }
             up = nil
-            return true
+            return now.lift
         }
-        guard hand >= feel.high, lowered else { return false }
+        guard hand >= feel.high, lowered else { return nil }
         // only its first moment up counts: one that got there any other way has to come down first
         lowered = false
-        if thrown() { up = (at, at) }
-        return false
+        let lift = lift(to: seen.count - 1)
+        guard lift.made == .fault else { return lift }
+        up = (at, at, lift)
+        return nil
     }
 
-    /// Whether what has just brought it up was one fast, straight lift from rest, the arm hanging.
-    private func thrown() -> Bool {
-        guard let top = seen.last else { return false }
+    /// Whether what brought it up to where it was at that moment was one fast, straight lift from rest, the arm hanging, or what else it was.
+    private func lift(to top: Int) -> Seen {
         // back to where it was last at rest and low, which is where the lift began
-        guard let from = seen.lastIndex(where: { $0.turn <= feel.calm && $0.hand < feel.low }) else { return false }
-        let rest = seen[from]
-        guard rest.hand <= feel.down, top.at - rest.at <= feel.within else { return false }
+        guard let rest = seen[..<top].lastIndex(where: { $0.turn <= feel.calm && $0.hand < feel.low }) else { return Seen(made: .start, quick: 0, took: 0) }
+        // one raised slowly is as good as at rest all the way up: it began where it last hung
+        let hung = seen[rest].hand <= feel.down ? rest : seen[..<rest].lastIndex { $0.hand <= feel.down }
+        let from = hung ?? rest
         // how fast it got, over two moments together: a knock on the wrist, which is one, counts for half
         var swung = 0.0, fastest = 0.0
-        for i in (from + 1)..<seen.count {
+        for i in (from + 1)...top {
             let turn = (seen[i].turn + seen[i - 1].turn) / 2
             swung += turn * (seen[i].at - seen[i - 1].at)
             fastest = max(fastest, turn)
         }
-        let lifted = asin(min(1, max(-1, top.hand))) - asin(min(1, max(-1, rest.hand)))
-        return fastest >= feel.quick && lifted >= feel.straight * swung
+        let lifted = asin(min(1, max(-1, seen[top].hand))) - asin(min(1, max(-1, seen[from].hand))), took = seen[top].at - seen[from].at
+        let made: Made = hung == nil ? .start : hung != rest || took > feel.within || fastest < feel.quick ? .slow : lifted < feel.straight * swung ? .round : .fault
+        return Seen(made: made, quick: fastest, took: took)
+    }
+
+    /// One that went up and is down again without the hand ever pointing straight up, where it was fast enough to have been meant.
+    private func tooLow() -> Seen? {
+        // since it was last low, before this moment, which is
+        let start = (seen.dropLast().lastIndex { $0.hand < feel.low } ?? -1) + 1
+        guard let top = seen[start..<(seen.count - 1)].indices.max(by: { seen[$0].hand < seen[$1].hand }), top > 0, seen[top].hand >= Raise.meant else { return nil }
+        let lift = lift(to: top)
+        return lift.quick >= feel.quick / 2 ? Seen(made: .low, quick: lift.quick, took: lift.took) : nil
     }
 }
 

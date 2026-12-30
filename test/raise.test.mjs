@@ -109,6 +109,33 @@ test('an arm thrown up, told from every other', { skip: there ? false : 'no Swif
       for (const from of [-75, -60, -45, -30, -10]) for (const to of [70, 80, 88]) for (const stay of [0.4, 0.8, 1.1]) for (const peak of [5, 6.5, 8]) tosses.push(`${from} 1 ${to}:${(1.875 * (to - from) * Math.PI / 180 / peak).toFixed(3)} ${stay} -20:0.25 1${told}`);
       assert.deepEqual(run(tosses).filter((l) => l !== '-'), []);
     });
+    // what is said of each where it is practised (Practise.swift): why it didn't count, by the numbers iPhone sends
+    await t.test('where it is practised, an arm that doesn’t count is told why', async (t) => {
+      const why = (arm) => run([`${arm}${told},why`])[0].split(' ').map((one) => one.split(':'));
+      const said = (arm) => why(arm).map(([made]) => made).join(' ');
+      for (const [what, arm, says] of [
+        ['thrown up from the side', '-70 1 80:0.3 1 -70:0.5 1', 'fault'],
+        ['two are two', '-70 1 80:0.3 1 -70:0.5 3 80:0.3 1 -70:0.5 1', 'fault fault'],
+        ['raised without hurry', '-70 1 80:0.7 1.4 -70:0.5 1', 'slow'],
+        ['raised slowly, as nobody at rest is', '-70 1 80:2 1.4 -70:0.5 1', 'slow'],
+        ['stopping on the way', '-70 1 0:0.25 0.4 80:0.25 1 -70:0.5 1', 'slow'],
+        ['begun with the forearm level', '10 1 84:0.27 1.4 10:0.4 1', 'start'],
+        ['swung round as it goes', '-70 1 80:0.3:200 1 -70:0.5 1', 'round'],
+        ['fast, and stopped short of straight up', '-70 1 50:0.25 1 -70:0.4 1', 'low'],
+        ['up, and down again at once', '-70 1 80:0.3 0.1 -70:0.3 1', 'dropped'],
+        ['up, and never still there', '-70 1 85:0.3 62:0.15 85:0.15 62:0.15 85:0.15 62:0.15 85:0.15 62:0.15 85:0.15 62:0.15 85:0.15 -70:0.4 1', 'dropped'],
+        // and nothing said of what wasn't one at all: the Watch brought up to be read, once or after a raise, or an arm that walks
+        ['a glance at the Watch', '-80 1 15:0.4 2 -80:0.5 1', '-'],
+        ['a raise, and then a glance at what was made of it', '-70 1 80:0.3 1 15:0.4 2 -70:0.5 1', 'fault'],
+        ['walking', '-70 1 -30:0.4 -70:0.4 -30:0.4 -70:0.4 1', '-'],
+      ]) await t.test(what, () => assert.equal(said(arm), says));
+      const [, quick, took] = why('-70 1 80:0.3 1 -70:0.5 1')[0].map(Number);
+      // 150° in three tenths of a second is 16 radians a second at its fastest; it is up a little before it stops
+      assert.ok(quick > 14 && quick < 17, String(quick));
+      assert.ok(took > 0.15 && took <= 0.34, String(took));
+      const [, slow, long] = why('-70 1 80:0.7 1.4 -70:0.5 1')[0].map(Number);
+      assert.ok(slow > 6 && slow < 9 && long > 0.34, `${slow} ${long}`);
+    });
     const feel = (told) => Object.fromEntries(run([`feel${told}`])[0].split(' ').map((pair) => pair.split('=')).map(([k, v]) => [k, Number(v)]));
     await t.test('what iPhone says of it is what it changes, over the Watch’s own', () => {
       assert.deepEqual(armFeel({}), {});

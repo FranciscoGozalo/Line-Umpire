@@ -64,8 +64,7 @@ struct CourtView: View {
             .sheet(isPresented: $tossing) { NavigationStack { TossView { tossing = false } }.sheetLook() }
             // tossed on iPhone meanwhile, or said there who serves
             .onChange(of: match.waits) { _, waits in if waits != .server { tossing = false } }
-            // for its photograph (Sample): opened a moment after the page, as a finger opens it. Opened with the page, it kept the scroll bar
-            // that watchOS shows beside two pages as they first appear
+            // for its photograph (Sample): opened a moment after the page, as a finger opens it
             .onAppear { if let shown = umpire.shown, ["toss", "tossing", "tossed", "tossfilm"].contains(shown) { DispatchQueue.main.asyncAfter(deadline: .now() + 2.2) { tossing = true } } }
         }
     }
@@ -386,7 +385,7 @@ private struct Middle: View {
 }
 
 /// One of the buttons between the halves: white for a moment once it is pressed, however it was, and only outlined with the wrist down.
-private struct Press<Words: View>: View {
+struct Press<Words: View>: View {
     @Environment(\.isLuminanceReduced) private var dimmed
     let tall: CGFloat
     var lit = false
@@ -419,7 +418,7 @@ private struct Press<Words: View>: View {
 
 /// The double pinch, Apple's Double Tap, presses Fault, or Let while a raised arm is for faults (Umpire.pinchLets), with no hand on the
 /// screen: watchOS 11, on Series 9, SE 3, Ultra 2 and later. One control to a screen may have it.
-private struct Pinch: ViewModifier {
+struct Pinch: ViewModifier {
     let on: Bool
 
     func body(content: Content) -> some View {

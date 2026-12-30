@@ -3,7 +3,7 @@
 // it swings round by that many degrees as it goes, as in a stroke; a plain number of seconds stays where it is. It trembles a little
 // throughout, as an arm does. After a comma: "right" for the other wrist, "turned" for the Watch the other way round on it, and
 // "quick=9" and the like for how it has to move as iPhone would say it (Raise.Feel). What comes back, a line for each: when a fault was
-// called of it. "feel,quick=99" is no arm: what comes back is how it has to move, as the Watch takes what it is told.
+// called of it; or with "why" after a comma, what was made of it each time it went up, as it is said where it is practised, how fast and how long. "feel,quick=99" is no arm: what comes back is how it has to move, as the Watch takes what it is told.
 import Foundation
 
 setvbuf(stdout, nil, _IONBF, 0)
@@ -52,7 +52,8 @@ for (n, arm) in CommandLine.arguments.dropFirst().enumerated() {
         let at = Double(i) / 30, turn = (lifts * lifts + rounds * rounds).squareRoot()
         // gravity along the screen, left to right, as the Watch has it on that wrist and that way round
         let across = -sin(up[i]) * side
-        if raise.sees(at, hand: worn.hand(across, left: left), turn: turn) { called.append(String(format: "%.2f", at)) }
+        guard let one = raise.sees(at, hand: worn.hand(across, left: left), turn: turn) else { continue }
+        if parts.contains("why") { called.append(String(format: "%@:%.1f:%.2f", one.made.rawValue, one.quick, one.took)) } else if one.made == .fault { called.append(String(format: "%.2f", at)) }
     }
     print(called.isEmpty ? "-" : called.joined(separator: " "))
 }

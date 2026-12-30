@@ -22,8 +22,7 @@ struct TossView: View {
     var body: some View {
         VStack(spacing: 6) {
             // the coin's own room, and the coin drawn over it and over the page's title and time: it flies up past them, half out at the
-            // top of the screen, as it does on an iPhone on its side. Drawn over, never given the room: with more than its own, watchOS
-            // takes the page for a longer one and shows a scroll bar beside it
+            // top of the screen, as it does on an iPhone on its side. Drawn over, never given the room, so nothing else moves for it
             Color.clear
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .overlay {

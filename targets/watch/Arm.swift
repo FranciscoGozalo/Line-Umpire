@@ -1,5 +1,6 @@
 // The Watch's own sight of the arm it is on, for Raise.swift and Twist.swift: thirty times a second, and only while a match is in play with
-// Raised Arm or Double Twist on, or a twist is being practised. With the wrist down it goes on for as long as the match is a workout.
+// Raised Arm or Double Twist on, or while one of them is being practised. With the wrist down it goes on for as long as there is a workout,
+// a match's or the one an arm is practised in.
 // Nothing of it is kept, or leaves the Watch.
 
 import CoreMotion
@@ -22,8 +23,9 @@ final class Arm {
     // which of the two are watched for, and who hears of it
     private var raises = false, twists = false
     private var then: ((Said) -> Void)? = nil
-    /// Where a twist is practised (PractiseView): what was made of each, whether it would do or not, and nothing said in a match.
+    /// Where a twist or a raised arm is practised (PractiseView): what was made of each, whether it would do or not, and nothing said in a match.
     var practised: ((Twist.Seen) -> Void)? = nil { didSet { look() } }
+    var lifted: ((Raise.Seen) -> Void)? = nil { didSet { look() } }
 
     /// Watches for a raised arm and for a wrist twisted twice, for either, or no longer.
     func watch(raise raises: Bool, twist twists: Bool, then: @escaping (Said) -> Void) {
@@ -36,7 +38,7 @@ final class Arm {
     }
 
     private func look() {
-        let on = raises || twists || practised != nil
+        let on = raises || twists || practised != nil || lifted != nil
         guard on != motion.isDeviceMotionActive, motion.isDeviceMotionAvailable else { return }
         guard on else { return motion.stopDeviceMotionUpdates() }
         raise = Raise(feel)
@@ -46,7 +48,9 @@ final class Arm {
         motion.startDeviceMotionUpdates(to: .main) { [weak self] seen, _ in
             guard let self, let seen else { return }
             let swing = (seen.rotationRate.y * seen.rotationRate.y + seen.rotationRate.z * seen.rotationRate.z).squareRoot()
-            if self.raises, self.raise.sees(seen.timestamp, hand: self.worn.hand(seen.gravity.x, left: self.left), turn: swing) { self.then?(.raised) }
+            if self.raises || self.lifted != nil, let made = self.raise.sees(seen.timestamp, hand: self.worn.hand(seen.gravity.x, left: self.left), turn: swing) {
+                if let lifted = self.lifted { lifted(made) } else if made.made == .fault { self.then?(.raised) }
+            }
             // along the forearm is across the screen
             guard self.twists || self.practised != nil, let made = self.twist.sees(seen.timestamp, roll: seen.rotationRate.x, swing: swing) else { return }
             if let practised = self.practised { return practised(made) }
