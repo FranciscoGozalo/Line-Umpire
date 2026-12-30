@@ -180,7 +180,7 @@ export function plotOf(match, { matches = [], heard = () => false, scene = null 
   const saved = [];
   const needed = [];
   for (let i = 0; i < match.won.length; i++) {
-    if (match.filled && match.filled[i] === '1') continue;
+    if (stats.adrift[i]) continue;
     if (over1(i, b) && over) saved.push(i);
     if (over1(i, a)) needed.push(i);
   }
@@ -197,7 +197,7 @@ export function plotOf(match, { matches = [], heard = () => false, scene = null 
   if (over && !saved.length) {
     const from = (i) => { let s = states[i]; let k = 0; while (!s.over && k < 4) { s = point(s, b).state; k++; } return s.over && s.winner === b ? k : 9; };
     let near = { k: 9, i: 0 };
-    for (let i = 0; i < match.won.length; i++) { if (match.filled && match.filled[i] === '1') continue; const k = from(i); if (k < near.k) near = { k, i }; }
+    for (let i = 0; i < match.won.length; i++) { if (stats.adrift[i]) continue; const k = from(i); if (k < near.k) near = { k, i }; }
     if (near.k <= 4) {
       const s = states[near.i];
       const serving = s.tiebreak ? '' : `, ${n(s.server)} serving`;

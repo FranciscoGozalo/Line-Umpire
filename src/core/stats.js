@@ -72,6 +72,14 @@ export function statsOf(match) {
   let leader = null;
   const places = []; // where the match stood as each point was played
   const seen = (i) => !match.filled || match.filled[i] !== '1';
+  // a point played before one put in, in the same set: at what score, the app has only its own order of the games to say (Edit Match puts them in last)
+  const adrift = [];
+  if (match.filled) {
+    let k = newScore({ server: match.setup.server, format: match.setup.format });
+    const sets = [...match.won].map((ch) => { const n = k.sets.length; k = point(k, Number(ch)).state; return n; });
+    for (let i = sets.length - 1, last = -1; i >= 0; i--) { if (!seen(i)) last = sets[i]; adrift[i] = sets[i] === last; }
+  }
+  out.adrift = adrift;
   const gaps = [];
   const served = [[], []];
   const beats = { big: [], rest: [] };
@@ -86,6 +94,7 @@ export function statsOf(match) {
     if (saw) for (const x of [0, 1]) {
       const next = point(s, x).events;
       if (next.some((e) => e.type === 'game') && !s.tiebreak && b.server !== x) { out.breaks.of[x]++; if (x === side) out.breaks.won[x]++; }
+      if (adrift[i]) continue;
       if (next.some((e) => e.type === 'set')) { out.setPoints.of[x]++; if (x === side) out.setPoints.won[x]++; }
       if (next.some((e) => e.type === 'match')) { matchPoints[x]++; if (brink[x] == null) brink[x] = i; out.matchPoints.of[x]++; if (x === side) out.matchPoints.won[x]++; }
     }

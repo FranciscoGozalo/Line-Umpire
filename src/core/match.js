@@ -558,9 +558,8 @@ export const EDITED = 1000;
 export function editMatch(match, { players = match.setup.players, sets = null, final = match.setup.format.final, retired = match.retired } = {}) {
   const points = sets ? withSets(match, sets, final) : {};
   if (!points || (sets && !points.won)) return null;
-  // games put in last took what was left of it, as nobody saw how long each was; and of a match played out, so did the last left of its set
-  const { over, sets: { length } } = stateOf(match);
-  if (sets && (points.filled.endsWith('1') || (over && sets.length === length)) && points.when.length && match.when.length === match.won.length) points.when = [...points.when.slice(0, -1), Math.max(points.when[points.when.length - 1], match.when[match.when.length - 1])];
+  // games put in last took what was left of it, as nobody saw how long each was
+  if (sets && points.filled.endsWith('1') && points.when.length && match.when.length === match.won.length) points.when = [...points.when.slice(0, -1), Math.max(points.when[points.when.length - 1], match.when[match.when.length - 1])];
   const setup = setupOf({ ...match.setup, players, ...(sets ? { format: { ...match.setup.format, final } } : null) });
   const next = { ...match, ...points, setup, second: false, ended: null, retired: null, rev: match.rev + EDITED };
   if (!stateOf(next).over) return { ...next, ended: match.ended || match.at, retired: retired === 0 || retired === 1 ? retired : null };

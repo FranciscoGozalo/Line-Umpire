@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { statsOf } from '../src/core/stats.js';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { COINS, TOSS_WAYS, coins, linesOf, recordings, toServe, tossWon, tossed, warmUp, warmedUp, whoFor, words } from '../src/core/calls.js';
@@ -223,7 +224,10 @@ test('Edit Match: every set put in is kept, whatever was there before it, and wh
   assert.ok(eight.filled.slice(48).split('1').length - 1 <= 2, eight.filled.slice(48));
   // a set put right to fewer games is as long as it was played
   const long = at(games(`${'0101010100'}${'010101010100'}`));
-  assert.equal(put(long, [[6, 4], [6, 4]]).when.at(-1), long.when.at(-1));
+  const less = put(long, [[6, 4], [6, 4]]);
+  assert.deepEqual([statsOf(less).minutes, resultOf(less).minutes], [resultOf(long).minutes, resultOf(long).minutes]);
+  // and the last point of it took no longer than it did
+  assert.equal(less.when.at(-1) - less.when.at(-2), long.when.at(-1) - long.when.at(-2));
   // the last of it took the time that was left
   const late = endMatch(at(games('0000001111')), at(games('0000001111')).at + 40 * 60000).match;
   const done = put(give(late, 0).match, [[6, 0], [6, 4]]);
