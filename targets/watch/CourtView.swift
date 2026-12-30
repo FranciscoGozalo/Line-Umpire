@@ -493,7 +493,8 @@ struct Caption: View {
                     .padding(.horizontal, 10)
                     .frame(maxWidth: .infinity)
                     .frame(height: tall)
-                    .background(Capsule().fill(Color.black).overlay(Capsule().fill(Color.control)))
+                    // the black under it reaches a point past it, over the edge of the glass of the two buttons it covers
+                    .background(Capsule().fill(Color.black).padding(-1).overlay(Capsule().fill(Color.control)))
                     .transition(still ? .opacity : .scale(scale: 0.94).combined(with: .opacity))
             }
         }

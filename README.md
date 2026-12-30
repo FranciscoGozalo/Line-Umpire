@@ -1167,6 +1167,9 @@ for reading a players list (src/broker.js).
   pictures and Apple's device images, which are Apple's and not kept here. `tools/look.mjs` photographs and measures every page at seven widths, light and dark (it fails if
   anything is wider than its screen, or a device's picture is under the 200 points Apple asks for), `tools/try.mjs` tries everything that plays and the bar before and after the app is on sale, in the three languages, `tools/og.mjs`
   makes the link's picture, and `test/site.test.mjs` fails on any page without the bar, the footer or the skip link. No price is on it.
+  Live as it reads now since 29 December 2026 at 23:49 UTC (deploy 6b3445da, from `claude/umpire` 2cc65d6: one match from toss to reel, the
+  reel playing inside iPhone with its sound), its narrator since 30 December at 00:12 (6b344abf, from 7136172, with Claude and Anthropic out
+  of the Privacy Policy and the Terms), and what two readings of the whole site found put right at 02:05 (6b346682, from fade8c9).
 - **The promise is "Your own umpire, on every court."** (Francisco chose it on 28 December 2026; until then, "Your score, called out
   loud."). It is `shared/chrome.js` `promise`: the first page's headline and its close, every page's title, the link's picture
   (`public/og-v2.jpg`; a new picture takes a new name, since chat apps keep the old one for a link they've seen) and the app's own welcome
