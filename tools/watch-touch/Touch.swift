@@ -84,6 +84,60 @@ final class Touch: XCTestCase {
         app.terminate()
     }
 
+    /// A warm-up under way (-umpireShow warm, 4:32 of it left): + and − move its end by a minute each, however quickly they are tapped; End
+    /// Warm-Up asks first, and can be let be; and two quick taps on it either end the warm-up or leave the question open, never close it with
+    /// nothing done (1.5.0 (20) as first made did, if watchOS gives a finger to a question still coming up: which it does is told here).
+    func testWarmUp() {
+        tag = "[warm-up] "
+        app = XCUIApplication()
+        app.launchArguments = ["-umpireShow", "warm"]
+        app.launch()
+        let end = app.buttons["End Warm-Up"].firstMatch, more = app.buttons["Add a Minute"], less = app.buttons["Take Off a Minute"]
+        guard end.waitForExistence(timeout: 40), more.exists, less.exists else { return XCTFail("no warm-up: \(app.buttons.allElementsBoundByIndex.map(\.label))") }
+        wait(2)
+        // how long is left of it, and when that was read: what a tap adds is what is left over what there would have been
+        func left() -> (Double, Date) {
+            let said = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", "Warm-up, ")).firstMatch
+            guard said.exists else { return (0, Date()) }
+            let words = said.label.split(whereSeparator: { " ,".contains($0) }).map(String.init), now = Date()
+            func of(_ what: String) -> Double { words.firstIndex { $0.hasPrefix(what) }.flatMap { $0 > 0 ? Double(words[$0 - 1]) : nil } ?? 0 }
+            return (of("minute") * 60 + of("second"), now)
+        }
+        func added(_ was: (Double, Date), _ what: String, _ minutes: Double) {
+            wait()
+            let now = left(), by = now.0 - was.0 + now.1.timeIntervalSince(was.1)
+            print("TOUCH \(tag)\(what): \(Int(was.0)) s, then \(Int(now.0)) s, \(Int(by.rounded())) more than it would have been")
+            hold(abs(by - minutes * 60) < 6, "\(what): \(Int(by.rounded())) s more, not \(Int(minutes * 60))")
+        }
+        var was = left()
+        for _ in 1...3 { tap(more) }
+        added(was, "+ tapped three times", 3)
+        was = left()
+        tap(less)
+        added(was, "− tapped once", -1)
+
+        let question = app.staticTexts["End the warm-up?"], first = app.staticTexts["Who Serves First?"]
+        tap(end); wait(2)
+        print("TOUCH \(tag)End Warm-Up tapped once: the question \(question.exists ? "is open" : "is not open"), with \(app.buttons.allElementsBoundByIndex.map(\.label))")
+        hold(question.exists, "End Warm-Up tapped once: no question")
+        let away = ["Cancel", "Close", "close"].map { app.buttons[$0] }.first { $0.exists }
+        if let away { tap(away) } else { app.buttons.element(boundBy: 0).tap() }
+        wait(2)
+        print("TOUCH \(tag)let be: \(question.exists ? "still asked" : first.exists ? "ended" : end.exists ? "the warm-up goes on" : "neither")")
+        hold(!question.exists && !first.exists && end.exists, "the question let be: the warm-up does not go on")
+
+        let middle = end.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)), twice = Selector(("doubleTap"))
+        if middle.responds(to: twice) { middle.perform(twice) } else { middle.tap(); middle.tap() }
+        wait(2)
+        print("TOUCH \(tag)End Warm-Up tapped twice, quickly: \(first.exists ? "ended" : question.exists ? "the question is open" : "the warm-up goes on, with nothing asked")")
+        hold(first.exists || question.exists, "two quick taps on End Warm-Up: nothing done, and nothing asked")
+        // answered, where it is still asked
+        if question.exists { tap(app.buttons["End Warm-Up"].firstMatch); wait(2) }
+        print("TOUCH \(tag)and then: \(first.exists ? "Who Serves First?" : "\(app.buttons.allElementsBoundByIndex.map(\.label))")")
+        hold(first.exists, "the warm-up ended: not who serves first")
+        app.terminate()
+    }
+
     func testTouches() {
         app = XCUIApplication()
         app.launchArguments = ["-umpireTouch", "YES"]

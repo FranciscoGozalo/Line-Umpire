@@ -19,7 +19,7 @@ on:
         required: false
         default: everything
       pages:
-        description: "With watch or iphone: only these pages (match names long…; new-first who scoreboard making…; live for the Lock Screen and the calls behind it; touch, with iphone, for New Match's Rules touched by a finger), for a change to a few; none: all of them"
+        description: "With watch or iphone: only these pages (match names long…; new-first who scoreboard making…; live for the Lock Screen and the calls behind it; touch, with iphone, for New Match's Rules touched by a finger), for a change to a few; with touch: only these of its tests (testWarmUp); none: all of them"
         required: false
         default: ""
       device:
@@ -140,17 +140,20 @@ jobs:
       # the app's own log has to tell of the same points in the same order.
       - name: Touch the Watch app
         if: inputs.only == 'touch'
+        env:
+          PAGES: ${{ inputs.pages }}
         run: |
           PROJECT=$(ls -d ios/*.xcodeproj | head -1)
           ruby tools/watch-touch/add.rb "$PROJECT"
           mkdir -p sim-shots
           WANT="0 plain,0 plain,1 plain,0 Ace,1 plain,0 Ace,1 plain,0 Ace,1 plain,0 Ace,1 plain,0 Ace,1 plain,0 Winner,1 Winner,0 plain,"
+          ONLY=$(for T in $PAGES; do echo "-only-testing:WatchTouch/Touch/$T"; done)
           touch_it() {
             read RUNTIME KIND < <(node tools/simulator.cjs watchOS "$2")
             SIM=$(xcrun simctl create "Umpire touched $1" "$KIND" "$RUNTIME")
             xcrun simctl boot "$SIM" || true
             xcrun simctl bootstatus "$SIM" -b
-            xcodebuild test -project "$PROJECT" -scheme WatchTouch -destination "platform=watchOS Simulator,id=$SIM" \
+            xcodebuild test -project "$PROJECT" -scheme WatchTouch -destination "platform=watchOS Simulator,id=$SIM" $ONLY \
               -derivedDataPath build-touch -parallel-testing-enabled NO \
               CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=YES COMPILER_INDEX_STORE_ENABLE=NO > "sim-shots/touch-$1-xcodebuild.txt" 2>&1 || echo "xcodebuild test: $?"
             grep -E "TOUCH |error:|XCTAssert|Test Case|Executed|\*\* TEST|Testing failed" "sim-shots/touch-$1-xcodebuild.txt" | tee "sim-shots/touch-$1.txt" || true
@@ -160,7 +163,7 @@ jobs:
             GOT=$(awk '/\[Umpire\] touch: begun/ { own = /begun$/ } own' "sim-shots/touch-$1-log.txt" | sed -n 's/.*\[Umpire\] touch: point \(.*\)$/\1/p' | tr '\n' ',')
             echo "$1: $GOT"
             grep -q "\*\* TEST SUCCEEDED \*\*" "sim-shots/touch-$1-xcodebuild.txt" || { tail -n 60 "sim-shots/touch-$1-xcodebuild.txt"; echo "$1: the touches did not all come to what they should"; return 1; }
-            [ "$GOT" = "$WANT" ] || { echo "$1: the log tells of other points than $WANT"; return 1; }
+            [ -n "$PAGES" ] || [ "$GOT" = "$WANT" ] || { echo "$1: the log tells of other points than $WANT"; return 1; }
             xcrun simctl shutdown "$SIM" || true
           }
           # both, whatever the first comes to
