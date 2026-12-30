@@ -13,7 +13,7 @@ const TITLE = 'From Apple Watch';
 /* Under the figures on a match's page, where nothing else is said of them: App Review asks an app that works with Health to say so on
    its own pages too (guideline 2.5.1). Every Number says who can see them there. */
 const SAVED = 'Apple Watch saves the match to Health as a tennis workout.';
-const MISSED = 'Heart rate and calories weren’t measured in this match. To measure your next one, turn on Match as a Workout in Options on Apple Watch, and allow Umpire in Settings › Privacy & Security › Health on iPhone.';
+const MISSED = 'Heart rate and calories weren’t measured in this match. To measure your next one, turn on Match as a Workout in Options on Apple Watch, and allow Tennis Umpire in Settings › Privacy & Security › Health on iPhone.';
 
 export const effortOf = (body) => [
   body.kcal ? [String(body.kcal), 'kcal'] : null,

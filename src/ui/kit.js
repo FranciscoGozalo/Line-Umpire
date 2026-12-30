@@ -105,7 +105,7 @@ export function Choice({ options, value, onChange, label, style }) {
         {options.map(([v, words]) => {
           const on = v === value;
           return (
-            <Pressable key={v} accessibilityRole="radio" accessibilityLabel={words} accessibilityState={{ selected: on, checked: on }} onPress={() => { if (!on) tick(); lay[label] = { i, n, at: Date.now() }; onChange(v); }} style={[s.one, on && !w && under]}>
+            <Pressable key={v} hitSlop={{ top: AROUND, bottom: AROUND }} accessibilityRole="radio" accessibilityLabel={words} accessibilityState={{ selected: on, checked: on }} onPress={() => { if (!on) tick(); lay[label] = { i, n, at: Date.now() }; onChange(v); }} style={[s.one, on && !w && under]}>
               <Tx {...oneLine(0.8)} maxFontSizeMultiplier={1.15} style={{ color: C.ink, fontSize: 16, fontWeight: on ? '600' : '500', letterSpacing: -0.2 }}>{words}</Tx>
             </Pressable>
           );

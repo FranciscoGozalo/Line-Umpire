@@ -194,7 +194,7 @@ export function useSongs({ music, setMusic, voiced, match, label, seconds, score
         </Rows>
       </Section>
       {keptSongs().length ? <Section title="Your songs"><Panel>{rows}</Panel></Section> : null}
-      <Section title="Composed for this match" footer={voiced ? 'ElevenLabs composes the one you choose to follow this reel’s story, page by page, with your credits. It takes a minute or two. Keep it to use it in other reels.' : 'ElevenLabs composes the one you choose to follow this reel’s story. It needs your ElevenLabs key.'}>
+      <Section title="Composed for this match" footer={voiced ? 'ElevenLabs composes the one you choose to follow this reel’s story, page by page, with your credits. It takes a minute or two. Keep it to use it in other reels.' : 'ElevenLabs composes the one you choose to follow this reel’s story. It needs your ElevenLabs key, on a plan that includes music.'}>
         <Rows>
           {voiced ? null : <Row title="ElevenLabs" value="Set Up in Settings" opens onPress={() => go('connect', 'elevenlabs')} label="ElevenLabs key, set up in Settings" />}
           {SONGS.map((x) => {

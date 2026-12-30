@@ -1,7 +1,7 @@
 /* What is kept, told and shared of a finished match: put right, over the months and years, in words, and the same here and elsewhere. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { matchesToLookAt, pastMatches } from '../src/core/sample.js';
+import { matchesToLookAt, pastMatches, playedOut } from '../src/core/sample.js';
 import { editMatch, endMatch, isOver, readMatch, resultOf, sideLabels, stateOf, winnerOf } from '../src/core/match.js';
 import { corrected, letGo, takeIn, withMatch } from '../src/core/state.js';
 import { kindsIn, monthsOf, ofKind, recordsOf, yearOf, yearsOf } from '../src/core/history.js';
@@ -65,6 +65,18 @@ test('every number has a value for both sides, whatever the match', () => {
       assert.ok(r.share.every((v) => Number.isFinite(v) && v >= 0), `${r.title} ${r.share}`);
     }
   }
+});
+
+test('in doubles a pair’s double faults are said by name: after a sentence that ended on the other pair, They would be the other’s', () => {
+  let faults = 0;
+  for (let seed = 1; seed <= 400; seed++) {
+    const { first, second } = summaryOf(playedOut({ at: '2026-12-16T18:05:00.000Z', players: [['Morag', 'Ewan'], ['Priya', 'Callum']], seed, edge: 0.02, shots: true, order: '00' }));
+    for (const said of [...first, ...second].filter((x) => x.includes('double fault'))) {
+      faults++;
+      assert.match(said, /(Morag and Ewan|Priya and Callum) served|from (Morag and Ewan|Priya and Callum)/, `${seed}: ${said}`);
+    }
+  }
+  assert.ok(faults > 20, `${faults} of them said`);
 });
 
 test('Umpire’s own summary passes the check it holds Apple’s to, and what is asked of Apple’s names nobody', () => {

@@ -1236,7 +1236,9 @@ const WALKS = {
       // Reel, Picture and Report are three pages, each with the same three over it
       await w.open('?screen=reel');
       await w.page.getByRole('radio', { name: 'Report', exact: true }).waitFor({ timeout: 4000 });
-      await w.page.waitForTimeout(400); // its width is measured, and the sheet is up
+      // its width is measured, so the capsule is there, however busy the computer; and the sheet is up
+      await w.page.waitForFunction(() => { const g = [...document.querySelectorAll('[role=radiogroup]')].find((el) => el.getAttribute('aria-label') === 'What to share'); return g && g.firstElementChild.children.length === 4; }, null, { timeout: 8000 });
+      await w.page.waitForTimeout(400);
       const under = () => w.page.evaluate(() => { const g = [...document.querySelectorAll('[role=radiogroup]')].find((el) => el.getAttribute('aria-label') === 'What to share'); const [mark, ...all] = g.firstElementChild.children; const at = (el) => { const r = el.getBoundingClientRect(); return r.left + r.width / 2; }; return all.map(at).map((x) => Math.abs(x - at(mark)) < 1.5).indexOf(true); });
       if (await under() !== 0) throw new Error('nothing lies under Reel');
       await w.page.getByRole('radio', { name: 'Report', exact: true }).click({ timeout: 4000 });

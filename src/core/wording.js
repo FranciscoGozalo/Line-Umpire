@@ -28,8 +28,9 @@ const rate = (W, { won, of }, what) => (of === 1 ? (won ? `the only ${what ? wha
   : of === 2 && won === 2 ? `both${what ? ` ${what}` : ''}` : `${none(won)} of ${small(of)}${what ? ` ${what}` : ''}`);
 
 export const ENGLISH = {
-  // whoever the sentence before began with, in the next one; null where it takes the name again
-  again: (W) => (W.many && !W.you ? { ...W, is: 'they' } : null),
+  // whoever the sentence before began with, in the next one; null where it takes the name again. name: said all the same where that
+  // sentence may have ended on the other pair, whose figure it would be taken for
+  again: (W) => (W.many && !W.you ? { ...W, is: 'they', name: W.is } : null),
   // "an hour and 33 minutes", "48 minutes"
   lasted: (m) => (m < 60 ? several(m, 'minute') : [m < 120 ? 'an hour' : several(Math.floor(m / 60), 'hour'), m % 60 ? several(m % 60, 'minute') : ''].filter(Boolean).join(' and ')),
 
@@ -58,7 +59,7 @@ export const ENGLISH = {
   onServe: (W, n, B, m) => `on serve ${W.is} won ${n}% of the points to ${B.own} ${m}%`,
   bothServed: (A, n, B, m) => `there was little in it on serve, ${n}% of the points there to ${A.is} and ${m}% to ${B.is}`,
   winners: [(W, n, B, m) => `${W.is} hit ${several(n, 'winner')} to ${B.own} ${none(m)}`, (W, n, B, m) => `the winners were ${W.owns || W.own}, ${small(n)} to ${none(m)}`],
-  doubles: [(W, n) => `${W.is} served ${several(n, 'double fault')}`, (W, n) => `there were ${several(n, 'double fault')} from ${W.is}`],
+  doubles: [(W, n) => `${W.name || W.is} served ${several(n, 'double fault')}`, (W, n) => `there were ${several(n, 'double fault')} from ${W.is}`],
   deuces: (W, n, of) => `of the ${small(of)} games that went to deuce, ${W.is} won ${small(n)}`,
   big: (W, n, of) => `at thirty–all and deuce, ${W.is} won ${small(n)} of the ${small(of)} points`,
   streak: (W, n) => `at one stage ${W.is} won ${small(n)} points in a row`,

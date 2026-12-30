@@ -138,7 +138,7 @@ function Hero({ t, figure: f, soft, onPress }) {
 // What is said under everything the Watch measured.
 function Kept() {
   const T = useType();
-  return <Tx style={[T.foot, sheet.kept]}>Measured by Apple Watch. Kept on this iPhone, never online, and in a reel or report only if you tick it.</Tx>;
+  return <Tx style={[T.foot, sheet.kept]}>Measured by Apple Watch. Kept on this iPhone, never online, and in a reel only if you tick it.</Tx>;
 }
 
 // Everything on the closer looks but the figures: each drawn the same there and over what it means. ask: how to ask what one means, or none.
