@@ -986,7 +986,7 @@ extension Umpire: WCSessionDelegate {
 enum Sample {
     static func asked() -> String? {
         let words = UserDefaults.standard.string(forKey: "umpireShow") ?? ""
-        return ["start", "first", "pair", "toss", "tossing", "tossed", "tossfilm", "which", "ready", "side", "switch", "siding", "moredoubles", "players", "format", "deuce", "warmup", "options", "faults", "arm", "twist", "practise", "practised", "practisearm", "practisedarm", "practisetap", "practisetapoff", "practisedtap", "match", "long", "called", "ace", "winner", "won", "fault", "let", "second", "double", "advantage", "sudden", "rest", "time", "warm", "warmlong", "warmed", "tiebreak", "alone", "pro", "serves", "doubles", "names", "plain", "more", "morefull", "morearm", "moretwist", "server", "put", "court", "ending", "retired", "over"].contains(words) ? words : nil
+        return ["start", "first", "pair", "toss", "tossing", "tossed", "tossfilm", "which", "ready", "side", "switch", "siding", "moredoubles", "players", "format", "deuce", "warmup", "warmon", "options", "faults", "arm", "twist", "practise", "practised", "practisearm", "practisedarm", "practisetap", "practisetapoff", "practisedtap", "match", "long", "called", "ace", "winner", "won", "fault", "let", "second", "double", "advantage", "sudden", "rest", "time", "warm", "warmlong", "warmed", "tiebreak", "alone", "pro", "serves", "doubles", "names", "plain", "more", "morefull", "morearm", "moretwist", "server", "put", "court", "ending", "retired", "over"].contains(words) ? words : nil
     }
 
     /// A real match, played by itself on the simulator with the iPhone app beside it (-umpirePlay 0f011f0, f Fault, l Let, r an arm raised, a
@@ -1094,7 +1094,9 @@ enum Sample {
         case "over": games(first + "0101010100")
         default: break
         }
-        let none = ["start", "players", "format", "deuce", "warmup", "options", "faults", "arm", "twist"].contains(what) || what.hasPrefix("practise")
+        // turned on a moment after the page is there, as a finger does it
+        if what == "warmon" { DispatchQueue.main.asyncAfter(deadline: .now() + 2) { umpire.setup.format.warm = true } }
+        let none = ["start", "players", "format", "deuce", "warmup", "warmon", "options", "faults", "arm", "twist"].contains(what) || what.hasPrefix("practise")
         // what a match of 486 kcal has come to by its thirteenth game of twenty; four digits, for the room they take, on a page of their own
         if ["more", "morefull", "morearm", "moretwist"].contains(what) { Pulse.shared.set(heart: 142, kcal: what == "morefull" ? 1048 : 316) }
         if what == "over" { m.measured(Measured(kcal: 486, heart: 139, peak: 172, metres: 3420)) }

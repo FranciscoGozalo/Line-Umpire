@@ -83,7 +83,7 @@ jobs:
       - name: Photograph the Watch app alone
         if: inputs.only == 'watch'
         env:
-          PAGES: ${{ inputs.pages || 'match fault let second double called advantage sudden rest time tiebreak serves side switch doubles names long plain more morefull moredoubles server siding put court ending retired over format deuce faults warm warmlong warmed warmup alone pro' }}
+          PAGES: ${{ inputs.pages || 'match fault let second double called advantage sudden rest time tiebreak serves side switch doubles names long plain more morefull moredoubles server siding put court ending retired over format deuce faults warm warmlong warmed warmup warmon alone pro' }}
         run: |
           W=com.franciscogozalo.lineumpire.watchkitapp
           mkdir -p sim-shots
@@ -117,7 +117,7 @@ jobs:
               sudo date 1009.02 > /dev/null
               xcrun simctl launch "$SIM" "$W" -umpireShow "$PAGE"
               # the toss opens a moment after the page under it (CourtView)
-              case "$PAGE" in toss*) sleep 8;; *) sleep 4;; esac
+              case "$PAGE" in toss*) sleep 8;; warmon) sleep 6;; *) sleep 4;; esac
               xcrun simctl io "$SIM" screenshot "sim-shots/watch-$1-$PAGE.png"
             done
           }

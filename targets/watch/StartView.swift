@@ -47,9 +47,9 @@ struct StartView: View {
                 }
             }
         }
-        .onAppear { if let shown = umpire.shown, ["players", "format", "options", "faults", "arm", "twist", "deuce", "warmup"].contains(shown) || shown.hasPrefix("practise") {
+        .onAppear { if let shown = umpire.shown, ["players", "format", "options", "faults", "arm", "twist", "deuce", "warmup", "warmon"].contains(shown) || shown.hasPrefix("practise") {
             // a page where one is tried, before and after (practisearm, practisedarm)
-            path = shown.hasPrefix("practise") ? ["options", shown.replacingOccurrences(of: "practised", with: "practise")] : [["faults": "options", "arm": "options", "twist": "options", "deuce": "format", "warmup": "format"][shown] ?? shown]
+            path = shown.hasPrefix("practise") ? ["options", shown.replacingOccurrences(of: "practised", with: "practise")] : [["faults": "options", "arm": "options", "twist": "options", "deuce": "format", "warmup": "format", "warmon": "format"][shown] ?? shown]
         } }
     }
 
@@ -137,7 +137,12 @@ struct FormatView: View {
 
     var body: some View {
         ScrollViewReader { page in
-            list.onAppear { if let shown = umpire.shown, ["deuce", "warmup"].contains(shown) { page.scrollTo(shown, anchor: .top) } }
+            list
+                .onAppear { if let shown = umpire.shown, ["deuce", "warmup"].contains(shown) { page.scrollTo(shown, anchor: .top) } }
+                // how long it is opens at the foot of the page, out of sight on a small Watch: it is brought up, once it is there
+                .onChange(of: umpire.setup.format.warm) { _, on in
+                    if on { DispatchQueue.main.async { withAnimation { page.scrollTo("length", anchor: .center) } } }
+                }
         }
         .navigationTitle("Format")
     }
@@ -171,6 +176,7 @@ struct FormatView: View {
                 Stepper(value: $umpire.setup.format.warmFor, in: Format.warmUps) {
                     Text("\(minutes) min").monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
                 }
+                .id("length")
                 .accessibilityLabel("Warm-Up Length")
                 .accessibilityValue(minutes == 1 ? "1 minute" : "\(minutes) minutes")
             }
