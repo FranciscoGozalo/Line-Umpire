@@ -84,6 +84,7 @@ func play(_ n: Int, waited: TimeInterval = 0) {
         case "S", "R": umpire.tossed(1, serve: tap == "S")
         case "p": umpire.play()
         case "W": told(["warm": true])
+        case "?": umpire.question = umpire.warm == nil ? .match : .warmUp
         case "T": told(["toss": ["won": 1, "serve": true] as [String: Any]])
         case "P": told(["play": true])
         case "b": told(["server": 1])
@@ -126,6 +127,7 @@ func tell() -> Never {
     let arm = phone.told["arm"] as? [String: Any]
     print("arm", umpire.settings.arm ? "on" : "off", umpire.settings.faults ? "faults" : "no faults", "told", (arm?["on"] as? Bool).map { $0 ? "on" : "off" } ?? "nothing", (arm?["at"] as? Double ?? 0) > 1000 ? "since" : "as it was", arm?["can"] as? Bool == false ? "cannot" : "can")
     if let match = umpire.match, match.isOver { print("over", match.result) }
+    if let question = umpire.question { print("asking", question) }
     if says.contains("opening"), let match = umpire.match { print("opens", umpire.warm == nil ? "" : "warm", match.waits?.rawValue ?? "play begun", match.setup.server, match.server.map { "\($0)" } ?? "", match.toss.map { "toss \($0.won) \($0.serve)" } ?? "") }
     // whether iPhone was last told that the warm-up has been called as over
     if let warm = phone.told["warm"] as? [String: Any] {

@@ -56,6 +56,9 @@ struct Warm: Equatable {
     static func can(_ by: Int, left: Int) -> Bool { by < 0 ? left / 60 > 1 : left > 0 && left / 60 < 99 }
 }
 
+/// What is asked before it is done, over the match's pages: whether the match is to end, or its warm-up with time left.
+enum Question { case match, warmUp }
+
 /// A half being held down, and what letting go of it will say of the point.
 struct Held: Equatable {
     let side: Int
@@ -78,7 +81,13 @@ struct Holds: Equatable {
 final class Umpire: NSObject, ObservableObject {
     static let shared = Umpire()
 
-    @Published private(set) var match: Match? = nil { didSet { watchArm() } }
+    @Published private(set) var match: Match? = nil {
+        didSet {
+            watchArm()
+            // ended on iPhone while it was being asked here: there is nothing left to end
+            if question == .match, match?.isOver != false || match?.id != oldValue?.id { question = nil }
+        }
+    }
     @Published var setup = Setup() {
         didSet {
             if setup != oldValue { keep() }
@@ -110,6 +119,8 @@ final class Umpire: NSObject, ObservableObject {
     @Published var page = 0
     /// How many pages are over it (sheetLook): the toss, Set Score and the rest.
     @Published var covers = 0
+    /// The question open over it, if one is. Kept here, as what it asks of can be ended on iPhone meanwhile.
+    @Published var question: Question? = nil
     private static let key = "umpire"
     private var lastTap = Date.distantPast
     private var captionWork: DispatchWorkItem? = nil
@@ -425,6 +436,7 @@ final class Umpire: NSObject, ObservableObject {
     private func stopWarm() {
         warmWork?.cancel()
         warmWork = nil
+        if question == .warmUp { question = nil }
         guard warm != nil else { return }
         warm = nil
         // nor is it said any more that it has started

@@ -125,6 +125,16 @@ const OPENED = [
   ['but not once it is being played', 'A.0.b.', 'opening', [1, 2], 'play begun 0'],
 ];
 
+/* What is asked before it is done (?), the match's end or its warm-up's: it stays open until it is answered, or until there is nothing left to end,
+   as when iPhone has ended it meanwhile. Left open, it would come up by itself over the next match, whose dots its page has put away. */
+const ASKED = [
+  ['whether the match is to end is asked until it is answered', '0.?.1.', 'quiet', 'asking match'],
+  ['but no more once iPhone has ended it', '0.?.e.', 'quiet'],
+  ['whether the warm-up is to end, though it is made longer meanwhile', '?.m.', 'opening warm', 'asking warmUp'],
+  ['but no more once iPhone has ended that', '?.W.', 'opening warm'],
+  ['nor once it is over here', '?.w.', 'opening warm'],
+];
+
 // asyncAfter may be late by a tenth of its wait, which no simulator shows, so the end of a long warm-up came too late to be said (30 December 2026)
 test('nothing the Watch does at its time waits for it by asyncAfter', () => {
   const swift = readFileSync(join(root, 'targets/watch/Umpire.swift'), 'utf8');
@@ -147,7 +157,7 @@ test('faults, lets and a raised arm, as they are called', { skip: there ? false 
     const own = join(dir, 'Umpire.swift'), play = join(dir, 'play');
     writeFileSync(own, readFileSync(join(root, 'targets/watch/Umpire.swift'), 'utf8').replace(/^import (Accessibility|SwiftUI|WatchConnectivity|WatchKit)$/gm, '').replace(/\bUserDefaults\b/g, 'Kept'));
     execFileSync(swiftc, ['tools/swift-check/match/main.swift', 'tools/swift-check/match/apple.swift', own, ...['Score', 'Calls', 'Match', 'Start', 'Coin', 'Raise', 'Twist'].map((f) => `targets/watch/${f}.swift`), '-o', play], { cwd: root, stdio: 'pipe' });
-    const said = await Promise.all([...PLAYED, ...OPENED, ...ARMED, ...SIDED, ...TWISTED].map(([, taps, says]) => new Promise((ok, no) => {
+    const said = await Promise.all([...PLAYED, ...OPENED, ...ARMED, ...SIDED, ...TWISTED, ...ASKED].map(([, taps, says]) => new Promise((ok, no) => {
       execFile(play, [taps, says], { timeout: 60000 }, (e, out) => (e ? no(e) : ok(out.trim().split('\n'))));
     })));
     for (const [n, [what, , , calls, stands, names, over, shots]] of PLAYED.entries()) {
@@ -186,6 +196,12 @@ test('faults, lets and a raised arm, as they are called', { skip: there ? false 
         const lines = said[PLAYED.length + OPENED.length + ARMED.length + SIDED.length + n];
         assert.equal(lines.find((l) => l.startsWith('wrist')), wrist, lines.join('; '));
         assert.equal(lines.find((l) => l.startsWith('match')), `match ${stands}`, lines.join('; '));
+      });
+    }
+    for (const [n, [what, , , asking]] of ASKED.entries()) {
+      await t.test(what, () => {
+        const lines = said[PLAYED.length + OPENED.length + ARMED.length + SIDED.length + TWISTED.length + n];
+        assert.equal(lines.find((l) => l.startsWith('asking')), asking, lines.join('; '));
       });
     }
     for (const [n, [what, , , side, stands]] of SIDED.entries()) {

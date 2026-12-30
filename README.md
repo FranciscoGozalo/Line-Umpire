@@ -318,6 +318,8 @@ tennis broker"), wherever it is given whole (`src/core/brand.js`); under its ico
   side (run 52654800882): nothing done to the page on top moved it. The dots have to go from the pages underneath, so every such page
   counts itself while it is open (`sheetLook` in `targets/watch/Look.swift`, `covers`) and the match hides its own until the last one closes
   (`targets/watch/RootView.swift`).
+  From 1.5.0 (20) the two questions over it, End Match's and End Warm-Up's, have none either, on 26.5 as on 27 (seen on 26.5 beside End
+  Warm-Up's, run 52736286914): which one is open is kept by the match (`question` in `Umpire.swift`), and gone as iPhone ends what it asks of.
 - **A half held down says how the point was won** (Francisco, 26 December: "Do 1 to 7", of a list with aces and winners, "hold
   instead of tap when giving the point, so it costs no extra tap"). After half a second the server's half says Ace, held for
   longer Winner; the other side's says Winner. The wrist is tapped at each, letting go gives the point, sliding off gives

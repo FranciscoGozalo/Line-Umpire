@@ -56,6 +56,11 @@ struct Ball: View {
     }
 }
 
+extension Umpire {
+    /// Whether a question is open, for the page that asks it.
+    func asking(_ one: Question) -> Binding<Bool> { Binding(get: { self.question == one }, set: { self.question = $0 ? one : nil }) }
+}
+
 extension View {
     /// A page over the match (Set Score, the toss): on a ground of its own, or the lime under it glows through watchOS's glass.
     func sheetLook() -> some View { modifier(OverTheMatch()) }

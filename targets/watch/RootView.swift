@@ -18,8 +18,8 @@ struct RootView: View {
                         MoreView(page: $umpire.page).tag(1)
                     }
                     .tabViewStyle(.verticalPage)
-                    // with a page over the match, watchOS 27 made its two dots into a white bar beside that page, as if there were more of it below
-                    .scrollIndicators(umpire.covers > 0 ? .never : .automatic)
+                    // with a page or a question over the match, watchOS made its two dots into a white bar beside it, as if there were more of it below
+                    .scrollIndicators(umpire.covers > 0 || umpire.question != nil ? .never : .automatic)
                     .onChange(of: umpire.page) { _, page in if Sample.touching { NSLog("[Umpire] touch: page %d", page) } }
                 }
             }
@@ -34,7 +34,6 @@ struct RootView: View {
 struct MoreView: View {
     @EnvironmentObject private var umpire: Umpire
     @Binding var page: Int
-    @State private var asking = false
     @State private var choosing = false
     @State private var siding = false
     @State private var putting = false
@@ -86,7 +85,7 @@ struct MoreView: View {
                             .id("twist")
                     }
                     Button { booking = true } label: { label("Court Time", "clock", value: umpire.courtUntil.map { "Until \(CourtTimeView.words($0))" }) }
-                    Button(role: .destructive) { asking = true } label: { label("End Match", "flag.checkered", .red) }
+                    Button(role: .destructive) { umpire.question = .match } label: { label("End Match", "flag.checkered", .red) }
                 }
                 .buttonBorderShape(.capsule)
                 .tint(Color.soft)
@@ -109,11 +108,11 @@ struct MoreView: View {
             case "siding": siding = true
             case "put", "putting": putting = true
             case "court": booking = true
-            case "ending": asking = true
+            case "ending": umpire.question = .match
             default: break
             }
         }
-        .confirmationDialog("End this match?", isPresented: $asking, titleVisibility: .visible) {
+        .confirmationDialog("End this match?", isPresented: umpire.asking(.match), titleVisibility: .visible) {
             Button(played ? "Not Finished" : "End Match", role: .destructive) { umpire.endMatch() }
             if played, let labels = umpire.match?.setup.labels {
                 // if somebody couldn't go on, the other side wins
