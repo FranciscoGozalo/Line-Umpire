@@ -1418,6 +1418,16 @@ From 28 December 2026 ("perhaps for later, not for now"; asked after again on th
   somebody has a year of matches, not before. A playable mock of the recap was made the same evening (Francisco: "Mock the Spotify recap with
   an invented player's year"): nine screens carried by one lime dot, which draws the year, fills the screen for the moments that matter and
   shrinks back; every figure worked out by `yearOf` and `statsOf` from 52 invented matches. Nothing of it is in the app.
+  Archived the same night, with its narrator written and not recorded (Francisco: "No need to record it. Keep the idea archived for now").
+  What the narrator was to say, a line a screen, holding back what the screen then answers: "January. Two matches, two defeats. It got better." ·
+  "Take a guess." · "Seven thousand, three hundred and fifty. One at a time." · "Then came July. Nine matches. You lost one." · "Something had
+  changed. Your first serve was landing." · "Five times you played Ewan. Five times you lost. Then, you stopped losing." · "Ewan, once more, in
+  December. Three times, you were one point from losing." (then the umpire: "Game, set and match.") · "Eight times this year, you lost the
+  first set, and won the match. There's a name for that. The Comeback." · "That was your year, Morag. See you on court."
+- **A song from Spotify or Apple Music in a reel** (asked, 30 December 2026). Not allowed by either. Spotify's Developer Policy, III.6: "Do not
+  synchronize any sound recordings with any visual media"; III.7 bars mixing its music with other audio, as a narrator is; and IV bars most
+  commercial use. Apple's App Review Guidelines, 4.5.2, ask for the rights-holders' own permission before an app makes a video to share with a
+  song in it. A reel made with No Music, and a song added in the app it is posted in, is the way there is.
 
 Then, the same evening, after two mocks (Francisco: "Park that idea for now", then "what we are parking is the follow live from the app"; on
 the web it is built, above):
