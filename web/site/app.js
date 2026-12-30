@@ -130,19 +130,22 @@ function livePage() {
   if (on) page.querySelector('.flow input')?.focus();
   pace(true);
 }
-async function hearMore() {
+async function hearMore(back) {
   clearTimeout(next);
-  if (!going() || !location.pathname.startsWith('/m/') || document.hidden) return;
+  // looked at again, it is asked for once however long ago it was over: it may have gone on since
+  if (!(going() || (link && back)) || !location.pathname.startsWith('/m/') || document.hidden) return;
   const { token } = link;
   const lost = !!link.lost;
   try {
     const got = await ask('GET', `shared/${encodeURIComponent(token)}?at=${encodeURIComponent(link.mark)}`);
     if (link?.token !== token) return;
-    if (!got.same) { link = { token, ...got }; draw(); } else if (lost) { link.lost = false; draw(); }
+    if (!got.same) { link = { token, ...got }; draw(); document.title = `${said(link.match, link.live).title} – ${NAME}`; } else if (lost) { link.lost = false; draw(); }
   } catch (e) {
     if (link?.token !== token) return;
     if (e.status === 404) { link = null; troublePage(e); return; }
     if (!lost && link.live) { link.lost = true; draw(); }
+    next = setTimeout(hearMore, EACH, back); // a phone just woken may have no signal yet
+    return;
   }
   next = setTimeout(hearMore, EACH);
 }

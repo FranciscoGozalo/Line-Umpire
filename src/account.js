@@ -175,9 +175,13 @@ export async function unlink(id) {
 /* The match being played, sent on as it goes to whoever has its link: each point as it is scored, the last of those scored together, for as
    long as it lasts. Over, it is one of the finished ones, and its link shows it from then on. */
 export async function follow(names = 'initial') {
-  const { match } = stateNow();
-  if (!match || isOver(match) || state.busy) return null;
+  const playing = () => { const { match } = stateNow(); return match && !isOver(match) ? match : null; };
+  if (!playing() || state.busy) return null;
   set({ busy: 'link', trouble: null });
+  // one with a link that ended with no signal goes first: following another, the server lets go of a match still being played, and of its link
+  if (toSend(here()).matches.some((m) => state.links[m.id])) await sync();
+  const match = playing();
+  if (!match) { set({ busy: null }); return null; }
   const sent = await ask('PUT', 'live', { match: bare(match) }, await getSecret(TOKEN));
   if (sent.status === 401) { out(ENDED); return null; }
   if (sent.status !== 200) { set({ busy: null, trouble: why(sent) }); return null; }

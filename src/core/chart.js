@@ -118,7 +118,7 @@ export function marksOf(stats, winner) {
   const down = { at: stats.flow.indexOf(-behind), words: [`${behind} points behind`], big: behind };
   const up = { at: stats.flow.indexOf(ahead), words: [`${ahead} points ahead`], big: ahead };
   const far = (winner === 1 ? [up, down] : [down, up]).find((m) => m.big >= LEAST);
-  if (far) out.push({ at: far.at, words: far.words });
+  if (far && !stats.unseen) out.push({ at: far.at, words: far.words }); // with games nobody saw, how far ahead anybody was isn't known
   if (stats.saved && stats.brink != null) out.push({ at: stats.brink, words: [`${stats.saved} match ${stats.saved === 1 ? 'point' : 'points'}`, 'saved'] });
   const set = (at) => { const i = stats.marks.findIndex((k) => at <= k.at); return stats.marks.length > 1 && i >= 0 ? `${['first', 'second', 'last'][i]} set` : 'set'; };
   return out.map((m) => ({ ...m, set: set(m.at) }));

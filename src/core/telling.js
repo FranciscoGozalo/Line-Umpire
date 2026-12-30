@@ -119,6 +119,7 @@ const PAGES = {
     const took = breaks.won[1 - k.side];
     const all = deuce[0] + deuce[1];
     const X = deuce[0] >= deuce[1] ? 0 : 1;
+    if (stats.unseen) return [f(0, 'The points that mattered most, of those that were counted.')];
     return [
       chances >= 3 && chances >= 2 * took && f(-1, `${k.B} had ${inWords(chances)} chances to break, and took ${took ? inWords(took) : 'none'}.`),
       all >= 3 && f(-1, `${cap(inWords(all))} games went to deuce. ${deuce[0] === deuce[1] ? `They won ${inWords(deuce[0])} each.` : `${cap(k.who(X))} won ${deuce[X] === all ? 'them all' : inWords(deuce[X])}.`}`),

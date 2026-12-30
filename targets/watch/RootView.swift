@@ -49,7 +49,7 @@ struct MoreView: View {
                     if let match = umpire.match, match.canSettle {
                         let now = match.setup.format.finalTiebreak
                         Button { umpire.settle(tiebreak: !now); page = 0 } label: {
-                            label(now ? "Final Set" : "Match Tie-Break", now ? "3.circle.fill" : "10.circle.fill", value: now ? "A full set" : "First to ten")
+                            label(now ? "Final Set" : "Match Tie-Break", now ? "3.circle.fill" : "10.circle.fill", value: now ? (match.setup.format.short ? "A short set" : "A full set") : "First to ten")
                         }
                     }
                     // from iPhone, where it is calling: the Watch itself never makes a sound

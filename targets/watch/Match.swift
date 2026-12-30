@@ -493,7 +493,9 @@ struct Match: Equatable {
 
     /// Everything kept of the last point, gone with it; and with one put in by Set Score, all that were put in then.
     private mutating func dropLast() {
-        let back = max(1, filled.reversed().prefix { $0 == "1" }.count)
+        // they have one moment between them, so of two Set Scores in a row only the last goes
+        let alike = when.count == won.count ? when.reversed().prefix { $0 == when.last }.count : won.count
+        let back = max(1, min(alike, filled.reversed().prefix { $0 == "1" }.count))
         won.removeLast(back)
         if !when.isEmpty { when.removeLast(back) }
         if !faults.isEmpty { faults.removeLast(back) }

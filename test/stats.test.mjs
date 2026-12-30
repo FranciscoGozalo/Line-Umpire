@@ -8,6 +8,7 @@ import { playedOut, sampleFor } from '../src/core/sample.js';
 import { playerOf, playersOf } from '../src/core/players.js';
 import { heartIn, lengthOf } from '../src/core/chart.js';
 import { bySetRows, decidersRow, heartWords, momentsOf, playersTable, pressureRows, rowsOf, serveRows, statsOf, storyOf, taleOf } from '../src/core/stats.js';
+import { partsOf } from '../src/core/figures.js';
 import { plotOf } from '../src/core/story.js';
 import { inParagraphs, summaryOf } from '../src/core/summary.js';
 import { ownTelling } from '../src/core/telling.js';
@@ -76,6 +77,9 @@ test('of games nobody saw, only their score is said', () => {
     assert.doesNotMatch(all, /fewer points|between them|never behind|points clear|changed hands|led from|games in a row|break of serve[^.]*final|held serve|every time|never lost/i, all);
     assert.match(all, /that were counted/);
   }
+  // nor how many games anybody won in a row, how long they were ahead, or how a set of them went
+  const page = partsOf(third, statsOf(third)).flatMap((x) => x.rows.map((r) => r.title));
+  assert.ok(page.includes('Most Points') && !page.includes('Most Games') && !page.includes('Time Spent Ahead'), page.join());
   // what was seen is said as ever
   assert.match(said(third), /Ana took the first set with its only break of serve, and Ben the second with two breaks of serve to none\. Ana took the final set\./);
   assert.deepEqual([st.held.of[0] + st.held.of[1], st.runs.games], [19, [2, 2]]);

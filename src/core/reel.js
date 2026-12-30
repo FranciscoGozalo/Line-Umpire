@@ -119,9 +119,10 @@ const PAGES = {
         const kept = open && plot.secret;
         const now = !kept ? score : tie ? null : end.before;
         const broken = games.filter((g) => g.server != null && g.server !== g.side).length;
+        const whole = games.every((g) => !g.unseen); // of games put in afterwards only the score is known: not how long they took, nor on whose serve they went
         return {
           title: tie ? 'Match tie-break' : match.setup.format.sets === 1 ? 'The set' : SETS[i], score: now && now.slice(), open, share: now ? shareOf(now) : [0.5, 0.5],
-          line: open ? (!plot.secret ? 'When play stopped' : !tie ? 'Still going' : all.length > 1 ? 'To decide it' : 'First to 10') : [`${mins(stats.sets[i].seconds)} min`, tie ? '' : broken ? `${several(broken, 'break')} of serve` : 'no breaks of serve'].filter(Boolean).join(' · '),
+          line: open ? (!plot.secret ? 'When play stopped' : !tie ? 'Still going' : all.length > 1 ? 'To decide it' : 'First to 10') : !whole ? '' : [`${mins(stats.sets[i].seconds)} min`, tie ? '' : broken ? `${several(broken, 'break')} of serve` : 'no breaks of serve'].filter(Boolean).join(' · '),
         };
       }),
     };
@@ -130,7 +131,8 @@ const PAGES = {
     const { changes, most } = stats.lead;
     return {
       ...chartOf(stats),
-      figures: [{ value: String(changes), line: changes === 1 ? 'Change of lead' : 'Changes of lead' }, ...each(names, most.map((n) => (n ? `+${n}` : '–')), 'furthest ahead')],
+      // with games nobody saw, who led and by how much isn't known: the line is of the points that were counted
+      figures: stats.unseen ? [] : [{ value: String(changes), line: changes === 1 ? 'Change of lead' : 'Changes of lead' }, ...each(names, most.map((n) => (n ? `+${n}` : '–')), 'furthest ahead')],
     };
   },
   numbers: ({ stats }) => ({
@@ -174,7 +176,7 @@ const PAGES = {
     ].filter(Boolean);
     return rows.length > 1 ? { rows } : null;
   },
-  runs: ({ stats }) => ({ rows: [rowOf('Most Points in a Row', stats.runs.points), stats.runs.games[0] + stats.runs.games[1] ? rowOf('Most Games in a Row', stats.runs.games) : null].filter(Boolean) }),
+  runs: ({ stats }) => ({ rows: [rowOf('Most Points in a Row', stats.runs.points), !stats.unseen && stats.runs.games[0] + stats.runs.games[1] ? rowOf('Most Games in a Row', stats.runs.games) : null].filter(Boolean) }),
   body: ({ stats, match }) => { const rows = bodyRows(stats.body, stats.pulse, stateOf(match).over); return rows.length ? { rows } : null; },
   longest: ({ stats, names, match }) => {
     const g = stats.list.filter((x) => !x.tiebreak && !x.unseen).sort((x, y) => y.to - y.from - (x.to - x.from))[0];
@@ -270,13 +272,13 @@ export function inPages(match, plot, chosen, { umpire = true } = {}) {
   const figure = (f) => `${f.value} ${[f.line, f.what].filter(Boolean).join(' ')}`;
   const shows = ({ id, data }) => {
     if (id === 'body') return 'what the match took out of whoever wore the watch: their calories and heart rate, which you aren’t told. Point at them, with no number and no guess (“This is what it took.”), in a line that belongs to your story';
-    if (id === 'sets') return data.rows.map((r) => (r.score ? `${r.title} ${labels[0]} ${r.score[0]}, ${labels[1]} ${r.score[1]} (${r.line})` : `${r.title}, with no score shown (${r.line})`)).join('; ');
+    if (id === 'sets') return data.rows.map((r) => (r.score ? `${r.title} ${labels[0]} ${r.score[0]}, ${labels[1]} ${r.score[1]} (${r.line || 'put in afterwards'})` : `${r.title}, with no score shown (${r.line})`)).join('; ');
     if (id === 'players') return data.players.map((p, i) => `${plot.sides[key(p.side)].players[i % 2] ? `{${key(p.side)}${(i % 2) + 1}}` : labels[p.side]} won ${p.percent}% of points on serve${p.line ? ` (${p.line})` : ''}`).join('; ');
     if (id === 'longest') return `${data.big} points, ${data.where.replace(/^At/, 'at')}${data.server != null ? `, ${labels[data.server]} serving: ${labels[data.side]} won it` : ''}. ${data.figures.map(figure).join(', ')}`;
     if (id === 'turn') return `“${data.label}: ${data.from}. ${data.line}.” Then the umpire’s call, and once the point is played “${data.to} ${data.then}”`;
     if (id === 'last') return `${data.line.replace(/^At/, 'at')}, the score point by point: ${data.steps.map((x) => x.points.join('–')).join(', ')}, and then the last point is played on the next page`;
     if (id === 'result') return `${data.title}. ${data.sets.map((x) => `${labels[0]} ${x[0]}, ${labels[1]} ${x[1]}`).join('; ')}. ${data.figures.map(figure).join(', ')}`;
-    if (id === 'flow') return `a line of who was ahead, point by point. ${data.figures.map(figure).join(', ')}. It is the page for how the match went: who led, by how much and when, and how near it came to going the other way`;
+    if (id === 'flow') return data.figures.length ? `a line of who was ahead, point by point. ${data.figures.map(figure).join(', ')}. It is the page for how the match went: who led, by how much and when, and how near it came to going the other way` : 'a line of the points that were counted. Not all of them were, so who led and by how much isn’t known';
     if (data.rows) return data.rows.map((r) => `${r.title}: ${labels[0]} ${r.values[0]}, ${labels[1]} ${r.values[1]}`).join('; ');
     return [data.format, data.weather && data.weather.text, ...(data.figures || []).map(figure)].filter(Boolean).join('. ');
   };

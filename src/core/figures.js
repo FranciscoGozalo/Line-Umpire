@@ -32,7 +32,7 @@ export function partsOf(match, stats) {
       id: 'games', title: 'Game by game', footer: opened.of[0] + opened.of[1] >= 8 ? 'Won After First Point is the share of games won after winning the first point.' : null,
       rows: [share('Won After First Point', opened), count('Won to Love', love), count('Won from Love–Forty', fromLove), outOf('Held After a Break', backed), outOf('Broke Straight Back', replied)],
     },
-    { id: 'runs', title: 'In a row', rows: [count('Most Points', runs.points), count('Most Games', runs.games), played >= 20 && front[0] + front[1] ? { ...share('Spent Ahead', { won: front, of: [played, played] }), title: 'Time Spent Ahead' } : null] },
+    { id: 'runs', title: 'In a row', rows: [count('Most Points', runs.points), stats.unseen ? null : count('Most Games', runs.games), !stats.unseen && played >= 20 && front[0] + front[1] ? { ...share('Spent Ahead', { won: front, of: [played, played] }), title: 'Time Spent Ahead' } : null] },
     { id: 'pace', title: 'Pace', footer: stats.gap ? `A point was played about every ${stats.gap} seconds.` : null, rows: [taken[0] && taken[1] ? { title: 'Average Service Game', values: taken.map(clock), share: shareOf(taken) } : null] },
     { id: 'sets', title: 'First serves in, set by set', rows: bySetRows(stats, match) },
   ];

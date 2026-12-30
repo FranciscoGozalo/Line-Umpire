@@ -218,6 +218,14 @@ knocked.plays(at: 2000 + 20 * 60000)
 if knocked.from != 2000 + 20 * 60000 || knocked.at != 2000 + 20 * 60000 || knocked.waits != nil { print("play begun twenty minutes after the toss begins at \(knocked.from ?? 0)"); exit(1) }
 _ = knocked.give(0, at: 2000 + 21 * 60000)
 if knocked.when != [60] { print("a point a minute into play is at \(knocked.when)"); exit(1) }
+// of two Set Scores in a row Undo takes back only the last, all of it
+var twice = Match(Setup(), at: 1000)
+twice.set(games: [6, 4], points: nil, at: 61000)
+twice.set(games: [2, 1], points: [1, 0], at: 91000)
+_ = twice.takeBack(at: 92000)
+if twice.score.sets.count != 1 || twice.score.games != [0, 0] || !twice.canTakeBack { print("two Set Scores in a row are taken back as one"); exit(1) }
+_ = twice.takeBack(at: 93000)
+if !twice.won.isEmpty { print("a Set Score is taken back in part"); exit(1) }
 var level = Match(Setup(), at: 1000)
 for side in [0, 1] { for n in 0..<24 { _ = level.give(side, at: 2000 + Double(side * 24 + n) * 1000) } }
 _ = level.fault(at: 60000)

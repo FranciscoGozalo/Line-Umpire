@@ -225,7 +225,7 @@ export function plotOf(match, { matches = [], heard = () => false, scene = null 
     fact('run', `${n(side)} won ${many} points in a row${during}`, [many]);
   }
   if (breaks.of[a] + breaks.of[b]) {
-    fact('breaks', `break points: ${A} won ${breaks.won[a]} of ${breaks.of[a]}, ${B} won ${breaks.won[b]} of ${breaks.of[b]}`, [breaks.won[a], breaks.of[a], breaks.won[b], breaks.of[b], ...(breaks.of[b] ? [] : [1])]);
+    fact('breaks', `${stats.unseen ? 'of the ' : ''}break points${stats.unseen ? ' that were counted' : ''}: ${A} won ${breaks.won[a]} of ${breaks.of[a]}, ${B} won ${breaks.won[b]} of ${breaks.of[b]}`, [breaks.won[a], breaks.of[a], breaks.won[b], breaks.of[b], ...(breaks.of[b] ? [] : [1])]);
   }
   const held = (side) => !stats.unseen && stats.held.of[side] > 2 && stats.held.won[side] === stats.held.of[side];
   if (held(a)) fact('held', `${A} held serve every time, all ${stats.held.of[a]} service games${breaks.of[b] ? `, saving ${breaks.of[b]} break ${breaks.of[b] === 1 ? 'point' : 'points'}` : ', without facing a break point'}`, [stats.held.of[a], breaks.of[b], ...(breaks.of[b] ? [] : [1])]);
@@ -255,7 +255,8 @@ export function plotOf(match, { matches = [], heard = () => false, scene = null 
   const lostGames = won.reduce((k, x) => k + (x.match ? 0 : x.g[b]), 0);
   const turn = turnIn({ match, stats, states, a, over, saved, back, run });
   const { deuce } = stats;
-  if (deuce[0] + deuce[1]) fact('deuces', `${deuce[0] + deuce[1]} of ${stats.list.length} games went to deuce: ${A} won ${deuce[a]} of them, ${B} won ${deuce[b]}`, [deuce[0] + deuce[1], stats.list.length, ...deuce]);
+  const counted = stats.list.filter((g) => !g.unseen).length;
+  if (deuce[0] + deuce[1]) fact('deuces', `${deuce[0] + deuce[1]} of ${stats.unseen ? `the ${counted} games that were counted` : `${counted} games`} went to deuce: ${A} won ${deuce[a]} of them, ${B} won ${deuce[b]}`, [deuce[0] + deuce[1], counted, ...deuce]);
   // where each side's lead in points was greatest: the last time it stood there, which is where it began to go
   const most = (side) => {
     const k = stats.lead.most[side];

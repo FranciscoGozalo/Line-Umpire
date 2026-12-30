@@ -4,7 +4,7 @@ import { factsIn, hoursOf, partOf, placeFrom, placeKey, readHours, sceneKey, sce
 import { askFor, askedPlainly, tellable } from '../src/core/brief.js';
 import { inPages, reelOf, sectionsOf } from '../src/core/reel.js';
 import { SKIES } from '../src/core/skies.js';
-import { endMatch, give, startMatch } from '../src/core/match.js';
+import { endMatch, give, playBegins, startMatch } from '../src/core/match.js';
 import { pastMatches } from '../src/core/sample.js';
 import { statsOf } from '../src/core/stats.js';
 import { checked, plotOf } from '../src/core/story.js';
@@ -65,6 +65,15 @@ test('a match left and finished another day has the weather of the hour it began
   const s = sceneOf(m, minutes, { time: '6:10pm', place: court, hours: readHours(over) });
   assert.deepEqual([s.weather.title, s.weather.temp, s.weather.later && s.weather.later.title, s.weather.later && s.weather.later.temp], ['Rain', 4, 'Clear', 9]);
   assert.equal(s.part, partOf(new Date(t).getHours()));
+});
+
+test('hours kept from the start of play, as an earlier build kept them, still have the weather of a match whose warm-up ran over the hour', () => {
+  let m = playBegins(startMatch(matches[0].setup, Date.UTC(2026, 11, 20, 17, 50)), Date.UTC(2026, 11, 20, 18, 5));
+  for (let i = 0; i < 40; i++) m = give(m, 0, {}, m.at + 30000).match;
+  const { minutes } = statsOf(m);
+  const kept = [18, 19, 20].map((h) => ({ at: Date.UTC(2026, 11, 20, h), kind: 'rain', c: 7, kmh: 8, day: false }));
+  const s = sceneOf(m, minutes, { time: '5:50pm', place: court, hours: readHours(kept) });
+  assert.deepEqual([s.weather.title, s.weather.temp], ['Rain', 7]);
 });
 
 test('nothing is said of the weather or the time of day but what is known', () => {

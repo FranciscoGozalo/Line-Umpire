@@ -103,7 +103,8 @@ export function sceneOf(match, minutes, { place = null, hours = null, units = {}
   const scene = { part: partOf(hour == null ? new Date(began).getHours() : hour), time, minutes, indoors: !!(place && place.indoors), weather: null };
   if (!place || place.indoors || !hours) return scene;
   const at = (t) => hours.find((h) => t >= h.at && t < h.at + HOUR);
-  const first = at(began);
+  // hours kept by a build that asked from the start of play don't reach back to the coin toss
+  const first = at(began) || at(startOfPlay(match));
   if (!first) return scene;
   const last = at(endedAt(match, minutes)) || first;
   const [title, said, sky, truths] = kindOf(first);

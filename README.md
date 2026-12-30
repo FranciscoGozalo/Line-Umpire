@@ -1343,3 +1343,17 @@ found is kept here so that it needn't be found again.
   the whole of either half, and both baselines are coarse. Some 30 metres from the far player, it is out of the Watch's reach, so it takes an
   iPhone of its own. What Line Umpire had of this is in this repository's history (3d905f8).
 - **A few minutes filmed from there**, to see how often a free model finds the ball before anything is made of it.
+
+Then, the same evening, after two mocks (Francisco: "Park that idea for now"):
+
+- **Follow Live as on television**: under the board, one figure at a time, chosen by what has just happened (a set's own figures at its end,
+  Break Points Won at a break, a run of points, three in turn at a change of ends); Show All, which opens every statistic on the same card, each
+  new point moving only what it changed; Hear the Calls, from the umpire's own recordings; and a sentence on the match after every game. A web
+  page can't use Apple Intelligence, so iPhone would write that one at the court and send it with the score. Apple limits how often an app in the
+  background may ask on battery, without saying how much, so Umpire's own words would stand in. Sending it changes the Privacy Policy.
+- **Following in the app, and on a follower's Lock Screen.** A match's link would open Umpire where it's installed (`applinks`, beside the
+  `webcredentials` it has now). The Lock Screen's score is made (`targets/live`), but a follower's iPhone isn't at the court, so the server
+  would tell it through Apple: a channel for each match, one message to everybody on it (iOS 18), with the push capability on the App ID and an
+  APNs key on the server. A Live Activity lasts eight hours at most, and Apple limits how often one is updated, so games, breaks and sets
+  would go first.
+- **The calls turned on or off from the Watch**, a row on the page below the score; and **a let that replays the point** with a tap.

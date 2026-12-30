@@ -148,7 +148,8 @@ export function statsOf(match) {
       const kind = before.tiebreak ? (before.tiebreak.match ? 'match' : 'set') : false;
       const taken = [0, 0];
       for (let k = from; k <= i; k++) if (seen(k)) taken[Number(match.won[k])]++;
-      if (!whole) out.unseen++;
+      // how far behind anybody was before a game nobody saw, nobody can say: only the score as it is from there on
+      if (!whole) { out.unseen++; worst = [0, 0]; worstAt = [null, null]; }
       out.list.push({ side, server: before.tiebreak ? null : b.server, set: before.sets.length, before: before.games.slice(), points: taken, deuces, seconds: at(i + 1) - at(from), tiebreak: kind, from, to: i + 1, ...(whole ? null : { unseen: true }) });
       // in what order games nobody saw were won, and on whose serve, is only how the app puts them in: they are in no row, and nobody's held
       if (kind !== 'match' && whole) {
@@ -206,6 +207,7 @@ export function statsOf(match) {
     }
     s = state;
   });
+  if (!whole) out.unseen++; // the game it was stopped in
   if (s.over) {
     out.saved = matchPoints[other(s.winner)];
     out.brink = brink[other(s.winner)];
@@ -221,7 +223,7 @@ export function statsOf(match) {
   out.taken = served.map((x) => (x.length ? middle(x) : 0));
   const mean = (x) => Math.round(x.reduce((n, v) => n + v, 0) / x.length);
   if (out.pulse && beats.big.length >= 4 && beats.rest.length >= 4) out.calm = { big: mean(beats.big), rest: mean(beats.rest) };
-  out.minutes = Math.max(1, Math.round((timed ? at(match.won.length) : (match.at - startOfPlay(match)) / 1000) / 60));
+  out.minutes = Math.max(1, Math.round((match.at - startOfPlay(match)) / 60000)); // as Your Matches has it (match.js resultOf)
   return out;
 }
 

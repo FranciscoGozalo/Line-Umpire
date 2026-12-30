@@ -72,6 +72,7 @@ function facts(match) {
   let s = newScore({ server: match.setup.server, format: match.setup.format });
   let after = null; // a double fault or an ace, by their side, in the game being played
   let own = false; // whether the game being played is theirs to serve
+  let whole = true; // whether every point of it was seen
   const felt = [];
   const setAt = [];
   const gameAt = [];
@@ -88,6 +89,7 @@ function facts(match) {
     const mine = serving && (!doubles || serverOf(match, s) === 0);
     own = mine && !s.tiebreak;
     const court = courtOf(s);
+    if (!seen(i)) whole = false;
     if (seen(i)) {
       add(here.points, side === 0);
       if (timed) add(out.clock[Math.min(QUARTERS.length - 1, Math.floor(timed[i] / 900))], side === 0);
@@ -104,7 +106,7 @@ function facts(match) {
       if (beat) { here.beats.push(beat); felt.push({ beat, won: side === 0, served: mine && tapped, first: mine && tapped && match.faults[i] === '0' }); }
     } else after = null;
     const { state, events } = point(s, side);
-    if (events.some((e) => e.type === 'game')) { if (own) here.served++; after = null; game++; }
+    if (events.some((e) => e.type === 'game')) { if (own && whole) here.served++; whole = true; after = null; game++; }
     s = state;
   });
   // game by game: how long each was, what came after a long one that got away, and the tie-breaks
@@ -114,7 +116,7 @@ function facts(match) {
     const n = g.points[0] + g.points[1];
     add(out.lengths[LENGTHS.findIndex(([, most]) => n <= most)], g.side === 0);
     const then = stats.list[k + 1];
-    if (n >= 10 && g.side === 1 && then && then.set === g.set && !then.tiebreak) add(out.next.long, then.side === 0);
+    if (n >= 10 && g.side === 1 && then && then.set === g.set && !then.tiebreak && !then.unseen) add(out.next.long, then.side === 0);
     if (timed) for (let i = g.from + 1; i < g.to; i++) if (seen(i) && seen(i - 1)) out.sets[g.set].gaps.push(timed[i] - timed[i - 1]);
   });
   // with the heart lower and higher: the calmest third of its points beside the hardest

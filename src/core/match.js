@@ -336,9 +336,11 @@ export function fault(match, options = {}, now = Date.now()) {
 
 // Everything kept of the last point, gone with it; and with one put in by Set Score, all that were put in then.
 function without(match) {
-  const back = Math.max(1, match.filled.length - match.filled.replace(/1+$/, '').length);
-  const less = (list) => list.slice(0, Math.max(0, list.length - back));
   const { won, when, faults, shots, pulse, filled } = match;
+  // they have one moment between them, so of two Set Scores in a row only the last goes
+  let back = 0;
+  for (let i = won.length - 1; filled[i] === '1' && when[i] === when[won.length - 1]; i--) back++;
+  const less = (list) => list.slice(0, Math.max(0, list.length - Math.max(1, back)));
   return { won: less(won), when: less(when), faults: less(faults), shots: less(shots), pulse: less(pulse), filled: filledOf({ won: less(won), filled: less(filled) }) };
 }
 
@@ -440,7 +442,11 @@ const ordered = (n) => Array.from({ length: n }, (_, i) => i);
 function towards(target, played, put, at, ends) {
   const need = (side) => target[side] - at()[side];
   const last = (side) => need(side) === 1 && need(1 - side) === 0;
-  for (const { side, add } of played) if (need(side) > 0 && (!ends(side) || last(side))) add();
+  for (const { side, add } of played) {
+    // the one that finished it goes on finishing it: what is missing comes before it
+    while (need(side) > 0 && ends(side) && need(1 - side) > 0 && !ends(1 - side)) put(1 - side);
+    if (need(side) > 0 && (!ends(side) || last(side))) add();
+  }
   for (let n = 0; n < 200 && !last(0) && !last(1) && need(0) + need(1) > 0; n++) {
     const first = need(0) <= 0 ? 1 : need(1) <= 0 ? 0 : at()[0] <= at()[1] ? 0 : 1;
     put(ends(first) ? 1 - first : first);
@@ -525,7 +531,7 @@ function setsPut(match, sets, final = match.setup.format.final) {
     } else if (s.tiebreak?.match) {
       const [most, least] = [Math.max(...target), Math.min(...target)];
       if (most > s.tiebreak.to && most - least > 2) return { wrong: 'tiebreak' };
-      pointsTo(b, target, match, match.won.length);
+      pointsTo(b, target, match, alike ? begins : match.won.length);
     } else {
       const { games } = s.format;
       if (Math.max(...target) === games + 1 && Math.min(...target) === games) {
@@ -552,8 +558,9 @@ export const EDITED = 1000;
 export function editMatch(match, { players = match.setup.players, sets = null, final = match.setup.format.final, retired = match.retired } = {}) {
   const points = sets ? withSets(match, sets, final) : {};
   if (!points || (sets && !points.won)) return null;
-  // games put in last took what was left of it, as nobody saw how long each was
-  if (sets && points.filled.endsWith('1') && points.when.length && match.when.length === match.won.length) points.when = [...points.when.slice(0, -1), Math.max(points.when[points.when.length - 1], match.when[match.when.length - 1])];
+  // games put in last took what was left of it, as nobody saw how long each was; and of a match played out, so did the last left of its set
+  const { over, sets: { length } } = stateOf(match);
+  if (sets && (points.filled.endsWith('1') || (over && sets.length === length)) && points.when.length && match.when.length === match.won.length) points.when = [...points.when.slice(0, -1), Math.max(points.when[points.when.length - 1], match.when[match.when.length - 1])];
   const setup = setupOf({ ...match.setup, players, ...(sets ? { format: { ...match.setup.format, final } } : null) });
   const next = { ...match, ...points, setup, second: false, ended: null, retired: null, rev: match.rev + EDITED };
   if (!stateOf(next).over) return { ...next, ended: match.ended || match.at, retired: retired === 0 || retired === 1 ? retired : null };

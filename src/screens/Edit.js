@@ -36,12 +36,14 @@ export default function Edit({ back, id }) {
   const single = format.sets === 1;
   const same = (a, b) => a.length === b.length && a.every((g, i) => g[0] === b[i][0] && g[1] === b[i][1]);
   // a set nobody has a game in is one not begun
-  const given = sets.filter((g, i) => g[0] + g[1] > 0 || i < sets.length - 1);
+  const begun = (list) => list.filter((g, i) => g[0] + g[1] > 0 || i < list.length - 1);
+  const given = begun(sets);
+  const alike = same(given, begun(had));
   // a third set they settled with a match tie-break after all, or the other way about: nothing of the one is of the other
   const other = given.length > 2 && final !== match.setup.format.final;
   const settle = () => { const to = final === 'tiebreak' ? 'set' : 'tiebreak'; setFinal(to); setSets([...shown.slice(0, 2), to === match.setup.format.final && had[2] ? had[2] : [0, 0]]); };
-  const change = { players: setup.players, sets: same(given, had) && !other ? null : given, final, retired };
-  const next = given.length ? corrected([match], id, change)[0] : match;
+  const change = { players: setup.players, sets: alike && !other ? null : given, final, retired };
+  const next = given.length || alike ? corrected([match], id, change)[0] : match;
   const stands = next !== match;
   const after = stands ? stateOf(next) : null;
   const over = stands && after.over;
@@ -51,7 +53,7 @@ export default function Edit({ back, id }) {
   const labels = sideLabels(setup);
   const tie = (i) => format.games === 0 || (i === 2 && format.final === 'tiebreak');
   const set = (i, side, n) => setSets(shown.map((g, k) => (k === i ? (side ? [g[0], n] : [n, g[1]]) : g)).slice(0, Math.max(i + 1, sets.length)));
-  const touched = !same(given, had) || other || retired !== match.retired || JSON.stringify(setup.players) !== JSON.stringify(match.setup.players);
+  const touched = !alike || other || retired !== match.retired || JSON.stringify(setup.players) !== JSON.stringify(match.setup.players);
   const fill = (name) => { const { setup: to } = seat(setup, name, picked); setSetup({ ...setup, ...to }); setPicked(null); setTyped(''); };
   const save = () => { correct(id, change); back(); };
   const why = () => ({
@@ -59,7 +61,7 @@ export default function Edit({ back, id }) {
     tiebreak: 'A match tie-break is won at ten or later, by two points.',
     over: 'The first two sets already win it, so there was no third.',
   }[wrongWith(match, given, final)] || '');
-  const wrong = !given.length ? 'Put in at least one game.' : stands ? null : `These scores don’t make a match. ${why()}`.trim();
+  const wrong = stands ? null : !given.length ? 'Put in at least one game.' : `These scores don’t make a match. ${why()}`.trim();
   const roster = picked ? narrowed(rosterOf(people, matches), typed, (p) => p.name) : [];
   return (
     <Page

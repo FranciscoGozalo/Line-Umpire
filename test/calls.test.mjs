@@ -208,6 +208,22 @@ test('Edit Match: every set put in is kept, whatever was there before it, and wh
   const tied = at(`${games('010101010101')}0000000${games('111111')}`);
   assert.deepEqual(setsOf(tied), [[7, 6], [0, 6]]);
   for (const sets of [[[7, 5], [0, 6]], [[7, 5], [0, 6], [6, 3]], [[5, 7], [0, 6]], [[6, 4], [0, 6], [6, 3]]]) assert.deepEqual(setsOf(put(tied, sets)), sets, JSON.stringify(sets));
+  // one game missed: the one that finished the set still finishes it, with the points it was won by
+  const missed = at(games('010101000'));
+  const right = put(missed, [[6, 4]]);
+  assert.deepEqual(setsOf(right), [[6, 4]]);
+  assert.equal(right.filled[right.filled.length - 1], '0');
+  // a match tie-break put right by a point keeps the points that were seen in it
+  const settled = run('', { ...setup, format: { sets: 3, games: 6, final: 'tiebreak' } }).m;
+  let tenth = settled;
+  for (const c of `${games('000000111111')}${'01'.repeat(7)}000`) tenth = give(tenth, Number(c)).match;
+  assert.deepEqual(resultOf(tenth).sets, [[6, 0], [0, 6], [10, 7]]);
+  const eight = put(tenth, [[6, 0], [0, 6], [10, 8]]);
+  assert.deepEqual(resultOf(eight).sets, [[6, 0], [0, 6], [10, 8]]);
+  assert.ok(eight.filled.slice(48).split('1').length - 1 <= 2, eight.filled.slice(48));
+  // a set put right to fewer games is as long as it was played
+  const long = at(games(`${'0101010100'}${'010101010100'}`));
+  assert.equal(put(long, [[6, 4], [6, 4]]).when.at(-1), long.when.at(-1));
   // the last of it took the time that was left
   const late = endMatch(at(games('0000001111')), at(games('0000001111')).at + 40 * 60000).match;
   const done = put(give(late, 0).match, [[6, 0], [6, 4]]);
@@ -509,6 +525,9 @@ test('Undo takes back the last tap alone, a fault or a point', () => {
   assert.equal(takeBack(r.match).match.second, false);
   // a point on a first serve goes back to a first serve
   assert.equal(takeBack(give(startMatch(setup, 1000), 1).match).match.second, false);
+  // of two Set Scores in a row only the last goes, all of it
+  const twice = setScore(setScore(startMatch(setup, 1000), [6, 4], null, 61000), [2, 1], [1, 0], 91000);
+  assert.deepEqual([twice, takeBack(twice).match, takeBack(takeBack(twice).match).match].map((x) => x.won && resultOf(x).words), ['Ana v Ben 6–4 2–1, not finished', 'Ana v Ben 6–4 0–0, not finished', '']);
 });
 
 test('a double fault can lose the match, and one over takes no more', () => {
