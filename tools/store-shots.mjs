@@ -40,9 +40,9 @@ export const SHOTS = [
   { name: 'toss', state: 'first-coin', scheme: 'light' },
   { name: 'match', state: 'match', scheme: 'dark' },
   { name: 'numbers', state: 'numbers', scheme: 'light' },
-  { name: 'share', state: 'reel', scheme: 'dark' },
-  { name: 'matches', state: 'matches', scheme: 'light' },
-  { name: 'year', state: 'year', scheme: 'dark' },
+  { name: 'trends', state: 'trends', scheme: 'dark' },
+  { name: 'share', state: 'reel', scheme: 'light' },
+  { name: 'matches', state: 'matches', scheme: 'dark' },
 ];
 /* Apple Watch's own set: the simulator's pictures, in the order a match goes. */
 export const WATCH = ['match', 'called', 'advantage', 'doubles', 'more', 'over'];
