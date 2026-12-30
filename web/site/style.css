@@ -192,7 +192,7 @@ a{color:inherit;text-decoration:none}main p a,footer a:hover,.words a{text-decor
 .kv small{display:block;font-size:13.5px;color:var(--soft)}.kv>span{flex:1 1 7.5em;min-width:0}.kv b{flex:none;white-space:nowrap}a.kv:hover{background:var(--fill)}
 li:first-child>.kv{border-top:0}li:not(:first-child)>.kv{border-top:1px solid var(--line)}
 .four{font-size:15px;container-type:inline-size}.four [role=row]{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px 6px;padding:12px 12px 13px;border-top:1px solid var(--line);text-align:center}.four [role=row]:first-child{border-top:0;font-weight:600}.four [role=rowheader]{grid-column:1/-1;font-size:13.5px;color:var(--soft)}.four [role=columnheader]{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.four [role=cell]{font-size:20px;font-weight:600;letter-spacing:-.02em;color:var(--soft)}.four .best{color:var(--ink)}.four [role=columnheader].mine,.four .mine.best{color:var(--you)}
-.four.two [role=row]{grid-template-columns:repeat(2,minmax(0,1fr))}@container (max-width:16.25em) or (max-width:26ch){.four [role=row]{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.four.pairs [role=row]{grid-template-columns:repeat(2,minmax(0,1fr))}@container (max-width:16.25em) or (max-width:26ch){.four [role=row]{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .now{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--lime);margin-right:8px;animation:now 2s ease-in-out infinite}@keyframes now{50%{opacity:.35}}
 /* a match followed live: a name with no room beside its figures has the line above them */
 .board{display:grid;margin-top:8px;container-type:inline-size}

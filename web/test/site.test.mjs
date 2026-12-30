@@ -334,3 +334,12 @@ test('a link to the site shows the promise: a picture 1200 by 630, and light eno
     assert.ok(b.length < 300 * 1024);
   }
 });
+
+test('what a script calls the four names set two and two is nobody else’s name: the page’s own two columns once laid the table out in theirs, half its figures out of sight', () => {
+  const called = /document\.querySelectorAll\('\.four'\)[\s\S]{0,120}?classList\.remove\('([\w-]+)'\)[\s\S]{0,40}?classList\.toggle\('([\w-]+)'/.exec(readFileSync(join(web, 'site', 'match.js'), 'utf8'));
+  assert.ok(called && called[1] === called[2], 'match.js takes the class off before it measures, then puts the same one on');
+  const css = ['style.css', 'first.css'].map((f) => readFileSync(join(web, 'site', f), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')).join('\n');
+  const uses = [...css.matchAll(new RegExp(`[^\\s,{}>+~]*\\.${called[1]}(?![\\w-])`, 'g'))].map(([selector]) => selector);
+  assert.ok(uses.length > 0, 'style.css says how they are laid out');
+  assert.deepEqual(uses.filter((selector) => !selector.startsWith('.four.')), [], 'and says it of the four names alone');
+});

@@ -108,8 +108,8 @@ export function figuresOf(m) {
 export function drawFlow(m) {
   // in doubles, the four names side by side while each of them is whole, else two and two
   for (const f of document.querySelectorAll('.four')) {
-    f.classList.remove('two');
-    f.classList.toggle('two', [...f.querySelectorAll('[role=columnheader]')].some((n) => n.scrollWidth > n.clientWidth));
+    f.classList.remove('pairs');
+    f.classList.toggle('pairs', [...f.querySelectorAll('[role=columnheader]')].some((n) => n.scrollWidth > n.clientWidth));
   }
   const box = document.getElementById('flow');
   if (!box || !box.clientWidth) return;
