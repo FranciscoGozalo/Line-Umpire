@@ -64,7 +64,7 @@ const useS = themed((C) => StyleSheet.create({
   under: { flexDirection: 'column', alignItems: 'flex-start', gap: 6, paddingVertical: 12 },
   name: { flex: 1 },
   steps: { flexDirection: 'row', alignItems: 'center', gap: 2 },
-  apart: { justifyContent: 'center', gap: 12 },
+  apart: { alignSelf: 'stretch', marginHorizontal: -8, justifyContent: 'center', gap: 4 }, // their round edges past what is square above them, where there is little room
   key: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: C.fill },
   figure: { width: 48, textAlign: 'center', color: C.ink, fontSize: 24, lineHeight: 30, fontWeight: '600', letterSpacing: -0.5 },
   words: { width: 76, fontSize: 19, lineHeight: 26, letterSpacing: -0.3 },

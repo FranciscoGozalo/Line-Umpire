@@ -13,7 +13,7 @@ import { canServe, nudge, opening, setSound, useUmpire } from '../umpire';
 import { Card } from '../ui/card';
 import { HearRound } from '../ui/hear';
 import { FlagIcon, SpeakerIcon } from '../ui/icons';
-import { Disc, Go, Row, Rows, Section, Tx } from '../ui/kit';
+import { Disc, Go, oneLine, Row, Rows, Section, Tx } from '../ui/kit';
 import { Head, Setting } from '../ui/matchup';
 import { Page, usePaneWidth, useShape } from '../ui/page';
 import { SpeakerCapsule, useSpeaker } from '../ui/speaker';
@@ -57,7 +57,7 @@ function Ends({ warm }) {
   const left = useLeft(warm.until);
   const whole = Math.floor(left / 60);
   const [at, by] = [clockOf(warm.until), warm.added || 0];
-  const when = <Tx maxFontSizeMultiplier={1.2} numberOfLines={1} style={[T.head, T.num]}>{`${left ? 'Ends' : 'Ended'} ${at}`}</Tx>;
+  const when = <Tx {...oneLine(0.75)} maxFontSizeMultiplier={1.2} style={[T.head, T.num]}>{`${left ? 'Ends' : 'Ended'} ${at}`}</Tx>;
   if (!left || !minutes) return <View style={s.ends}>{when}</View>;
   return (
     <Stepper label="Warm-up clock" value={whole} least={WARM.least} most={WARM.clock} said={`Ends at ${at}`} onChange={(to) => nudge(to - whole)}>
@@ -162,7 +162,7 @@ const s = StyleSheet.create({
   card: { paddingHorizontal: 22, paddingTop: 16, paddingBottom: 15 },
   clock: { flexGrow: 1, alignItems: 'center', justifyContent: 'center' },
   ends: { height: 44, justifyContent: 'center' }, // as tall as the keys are
-  when: { minWidth: 128, alignItems: 'center' },
+  when: { flexBasis: 148, flexShrink: 1, alignItems: 'center' }, // the keys stand where they are whatever the time, and within a narrow card
   beside: { flexDirection: 'row', gap: 10 },
   half: { flex: 1 },
   coin: { width: 36, height: 36, borderRadius: 18, backgroundColor: '#D5DAD7', borderWidth: 3, borderColor: '#F1F4F2', boxShadow: '0 0 0 1px rgba(15, 21, 18, 0.18)' }, // the silver one it is (ui/coin.js)
