@@ -120,8 +120,9 @@ final class Touch: XCTestCase {
         tap(end); wait(2)
         print("TOUCH \(tag)End Warm-Up tapped once: the question \(question.exists ? "is open" : "is not open"), with \(app.buttons.allElementsBoundByIndex.map(\.label))")
         hold(question.exists, "End Warm-Up tapped once: no question")
-        let away = ["Cancel", "Close", "close"].map { app.buttons[$0] }.first { $0.exists }
-        if let away { tap(away) } else { app.buttons.element(boundBy: 0).tap() }
+        // the question's own ✕, which watchOS has twice over, one inside the other
+        let away = ["Close", "Cancel"].map { app.buttons[$0].firstMatch }.first { $0.exists }
+        if let away { tap(away) } else { XCTFail("nothing to let it be with") }
         wait(2)
         print("TOUCH \(tag)let be: \(question.exists ? "still asked" : first.exists ? "ended" : end.exists ? "the warm-up goes on" : "neither")")
         hold(!question.exists && !first.exists && end.exists, "the question let be: the warm-up does not go on")
@@ -131,7 +132,7 @@ final class Touch: XCTestCase {
         wait(2)
         print("TOUCH \(tag)End Warm-Up tapped twice, quickly: \(first.exists ? "ended" : question.exists ? "the question is open" : "the warm-up goes on, with nothing asked")")
         hold(first.exists || question.exists, "two quick taps on End Warm-Up: nothing done, and nothing asked")
-        // answered, where it is still asked
+        // answered, where it is still asked: its own button comes before the page's
         if question.exists { tap(app.buttons["End Warm-Up"].firstMatch); wait(2) }
         print("TOUCH \(tag)and then: \(first.exists ? "Who Serves First?" : "\(app.buttons.allElementsBoundByIndex.map(\.label))")")
         hold(first.exists, "the warm-up ended: not who serves first")
