@@ -23,7 +23,7 @@ struct RootView: View {
                     .onChange(of: umpire.page) { _, page in if Sample.touching { NSLog("[Umpire] touch: page %d", page) } }
                 }
             }
-            .onAppear { umpire.page = ["more", "morearm", "moretwist", "moredoubles", "server", "siding", "put", "court", "ending"].contains(umpire.shown) ? 1 : 0 }
+            .onAppear { umpire.page = ["more", "morefull", "morearm", "moretwist", "moredoubles", "server", "siding", "put", "court", "ending"].contains(umpire.shown) ? 1 : 0 }
         } else {
             StartView()
         }

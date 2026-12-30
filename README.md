@@ -978,6 +978,15 @@ broker uses, what should vary, where required is the text"; "scores are always t
   shapes in light, dark and at Larger Text. Sent before a Mac had photographed it on real iOS: GitHub's Macs were hours behind that
   day, and what an update carries is checked in a browser here; the photographs follow it. The App Store's draft screenshots and the
   website's pictures still show Matches as it was, and are made again once Francisco has seen the new pages on his own iPhone.
+- **1.5.0 (19)**, in TestFlight on 30 December 2026 at 02:40 UTC with its notes, made as (18) was, without one of Expo's builds (the app
+  archived by GitHub's Mac from 6a99fec, run 52660682889, and signed here), on Francisco's "Finish everything. You have full powers and
+  permissions" and "On the watch add practice for the let and also the fault like you have for the wrist": Practise Raised Arm and Practise
+  Double Tap (All three can be practised without a match, above); the Watch's own toss, its coin to the top of the screen and down by who won
+  it, as on iPhone since the sixteenth update; no white bar beside a page over the match; and on iPhone a doubles summary that says by name
+  whose double faults they were. The same runtime as (16), (17) and (18), so an update reaches the four. Checked here: 456 tests and the
+  Watch's 58, 48 walks. On GitHub's Mac, on the largest and the smallest Watch: every page the match or Options opens (run 52657333002), and
+  the page of Double Tap as it is in the build (run 52660680839). Not tried by anyone: a real arm and a real Double Tap on the two pages, the workout they
+  keep with the wrist down, and the toss on a real Watch.
 - **1.5.0 (18)**, in TestFlight on 29 December 2026 at 21:51 UTC with its notes, the first made without one of Expo's builds (above; the
   app archived by GitHub's Mac from 555d2cb, run 52609440775, and signed here), on Francisco's "Do everything yourself": "Tennis Umpire" under
   the icon; the double pinch a let while Raised Arm is on; Double Twist for an ace, with Practise and its readings; Receiving Side asked once a set
