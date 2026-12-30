@@ -183,9 +183,11 @@
 .tile::after{content:'';position:absolute;right:12px;top:18px;width:7px;height:7px;border:solid var(--you);border-width:0 2px 2px 0;opacity:.6;transform:rotate(45deg);transition:transform .25s ease,top .25s ease,opacity .25s ease}
 .tile[aria-expanded=true]{color:var(--you)}.tile[aria-expanded=true]::after{top:23px;opacity:1;transform:rotate(-135deg)}
 .tile:active{background:var(--edge)}
-.tile,.asked summary{overflow-wrap:anywhere} /* a name longer than its room, a phone's text doubled, goes on to the next line */
+.asked summary{overflow-wrap:anywhere} /* a word longer than its room, a phone's text doubled, goes on to the next line */
 @media(max-width:599px){
- .taps .tiles{grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-flow:row dense;gap:0 8px;padding:10px 8px}
+ /* two across, or one where the names, their type doubled, wouldn't have room for a word */
+ .taps .tiles{grid-template-columns:repeat(auto-fill,minmax(max(7em,40%),1fr));grid-auto-flow:row dense;gap:0 8px;padding:10px 8px}
+ .taps .tile{overflow-wrap:normal}
  .taps .tiles li{display:contents}
  .taps .tiles p{grid-column:1/-1;padding:0 8px 12px}
 }
