@@ -1,7 +1,7 @@
 /* A finished match put right (Edit Match, on its page): who played in it, its sets, and how it ended. What was seen of it stays where
    it still fits (core/match.js editMatch); games put in have no points, and the numbers say so. Nothing changes until Save. */
 import React, { useMemo, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { cleanName, formatWords, isOver, resultOf, sideLabels, stateOf } from '../core/match';
 import { corrected } from '../core/state';
 import { rosterOf } from '../core/players';
@@ -9,37 +9,19 @@ import { seat, seatOf, seatsOf, seatWords } from '../core/setup';
 import { correct, useShown } from '../shown';
 import { Card, Panel } from '../ui/card';
 import { retiredWords } from '../ui/end';
-import { MinusIcon, PlusIcon } from '../ui/icons';
 import { Disc, Go, Row, Rows, Rule, Section, SIDE, Tx } from '../ui/kit';
 import { Page, Wide } from '../ui/page';
 import { AddPlayer, narrowed } from '../ui/players';
-import { themed, useBig, useColours, useType } from '../ui/theme';
-import { tick } from '../ui/touch';
+import { StepRow } from '../ui/stepper';
+import { themed, useType } from '../ui/theme';
 import { dayOf } from '../when';
 import { Seats } from './Who';
 
 const SETS = ['First set', 'Second set', 'Final set'];
 
-// − and + with the number between them.
-function Steps({ label, value, most, onChange }) {
-  const C = useColours();
-  const T = useType();
-  const s = useS();
-  const key = (Icon, by, words) => {
-    const off = by < 0 ? value <= 0 : value >= most;
-    return (
-      <Pressable accessibilityRole="button" accessibilityLabel={`${words} for ${label}`} accessibilityState={{ disabled: off }} disabled={off} onPress={() => { tick(); onChange(value + by); }} hitSlop={4} style={({ pressed }) => [s.key, { opacity: off ? 0.35 : pressed ? 0.5 : 1 }]}>
-        <Icon size={20} color={C.ink} />
-      </Pressable>
-    );
-  };
-  return <View style={s.steps}>{key(MinusIcon, -1, 'One fewer')}<Tx maxFontSizeMultiplier={1.2} style={[s.figure, T.num]} accessibilityLabel={`${label}, ${value}`}>{value}</Tx>{key(PlusIcon, 1, 'One more')}</View>;
-}
-
 export default function Edit({ back, id }) {
   const s = useS();
   const T = useType();
-  const big = useBig();
   const { matches, people } = useShown();
   const match = matches.find((m) => m.id === id);
   const had = useMemo(() => (match ? resultOf(match).sets : []), [match]);
@@ -94,11 +76,7 @@ export default function Edit({ back, id }) {
                 {[1, 0].map((side, k) => (
                   <React.Fragment key={side}>
                     {k ? <Rule inset /> : null}
-                    {/* at the accessibility sizes a pair's names and the three beside them have no room on one line */}
-                    <View style={[s.row, big && s.under]}>
-                      <Tx numberOfLines={big ? 4 : 2} style={[T.body, !big && s.who, !side && s.you]}>{labels[side]}</Tx>
-                      <Steps label={labels[side]} value={g[side]} most={tie(i) ? 40 : format.games + 1} onChange={(n) => set(i, side, n)} />
-                    </View>
+                    <StepRow title={labels[side]} ink={!side && s.you} value={g[side]} most={tie(i) ? 40 : format.games + 1} onChange={(n) => set(i, side, n)} />
                   </React.Fragment>
                 ))}
               </Panel>
@@ -125,13 +103,7 @@ export const canEdit = (match) => isOver(match);
 const useS = themed((C) => StyleSheet.create({
   card: { paddingTop: 10, paddingBottom: 18 },
   parts: { gap: 24 },
-  row: { minHeight: 62, flexDirection: 'row', alignItems: 'center', gap: 12, paddingLeft: SIDE, paddingRight: 10 },
-  under: { flexDirection: 'column', alignItems: 'flex-start', gap: 6, paddingVertical: 12 },
-  who: { flex: 1 },
   you: { color: C.you, fontWeight: '600' },
-  steps: { flexDirection: 'row', alignItems: 'center', gap: 2 },
-  key: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: C.fill },
-  figure: { width: 48, textAlign: 'center', color: C.ink, fontSize: 24, lineHeight: 30, fontWeight: '600', letterSpacing: -0.5 },
   wrong: { color: C.danger, marginHorizontal: SIDE },
   foot: { marginHorizontal: SIDE },
 }));

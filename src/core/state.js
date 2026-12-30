@@ -168,5 +168,7 @@ export function takeIn(mine, theirs) {
   // Raised Arm as the Watch has it, if that is the later word on it
   if (theirs.arm) out.arm = armHeard(out.arm, theirs.arm);
   if (theirs.twist) out.twist = armHeard(out.twist, theirs.twist);
+  // whether it has a warm-up of any length (setup.js rules): one from before 1.5.0 (20) says nothing of it
+  if (theirs.sentAt) out.minutes = theirs.minutes === true;
   return out;
 }

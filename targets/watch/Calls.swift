@@ -55,6 +55,22 @@ enum Calls {
     private static let changes = [Line("Change ends.", "ends"), Line("Change ends, please.", "ends_b"), Line("Players, change ends.", "ends_c")]
     private static let times = [Line("Time.", "time"), Line("Time, please.", "time_b"), Line("Time, players.", "time_c")]
     private static let plays = [Line("Play.", "play"), Line("Ready? Play.", "play_b"), Line("Players ready? Play.", "play_c")]
+    // how a warm-up starts, in The Tennis Broker's own words, and how it ends, with the toss to come (calls.js WARM_UP)
+    private static let warmUps = [
+        Line("Players, the warm-up is about to begin. The clock starts now.", "warm_up"),
+        Line("Players, the warm-up will now begin. The clock starts now.", "warm_up_b"),
+        Line("Players, the warm-up is now under way. The clock is running.", "warm_up_c"),
+        Line("Players, you may now begin your warm-up. The clock starts now.", "warm_up_d"),
+        Line("Players, the warm-up period is about to begin. The clock starts now.", "warm_up_e"),
+    ]
+    private static let warmedUps = [
+        Line("Players, the warm-up is complete. Please prepare for the match, and come to the net for the toss.", "warmed_up"),
+        Line("Players, that is the end of the warm-up. Please come to the net for the toss, and prepare to play.", "warmed_up_b"),
+        Line("Time, players. The warm-up is over. Please make your way to the net for the toss, and get ready for the match.", "warmed_up_c"),
+        Line("Players, that concludes the warm-up. The match is about to begin. Please come to the net for the toss.", "warmed_up_d"),
+        Line("Players, the warm-up has ended. Please get ready for the match. It is time for the toss.", "warmed_up_e"),
+        Line("Players, the warm-up has finished. Please prepare to play, and make your way to the net for the toss.", "warmed_up_f"),
+    ]
     private static let lengths = [
         "best_of_three": ("Best of three sets.", "This will be the best of three sets."), "one_set": ("One set.", "This will be one set."),
         "best_of_three_short": ("Best of three short sets.", "This will be the best of three short sets."), "one_short_set": ("One short set.", "This will be one short set."),
@@ -191,6 +207,10 @@ enum Calls {
     static func opening(_ s: Score, _ server: Line?, way: Int = 0) -> [Line] {
         [length(s.format, way), server, pick(plays, way)].compactMap { $0 }
     }
+
+    /// The warm-up as it starts, and once it is over.
+    static func warmUp(way: Int = 0) -> [Line] { [pick(warmUps, way)] }
+    static func warmedUp(way: Int = 0) -> [Line] { [pick(warmedUps, way)] }
 
     /// With 30 seconds of a change of ends or a set's rest to go: "Time. Priya to serve."
     static func time(_ server: Line?, way: Int = 0) -> [Line] { [pick(times, way), server].compactMap { $0 } }

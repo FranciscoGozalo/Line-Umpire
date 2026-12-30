@@ -5,6 +5,7 @@
 import React, { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { asks, formatWords, playNames, sampleOf, sideLabels } from '../core/match';
+import { warmFor } from '../core/score';
 import { serverPicked, servers } from '../core/setup';
 import { hear, stopHearing, useHearing } from '../hearing';
 import { previewMenu } from '../preview';
@@ -45,7 +46,8 @@ function Left({ until, size }) {
 const Clock = ({ until, setup, w, tall, low }) => (
   <Card style={[s.card, { minHeight: tall }]}>
     <Head left={sideLabels(setup).join(' v ')} right={formatWords(setup.format).split(' · ')[0]} />
-    <Left until={until} size={Math.min(low ? 84 : tall ? tall * 0.5 : 130, 170, Math.floor((w - 50) / 2.4))} />
+    {/* one size from its start to its end, though there is a figure fewer from 9:59 */}
+    <Left until={until} size={Math.min(low ? 84 : tall ? tall * 0.5 : 130, 170, Math.floor((w - 50) / (warmFor(setup.format) > 9 ? 3.1 : 2.4)))} />
   </Card>
 );
 

@@ -57,8 +57,14 @@ tennis broker"), wherever it is given whole (`src/core/brand.js`); under its ico
 - **Lengths for an hour's court** (the same day): best of three or one set, both also in short sets to four; a pro set to eight; and
   a match tie-break by itself (`games` in the format: 6, 4, 8 or 0, the same in `score.js` and `Score.swift`). From 1.3.1
   each is called in full (The voice, below); 1.3.0 leaves out a set lost in short sets and says figures past six games.
-- **A warm-up of five minutes** counts down on the Watch, in Format, off to begin with: "Time." is felt and called, and End Warm-Up
-  goes on to who serves first, at any moment (`Warm` in `Umpire.swift`).
+- **A warm-up as long as they like** counts down on the Watch and on iPhone, among a match's rules, off to begin with (Francisco, 30 December
+  2026: "could the warm-up be variable, defined by the user and on start have a line saying it has started as well as one for when it
+  finishes"; until 1.5.0 (19) it was five minutes, then "Time."): one minute to twenty, five until they set it (`WARM` and `warmFor` in
+  `src/core/score.js`, `Format.warmFor` on the Watch; `warm` stays true or false beside it, as an app from before reads it). The umpire
+  calls it as it starts, in five of The Tennis Broker's own lines and recordings, those for one court; and once it is over, felt on the
+  wrist too, in six of its own, which say to get ready for the match and come to the net for the toss, as that is what follows. Ended
+  early, by End Warm-Up on either, it is called then, and never twice (`Warm.called` in `Umpire.swift`, `opening` in `src/umpire.js`).
+  New Match on iPhone offers how long it is only where the Watch says it has it (`anyWarmUp`).
 - **Umpire on the Watch's face** (`targets/watch-face`, WidgetKit): the umpire's chair, which opens the app, in every place a face
   has for one, and in the Smart Stack. It shows nothing that changes.
 - **What a match's page has, from 1.4.0** (Francisco, 27 December 2026: "Build everything except 15. Also add build report like the
@@ -362,8 +368,7 @@ tennis broker"), wherever it is given whole (`src/core/brand.js`); under its ico
   and a tap plays on. A deciding point is called Sudden-Death Deuce throughout, his words for it.
 - **iPhone speaks, and the Watch never makes a sound** (Francisco, 25 December 2026: "As a standalone, the focus would be
   just to record the points; no need to say out-loud or anything"). iPhone calls once its scoreboard has been opened; the Watch
-  has no recordings of its own, only their names (`targets/watch/Recordings.swift`, written by `tools/voice-files.mjs`)
-  and which players' names iPhone has recorded, so that it still puts each call together and chooses its takes. A call made
+  has no recordings of its own, and asks for them by name, so that it still puts each call together. A call made
   with iPhone just out of reach waits four seconds for it, then is let go. What is called besides the score is iPhone's
   to say (`saysOf` in `src/core/state.js`).
 - **A match can be set up on iPhone and begun on the Watch** (the same day: "I would like the initial setup for a match to
@@ -768,7 +773,7 @@ change in `studio/`. `node tools/film.mjs` films a reel here from an invented ma
 
 **Every line is one recording, read whole** (Francisco, 27 December 2026: "it should be the full line recorded and not stitched
 together, no? From the times we tried this before they never sounded correct"). What names nobody is in both apps from the start, so a
-call begins at once and needs no signal: 226 lines (`recordings()` in `src/core/calls.js`), `assets/voice/<id>.wav`, copied into both apps by
+call begins at once and needs no signal: 237 lines (`recordings()` in `src/core/calls.js`), `assets/voice/<id>.wav`, copied into both apps by
 `npm run voice` (which needs ffmpeg). What has a player's name in it is recorded whole for that match, as below.
 
 **The delivery never changes; the words do** (Francisco, 27 December 2026: "The intonation should always be the same that the tennis
@@ -779,13 +784,15 @@ broker uses, what should vary, where required is the text"; "scores are always t
   (`[firm]`, `[calm] [unhurried]`…), and they sounded like different speakers.
 - The score is worded one way, as an umpire's is. What surrounds it has two or three (`wayOf` in `src/core/match.js`, by the match and
   the game): "Game, Ana." and "Game to Ana."; "Ana to serve." and "Ana serving."; "Change ends.", "Change ends, please." and "Players, change
-  ends."; "Time.", "Time, please." and "Time, players."; and so for a set, a tie-break, the start and the end.
+  ends."; "Time.", "Time, please." and "Time, players."; and so for a set, a tie-break, the start and the end. A warm-up, called once a match,
+  has five ways to start and six to end.
 - **Read as passages, then parted.** Asked for one at a time, lines as short as "Fifteen–love." came out up to two and a half semitones
   apart, some with a gap inside the score; the sentences within one of The Tennis Broker's own calls stay within about one. So they are read
   as those calls are, about ten to a passage with a long pause between, and parted at the pauses (`src/core/passage.js`). It costs about half as
   much too, the delivery being asked for once a passage. A dash between two numbers is read as a range ("thirty to forty"), so it is
   asked for as a space. Each was listened back to by a speech recogniser and measured before it was kept. They were made on The Tennis
-  Broker's server, by a function put there for them and removed the same day.
+  Broker's server, by a function put there for them and removed the same day; how a warm-up starts is that app's own recordings, brought to
+  the level of these.
 - **Nothing is ever said in another voice.** A line that isn't there is left unsaid, and one with a name is said without it until it is
   ("Advantage, server.").
 - **Names** are recorded from iPhone with an ElevenLabs key of one's own (the key is kept in the Keychain), whole lines at a time and ahead

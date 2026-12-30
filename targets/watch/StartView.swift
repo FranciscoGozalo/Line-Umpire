@@ -164,8 +164,16 @@ struct FormatView: View {
                     words("Timed Change of Ends", "90 seconds, two minutes between sets. A tap on the wrist with 30 seconds to go.")
                 }
             }
-            Toggle(isOn: $umpire.setup.format.warm) { words("Warm-Up", "Five minutes before the first point.") }
+            Toggle(isOn: $umpire.setup.format.warm) { words("Warm-Up", "A tap on the wrist when it’s over.") }
                 .id("warmup")
+            if umpire.setup.format.warm {
+                let minutes = umpire.setup.format.warmFor
+                Stepper(value: $umpire.setup.format.warmFor, in: Format.warmUps) {
+                    Text("\(minutes) min").monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
+                }
+                .accessibilityLabel("Warm-Up Length")
+                .accessibilityValue(minutes == 1 ? "1 minute" : "\(minutes) minutes")
+            }
         }
     }
 }

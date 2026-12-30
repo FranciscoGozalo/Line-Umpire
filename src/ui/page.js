@@ -77,12 +77,15 @@ export function Corner({ children, shape: sh }) {
 
 const Hold = createContext(() => {});
 export const useHold = () => useContext(Hold); // useHold()(true): the page stays still while a finger slides along something
+const Reach = createContext(null);
+export const useReach = () => useContext(Reach); // useReach()(what, how tall it will be): what has just opened comes clear of the page's foot (unfold.js)
 
 // foot: its main button floats over its foot. lift: so do the app's tabs, by this much
 function Pane({ box, pad, top, foot, back, children, still, within = null, lift = 0 }) {
   const sh = useShape();
   const list = useRef(null);
   const at = useRef(0); // how far down the page itself is
+  const down = useRef(0); // and how far down it is with something open within it
   const seen = useRef(within);
   useEffect(() => {
     if (seen.current === within) return;
@@ -99,6 +102,7 @@ function Pane({ box, pad, top, foot, back, children, still, within = null, lift 
   const scrolled = (e) => {
     const { y } = e.nativeEvent.contentOffset;
     for (const look of [...eyes.all]) look();
+    down.current = y;
     if (!within && !seen.current) at.current = y;
     const now = y > 10;
     if (now === gone.current) return;
@@ -108,6 +112,17 @@ function Pane({ box, pad, top, foot, back, children, still, within = null, lift 
   const below = lift + (foot ? 56 : 0); // what floats over the page's foot
   const under = sh.pad.b + below;
   const head = back ? top - 6 : Math.max(sh.inset.top, 0) + 14;
+  // what opens under a row just touched may open under the button that floats there: it is brought up to stand clear of it, as far as the row
+  // it opened from stays in view
+  const reach = useRef(null);
+  reach.current = (what, tall, still) => {
+    if (!what || !view.current || !list.current) return;
+    view.current.measureInWindow((_, paneTop, __, paneTall) => what.measureInWindow((___, from) => {
+      const by = Math.min(from + tall - (paneTop + paneTall - under - 22), from - paneTop - top - 74);
+      if (by > 1 && list.current) list.current.scrollTo({ y: down.current + by, animated: !still });
+    }));
+  };
+  const [reaches] = useState(() => (...of) => reach.current(...of));
   return (
     <View ref={view} style={[s.pane, box]}>
       {still ? <View style={[pad, { paddingTop: top }]}><Eyes.Provider value={eyes}>{children}</Eyes.Provider></View> : (
@@ -124,7 +139,7 @@ function Pane({ box, pad, top, foot, back, children, still, within = null, lift 
           showsVerticalScrollIndicator={false}
           contentContainerStyle={[pad, { paddingTop: top, paddingBottom: below ? under + 30 : sh.pad.b + 12 }]}
         >
-          <Hold.Provider value={hold}><Eyes.Provider value={eyes}>{children}</Eyes.Provider></Hold.Provider>
+          <Hold.Provider value={hold}><Reach.Provider value={reaches}><Eyes.Provider value={eyes}>{children}</Eyes.Provider></Reach.Provider></Hold.Provider>
         </ScrollView>
       )}
       <Animated.View style={[s.top, { opacity: far, pointerEvents: 'none' }]}><Fade screen={sh} box={{ left: box.left, top: box.top, width: box.width, height: Math.round(head + 10) }} solid={0.6} /></Animated.View>

@@ -2,6 +2,7 @@
    said once it has begun (screens/Opening.js). Plain rules,
    tested (test/look.test.mjs). */
 import { cleanName, setupOf } from './match.js';
+import { WARM, warmFor } from './score.js';
 
 export const seats = (setup) => (setup.kind === 'doubles' ? [0, 1] : [0]);
 
@@ -45,8 +46,9 @@ const LENGTHS = [['three', 'Best of Three'], ['one', 'One Set'], ['pro', 'Pro Se
 const lengthOf = ({ sets, games }) => (sets === 3 ? 'three' : games === 0 ? 'tiebreak' : games === 8 ? 'pro' : 'one');
 const short = (f) => f.games === 4;
 export const lengths = ({ format }) => LENGTHS.map(([id, name]) => ({ id, name, on: lengthOf(format) === id }));
-/* The rules that go with it, only those it has a use for: how it is scored, then its clocks. */
-export function rules({ format: f }) {
+/* The rules that go with it, only those it has a use for: how it is scored, then its clocks. any: whether the Watch has a warm-up of any
+   length (state.js), which is then called as it starts and as it is over; one from before 1.5.0 (20) has five minutes and "Time." */
+export function rules({ format: f }, any = true) {
   const length = lengthOf(f);
   return {
     score: [
@@ -55,7 +57,7 @@ export function rules({ format: f }) {
       length === 'tiebreak' ? null : { id: 'deciding', name: 'Sudden-Death Deuce', detail: 'The next point wins the game.', on: f.deciding },
     ].filter(Boolean),
     clock: [
-      { id: 'warm', name: 'Warm-Up', detail: 'Five minutes before the first point.', on: f.warm },
+      { id: 'warm', name: 'Warm-Up', detail: any ? 'Called as it starts and ends.' : 'Five minutes before the first point.', on: f.warm, minutes: any ? warmFor(f) : null },
       length === 'tiebreak' ? null : { id: 'timed', name: 'Timed Change of Ends', detail: '90 seconds, then time is called.', on: f.timed },
     ].filter(Boolean),
   };
@@ -70,6 +72,9 @@ export function ruled(setup, id) {
   }[id];
   return patch ? { ...setup, format: { ...f, ...patch } } : setup;
 }
+
+// the warm-up made so many minutes long, as far as it goes either way
+export const warmUpFor = (setup, minutes) => setupOf({ ...setup, format: { ...setup.format, warmFor: Math.min(WARM.most, Math.max(WARM.least, minutes)) } });
 
 /* A new match has nobody in it (Francisco, 27 December 2026: "a new match should always have empty players, right now it seems to be
    starting from the last match's value"): only how it is played is as it was. */

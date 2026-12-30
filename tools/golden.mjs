@@ -4,11 +4,11 @@
      node tools/golden.mjs                       writes test/golden.json (test/golden.test.mjs keeps it current)
      node tools/golden.mjs --matches 400 --seed 7 --out <file>    more of them, to try the Swift on */
 import { writeFileSync } from 'node:fs';
-import { board, isDecider, point, restAfter, turnNow } from '../src/core/score.js';
+import { board, isDecider, point, restAfter, turnNow, warmFor } from '../src/core/score.js';
 import { tossWon, tossed, whoFor, words } from '../src/core/calls.js';
 import { idsOf } from '../src/core/lines.js';
 import { END, flick, lettersOf, pose } from '../src/core/coin.js';
-import { answered, asks, asksCourt, receivedLast, takes, begin, fault, give, letServe, resultOf, sayAgain, serverOf, serves, setScore, sideNames, startMatch, stateOf, takeBack, timeUp } from '../src/core/match.js';
+import { answered, asks, asksCourt, receivedLast, takes, begin, fault, give, letServe, resultOf, sayAgain, serverOf, serves, setScore, sideNames, startMatch, stateOf, takeBack, timeUp, warmed, warming } from '../src/core/match.js';
 
 const NAMES = [
   [['', ''], ['', '']], [['Ana', ''], ['Ben', '']], [['Morag', 'Ewan'], ['Priya', 'Sam']], [['', ''], ['Zoë', '']], [['Isla', 'Tom'], ['', '']],
@@ -45,7 +45,7 @@ export function golden({ matches = 40, seed = 11 } = {}) {
       kind: players[0][1] ? 'doubles' : 'singles',
       players,
       server: i % 2,
-      format: { sets: i % 4 === 3 ? 1 : 3, final: i % 3 === 1 ? 'tiebreak' : 'set', deciding: i % 5 === 2 || i % 7 === 3, timed: i % 2 === 0, ...(i < 24 ? null : LENGTHS[i % 4]) },
+      format: { sets: i % 4 === 3 ? 1 : 3, final: i % 3 === 1 ? 'tiebreak' : 'set', deciding: i % 5 === 2 || i % 7 === 3, timed: i % 2 === 0, ...(i < 24 ? null : LENGTHS[i % 4]), warm: i % 3 > 0, warmFor: 1 + i % 20 },
     };
     // how evenly the two sides are matched: close ones reach tie-breaks
     const ends = i % 8 !== 7;
@@ -67,6 +67,8 @@ export function golden({ matches = 40, seed = 11 } = {}) {
     const began = m.setup;
     const who = whoFor(sideNames(m.setup));
     const toss = [...[true, false].map((serve) => said(tossed(i % 2, serve, who, i))), said(tossWon(i % 2, who, i, setup.kind === 'doubles'))];
+    // its warm-up: as it starts, once it is over, and how long it is
+    const warm = [said(warming(m)), said(warmed(m)), [String(began.format.warm), String(warmFor(began.format))]];
     const steps = [];
     // in doubles whoever serves is asked for by name, as each pair's first game begins; once, it is put right later on
     const answer = () => {
@@ -137,7 +139,7 @@ export function golden({ matches = 40, seed = 11 } = {}) {
       }
       steps.push(step);
     }
-    out.push({ id: m.id, at, setup: began, toss: m.toss, tossed: toss, ends, loud, names, first, ...(side ? { side } : null), start, steps, order: m.order, ...(m.receives ? { receives: m.receives } : null), won: m.won, filled: m.filled, when: m.when, faults: m.faults, shots: m.shots, pulse: m.pulse, result: resultOf(m).words });
+    out.push({ id: m.id, at, setup: began, toss: m.toss, tossed: toss, warm, ends, loud, names, first, ...(side ? { side } : null), start, steps, order: m.order, ...(m.receives ? { receives: m.receives } : null), won: m.won, filled: m.filled, when: m.when, faults: m.faults, shots: m.shots, pulse: m.pulse, result: resultOf(m).words });
   }
   return out;
 }

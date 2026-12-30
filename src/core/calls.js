@@ -24,7 +24,7 @@
 
    Said for those who want them, each with a switch of its own: who serves, as each game begins ("Priya to serve.";
    Francisco, 25 December 2026: "Add the says who's serving"), a serve that misses and a let, the change of ends, and
-   "Time", with 30 seconds of a change of ends to go. */
+   "Time", with 30 seconds of a change of ends to go. A warm-up is called as it starts and once it is over. */
 import { GAMES, serverNow } from './score.js';
 
 const other = (side) => 1 - side;
@@ -232,6 +232,28 @@ export function opening(state, server, way = 0) {
   ].filter(Boolean);
 }
 
+/* The warm-up before a match, called as it starts and once it is over, by its clock or by hand (Francisco, 30 December 2026: "on start have a
+   line saying it has started as well as one for when it finishes. The tennis broker has many lines for this"). It starts in The Tennis
+   Broker's own words and recordings, those of them for one court (its packages/core/src/courtCalls.js warmUpStart). Its end has words of its
+   own, as what comes next is the toss (screens/Opening.js), not a round: "this one should say prepare for the match and suggest the toss". */
+const WARM_UP = [
+  ['Players, the warm-up is about to begin. The clock starts now.', 'warm_up'],
+  ['Players, the warm-up will now begin. The clock starts now.', 'warm_up_b'],
+  ['Players, the warm-up is now under way. The clock is running.', 'warm_up_c'],
+  ['Players, you may now begin your warm-up. The clock starts now.', 'warm_up_d'],
+  ['Players, the warm-up period is about to begin. The clock starts now.', 'warm_up_e'],
+];
+const WARMED_UP = [
+  ['Players, the warm-up is complete. Please prepare for the match, and come to the net for the toss.', 'warmed_up'],
+  ['Players, that is the end of the warm-up. Please come to the net for the toss, and prepare to play.', 'warmed_up_b'],
+  ['Time, players. The warm-up is over. Please make your way to the net for the toss, and get ready for the match.', 'warmed_up_c'],
+  ['Players, that concludes the warm-up. The match is about to begin. Please come to the net for the toss.', 'warmed_up_d'],
+  ['Players, the warm-up has ended. Please get ready for the match. It is time for the toss.', 'warmed_up_e'],
+  ['Players, the warm-up has finished. Please prepare to play, and make your way to the net for the toss.', 'warmed_up_f'],
+];
+export const warmUp = (way = 0) => [line(...pick(WARM_UP, way))];
+export const warmedUp = (way = 0) => [line(...pick(WARMED_UP, way))];
+
 // With 30 seconds of a change of ends or a set's rest to go: "Time. Priya to serve."
 export const time = (server, way = 0) => [line(...pick(TIME, way)), server].filter(Boolean);
 
@@ -323,7 +345,7 @@ export function recordings() {
   }
   add('sets_1_0', 'One set to love.');
   add('sets_all', 'One set all.');
-  for (const [text, id] of [...TIEBREAK, ...ENDS, ...TIME, ...PLAY]) add(id, text);
+  for (const [text, id] of [...TIEBREAK, ...ENDS, ...TIME, ...PLAY, ...WARM_UP, ...WARMED_UP]) add(id, text);
   // a tie-break's points: every score up to nine, then two clear, as far as fifteen
   for (let hi = 1; hi <= 9; hi++) for (let lo = 0; lo < hi; lo++) add(`tb_${hi}_${lo}`, `${cap(number(hi))}–${number(lo)}.`);
   for (let hi = 10; hi <= 15; hi++) add(`tb_${hi}_${hi - 1}`, `${cap(number(hi))}–${number(hi - 1)}.`);

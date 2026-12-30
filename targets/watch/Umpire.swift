@@ -43,10 +43,12 @@ struct Rest: Equatable {
     let set: Bool
 }
 
-/// The warm-up before a match, and after it "Time." until somebody ends it.
+/// The warm-up before a match, and after it "Time" until somebody ends it.
 struct Warm: Equatable {
     let from: Date
     let until: Date
+    /// The umpire has said that it is over.
+    var called = false
 }
 
 /// A half being held down, and what letting go of it will say of the point.
@@ -319,9 +321,10 @@ final class Umpire: NSObject, ObservableObject {
         _ = Pulse.shared.drain()
         remember(setup.players.flatMap { $0 })
         WKInterfaceDevice.current().play(.start)
-        if next.setup.format.warm { warmUp(until: Date().addingTimeInterval(TimeInterval(Score.warm))) }
-        // its first call waits for who serves first
-        said([])
+        let warms = next.setup.format.warm
+        if warms { warmUp(until: Date().addingTimeInterval(TimeInterval(next.setup.format.warmFor * 60))) }
+        // its first call waits for who serves first, but for its warm-up's, whose page says what it is
+        said(warms ? next.warming : [], shown: [])
         if settings.workout { Workout.shared.start() }
     }
 
@@ -373,10 +376,10 @@ final class Umpire: NSObject, ObservableObject {
 
     // MARK: The warm-up
 
-    /// Five minutes, felt and called as they are up. The match is there already, for iPhone to show, and who serves first is next, as soon
-    /// as somebody ends it: at any time.
+    /// As long as they have set it to be, called as it starts, and felt and called as it is over. The match is there already, for iPhone to
+    /// show, and who serves first is next, as soon as somebody ends it: at any time.
     private func warmUp(until: Date) {
-        warm = Warm(from: until.addingTimeInterval(-TimeInterval(Score.warm)), until: until)
+        warm = Warm(from: until.addingTimeInterval(-TimeInterval((match?.setup.format.warmFor ?? Format.warmUsual) * 60)), until: until)
         warmWork?.cancel()
         guard until > Date() else { return }
         let work = DispatchWorkItem { [weak self] in
@@ -384,7 +387,8 @@ final class Umpire: NSObject, ObservableObject {
             guard let self, self.warm != nil, let match = self.match, until.timeIntervalSinceNow > -30 else { return }
             WKInterfaceDevice.current().play(.notification)
             AccessibilityNotification.Announcement("Time.").post()
-            self.say(match.time(server: false))
+            self.warm?.called = true
+            self.say(match.warmed)
         }
         warmWork = work
         DispatchQueue.main.asyncAfter(deadline: .now() + until.timeIntervalSinceNow, execute: work)
@@ -396,14 +400,13 @@ final class Umpire: NSObject, ObservableObject {
         if warm != nil { warm = nil }
     }
 
-    /// The warm-up is over, its five minutes up or not.
+    /// The warm-up is over, its time up or not: called now, unless it was as its time came. Ended on iPhone, it is called there (asked, above).
     func warmed() {
-        guard warm != nil else { return }
+        guard let over = warm, let match else { return }
         stopWarm()
         lastTap = Date()
         WKInterfaceDevice.current().play(.click)
-        keep()
-        tell()
+        said(over.called ? [] : match.warmed, shown: [])
         played()
     }
 
@@ -863,6 +866,8 @@ final class Umpire: NSObject, ObservableObject {
         // Raised Arm and Double Twist, which New Match on iPhone has too: can, whether an arm can be watched for at all (a workout keeps the Watch awake to it)
         out["arm"] = ["on": armed, "at": armAt, "can": canArm] as [String: Any]
         out["twist"] = ["on": twists, "at": twistAt, "can": canArm] as [String: Any]
+        // a warm-up can be of any length here, for New Match on iPhone to offer it
+        out["minutes"] = true
         if let match { out["match"] = match.plain }
         if !cleared.isEmpty { out["cleared"] = cleared }
         if !refused.isEmpty { out["refused"] = refused }
@@ -964,7 +969,7 @@ extension Umpire: WCSessionDelegate {
 enum Sample {
     static func asked() -> String? {
         let words = UserDefaults.standard.string(forKey: "umpireShow") ?? ""
-        return ["start", "first", "pair", "toss", "tossing", "tossed", "tossfilm", "which", "ready", "side", "switch", "siding", "moredoubles", "players", "format", "deuce", "warmup", "options", "faults", "arm", "twist", "practise", "practised", "practisearm", "practisedarm", "practisetap", "practisetapoff", "practisedtap", "match", "long", "called", "ace", "winner", "won", "fault", "let", "second", "double", "advantage", "sudden", "rest", "time", "warm", "warmed", "tiebreak", "alone", "pro", "serves", "doubles", "names", "plain", "more", "morefull", "morearm", "moretwist", "server", "put", "court", "ending", "retired", "over"].contains(words) ? words : nil
+        return ["start", "first", "pair", "toss", "tossing", "tossed", "tossfilm", "which", "ready", "side", "switch", "siding", "moredoubles", "players", "format", "deuce", "warmup", "options", "faults", "arm", "twist", "practise", "practised", "practisearm", "practisedarm", "practisetap", "practisetapoff", "practisedtap", "match", "long", "called", "ace", "winner", "won", "fault", "let", "second", "double", "advantage", "sudden", "rest", "time", "warm", "warmlong", "warmed", "tiebreak", "alone", "pro", "serves", "doubles", "names", "plain", "more", "morefull", "morearm", "moretwist", "server", "put", "court", "ending", "retired", "over"].contains(words) ? words : nil
     }
 
     /// A real match, played by itself on the simulator with the iPhone app beside it (-umpirePlay 0f011f0, f Fault, l Let, r an arm raised, a
@@ -1025,6 +1030,8 @@ enum Sample {
         setup.doubles = four
         setup.format.timed = true
         setup.format.deciding = ["sudden", "format", "deuce"].contains(what)
+        // with how long it is, which is there once it is on
+        setup.format.warm = what == "warmup"
         if what == "alone" { setup.format.length = .tiebreak }
         if what == "pro" { setup.format.length = .pro }
         var m = Match(setup)
@@ -1062,6 +1069,7 @@ enum Sample {
         case "first", "pair", "toss", "tossing", "tossed", "tossfilm": m = Match(setup, waits: .server)
         case "which", "ready": m = Match(setup, waits: .server); m.toss(Toss(won: 1, serve: true))
         case "warm": m = Match(setup, waits: .server); warm = Warm(from: Date().addingTimeInterval(-28), until: Date().addingTimeInterval(272))
+        case "warmlong": m = Match(setup, waits: .server); warm = Warm(from: Date().addingTimeInterval(-28), until: Date().addingTimeInterval(1172))
         case "warmed": m = Match(setup, waits: .server); warm = Warm(from: Date().addingTimeInterval(-310), until: Date().addingTimeInterval(-10))
         case "alone": points("0010101")
         case "pro": games("0101010101010"); points("001")

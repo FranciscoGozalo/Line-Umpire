@@ -7,7 +7,8 @@ import { curve, flowIn, heightAt, marksOf, placed, setEnds, setWords, standing, 
 import { asks, boardOf, endMatch, formatOf, formatWords, give, playBegins, readMatch, resultOf, serverOf, servesFirst, setupOf, startMatch, stateOf, tossIs, waiting } from '../src/core/match.js';
 import { rivalryOf, rosterOf, tallyOf } from '../src/core/players.js';
 import { pastMatches, sampleFor } from '../src/core/sample.js';
-import { afresh, emptySeat, lengths, named, nobody, ruled, rules, seat, seatOf, seatsOf, serverPicked, servers } from '../src/core/setup.js';
+import { warmFor } from '../src/core/score.js';
+import { afresh, emptySeat, lengths, named, nobody, ruled, rules, seat, seatOf, seatsOf, serverPicked, servers, warmUpFor } from '../src/core/setup.js';
 import { asOpened, opens, takeIn } from '../src/core/state.js';
 import { hours, statsOf } from '../src/core/stats.js';
 import { CAP, columnHolds, FIGURES, fitted, groupLong, LINE, PAD, PLACES, shapeFor, sizeFor, STATUS, TOP_WIDE, widthOf } from '../src/ui/shape.js';
@@ -222,6 +223,40 @@ test('the warm-up comes before a match, and is no part of how long it was', () =
   assert.deepEqual(mine.warm, { until: t + 300000 });
   assert.equal(takeIn(mine, { by: 'watch', match: playBegins(begun, t + 100000), sentAt: t + 100000 }).warm, null);
   assert.equal(takeIn(mine, { by: 'watch', sentAt: t + 100000 }).warm, null, 'nor without a match');
+});
+
+// Francisco, 30 December 2026: "could the warm-up be variable, defined by the user"
+test('a warm-up is as long as they set it, from one minute to twenty, and five until they do', () => {
+  const minutes = (x) => warmFor(x.format);
+  const kept = (x) => setupOf(JSON.parse(JSON.stringify(x)));
+  const warm = setupOf(ruled(setup, 'warm'));
+  assert.deepEqual([minutes(warm), 'warmFor' in warm.format], [5, false], 'nothing is kept of the usual five, as apps from before have it');
+  const ten = warmUpFor(warm, 10);
+  assert.deepEqual([minutes(ten), minutes(kept(ten)), ten.format.warm], [10, 10, true]);
+  assert.deepEqual([minutes(warmUpFor(ten, 0)), minutes(warmUpFor(ten, 21)), 'warmFor' in warmUpFor(ten, 5).format], [1, 20, false], 'as far as it goes, and back to five');
+  // turned off and on again it is as long as it was, and so it is for the next match
+  assert.equal(minutes(setupOf(ruled(setupOf(ruled(ten, 'warm')), 'warm'))), 10);
+  assert.deepEqual([minutes(afresh(ten)), afresh(ten).format.warm], [10, true]);
+  assert.deepEqual([minutes(setupOf(ruled(ten, 'one'))), minutes(setupOf(ruled(ten, 'three')))], [10, 10], 'however long the match is');
+  for (const x of [undefined, null, 'a', 0, -3, 21, 1e9, NaN, {}]) assert.equal(warmFor({ warm: true, warmFor: x }), 5, String(x));
+  assert.equal(warmFor(null), 5);
+  assert.equal(formatWords(ten.format), formatWords(setup.format), 'and no part of what kind of match it was');
+});
+
+test('New Match offers how long a warm-up is where the Watch has one of any length', () => {
+  const row = (x, any) => rules(x, any).clock.find((r) => r.id === 'warm');
+  const ten = warmUpFor(setupOf(ruled(setup, 'warm')), 10);
+  assert.deepEqual([row(ten).minutes, row(ten).on, row(setup).minutes, row(setup).on], [10, true, 5, false]);
+  assert.equal(row(ten, false).minutes, null, 'and not with a Watch app from before it');
+  assert.match(row(ten, false).detail, /^Five minutes /);
+  assert.doesNotMatch(row(ten).detail, /five|\d/i);
+  // as the Watch says how things stand it says whether it has it; a finished match by itself says nothing of it
+  const t = Date.UTC(2026, 11, 30, 10, 0);
+  const mine = { match: null, matches: [], people: [], minutes: null };
+  assert.equal(takeIn(mine, { by: 'watch', sentAt: t, minutes: true }).minutes, true);
+  assert.equal(takeIn(mine, { by: 'watch', sentAt: t }).minutes, false);
+  assert.equal(takeIn({ ...mine, minutes: true }, { by: 'watch', finished: null }).minutes, true);
+  assert.equal(takeIn({ ...mine, minutes: true }, null).minutes, true);
 });
 
 test('a new match has nobody in it, and is played as the last was', () => {

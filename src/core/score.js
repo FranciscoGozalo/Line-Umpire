@@ -16,7 +16,8 @@ export const MATCH_TIEBREAK_TO = 10;
      final     'set' (the final set is a set like the others) or 'tiebreak' (a match tie-break to ten in its place)
      deciding  true: at deuce the next point wins the game (Sudden-Death Deuce)
      timed     true: the change of ends is timed (restAfter), which changes nothing in the score
-     warm      true: five minutes to warm up before it begins (WARM), which changes nothing in it either */
+     warm      true: a warm-up before it begins, which changes nothing in it either
+     warmFor   how many minutes of it, kept only where that isn't the usual five (warmFor) */
 export const FORMAT = { sets: 3, games: GAMES, final: 'set', deciding: false, timed: false, warm: false };
 
 const other = (side) => 1 - side;
@@ -139,8 +140,13 @@ export function turnNow(s) {
    (Rules of Tennis 29; ITF Duties and Procedures: "Announce "Time" after sixty (60)/ninety (90) seconds".) */
 export const REST = { ends: 90, set: 120 };
 export const TIME = 30;
-// The warm-up before a match, and after it "Time." (ITF Duties and Procedures: five minutes at most).
-export const WARM = 5 * 60;
+/* The warm-up before a match, in minutes: as long as they set it to be (Francisco, 30 December 2026: "could the warm-up be variable, defined
+   by the user"), and until then five, the most a chair umpire gives (ITF Duties and Procedures). */
+export const WARM = { least: 1, usual: 5, most: 20 };
+export function warmFor(format) {
+  const minutes = Math.round(Number(format && format.warmFor));
+  return minutes >= WARM.least && minutes <= WARM.most ? minutes : WARM.usual;
+}
 export function restAfter(s, events) {
   const has = (type) => events.some((e) => e.type === type);
   if (s.over || !has('game')) return 0;

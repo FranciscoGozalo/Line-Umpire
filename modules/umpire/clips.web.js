@@ -231,4 +231,9 @@ export const CLIPS = {
   toss_you: require('../../assets/voice/toss_you.wav'),
   toss_you_have: require('../../assets/voice/toss_you_have.wav'),
   toss_yours: require('../../assets/voice/toss_yours.wav'),
+  warm_up: require('../../assets/voice/warm_up.wav'),
+  warm_up_b: require('../../assets/voice/warm_up_b.wav'),
+  warm_up_c: require('../../assets/voice/warm_up_c.wav'),
+  warm_up_d: require('../../assets/voice/warm_up_d.wav'),
+  warm_up_e: require('../../assets/voice/warm_up_e.wav'),
 };

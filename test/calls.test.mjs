@@ -2,9 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { COINS, TOSS_WAYS, coins, linesOf, recordings, toServe, tossWon, tossed, whoFor, words } from '../src/core/calls.js';
+import { COINS, TOSS_WAYS, coins, linesOf, recordings, toServe, tossWon, tossed, warmUp, warmedUp, whoFor, words } from '../src/core/calls.js';
 import { linesAhead, linesFor, linesWith, tossLines } from '../src/core/ahead.js';
-import { answered, asks, begin, canTakeBack, endMatch, fault, formatWords, give, letServe, newer, isOver, readMatch, resultOf, sampleOf, sayAgain, serverOf, serves, startMatch, startingOn, stateOf, takeBack, timeUp } from '../src/core/match.js';
+import { answered, asks, begin, canTakeBack, endMatch, fault, formatWords, give, letServe, newer, isOver, readMatch, resultOf, sampleOf, sayAgain, serverOf, serves, startMatch, startingOn, stateOf, takeBack, timeUp, warmed, warming } from '../src/core/match.js';
 import { HOW, heardOf, idsOf, lineId, nextOf } from '../src/core/lines.js';
 import { RATE, partsOf, passageOf, wavOf } from '../src/core/passage.js';
 import { LEFT, SOON, START_FRESH, calledOn, leftIn, letGo, letGoIfLeft, readEnded, readMatches, readStart, remember, restOf, saysOf, startOf, takeIn, withMatch } from '../src/core/state.js';
@@ -99,6 +99,28 @@ test('a point taken back, and the score said again', () => {
   assert.equal(words(takeBack(run('0').m).call), 'Correction. Love–all.');
   assert.equal(words(sayAgain(m).call), 'Thirty–fifteen.');
   assert.equal(words(sayAgain(run(games('01'), setup, 1).m).call), 'One game all, first set.');
+});
+
+// Francisco, 30 December 2026: "on start have a line saying it has started as well as one for when it finishes. The tennis broker has many lines for this;
+// for the finish part it may need new ones… this one should say prepare for the match and suggest the toss"
+test('a warm-up is called as it starts, and once it is over with the match and the toss to come, each in several ways', () => {
+  const all = recordings();
+  const ways = (call) => { const list = []; for (let way = 0; way < 60; way++) { const [one, ...more] = call(way); assert.equal(more.length, 0); assert.equal(all.get(one.say[0]), one.words); if (!list.includes(one.words)) list.push(one.words); } return list; };
+  const [starts, ends] = [ways(warmUp), ways(warmedUp)];
+  assert.deepEqual([starts.length, ends.length], [5, 6]);
+  for (const x of starts) assert.match(x, /^Players, .*warm-up.*\. The clock (starts now|is running)\.$/, x);
+  for (const x of ends) {
+    assert.match(x, /^(Players, |Time, players\. ).*the warm-up/i, x);
+    assert.match(x, /prepare|get ready|about to begin/, `${x}: the match is next`);
+    assert.match(x, /for the toss/, `${x}: and the toss before it`);
+  }
+  // for one court and no rounds, unlike The Tennis Broker's, and none too long to be one breath or two
+  for (const x of [...starts, ...ends]) { assert.doesNotMatch(x, /courts|round|places/i, x); assert.ok(x.length <= 110, `${x.length}: ${x}`); }
+  // a match keeps its own: the same each time it is asked for
+  const m = startMatch(setup, Date.UTC(2026, 11, 30, 10, 0));
+  assert.deepEqual([warming(m), warmed(m)], [warming(m), warmed(m)]);
+  const days = Array.from({ length: 40 }, (_, i) => startMatch(setup, Date.UTC(2026, 11, 30, 10, i)));
+  assert.deepEqual([new Set(days.map((x) => words(warming(x)))).size, new Set(days.map((x) => words(warmed(x)))).size], [5, 6], 'and one match and the next differ');
 });
 
 test('a sentence with a name is one whole recording, never pieces; until it is there, what is said goes without the name', () => {

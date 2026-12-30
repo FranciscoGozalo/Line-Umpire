@@ -68,6 +68,11 @@ for (i, one) in list.enumerated() {
         check("what they chose", said(Calls.tossed(i % 2, serve: serve, m.who, way: i)), toss[n], "match \(i)")
     }
     check("who won the toss", said(Calls.tossWon(i % 2, m.who, way: i, doubles: m.setup.doubles)), toss[2], "match \(i)")
+    let warm = one["warm"] as! [[String]]
+    check("the warm-up as it starts", said(m.warming), warm[0], "match \(i)")
+    check("the warm-up once it is over", said(m.warmed), warm[1], "match \(i)")
+    check("how long the warm-up is", ["\(m.setup.format.warm)", "\(m.setup.format.warmFor)"], warm[2], "match \(i)")
+    if Setup(m.setup.plain) != m.setup { fail("match \(i): what it is set to isn’t kept") }
     answer(one["first"], "match \(i)")
     court(one["side"], "match \(i)")
     check("the opening", said(m.opening()), one["start"] as! [String], "match \(i)")
@@ -201,6 +206,13 @@ let told: [(Start.What, Start.What)] = [
 for (n, (got, want)) in told.enumerated() where got != want { print("a match set up on iPhone, case \(n + 1): \(got), not \(want)"); exit(1) }
 if Start(nil) != nil || Start(["id": "", "at": 1, "setup": [:] as [String: Any]]) != nil || Start(["id": "x", "at": 1]) != nil { print("a match without its setup is begun"); exit(1) }
 
+// a warm-up as long as was asked for on iPhone, five minutes where nothing is said of it, as an app from before 1.5.0 (20) doesn't
+for (told, minutes) in [(nil, 5), (1, 1), (12, 12), (20, 20), (0, 5), (21, 5)] as [(Int?, Int)] {
+    var format: [String: Any] = ["sets": 1, "warm": true]
+    if let told { format["warmFor"] = told }
+    let warms = Start(["id": "w", "at": 1.0, "setup": ["kind": "singles", "format": format] as [String: Any]] as [String: Any])!.setup
+    if !warms.format.warm || warms.format.warmFor != minutes || Setup(warms.plain) != warms || ((warms.plain["format"] as! [String: Any])["warmFor"] as? Int ?? 5) != minutes { print("a warm-up of \(told.map { "\($0)" } ?? "no") minutes"); exit(1) }
+}
 if asked.until != nil { print("a court nobody booked"); exit(1) }
 said["until"] = 9000.0
 if Start(said)?.until != 9000 { print("the court's time chosen on iPhone is lost"); exit(1) }

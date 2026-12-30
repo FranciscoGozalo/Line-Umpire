@@ -7,15 +7,17 @@ import React, { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { linesFor } from '../core/ahead';
 import { courtTimes } from '../core/match';
-import { lengths, ruled, rules } from '../core/setup';
+import { WARM } from '../core/score';
+import { lengths, ruled, rules, warmUpFor } from '../core/setup';
 import { STOPPED, useStopped } from '../names';
 import { previewMenu } from '../preview';
-import { begin, canSay, setArm, setTwist, setUp, useUmpire } from '../umpire';
+import { anyWarmUp, begin, canSay, setArm, setTwist, setUp, useUmpire } from '../umpire';
 import { Panel } from '../ui/card';
 import { SpeakerIcon, WatchIcon } from '../ui/icons';
 import { Journey } from '../ui/journey';
 import { Go, Row, Rows, Rule, SwitchRow, Tx } from '../ui/kit';
 import { Body, useShape } from '../ui/page';
+import { StepRow } from '../ui/stepper';
 import { themed, useBig, useColours, useType } from '../ui/theme';
 import { tick } from '../ui/touch';
 import { Unfold } from '../ui/unfold';
@@ -54,16 +56,18 @@ function CourtTime({ until, onPick }) {
 }
 
 function Rules({ setup, change, go, back, start }) {
-  const { says, arm, twist } = useUmpire();
+  const { says, arm, twist, minutes } = useUmpire();
   const low = useShape().kind === 'low';
   const trouble = useWatch();
   const stopped = useStopped();
   const silent = stopped ? linesFor(setup, says).find((l) => l.own[1] && !canSay(l.words)) : null;
   const unsaid = silent ? silent.own[1] : null;
   const big = useBig(); // too tall then to stand above the fold
-  const { score, clock } = rules(setup);
+  const { score, clock } = rules(setup, anyWarmUp({ minutes }));
   const turn = (id) => () => change(ruled(setup, id));
   const switches = (list) => list.map((x) => <SwitchRow key={x.id} title={x.name} detail={x.detail} value={x.on} onChange={turn(x.id)} />);
+  // how long the warm-up is opens under it as it is turned on
+  const length = ({ on, minutes: n }) => (n ? <Unfold open={on}><Rule inset /><StepRow title="Length" label="Warm-Up Length" value={n} least={WARM.least} most={WARM.most} shown={`${n} min`} said={n === 1 ? '1 minute' : `${n} minutes`} onChange={(to) => change(warmUpFor(setup, to))} /></Unfold> : null);
   return (
     <Body
       title={low ? null : 'The Rules'}
@@ -80,7 +84,7 @@ function Rules({ setup, change, go, back, start }) {
       right={(
         <View style={styles.parts}>
           {score.length ? <Rows>{switches(score)}</Rows> : null}
-          <Panel>{switches(clock).map((row) => <React.Fragment key={row.key}>{row}<Rule inset /></React.Fragment>)}<CourtTime until={setup.until} onPick={(until) => change({ until })} /></Panel>
+          <Panel>{switches(clock).map((row, i) => <React.Fragment key={row.key}>{row}{length(clock[i])}<Rule inset /></React.Fragment>)}<CourtTime until={setup.until} onPick={(until) => change({ until })} /></Panel>
           <Rows>
             {arm.known ? <SwitchRow key="arm" title="Raised Arm" detail={arm.can ? ARM : NO_ARM} value={arm.can && arm.on} onChange={() => setArm(!arm.on)} disabled={!arm.can} /> : null}
             {twist.known ? <SwitchRow key="twist" title="Double Twist" detail={twist.can ? TWIST : NO_ARM} value={twist.can && twist.on} onChange={() => setTwist(!twist.on)} disabled={!twist.can} /> : null}

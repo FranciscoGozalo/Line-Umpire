@@ -10,13 +10,16 @@ struct Format: Equatable {
     static let usual = 6           // games to win a set, two clear; a tie-break at as many all
     static let tiebreakTo = 7
     static let matchTiebreakTo = 10
+    static let warmUsual = 5       // minutes of warm-up until they set it, and how short or long it can be (src/core/score.js WARM)
+    static let warmUps = 1...20
 
     var sets: Int = 3              // 3 (best of three) or 1
     var games: Int = usual         // 6, or 4 for short sets; with one set 8 too, a pro set, and 0: a match tie-break on its own
     var finalTiebreak: Bool = false // a match tie-break to ten in place of the final set
     var deciding: Bool = false     // at deuce the next point wins the game (Sudden-Death Deuce)
     var timed: Bool = false        // the change of ends is timed (Score.rest), which changes nothing in the score
-    var warm: Bool = false         // five minutes to warm up before it begins (Score.warm), which changes nothing in it either
+    var warm: Bool = false         // a warm-up before it begins, which changes nothing in it either
+    var warmFor: Int = warmUsual   // how many minutes of it
 
     var setsToWin: Int { sets == 1 ? 1 : 2 }
 
@@ -174,8 +177,6 @@ struct Score: Equatable {
     }
     /// How much of a rest is left as the umpire says "Time."
     static let time = 30
-    /// The warm-up before a match, in seconds, and after it "Time."
-    static let warm = 5 * 60
 
     /// Whether the point about to be played decides its game: deuce, where the next point wins it.
     var isDecider: Bool { !over && tiebreak == nil && format.deciding && points == [3, 3] }

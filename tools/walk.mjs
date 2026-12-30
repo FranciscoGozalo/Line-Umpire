@@ -291,6 +291,47 @@ const WALKS = {
     await w.sees('Morag v Sam');
     await w.calls(false, 'once ended here');
   },
+  // Francisco, 30 December 2026: "could the warm-up be variable, defined by the user"
+  'a warm-up as long as they like': async (w) => {
+    await w.open();
+    await w.says({ minutes: true });
+    await w.players(['Morag', 'Sam']);
+    const [length, more, less] = [w.page.getByText('Length', { exact: true }), w.page.getByLabel('More', { exact: true }), w.page.getByLabel('Less', { exact: true })];
+    if (await length.count()) throw new Error('asks how long it is before there is one');
+    await w.page.getByRole('switch', { name: 'Warm-Up', exact: true }).click();
+    // on an iPhone it opens under the page's button, and is brought clear of it
+    const clear = async () => { const [a, b] = [await more.boundingBox(), await w.page.getByRole('button', { name: 'Start on Apple Watch' }).last().boundingBox()]; return !!a && a.height === 44 && a.y + a.height <= b.y; };
+    const by = await w.now() + 4000;
+    while (!(await clear())) { if (await w.now() > by) throw new Error('how long it is stays behind the button'); await w.page.waitForTimeout(100); }
+    const reads = (words) => w.page.getByText(words, { exact: true }).waitFor({ timeout: 4000 });
+    await reads('5 min');
+    for (const n of [6, 7]) { await more.click(); await reads(`${n} min`); }
+    // held down it goes on by itself, as far as it goes and no further
+    const at = await more.boundingBox();
+    await w.page.mouse.move(at.x + 22, at.y + 22);
+    await w.page.mouse.down();
+    await reads('20 min');
+    await w.page.waitForTimeout(300);
+    await w.page.mouse.up();
+    await reads('20 min');
+    await less.click();
+    await reads('19 min');
+    await w.tap('Start on Apple Watch');
+    const { start } = await w.told();
+    if (start.setup.format.warm !== true || start.setup.format.warmFor !== 19) throw new Error(`the Watch is told ${JSON.stringify(start.setup.format)}`);
+  },
+  'a warm-up with a Watch app from before it could be of any length': async (w) => {
+    await w.open();
+    await w.says({});
+    await w.players(['Morag', 'Sam']);
+    await w.page.getByRole('switch', { name: 'Warm-Up', exact: true }).click();
+    await w.page.getByText('Five minutes before the first point.').waitFor({ timeout: 4000 });
+    await w.page.waitForTimeout(500);
+    if (await w.page.getByText('Length', { exact: true }).count()) throw new Error('offers what the Watch hasn’t got');
+    await w.tap('Start on Apple Watch');
+    const { start } = await w.told();
+    if (start.setup.format.warm !== true || 'warmFor' in start.setup.format) throw new Error(`the Watch is told ${JSON.stringify(start.setup.format)}`);
+  },
   // Francisco, 27 December 2026: "Shouldn't toss a coin be part of the match itself?"; "Warm up is before toss"
   'a warm-up, the toss, then the match': async (w) => {
     await w.open();

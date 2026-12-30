@@ -48,7 +48,8 @@ const PLAYED = [
 
 /* And as it opens (Francisco: "Shouldn't toss a coin be part of the match itself?"; "Warm up is before toss"): w the warm-up ended; A and B who
    serves first, by hand; x and y which of the pair; t the coin settled on side 1, S and R what they chose; p Play; u Undo; and said on iPhone,
-   W, T and P each with what went before, or b for side 1. How many times iPhone was asked to say something, at which taps, and where it stands. */
+   W, T and P each with what went before, or b for side 1. How many times iPhone was asked to say something, at which taps, and where it stands;
+   and of a warm-up, what was said as it began, and once it was over. */
 /* Raised Arm on or off, which New Match on iPhone has too (src/core/arm.js): a and o turned on and off there; q as iPhone had it long ago; O it and
    F Record Faults turned off on the Watch; r an arm raised. How the Watch then has it, and what it last told iPhone: on or off, "since" once it has
    been changed on either, and "cannot" as no workout here keeps the Watch awake to it. (The Watch tells iPhone when it is changed there, and with
@@ -88,15 +89,17 @@ const SIDED = [
 const OPENED = [
   ['begun, it waits for who serves first, and nothing is called or scored', '0.f.', 'opening', [], 'server 0'],
   ['by hand, and play begins with its first call', 'B.0.', 'opening', [1, 2], 'play begun 1'],
-  ['the warm-up is first, and then who serves', 'B.w.', 'opening warm', [], 'server 0'],
+  ['the warm-up is first, called as it starts and as it is ended, and then who serves', 'B.w.', 'opening warm', [2], 'server 0', 'warm_up', 'warmed_up'],
+  ['its time up, it is called then, and not again as somebody ends it', 'f....w..', 'opening warming', [1], 'server 0', '', 'warmed_up'],
+  ['but ended before its time it is called at once, and not again as its time comes', 'w....', 'opening warming', [1], 'server 0', '', 'warmed_up'],
   ['the coin says who won it and what they chose, and Play begins', 't..R..p.', 'opening named', [1, 2, 3], 'play begun 0 toss 1 false'],
   ['no point before play', 't..S..0.', 'opening named', [1, 2], 'play 1 toss 1 true'],
   ['Undo is another toss, or another server', 't..S..u.', 'opening named', [1, 2], 'server 1'],
   ['and one tapped by mistake can be said again', 'B.u.A.', 'opening', [1, 3], 'play begun 0'],
   ['in doubles which of the pair is asked too', 'B.y.', 'opening pairs', [2], 'play begun 1 1'],
   ['and after a toss, which is Play itself', 't..S..x.', 'opening pairs', [1, 2, 3], 'play begun 1 0 toss 1 true'],
-  ['said on iPhone, a step at a time', 'W.T.P.', 'opening warm', [3], 'play begun 1 toss 1 true'],
-  ['or by hand there', 'W.b.', 'opening warm', [2], 'play begun 1'],
+  ['said on iPhone, a step at a time, which calls the end of the warm-up itself', 'W.T.P.', 'opening warm', [3], 'play begun 1 toss 1 true', 'warm_up'],
+  ['or by hand there', 'W.b.', 'opening warm', [2], 'play begun 1', 'warm_up'],
   ['but not once it is being played', 'A.0.b.', 'opening', [1, 2], 'play begun 0'],
 ];
 
@@ -121,10 +124,14 @@ test('faults, lets and a raised arm, as they are called', { skip: there ? false 
         assert.ok(!said[n].some((l) => /^(the arm|a twist) is/.test(l)), said[n].join('; '));
       });
     }
-    for (const [n, [what, , , calls, stands]] of OPENED.entries()) {
+    for (const [n, [what, , , calls, stands, began = '', over]] of OPENED.entries()) {
       await t.test(what, () => {
         const lines = said[PLAYED.length + n];
-        assert.deepEqual([...new Set(lines.filter((l) => /^\d/.test(l)).map((l) => Number(l.split(' ')[0])))], calls, lines.join('; '));
+        const all = lines.filter((l) => /^\d/.test(l)).map((l) => l.split(' '));
+        const plain = (id) => id.replace(/_[b-f]$/, ''); // in whichever wording the match has
+        assert.deepEqual([...new Set(all.map(([tap]) => Number(tap)))], calls, lines.join('; '));
+        assert.equal(plain(lines.find((l) => l.startsWith('begins')).slice(7)), began, lines.join('; '));
+        if (over) assert.deepEqual(all.map(([, , ...ids]) => ids.map(plain).join(' ')), [over], lines.join('; '));
         assert.equal(lines.find((l) => l.startsWith('opens')).replace(/^opens| {2,}|\s+$/g, ' ').replace(/ +/g, ' ').trim(), stands);
       });
     }

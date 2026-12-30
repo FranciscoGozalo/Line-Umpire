@@ -5,7 +5,7 @@
 
 import SwiftUI
 
-/// The warm-up: what is left of its five minutes, as large as it goes, then Time; and at any moment the way on.
+/// The warm-up: what is left of it, as large as it goes, then Time; and at any moment the way on.
 struct WarmView: View {
     @EnvironmentObject private var umpire: Umpire
     @Environment(\.isLuminanceReduced) private var dimmed

@@ -11,7 +11,7 @@ import { AppState } from 'react-native';
 import { calls, have, hush, onHeard, openWatch, say, tell, watch } from '../modules/umpire';
 import { armFeel, armOf, armTold, armTurned } from './core/arm';
 import { TOSS_WAYS, coins, tossWon, tossed, whoFor, words } from './core/calls';
-import { cleanName, isOver, readMatch, sayAgain, setupOf, sideNames } from './core/match';
+import { cleanName, isOver, readMatch, sayAgain, setupOf, sideNames, warmed } from './core/match';
 import { playedIn, readRenames, renamed, renaming } from './core/rename';
 import { keptAs, linked, readLinks, readSayings, withSaying } from './core/groups';
 import { linesWith, tossLines } from './core/ahead';
@@ -39,7 +39,7 @@ function first() {
   const all = {
     match: readMatch(k.match), ended: readEnded(k.ended), matches: readMatches(k.matches), people: remember([], k.people), gone: Array.isArray(k.gone) ? k.gone : [],
     dropped: Array.isArray(k.dropped) ? k.dropped : [], links: readLinks(k.links), sayings: readSayings(k.sayings), renames: readRenames(k.renames),
-    cleared: typeof k.cleared === 'string' ? k.cleared : '', sound: k.sound !== false, calls: typeof k.calls === 'string' ? k.calls : '', says: saysOf(k.says), start: previewed ? previewed.start || null : readStart(k.start), setup: asSetUp(k.setup), arm: armOf(k.arm), twist: armOf(k.twist), caption: (previewed && previewed.caption) || '', rest: (previewed && previewed.rest) || null, warm: (previewed && previewed.warm) || null, opens: null, recorded: 0,
+    cleared: typeof k.cleared === 'string' ? k.cleared : '', sound: k.sound !== false, calls: typeof k.calls === 'string' ? k.calls : '', says: saysOf(k.says), start: previewed ? previewed.start || null : readStart(k.start), setup: asSetUp(k.setup), arm: armOf(k.arm), twist: armOf(k.twist), minutes: typeof k.minutes === 'boolean' ? k.minutes : null, caption: (previewed && previewed.caption) || '', rest: (previewed && previewed.rest) || null, warm: (previewed && previewed.warm) || null, opens: null, recorded: 0,
   };
   return previewed ? all : letGoIfLeft(all, Date.now());
 }
@@ -67,10 +67,10 @@ function set(patch) {
 }
 let written = null; // the matches as their file has them
 function keep() {
-  const { match, ended, matches, people, links, sayings, gone, dropped, renames, cleared, sound, calls: called, says, start, setup, arm, twist } = state;
+  const { match, ended, matches, people, links, sayings, gone, dropped, renames, cleared, sound, calls: called, says, start, setup, arm, twist, minutes } = state;
   if (previewed) return;
   if (matches !== written && played.write({ matches })) written = matches;
-  kept.write({ match, ended, matches: matches === written ? undefined : matches, people, links, sayings, gone, dropped, renames, cleared, sound, calls: called, says, start, setup, arm, twist });
+  kept.write({ match, ended, matches: matches === written ? undefined : matches, people, links, sayings, gone, dropped, renames, cleared, sound, calls: called, says, start, setup, arm, twist, minutes });
   lookLater();
 }
 /* A match nobody is playing any more, and one the Watch never began, are let go of: when their time comes, or as the app is
@@ -124,6 +124,9 @@ export const canSay = (sentence) => here(lineId(sentence));
 export const nameHeard = (spoken) => (spoken && linesWith(spoken).map((l) => l.id).find(here)) || null;
 export const hasName = (spoken) => !!spoken && (previewNamed.includes(spoken) || !!nameHeard(spoken));
 export const canServe = (spoken) => !!spoken && canSay(`${spoken} to serve.`);
+/* Whether a warm-up can be of any length, and is called as it starts and ends: as the Watch says (minutes), and until it has said anything
+   as this build of iPhone's app has it, its recordings being here and its Watch app of the same day. */
+export const anyWarmUp = ({ minutes }) => (minutes == null ? here('warm_up') : minutes);
 // a sentence just recorded is said from the next call
 export const linesChanged = () => set({ recorded: state.recorded + 1 });
 /* The players: added as a match is set up or on their own page, and kept. Answers with the name as it is kept, which for one
@@ -235,9 +238,11 @@ export function callOff() {
 }
 
 /* How it opens, said here (screens/Opening.js), which the Watch does: { warm: true } for its warm-up over, { toss: { won, serve } }, { server,
-   player } for who serves first, and { play: true }. */
+   player } for who serves first, and { play: true }. A warm-up ended before its time is over is called here, at once, as a toss made here is;
+   once it is, the Watch has called it. */
 export function opening(step) {
   if (!playing() || !state.match.waits) return;
+  if (step.warm && state.sound && state.warm && state.warm.until > Date.now()) { const call = toSay(warmed(state.match)); if (call.length) say(call); }
   set({ opens: opens(state.opens, state.match, step) });
   share();
 }

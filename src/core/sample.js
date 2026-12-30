@@ -1,7 +1,7 @@
 /* Made-up matches with invented names, for photographing the app in a browser (preview.web.js) and on a simulator
    (preview.js). Asked for as an address's query: screen=board&match=deuce. */
 import { hoursOf, placeFrom, readHours } from './conditions.js';
-import { boardOf, courtTimes, fault, give, isOver, setupOf, startMatch, tossIs, waiting } from './match.js';
+import { boardOf, courtTimes, fault, formatOf, give, isOver, setupOf, startMatch, tossIs, waiting } from './match.js';
 import { REST } from './score.js';
 import { ruled } from './setup.js';
 
@@ -129,7 +129,7 @@ export function sampleConditions(match, minutes, how) {
 /* screen: home, new, board, matches, match, numbers, reel, player, settings or names; step: which of New Match's it is at (0 or 1); keys=1: the ElevenLabs key is there;
    menu: what is opened on it (court: its times; coin: the toss, as a match opens; speaker: iPhone's list of speakers; players, on Matches, its other list); start: a match on its way to the Watch (1), or one it has
    to be opened for (away); kind and names=0: how New Match stands; match: play, called, deuce, sudden, doubles, long,
-   unnamed, tiebreak, third, rest, pro, alone, over or none, or as it opens: warm, warmed (its five minutes up), first (who serves first; first2 in doubles), ready (after a toss), pair (which of them); length: what New Match is set to (setup.js); make=1: the reel is made at once; made=1: as it is once made;
+   unnamed, tiebreak, third, rest, pro, alone, over or none, or as it opens: warm, warmed (its time up), first (who serves first; first2 in doubles), ready (after a toss), pair (which of them); length: what New Match is set to (setup.js); make=1: the reel is made at once; made=1: as it is once made;
    pane: story, narrator, music or place, open; place: in, or its weather (rain,9,22,dark); speaker: the one connected; story=1: as whoever writes had written it; apple: how Apple's model stands (ready, limit, wait; real: as it does; ask: ready, and asked at once); by: who is chosen to write; colour, style, music and photo: what it is set to; body=0: nothing measured; past=0: no past matches, year: a year of them; until: the court is booked, to one of the times offered; about: which
    past match (0 the latest), whose page, or the seat being filled (10); broker: signed in to The Tennis Broker, its first
    group chosen (1), its second (2), or its groups there but none chosen (0), long for long names, or a trouble's name;
@@ -161,7 +161,10 @@ export function sampleFor(query) {
   }
   if (!q.screen) return null;
   if (q.who === 'full') { const { state, ...rest } = sampleFor(String(query).replace(/(^|[?&])who=full/, '$1who=')); return { ...rest, state: inFull(state) }; }
-  const now = q.match && q.match !== 'none' ? played(q.match) : null;
+  // warm=20: with a warm-up of so many minutes, the match or New Match
+  const long = q.warm ? { warm: true, warmFor: Number(q.warm) } : null;
+  const warms = (m) => (long ? { ...m, setup: setupOf({ ...m.setup, format: { ...m.setup.format, ...long } }) } : m);
+  const now = q.match && q.match !== 'none' ? warms(played(q.match)) : null;
   const past = [...(now && isOver(now) ? [now] : []), ...(q.sample === '1' ? matchesToLookAt() : q.past === '0' ? [] : (q.past === 'year' ? yearOfMatches() : q.past === 'trend' ? trendMatches() : q.past === 'few' ? trendMatches(true) : pastMatches()).map((m) => (q.body === '0' ? { ...m, body: null, pulse: [] } : m)))];
   return {
     screen: q.screen,
@@ -201,13 +204,13 @@ export function sampleFor(query) {
     state: {
       match: now,
       matches: past,
-      setup: { ...setupOf({ kind: q.kind || (q.names === 'again' ? 'singles' : 'doubles'), players: q.names === '0' ? [] : q.names === 'again' ? [['Morag', ''], ['Sam', '']] : q.names === 'long' ? [['Alexandrina', 'Bartholomew'], ['Maximiliana', 'Christopher']] : [['Priya', 'Lewis'], ['Callum', 'Rhona']], server: 0, format: { sets: 3, final: 'tiebreak' } }), step: Number(q.step) || 0, until: q.until ? courtTimes()[Number(q.until)] : null, ...(q.length ? { format: ruled({ format: { sets: 3 } }, q.length).format } : null) },
+      setup: { ...setupOf({ kind: q.kind || (q.names === 'again' ? 'singles' : 'doubles'), players: q.names === '0' ? [] : q.names === 'again' ? [['Morag', ''], ['Sam', '']] : q.names === 'long' ? [['Alexandrina', 'Bartholomew'], ['Maximiliana', 'Christopher']] : [['Priya', 'Lewis'], ['Callum', 'Rhona']], server: 0, format: { sets: 3, final: 'tiebreak' } }), step: Number(q.step) || 0, until: q.until ? courtTimes()[Number(q.until)] : null, ...(q.length || long ? { format: formatOf({ ...(q.length ? ruled({ format: { sets: 3 } }, q.length).format : { sets: 3, final: 'tiebreak' }), ...long }) } : null) },
       start: q.start ? { id: new Date(AT).toISOString(), at: AT, setup: setupOf({ kind: 'doubles', players: [['Priya', 'Lewis'], ['Callum', 'Rhona']], server: 0 }), open: q.start !== 'away' } : null,
       about: q.about === 'live' && now ? now.id : q.screen === 'connect' ? q.about : q.screen === 'new' ? q.about || null : q.screen === 'year' ? q.about || '2026' : q.screen === 'trends' ? q.about || 'all' : q.screen === 'trend' ? q.about || 'serve:all' : q.screen === 'insight' ? q.about || 'firstIn:all' : ['player', 'records'].includes(q.screen) ? q.about || 'Morag' : past.length ? past[Number(q.about) || 0].id : null,
       broker: brokerFor(q.broker),
       account: accountFor(q.account, past),
       backup: q.cloud ? { at: q.cloud === 'kept' ? AT : 0, waiting: Number(q.cloud) || 0 } : null,
-      warm: q.match === 'warm' ? { until: Date.now() + 272000 } : q.match === 'warmed' ? { until: Date.now() - 4000 } : null,
+      warm: q.match === 'warm' ? { until: Date.now() + (long ? long.warmFor * 60000 - 7000 : 272000) } : q.match === 'warmed' ? { until: Date.now() - 4000 } : null,
       rest: q.match === 'rest' ? { until: Date.now() + REST.ends * 1000 - 6000, set: false } : null,
       people: q.past === '0' ? [] : ['Morag', 'Sam', 'Ewan', 'Priya', 'Fiona', 'Callum', 'Lewis', 'Rhona'],
       // said=Priya:Pree-ya: a name typed the way it sounds (Say It As)
@@ -217,6 +220,8 @@ export function sampleFor(query) {
       arm: { on: q.arm === '1', at: 0, known: q.arm !== 'none', can: q.arm !== 'cant' },
       // and Double Twist, which a Watch from before it (twist=none) hasn't
       twist: { on: q.twist === '1', at: 0, known: q.arm !== 'none' && q.twist !== 'none', can: q.arm !== 'cant' },
+      // and a warm-up of any length
+      minutes: q.arm !== 'none',
     },
   };
 }

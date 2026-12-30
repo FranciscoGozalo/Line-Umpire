@@ -99,11 +99,13 @@ struct Setup: Equatable {
         format.deciding = format.games > 0 && (f["deciding"] as? NSNumber)?.boolValue ?? false
         format.timed = format.games > 0 && (f["timed"] as? NSNumber)?.boolValue ?? false
         format.warm = (f["warm"] as? NSNumber)?.boolValue ?? false
+        if let minutes = (f["warmFor"] as? NSNumber)?.intValue, Format.warmUps.contains(minutes) { format.warmFor = minutes }
     }
 
     var plain: [String: Any] {
-        ["kind": doubles ? "doubles" : "singles", "players": players, "server": server,
-         "format": ["sets": format.sets, "games": format.games, "final": format.finalTiebreak ? "tiebreak" : "set", "deciding": format.deciding, "timed": format.timed, "warm": format.warm] as [String: Any]]
+        var f: [String: Any] = ["sets": format.sets, "games": format.games, "final": format.finalTiebreak ? "tiebreak" : "set", "deciding": format.deciding, "timed": format.timed, "warm": format.warm]
+        if format.warmFor != Format.warmUsual { f["warmFor"] = format.warmFor }
+        return ["kind": doubles ? "doubles" : "singles", "players": players, "server": server, "format": f]
     }
 }
 
@@ -289,6 +291,9 @@ struct Match: Equatable {
     /// Which wording a call has: a match starts on any of twelve, and it turns with every game (match.js wayOf).
     var way: Int { begins + score.games[0] + score.games[1] + score.sets.reduce(0) { $0 + ($1.match ? 1 : $1.games[0] + $1.games[1]) } }
     func opening() -> [Line] { Calls.opening(score, serving, way: begins) }
+    /// Its warm-up as it starts, and once it is over.
+    var warming: [Line] { Calls.warmUp(way: begins) }
+    var warmed: [Line] { Calls.warmedUp(way: begins) }
     func said() -> [Line] { Calls.say(score, who, way: way, server: serving) }
     /// With 30 seconds of a change of ends to go: "Time. Priya to serve."
     func time(server: Bool) -> [Line] { Calls.time(server ? serving : nil, way: way) }

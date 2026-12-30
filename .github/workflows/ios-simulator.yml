@@ -83,7 +83,7 @@ jobs:
       - name: Photograph the Watch app alone
         if: inputs.only == 'watch'
         env:
-          PAGES: ${{ inputs.pages || 'match fault let second double called advantage sudden rest time tiebreak serves side switch doubles names long plain more morefull moredoubles server siding put court ending retired over format deuce faults warm warmed warmup alone pro' }}
+          PAGES: ${{ inputs.pages || 'match fault let second double called advantage sudden rest time tiebreak serves side switch doubles names long plain more morefull moredoubles server siding put court ending retired over format deuce faults warm warmlong warmed warmup alone pro' }}
         run: |
           W=com.franciscogozalo.lineumpire.watchkitapp
           mkdir -p sim-shots
@@ -248,7 +248,9 @@ jobs:
           show "screen=new&names=0&kind=singles" iphone-03-players-empty
           show "screen=new&step=1" iphone-04-rules
           show "screen=new&step=1&until=5&menu=court" iphone-04-rules-court
+          show "screen=new&step=1&length=tiebreak&warm=10" iphone-04-rules-warm
           show "screen=board&match=warm" iphone-05-warm-up
+          show "screen=board&match=warm&warm=20" iphone-05-warm-long
           show "screen=board&match=first" iphone-05-first
           show "screen=board&match=first2" iphone-05-first-doubles
           show "screen=board&match=first&menu=coin" iphone-05-first-coin

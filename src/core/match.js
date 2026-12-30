@@ -34,8 +34,8 @@
 
    Matches are played on the Watch alone; iPhone shows them and makes their reels (stats.js). The Watch's twin is
    targets/watch/Match.swift, and what is played here is what it is held to (test/golden.json). */
-import { FORMAT, board, isDecider, newScore, point, turnNow } from './score.js';
-import { announce, correction, faulted, opening, replayed, say, time, toServe, whoFor } from './calls.js';
+import { FORMAT, WARM, board, isDecider, newScore, point, turnNow, warmFor } from './score.js';
+import { announce, correction, faulted, opening, replayed, say, time, toServe, warmUp, warmedUp, whoFor } from './calls.js';
 import { fnv, idsOf } from './lines.js';
 import { namesInPlay } from './naming.js';
 import { plain } from './wording.js';
@@ -51,7 +51,7 @@ export function formatOf(f) {
   const sets = x.sets === 1 ? 1 : 3;
   const games = x.games === 4 || (sets === 1 && (x.games === 8 || x.games === 0)) ? x.games : 6;
   // a match tie-break on its own has no deuce, and nobody sits down in it
-  return { sets, games, final: x.final === 'tiebreak' && sets === 3 ? 'tiebreak' : 'set', deciding: x.deciding === true && games > 0, timed: x.timed === true && games > 0, warm: x.warm === true };
+  return { sets, games, final: x.final === 'tiebreak' && sets === 3 ? 'tiebreak' : 'set', deciding: x.deciding === true && games > 0, timed: x.timed === true && games > 0, warm: x.warm === true, ...(warmFor(x) === WARM.usual ? null : { warmFor: warmFor(x) }) };
 }
 
 // A setup with everything in it, whatever was kept before.
@@ -293,6 +293,9 @@ export function wayOf(match, state = stateOf(match)) {
 
 /* Each of these returns { match, call }: the match as it now is, and what the umpire says of it ([] for nothing). */
 export const begin = (match) => ({ match, call: opening(stateOf(match), serving(match, stateOf(match)), start(match)) });
+// Its warm-up as it starts, and once it is over.
+export const warming = (match) => warmUp(start(match));
+export const warmed = (match) => warmedUp(start(match));
 // The answer to asks, said: before the first point as the match begins, later as that pair's first game does.
 export const answered = (match, options = {}) => (match.won ? { match, call: [options.server ? serving(match, stateOf(match)) : null].filter(Boolean) } : begin(match));
 
