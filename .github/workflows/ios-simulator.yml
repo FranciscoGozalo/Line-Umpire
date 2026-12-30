@@ -392,6 +392,8 @@ jobs:
             PAGES="" show "screen=new&step=1" iphone-26-larger-rules
             PAGES="" show "screen=board&match=first2" iphone-26-larger-first
             PAGES="" show "screen=match" iphone-26-larger-match
+            PAGES="" show "screen=numbers" iphone-26-larger-numbers
+            PAGES="" show "screen=trends&past=trend" iphone-26-larger-trends
             PAGES="" show "screen=settings" iphone-26-larger-settings
             xcrun simctl ui "$DEVICE" content_size large || true
             xcrun simctl ui "$DEVICE" increase_contrast enabled || true
