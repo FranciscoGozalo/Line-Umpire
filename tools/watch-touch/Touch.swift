@@ -86,7 +86,7 @@ final class Touch: XCTestCase {
 
     /// A warm-up under way (-umpireShow warm, 4:32 of it left): + and − move its end by a minute each, however quickly they are tapped; End
     /// Warm-Up asks first, and can be let be; and two quick taps on it either end the warm-up or leave the question open, never close it with
-    /// nothing done (1.5.0 (20) as first made did, if watchOS gives a finger to a question still coming up: which it does is told here).
+    /// nothing done. They leave it open: watchOS 26.5 gives no finger to a question still coming up (run 52749002467).
     func testWarmUp() {
         tag = "[warm-up] "
         app = XCUIApplication()

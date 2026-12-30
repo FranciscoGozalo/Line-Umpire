@@ -1020,8 +1020,9 @@ broker uses, what should vary, where required is the text"; "scores are always t
   Watch after a minute was added as it began, and a match iPhone kept silent about when the one before it had been ended in its warm-up (above).
   On real iOS: a warm-up's length touched and held by a finger (run 52724758885), and its card on iPhone Duo, − and + in one place at any
   length (run 52741289205). On the largest and the smallest Watch: its page and the question before it is ended, on watchOS 26.5 (run
-  52740830425) and, but for the last changes, on 27 (run 52738830708). Not tried by anyone: a real pair of iPhone and Apple Watch, where a
-  tap on one shows on the other and iPhone makes the call.
+  52740830425) and 27 (run 52747488871); and touched there by a finger (`testWarmUp`, run 52749002467), + and − moving its end by a minute
+  each, the question asked, let be and answered, and two quick taps on End Warm-Up leaving it open. Not tried by anyone: a real pair of
+  iPhone and Apple Watch, where a tap on one shows on the other and iPhone makes the call.
 - **1.5.0 (19)**, in TestFlight on 30 December 2026 at 02:40 UTC with its notes, made as (18) was, without one of Expo's builds (the app
   archived by GitHub's Mac from 6a99fec, run 52660682889, and signed here), on Francisco's "Finish everything. You have full powers and
   permissions" and "On the watch add practice for the let and also the fault like you have for the wrist": Practise Raised Arm and Practise
