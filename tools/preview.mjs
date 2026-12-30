@@ -97,6 +97,25 @@ if (import.meta.url === `file://${process.argv[1]}`) {
       if (/screen=report\b/.test(query) && /cover=(?!plain)/.test(query)) await page.waitForFunction(() => { const f = document.querySelector('iframe[title="Report"]'); return !!f && f.srcdoc.includes('class="ground"'); }, null, { timeout: 15000 }).then(() => page.waitForTimeout(600)).catch(() => {});
       const cut = await page.evaluate(() => {
         const found = [];
+        // wider than its room, or more lines than it is given
+        const spills = (el, only) => {
+          if (el.scrollWidth > el.clientWidth + 1) return true;
+          const { whiteSpace, webkitLineClamp } = getComputedStyle(el);
+          if (Number(webkitLineClamp) > 1) return el.scrollHeight > el.clientHeight + 1;
+          if (!only || !whiteSpace.includes('nowrap')) return false;
+          const range = document.createRange(); range.selectNodeContents(el);
+          return range.getBoundingClientRect().width > el.getBoundingClientRect().width + 0.2;
+        };
+        // made smaller until it fits, as iOS does, and no smaller than iOS would (src/ui/kit.js marks what may be, in a preview of Larger Text)
+        const fits = (el, only) => {
+          const least = Number(el.dataset.least) || 1;
+          const all = [el, ...el.querySelectorAll('*')].map((x) => [x, parseFloat(getComputedStyle(x).fontSize)]);
+          for (let by = 0.98; by > least - 0.01; by -= 0.02) {
+            for (const [x, size] of all) x.style.fontSize = `${size * Math.max(by, least)}px`;
+            if (!spills(el, only)) return true;
+          }
+          return false;
+        };
         for (const el of document.querySelectorAll('div, span')) {
           // words, or a line of words with others inside it, as a set's score is
           if (!el.childNodes.length || !el.textContent.trim() || !([...el.childNodes].every((n) => n.nodeType === 3) || getComputedStyle(el).textOverflow === 'ellipsis')) continue;
@@ -108,8 +127,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
           if (up) continue;
           // its words' own width where iOS would put an ellipsis, a part of a point over included
           const only = getComputedStyle(el).textOverflow === 'ellipsis';
-          let over = el.scrollWidth > el.clientWidth + 1;
-          if (only && !over && getComputedStyle(el).whiteSpace.includes('nowrap')) { const range = document.createRange(); range.selectNodeContents(el); over = range.getBoundingClientRect().width > r.width + 0.2; }
+          const over = spills(el, only) && !fits(el, only);
           if (over) found.push(`"${el.textContent}" is cut`);
           else if (r.right > innerWidth + 1 || r.left < -1) found.push(`"${el.textContent}" leaves the screen`);
         }

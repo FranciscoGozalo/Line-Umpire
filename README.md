@@ -184,7 +184,11 @@ tennis broker"), wherever it is given whole (`src/core/brand.js`); under its ico
   one's own has them, with no account. A file goes through Apple's key-value store, a megabyte at most: the oldest are left out first.
 - **Your Account** (`src/account.js`, `src/core/sync.js`): the website's (below). Signed in, finished matches go there and come back by themselves.
 - **Larger Text and Increase Contrast** (`src/ui/theme.js`, `src/ui/kit.js`): words grow as far as each size can, rows put a value under its name at the
-  accessibility sizes, and the glass and the ground's light and lines give way to plain grounds. `node tools/preview.mjs --text 2.4 --contrast` draws both.
+  accessibility sizes, and the glass and the ground's light and lines give way to plain grounds. `node tools/preview.mjs --text 2.4 --contrast` draws both,
+  with the words iOS would make smaller to fit made so, and names only what iOS would cut. iPhone's text goes from 1.12 to 1.35 times in
+  its ordinary sizes and to 3.6 in the accessibility ones, so a page is looked at at 1.35 and at 2.6 at least: the size between the two was
+  never looked at until 30 December 2026, and there a match's length was cut in History ("1 h 10 …"), "100%" beside a long title, and
+  "5 of 11" and the chart's heading on iPhone Duo; at 2.6 the + of a doubles match's set ran off its card in Edit Match on the closed Duo.
 - **Apple's rating prompt** (`src/review.js`, `src/core/review.js`) waits for the app to be on sale (`ON_SALE`), as Rate Umpire in Settings does.
 - **A match goes one way**, from the Watch to iPhone (`src/core/state.js`): as it stands now, of which only the latest
   matters, and once it is over by itself, queued by watchOS until iPhone has it, so a match played with iPhone at home is
@@ -805,7 +809,9 @@ broker uses, what should vary, where required is the text"; "scores are always t
   over, each of which has to come to what it should on the screen and in the app's own log. When GitHub has no
   Mac free a run ends as cancelled after 15 minutes with nothing done: ask again. The simulators don't join the two apps, so the link between Watch and iPhone shows only on real ones.
   Which Mac matters (`mac`): `macos-latest` has Xcode 26 and watchOS 26.5, and `xcode-27` has what TestFlight's build is made with, watchOS 27 and
-  an iPhone Duo (`device=^iPhone Duo$`; its closed screen is the picture named `-display-1`, its open one `-display-3`). A change is looked at on `xcode-27`.
+  an iPhone Duo (`device=^iPhone Duo$`; its closed screen is the picture named `-display-1`, its open one `-display-3`, which is
+  black: the simulator starts folded, and nothing in Xcode 27.3's own tools unfolds it, looked for on 30 December 2026, so the open screen is seen
+  only on Francisco's own). A change is looked at on `xcode-27`.
   Their shell is an old bash: a `case … )` inside `$( )` stops it.
 
 ## Before a build for TestFlight
@@ -1216,8 +1222,11 @@ for reading a players list (src/broker.js).
   requires"): the words and addresses, Sports with Health & Fitness second, the copyright, the review's notes and contact, the age rating's
   answers (none of any of it, then), third-party content declared (Apple Weather, the voice) and the sixteen screenshots. Written again on
   30 December (Francisco: "Finish everything"): the words say what the site says, with Trends, the arm and the wrist in them and that an
-  Apple Watch is needed, and Trends is among the pictures. Health or Wellness Topics is answered Yes since then, which makes the app 9+:
-  Apple counts exercise and diet advice there, and Trends has a tip on drinking, eating and pacing. Nothing is submitted. The price, App
+  Apple Watch is needed. Build 19 is chosen, and all twenty-six pictures were taken again and put on the page (iPhone's ten, iPhone Duo's
+  ten, new, and Apple Watch's six, whose clock says 10:10 as Apple's own do, where the ones before said 2:01), Trends among them; a
+  headline of two sentences breaks between them ("You play. / It just knows."). Health or Wellness Topics is answered Yes since then,
+  which makes the app 9+ (12+ in Vietnam, 10+ in Brazil): Apple counts exercise and diet advice there, and Trends has a tip on drinking,
+  eating and pacing. The two newest questions, dating and sharing a location, are answered No. Nothing is submitted. The price, App
   Privacy's answers and sending it for review are Francisco's.
 - **App Privacy's answers**, worked out from the Privacy Policy and the code on 28 December 2026 for Francisco to give (App Store
   Connect's API can't): no analytics, crash-reporting or advertising library, and nothing used to track. Linked to you, for App

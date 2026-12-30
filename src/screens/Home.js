@@ -22,7 +22,7 @@ import { Compared, Disc, Go, Row, Rows, Rule, Section, SwitchRow, Tx } from '../
 import { Playing } from '../ui/matchup';
 import { Page, usePaneWidth, useShape } from '../ui/page';
 import { TrySample } from '../ui/sampled';
-import { useColours, useType } from '../ui/theme';
+import { useColours, useLarger, useType } from '../ui/theme';
 import { useWatch, WatchRow } from '../ui/watch';
 import { clockOf, dayOf } from '../when';
 import { wonWords } from './Player';
@@ -49,6 +49,7 @@ function Form({ matches }) {
   const T = useType(); // the card's own: it is asked for within it
   const C = useColours();
   const { played, won, minutes } = tallyOf(matches);
+  const apart = useLarger() > 1.1 ? '\n' : ' · '; // two lines where one is too short for both, no dot left hanging at its end
   const form = matches.map(winnerOf).filter((w) => w != null).map((w) => w === 0); // the latest first
   const run = form.findIndex((x) => x !== form[0]) < 0 ? form.length : form.findIndex((x) => x !== form[0]);
   return (
@@ -61,7 +62,7 @@ function Form({ matches }) {
           {run > 1 ? <Tx style={T.foot}>{`${form[0] ? 'Won' : 'Lost'} the last ${run}`}</Tx> : null}
         </View>
       ) : null}
-      <Tx style={[T.foot, s.last]}>{`Last played ${dayOf(matches[0].id)}${minutes ? ` · ${hours(minutes)} on court` : ''}`}</Tx>
+      <Tx style={[T.foot, s.last]}>{`Last played ${dayOf(matches[0].id).replace(/ /g, '\u00a0')}${minutes ? `${apart}${hours(minutes)} on court` : ''}`}</Tx>
     </>
   );
 }

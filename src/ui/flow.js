@@ -10,7 +10,7 @@ import { isOver, winnerOf } from '../core/match';
 import { long } from '../core/stats';
 import { Come, Dot, reached, useDrawn, Wiped } from './drawn';
 import { Glass } from './glass';
-import { Tx } from './kit';
+import { oneLine, Tx } from './kit';
 import { useHold } from './page';
 import { themed, useColours, useType } from './theme';
 import { tick } from './touch';
@@ -124,8 +124,8 @@ export function Flow({ match, stats, w, h, draws }) {
       accessibilityLabel={`Point by point: ${long(stats.minutes)}, ${stats.played} points. ${marks.map((m) => `${m.words.join(' ')} in the ${m.set}`).join('. ')}`}
     >
       <View style={s.read}>
-        <Tx maxFontSizeMultiplier={1.15} numberOfLines={1} style={[T.head, T.num]}>{said || 'Point by point'}</Tx>
-        <Tx maxFontSizeMultiplier={1.15} numberOfLines={1} style={[T.body, T.num, { color: C.soft }]}>{on == null ? long(stats.minutes) : v ? `${Math.abs(v)} ${v > 0 ? 'ahead' : 'behind'}` : 'Level'}</Tx>
+        <Tx maxFontSizeMultiplier={1.15} {...oneLine(0.75)} style={[T.head, T.num, s.fits]}>{said || 'Point by point'}</Tx>
+        <Tx maxFontSizeMultiplier={1.15} {...oneLine(0.75)} style={[T.body, T.num, s.fits, { color: C.soft }]}>{on == null ? long(stats.minutes) : v ? `${Math.abs(v)} ${v > 0 ? 'ahead' : 'behind'}` : 'Level'}</Tx>
       </View>
       <View style={{ width: w, height: tall }}>
         <Ruled {...{ stats, at, w, h: tall }} />
@@ -156,6 +156,7 @@ const NONE = [];
 
 const useS = themed((C) => StyleSheet.create({
   read: { flexDirection: 'row', justifyContent: 'space-between', gap: 12, height: READ },
+  fits: { flexShrink: 1 },
   mark: { position: 'absolute' },
   words: { color: C.ink, fontSize: 14, lineHeight: 17, fontWeight: '500', letterSpacing: -0.15 },
   lens: { position: 'absolute', left: 0, top: 0 },

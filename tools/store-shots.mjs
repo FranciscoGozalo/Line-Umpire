@@ -64,6 +64,8 @@ const LOOK = {
   dark: { ground: '#0C120F', ink: '#F7F7F3', soft: 'rgba(247,247,243,.68)', lime: 'rgba(215,242,74,.20)', green: 'rgba(47,107,79,.62)' },
 };
 const esc = (t) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+// a headline of two sentences breaks between them, never inside one ("You play. It / just knows.")
+const sentences = (t) => { const all = t.split(/(?<=[.!?]) /); return all.length > 1 ? all.map((s) => `<span>${esc(s)}</span>`).join(' ') : esc(t); };
 /* The ground's fine lines, the app's own (src/core/ground.js): a ball's seam at the top right and its echo, turned over and fainter, at the
    bottom left, as a page three pixels to a point has them. */
 const made = drawing();
@@ -82,6 +84,7 @@ body{width:${W}px;height:${H}px;overflow:hidden;background:${c.ground};color:${c
 .lines svg{display:block;width:100%;height:100%}
 .words{position:absolute;left:70px;right:70px;top:0;height:${SET.head}px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding-top:56px}
 h1{font-size:${SET.h1}px;line-height:1.04;font-weight:800;letter-spacing:-.032em;text-wrap:balance;max-width:${SET.across}px}
+h1 span{display:inline-block}
 p{margin-top:38px;font-size:${SET.p}px;line-height:1.24;font-weight:400;letter-spacing:-.018em;color:${c.soft};text-wrap:balance;max-width:${SET.along}px}
 .phone{position:absolute;left:${(W - PHONE.w) / 2}px;top:716px;width:${PHONE.w}px;height:${Math.round(PHONE.w * PHONE.frame[1] / PHONE.frame[0])}px}
 .phone img{position:absolute;display:block}
@@ -93,7 +96,7 @@ p{margin-top:38px;font-size:${SET.p}px;line-height:1.24;font-weight:400;letter-s
 .wrist img{display:block;width:${SET.wrist}px}
 .wrist span{display:block;margin-top:30px;padding-left:26px;font-size:${SET.under}px;line-height:1.2;font-weight:600;letter-spacing:-.02em;color:${c.soft}}
 </style></head><body><div class="glow a"></div><div class="glow b"></div>${lines(scheme, 'right:0;top:0')}${lines(scheme, 'left:0;bottom:0;rotate:180deg', made.echo)}
-<div class="words"><h1>${esc(headline)}</h1><p>${esc(line)}</p></div>
+<div class="words"><h1>${sentences(headline)}</h1><p>${esc(line)}</p></div>
 ${device}</body></html>`;
 };
 

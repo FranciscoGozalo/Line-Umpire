@@ -11,6 +11,8 @@ import { Marked, Sparkling } from './sparkles';
 import { themed, useLarger, useReduceMotion, useType } from './theme';
 
 const LINES = [[1, 0.96, 0.62], [0.98, 1, 0.44]];
+// a score, or a stretch of minutes, is never broken over two lines
+export const whole = (words) => words.replace(/(\d)–(\d)/g, '$1\u2060–\u2060$2');
 
 export function Summary({ match }) {
   const { paragraphs, writing, apple } = useSummary(match);
@@ -18,8 +20,8 @@ export function Summary({ match }) {
 }
 
 /* writing: 'server' or 'here', who is asked, while they do; apple: whose words they are, or false for Umpire's own; what: what is being
-   written, for VoiceOver; from: what it is written from, said as the sparkles are touched; draw: how the words are written */
-export function Written({ paragraphs, writing, apple, what, from, lines, draw = (p) => p }) {
+   written, for VoiceOver; from: what it is written from, said as the sparkles are touched */
+export function Written({ paragraphs, writing, apple, what, from, lines }) {
   const T = useType();
   const s = useS();
   const by = Math.min(useLarger(), grows(WORDS.fontSize)); // the lines wait at the height of the words to come
@@ -47,7 +49,7 @@ export function Written({ paragraphs, writing, apple, what, from, lines, draw = 
         </View>
       ) : (
         <Animated.View style={[s.of, { opacity: come }]}>
-          {paragraphs.map((p, i) => <Marked key={i} mark={apple && !i ? { title: 'Written by Apple Intelligence', message: `${apple === 'server' ? 'On Apple’s servers' : 'On your iPhone'}, from ${from}. It can make mistakes.` } : null} selectable style={[T.body, s.words]}>{draw(p)}</Marked>)}
+          {paragraphs.map((p, i) => <Marked key={i} mark={apple && !i ? { title: 'Written by Apple Intelligence', message: `${apple === 'server' ? 'On Apple’s servers' : 'On your iPhone'}, from ${from}. It can make mistakes.` } : null} selectable accessibilityLabel={p} style={[T.body, s.words]}>{whole(p)}</Marked>)}
         </Animated.View>
       )}
     </Panel>

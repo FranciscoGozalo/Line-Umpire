@@ -40,7 +40,7 @@ function Form({ t, onPoints }) {
   return (
     <>
       <Tx style={[T.foot, s.small]}>Form</Tx>
-      <Tx maxFontSizeMultiplier={1.3} style={[s.headline, { color: C.ink }]} accessibilityRole="header">{t.span ? `Won ${won} of your last ${of}.` : `Won ${won} of ${of}.`}</Tx>
+      <Tx maxFontSizeMultiplier={1.3} style={[s.headline, { color: C.ink }]} accessibilityRole="header">{t.span ? `Won ${won} of your last\u00a0${of}.` : `Won ${won} of ${of}.`}</Tx>
       <Results results={results} />
       {t.span && points ? (
         <Pressable onPress={onPoints} accessibilityRole="button" accessibilityLabel={`Points won: ${points.words}${changeSaid(points)}`} accessibilityHint="Says what it means" style={({ pressed }) => [s.under, { borderColor: C.line, opacity: pressed ? 0.6 : 1 }]}>

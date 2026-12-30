@@ -23,6 +23,8 @@ export function Tx({ style, children, maxFontSizeMultiplier: most, ...rest }) {
   // a browser has no Larger Text: a preview of it draws the words as iOS would
   const by = previewLooks.text && fontSize ? Math.min(previewLooks.text, upTo) : 0;
   const own = by ? [style, { fontSize: fontSize * by }, lineHeight ? { lineHeight: lineHeight * by } : null] : style;
+  // nor does it make words smaller to fit their room: a preview says which would be, and to what, so what iOS would cut is told from them (tools/preview.mjs)
+  if (by && rest.adjustsFontSizeToFit) rest.dataSet = { least: rest.minimumFontScale };
   if (useContext(Within)) return <Text {...rest} {...(fontSize || most ? { maxFontSizeMultiplier: upTo } : null)} style={own}>{children}</Text>;
   return <Within.Provider value><Text maxFontSizeMultiplier={upTo} {...rest} style={own}>{children}</Text></Within.Provider>;
 }
@@ -234,11 +236,15 @@ export function Compared({ title, values, share, names, tight: narrow }) {
   const long = !narrow && !big && title.length > 16 && values.some((v) => v.length > 6);
   const [room, setRoom] = useState(0);
   const larger = Math.min(1.2, useLarger());
-  const need = (values.reduce((n, v) => n + figureWide(v), 0) + title.length * 8.3 + 16) * larger;
-  const tight = narrow || big || (long && room > 0 && need > room - 2 * SIDE);
+  /* Any other has half of what its title leaves, and Larger Text leaves less: "100%" had room for its first two digits. It may be
+     made four fifths of its size; where that is still too much, the title goes above. */
+  const figures = long ? values.reduce((n, v) => n + figureWide(v), 0) : 2 * 0.8 * (23 / 19) * Math.max(...values.map(figureWide));
+  const need = (figures + title.length * 8.3 + 16) * larger;
+  const measured = long || (!narrow && !big && larger > 1);
+  const tight = narrow || big || (measured && room > 0 && need > room - 2 * SIDE);
   const less = long && !tight ? { fontSize: 19, letterSpacing: -0.6, flexBasis: 'auto', flexShrink: 0 } : null;
   return (
-    <View style={b.box} accessible accessibilityLabel={`${title}: ${names[0]} ${said[0]}, ${names[1]} ${said[1]}`} onLayout={long ? (e) => setRoom(e.nativeEvent.layout.width) : undefined}>
+    <View style={b.box} accessible accessibilityLabel={`${title}: ${names[0]} ${said[0]}, ${names[1]} ${said[1]}`} onLayout={measured ? (e) => setRoom(e.nativeEvent.layout.width) : undefined}>
       {tight ? <Tx {...(big ? null : oneLine(0.75))} maxFontSizeMultiplier={big ? 1.8 : 1.2} style={[T.foot, b.over]}>{title}</Tx> : null}
       <View style={b.line}>
         <Tx {...oneLine(0.75)} maxFontSizeMultiplier={1.2} style={[b.value, T.num, b.you, less]}>{values[0]}</Tx>

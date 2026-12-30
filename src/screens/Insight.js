@@ -12,13 +12,11 @@ import { useShown } from '../shown';
 import { Card, Panel } from '../ui/card';
 import { Row, Rows, Section, SIDE, Tx } from '../ui/kit';
 import { Page } from '../ui/page';
-import { Written } from '../ui/summary';
+import { whole, Written } from '../ui/summary';
 import { themed, useColours, useType } from '../ui/theme';
 import { LOOKS, Shown } from './Trends';
 
-// a score, or a stretch of minutes, is never broken over two lines
 const LINES = [[1, 0.97, 1, 0.93, 0.48]];
-const whole = (words) => words.replace(/(\d)–(\d)/g, '$1\u2060–\u2060$2');
 
 function Try({ tip: [short, how] }) {
   const T = useType(); // the card's own: it is asked for within it
@@ -56,7 +54,7 @@ export default function Insight({ go, back, id }) {
       left={(
         <View style={s.parts}>
           <Shown t={t} of={key} />
-          <Section title="What it means"><Written paragraphs={text ? [text] : own} writing={writing} apple={apple} what="what it means" from="these figures" lines={LINES} draw={whole} /></Section>
+          <Section title="What it means"><Written paragraphs={text ? [text] : own} writing={writing} apple={apple} what="what it means" from="these figures" lines={LINES} /></Section>
           <Card><Try tip={x.tip} /></Card>
           <Section title="What usually moves it">
             <Panel style={[s.panel, s.why]}>

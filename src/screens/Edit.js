@@ -13,7 +13,7 @@ import { MinusIcon, PlusIcon } from '../ui/icons';
 import { Disc, Go, Row, Rows, Rule, Section, SIDE, Tx } from '../ui/kit';
 import { Page, Wide } from '../ui/page';
 import { AddPlayer, narrowed } from '../ui/players';
-import { themed, useColours, useType } from '../ui/theme';
+import { themed, useBig, useColours, useType } from '../ui/theme';
 import { tick } from '../ui/touch';
 import { dayOf } from '../when';
 import { Seats } from './Who';
@@ -39,6 +39,7 @@ function Steps({ label, value, most, onChange }) {
 export default function Edit({ back, id }) {
   const s = useS();
   const T = useType();
+  const big = useBig();
   const { matches, people } = useShown();
   const match = matches.find((m) => m.id === id);
   const had = useMemo(() => (match ? resultOf(match).sets : []), [match]);
@@ -93,8 +94,9 @@ export default function Edit({ back, id }) {
                 {[1, 0].map((side, k) => (
                   <React.Fragment key={side}>
                     {k ? <Rule inset /> : null}
-                    <View style={s.row}>
-                      <Tx numberOfLines={2} style={[T.body, s.who, !side && s.you]}>{labels[side]}</Tx>
+                    {/* at the accessibility sizes a pair's names and the three beside them have no room on one line */}
+                    <View style={[s.row, big && s.under]}>
+                      <Tx numberOfLines={big ? 4 : 2} style={[T.body, !big && s.who, !side && s.you]}>{labels[side]}</Tx>
                       <Steps label={labels[side]} value={g[side]} most={tie(i) ? 40 : format.games + 1} onChange={(n) => set(i, side, n)} />
                     </View>
                   </React.Fragment>
@@ -124,6 +126,7 @@ const useS = themed((C) => StyleSheet.create({
   card: { paddingTop: 10, paddingBottom: 18 },
   parts: { gap: 24 },
   row: { minHeight: 62, flexDirection: 'row', alignItems: 'center', gap: 12, paddingLeft: SIDE, paddingRight: 10 },
+  under: { flexDirection: 'column', alignItems: 'flex-start', gap: 6, paddingVertical: 12 },
   who: { flex: 1 },
   you: { color: C.you, fontWeight: '600' },
   steps: { flexDirection: 'row', alignItems: 'center', gap: 2 },

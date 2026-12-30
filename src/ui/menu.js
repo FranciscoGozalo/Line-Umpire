@@ -58,7 +58,7 @@ function Menu({ at, items, pick, shut }) {
               {i && items[i - 1].section !== item.section ? <View style={st.rule} /> : null}
               <Pressable accessibilityRole="menuitem" accessibilityState={{ checked: item.on }} accessibilityLabel={item.name} onPress={() => pick(item)} style={({ pressed }) => [st.item, pressed && { backgroundColor: C.fill }]}>
                 <View style={st.tick}>{item.on ? <TickIcon size={17} color={C.ink} /> : null}</View>
-                <Tx {...oneLine(0.8)} style={{ color: C.ink, fontSize: 17, letterSpacing: -0.2, flexShrink: 1 }}>{item.name}</Tx>
+                <Tx {...oneLine(0.5)} style={{ color: C.ink, fontSize: 17, letterSpacing: -0.2, flexShrink: 1 }}>{item.name}</Tx>
               </Pressable>
             </React.Fragment>
           ))}

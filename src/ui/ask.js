@@ -8,7 +8,7 @@
      ... and {sheet} last over the screen, so it lies over everything. */
 import React, { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { Tx } from './kit';
+import { oneLine, Tx } from './kit';
 import { useShape } from './page';
 import { themed } from './theme';
 // as wide as iOS's sheet on an iPhone upright, and no wider where the screen is
@@ -44,13 +44,13 @@ function Sheet({ q, onAnswer }) {
           </View>
           <View style={s.rule} />
           <Pressable accessibilityRole="button" accessibilityLabel={q.confirm} onPress={() => onAnswer(true)} style={({ pressed }) => [s.option, pressed && s.pressed]}>
-            <Tx style={[s.optionText, s.destructive]} numberOfLines={1}>{q.confirm}</Tx>
+            <Tx style={[s.optionText, s.destructive]} {...oneLine(0.6)}>{q.confirm}</Tx>
           </Pressable>
           {(q.also || []).map(({ words }, i) => (
             <React.Fragment key={words}>
               <View style={s.rule} />
               <Pressable accessibilityRole="button" accessibilityLabel={words} onPress={() => onAnswer(i)} style={({ pressed }) => [s.option, pressed && s.pressed]}>
-                <Tx style={[s.optionText, s.plain]} numberOfLines={1}>{words}</Tx>
+                <Tx style={[s.optionText, s.plain]} {...oneLine(0.6)}>{words}</Tx>
               </Pressable>
             </React.Fragment>
           ))}

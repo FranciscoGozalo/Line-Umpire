@@ -19,7 +19,7 @@ import { Result } from '../ui/result';
 import { TrySample } from '../ui/sampled';
 import { useSwipeList } from '../ui/swipeList';
 import { Summary } from '../ui/summary';
-import { useType } from '../ui/theme';
+import { useBig, useType } from '../ui/theme';
 import { monthWords } from '../when';
 import { Story, Telling } from './Match';
 import { wonWords } from './Player';
@@ -28,6 +28,7 @@ let kindKept = 'all'; // which matches were looked at last
 
 export default function Matches({ go, back, tab, root }) {
   const T = useType();
+  const big = useBig();
   const { matches: every } = useShown();
   const [kind_, setKind] = useState(kindKept);
   const kinds = useMemo(() => kindsIn(every), [every]);
@@ -66,7 +67,7 @@ export default function Matches({ go, back, tab, root }) {
             {year ? <Row title="Your Year" value={year} opens onPress={() => go('year', year)} /> : null}
           </Rows>
         ) : null}
-        {months.reduce(({ at: from, out }, x) => ({ at: from + x.matches.length, out: [...out, <Section key={x.key} title={`${monthWords(x)}${x.played > 1 ? ` · ${wonWords(x)}` : ''}`}><Panel>{rows.slice(from, from + x.matches.length)}</Panel></Section>] }), { at: 0, out: [] }).out}
+        {months.reduce(({ at: from, out }, x) => ({ at: from + x.matches.length, out: [...out, <Section key={x.key} title={`${monthWords(x)}${x.played > 1 ? `${big ? '\n' : ' · '}${wonWords(x)}` : ''}`}><Panel>{rows.slice(from, from + x.matches.length)}</Panel></Section>] }), { at: 0, out: [] }).out}
       </View>
   ) : <View style={own.parts}><Tx style={T.say}>Your matches appear here, each with its numbers and a reel to share.</Tx><Rows><TrySample /></Rows></View>;
   let right = null;

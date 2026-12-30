@@ -39,7 +39,7 @@ export function Result({ match, picked, onPress, actions, onAction, tight }) {
       {line(0)}
       {line(1)}
       <View style={s.foot}>
-        <Tx numberOfLines={big ? 3 : 1} style={[T.soft, s.day]}>{tight ? dayOf(match.id) : `${dayOf(match.id)} · ${long(stats.minutes)}`}</Tx>
+        <Tx {...(big ? { numberOfLines: 3 } : oneLine(0.65))} style={[T.soft, s.day]}>{tight ? dayOf(match.id) : `${dayOf(match.id)}${big ? '\n' : ' · '}${long(stats.minutes)}`}</Tx>
         <Spark stats={stats} w={72} />
       </View>
     </Pressable>
