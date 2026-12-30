@@ -443,6 +443,31 @@ const WALKS = {
     if (w.match.waits || w.match.setup.server !== (won === 'Morag' ? 1 : 0)) throw new Error('the wrong side serves');
     if (await w.page.getByText('Who Serves First?').count()) throw new Error('still asks who serves');
   },
+  // Francisco, 30 December 2026: "on start have a line saying it has started as well as one for when it finishes"
+  'a warm-up ended on iPhone is called there, unless the Watch has called it': async (w) => {
+    await w.voice();
+    const over = () => w.heard.filter((id) => /^warmed_up/.test(id)).length;
+    const begins = async (warm) => {
+      w.match = waiting(played(0, await w.now()));
+      await w.says({ match: w.match, minutes: true, warm });
+      await w.sees('Warm-Up');
+    };
+    await begins({ until: await w.now() + 300000, called: false });
+    await w.tap('End Warm-Up');
+    await w.sees('Who Serves First?');
+    await w.hears(() => over() === 1, 'that the warm-up is over');
+    if (!(await w.does()).warm) throw new Error('the Watch isn’t told that the warm-up is over');
+    // the next one's time has come, and the Watch had it called then
+    await begins({ until: await w.now() - 5000, called: true });
+    await w.tap('End Warm-Up');
+    await w.sees('Who Serves First?');
+    await new Promise((ok) => { setTimeout(ok, 800); });
+    if (over() !== 1) throw new Error(`says again that it is over: ${w.heard.join(' + ')}`);
+    // and one whose call never reached this iPhone is called here after all
+    await begins({ until: await w.now() - 5000, called: false });
+    await w.tap('End Warm-Up');
+    await w.hears(() => over() === 2, 'the one the Watch could not have called');
+  },
   // all of it on the Watch, with iPhone looking on
   'opened on the Watch': async (w) => {
     await w.open();

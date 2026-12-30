@@ -236,4 +236,10 @@ export const CLIPS = {
   warm_up_c: require('../../assets/voice/warm_up_c.wav'),
   warm_up_d: require('../../assets/voice/warm_up_d.wav'),
   warm_up_e: require('../../assets/voice/warm_up_e.wav'),
+  warmed_up: require('../../assets/voice/warmed_up.wav'),
+  warmed_up_b: require('../../assets/voice/warmed_up_b.wav'),
+  warmed_up_c: require('../../assets/voice/warmed_up_c.wav'),
+  warmed_up_d: require('../../assets/voice/warmed_up_d.wav'),
+  warmed_up_e: require('../../assets/voice/warmed_up_e.wav'),
+  warmed_up_f: require('../../assets/voice/warmed_up_f.wav'),
 };
