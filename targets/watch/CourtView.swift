@@ -61,11 +61,12 @@ struct CourtView: View {
             .padding(.horizontal, 2)
             .ignoresSafeArea(edges: .bottom)
             // its own ✕ in grey, as the others' (RootView's)
-            .sheet(isPresented: $tossing) { NavigationStack { TossView { tossing = false } }.sheetLook() }
+            .sheet(isPresented: Binding(get: { tossing && !["i", "j"].contains(Bar.way) }, set: { tossing = $0 })) { NavigationStack { TossView { tossing = false }.modifier(OwnCrown()) }.sheetLook() }
+            .fullScreenCover(isPresented: Binding(get: { tossing && Bar.way == "i" }, set: { tossing = $0 })) { NavigationStack { TossView { tossing = false } }.sheetLook() }
             // tossed on iPhone meanwhile, or said there who serves
             .onChange(of: match.waits) { _, waits in if waits != .server { tossing = false } }
             // for its photograph (Sample): opened a moment after the page, as a finger opens it
-            .onAppear { if let shown = umpire.shown, ["toss", "tossing", "tossed", "tossfilm"].contains(shown) { DispatchQueue.main.asyncAfter(deadline: .now() + 2.2) { tossing = true } } }
+            .onAppear { if let shown = umpire.shown, ["toss", "tossing", "tossed", "tossfilm"].contains(shown) { DispatchQueue.main.asyncAfter(deadline: .now() + 2.2) { if Bar.way == "j" { umpire.coin = true } else { tossing = true } } } }
         }
     }
 

@@ -60,3 +60,39 @@ extension View {
     /// A page over the match (Set Score, the toss): on a ground of its own, or the lime under it glows through watchOS's glass.
     func sheetLook() -> some View { tint(Color.key).presentationBackground(Color.black) }
 }
+
+/// An experiment (this branch alone): ten ways with the bar the Digital Crown keeps beside a page over the match, chosen by -umpireBar.
+enum Bar { static let way = UserDefaults.standard.string(forKey: "umpireBar") ?? "" }
+
+struct OwnCrown: ViewModifier {
+    @State private var spin = 0.0
+    @FocusState private var here: Bool
+
+    @ViewBuilder func body(content: Content) -> some View {
+        switch Bar.way {
+        case "a": content.digitalCrownAccessory(.hidden)
+        case "b":
+            content.focusable().focused($here)
+                .digitalCrownRotation($spin, from: 0, through: 1, by: 0.1, sensitivity: .low, isContinuous: true, isHapticFeedbackEnabled: false)
+                .digitalCrownAccessory(.hidden)
+                .onAppear { here = true }
+        case "c": ScrollView { content.containerRelativeFrame([.horizontal, .vertical]) }.scrollBounceBehavior(.basedOnSize)
+        case "d": content.focusable().focused($here).onAppear { here = true }
+        case "g": content.scrollIndicators(.never)
+        case "k": ScrollView { content.containerRelativeFrame([.horizontal, .vertical]) }.scrollBounceBehavior(.basedOnSize).scrollIndicators(.never).scrollClipDisabled()
+        default: content
+        }
+    }
+}
+
+/// The same, for the two pages under it.
+struct UnderCrown: ViewModifier {
+    @ViewBuilder func body(content: Content) -> some View {
+        switch Bar.way {
+        case "e": content.scrollDisabled(true)
+        case "f": content.digitalCrownAccessory(.hidden)
+        case "h": content.scrollIndicators(.never)
+        default: content
+        }
+    }
+}

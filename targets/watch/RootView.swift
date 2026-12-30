@@ -13,16 +13,18 @@ struct RootView: View {
                 if umpire.isOver {
                     ResultView(match: match)
                 } else {
+                    if Bar.way == "j", umpire.coin { Color.black } else {
                     TabView(selection: $umpire.page) {
                         if let warm = umpire.warm { WarmView(warm: warm).tag(0) } else { CourtView(front: umpire.page == 0).tag(0) }
-                        // not while the coin's page is over the court: with nothing on it to scroll, the Digital Crown's bar beside it was
-                        // this page's, as if there were more of the toss below
-                        if !umpire.tossIsOpen { MoreView(page: $umpire.page).tag(1) }
+                        MoreView(page: $umpire.page).tag(1)
                     }
                     .tabViewStyle(.verticalPage)
                     .onChange(of: umpire.page) { _, page in if Sample.touching { NSLog("[Umpire] touch: page %d", page) } }
+                    .modifier(UnderCrown())
+                    }
                 }
             }
+            .sheet(isPresented: $umpire.coin) { NavigationStack { TossView { umpire.coin = false } }.sheetLook() }
             .onAppear { umpire.page = ["more", "morearm", "moretwist", "moredoubles", "server", "siding", "put", "court", "ending"].contains(umpire.shown) ? 1 : 0 }
         } else {
             StartView()
@@ -261,6 +263,7 @@ struct SideView: View {
             }
             .padding(.horizontal, 2)
             .ignoresSafeArea(edges: .bottom)
+            .modifier(OwnCrown())
             .navigationTitle("Receiving") // whole beside Close on the smallest Watch, where Receiving Side ran across
         }
     }
@@ -293,7 +296,7 @@ struct ResultView: View {
                 if let measured = match.body {
                     MeasuredView(of: measured)
                 } else if umpire.settings.workout && Workout.shared.refused {
-                    note("Heart rate and calories weren’t measured. On iPhone, go to Settings, Privacy & Security, Health, then Umpire.")
+                    note("Heart rate and calories weren’t measured. On iPhone, go to Settings, Privacy & Security, Health, then Tennis Umpire.")
                 }
                 note("See its numbers and make a reel on iPhone.")
                 MainButton(title: "Done") { umpire.done() }

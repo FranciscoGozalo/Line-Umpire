@@ -120,6 +120,8 @@ test('an arm thrown up, told from every other', { skip: there ? false : 'no Swif
         ['raised slowly, as nobody at rest is', '-70 1 80:2 1.4 -70:0.5 1', 'slow'],
         ['stopping on the way', '-70 1 0:0.25 0.4 80:0.25 1 -70:0.5 1', 'slow'],
         ['begun with the forearm level', '10 1 84:0.27 1.4 10:0.4 1', 'start'],
+        ['begun a little too high, and as fast as an arm goes', '-33 1 84:0.2 1.4 -33:0.5 1', 'start'],
+        ['begun from reading the Watch, however fast', '-70 1 10:0.4 1.5 84:0.27 1.4 -70:0.5 1', 'start'],
         ['swung round as it goes', '-70 1 80:0.3:200 1 -70:0.5 1', 'round'],
         ['fast, and stopped short of straight up', '-70 1 50:0.25 1 -70:0.4 1', 'low'],
         ['up, and down again at once', '-70 1 80:0.3 0.1 -70:0.3 1', 'dropped'],

@@ -101,8 +101,7 @@ final class Umpire: NSObject, ObservableObject {
     let shown: String?
     /// The page on screen in a match: the court, or what is below it (RootView). A half slid upwards turns to it too (CourtView).
     @Published var page = 0
-    /// The coin's own page is over the court (RootView).
-    @Published private(set) var tossIsOpen = false
+    @Published var coin = false
     private static let key = "umpire"
     private var lastTap = Date.distantPast
     private var captionWork: DispatchWorkItem? = nil
@@ -202,7 +201,6 @@ final class Umpire: NSObject, ObservableObject {
     /// The page of the toss is open, and then the coin is in the air with the side it will settle on: iPhone hears of both, to have
     /// ready whatever may be said of whoever wins it (src/core/ahead.js tossLines).
     func tossOpen(_ open: Bool) {
-        tossIsOpen = open
         tossing = open ? ["setup": playing.plain, "way": tosses + 1] : nil
         tell()
     }

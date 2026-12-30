@@ -54,6 +54,9 @@ final class Workout: NSObject, HKWorkoutSessionDelegate, HKLiveWorkoutBuilderDel
     private var practice: HKWorkoutSession? = nil
     private var practising = false
     private var given: DispatchWorkItem? = nil
+    /// That one has ended, and not because its page was left: no arm went up for a while, or another app's workout took its place. The page
+    /// closes with it (PractiseArmView), rather than begin another the next time it is looked at, which would end the other app's.
+    var lost: (() -> Void)? = nil
 
     private static let energy = HKQuantityType(.activeEnergyBurned)
     private static let heart = HKQuantityType(.heartRate)
@@ -94,7 +97,7 @@ final class Workout: NSObject, HKWorkoutSessionDelegate, HKLiveWorkoutBuilderDel
     func practise(then: @escaping (Bool) -> Void) {
         practising = true
         given?.cancel()
-        let over = DispatchWorkItem { [weak self] in self?.practised() }
+        let over = DispatchWorkItem { [weak self] in self?.practised(); self?.lost?() }
         given = over
         DispatchQueue.main.asyncAfter(deadline: .now() + Workout.practises, execute: over)
         guard practice == nil, session == nil else { return }
@@ -150,6 +153,12 @@ final class Workout: NSObject, HKWorkoutSessionDelegate, HKLiveWorkoutBuilderDel
                 if Umpire.shared.wantsWorkout { self.tapped() } else { Umpire.shared.left() }
             }
         }
+    }
+
+    /// The app stopped by itself with no match in play: what watchOS gives back is the one an arm was practised in, and nobody is there. With
+    /// nothing collected, it isn't added to Fitness.
+    func forget() {
+        store.recoverActiveWorkoutSession { found, _ in found?.end() }
     }
 
     /// Something was tapped in the match: it is being played, so its workout goes on, or is taken up again.
@@ -233,7 +242,11 @@ final class Workout: NSObject, HKWorkoutSessionDelegate, HKLiveWorkoutBuilderDel
     }
 
     private func gone(_ stopped: HKWorkoutSession) {
-        if practice === stopped { practice = nil }
+        if practice === stopped {
+            practice = nil
+            practised()
+            lost?()
+        }
         // not told to from here
         if session === stopped { Umpire.shared.left() }
         close(stopped)
