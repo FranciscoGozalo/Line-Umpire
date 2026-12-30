@@ -3,6 +3,7 @@
 // they are in their places, Play. In doubles which of the pair serves is asked between the two, as it always is (CourtView's WhoServes).
 // All of it can be said on iPhone instead (src/screens/Opening.js), whichever is nearer.
 
+import Accessibility
 import SwiftUI
 
 /// The warm-up: what is left of it, as large as it goes, then Time; when it is over by the clock on the wall, between the two keys that make it a
@@ -12,7 +13,7 @@ struct WarmView: View {
     @EnvironmentObject private var umpire: Umpire
     @Environment(\.isLuminanceReduced) private var dimmed
     let warm: Warm
-    @State private var asked = Date.distantPast
+    @State private var stepped = Date.distantPast
 
     var body: some View {
         GeometryReader { room in
@@ -25,14 +26,17 @@ struct WarmView: View {
                     VStack(spacing: 0) {
                         Spacer(minLength: 0)
                         // with the wrist down it may be drawn too seldom for seconds
-                        Text(left == 0 ? "Time" : dimmed ? "\((left + 59) / 60) min" : "\(left / 60):\(left % 60 < 10 ? "0" : "")\(left % 60)")
+                        let time = Text(left == 0 ? "Time" : dimmed ? "\((left + 59) / 60) min" : "\(left / 60):\(left % 60 < 10 ? "0" : "")\(left % 60)")
                             .font(.system(size: fit(54, 68), weight: .semibold))
                             .monospacedDigit()
                             .lineLimit(1)
                             .minimumScaleFactor(0.6)
-                            .accessibilityLabel(left == 0 ? "Time" : "Warm-up, \(spoken(left)) left")
-                            .accessibilityValue(left == 0 ? "" : "Ends at \(CourtTimeView.words(warm.until))")
-                            .accessibilityAdjustableAction { way in umpire.nudge(way == .increment ? 1 : -1) }
+                        if left > 0 {
+                            time
+                                .accessibilityLabel("Warm-up, \(spoken(left)) left")
+                                .accessibilityValue("Ends at \(CourtTimeView.words(warm.until))")
+                                .accessibilityAdjustableAction { way in umpire.nudge(way == .increment ? 1 : -1) }
+                        } else { time }
                         Spacer(minLength: 0)
                         if left > 0 {
                             HStack(spacing: 0) {
@@ -52,17 +56,15 @@ struct WarmView: View {
                     }
                 }
                 MainButton(title: "End Warm-Up") {
-                    guard umpire.warming > 0 else { return umpire.warmed() }
-                    asked = Date()
-                    umpire.question = .warmUp
+                    if umpire.warming > 0 { umpire.question = .warmUp } else { umpire.warmed() }
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .onAppear { if umpire.shown == "warmask" { umpire.question = .warmUp } }
         .confirmationDialog("End the warm-up?", isPresented: umpire.asking(.warmUp), titleVisibility: .visible) {
-            // not by the next of a run of taps on +, where this may have come up
-            Button("End Warm-Up") { if Date().timeIntervalSince(asked) > 0.6 { umpire.warmed() } }
+            // not by a low tap in a run of them on +; a second one on End Warm-Up itself is meant
+            Button("End Warm-Up") { if Date().timeIntervalSince(stepped) > 1 { umpire.warmed() } }
             Button("Cancel", role: .cancel) {}
         }
     }
@@ -70,7 +72,11 @@ struct WarmView: View {
     // held down, it goes on by itself
     private func key(_ by: Int, _ symbol: String, _ name: String, _ left: Int, _ fit: Fit) -> some View {
         let can = Warm.can(by, left: left)
-        return Button { umpire.nudge(by) } label: {
+        return Button {
+            stepped = Date()
+            umpire.nudge(by)
+            if let warm = umpire.warm { AccessibilityNotification.Announcement("Ends at \(CourtTimeView.words(warm.until))").post() }
+        } label: {
             Image(systemName: symbol)
                 .font(.system(size: fit(16, 19), weight: .bold))
                 .frame(width: fit(36, 42), height: fit(36, 42))

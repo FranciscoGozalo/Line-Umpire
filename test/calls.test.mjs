@@ -646,13 +646,37 @@ test('a match nobody has opened is called only if it was set up here, or follows
   const first = give(startMatch(setup, at), 0, {}, at + 60000).match;
   const over = endMatch(first, at + 120000).match;
   const next = startMatch(setup, over.at + SOON - 1);
-  assert.equal(calledOn({ match: first, matches: [], calls: '' }, null), false, 'the Watch’s own');
-  assert.equal(calledOn({ match: first, matches: [], calls: first.id }, null), false, 'called already');
-  assert.equal(calledOn({ match: null, matches: [over], calls: over.id }, null), false);
-  assert.equal(calledOn({ match: first, matches: [], calls: '' }, startOf(setup, at)), true, 'set up here');
-  assert.equal(calledOn({ match: first, matches: [], calls: '' }, startOf(setup, at + 1000)), false, 'another, in play when one was set up');
-  assert.equal(calledOn({ match: next, matches: [over], calls: over.id }, null), true, 'the next one');
-  assert.equal(calledOn({ match: startMatch(setup, over.at + SOON), matches: [over], calls: over.id }, null), false, 'an hour later');
-  assert.equal(calledOn({ match: next, matches: [over], calls: '' }, null), false, 'after one that wasn’t called');
-  assert.equal(calledOn({ match: next, matches: [], calls: over.id }, null), false, 'after one since deleted');
+  const called = { calls: over.id, calledAt: over.at };
+  assert.equal(calledOn({ match: first, calls: '', calledAt: 0 }, null), false, 'the Watch’s own');
+  assert.equal(calledOn({ match: first, calls: first.id, calledAt: first.at }, null), false, 'called already');
+  assert.equal(calledOn({ match: null, ...called }, null), false);
+  assert.equal(calledOn({ match: first, calls: '', calledAt: 0 }, startOf(setup, at)), true, 'set up here');
+  assert.equal(calledOn({ match: first, calls: '', calledAt: 0 }, startOf(setup, at + 1000)), false, 'another, in play when one was set up');
+  assert.equal(calledOn({ match: next, ...called }, null), true, 'the next one');
+  assert.equal(calledOn({ match: startMatch(setup, over.at + SOON), ...called }, null), false, 'an hour later');
+  assert.equal(calledOn({ match: next, calls: '', calledAt: 0 }, null), false, 'after one that wasn’t called');
+  assert.equal(calledOn({ match: next, calls: over.id, calledAt: 0 }, null), false, 'as an app from before 1.5.0 (20) kept it, without when');
+});
+
+test('a match ended before a point was played is still one that was called: the next is called too', () => {
+  const setup = { kind: 'singles', players: [['Morag', ''], ['Sam', '']], server: null, format: { sets: 1, warm: 1 } };
+  const at = Date.UTC(2026, 11, 30, 12);
+  const first = startMatch(setup, at);
+  const mine = { match: first, matches: [], people: [], calls: first.id, calledAt: first.at };
+  const word = (more, sentAt) => ({ by: 'watch', sentAt, ...more });
+  const next = startMatch(setup, at + 90000);
+  const begun = (was, cleared) => takeIn(was, word({ match: next, cleared }, at + 90000));
+  // ended on the Watch while it was warming up, and put away there
+  const over = takeIn(mine, word({ match: endMatch(first, at + 70000).match }, at + 70000));
+  const there = begun(takeIn(over, word({ match: null, cleared: first.id }, at + 80000)), first.id);
+  assert.deepEqual(there.matches, [], 'nothing of it is kept');
+  assert.equal(there.match.id, next.id);
+  assert.equal(calledOn(there, null), true);
+  // or ended here
+  const here = begun(letGo(mine, at + 70000, true));
+  assert.deepEqual(here.matches, []);
+  assert.equal(calledOn(here, null), true);
+  // more than an hour later it is another day's
+  const late = takeIn(here, word({ match: startMatch(setup, at + 70000 + SOON) }, at + 70000 + SOON));
+  assert.equal(calledOn(late, null), false);
 });

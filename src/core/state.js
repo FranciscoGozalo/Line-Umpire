@@ -110,13 +110,13 @@ export function leftIn({ match, start }, now) {
 }
 
 /* Whether the match in play is called here though nobody has opened its scoreboard: set up here (start, as it stood before the Watch
-   was heard), or begun within the hour of one that was called (calls), with iPhone still in the bag beside the speaker. */
+   was heard), or begun within the hour of one that was called (calls, as last heard of at calledAt), with iPhone still in the bag beside the
+   speaker. That one may be no finished match: ended in its warm-up, before a point, it isn't kept. */
 export const SOON = 60 * 60 * 1000;
-export function calledOn({ match, matches, calls }, start) {
+export function calledOn({ match, calls, calledAt }, start) {
   if (!match || match.id === calls) return false;
   if (start && match.id >= start.id) return true;
-  const last = (matches || []).find((m) => m.id === calls);
-  return !!last && match.id > last.id && match.at - last.at < SOON;
+  return !!calls && match.id > calls && match.at - calledAt < SOON;
 }
 
 export const readMatches = (list) => (Array.isArray(list) ? list.map(readMatch).filter(Boolean) : []);
@@ -139,6 +139,7 @@ export function takeIn(mine, theirs) {
   const heard = Number(theirs.renamed) || 0;
   const told = asNamed(readMatch(theirs.match), out.renames, heard);
   if (typeof theirs.cleared === 'string' && theirs.cleared) out.cleared = theirs.cleared;
+  if (told && told.id === out.calls) out.calledAt = told.at;
   const { start, ended } = out;
   let here = !!told && !!ended && told.id === ended.id; // ended here, or let go of
   if (here && !isOver(told) && (told.at > ended.at || (start && theirs.refused === start.id))) {
