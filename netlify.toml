@@ -46,3 +46,15 @@
   for = "/.well-known/apple-app-site-association"
   [headers.values]
     Content-Type = "application/json"
+
+# The ground's pictures (web/site/ground/, the light; the lines), kept in the browser for a month. Netlify has a browser ask again for
+# every file on every page, so the light came up a moment after the words on each page of a visit, not on the first alone. A picture that
+# changes takes a new name. The Tennis Broker's site keeps its own the same way.
+[[headers]]
+  for = "/site/ground/*"
+  [headers.values]
+    Cache-Control = "public, max-age=2592000"
+[[headers]]
+  for = "/site/ground-lines.svg"
+  [headers.values]
+    Cache-Control = "public, max-age=2592000"

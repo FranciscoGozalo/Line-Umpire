@@ -17,8 +17,8 @@
 /* the promise is two lines at every width, "Your own umpire," and "on every court.": the first is 8.19 times its type's size wide, so the
    type is sized from the room there is for it (a page keeps 18px either side) */
 .first h1{font-size:clamp(34px,calc((100vw - 36px)/8.3),72px);line-height:1.02;letter-spacing:-.03em}
-.first h2{font-size:36px;line-height:1.08;letter-spacing:-.022em}
-@media(min-width:600px){.first h2{font-size:44px}}@media(min-width:900px){.first h2{font-size:52px}}
+.first h2{font-size:min(36px,10.9vw);line-height:1.08;letter-spacing:-.022em}
+@media(min-width:600px){.first h2{font-size:44px}}@media(min-width:900px){.first h2{font-size:min(52px,5.55vw)}}
 .keep{display:inline-block} /* a sentence that goes to the next line whole, where it fits there */
 .kicker{font-size:17px;line-height:22px;font-weight:600;color:var(--you);margin-bottom:12px}
 .lead{font-size:19px;line-height:1.45;color:var(--soft);text-wrap:pretty}
@@ -179,10 +179,11 @@
 .tiles .icon{flex:none;color:var(--you)}
 .tiles h3{font-size:16px;line-height:21px;font-weight:600;letter-spacing:-.01em}
 .tiles p{font-size:14px;line-height:20px;color:var(--soft);text-wrap:pretty}
-.tile{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:6px;width:100%;min-height:44px;margin:0;padding:10px 26px 10px 8px;border:0;border-radius:14px;background:none;color:inherit;font:inherit;letter-spacing:inherit;text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.tile{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:6px;width:100%;min-height:44px;margin:0;padding:10px 8px;border:0;border-radius:14px;background:none;color:inherit;font:inherit;letter-spacing:inherit;text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .tile::after{content:'';position:absolute;right:12px;top:18px;width:7px;height:7px;border:solid var(--you);border-width:0 2px 2px 0;opacity:.6;transform:rotate(45deg);transition:transform .25s ease,top .25s ease,opacity .25s ease}
 .tile[aria-expanded=true]{color:var(--you)}.tile[aria-expanded=true]::after{top:23px;opacity:1;transform:rotate(-135deg)}
 .tile:active{background:var(--edge)}
+.tile,.asked summary{overflow-wrap:anywhere} /* a name longer than its room, a phone's text doubled, goes on to the next line */
 @media(max-width:599px){
  .taps .tiles{grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-flow:row dense;gap:0 8px;padding:10px 8px}
  .taps .tiles li{display:contents}
@@ -237,7 +238,7 @@
 /* The Tennis Broker, by the same developer: a card in its own deep green, dark in either appearance, with its iPhone picture whole beside the
    words */
 .companion-card{color-scheme:dark;color:#fff;overflow:hidden;border-radius:22px;background:radial-gradient(60% 90% at 100% 0,rgba(215,242,74,.16),transparent 70%),linear-gradient(#2F6B4F,#235540);display:grid;grid-template-columns:minmax(0,1fr);gap:32px;padding:28px 22px 32px;justify-items:center}
-.companion-words{align-self:center}
+.companion-words{align-self:center;max-width:100%}
 .companion-name{display:flex;align-items:center;gap:12px;font-size:17px;font-weight:600}
 .broker-mark{flex:none;width:44px;height:44px;border-radius:11px;background:#D7F24A url(/site/broker-icon.svg) center/cover no-repeat}
 .first .companion h2{font-size:34px;margin-top:18px}
@@ -249,4 +250,4 @@
 @media(min-width:1600px){.companion .device{width:261px}}
 
 /* narrower than any phone: one read at 150 or 200 per cent. The headlines, large already, give way first */
-@media(max-width:319px){.first h1,.first h2,.first .companion h2{font-size:10vw}}
+@media(max-width:319px){.first h1,.first h2,.first .companion h2{font-size:10vw}.taps .tiles,.watches{grid-template-columns:minmax(0,1fr)}.device.iphone{max-width:calc(100vw - 24px)}}

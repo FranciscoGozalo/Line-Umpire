@@ -73,7 +73,10 @@ header.on::before{opacity:1}
 .plain svg{width:18px;height:18px}
 
 main{padding-block:14px 40px}
-h1,.h1{font-size:34px;line-height:1.15;letter-spacing:-.026em;font-weight:700}
+h1,.h1{font-size:34px;line-height:1.15;letter-spacing:-.026em;font-weight:700}h1,h2,.h1{overflow-wrap:anywhere}
+/* No word is wider than what it stands in: a page read at twice its size is 197 points across on iPhone, and a phone can double its text
+   alone. As The Tennis Broker's. */
+body{overflow-wrap:break-word}@media(max-width:319px){h1,.h1{font-size:10.6vw}}
 .two{display:grid;gap:30px 40px;grid-template-columns:minmax(0,1fr)}
 .stack{display:grid;gap:16px;align-content:start}
 .panel{background:var(--panel);border:1px solid var(--edge);border-radius:24px;box-shadow:0 5px 18px var(--shade);overflow:hidden}
@@ -100,7 +103,7 @@ li:first-child>.row{border-top:0}
 .card{position:relative;border-radius:28px;overflow:hidden;color:#fff;background:linear-gradient(#255A45,#1A4331);border:1px solid rgba(255,255,255,.13);box-shadow:0 8px 22px var(--cast);padding:20px 22px 16px;--c-soft:rgba(255,255,255,.86);--c-faint:rgba(255,255,255,.6)}
 .card::before{content:'';position:absolute;right:-150px;top:-150px;width:420px;height:300px;background:radial-gradient(closest-side,rgba(215,242,74,.16),transparent);pointer-events:none}
 .card .h1,.card h1{position:relative}
-.big{display:flex;gap:.36em;font-size:min(52px,calc((100vw - 82px)/7.8));white-space:nowrap;line-height:1.12;font-weight:600;letter-spacing:-.045em;color:var(--c-faint);margin-top:6px}.big b{color:var(--lime);font-weight:600}
+.big{display:flex;flex-wrap:wrap;gap:0 .36em;font-size:min(52px,calc((100vw - 82px)/7.8));white-space:nowrap;line-height:1.12;font-weight:600;letter-spacing:-.045em;color:var(--c-faint);margin-top:6px}.big b{color:var(--lime);font-weight:600}
 .tale{font-size:19px;line-height:1.36;color:var(--c-soft);margin-top:8px;text-wrap:pretty}
 .over{display:flex;justify-content:space-between;gap:12px;margin-top:18px;font-size:15px;min-height:22px}.over b{font-weight:600}.over span{color:var(--c-soft)}
 .flow{position:relative;touch-action:pan-y;cursor:crosshair;margin-top:4px}
@@ -134,18 +137,17 @@ dialog h2{font-size:26px;letter-spacing:-.025em;line-height:1.15}dialog p{color:
 dialog .plain{width:100%;min-height:50px;border-radius:25px;font-size:16px}
 .toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translate(-50%,20px);background:var(--ink);color:var(--bg);border-radius:24px;padding:13px 22px;font-weight:500;opacity:0;transition:.25s;pointer-events:none;z-index:9;white-space:nowrap}
 .toast.on{opacity:1;transform:translate(-50%,0)}
-/* The foot, as The Tennis Broker's: its links in the middle, in pairs that never break, so no dot is left at a line's end: one line where
+/* The foot, as The Tennis Broker's: its links in the middle, in pairs each kept whole, so no dot is left at a line's end: one line where
    they fit, and on a phone a pair to a line, Accessibility between the two; then the other app by name, and the credits. */
-footer{font-size:14px;line-height:20px;color:var(--soft)}
+footer{font-size:14px;line-height:20px;color:var(--soft);overflow-x:clip}
 footer .wrap{display:grid;gap:10px;justify-items:center;text-align:center;padding-block:32px max(28px,env(safe-area-inset-bottom))}
 footer nav a{display:inline-block;min-height:44px;padding:12px 4px;color:var(--tint)}
-footer nav .pair-of{white-space:nowrap}
+footer nav .pair-of{display:inline-block;max-width:100%}
 @media(max-width:599px){footer nav .pair-of{display:block}footer nav .dot-of{display:none}}
 /* longer words: on the narrowest screens each has a line of its own, as on The Tennis Broker's site */
-@media(max-width:299px){footer nav .pair-of{white-space:normal}}
 @media(max-width:359px){footer:is(:lang(es),:lang(pt)) nav .pair-of a{display:block}footer:is(:lang(es),:lang(pt)) nav .dot-in{display:none}}
 footer .also{padding:2px 8px;text-wrap:balance}
-footer .also a{position:relative;color:var(--tint);white-space:nowrap}footer .also a::before{content:'';position:absolute;inset:-12px -6px}
+footer .also a{position:relative;color:var(--tint);white-space:nowrap}footer .also a::before{content:'';position:absolute;inset:-14px -6px}
 footer .credit{font-size:12px;line-height:18px;max-width:60em;text-wrap:pretty}
 .wideonly{display:none}
 @media(min-width:900px){
