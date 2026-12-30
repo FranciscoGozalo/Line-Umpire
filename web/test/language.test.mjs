@@ -10,7 +10,7 @@ import { recordsOf } from '../../src/core/history.js';
 import { endMatch, sideNames } from '../../src/core/match.js';
 import { playedOut } from '../../src/core/sample.js';
 import { CHROME, LANGS, WRITTEN, brokerIn, linksIn, pathIn } from '../shared/chrome.js';
-import { decide } from '../shared/decide.js';
+import { decide, takenAlong } from '../shared/decide.js';
 import { eachUnit, unitsOf } from '../shared/units.js';
 import { WORDS, speaks } from '../site/tongue.js';
 
@@ -38,6 +38,15 @@ test('a visitor reads the language chosen with the flag, else the tab’s, else 
   assert.deepEqual(decide({ page: '', offered: LANGS, tags: ['es-ES'] }), { want: 'es', current: 'es', go: null, note: false, family: false });
   assert.deepEqual(decide({ page: 'en', offered: LANGS, tags: ['es-ES'] }), { want: 'es', current: 'es', go: null, note: true, family: false });
   assert.equal(decide({ page: 'en', offered: LANGS, tags: ['en'] }).note, false);
+});
+
+test('someone who chose English on a phone in another language takes it along to The Tennis Broker’s site', () => {
+  const broker = 'https://the-tennis-broker.netlify.app/';
+  const along = (href, over) => takenAlong(href, { offered: LANGS, ...over });
+  assert.equal(along(broker, { current: 'en', tags: ['pt-BR'] }), `${broker}?lang=en`);
+  assert.equal(along(`${broker}voices.html`, { current: 'en', tags: ['es-ES', 'en'] }), `${broker}voices.html?lang=en`);
+  assert.equal(along(`${broker}?lang=en`, { current: 'en', tags: ['pt-BR'] }), `${broker}?lang=en`, 'touched, then followed: once');
+  for (const as of [{ current: 'en', tags: ['en-GB'] }, { current: 'en', tags: ['de-DE'] }, { current: 'es', tags: ['es-ES'] }]) assert.equal(along(broker, as), broker);
 });
 
 test('an address stays in the language it is read in, where there is a page in it', () => {

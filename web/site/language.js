@@ -7,8 +7,8 @@
       one address, and put the words in as they open (tongue.js); until they have, nothing of the English is shown.
    3. It draws the switch in the bar, before the account: the flag of the language being read, in the same glass; a tap opens the
       languages, each by its own name. A page in English alone (the Terms) says so in the visitor's. */
-import { CHROME, LANGS } from '../shared/chrome.js';
-import { decide } from '../shared/decide.js';
+import { brokerIn, CHROME, LANGS } from '../shared/chrome.js';
+import { decide, takenAlong } from '../shared/decide.js';
 import './light.js';
 
 const KEY = 'umpire:siteLanguage';
@@ -32,7 +32,8 @@ const page = root.dataset.language || '';
 const asked = new URLSearchParams(location.search).get('lang') || '';
 // named in full for a search engine; followed here on this site's own address
 const alternates = Object.fromEntries([...document.querySelectorAll('link[rel="alternate"][hreflang]')].filter((l) => LANGS.includes(l.hreflang)).map((l) => [l.hreflang, new URL(l.href).pathname]));
-const d = decide({ page, alternates, asked, chosen: read('localStorage'), tab: read('sessionStorage'), tags: navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language], offered: LANGS });
+const tags = navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language];
+const d = decide({ page, alternates, asked, chosen: read('localStorage'), tab: read('sessionStorage'), tags, offered: LANGS });
 const words = CHROME[d.current];
 
 // An address with what this one carries after it, but for ?lang=, which it answers.
@@ -48,6 +49,13 @@ if (d.go) location.replace(carried(d.go));
 if (page && d.family) write('sessionStorage', page);
 else if (LANGS.includes(asked)) write('sessionStorage', asked);
 window.umpireLanguage = { want: d.want, current: d.current, show };
+// As the link is touched, so that opening it in a new tab goes there too.
+for (const touched of ['pointerdown', 'click']) {
+  document.addEventListener(touched, (e) => {
+    const a = e.target.closest?.(`a[href^="${brokerIn('en')}"]`);
+    if (a) a.href = takenAlong(a.href, { current: d.current, tags, offered: LANGS });
+  }, true);
+}
 
 function choose(lang) {
   write('localStorage', lang);
