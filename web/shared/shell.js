@@ -31,8 +31,9 @@ export const footIn = (lang, store = APP_STORE) => {
 /* lang: the language it is written in; own: it puts its own words in, in whichever the reader has (your matches, a match's link).
    title: the page's own, or null for the first page. index: whether search engines may list it: never somebody's matches. path: its own
    address, for those listed. first: the first page, which has a look and a script of its own and runs edge to edge. store: where the
-   app is sold, as the site was built (shared/store.js unless a test builds with another). */
-export function shell({ lang = 'en', own = false, title = null, about = null, main = '<div class="wait"></div>', index = false, script = true, path = null, first = false, store = APP_STORE }) {
+   app is sold, as the site was built (shared/store.js unless a test builds with another). follow: a match's link, which may be to one being
+   played (site/live.css). */
+export function shell({ lang = 'en', own = false, title = null, about = null, main = '<div class="wait"></div>', index = false, script = true, path = null, first = false, follow = false, store = APP_STORE }) {
   const c = CHROME[lang];
   const name = title ? `${title} – ${NAME}` : `${NAME}: ${c.promise}`;
   const at = path == null ? null : `${SITE}${pathIn(lang, path)}`;
@@ -61,7 +62,7 @@ ${others}${index ? '' : '<meta name="robots" content="noindex">\n'}${index && at
 <link rel="apple-touch-icon" href="/icon.png">
 <link rel="stylesheet" href="/style.css">
 <script src="/language.js"></script>
-${first ? '<link rel="stylesheet" href="/first.css">\n' : ''}${script ? '<script src="/app.js" defer></script>\n' : ''}${first ? '<script src="/first.js" defer></script>\n' : ''}</head>
+${first ? '<link rel="stylesheet" href="/first.css">\n' : ''}${follow ? '<link rel="stylesheet" href="/live.css">\n' : ''}${script ? '<script src="/app.js" defer></script>\n' : ''}${first ? '<script src="/first.js" defer></script>\n' : ''}</head>
 <body>
 <a class="skip" href="#page">${c.skip}</a>
 <div class="whole">

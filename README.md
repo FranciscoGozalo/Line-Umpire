@@ -1322,6 +1322,24 @@ for reading a players list (src/broker.js).
 - **A match followed live**: Follow Live, a link made while it is played, shows its score as it goes, asked for every six seconds, and becomes the finished
   match's own page when it is over (`live` in the migration; PUT /api/live). With Initials it names nobody. One that is played again after
   that, a match point taken back or a match let go of and finished another day, is followed again at the same address.
+- **As on television** (Francisco, 30 December 2026: "provide stats as it's being played, like we see on tv matches"; then, of the mock, "The
+  follow live on the web (complete and release"). The page of a match being played (`site/live.js`, `site/live.css`, sent with a link's page
+  alone) has, under the board, what the match hangs on: Break Point, or Set Point and Match Point with whose they are; the line of the match
+  in the board itself; a sentence; and one figure at a time.
+  - **The figure** is chosen by what has just happened (`src/core/tv.js`, `showOf`): a set's own at its end, Break Points Won at a break, an ace,
+    a run of points, three in turn at a change of ends, else the two sides' widest apart. It is worked out from the points and nothing else, so
+    everybody who follows sees the same.
+  - **Show All** opens every statistic on that same card, the one on show gliding to its place among them; each new point then moves only the
+    figures it changed. It opens as it was left.
+  - **The sentence** (`src/core/sofar.js`, `soFar`) is new as each game ends, and another of three each time the page is opened: what the game
+    meant, the match until now, what comes next. They are Umpire's own words, in the reader's language, and only what the score can say: of
+    games nobody saw, how the set stands and no more. No sparkles: nothing of it is written by an AI (Parked, below, for what that would take).
+  - **Hear the Calls** says each new point in The Tennis Broker voice, from the umpire's own recordings (`public/voice`, 195 MP3s made by
+    `tools/voice.mjs` from the app's masters; `site/heard.js`), in English in every language. The last point alone when several come at once.
+  - **The last point** is seen on the board for ten seconds before the finished match's page takes its place; a match ended by hand goes there at
+    once. While somebody reads further down, nothing under their thumb moves.
+  - Held by `test/tv.test.mjs`, `test/sofar.test.mjs`, the site's tests (each language against the English, every recording there) and its walk.
+    Played through in a browser at fifteen sizes in the three languages: nothing cut, crossed or past an edge, every figure the match's own.
 - **Live** at the-tennis-umpire.netlify.app since 27 December 2026 (Francisco: "same domain style except instead of the Tennis broker;
   Umpire instead"). A passkey belongs for good to the address it was made at, and the address is among the app's Associated Domains, so it
   never changes. The Privacy Policy and the Terms of Service (pages/) have Francisco's yes (27 December 2026: "Terms and privacy are ok"); a
@@ -1344,16 +1362,15 @@ found is kept here so that it needn't be found again.
   iPhone of its own. What Line Umpire had of this is in this repository's history (3d905f8).
 - **A few minutes filmed from there**, to see how often a free model finds the ball before anything is made of it.
 
-Then, the same evening, after two mocks (Francisco: "Park that idea for now"):
+Then, the same evening, after two mocks (Francisco: "Park that idea for now", then "what we are parking is the follow live from the app"; on
+the web it is built, above):
 
-- **Follow Live as on television**: under the board, one figure at a time, chosen by what has just happened (a set's own figures at its end,
-  Break Points Won at a break, a run of points, three in turn at a change of ends); Show All, which opens every statistic on the same card, each
-  new point moving only what it changed; Hear the Calls, from the umpire's own recordings; and a sentence on the match after every game. A web
-  page can't use Apple Intelligence, so iPhone would write that one at the court and send it with the score. Apple limits how often an app in the
-  background may ask on battery, without saying how much, so Umpire's own words would stand in. Sending it changes the Privacy Policy.
 - **Following in the app, and on a follower's Lock Screen.** A match's link would open Umpire where it's installed (`applinks`, beside the
   `webcredentials` it has now). The Lock Screen's score is made (`targets/live`), but a follower's iPhone isn't at the court, so the server
   would tell it through Apple: a channel for each match, one message to everybody on it (iOS 18), with the push capability on the App ID and an
   APNs key on the server. A Live Activity lasts eight hours at most, and Apple limits how often one is updated, so games, breaks and sets
   would go first.
+- **A sentence by Apple Intelligence on the followed page.** A web page can't use it, so iPhone would write it at the court and send it with the
+  score. Apple limits how often an app in the background may ask on battery, without saying how much, so Umpire's own words, which the page has
+  now, would stand in. Sending it changes the Privacy Policy, which says that what is written on iPhone isn't sent anywhere.
 - **The calls turned on or off from the Watch**, a row on the page below the score; and **a let that replays the point** with a tap.

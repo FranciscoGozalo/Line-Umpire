@@ -4,6 +4,7 @@
 import { hours } from '../../src/core/stats.js';
 import { recordsOf } from '../../src/core/history.js';
 import { LIVELY } from '../../src/core/wash.js';
+import { finished, lasts, away, show } from './live.js';
 import { playerOf, tallyOf } from '../../src/core/players.js';
 import { CHROME, pathIn } from '../shared/chrome.js';
 import { accountIn, esc, footIn, tabsIn } from '../shared/shell.js';
@@ -98,7 +99,10 @@ function pace(lively) {
 }
 
 function linkPage() {
-  if (link.live) { livePage(); return; }
+  if (link.live) livePage();
+  else if (!lasts(toAnyone(link.match), linkPage)) finished(overPage);
+}
+function overPage() {
   pace(false);
   const m = toAnyone(link.match);
   const others = seatsIn(link.match).filter((s) => s.side || s.i);
@@ -124,10 +128,7 @@ function livePage() {
   const quiet = Date.now() - m.at > QUIET;
   const news = link.lost ? t('No connection. Trying again.') : quiet ? t('Last heard at {time}', { time: new Date(m.at).toLocaleTimeString(lang === 'en' ? [] : LOCALE, { hour: 'numeric', minute: '2-digit' }) }) : m.won ? '' : t('The first point is on its way.');
   page.className = 'wrap open';
-  const on = document.activeElement && document.activeElement.type === 'range'; // whoever is moving along the line stays on it
-  page.innerHTML = `<div class="stack" style="max-width:860px;margin:0 auto">${boardOf(m, news)}${m.won.length >= 8 ? figuresOf(m) : ''}<p class="foot">${t('Each point comes here as it’s scored on Apple Watch. Afterwards this link shows the match.')}</p></div>`;
-  drawFlow(m);
-  if (on) page.querySelector('.flow input')?.focus();
+  show(m, { news, toast });
   pace(true);
 }
 async function hearMore(back) {
@@ -139,10 +140,10 @@ async function hearMore(back) {
   try {
     const got = await ask('GET', `shared/${encodeURIComponent(token)}?at=${encodeURIComponent(link.mark)}`);
     if (link?.token !== token) return;
-    if (!got.same) { link = { token, ...got }; draw(); document.title = `${said(link.match, link.live).title} – ${NAME}`; } else if (lost) { link.lost = false; draw(); }
+    if (!got.same) { link = { token, ...got }; draw(); document.title = `${said(link.match, link.live).title} – ${NAME}`; } else if (lost || link.live) { link.lost = false; draw(); } // (when the last point came may be worth saying by now)
   } catch (e) {
     if (link?.token !== token) return;
-    if (e.status === 404) { link = null; troublePage(e); return; }
+    if (e.status === 404) { link = null; away(); troublePage(e); return; }
     if (!lost && link.live) { link.lost = true; draw(); }
     next = setTimeout(hearMore, EACH, back); // a phone just woken may have no signal yet
     return;
@@ -182,9 +183,9 @@ async function go(top = true) {
     if (what === 'm' && link?.token !== which) { page.innerHTML = '<div class="wait"></div>'; link = { token: which, ...(await ask('GET', `shared/${encodeURIComponent(which)}`)) }; }
     if (!me && (was.in || (mine && !go.asked))) { go.asked = true; await load().catch((e) => { if (e.status !== 401 && mine) throw e; }); }
     draw = what === 'm' ? linkPage : !mine ? sample : !me ? signedOutPage : what === 'players' ? playersPage : () => matchesPage(which, new URLSearchParams(search));
-    if (what !== 'm') pace(false);
+    if (what !== 'm') { pace(false); away(); }
     draw();
-  } catch (e) { draw = () => {}; troublePage(e); }
+  } catch (e) { draw = () => {}; away(); troublePage(e); }
   bar();
   clearTimeout(next);
   if (what === 'm' && going()) next = setTimeout(hearMore, EACH);
@@ -337,5 +338,5 @@ addEventListener('scroll', () => $('top').classList.toggle('on', scrollY > 12), 
 dress();
 about();
 let width = innerWidth;
-addEventListener('resize', () => { if (innerWidth !== width) { width = innerWidth; draw(); } });
+addEventListener('resize', () => { if (innerWidth !== width) { width = innerWidth; if (!$('tv')) draw(); } }); // (live.js sees to its own)
 go(false);

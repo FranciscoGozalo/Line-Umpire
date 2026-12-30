@@ -10,10 +10,14 @@ import { join } from 'node:path';
 import { after, before, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { recordings } from '../../src/core/calls.js';
+import { playedOut } from '../../src/core/sample.js';
+import { endMatch } from '../../src/core/match.js';
 import { CHROME, LANGS, PATHS, TAGS, pathIn } from '../shared/chrome.js';
 import { shell } from '../shared/shell.js';
 import { NAME, SITE } from '../shared/site.js';
 import { APP_STORE } from '../shared/store.js';
+import { called } from '../site/heard.js';
+import { CALLED } from '../tools/voice.mjs';
 
 const web = fileURLToPath(new URL('..', import.meta.url));
 const ADDRESS = 'https://apps.apple.com/app/id6840455085';
@@ -245,7 +249,7 @@ test('the light on the ground is the app’s own, and moves as the app’s does'
   assert.match(js, /import \{ LIVELY \} from '\.\.\/\.\.\/src\/core\/wash\.js';/);
   assert.match(js, /a\.updatePlaybackRate\(lively \? LIVELY : 1\)/);
   assert.match(js, /function livePage\(\) \{(?:(?!\n\}\n)[\s\S])*\n  pace\(true\);\n\}/, 'a match being played');
-  assert.match(js, /if \(link\.live\) \{ livePage\(\); return; \}\n  pace\(false\);/, 'and calm again once it is over');
+  assert.match(js, /if \(link\.live\) livePage\(\);\n  else if \(!lasts\([^\n]+\)\) finished\(overPage\);\n\}\nfunction overPage\(\) \{\n  pace\(false\);/, 'and calm again once it is over');
   assert.ok(LIVELY > 1);
 });
 
@@ -355,4 +359,24 @@ test('an iPhone that stops at iOS 16 has no light-dark(): the page’s colours a
   assert.deepEqual([Object.keys(day), Object.keys(night)], [names, names], 'every colour that has two');
   for (const name of names) assert.ok(written.includes(`${name}:light-dark(${day[name]},${night[name]})`), `${name} as it is written`);
   assert.ok(!/(^|[;{])(color|background|border(-color)?|fill|stroke):[^;}]*light-dark\(/.test(readFileSync(join(web, 'site', 'style.css'), 'utf8').replace(written, '')), 'and no other rule takes a colour from light-dark() itself');
+});
+
+test('whoever hears a match’s calls has every recording they may need, and no others are sent', () => {
+  const sent = readdirSync(join(web, 'public', 'voice')).map((f) => f.replace(/\.mp3$/, ''));
+  assert.deepEqual(sent.sort(), [...CALLED].sort(), 'node tools/voice.mjs');
+  const heard = new Set();
+  const formats = [{}, { sets: 3 }, { sets: 1, games: 6 }, { sets: 1, games: 8 }, { sets: 1, games: 0 }, { sets: 3, games: 4 }, { deciding: true }, { sets: 5 }];
+  for (let i = 0; i < 48; i++) {
+    const m = playedOut({ at: '2026-12-20T10:00:00.000Z', players: i % 3 ? [['Morag', ''], ['Ewan', '']] : [['', ''], ['', '']], seed: 5 + i * 11, edge: [0, 0.1, -0.1, 0.25][i % 4], final: i % 2 ? 'tiebreak' : 'set', format: formats[i % 8], shots: true, faults: true });
+    for (let n = 0; n <= m.won.length; n++) {
+      const cut = (x) => (x ? x.slice(0, n) : x);
+      const at = { ...m, won: cut(m.won), when: cut(m.when), faults: cut(m.faults), shots: cut(m.shots), order: '', at: n ? m.when[n - 1] : m.at };
+      const said = called(at);
+      assert.equal(!said.length, !n, `match ${i}: something is said of point ${n}`);
+      said.forEach((id) => heard.add(id));
+      if (n && n < m.won.length && n % 7 === 0) for (const by of [null, 0, 1]) called(endMatch(at, at.at, by).match).forEach((id) => heard.add(id));
+    }
+  }
+  assert.ok(heard.size > 80, `${heard.size} heard`);
+  assert.deepEqual([...heard].filter((id) => !sent.includes(id)), []);
 });

@@ -1,0 +1,209 @@
+/* Follow Live, as on television (live.js): what is new beside the site's own style.css, whose card, board, panel and rows it uses as they
+   are. Only a match's link asks for it, and only while the match is being played (body.follow).
+
+   The board and the figure fill the first screen between them, under one another, or side by side where a screen is wide and lying down.
+   Whatever has a height of its own has it first; what is left goes to the match's line and the figure, so nothing under them ever moves as
+   one figure gives way to the next. */
+.follow{--svh:1vh;--around:64px;--foot:12px}
+@supports(height:1svh){.follow{--svh:1svh}}
+@keyframes saying{50%{opacity:.35}}
+.follow{
+.tv{--name:clamp(20px,min(5.4vw,3.4*var(--svh)),48px);--digit:clamp(24px,min(6.4vw,4*var(--svh)),58px);
+ --title:clamp(18px,min(5vw,2.5*var(--svh)),30px);--word:clamp(15px,min(4vw,1.9*var(--svh)),22px);--figure:clamp(46px,min(17vw,8.4*var(--svh)),128px);
+ --told:clamp(16px,min(4.35vw,2.1*var(--svh)),22px);--air:clamp(11px,1.7*var(--svh),18px);
+ --small:clamp(15px,min(3.9vw,1.7*var(--svh)),20px);--pad:clamp(18px,5.6vw,34px);
+ display:flex;flex-direction:column;gap:12px;max-width:860px;margin-inline:auto;
+ min-height:min(100*var(--svh) - var(--around) - var(--foot),190vw)} /* (no taller than a phone is, in a window as tall as the page) */
+.every{max-width:860px;margin:16px auto 0;padding-inline:clamp(18px,5.6vw,34px)}
+
+/* ---------- the board ---------- */
+.tv .card{flex:3 1 auto;display:flex;flex-direction:column;padding:14px var(--pad)}
+.head{position:relative;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 12px;min-height:36px}
+.head .sides{margin:0;font-size:var(--small)}
+.tv .board{margin-top:6px;font-size:calc(var(--digit)*.7)} /* (what the site's own rule for a narrow board goes by) */
+.tv .side{font-size:var(--digit);padding-block:clamp(8px,1.4*var(--svh),20px);min-height:calc(1.15em + 12px + 2*clamp(8px,1.4*var(--svh),20px) + 1px)}.tv .side .who{display:flex;align-items:baseline;font-size:var(--name)}.tv .who>:first-child{overflow:hidden;text-overflow:ellipsis}.tv .who>:last-child{flex:none}
+.tv .side b>span{display:inline-block}
+.tv .side b:empty{display:none}.side .won{color:#fff}
+.second{margin-left:.45em;font-size:.62em;font-weight:500;letter-spacing:-.01em;color:var(--c-soft);vertical-align:.14em}
+
+/* what the next point may win */
+.tv .over{position:relative;flex-wrap:nowrap;align-items:center;margin-top:clamp(8px,1.4*var(--svh),18px);min-height:max(30px,1.8em);font-size:var(--small)}
+.tv .over b{white-space:nowrap;transition:opacity .25s}
+.tag{position:absolute;right:0;top:0;min-height:max(30px,1.8em);padding:0 .8em;display:grid;align-items:center;border-radius:.66em;background:var(--lime);font-weight:600;line-height:1.3;white-space:nowrap;transition:opacity .25s,background-color .25s}
+.tag[hidden]{display:none}
+.tv .over.tight:not(.along) b{position:absolute;opacity:0}.over.tight.along .tag{opacity:0}
+.over.tight:not(.along) .tag{position:static;margin-left:auto;padding-block:.2em;white-space:normal}
+.tv .over .tag{color:var(--onLime)}
+.tag.theirs{background:#fff}
+.graph{position:relative;--least:clamp(52px,11*var(--svh),86px);flex:1 1 var(--least);min-height:var(--least)}
+.graph>div{position:absolute;inset:0;display:flex;flex-direction:column}
+.graph .flow{flex:1;min-height:0}.graph .under{flex:none}
+
+/* glass, on the card */
+.tools{flex:none;display:flex;gap:8px;margin-left:auto}
+.glass{position:relative;flex:none;height:36px;min-width:36px;padding:0 14px 0 11px;display:inline-flex;align-items:center;justify-content:center;gap:7px;border-radius:18px;font-size:14px;font-weight:600;white-space:nowrap;color:#fff;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.22);-webkit-backdrop-filter:blur(12px) saturate(1.5);backdrop-filter:blur(12px) saturate(1.5);transition:background-color .25s,border-color .25s,color .25s}
+.glass::after{content:'';position:absolute;inset:-5px} /* 44 points to a finger */
+.glass svg{width:19px;height:19px;flex:none}
+.glass:active{opacity:.6}
+.glass.on{color:var(--lime);background:rgba(6,30,20,.42);border-color:rgba(215,242,74,.5)}
+.glass g path{transition:opacity .25s}
+.glass:not(.on) g path+path{opacity:.75}
+.glass.saying g path{animation:saying 1.3s ease-in-out infinite}.glass.saying g path+path{animation-delay:.18s}
+.larger{padding:0;width:36px;display:none}.larger .in{display:none}&.full .larger .in{display:inline}&.full .larger .out{display:none}
+@media(hover:hover){.glass:hover{background:rgba(255,255,255,.14)}.glass.on:hover{background:rgba(6,30,20,.56)}}
+@media(prefers-reduced-transparency:reduce){.glass,.glass:hover{background:#2C5F4A}.glass.on,.glass.on:hover{background:#12382A}}
+@media(max-width:389px){.head{column-gap:8px}.hear{padding-inline:9px 12px;gap:6px}}
+@media(max-width:359px){.hear{padding-inline:7px 10px;gap:5px;font-size:13px}}
+/* a little closer where its words and where the match is only just don't fit side by side, and its picture alone where they can't (live.js roomFor) */
+.snug{column-gap:8px}.snug .hear{padding-inline:8px 11px;gap:5px}
+.short .hear{padding:0;width:36px}.short .hear span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+
+/* ---------- the match so far, in a sentence ---------- */
+.column{position:relative;flex:2 1 auto;min-width:0;min-height:min-content;display:flex;flex-direction:column}
+.alone .column{display:none}
+.figure{position:relative;flex:1 1 auto;min-height:min-content;display:flex;flex-direction:column;overflow:clip}
+.word{--row:1.36;flex:none;display:grid;align-content:center;align-items:center;margin-inline:var(--pad);padding-block:var(--air) calc(var(--air) - 1px);min-height:calc(var(--rows,2)*1em*var(--row) + 2*var(--air));border-bottom:1px solid var(--line);font-size:var(--told);line-height:var(--row);font-weight:500;letter-spacing:-.018em}
+.word>p{grid-area:1/1;text-wrap:balance}
+.word i{display:inline-block;font-style:normal}
+
+/* ---------- what is up, and the way to all of them ---------- */
+.naming{position:relative;z-index:3;flex:none;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:clamp(7px,1.3*var(--svh),14px) var(--pad) 0}
+.naming h2{display:grid;align-items:center;min-width:0;font-size:var(--title);line-height:1.25;font-weight:600;letter-spacing:-.02em}
+.naming .matters{justify-self:start;padding:.2em .6em;margin-left:-.12em;border-radius:.5em;background:var(--lime);color:var(--onLime);font-size:.84em}.naming .theirs{background:var(--ink);color:var(--bg)}
+.all{position:relative;flex:none;height:36px;padding:0 12px 0 13px;display:inline-flex;align-items:center;gap:7px;border-radius:18px;background:var(--fill);font-size:14px;font-weight:600;white-space:nowrap;transition:background-color .15s}
+.all::after{content:'';position:absolute;inset:-4px}
+.all:active{opacity:.6}
+.all svg{width:12px;height:12px;flex:none;transition:rotate .5s cubic-bezier(.32,.72,0,1)}.all[aria-expanded=true] svg{rotate:-180deg}
+.either{display:grid;justify-items:end;width:var(--more);transition:width .5s cubic-bezier(.32,.72,0,1)}.either>span{grid-area:1/1;transition:opacity .13s}
+.all[aria-expanded=true] .either{width:var(--less)}
+.all .less,.all[aria-expanded=true] .more{opacity:0}.all[aria-expanded=true] .less{opacity:1}
+.all .more,.all[aria-expanded=true] .less{transition:opacity .24s .1s}.all[aria-expanded=true] .more{transition:opacity .13s}
+@media(hover:hover){.all:hover,.figure:has(.shots:hover) .all{background:color-mix(in srgb,var(--fill),var(--ink) 7%)}}
+.tv:not(.spread) .shots{cursor:pointer}
+
+/* ---------- one figure at a time ---------- */
+.shots{position:relative;flex:1 1 158px;min-height:min-content;display:grid} /* (taller only where what is in it is: a long name, or larger text) */
+.shot{grid-area:1/1;min-height:156px;container-type:inline-size;display:grid;align-content:center;gap:clamp(8px,1.5*var(--svh),20px);padding:5px var(--pad) 18px}
+.facing{display:flex;justify-content:space-between;align-items:flex-end;gap:16px}
+.facing p{display:grid;gap:clamp(0px,.4*var(--svh),6px);max-width:62%}.facing p:last-child{text-align:right;justify-items:end}
+.facing p>span{font-size:var(--word);line-height:1.3;font-weight:600}
+.facing b{display:inline-grid;align-items:end;font-size:var(--figure);line-height:1.06;font-weight:600;letter-spacing:-.045em;white-space:nowrap}
+.facing [data-value]{font-size:min(1em,100cqw/var(--wide))}
+.facing .you{color:var(--you)}.facing .you b{margin-left:-.04em}
+/* what gives way and what takes its place stand in the same room */
+.naming h2>span,.column .foot>span,.line>span,.says>span,.facing b>span,.cmp b>span,.column em>span{grid-area:1/1}.column em{display:inline-grid;font-style:normal}
+.n,.column b small{display:inline-block;white-space:pre}
+.facing small{font-size:.4em;font-weight:600;letter-spacing:-.02em;margin-left:.1em}
+.bar{display:flex;gap:4px;margin-top:clamp(8px,1.2*var(--svh),16px)}
+.bar i{flex:0 1 0px;min-width:10px;height:clamp(9px,1.15*var(--svh),14px);border-radius:7px;background:var(--you);transition:flex-grow .8s cubic-bezier(.32,.72,0,1)}
+.bar i+i{background:var(--faint);opacity:.6}
+.figure .line{display:grid;min-height:1.4em;font-size:var(--small);line-height:1.4;color:var(--soft);text-wrap:balance}
+.dots{position:absolute;inset:auto 0 9px;display:flex;justify-content:center;gap:7px}
+.dots i{width:6px;height:6px;border-radius:50%;background:var(--faint);opacity:.45;transition:opacity .4s,background-color .4s}.dots .on{background:var(--ink);opacity:1}
+
+/* points in a row: who won each of the last ten, the latest at the right */
+.shot.run{gap:clamp(12px,2.4*var(--svh),30px)}
+.says{display:grid;font-size:calc(var(--title)*1.36);line-height:1.18;font-weight:600;letter-spacing:-.026em;text-wrap:balance}
+.pips{position:relative;display:flex;gap:clamp(7px,2.4cqw,14px)}
+.pips i{width:clamp(14px,5.4cqw,26px);aspect-ratio:1;border-radius:50%;border:2px solid var(--faint)}.pips .you{background:var(--you);border-color:var(--you)}.pips .theirs{background:var(--ink);border-color:var(--ink)}
+
+/* a set that has just ended, by itself: as many of its rows as there is room for (live.js) */
+.shot.whole-set{gap:clamp(2px,.55*var(--svh),12px);padding-block:clamp(2px,.4*var(--svh),8px) clamp(6px,.9*var(--svh),10px)}
+.whole-set .facing p{gap:0}
+.whole-set .facing b{font-size:calc(var(--figure)*.62);line-height:1}
+.whole-set .rows{margin-inline:calc(var(--pad)*-1)}
+.whole-set .cmp{padding:clamp(1px,.3*var(--svh),4px) var(--pad) clamp(4px,.55*var(--svh),6px);border:0}
+.whole-set .cmp b{font-size:calc(var(--word)*1.25);line-height:1.2}.whole-set .cmp span{font-size:var(--small)}
+.whole-set .cmp p{margin-top:3px}
+@container(max-width:17em){.whole-set .cmp b{font-size:17px}.whole-set .cmp span{font-size:13px}}
+@container(min-width:13em){.whole-set .cmp div:has(span){grid-template-columns:minmax(max-content,1fr) minmax(0,auto) minmax(max-content,1fr)}.whole-set .cmp span{grid-column:auto;order:0}}
+/* letters made larger by themselves (the browser's text size, not its zoom): the same room, by the width of a letter */
+@container(max-width:21ch){.facing b{font-size:calc(var(--figure)*.7)}.whole-set .facing b{font-size:calc(var(--figure)*.6)}.whole-set .cmp div:has(span){grid-template-columns:1fr 1fr}.whole-set .cmp span{grid-column:1/-1;order:-1}}
+
+/* ---------- every figure at once: the site's own table, a little closer together, each number with digits that can roll ---------- */
+.table,.groups,.spread .shots:not(.ghost){display:none}
+.spread .table,.table.ghost{display:block}.spread .groups,.groups.ghost{display:grid;gap:16px;margin-top:16px}
+.spread .card,.moving .card{flex:none;min-height:var(--stood)}
+.spread .figure,.moving .figure{flex:none}
+.spread .naming{position:sticky;top:60px}&.full .spread .naming{top:0}
+.naming::before{content:'';position:absolute;inset:0;z-index:-1;background:color-mix(in srgb,var(--card) 84%,transparent);-webkit-backdrop-filter:blur(20px) saturate(1.6);backdrop-filter:blur(20px) saturate(1.6);border-bottom:1px solid var(--line);opacity:0;transition:opacity .2s}
+.spread .naming{padding-bottom:7px}.stuck::before{opacity:1}
+.column .pair{padding:9px var(--pad) 11px}.column .kv{padding-inline:var(--pad)}
+.column .cmp:not(.rows *){padding:8px var(--pad) 11px}.column .cmp:not(.rows *) p{margin-top:6px}
+.table .cmp i,.groups .cmp i{transition:flex-grow .8s cubic-bezier(.32,.72,0,1)}
+.table .cmp b,.groups .cmp b{display:inline-grid;align-items:baseline}.table .cmp b:last-child,.groups .cmp b:last-child{justify-items:end}
+.cmp b span,.cmp b small{font-size:inherit;color:inherit;text-align:inherit}
+.groups .foot{display:grid}.groups .sub{padding-inline:var(--pad)}.groups .foot{padding-inline:var(--pad)}
+.cmp.lifted{position:relative;z-index:2}
+/* what was there fades where it was, while what is there now moves */
+.ghost{position:absolute!important;margin:0!important;pointer-events:none}
+.ghost.without :is(.facing,.bar,.pair,.mine .num>b,.mine>p){visibility:hidden}
+&.was-here{position:fixed;inset:0;z-index:4;overflow:clip;pointer-events:none}
+
+/* ---------- the score, once the board has gone under the bar ---------- */
+.pinned{flex:0 1 auto;height:44px;padding:0 6px 0 13px;display:grid;align-content:center;border-radius:15px;color:#fff;background:linear-gradient(#255A45,#1A4331);border:1px solid rgba(255,255,255,.13);box-shadow:0 4px 14px var(--cast);font-size:13px;line-height:18px;font-weight:600;font-variant-numeric:tabular-nums}
+.pinned>span{display:flex;align-items:center;gap:9px}
+.pinned em{flex:1;display:flex;align-items:baseline;font-style:normal;margin-right:5px;white-space:nowrap}.pinned em span{overflow:hidden;text-overflow:ellipsis}.pinned em .ball{flex:none}
+.pinned i{font-style:normal}.pinned u{display:inline-block;text-decoration:none}.pinned .was{color:rgba(255,255,255,.66)}
+.pinned b{min-width:2.1em;text-align:center;border-radius:6px;font-weight:600;line-height:17px;background:rgba(255,255,255,.12)}.pinned .mine b{background:var(--lime);color:var(--onLime)}
+.pinned .ball{margin-left:.45em}
+@media(max-width:359px){header.tight .brand{display:none}} /* no room for the mark as well */
+@container bar (max-width:43.75em){header:has(.pinned:not([hidden])) #nav{display:none}} /* nor, on a phone, for your own matches */
+
+/* ---------- wide, and lying down: side by side, and as large as the screen lets it be read ---------- */
+@media(min-width:640px) and (orientation:landscape){
+ &{--u:min(1vw,1.78*var(--svh));--wrap:max(1160px,97*var(--u));--around:74px}
+ .tv{--name:max(20px,3.5*var(--u));--digit:max(24px,4.4*var(--u));--title:max(18px,2.6*var(--u));--word:max(15px,2.1*var(--u));--figure:max(46px,11*var(--u));--told:max(17px,2.05*var(--u));--air:max(14px,1.7*var(--u));--small:max(15px,1.5*var(--u));--pad:max(20px,2.3*var(--u));
+  display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:clamp(12px,1.3*var(--u),24px);max-width:none;
+  min-height:max(250px,min(100*var(--svh) - var(--around) - var(--foot),var(--most,56.5vw)))}
+ .tv.alone{grid-template-columns:minmax(0,1fr)}
+ .tv .card{padding-block:max(14px,1.5*var(--u))}
+ .tv .side{padding-block:calc(1.1*var(--u));min-height:calc(1.15em + 12px + 2.2*var(--u) + 1px);gap:calc(1.9*var(--u))}
+ .tv .side b{border-radius:.32em}
+ .tv .over{margin-top:calc(1.1*var(--u))}
+ .glass{height:max(36px,2.6*var(--u));min-width:max(36px,2.6*var(--u));padding-inline:max(11px,.9*var(--u)) max(14px,1.2*var(--u));border-radius:max(18px,1.3*var(--u));font-size:max(14px,1.15*var(--u));gap:max(7px,.5*var(--u))}
+ .glass svg{width:max(19px,1.5*var(--u));height:max(19px,1.5*var(--u))}
+ .shot{min-height:0;gap:calc(2.6*var(--u));padding-block:calc(1*var(--u)) calc(2.6*var(--u))}
+ .card,.figure{border-radius:max(28px,2*var(--u))}
+ .spread,.moving{align-items:start}
+ .spread .card,.moving .card{position:sticky;top:var(--sits)}
+ .spread .figure{min-height:var(--stood)}
+ .naming{padding-top:calc(1.5*var(--u))}
+ .all{height:max(36px,2.6*var(--u));padding-inline:max(13px,1.1*var(--u)) max(12px,1*var(--u));border-radius:max(18px,1.3*var(--u));font-size:max(14px,1.15*var(--u));gap:max(7px,.5*var(--u))}
+ .all svg{width:max(12px,.95*var(--u));height:max(12px,.95*var(--u))}
+ .spread .table{flex:1;display:grid;grid-template-rows:auto;grid-auto-rows:minmax(min-content,1fr)}
+ .column .pair{padding-block:max(4px,.4*var(--u)) max(5px,.5*var(--u));font-size:max(15px,1.4*var(--u))}
+ .column .cmp:not(.rows *){padding-block:max(3px,.34*var(--u)) max(5px,.46*var(--u));align-content:center}
+ .column .cmp:not(.rows *) b{font-size:max(17px,1.62*var(--u));line-height:1.16}.column .cmp:not(.rows *) .num>span,.column .foot{font-size:max(13.5px,1.25*var(--u))}
+ .column .cmp:not(.rows *) p{margin-top:max(2px,.28*var(--u))}.column .cmp:not(.rows *) i{height:max(4px,.4*var(--u));border-radius:1em}
+ .groups .panel{border-radius:max(24px,1.8*var(--u))}.groups .sub,.groups .kv{font-size:max(15px,1.35*var(--u))}.groups .kv small{font-size:max(13.5px,1.2*var(--u))}
+ .now{width:max(9px,.55em);height:max(9px,.55em);margin-right:max(8px,.5em)}
+ .bar{margin-top:calc(1.7*var(--u));gap:calc(.4*var(--u))}.bar i{height:max(10px,1.1*var(--u));border-radius:1em}
+ .facing p{gap:calc(.4*var(--u))}
+ .dots{bottom:calc(1.5*var(--u));gap:max(7px,.7*var(--u))}.dots i{width:max(6px,.62*var(--u));height:max(6px,.62*var(--u))}
+ .says{font-size:calc(3.6*var(--u))}
+ .shot.run{gap:calc(4*var(--u))}.pips{gap:calc(1.1*var(--u))}.pips i{width:calc(2.5*var(--u));border-width:max(2px,.2*var(--u))}
+ .shot.whole-set{gap:calc(1.1*var(--u));padding-block:calc(1.2*var(--u))}
+ .whole-set .cmp{padding-block:calc(.95*var(--u))}
+ .whole-set .cmp p{margin-top:calc(.6*var(--u))}.whole-set .cmp i{height:max(4px,.45*var(--u));border-radius:1em}
+ .every{max-width:none;padding-inline:max(20px,2.3*var(--u))}
+}
+@media(min-width:640px) and (max-width:759px) and (orientation:landscape){.head{column-gap:8px}.hear{padding-inline:9px 12px;gap:6px}} /* iPhone Duo closed, on its side */
+@media(min-width:640px) and (max-width:677px) and (orientation:landscape){.hear{padding-inline:7px 10px;gap:5px;font-size:13px}}
+@media(min-width:800px) and (orientation:landscape){.larger{display:inline-flex;padding:0;width:max(36px,2.6*var(--u))}}
+/* the line's own words and strokes, for a screen seen from further away: the drawing is made at its own size, then larger */
+@media(min-width:1200px) and (orientation:landscape){.graph>div{--k:1.25}}
+@media(min-width:1500px) and (orientation:landscape){.graph>div{--k:1.6}}
+@media(min-width:1800px) and (orientation:landscape){.graph>div{--k:1.9}}
+.graph>div{width:calc(100%/var(--k,1));height:calc(100%/var(--k,1));transform:scale(var(--k,1));transform-origin:0 0;inset:0 auto auto 0}
+
+/* full screen has the match alone */
+.full .whole>header,.full .whole>footer{display:none}
+.full .follow{--around:28px;--foot:14px;--most:100vh}
+
+/* ---------- less motion: nothing slides, and what changes only fades ---------- */
+@media(prefers-reduced-motion:reduce){.glass.saying g path,.soon path{animation:none}.all svg,.either,.table .cmp i,.groups .cmp i{transition:none}}
+
+/* the match, once it's over (as linkPage() has it) */
+.over-now{max-width:860px;margin:0 auto}
+}

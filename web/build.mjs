@@ -127,7 +127,8 @@ await build({
   plugins: [{ name: 'sample', setup(b) { b.onResolve({ filter: /^\.\/sample\.json$/ }, () => ({ path: 'sample', namespace: 'sample' })); b.onLoad({ filter: /.*/, namespace: 'sample' }, () => ({ contents: JSON.stringify(sample), loader: 'json' })); } }],
 });
 for (const script of ['first', 'language']) await build({ entryPoints: [here(`site/${script}.js`).pathname], outfile: out(`${script}.js`).pathname, bundle: true, minify: true, format: 'iife', target: browsers, legalComments: 'none', logLevel: 'warning' });
-for (const sheet of ['style', 'first']) await build({ entryPoints: [here(`site/${sheet}.css`).pathname], outfile: out(`${sheet}.css`).pathname, minify: true, logLevel: 'warning', target: ['safari17.5', 'chrome123', 'firefox120'] });
+// (live.css is written with its rules one inside another, which an iPhone that stops at iOS 16 can't read)
+for (const sheet of ['style', 'first', 'live']) await build({ entryPoints: [here(`site/${sheet}.css`).pathname], outfile: out(`${sheet}.css`).pathname, minify: true, logLevel: 'warning', target: sheet === 'live' ? ['safari16', 'chrome111', 'firefox113'] : ['safari17.5', 'chrome123', 'firefox120'] });
 /* An iPhone that stops at iOS 16 (8 and X) has no light-dark(), and without its colours what stands on a card is seen through: the
    languages' menu, a message, signing in. So they are said once more the older way, for those browsers alone, from the same line. */
 const PAIR = /(--[\w-]+):light-dark\((rgba?\([^)]*\)|[^,()]+),(rgba?\([^)]*\)|[^,()]+)\)/g;

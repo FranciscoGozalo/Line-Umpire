@@ -66,6 +66,7 @@ const voice = {
   longest: (W, points, x) => `o game mais longo teve ${points} pontos, passou ${several(x, 'vez', 'vezes', FEMALE)} por iguais e ficou com ${W.is}`,
 };
 
+const two = (name) => name.replace(' & ', ' e '); // a pair in a sentence
 const strings = {
   // the two sides
   You: 'Você', Us: 'Vocês', Them: ({ doubles }) => (doubles ? 'Adversários' : 'Adversário'),
@@ -106,6 +107,17 @@ const strings = {
   'No connection. Trying again.': 'Sem conexão. Tentando de novo.', 'Last heard at {time}': 'Última atualização às {time}', 'The first point is on its way.': 'O primeiro ponto está a caminho.',
   'Each point comes here as it’s scored on Apple Watch. Afterwards this link shows the match.': 'Cada ponto chega aqui assim que é marcado no Apple Watch. Depois, este link mostra a partida.',
 
+  // being played, as on television
+  'Hear the Calls': 'Ouvir o juiz', 'Calls On': 'Som ligado', 'Turn Them Off': 'Desligar', 'Each new point is called aloud.': 'Cada novo ponto é anunciado em voz alta, em inglês.', 'The calls are off.': 'O som está desligado.', 'This browser won’t play the calls. Try again.': 'Este navegador não quer tocar o som. Tente de novo.',
+  'Full Screen': 'Tela cheia', 'Exit Full Screen': 'Sair da tela cheia', 'Full screen isn’t available here.': 'A tela cheia não está disponível aqui.', 'Back to the Board': 'Voltar ao placar',
+  'As it’s played': 'Enquanto é jogada', 'Show All': 'Ver tudo', 'Show Less': 'Ver menos', 'Show All Statistics': 'Ver todas as estatísticas', 'All Statistics': 'Todas as estatísticas', 'The match so far': 'A partida até agora', 'Last {n} Points': 'Últimos {n} pontos',
+  'Break Point': 'Break point', 'Set Point, {name}': (g) => `Set point, ${g.name}`, 'Match Point, {name}': (g) => `Match point, ${g.name}`,
+  '{name} has won the last {n} points.': '{name} ganhou os últimos {n} pontos.', '{name} have won the last {n} points.': (g) => `${two(g.name)} ganharam os últimos ${g.n} pontos.`,
+  '{name} has won {n} of the last {of} points.': '{name} ganhou {n} dos últimos {of} pontos.', '{name} have won {n} of the last {of} points.': (g) => `${two(g.name)} ganharam ${g.n} dos últimos ${g.of} pontos.`,
+  '{name} has saved {n} in this game.': '{name} salvou {n} neste game.', '{name} have saved {n} in this game.': (g) => `${two(g.name)} salvaram ${g.n} neste game.`,
+  '{name} has served {n} in this game.': '{name} já tem {n} neste game.', '{name} have served {n} in this game.': (g) => `${two(g.name)} já têm ${g.n} neste game.`, '{name} served {n} in that game.': (g) => `${two(g.name)} ${g.many ? 'fizeram' : 'fez'} ${g.n} naquele game.`,
+  '{name} has hit {n} in this game.': '{name} já tem {n} neste game.', '{name} have hit {n} in this game.': (g) => `${two(g.name)} já têm ${g.n} neste game.`, '{name} hit {n} in that game.': (g) => `${two(g.name)} ${g.many ? 'fizeram' : 'fez'} ${g.n} naquele game.`,
+
   // your matches
   'Your Matches': 'Suas partidas', 'No Matches Yet': 'Nenhuma partida ainda', 'Score one with Umpire on Apple Watch. Signed in on iPhone, it comes here by itself.': 'Registre uma com o Umpire no Apple Watch. Com a sua conta no iPhone, ela vem para cá sozinha.',
   'This Match Isn’t Here': 'Esta partida não está aqui', 'It may have been deleted.': 'Ela pode ter sido apagada.', 'With {name}': 'Com {name}', Played: 'Jogadas', Won: 'Vencidas', 'On court': 'Em quadra', Everyone: 'Todo mundo', All: 'Todas', Singles: 'Simples', Doubles: 'Duplas',
@@ -143,4 +155,35 @@ const strings = {
   'There’s nothing here.': 'Não há nada aqui.', 'That came from another site.': 'Isso veio de outro site.', 'That’s too much at once.': 'É muita coisa de uma vez.', 'That match couldn’t be read.': 'Não foi possível ler essa partida.', 'That couldn’t be read.': 'Não foi possível ler isso.',
 };
 
-export default { strings, voice };
+/* A match being played, in a sentence as each game ends (src/core/sofar.js ENGLISH has the same). */
+const NTH = ['primeiro', 'segundo', 'terceiro'];
+const live = {
+  name: (words) => words.replace(' & ', ' e '),
+  set: (W, k, h, level) => `${W.is} ${v(W, 'leva', 'levam')} o ${NTH[k]} set${{ tie: () => ' no tie-break', run: () => ` com ${n(h.n)} games seguidos`, score: () => ` por ${h.score}` }[h.k]()}${level ? ` e ${v(W, 'empata', 'empatam')} a partida` : ''}.`,
+  game: (W, act, at) => {
+    const holds = v(W, 'confirma o saque', 'confirmam o saque');
+    const did = act.k === 'back' ? v(W, 'devolve a quebra', 'devolvem a quebra') : act.k === 'break' ? `${v(W, 'quebra', 'quebram')} o saque${act.love ? ' sem perder ponto' : ''}`
+      : act.saved ? `${v(W, 'salva', 'salvam')} ${several(act.saved, 'break point', 'break points')}, ${holds}` : `${holds}${act.love ? ' sem perder ponto' : act.deuces ? ` depois de passar ${act.deuces > 1 ? `${n(act.deuces, FEMALE)} vezes ` : ''}por iguais` : ''}`;
+    return `${W.is} ${did}${at.k === 'level' ? ` e ${v(W, 'empata', 'empatam')} em ${at.n}–${at.n}` : at.k === 'leads' ? ` e ${v(W, 'lidera', 'lideram')} por ${at.score}` : `, mas ${v(W, 'segue', 'seguem')} atrás, ${at.score}`}.`;
+  },
+  stands: (W, [a, b], k) => (a === b ? (k == null ? `Está ${a}–${b}.` : `O ${NTH[k]} set está ${a}–${b}.`) : `${W[a > b ? 0 : 1].is} ${v(W[a > b ? 0 : 1], 'lidera', 'lideram')}${k == null ? '' : ` o ${NTH[k]} set`} por ${Math.max(a, b)}–${Math.min(a, b)}.`),
+  first: (W, score, tie) => `${W.is} ${v(W, 'ganhou', 'ganharam')} o primeiro set${tie ? ' no tie-break,' : ''} por ${score}.`,
+  each: (W, score, X, other) => (W ? `Um set para cada lado: ${W.is} ${v(W, 'ganhou', 'ganharam')} o primeiro por ${score}, e ${X.is}, o segundo por ${other}.` : 'Um set para cada lado.'),
+  up: (W, score) => `${W.is} ${v(W, 'está', 'estão')} um set à frente, por ${score}.`,
+  comeback: (W, score, x) => `Depois de estar perdendo por ${score}, ${W.is} ${v(W, 'ganhou', 'ganharam')} ${n(x)} games seguidos.`,
+  run: (W, x) => `${W.is} ${v(W, 'ganhou', 'ganharam')} ${n(x)} games seguidos.`,
+  held: (k) => (k ? `Ninguém perdeu o saque no ${NTH[k]} set.` : 'Ninguém perdeu o saque ainda.'),
+  only: (W, k) => `${W.is} ${v(W, 'tem', 'têm')} a única quebra ${k == null ? 'até agora' : 'do set'}.`,
+  traded: (x, k) => `${several(x, 'quebra', 'quebras', FEMALE)} para cada lado${k == null ? '' : ` no ${NTH[k]} set`}.`,
+  tie: (k) => `Um tie-break decide ${k == null ? 'a partida' : `o ${NTH[k]} set`}.`,
+  matchTie: () => 'Um super tie-break decide a partida, até dez.',
+  begins: (W, k) => (k === 2 ? `Tudo fica para o terceiro set, com ${W.is} no saque.` : `${W.is} ${v(W, 'saca', 'sacam')} primeiro no ${NTH[k]} set.`),
+  forMatch: (W) => `${W.is} ${v(W, 'saca', 'sacam')} para fechar a partida.`,
+  forSet: (W, k) => `${W.is} ${v(W, 'saca', 'sacam')} para fechar o ${NTH[k]} set.`,
+  toStay: (W) => `${W.is} ${v(W, 'saca', 'sacam')} para continuar na partida.`,
+  toSave: (W, k) => `${W.is} ${v(W, 'saca', 'sacam')} para salvar o ${NTH[k]} set.`,
+  toLevel: (W, k) => `${W.is} ${v(W, 'saca', 'sacam')} para empatar ${k == null ? 'a partida' : `o ${NTH[k]} set`}.`,
+  serves: (W, at) => `${W.is} ${v(W, 'saca', 'sacam')} a seguir, ${at.k === 'level' ? `em ${at.n}–${at.n}` : `${at.k === 'leads' ? 'liderando' : 'perdendo'} por ${at.score}`}.`,
+};
+
+export default { strings, voice, live };

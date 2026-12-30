@@ -87,10 +87,10 @@ export function cardOf(m, h = 'h1') {
 }
 // The match in a paragraph or two, of Umpire's own writing: what is written on iPhone stays there.
 export const wordsOf = (m) => (writable(m) ? `<section class="panel told">${inParagraphs(voice ? summaryOf(m, sides(m), voice) : summaryOf(m)).map((p) => `<p>${esc(p)}</p>`).join('')}</section>` : '');
-/* Its numbers, in the same parts as in the app (src/core/figures.js). */
-export function figuresOf(m) {
+/* Its numbers, in the same parts as in the app (src/core/figures.js): each { tall, html }, the first of them what tells the match. */
+export function groupsOf(m) {
   const st = statsFor(m);
-  if (!st) return '';
+  if (!st) return [];
   const names = labels(m);
   const players = playersTable(st);
   const moments = momentsOf(m, st, t);
@@ -99,24 +99,33 @@ export function figuresOf(m) {
     moments.length && { tall: moments.length + 1, html: part(t('Moments'), moments.map((x) => `<div class="kv num"><span>${esc(x.label)}<small>${esc(x.line)}</small></span><b>${esc(x.big)}</b></div>`).join('')) },
   ].filter(Boolean);
   if (players) parts.splice(1, 0, { tall: players.rows.length, html: part(t('Each on serve'), four(players)) });
+  return parts;
+}
+export function figuresOf(m) {
+  const parts = groupsOf(m);
+  if (!parts.length) return '';
   // two columns where there is room, each next part to the shorter of them
   const [left, right] = [{ n: 0, html: '' }, { n: 0, html: '' }];
   for (const p of parts) { const to = left.n <= right.n ? left : right; to.n += p.tall; to.html += p.html; }
   return `<div class="figures"><div class="figs"><div class="stack">${left.html}</div><div class="stack">${right.html}</div></div></div><p class="foot">${esc(formatWords(m.setup.format).split(' · ').map((x) => t(x)).join(' · '))}</p>`;
 }
 
-export function drawFlow(m) {
-  // in doubles, the four names side by side while each of them is whole, else two and two
+// in doubles, the four names side by side while each of them is whole, else two and two
+export function fitFour() {
   for (const f of document.querySelectorAll('.four')) {
     f.classList.remove('pairs');
     f.classList.toggle('pairs', [...f.querySelectorAll('[role=columnheader]')].some((n) => n.scrollWidth > n.clientWidth));
   }
+}
+export function drawFlow(m) {
+  fitFour();
   const box = document.getElementById('flow');
   if (!box || !box.clientWidth) return;
   const st = statsFor(m);
   if (!st) return;
   const w = box.clientWidth;
-  const h = w > 560 ? 250 : 190;
+  // on the board as television has it, as tall as the room it is given (live.css .graph)
+  const h = (box.closest('.graph') && box.clientHeight) || (w > 560 ? 250 : 190);
   const { x, y, base, path } = flowIn(st.flow, w, h);
   const last = st.flow.length - 1;
   const ends = setEnds(st).slice(0, -1);
@@ -147,7 +156,8 @@ export function drawFlow(m) {
     dot.lastElementChild.setAttribute('cy', y(i));
     say.textContent = stood(i);
   };
-  const move = (e) => at(Math.max(0, Math.min(last, Math.round(((e.clientX - box.getBoundingClientRect().left - 2) / (x(last) - 2)) * last))));
+  // (seen larger than it is drawn, on a screen across a room)
+  const move = (e) => { const r = box.getBoundingClientRect(); at(Math.max(0, Math.min(last, Math.round((((e.clientX - r.left) * (w / r.width) - 2) / (x(last) - 2)) * last)))); };
   const leave = () => { dot.style.display = 'none'; say.textContent = t('Point by point'); };
   const told = () => slide.setAttribute('aria-valuetext', stood(+slide.value));
   told();

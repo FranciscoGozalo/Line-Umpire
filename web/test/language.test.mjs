@@ -9,6 +9,8 @@ import { build } from 'esbuild';
 import { recordsOf } from '../../src/core/history.js';
 import { endMatch, sideNames } from '../../src/core/match.js';
 import { playedOut } from '../../src/core/sample.js';
+import { ENGLISH, soFar } from '../../src/core/sofar.js';
+import { showOf } from '../../src/core/tv.js';
 import { CHROME, LANGS, WRITTEN, brokerIn, linksIn, pathIn } from '../shared/chrome.js';
 import { decide, takenAlong } from '../shared/decide.js';
 import { eachUnit, unitsOf } from '../shared/units.js';
@@ -85,7 +87,7 @@ test('the first page is whole in each language: every piece of it, with its mark
 const known = (own, words) => Object.hasOwn(own.strings, words) || Object.hasOwn(own.strings, String(words).replace(/\d+/g, (() => { let i = 0; return () => `{${'abcdef'[i++]}}`; })()));
 test('every word the signed-in pages ask for is there in each language, and whatever the server may answer', () => {
   const asked = new Set();
-  for (const path of ['site/app.js', 'site/match.js']) {
+  for (const path of ['site/app.js', 'site/match.js', 'site/live.js']) {
     // every quoted piece inside a t(…), the two sides of a choice among them
     for (const m of file(path).matchAll(/\bt\(((?:[^()'"`]|'(?:[^'\\]|\\.)*'|\((?:[^()]|'[^']*')*\))*)/g)) for (const q of m[1].split(/, \{/)[0].replace(/=== '[^']*'/g, '').matchAll(/'((?:[^'\\]|\\.)*)'/g)) asked.add(q[1].replace(/\\'/g, "'"));
   }
@@ -98,7 +100,7 @@ test('every word the signed-in pages ask for is there in each language, and what
 
 /* The page's own drawing, as a browser of each language runs it: site/match.js bundled with a page that says which it is. */
 const drawing = async (lang) => {
-  const page = `const els = {}; const document = { documentElement: { dataset: { language: '${lang}' } }, querySelectorAll: () => [], getElementById: (id) => (els[id] ??= { clientWidth: 361, dataset: { label: '' }, querySelector: () => ({ value: '3', setAttribute() {}, addEventListener() {} }), style: {}, addEventListener() {}, setAttribute() {}, lastElementChild: { setAttribute() {} } }) }; const window = {}; export const seen = els;`;
+  const page = `const els = {}; const document = { documentElement: { dataset: { language: '${lang}' } }, querySelectorAll: () => [], getElementById: (id) => (els[id] ??= { clientWidth: 361, closest: () => null, dataset: { label: '' }, querySelector: () => ({ value: '3', setAttribute() {}, addEventListener() {} }), style: {}, addEventListener() {}, setAttribute() {}, lastElementChild: { setAttribute() {} } }) }; const window = {}; export const seen = els;`;
   const { outputFiles } = await build({ stdin: { contents: "export * from './site/match.js'; export { t } from './site/tongue.js';", resolveDir: fileURLToPath(web('.')) }, bundle: true, write: false, format: 'esm', banner: { js: page }, logLevel: 'silent' });
   return import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`);
 };
@@ -152,5 +154,42 @@ test('your records are told in each language', () => {
     assert.deepEqual([...missing], []);
     assert.notEqual(JSON.stringify(own), english);
     assert.equal(own.length, recordsOf(all).length);
+  }
+});
+
+test('a match followed as it is played: its figures and its sentence, in each language and with the same numbers', () => {
+  for (const l of OTHERS) assert.deepEqual(Object.keys(WORDS[l].live).sort(), Object.keys(ENGLISH).sort(), `${l}: every sentence`);
+  const shared = /^(?:Aces|Winners|[\d–:.%&\s]|Morag|Ewan|Sam|Priya|Callum|Fiona)*$/; // names, and the words tennis has in common
+  const numbers = (x) => (x.match(/\d+(?:–\d+)?/g) || []).sort().join(' ');
+  for (const l of OTHERS) {
+    const t = speaks(WORDS[l]);
+    const missing = new Set();
+    const say = (w, given) => { if (/[A-Za-z]{2}/.test(w) && !shared.test(w) && !known(WORDS[l], w)) missing.add(w); return t(w, given); };
+    for (let i = 0; i < 64; i++) {
+      const m = played(i);
+      for (let n = i % 5; n < m.won.length; n += 3) {
+        const at = { ...m, ended: null, retired: null, won: m.won.slice(0, n), when: m.when.slice(0, n), faults: (m.faults || '').slice(0, n), shots: (m.shots || '').slice(0, n), order: '' };
+        const where = `${l}, match ${i} after ${n}`;
+        const [en, own] = [showOf(at, (w, g) => speaks({ strings: {}, voice: {} })(w, g)), showOf(at, say)];
+        assert.equal(own.cards.length, en.cards.length, where);
+        assert.equal(own.matters?.id, en.matters?.id, where);
+        en.cards.forEach((c, k) => {
+          const d = own.cards[k];
+          assert.equal(d.id, c.id, where);
+          for (const key of ['title', 'line']) if (c[key] && !shared.test(c[key])) assert.notEqual(d[key], c[key], `${where}: ${c[key]}`);
+          assert.equal(numbers(String(d.values)), numbers(String(c.values)), where);
+        });
+        const [a, b] = [soFar(at), soFar(at, WORDS[l].live, say)];
+        assert.equal(b?.game, a?.game, where);
+        a?.lines.forEach((line, k) => {
+          assert.notEqual(b.lines[k], line, where);
+          assert.match(b.lines[k], /^\p{Lu}.*\.$/u, `${where}: ${b.lines[k]}`);
+          assert.doesNotMatch(b.lines[k], /undefined|NaN|\bnull\b|\{| {2}| \.|\.\./, `${where}: ${b.lines[k]}`);
+          const score = (x) => (x.match(/\d+–\d+/g) || []).join(' ');
+          assert.equal(score(b.lines[k]), score(line), `${where}: ${line} / ${b.lines[k]}`);
+        });
+      }
+    }
+    assert.deepEqual([...missing], [], `${l}: nothing left in English`);
   }
 });
