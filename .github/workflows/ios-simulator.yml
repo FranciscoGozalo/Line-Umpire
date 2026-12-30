@@ -18,7 +18,7 @@ on:
         required: false
         default: everything
       pages:
-        description: "With watch or iphone: only these pages (match names long…; new-first who scoreboard making…; live for the Lock Screen and the calls behind it), for a change to a few; none: all of them"
+        description: "With watch or iphone: only these pages (match names long…; new-first who scoreboard making…; live for the Lock Screen and the calls behind it; touch, with iphone, for New Match's Rules touched by a finger), for a change to a few; none: all of them"
         required: false
         default: ""
       device:
@@ -486,6 +486,20 @@ jobs:
           echo "IPHONE_APP=$APP" >> "$GITHUB_ENV"
           if [ -n "${MISSING:-}" ]; then echo "A reel was not made"; exit 1; fi
           if ! ls sim-shots | grep -q . ; then echo "::error::No page by any of these names: $PAGES"; exit 1; fi
+
+      # New Match's Rules touched as a finger touches them (tools/phone-touch): iOS's own switch, a key held down, and the page that brings what
+      # has opened clear of its button. Asked for by name (pages: touch), with a page or more to photograph.
+      - name: Touch the iPhone app
+        if: inputs.only != 'watch' && inputs.only != 'touch' && contains(inputs.pages, 'touch')
+        run: |
+          mkdir -p /tmp/phone-touch sim-shots
+          ruby tools/phone-touch/add.rb build-phone-touch/PhoneTouch.xcodeproj
+          xcodebuild test -project build-phone-touch/PhoneTouch.xcodeproj -scheme PhoneTouch -destination "platform=iOS Simulator,id=$IPHONE_SIM" \
+            -derivedDataPath build-phone-touch/data -parallel-testing-enabled NO \
+            CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=YES COMPILER_INDEX_STORE_ENABLE=NO > sim-shots/phone-touch-xcodebuild.txt 2>&1 || echo "xcodebuild test: $?"
+          grep -E "TOUCH |error:|XCTAssert|Test Case|Executed|\*\* TEST|Testing failed" sim-shots/phone-touch-xcodebuild.txt | tee sim-shots/phone-touch.txt || true
+          for F in /tmp/phone-touch/*.png; do [ -f "$F" ] && cp "$F" "sim-shots/touch-$(basename "$F")"; done
+          grep -q "\*\* TEST SUCCEEDED \*\*" sim-shots/phone-touch-xcodebuild.txt || { tail -n 60 sim-shots/phone-touch-xcodebuild.txt; exit 1; }
 
       # A match told of as the Watch tells it, a point and its call every five seconds (Link.swift pretend): with iPhone in the hand, with
       # another app in front, and behind the lock. The app is opened twice, as it opens on the scoreboard of a match in play. Then the

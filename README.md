@@ -813,7 +813,8 @@ broker uses, what should vary, where required is the text"; "scores are always t
   match by itself; with `only` watch and `pages`, only those pages of the Watch, in about ten minutes; with `only` touch, the
   Watch app is touched as a finger touches it (`tools/watch-touch`, an XCUITest put into the project for the run): taps, holds,
   holds that drift, a finger that slides off, Undo, swipes to the page below and back, and that page visited five times
-  over, each of which has to come to what it should on the screen and in the app's own log. When GitHub has no
+  over, each of which has to come to what it should on the screen and in the app's own log. With `only` iphone and `touch` among the
+  `pages`, New Match's Rules are touched the same way (`tools/phone-touch`): a switch, a key held down, and what opens under a row. When GitHub has no
   Mac free a run ends as cancelled after 15 minutes with nothing done: ask again. The simulators don't join the two apps, so the link between Watch and iPhone shows only on real ones.
   Which Mac matters (`mac`): `macos-latest` has Xcode 26 and watchOS 26.5, and `xcode-27` has what TestFlight's build is made with, watchOS 27 and
   an iPhone Duo (`device=^iPhone Duo$`; its closed screen is the picture named `-display-1`, its open one `-display-3`, which is
