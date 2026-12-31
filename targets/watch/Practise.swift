@@ -15,18 +15,20 @@ private struct Tried: View {
     var page = "Practise"
     /// How many of ten there have been, where they are counted.
     var done: Int? = nil
+    /// A button is over the foot of it: closer together, for three lines to clear it on the smallest Watch.
+    var close = false
 
     var body: some View {
         ScrollView {
             VStack(spacing: 4) {
                 Text(title)
-                    .font(.system(size: 30, weight: .bold))
+                    .font(.system(size: close ? 26 : 30, weight: .bold))
                     .foregroundStyle(counts ? Color.lime : Color.white)
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
                     .padding(.horizontal, 10)
                     .accessibilityAddTraits(.isHeader)
-                if let done { Ten(done: done).padding(.vertical, 6) }
+                if let done { Ten(done: done).padding(.vertical, close ? 2 : 6) }
                 Text(detail)
                     .font(.system(size: 15))
                     .multilineTextAlignment(.center)
@@ -37,11 +39,11 @@ private struct Tried: View {
                         .foregroundStyle(Color.soft)
                         .multilineTextAlignment(.center)
                         .fixedSize(horizontal: false, vertical: true)
-                        .padding(.top, 6)
+                        .padding(.top, close ? 0 : 6)
                 }
             }
             .frame(maxWidth: .infinity)
-            .padding(.top, 8)
+            .padding(.top, close ? 0 : 8)
         }
         .navigationTitle(page)
     }
@@ -219,7 +221,7 @@ struct CalibrateArmView: View {
     @State private var resets = false
 
     var body: some View {
-        Tried(title: title, detail: detail, counts: found != nil, soFar: soFar, page: "Calibrate", done: done)
+        Tried(title: title, detail: detail, counts: found != nil, soFar: soFar, page: "Calibrate", done: done, close: button != nil)
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 if let on = button {
                     MainButton(title: on, action: pressed)
