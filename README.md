@@ -1172,6 +1172,9 @@ broker uses, what should vary, where required is the text"; "scores are always t
   app archived by GitHub's Mac from 555d2cb, run 52609440775, and signed here), on Francisco's "Do everything yourself": "Tennis Umpire" under
   the icon; the double pinch a let while Raised Arm is on; Double Twist for an ace, with Practise and its readings; Receiving Side asked once a set
   in doubles; the heart's line kept all through a match. The same runtime as 1.5.0 (16) and (17), so an update reaches the three.
+- **The twenty-first update to 1.5.0**, sent on 31 December 2026 to builds 16 to 24 (update group `7f638c6a-0855-4df3-9641-96e98eb41c93`, from
+  `claude/umpire` 7518eed; JavaScript only; Francisco: "Send it all"): a report doesn't end in a page of one line. On builds before 24 it brings
+  iPhone's Match Rules and Play On too, which say there to open the latest version on Apple Watch.
 - **1.5.0 (24)**, sent to TestFlight on 31 December 2026 at 18:33 UTC (Francisco, asked: "Yes"): a match's rules changed as it is played, and one that is over
   played on (above), on Apple Watch and on iPhone. Made from 5fbcb5b without one of Expo's builds (archive run 53013749583), signed here, sent with
   `eas submit`; Expo's number is 24, the unsigned app deleted from GitHub. Attached to the App Store draft, not submitted. The website went up just before it (9664c80,
@@ -1188,7 +1191,7 @@ broker uses, what should vary, where required is the text"; "scores are always t
   submitted. The website went up with it (738939d). Checked here: 58 walks, and the pages of the new report at the six shapes. The report of
   several matches was printed by iOS that evening (run 53019135853, the third asked for, as GitHub had no Mac for two): whole, but its last page held
   Pace alone, one line. So a last page of a few figures is spared where a page before has room for them (`printedOf` in `src/core/report.js`): five pages, not
-  six. In JavaScript, in neither build: it waits for the next update.
+  six. Sent as the twenty-first update.
 - **1.5.0 (22)**, on TestFlight since 31 December 2026 at 11:57 UTC (Francisco: "Send it to TestFlight before the photographs as I have a live
   match today to use it at"): Raised Arm calibrated to its wearer (above), today's numbers as the Watch's own, and the Watch's words for them.
   Made from b41f426 without one of Expo's builds (archive run 52958369538), signed here, sent with `eas submit`; Expo's number is 22, the
