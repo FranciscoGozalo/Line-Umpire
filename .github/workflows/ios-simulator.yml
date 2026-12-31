@@ -291,6 +291,12 @@ jobs:
           show "screen=new&broker=0&menu=group" iphone-03-players-choose
           show "screen=players" iphone-15-players
           show "screen=home&match=play" iphone-06-playing
+          # its rules changed as it is played, and one that is over played on (pages: rules-change rules-change-not play-on play-on-row play-on-waits)
+          show "screen=rules&match=deuce&about=live" iphone-28-rules-change
+          show "screen=rules&match=deuce&about=live&menu=one" iphone-28-rules-change-not
+          show "screen=rules&match=short" iphone-28-play-on
+          show "screen=match&match=short&end=1" iphone-28-play-on-row
+          show "screen=board&match=none&start=on&past=short" iphone-28-play-on-waits
           # a page opened from another, as in use: its glass is there once it has come in (App.js). "faded": as a page came in before
           show "screen=home&then=new&names=again" iphone-27-walked 12
           show "screen=home&then=new&names=again&fade=opacity" iphone-27-walked-faded 12
