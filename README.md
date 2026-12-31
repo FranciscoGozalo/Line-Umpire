@@ -1179,13 +1179,16 @@ broker uses, what should vary, where required is the text"; "scores are always t
   dark and at Larger Text. On watchOS, on the largest and the smallest Watch (runs 53010853093, then 53013731322): why rules can't be had was
   below the fold and under a button nobody could read, so it is said under Length, and a button that can't be used is grey with its words
   to be read (`MainButton`). Touched there by a finger: a match stopped and played on, its score as it was (`testRules`, run 53013754534), which then swiped past the
-  switch it meant to touch; asked again as run 53016431531. Not tried by anyone: a real pair of iPhone and Apple Watch.
+  switch it meant to touch; asked again. Its pages on iPhone were
+  seen on real iOS (run 53019135853). Not tried by anyone: a real pair of iPhone and Apple Watch.
 - **1.5.0 (23)**, on TestFlight since 31 December 2026 at 17:30 UTC (Francisco: "Yes, send to test flight"), after his first day of matches with it: a double
   fault called as the score it makes, and nothing else; a game called shortly where serve was held; one report of several matches, for any of its players; a
   link that goes with a sentence and its own picture; and the promise as a reel's last page has it. Made from e7f6801 without one of Expo's builds (archive run
   53005213715), signed here, sent with `eas submit`; Expo's number is 23, the unsigned app deleted from GitHub. Attached to the App Store draft, not
-  submitted. The website went up with it (738939d). Checked here: 58 walks, and the pages of the new report at the six shapes. Not seen: the report of
-  several matches on real iOS, as GitHub had no Mac for it that evening (runs 53005580950, 53008044404).
+  submitted. The website went up with it (738939d). Checked here: 58 walks, and the pages of the new report at the six shapes. The report of
+  several matches was printed by iOS that evening (run 53019135853, the third asked for, as GitHub had no Mac for two): whole, but its last page held
+  Pace alone, one line. So a last page of a few figures is spared where a page before has room for them (`printedOf` in `src/core/report.js`): five pages, not
+  six. In JavaScript, in neither build: it waits for the next update.
 - **1.5.0 (22)**, on TestFlight since 31 December 2026 at 11:57 UTC (Francisco: "Send it to TestFlight before the photographs as I have a live
   match today to use it at"): Raised Arm calibrated to its wearer (above), today's numbers as the Watch's own, and the Watch's words for them.
   Made from b41f426 without one of Expo's builds (archive run 52958369538), signed here, sent with `eas submit`; Expo's number is 22, the

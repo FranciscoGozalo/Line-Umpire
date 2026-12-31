@@ -111,3 +111,31 @@ test('partners and opponents are listed where they changed, with what was won', 
   assert.match(words(overallReportOf(o, { when })), /With and against/);
   assert.equal(namedFor(day[2]).setup.players[1][1], 'Morag');
 });
+
+test('no report ends in a page of a few figures the ones before had room for, and nothing is lost or crowded for it', () => {
+  const FIGURES = ['When it mattered', 'Serving under pressure', 'Game by game', 'In a row', 'Pace'];
+  // the parts of each page after the cover: how tall, and called what
+  const pagesOf = (html) => html.split('<section class="page">').slice(1).map((p) => p.split('<div class="part" style="height:').slice(1).map((x) => ({ h: parseFloat(x), title: (/<h2[^>]*>([^<]*)/.exec(x) || [])[1] })));
+  const tall = (p) => p.reduce((n, b) => n + b.h + 14, -14);
+  let spared = 0;
+  let most = 0;
+  const all = [];
+  for (const of of [dayOfMatches(), pastMatches(), trendMatches(), yearOfMatches(), dayOfMatches().slice(0, 2), dayOfMatches().slice(1), yearOfMatches().slice(0, 9)]) {
+    for (const name of new Set(of.flatMap((m) => m.setup.players.flat()).filter(Boolean))) {
+      const o = overallOf(of, name);
+      if (o) all.push(pagesOf(overallReportOf(o, { day: 'Tue 22 Dec 2026', one: true, when })));
+    }
+  }
+  for (const pages of all) most = Math.max(most, ...pages.map(tall));
+  assert.ok(most <= 1123 - 56, `a page of ${most}`);
+  for (const pages of all) {
+    const titles = pages.flat().map((b) => b.title);
+    for (const t of ['Point by point', 'All together', 'Pace']) assert.ok(titles.filter((x) => x === t).length <= 1, t);
+    assert.ok(titles.includes('All together'));
+    const last = pages.at(-1);
+    // (several of them, that each would fit but not all together, stay where they are)
+    if (last.length === 1 && FIGURES.includes(last[0].title)) assert.ok(pages.slice(0, -1).every((p) => tall(p) + 14 + last[0].h > most), `${last[0].title} had room before`);
+    if (titles.includes('Pace') && titles.at(-1) !== 'Pace') spared += 1;
+  }
+  assert.ok(spared > 0);
+});

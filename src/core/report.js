@@ -56,7 +56,7 @@ export function reportOf(match, { day = '', time = '', paragraphs = [], printed 
   if (moments.length) blocks.push(tilesOf('Moments', moments));
 
   // every number
-  numbersOf(partsOf(match, stats), names, unseenWords(stats)).forEach((b) => put(b.h, b.html));
+  blocks.push(...numbersOf(partsOf(match, stats), names, unseenWords(stats)));
   const table = playersTable(stats);
   const top = table ? Math.max(...table.names.map((n) => broken(n, 11))) : 1;
   if (table) put(34 + 24 + (top - 1) * 15 + table.rows.length * 24 + 14, `<h2>Player by player</h2><table class="four"><tr><th></th>${table.names.map((n, i) => `<th class="${table.sides[i] ? '' : 'you'}">${esc(n)}</th>`).join('')}</tr>${table.rows.map((r) => `<tr><td>${esc(r.title)}</td>${r.values.map((v, i) => `<td class="${r.best[i] ? 'best' : ''}">${esc(v)}</td>`).join('')}</tr>`).join('')}</table>`);
@@ -76,9 +76,11 @@ export function reportOf(match, { day = '', time = '', paragraphs = [], printed 
 }
 
 /* A report whole: its cover, then its parts on as many pages as they take, a part that doesn't fit going whole to the next, but for one that
-   says how it is broken (cut(room) → [what fits, the rest], or null). running: what stands at the head of every page. */
+   says how it is broken (cut(room) → [what fits, the rest], or null). A last page of nothing but figures that stand by themselves (free) is
+   spared where the pages before it have room for them. running: what stands at the head of every page. */
 export function printedOf(first, blocks, running, { printed = false, more = '' } = {}) {
   const pages = [];
+  const rooms = []; // what is left of each
   let left = 0;
   const todo = blocks.slice();
   while (todo.length) {
@@ -90,6 +92,13 @@ export function printedOf(first, blocks, running, { printed = false, more = '' }
     if (!pages.length || b.h > left) { pages.push([]); left = ROOM; }
     pages[pages.length - 1].push(b);
     left -= b.h + GAP;
+    rooms[pages.length - 1] = left;
+  }
+  const last = pages[pages.length - 1];
+  if (pages.length > 1 && last.every((b) => b.free)) {
+    const room = rooms.slice(0, -1);
+    const to = last.map((b) => { const i = room.findLastIndex((r) => b.h <= r); if (i >= 0) room[i] -= b.h + GAP; return i; });
+    if (to.every((i) => i >= 0)) { last.forEach((b, k) => pages[to[k]].push(b)); pages.pop(); }
   }
   const all = [
     first,
@@ -114,7 +123,7 @@ export function numbersOf(parts, names, more = null) {
   const head = `<div class="names" style="height:${24 + (abreast - 1) * 16}px"><b class="you">${esc(names[0])}</b><b>${esc(names[1])}</b></div>`;
   return parts.map((part, i) => {
     const foot = [part.footer, i ? null : more].filter(Boolean).join(' ');
-    return { h: 34 + 24 + (abreast - 1) * 16 + part.rows.length * 33 + (foot ? lines(foot, 96) * 14 + 8 : 0) + 14, html: `<h2>${esc(part.title || 'Every number')}</h2>${head}${part.rows.map(row).join('')}${foot ? `<p class="foot">${esc(foot)}</p>` : ''}` };
+    return { free: i > 0, h: 34 + 24 + (abreast - 1) * 16 + part.rows.length * 33 + (foot ? lines(foot, 96) * 14 + 8 : 0) + 14, html: `<h2>${esc(part.title || 'Every number')}</h2>${head}${part.rows.map(row).join('')}${foot ? `<p class="foot">${esc(foot)}</p>` : ''}` };
   });
 }
 
