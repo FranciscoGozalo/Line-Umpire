@@ -1106,6 +1106,12 @@ broker uses, what should vary, where required is the text"; "scores are always t
   app archived by GitHub's Mac from 555d2cb, run 52609440775, and signed here), on Francisco's "Do everything yourself": "Tennis Umpire" under
   the icon; the double pinch a let while Raised Arm is on; Double Twist for an ace, with Practise and its readings; Receiving Side asked once a set
   in doubles; the heart's line kept all through a match. The same runtime as 1.5.0 (16) and (17), so an update reaches the three.
+- **The twentieth update to 1.5.0**, sent on 31 December 2026 at 11:00 UTC to builds 16 to 21 (update group
+  `d63901fc-10d1-4b44-a34f-26ae30184252`, from `claude/umpire` 17832b1; JavaScript only), after a match of Francisco's: Raised Arm at any
+  pace, from anywhere low, told by staying up (above). Checked here: 459 tests and the Watch's 85 (each arm is no longer played twice), 57
+  walks. TestFlight's notes of build 21 and the App Store draft's description say it, and so does Help on the website. The Watch's own words
+  still say "sharply from your side" (Options, Practise Raised Arm and the page under the court): they wait for the next build. Not tried by
+  anyone yet: a real arm and a real serve with these numbers.
 - **The nineteenth update to 1.5.0**, sent on 30 December 2026 at 22:58 UTC to builds 16 to 21 (update group
   `7a532953-96bc-47e3-b1f4-72f2feb9bbf1`, from `claude/umpire` 2520c44; JavaScript only; Francisco: "Send the update once it passes"): the six modern
   styles of music and how they are asked for (Its styles are modern, above), and a set's time in the Match Report to the second. Checked

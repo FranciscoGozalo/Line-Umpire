@@ -97,7 +97,7 @@ struct PractiseTwistView: View {
     }
 }
 
-/// The arm raised sharply from the side, for a fault. It hangs with the wrist down, when watchOS lets no app go on but one with a workout: the page
+/// The arm raised for a fault, and kept up. It hangs with the wrist down, when watchOS lets no app go on but one with a workout: the page
 /// has one of its own while it is open, which measures nothing and isn't added to Fitness (Workout.practise).
 struct PractiseArmView: View {
     @EnvironmentObject private var umpire: Umpire
@@ -166,11 +166,11 @@ struct PractiseArmView: View {
     }
     private func detail(_ seen: Raise.Seen?) -> String {
         guard able else { return "Raised Arm needs Umpire to add workouts. On iPhone, go to Settings, Privacy & Security, Health, then Tennis Umpire." }
-        guard let seen else { return "Let it hang by your side, then raise it sharply, straight up, until you feel a tap." }
+        guard let seen else { return "Raise it straight up, and hold it there, still, until you feel a tap." }
         switch seen.made {
         case .fault: return "That counts."
-        case .slow: return "Raise your arm more sharply."
-        case .start: return "Let your arm hang by your side first."
+        case .slow: return "Raise your arm a little faster."
+        case .start: return "Lower your arm first."
         case .round: return "Raise it straight up, without swinging it round."
         case .low: return "Point your hand straight up."
         case .dropped: return "Hold it straight up, and still, until you feel a tap."

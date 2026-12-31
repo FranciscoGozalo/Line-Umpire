@@ -214,7 +214,7 @@ struct OptionsView: View {
                     if umpire.settings.pinch { NavigationLink(value: "practisetap") { Text("Practise Double Tap") } }
                 }
                 Toggle(isOn: Binding(get: { umpire.settings.arm }, set: { on in umpire.change { $0.arm = on } })) {
-                    words("Raised Arm", "Raise the arm you wear Apple Watch on sharply from your side, and hold it straight up until you feel a tap."
+                    words("Raised Arm", "Raise the arm you wear Apple Watch on, and hold it straight up and still until you feel a tap."
                         + (umpire.canArm ? "" : " Requires Match as a Workout."))
                 }
                 .id("arm")

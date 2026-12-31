@@ -77,7 +77,7 @@ struct MoreView: View {
                             .disabled(!umpire.canArm)
                             .accessibilityLabel("Raised Arm")
                             .accessibilityValue(state)
-                            .accessibilityHint("Raise your arm sharply to record a fault.")
+                            .accessibilityHint("Raise your arm, and hold it up, to record a fault.")
                             .accessibilityAddTraits(.isToggle)
                             .id("arm")
                     }
