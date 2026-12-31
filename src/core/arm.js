@@ -39,10 +39,13 @@ export const TWIST_FEEL = { turn: 6, over: 0.6, sway: 1, apart: 0.3 };
 const OWN = { ...ARM_FEEL, ...HOLD_FEEL, ...TWIST_FEEL };
 
 /* What is changed from those: { quick: 9.5 } would ask a little less of the arm, { hold: 0.6 } a longer hold of the finger.
-   29 December 2026, from Francisco's own arm with 1.5.0 (17) ("raising the arm is not working"): the Watch's own numbers wanted it up
-   in about four tenths of a second, so an arm raised fast in half a second was let go by. These take that one, and no more of the
-   tosses, serves, smashes and strokes in test/raise.test.mjs than before. */
-export const FEEL = { within: 0.4, quick: 9 };
+   31 December 2026, after a match of Francisco's with 1.5.0 (21): "The raised arm pretty much was useless today. Can we enhance it, allow
+   slower movement", and "It flagged more during serves than whilst trying to flag a fault". Told by how fast it goes up, the arm that
+   tosses the ball is the better raised arm of the two: flicked from the elbow it goes up as fast as any, from the side, straight, and
+   stops there for the ball; while one raised at the pace people raise one, or from the ready position, was never taken at all. So it is
+   told by the one thing a toss can't do, as it was up to 1.5.0 (16): it stays. Up from anywhere low in a second or so, and then kept
+   straight up and still for 1.2 seconds, by when a tossing arm has come down for the hit. */
+export const FEEL = { low: 0.5, down: 0.5, within: 1.2, quick: 3, straight: 0.4, held: 1.2, still: 1, gives: 4 };
 
 // What the Watch is told: only numbers it knows, and only where they differ from its own.
 export const armFeel = (feel = FEEL) => Object.fromEntries(Object.entries(feel).filter(([k, v]) => k in OWN && Number.isFinite(v) && v !== OWN[k]));

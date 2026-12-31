@@ -312,11 +312,19 @@ tennis broker"), wherever it is given whole (`src/core/brand.js`); under its ico
     thrown up from the side and stopped for anything else: a wave to the next court, or a stroke that begins low, finishes
     straight up and is held, by whoever wears the Watch on the arm that hits. So the numbers can be told from iPhone, and reach
     the Watch with an update rather than a build: `FEEL` in `src/core/arm.js` (`{ quick: 9.5 }` asks a little less of the arm,
-    `{ down: 0.35 }` lets it begin anywhere low; the test has the set that makes it as it was until 1.5.0). It is
-    `{ within: 0.4, quick: 9 }` since 29 December 2026 (Francisco, with 1.5.0 (17): "raising the arm is not working for some
+    `{ down: 0.35 }` lets it begin anywhere low; the test has the set that makes it as it was until 1.5.0). It was
+    `{ within: 0.4, quick: 9 }` from 29 December 2026 (Francisco, with 1.5.0 (17): "raising the arm is not working for some
     reason"): the Watch's own numbers want the arm up in about 0.4 of a second, so one raised fast in half a second was let go by.
-    These take it, with no more of the tosses, serves, smashes and strokes drawn for the test. Still not measured on an arm: his
-    word on it decides. A Watch from before 1.5.0 (17) takes none of them. Each is kept by the Watch
+    **On court that failed** (31 December 2026, a match with 1.5.0 (21): "The raised arm pretty much was useless today. Can we enhance it,
+    allow slower movement and pick that the hand is closed with a finger pointing up?", then "It flagged more during serves than whilst
+    trying to flag a fault"). Drawn again with tosses flicked from the elbow, which the test had left out, 90 of 300 tosses went for faults
+    and 12 of 100 arms raised as people raise them did. So it is told by staying up again, as it was at first, and at any pace: from
+    anywhere low (the ready position too), up in a second or so, then straight up and still for 1.2 seconds, by when a tossing arm has
+    come down for the hit (`{ low: 0.5, down: 0.5, within: 1.2, quick: 3, straight: 0.4, held: 1.2, still: 1, gives: 4 }`). No toss
+    drawn with the arm up for a second or less is taken. What can be: an arm that stays straight up and quite still for longer than
+    that for something else (pointing at a high lob, a hand held to a cap). A closed hand with a finger up can't be told: watchOS gives an
+    app the arm's movement and one gesture, its own Double Tap, and nothing of the hand's shape. Still drawn, not measured.
+    A Watch from before 1.5.0 (17) takes none of them. Each is kept by the Watch
     within what makes sense. It is not listened to for three seconds after anything else was done, nor while ends are changed.
     With the wrist down it needs Match as a Workout, which keeps the app running. The motion is read on the Watch, thirty times a
     second, only during a match and only with this on; none of it is kept or sent.
