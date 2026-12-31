@@ -117,6 +117,7 @@ final class Umpire: NSObject, ObservableObject {
     /// What a screenshot on the simulator asked to be shown, or nil.
     let shown: String?
     /// The page on screen in a match: the court, or what is below it (RootView). A half slid upwards turns to it too (CourtView).
+    @Published var ruling = false
     @Published var page = 0
     /// How many pages are over it (sheetLook): the toss, Set Score and the rest.
     @Published var covers = 0
