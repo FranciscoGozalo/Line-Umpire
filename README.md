@@ -162,6 +162,26 @@ tennis broker"), wherever it is given whole (`src/core/brand.js`); under its ico
   back. The umpire says which it is and who serves. Nothing asks: at that moment they are drinking, and most play the set. Edit Match on
   iPhone has the same choice for a match already over, with its third set. A fault tapped before they settled it goes with it, and Undo says
   which of the two it is again.
+- **The rules changed as it is played, and a match that is over played on** (from 1.5.0 (24); Francisco, 31 December 2026, after four matches: "i need
+  to be able to change a match settings during the match itself and also if needed reopen a closed one to continue if changes from 1 set to 3, that
+  type of thing, ir short set to normal set, etc"). What has been played stays as it was, and the rules apply from there. On the Watch: *Format* on
+  the page below the score, and *Play On* under a result (`RulesView`). On iPhone: *Match Rules* on Playing Now, with Court Time, Raised Arm and Double
+  Twist among them, and *Play On* on a match's page (`src/screens/Rules.js`, both). Nothing changes until its button; the line under the rules says where the
+  match goes on from, in the umpire's own words, or why it can't be had: a set has been won, so it can't be one set (`src/core/rules.js`
+  `rulesLine`, `Match.line`). What a finished one is offered first is its own rules where it was only stopped, else the next longer (`longer`).
+  - *How it is kept.* The score is never stored, only who won each point, so a match keeps the rules it began by too: `earlier`, `[{ to, format }]`, each as
+    far as so many points, and `setup.format` is how it is played now (`src/core/match.js`; `playUnder`, `whyNot`). Every replay of it goes through them
+    (`fromLove`). A match without any is as it always was. One that was won is played from its last point again under the new rules: one short set at 4–2 is
+    a set at 4–2, one set at 6–4 the first of three. A tie-break played at four all, in a set that then went on to six, was a game like the others.
+  - *Between the two.* The Watch does it, wherever it is asked for. From iPhone it goes as `rules: { id, at, format, until }`, told until the Watch says it has
+    taken it in (`ruled`), and with `match` in it where it is one that is over, which then waits ten minutes for the Watch as a new match does and stays in
+    History until the Watch plays it (`playOnOf`). It never takes the place of another being played there. One taken up again stands over every copy of it that is
+    over, wherever that comes from: its `rev` goes up by a hundred thousand (`AGAIN`). A Watch app from before this never says `ruled`, and iPhone
+    then says to open the latest version there.
+  - *What is said.* How long it now is, where that has changed, and how it stands: recordings there already, so nothing was recorded for it. Undo on
+    the Watch takes the whole of it back, aloud too, and one taken up again is then over as it was, for as long as it had taken.
+  - *Held to each other.* `test/rules.json`: 45 matches with their rules changed, taken back, put right, ended and taken up again, 1,100 steps, the same on both
+    (`goldenRules`); 1,500 others were played once, 37,000 steps. `test/rules.test.mjs` puts 700 more through every page's figures (`MANY=6000` for more).
 - **"Final set."** is called as the set that decides it begins, between the change of ends and who serves (the same day and build).
 - **A match left waiting is no longer for it** (the same build; found on 30 December 2026, when a match finished a week after it was
   begun had lasted "168 h 50 min"). Nobody having touched it for a quarter of an hour (`AWAY`), which is when its workout pauses, a match
@@ -1152,6 +1172,12 @@ broker uses, what should vary, where required is the text"; "scores are always t
   app archived by GitHub's Mac from 555d2cb, run 52609440775, and signed here), on Francisco's "Do everything yourself": "Tennis Umpire" under
   the icon; the double pinch a let while Raised Arm is on; Double Twist for an ace, with Practise and its readings; Receiving Side asked once a set
   in doubles; the heart's line kept all through a match. The same runtime as 1.5.0 (16) and (17), so an update reaches the three.
+- **1.5.0 (23)**, on TestFlight since 31 December 2026 at 17:30 UTC (Francisco: "Yes, send to test flight"), after his first day of matches with it: a double
+  fault called as the score it makes, and nothing else; a game called shortly where serve was held; one report of several matches, for any of its players; a
+  link that goes with a sentence and its own picture; and the promise as a reel's last page has it. Made from e7f6801 without one of Expo's builds (archive run
+  53005213715), signed here, sent with `eas submit`; Expo's number is 23, the unsigned app deleted from GitHub. Attached to the App Store draft, not
+  submitted. The website went up with it (738939d). Checked here: 58 walks, and the pages of the new report at the six shapes. Not seen: the report of
+  several matches on real iOS, as GitHub had no Mac for it that evening (runs 53005580950, 53008044404).
 - **1.5.0 (22)**, on TestFlight since 31 December 2026 at 11:57 UTC (Francisco: "Send it to TestFlight before the photographs as I have a live
   match today to use it at"): Raised Arm calibrated to its wearer (above), today's numbers as the Watch's own, and the Watch's words for them.
   Made from b41f426 without one of Expo's builds (archive run 52958369538), signed here, sent with `eas submit`; Expo's number is 22, the

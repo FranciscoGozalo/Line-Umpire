@@ -88,12 +88,14 @@ struct NewRules {
         self.id = id
         self.at = at
         self.format = Setup(["format": format]).format
-        until = dict["until"].map { ($0 as? NSNumber)?.doubleValue }
+        // 0 for a court not booked any more: nothing empty reaches the Watch
+        until = dict["until"].map { ($0 as? NSNumber).flatMap { $0.doubleValue > 0 ? $0.doubleValue : nil } }
         match = Match(dict["match"] as? [String: Any]).flatMap { $0.id == id && $0.isOver && !$0.won.isEmpty ? $0 : nil }
     }
 
-    /// What the Watch says of it where it can't be, for another match in play (src/core/state.js askOf).
-    var refusal: String { "\(id) \(Int(at))" }
+    /// What the Watch says of it where it can't be, for another match in play (src/core/state.js askOf). Not by way of Int, which is 32 bits
+    /// long on a Watch up to Series 8.
+    var refusal: String { "\(id) " + String(format: "%.0f", at) }
 }
 
 /// A match ended on iPhone (src/core/state.js letGo), told again each time the Watch opens. One that has gone on here since

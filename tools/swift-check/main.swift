@@ -323,6 +323,18 @@ let told: [(Start.What, Start.What)] = [
     (asked.what(now: 1000 + Start.fresh, last: before, playing: false), .setUp),
 ]
 for (n, (got, want)) in told.enumerated() where got != want { print("a match set up on iPhone, case \(n + 1): \(got), not \(want)"); exit(1) }
+// its rules changed on iPhone, as they come: the court as it was, booked for later, or not any more; and one that is over, to be played on
+do {
+    let plain: [String: Any] = ["id": "2026-12-31T18:00:00.000Z", "at": 1798740000123.0, "format": ["sets": 3, "games": 4, "final": "tiebreak", "deciding": true, "timed": true, "warm": false] as [String: Any]]
+    let as_ = NewRules(plain)!
+    if as_.format.sets != 3 || as_.format.games != 4 || !as_.format.finalTiebreak || !as_.format.deciding || !as_.format.timed || as_.until != nil || as_.match != nil || as_.refusal != "2026-12-31T18:00:00.000Z 1798740000123" { print("new rules read as \(as_)"); exit(1) }
+    guard case .some(.none) = NewRules(plain.merging(["until": 0]) { $1 })!.until, case .some(.some(5000)) = NewRules(plain.merging(["until": 5000.0]) { $1 })!.until else { print("the court's time among new rules"); exit(1) }
+    var over = Match(Setup(["format": ["sets": 1, "games": 4]]), at: 1000)
+    over.id = "2026-12-31T18:00:00.000Z"
+    if NewRules(plain.merging(["match": over.plain]) { $1 })!.match != nil { print("a match without a point is played on"); exit(1) }
+    for n in 1...16 { _ = over.give(0, at: 1000 + Double(n) * 60000) }
+    if NewRules(plain.merging(["match": over.plain]) { $1 })!.match?.won != over.won || NewRules(plain.merging(["id": "z", "match": over.plain]) { $1 })!.match != nil || NewRules(["id": "z", "at": 1.0]) != nil || NewRules(nil) != nil { print("a finished match among new rules"); exit(1) }
+}
 if Start(nil) != nil || Start(["id": "", "at": 1, "setup": [:] as [String: Any]]) != nil || Start(["id": "x", "at": 1]) != nil { print("a match without its setup is begun"); exit(1) }
 
 // a warm-up as long as was asked for on iPhone, five minutes where nothing is said of it, as an app from before 1.5.0 (20) doesn't
