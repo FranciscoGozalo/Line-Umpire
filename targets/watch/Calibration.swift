@@ -205,9 +205,11 @@ struct Taught: Equatable {
     }
     var plain: [String: Any] { ["feel": feel.plain, "serve": serve, "left": left] }
 
-    /// How long to hold it up, as it is said: "0.9 seconds", never less than it is.
+    /// How long to hold it up, never less than it is: "0.9 seconds", or "0.9 s" where there is a line for it and no more.
     static func words(_ time: TimeInterval) -> String {
-        let tenths = Int((time * 10 - 0.001).rounded(.up))
+        let tenths = tenths(time)
         return tenths == 10 ? "1 second" : tenths % 10 == 0 ? "\(tenths / 10) seconds" : "\(tenths / 10).\(tenths % 10) seconds"
     }
+    static func short(_ time: TimeInterval) -> String { "\(tenths(time) / 10).\(tenths(time) % 10) s" }
+    private static func tenths(_ time: TimeInterval) -> Int { Int((time * 10 - 0.001).rounded(.up)) }
 }

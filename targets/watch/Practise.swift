@@ -232,7 +232,9 @@ struct CalibrateArmView: View {
             .toolbar {
                 if step == .first, umpire.taught != nil, able {
                     ToolbarItem(placement: .topBarTrailing) {
-                        Button { resets = true } label: { Image(systemName: "arrow.counterclockwise") }
+                        // a small button's own grey, or its arrow is lime on the page's lime
+                        Button { resets = true } label: { Image(systemName: "arrow.counterclockwise").foregroundStyle(Color.white) }
+                            .tint(Color.key)
                             .accessibilityLabel("Reset Calibration")
                     }
                 }
@@ -278,18 +280,21 @@ struct CalibrateArmView: View {
     private var detail: String {
         guard able else { return "Raised Arm needs Umpire to add workouts. On iPhone, go to Settings, Privacy & Security, Health, then Tennis Umpire." }
         switch step {
-        case .first: return umpire.taught != nil ? CalibrateArmView.stands(umpire.taught) : "Raise it ten times, then serve ten times. Umpire learns to tell them apart."
-        case .raising: return short ? "Lower your arm only once you feel a tap." : "As you would for a fault. Hold it up until you feel a tap, then lower it."
-        case .next: return "Ten serves, as in a match. You’ll feel a tap after each."
-        case .serving: return waited ? "A serve counts once your arm goes up for the ball." : "As you do in a match."
-        case .over(.found(let found)): return "Raise your arm and hold it up for \(Taught.words(found.feel.held))."
-        case .over(.unlike): return "Raise your arm the same way each time. Nothing has changed."
-        case .over(.alike): return "Your arm stays up as long when you serve. Nothing has changed."
+        // two lines of each at most over a button, and one under the dots, on the smallest Watch too
+        case .first:
+            guard let own = umpire.taught, own.left == Arm.onLeft else { return "Ten raised arms, then ten serves." }
+            return "Hold it up for \(Taught.short(own.feel.held))."
+        case .raising: return short ? "Lower it once you feel a tap." : "As for a fault. Hold it up until you feel a tap."
+        case .next: return "Ten, as in a match. You’ll feel each one."
+        case .serving: return waited ? "None seen for a while." : "As in a match."
+        case .over(.found(let found)): return "Hold it up for \(Taught.short(found.feel.held))."
+        case .over(.unlike): return "Raise your arm the same way each time."
+        case .over(.alike): return "Your arm stays up as long in your serve."
         }
     }
     private var soFar: [String] {
         guard let found else { return [] }
-        return [found.serve > 0 ? "In your serve it’s up for \(Taught.words(found.serve)) at most." : "None of your serves looks like it."]
+        return [found.serve > 0 ? "Your serve: up to \(Taught.short(found.serve))" : "No serve looks like it."]
     }
     private var button: String? {
         guard able else { return nil }

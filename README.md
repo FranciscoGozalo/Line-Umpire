@@ -343,7 +343,7 @@ tennis broker"), wherever it is given whole (`src/core/brand.js`); under its ico
     One hold whoever is serving, so that the tap always comes at the same moment. It works on either arm: the one that hits is seen to serve
     by how fast it goes through. It is for the wrist it was made on (`Taught.left`): on the other, everybody's numbers stand and Options says
     to calibrate again. The arms are held only until it is worked out; what is kept is the numbers, on the Watch, over iPhone's, which is
-    never told of them. The arrow at the top of its page resets it, asked first. With no serve seen for a minute it says what counts as one
+    never told of them. The arrow at the top of its page resets it, asked first. With no serve seen for a minute it says so
     and offers Finish Now, so a player whose serve can't be seen isn't stuck there. A workout of its own keeps the Watch awake to it, as
     Practise Raised Arm's does, for ten minutes between one arm and the next.
     `test/calibration.test.mjs` draws two hundred players at random (how each raises, how each tosses, for how long, every one a little unlike
