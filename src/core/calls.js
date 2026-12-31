@@ -212,6 +212,10 @@ export function announce(state, events, who, { ends = true, way = 0, server = nu
    all (match.js settle): which it now is, and who serves. */
 export const settled = (state, server) => [state.tiebreak ? line(LENGTHS.tiebreak_match[0], 'tiebreak_match') : finalSet(), server].filter(Boolean);
 
+/* Its rules changed as it is played, or taken up again once it was over (match.js playUnder): how long it now is, where that has changed, and
+   how it stands. */
+export const playedOn = (state, who, long, server, way = 0) => [long ? length(state.format, 0) : null, ...say(state, who, way), server].filter(Boolean);
+
 /* A match ended before it was won (Francisco, 30 December 2026, offered an ending for every match: "Yes"): play ends there, and how it
    stands; or a side couldn't go on, and the other has won it. One sentence and the score, no more, as somebody may be hurt or well beaten.
    A retirement is worded much as American officials have it ("Ms. Smith is retiring due to an injury. Jones wins"); for a match only left

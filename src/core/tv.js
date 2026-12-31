@@ -22,9 +22,9 @@
      7  a change of ends                    three figures: what has just been claimed above, if anything has, then the widest apart of COMPARED
      8  any other game's end                the widest apart of COMPARED
    What is on show is never brought up again by 7 or 8, and what has only just been up waits its turn behind the others. */
-import { isOver, sideLabels, stateOf } from './match.js';
+import { isOver, ruleAt, rulesIn, sideLabels, stateOf } from './match.js';
 import { statsFor } from './players.js';
-import { REST, board, newScore, point, restAfter, serverNow } from './score.js';
+import { REST, board, fromLove, point, restAfter, serverNow } from './score.js';
 import { rowsOf, serveRows } from './stats.js';
 import { plain } from './wording.js';
 
@@ -57,7 +57,7 @@ const breakable = (s) => !s.over && !s.tiebreak && ends(point(s, other(s.server)
 /* The match walked through once: what each point was, and what came of it. Of one put in afterwards by hand (match.js filled) nothing
    is known but who won it, so it is only ever the end of a game or a set. */
 function walk(match) {
-  let s = newScore({ server: match.setup.server, format: match.setup.format });
+  let s = fromLove(match);
   let game = 0;
   return [...match.won].map((c, i) => {
     const side = Number(c);
@@ -85,7 +85,8 @@ function walk(match) {
 /* So much of the match as a match of its own: as it stood after some of its points, or one of its sets. */
 function part(match, from, to, setup = match.setup) {
   const of = (x) => (x ? x.slice(from, to) : x);
-  return { ...match, setup, won: of(match.won), when: of(match.when), faults: of(match.faults), shots: of(match.shots), filled: of(match.filled), pulse: [], ended: null, retired: null };
+  const { earlier, ...rest } = match;
+  return { ...rest, ...rulesIn(match, from, to, setup.format), setup, won: of(match.won), when: of(match.when), faults: of(match.faults), shots: of(match.shots), filled: of(match.filled), pulse: [], ended: null, retired: null };
 }
 function figuresOf(match) {
   const stats = statsFor(match);
@@ -184,8 +185,8 @@ function setCard(match, steps, say) {
   const state = stateOf(part(match, 0, to));
   const { format } = match.setup;
   const tie = last(state.sets).match; // a match tie-break, in a set's place or on its own
-  const own = { ...match.setup, server: steps[from].server, format: { ...format, ...(tie ? { sets: 1, games: 0 } : null) } };
-  const figures = figuresOf({ ...part(match, from, to, own), order: '' });
+  const own = { ...match.setup, server: steps[from].server, format: { ...format, ...ruleAt(match, to - 1), ...(tie ? { sets: 1, games: 0 } : null) } };
+  const figures = figuresOf({ ...part(tie ? { ...match, earlier: null } : match, from, to, own), order: '' });
   const title = tie ? 'Match Tie-Break' : format.sets === 1 ? 'Final Score' : ['First Set', 'Second Set', 'Third Set'][state.sets.length - 1];
   return { id: 'set', title: say(title), values: last(board(state).sets).map(String), rows: OF_A_SET.slice(tie ? 1 : 0).map((x) => rowOf(figures, x, 1)).filter(Boolean).slice(0, ROWS).map((r) => ({ ...r, title: say(r.title), values: r.values.map((v) => say(v)) })) }; // a match tie-break's points are its score
 }

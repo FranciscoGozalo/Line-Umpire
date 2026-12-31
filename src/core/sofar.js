@@ -12,7 +12,7 @@
    filled) only how the score stands, as neither the order they came in nor what happened in them is known. */
 import { isOver, sideLabels } from './match.js';
 import { inWords } from './saying.js';
-import { newScore, point, serverNow } from './score.js';
+import { fromLove, point, serverNow } from './score.js';
 import { oneStop, plain } from './wording.js';
 
 const other = (side) => 1 - side;
@@ -23,7 +23,7 @@ const from = (side, [a, b]) => (side ? [b, a] : [a, b]).join('–'); // a score,
 
 /* Every game that has ended, in order, each with what is known of it. */
 export function gamesOf(match) {
-  let s = newScore({ server: match.setup.server, format: match.setup.format });
+  let s = fromLove(match);
   const games = [];
   let now = null;
   [...match.won].forEach((c, i) => {

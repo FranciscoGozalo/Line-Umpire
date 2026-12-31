@@ -14,7 +14,7 @@
 import { ofKind } from './history.js';
 import { courtOf, heartLine, receivesIn, serverOf, stateOf, winnerOf } from './match.js';
 import { servedIn, statsFor } from './players.js';
-import { board, newScore, point } from './score.js';
+import { board, fromLove, point } from './score.js';
 
 export const FIRST = 2; // matches before there is anything to show
 const COMPARED = 6; // before one stretch of them is set beside another
@@ -69,7 +69,7 @@ function facts(match) {
   };
   const over = stateOf(match);
   if (over.over && match.setup.format.sets === 3 && over.sets.length === 3) out.decider = winner === 0;
-  let s = newScore({ server: match.setup.server, format: match.setup.format });
+  let s = fromLove(match);
   let after = null; // a double fault or an ace, by their side, in the game being played
   let own = false; // whether the game being played is theirs to serve
   let whole = true; // whether every point of it was seen

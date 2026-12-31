@@ -13,11 +13,11 @@
    December 2026, of lines that each stood by itself: "there's no continuity whatsoever… The reel is supposed to tell a
    story"). They are an AI's (brief.js), or the app's own (telling.js), under the same check. */
 import { announce, opening, say, whoFor } from './calls.js';
-import { isOver, isPair, playNames, sideNames, stateOf, wayOf, winnerOf } from './match.js';
+import { formatWords, isOver, isPair, playNames, sideNames, stateOf, wayOf, winnerOf } from './match.js';
 import { fnv, lineId } from './lines.js';
 import { chanceOf } from './odds.js';
 import { factsIn, untrue } from './conditions.js';
-import { board, isDecider, newScore, point } from './score.js';
+import { board, fromLove, isDecider, point } from './score.js';
 import { long, statsOf } from './stats.js';
 import { styleOf } from './styles.js';
 
@@ -48,7 +48,7 @@ export const TONES = ['plain', 'building', 'still', 'struck', 'warm', 'wry'];
 /* The match again from its first point: the score before each (states[i] after i points), what each point did, and each
    game { side, set, before, after, at }. */
 function replay(match) {
-  let s = newScore({ server: match.setup.server, format: match.setup.format });
+  let s = fromLove(match);
   const states = [s];
   const events = [];
   const games = [];
@@ -164,14 +164,17 @@ export function plotOf(match, { matches = [], heard = () => false, scene = null 
   won.forEach((x, i) => {
     const which = match.setup.format.sets === 1 ? 'the set' : `the ${SETS[i]}`;
     const what = x.match ? `the match tie-break, ${won.length > 1 ? 'played instead of a final set' : 'which was all of the match'}, first to 10 points` : which;
-    fact(`set${i + 1}`, `${n(x.side)} won ${what}, ${score(x.g, x.side)}${x.tiebreak ? ', on a tie-break' : ''}`, [...x.g, 1, i + 1, ...(x.match ? [10] : x.tiebreak ? [2 * match.setup.format.games] : [])]);
+    fact(`set${i + 1}`, `${n(x.side)} won ${what}, ${score(x.g, x.side)}${x.tiebreak ? ', on a tie-break' : ''}`, [...x.g, 1, i + 1, ...(x.match ? [10] : x.tiebreak ? [2 * Math.min(...x.g)] : [])]);
   });
   const lostFirst = over && won.length > 1 && won[0].side === b;
   const sets = end.sets.filter((x) => !x.match);
   const ties = sets.filter((x) => x.tiebreak).length;
   const { games: to } = match.setup.format;
-  if (to === 8) fact('format', 'it was a pro set: one set, to 8 games', [1, 8]);
-  if (to === 4) fact('format', `${match.setup.format.sets === 1 ? 'it was a short set' : 'the sets were short ones'}, to 4 games`, [4]);
+  // played on by other rules than it began with
+  const [first, then] = [match.earlier ? match.earlier[0].format : match.setup.format, match.setup.format].map((f) => formatWords(f).split(' · ')[0].toLowerCase());
+  if (first !== then) fact('format', `it began as ${first === 'best of three' ? 'the best of three' : first}, and they agreed to play on as ${then === 'best of three' ? 'the best of three' : then}`, [1, 3]);
+  else if (to === 8) fact('format', 'it was a pro set: one set, to 8 games', [1, 8]);
+  else if (to === 4) fact('format', `${match.setup.format.sets === 1 ? 'it was a short set' : 'the sets were short ones'}, to 4 games`, [4]);
   if (over && sets.length) fact('shape', `it went to ${sets.length} ${sets.length === 1 ? 'set' : 'sets'}${end.sets.length > sets.length ? ' and a match tie-break' : ''}${ties ? `; ${ties} ${ties === 1 ? 'was' : 'were'} on a tie-break` : ''}`, [sets.length, ties].filter(Boolean));
   if (lostFirst) fact('setdown', `${A} lost the first set and still won the match`, [1]);
 
@@ -326,6 +329,8 @@ function turnIn({ match, stats, states, a, over, saved, back, run }) {
   let best = null;
   stats.list.forEach((g, n) => {
     if (g.unseen || (over && g.side !== a)) return;
+    // a tie-break at four all of a set that then went on to six decided nothing but a game
+    if (g.tiebreak && states[g.to].sets.length === states[g.from].sets.length) return;
     const points = Array.from({ length: g.to - g.from }, (_, i) => g.from + i);
     const worst = (list) => list.reduce((x, i) => (chance(i, g.side) <= chance(x, g.side) ? i : x));
     // where a tie-break begins isn't where it turned

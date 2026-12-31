@@ -2,7 +2,7 @@
    and it is worked out again from them (score.js): taking a point back is dropping the last one, and a match reads
    back exactly wherever it is sent.
 
-     { v: 2, id, rev, at, from, waits, setup, won, when, faults, shots, pulse, filled, second, order, receives, beats, toss, body, ended, retired }
+     { v: 2, id, rev, at, from, waits, setup, earlier, won, when, faults, shots, pulse, filled, second, order, receives, beats, toss, body, ended, retired }
        id      when it began (an ISO time): what tells one match from another
        from    null, or when play began (ms), after its warm-up and its toss: how long it was, and when each point came, is counted from there
        waits   null, or what it waits for before its first point: 'server', for somebody to say who serves first, by the coin or by
@@ -31,11 +31,13 @@
        ended   null, or when it was ended before it was won (ms)
        retired null, or the side that couldn't go on in a match so ended: the other has won it
        setup   { kind: 'singles' | 'doubles', players: [[a, b], [c, d]], server: 0 | 1, format }
+       earlier how it was played before its rules were changed as it went (playUnder), as far as so many points: [{ to, format }]. Left out
+               where they never were
 
    Matches are played on the Watch alone; iPhone shows them and makes their reels (stats.js). The Watch's twin is
    targets/watch/Match.swift, and what is played here is what it is held to (test/golden.json). */
-import { FORMAT, WARM, board, isDecider, newScore, point, turnNow, warmFor } from './score.js';
-import { announce, closing as closed, correction, faulted, opening, replayed, say, settled, time, toServe, warmUp, warmedUp, whoFor } from './calls.js';
+import { FORMAT, WARM, board, fromLove, isDecider, newScore, nowUnder, point, turnNow, warmFor } from './score.js';
+import { announce, closing as closed, correction, faulted, opening, playedOn, replayed, say, settled, time, toServe, warmUp, warmedUp, whoFor } from './calls.js';
 import { fnv, idsOf } from './lines.js';
 import { namesInPlay } from './naming.js';
 import { plain } from './wording.js';
@@ -151,6 +153,7 @@ export function readMatch(m) {
     // only where there is something of them: a match from before they were kept reads back exactly as it did
     ...(receivesOf(m.receives) ? { receives: receivesOf(m.receives) } : null),
     ...(beatsOf(m.beats) ? { beats: beatsOf(m.beats) } : null),
+    ...ruled(m.earlier, setupOf(m.setup).format, m.won.length),
   };
 }
 
@@ -182,7 +185,7 @@ export function stateOf(match) {
   if (!match) return null;
   let s = memo.get(match);
   if (!s) {
-    s = newScore({ server: match.setup.server, format: match.setup.format });
+    s = fromLove(match);
     for (const ch of match.won) s = point(s, Number(ch)).state;
     memo.set(match, s);
   }
@@ -365,7 +368,10 @@ export const canTakeBack = (match) => !!match && !match.ended && (match.second |
 export function takeBack(match, now = Date.now()) {
   if (!canTakeBack(match)) return { match, call: [] };
   if (match.second) return { match: changed(match, { second: false }, now), call: [] };
-  const next = changed(match, { ...without(match), second: Number(match.faults.slice(-1)) > 0 }, now);
+  const { earlier, ...rest } = match;
+  const left = without(match);
+  // rules changed since that point was played are still the rules
+  const next = changed({ ...rest, ...ruled(earlier, match.setup.format, left.won.length) }, { ...left, second: Number(match.faults.slice(-1)) > 0 }, now);
   return { match: next, call: correction(stateOf(next), whoFor(sideNames(match.setup))) };
 }
 
@@ -389,6 +395,91 @@ export function settle(match, final, options = {}, now = Date.now()) {
   return { match: next, call: settled(stateOf(next), options.server ? serving(next, stateOf(next)) : null) };
 }
 
+/* ---------- other rules, as it is played ---------- */
+
+/* The rules a match is played by can be changed while it is, and one that is over taken up again under others (Francisco, 31 December 2026:
+   "i need to be able to change a match settings during the match itself and also if needed reopen a closed one to continue if changes from 1
+   set to 3, that type of thing, ir short set to normal set, etc"). What has been played stays as it was: setup.format is how it is played
+   now, and earlier how it was before, as far as so many points: [{ to, format }], the first of them first (score.js newScore). */
+const ruleOf = ({ sets, games, final, deciding }) => ({ sets, games, final, deciding });
+const alike = (a, b) => ['sets', 'games', 'final', 'deciding'].every((k) => a[k] === b[k]);
+// { earlier } as it is kept of a match of n points, or nothing, where it has only been played as it is now
+function ruled(spans, format, n) {
+  const out = [];
+  for (const x of Array.isArray(spans) ? spans : []) {
+    const to = Math.min(n, Math.floor(Number(x && x.to) || 0));
+    const rule = ruleOf(formatOf(x && x.format));
+    const before = out[out.length - 1];
+    if (to <= (before ? before.to : 0)) continue;
+    if (before && alike(before.format, rule)) before.to = to; else out.push({ to, format: rule });
+  }
+  while (out.length && alike(out[out.length - 1].format, format)) out.pop();
+  return out.length ? { earlier: out } : null;
+}
+// How point i, counted from none, was played.
+export const ruleAt = (match, i) => { const x = (match.earlier || []).find((e) => e.to > i); return x ? x.format : ruleOf(match.setup.format); };
+// So much of a match's earlier rules as are of its points from one to another, for that much as a match of its own (tv.js).
+export const rulesIn = (match, from, to, format = match.setup.format) => ruled((match.earlier || []).map((x) => ({ ...x, to: x.to - from })), format, to - from);
+
+function under(match, format) {
+  const { earlier, ...rest } = match;
+  const n = match.won.length;
+  const was = ruleOf(match.setup.format);
+  const next = formatOf({ ...match.setup.format, ...format });
+  /* One that was won is played from its last point again: as the new rules have it, that finishes a set they go on from, or a game of a set
+     that now goes on. That point is won as it was, though, sudden death or not. */
+  const spans = !n ? [] : stateOf(match).over ? [{ to: n - 1, format: was }, { to: n, format: { ...ruleOf(next), deciding: was.deciding } }] : [{ to: n, format: was }];
+  return { ...rest, ...ruled([...(earlier || []), ...spans], next, n), setup: { ...match.setup, format: next }, ended: null, retired: null };
+}
+
+/* Why it can't be played on by these rules from where it stands, or null where it can:
+     'over'      it is still won
+     'sets'      a set has been finished, so it isn't one set any more
+     'past'      the set being played is already past what it would be to
+     'tiebreak'  a tie-break is being played, whose points would count for something else
+     'final'     the set that decides it has begun
+     'game'      somebody has the advantage, which there is none of then */
+export function whyNot(match, format) {
+  const to = ruleOf(formatOf({ ...match.setup.format, ...format }));
+  const was = ruleOf(match.setup.format);
+  const s = stateOf(match);
+  if (s.over) {
+    if (!to.games || !was.games) return 'over';
+    const next = stateOf(under(match, to));
+    return next.over ? 'over' : to.sets === 1 && next.sets.length ? 'sets' : next.won[0] && next.won[1] && to.final !== was.final ? 'final' : null;
+  }
+  if (!match.won || alike(to, was)) return null;
+  if (!to.games || !was.games) return 'tiebreak';
+  const [a, b] = s.games;
+  const points = s.points[0] + s.points[1] > 0;
+  if (to.sets === 1 && s.sets.length) return 'sets';
+  if (s.won[0] && s.won[1] && (points || a + b) && to.final !== was.final) return 'final';
+  if (to.games !== was.games && !(s.tiebreak && s.tiebreak.match)) {
+    if (s.tiebreak && points) return 'tiebreak';
+    const most = Math.max(a, b);
+    if (most > to.games || (most === to.games && (Math.abs(a - b) > 1 || (a === b && points)))) return 'past';
+  }
+  return to.deciding && !was.deciding && !s.tiebreak && Math.max(...s.points) > 3 && s.points[0] !== s.points[1] ? 'game' : null;
+}
+
+/* Played on by other rules from here, and one that was over taken up again. Called where how long it is has changed, and always where it is
+   taken up again: how long it is now, and how it stands. One taken up again stands over whatever was put right of it meanwhile (EDITED). */
+export function playUnder(match, format, options = {}, now = Date.now()) {
+  if (whyNot(match, format)) return { match, call: [] };
+  const again = isOver(match);
+  const next = changed(under(match, format), null, now);
+  const [was, is] = [match, next].map((m) => m.setup.format);
+  const long = was.sets !== is.sets || was.games !== is.games;
+  // at one set all, how it is settled, as Match Tie-Break and Final Set have it there (settle)
+  const how = !again && !long && was.final !== is.final && canSettle(match);
+  if (again || how) next.second = false;
+  if (again) next.rev += AGAIN;
+  const s = stateOf(next);
+  const server = options.server && !(s.points[0] + s.points[1]) ? serving(next, s) : null;
+  return { match: next, call: !match.won ? [] : how ? settled(s, server) : again || long ? playedOn(s, whoFor(sideNames(next.setup)), long, server, wayOf(next)) : [] };
+}
+export const AGAIN = 100000;
+
 /* What the umpire says as a match is ended by hand, there and then (calls.js closing). Nothing of one without a point, nor of one left
    open and only now let go of. */
 export const closing = (match, retired = null, now = Date.now()) => (!match || !match.won || isOver(match) || now - match.at > AWAY ? [] : closed(stateOf(match), whoFor(sideNames(match.setup)), retired, wayOf(match)));
@@ -402,7 +493,17 @@ export const endMatch = (match, now = Date.now(), retired = null) => ({ match: i
    play; left out, as the point before them. */
 function rebuilt(match, stamp = null) {
   const out = { won: '', when: [], faults: '', shots: '', pulse: [], filled: '' };
-  let state = newScore({ server: match.setup.server, format: match.setup.format });
+  let state = newScore({ server: match.setup.server, format: ruleAt(match, 0) });
+  /* Each of the match's own points is played by the rules it was played by, and those put in by the last ones; within `now`, all of them to
+     the length it then says, sudden death or not as each was. */
+  const spans = [];
+  let length = null;
+  const by = (rule) => {
+    const to = length ? { ...length, deciding: rule.deciding } : rule;
+    if (alike(to, state.format)) return;
+    if (out.won) spans.push({ to: out.won.length, format: ruleOf(state.format) });
+    state = out.won ? nowUnder(state, to) : newScore({ server: match.setup.server, format: to });
+  };
   const has = { when: match.when.length === match.won.length, faults: match.faults.length === match.won.length, shots: match.shots.length === match.won.length, pulse: match.pulse.length === match.won.length };
   const add = (side, i) => {
     const before = out.when.length ? out.when[out.when.length - 1] : 0;
@@ -417,15 +518,27 @@ function rebuilt(match, stamp = null) {
   return {
     get state() { return state; },
     after: (side) => point(state, side).state,
-    take: (i) => add(Number(match.won[i]), i),
+    now: (rule) => { length = rule; if (rule) by(state.format); },
+    take: (i) => { by(ruleAt(match, i)); add(Number(match.won[i]), i); },
     fill: (side) => add(side, null),
-    kept: () => ({ ...out, filled: filledOf(out) }),
+    // whether a game that was seen is still that side's game, and no more, as it would be played here
+    fits: (g) => {
+      let s = state;
+      for (let i = g.from; i < g.to; i++) {
+        if (s.sets !== state.sets || s.games !== state.games) return false;
+        const rule = ruleAt(match, i);
+        if (s.format.deciding !== rule.deciding) s = nowUnder(s, { deciding: rule.deciding });
+        s = point(s, Number(match.won[i])).state;
+      }
+      return (s.sets !== state.sets || s.games !== state.games) && Number(match.won[g.to - 1]) === g.side;
+    },
+    kept: () => { length = null; by(ruleOf(match.setup.format)); return { ...out, filled: filledOf(out), ...ruled(spans, match.setup.format, out.won.length) }; },
   };
 }
 // The games of a match by set: [[{ side, from, to }]], points from to `to`, and where the game not finished began.
 function gamesOf(match) {
   const sets = [[]];
-  let s = newScore({ server: match.setup.server, format: match.setup.format });
+  let s = fromLove(match);
   let from = 0;
   [...match.won].forEach((ch, i) => {
     const next = point(s, Number(ch));
@@ -457,7 +570,8 @@ const winsGame = (b, side) => { let s = b.state; const { sets, games } = s; for 
 function gamesTo(b, target, played) {
   const { sets } = b.state;
   const at = () => (b.state.sets === sets ? b.state.games : target);
-  towards(target, played.map((g) => ({ side: g.side, add: () => { for (let i = g.from; i < g.to; i++) b.take(i); } })), (side) => { const { games } = b.state; while (b.state.sets === sets && b.state.games === games) b.fill(side); }, at, (side) => winsGame(b, side).sets !== sets);
+  const put = (side) => { const { games } = b.state; while (b.state.sets === sets && b.state.games === games) b.fill(side); };
+  towards(target, played.map((g) => ({ side: g.side, add: () => { if (!b.fits(g)) { put(g.side); return; } for (let i = g.from; i < g.to; i++) b.take(i); } })), put, at, (side) => winsGame(b, side).sets !== sets);
 }
 function pointsTo(b, target, match, from) {
   const { sets, games } = b.state;
@@ -497,10 +611,12 @@ export function setScore(left, games, points = null, now = Date.now()) {
       for (let d = points[0] - points[1] - (x - y); d; d -= Math.sign(d)) b.fill(d > 0 ? 0 : 1);
     } else pointsTo(b, points, match, from);
   } else {
+    b.now(ruleOf(match.setup.format));
     gamesTo(b, games, own);
     if (points && !b.state.over && b.state.sets.length === was.sets.length) pointsTo(b, points, match, match.won.length);
   }
-  return changed(match, { ...b.kept(), second: false }, now, PUT);
+  const { earlier, ...rest } = match;
+  return changed(rest, { ...b.kept(), second: false }, now, PUT);
 }
 
 /* A finished match put right on iPhone (Edit Match): its sets as they were, [[6, 4], [3, 6], [2, 1]], a match tie-break's points
@@ -513,11 +629,13 @@ export const wrongWith = (match, sets, final) => setsPut(match, sets, final).wro
 function setsPut(match, sets, final = match.setup.format.final) {
   const { sets: seen, from } = gamesOf(match);
   const was = stateOf(match);
-  const b = rebuilt({ ...match, setup: { ...match.setup, format: { ...match.setup.format, final } } });
+  const settledBy = (format) => (format.sets === 3 ? { ...format, final } : format);
+  const now = { ...match, setup: { ...match.setup, format: settledBy(match.setup.format) }, ...(match.earlier ? { earlier: match.earlier.map((x) => ({ ...x, format: settledBy(x.format) })) } : null) };
+  const b = rebuilt(now);
   for (let n = 0; n < sets.length; n++) {
     if (b.state.over) return { wrong: 'over' };
     const target = sets[n].map((x) => Math.max(0, Math.round(Number(x) || 0)));
-    const s = b.state;
+    let s = b.state;
     const old = was.sets[n];
     // of a set that was a match tie-break, or of one that is now to be, nothing that was seen fits
     const alike = !!s.tiebreak?.match === !!(old ? old.match : was.sets.length === n && was.tiebreak?.match);
@@ -526,7 +644,11 @@ function setsPut(match, sets, final = match.setup.format.final) {
     const ends = old && own.length ? own[own.length - 1].to : n === was.sets.length ? match.won.length : begins;
     // what it already stands at: a set that was played, or the one they were in, where there still was one
     const stood = old ? (old.match ? old.tiebreak : old.games) : n === was.sets.length && !was.over ? (was.tiebreak?.match ? was.points : was.games) : null;
-    if (stood && stood[0] === target[0] && stood[1] === target[1] && alike) {
+    const kept = stood && stood[0] === target[0] && stood[1] === target[1] && alike;
+    // put right, a set is to what it was to as it ended
+    b.now(kept ? null : ends > begins ? ruleAt(now, ends - 1) : ruleOf(now.setup.format));
+    s = b.state;
+    if (kept) {
       for (let i = begins; i < ends; i++) b.take(i);
     } else if (s.tiebreak?.match) {
       const [most, least] = [Math.max(...target), Math.min(...target)];
@@ -561,7 +683,8 @@ export function editMatch(match, { players = match.setup.players, sets = null, f
   // games put in last took what was left of it, as nobody saw how long each was
   if (sets && points.filled.endsWith('1') && points.when.length && match.when.length === match.won.length) points.when = [...points.when.slice(0, -1), Math.max(points.when[points.when.length - 1], match.when[match.when.length - 1])];
   const setup = setupOf({ ...match.setup, players, ...(sets ? { format: { ...match.setup.format, final } } : null) });
-  const next = { ...match, ...points, setup, second: false, ended: null, retired: null, rev: match.rev + EDITED };
+  const { earlier, ...rest } = match;
+  const next = { ...(sets ? rest : match), ...points, setup, second: false, ended: null, retired: null, rev: match.rev + EDITED };
   if (!stateOf(next).over) return { ...next, ended: match.ended || match.at, retired: retired === 0 || retired === 1 ? retired : null };
   return next;
 }

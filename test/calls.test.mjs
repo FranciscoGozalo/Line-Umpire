@@ -10,7 +10,7 @@ import { HOW, heardOf, idsOf, lineId, nextOf } from '../src/core/lines.js';
 import { RATE, partsOf, passageOf, wavOf } from '../src/core/passage.js';
 import { LEFT, SOON, START_FRESH, calledOn, leftIn, letGo, letGoIfLeft, readEnded, readMatches, readStart, remember, restOf, saysOf, startOf, takeIn, withMatch } from '../src/core/state.js';
 import { serverNow } from '../src/core/score.js';
-import { golden, text } from '../tools/golden.mjs';
+import { golden, goldenRules, text } from '../tools/golden.mjs';
 import { COPIES, mastersHere, webList } from '../tools/voice-files.mjs';
 
 const root = new URL('..', import.meta.url).pathname;
@@ -814,6 +814,7 @@ test('a match the Watch no longer has, ended here or left, isn’t held on to, a
 
 test('the matches the Watch is held to are the ones these rules play (npm run golden)', () => {
   assert.equal(readFileSync(join(root, 'test/golden.json'), 'utf8'), text(golden()));
+  assert.equal(readFileSync(join(root, 'test/rules.json'), 'utf8'), text(goldenRules()));
 });
 
 test('a match set up on iPhone is on its way until the Watch has it', () => {

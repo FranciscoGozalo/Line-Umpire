@@ -214,6 +214,12 @@ enum Calls {
         [s.tiebreak == nil ? finalSet : Line("Match tie-break. First to ten.", "tiebreak_match"), server].compactMap { $0 }
     }
 
+    /// Its rules changed as it is played, or taken up again once it was over (Match.play under): how long it now is, where that has changed,
+    /// and how it stands.
+    static func playedOn(_ s: Score, _ who: Who, long: Bool, _ server: Line?, way: Int = 0) -> [Line] {
+        (long ? [length(s.format, 0)] : []) + say(s, who, way: way) + [server].compactMap { $0 }
+    }
+
     /// A match ended before it was won: play ends there, and how it stands; or a side couldn't go on, and the other has won it. One sentence
     /// and the score, no more.
     static func closing(_ s: Score, _ who: Who, retired: Int? = nil, way: Int = 0) -> [Line] {

@@ -12,7 +12,7 @@
    The sides keep the match's own order all through, and each its own colour: with whoever won on top it would give the ending
    away. Where the story has one to keep (story.js, secret), the last set is shown as it stood before it was over. */
 import { airOf } from './conditions.js';
-import { board as boardIn, newScore, point } from './score.js';
+import { board as boardIn, fromLove, point } from './score.js';
 import { formatWords, sideLabels, stateOf, winnerOf } from './match.js';
 import { PLAIN } from './photographs.js';
 import { named } from './story.js';
@@ -77,7 +77,7 @@ const each = (names, values, what) => values.map((value, i) => ({ value: String(
 
 // The points of a game as they went by, [{ side: whoever won it, points: as the scoreboard had them }], but its last.
 function stepsOf(match, from, most) {
-  let s = newScore({ server: match.setup.server, format: match.setup.format });
+  let s = fromLove(match);
   const all = [];
   [...match.won].forEach((ch, i) => {
     s = point(s, Number(ch)).state;

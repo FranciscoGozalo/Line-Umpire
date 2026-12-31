@@ -1,6 +1,6 @@
 /* A match game by game in words, for whoever tells its story (brief.js): the score each game began at, who served, who won it
    and how: from how far behind, through how many break points and deuces. The sides are as names has them. */
-import { newScore, point } from './score.js';
+import { fromLove, point } from './score.js';
 import { statsOf } from './stats.js';
 
 const other = (side) => 1 - side;
@@ -9,7 +9,7 @@ const several = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 export function gamesIn(match, names) {
   const { list } = statsOf(match);
-  const states = [newScore({ server: match.setup.server, format: match.setup.format })];
+  const states = [fromLove(match)];
   for (const ch of match.won) states.push(point(states[states.length - 1], Number(ch)).state);
   return list.map((g, n) => {
     const { side, server } = g;

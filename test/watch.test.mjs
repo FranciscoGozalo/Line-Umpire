@@ -21,7 +21,7 @@ test('the Watch’s score, words and recordings are the iPhone’s', { skip: the
   try {
     const check = join(dir, 'check');
     execFileSync(swiftc, ['tools/swift-check/main.swift', ...['Score', 'Calls', 'Match', 'Start', 'Coin'].map((f) => `targets/watch/${f}.swift`), '-j4', '-o', check], { cwd: root });
-    assert.match(execFileSync(check, ['test/golden.json', idsOf(announce({ sets: [{ games: [6, 0] }], games: [0, 0], won: [1, 0] }, [{ type: 'set', winner: 0 }], whoFor(['Ana & Ben', ''])))[2].join(' '), 'test/coin.json', courtTimes(1798000000000).join(',')], { cwd: root, encoding: 'utf8' }), /agree/);
+    assert.match(execFileSync(check, ['test/golden.json', idsOf(announce({ sets: [{ games: [6, 0] }], games: [0, 0], won: [1, 0] }, [{ type: 'set', winner: 0 }], whoFor(['Ana & Ben', ''])))[2].join(' '), 'test/coin.json', courtTimes(1798000000000).join(','), 'test/rules.json'], { cwd: root, encoding: 'utf8' }), /agree/);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

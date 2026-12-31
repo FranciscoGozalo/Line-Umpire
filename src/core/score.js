@@ -29,8 +29,11 @@ export const QUIET = 3;
 
 const matchTiebreak = (first, end) => ({ to: MATCH_TIEBREAK_TO, first, end, match: true });
 
-export function newScore({ server = 0, format = {} } = {}) {
-  const all = { ...FORMAT, ...format };
+/* earlier: how it was played before its rules were changed (match.js change), the first of them first, each { to, format } as far as so many
+   points: what was played under one stays as it was, and the next is played from there. */
+export function newScore({ server = 0, format = {}, earlier = null } = {}) {
+  const spans = earlier && earlier.length ? earlier : null;
+  const all = { ...FORMAT, ...format, ...(spans ? spans[0].format : null) };
   return {
     format: all,
     server, // who serves this game
@@ -43,7 +46,28 @@ export function newScore({ server = 0, format = {} } = {}) {
     over: false,
     winner: null,
     quiet: 0, // how many games in a row have ended with the short call, the last among them (calls.js brief)
+    // the rules still to come, each after so many points, and how many there have been
+    ...(spans ? { later: spans.map((x, i) => ({ at: x.to, format: i + 1 < spans.length ? spans[i + 1].format : format })), played: 0 } : null),
   };
+}
+// A match's score before its first point, from which its points are played again.
+export const fromLove = (match) => newScore({ server: match.setup.server, format: match.setup.format, earlier: match.earlier });
+
+/* Played by other rules from here. What the next game is follows from them, where it hasn't begun: a tie-break at as many games all as a set
+   is now to, none at four all in one now to six, and the match tie-break or the set at one set all. */
+export function nowUnder(state, format) {
+  const s = { ...state, format: { ...state.format, ...format } };
+  if (s.over || !s.format.games || s.points[0] + s.points[1]) {
+    // deuce is deuce, however often they have been there, where the next point now wins the game
+    if (!s.over && !s.tiebreak && s.format.deciding && s.points[0] === s.points[1] && s.points[0] > 3) s.points = [3, 3];
+    return s;
+  }
+  const [a, b] = s.games;
+  const final = isFinal(s) && s.format.final === 'tiebreak' && a + b === 0;
+  if (s.tiebreak) s.tiebreak = null;
+  if (final) s.tiebreak = matchTiebreak(s.server, s.end);
+  else if (a === b && a >= s.format.games && a > 0) s.tiebreak = { to: TIEBREAK_TO, first: s.server, end: s.end, match: false };
+  return s;
 }
 
 export const setsToWin = (s) => (s.format.sets === 1 ? 1 : 2);
@@ -90,6 +114,14 @@ function endGame(s, winner, events) {
     const end = other(tb.end);
     const moved = end !== s.end;
     s.server = other(tb.first);
+    // played at four all, in a set that has since become one to six: it was a game like the others
+    if (!tb.match && s.games[winner] <= s.format.games) {
+      s.points = [0, 0];
+      s.tiebreak = null;
+      s.end = end;
+      if (moved) events.push({ type: 'ends' });
+      return;
+    }
     endSet(s, winner, events, points);
     s.tiebreak = null;
     s.end = end;
@@ -107,7 +139,7 @@ function endGame(s, winner, events) {
     s.quiet = 0;
     endSet(s, winner, events, null);
     startFinal(s, events);
-  } else if (s.games[0] === games && s.games[1] === games) {
+  } else if (s.games[0] === s.games[1] && s.games[0] >= games) {
     s.quiet = 0;
     s.tiebreak = { to: TIEBREAK_TO, first: s.server, end: s.end, match: false };
     events.push({ type: 'tiebreak', match: false });
@@ -119,6 +151,18 @@ function endGame(s, winner, events) {
    'match', 'tiebreak' for one starting, 'ends' for a change of ends). A match that is over takes no more. */
 export function point(state, winner) {
   if (state.over) return { state, events: [] };
+  const next = played(state, winner);
+  if (!state.later) return next;
+  const s = { ...next.state, played: state.played + 1 };
+  return { state: followed(s), events: next.events };
+}
+// the rules that come in after as many points as there have been
+function followed(state) {
+  let s = state;
+  while (s.later.length && s.later[0].at <= s.played) s = { ...nowUnder(s, s.later[0].format), later: s.later.slice(1) };
+  return s;
+}
+function played(state, winner) {
   const s = { ...state, points: state.points.slice() };
   const events = [{ type: 'point', winner }];
   s.points[winner]++;
@@ -141,7 +185,7 @@ export function point(state, winner) {
 export function turnNow(s) {
   if (!s.tiebreak) return { side: s.server, n: Math.floor((s.games[0] + s.games[1]) / 2) };
   const turns = Math.floor((s.points[0] + s.points[1] + 1) / 2);
-  return { side: serverNow(s), n: (s.tiebreak.match ? 0 : s.format.games) + Math.floor(turns / 2) };
+  return { side: serverNow(s), n: (s.tiebreak.match ? 0 : s.games[0]) + Math.floor(turns / 2) };
 }
 
 /* The rest a point is followed by, in seconds: 90 at a change of ends, two minutes between sets. None after a set's first

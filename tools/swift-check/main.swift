@@ -162,6 +162,40 @@ for (i, one) in list.enumerated() {
     if back != m { fail("match \(i): kept and read back, it is another match") }
 }
 
+// matches whose rules are changed as they go, taken up again once they are over, and all that is done besides (goldenRules)
+if CommandLine.arguments.count > 5 {
+    guard let data = FileManager.default.contents(atPath: CommandLine.arguments[5]), let all = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]] else { fail("no rules.json") }
+    func stands(_ m: Match) -> String {
+        let spans = m.earlier.map { "\($0.to):\($0.rule.sets)/\($0.rule.games)/\($0.rule.finalTiebreak ? "tiebreak" : "set")/\($0.rule.deciding ? 1 : 0)" }.joined(separator: " ")
+        return [still(m), m.won, m.filled, spans, "\(m.rev)", m.from.map { "\(Int($0))" } ?? "-", m.isOver ? m.winner.map { "\($0)" } ?? "ended" : "on", m.second ? "2" : "1", m.won.isEmpty ? "" : m.result].joined(separator: ";")
+    }
+    var done = 0
+    for (i, one) in all.enumerated() {
+        var m = Match(["id": one["id"]!, "at": one["at"]!, "won": "", "when": [Int](), "setup": one["setup"]!])!
+        for (n, step) in (one["steps"] as! [[Any]]).enumerated() {
+            let at = "rules, match \(i), step \(n + 1), \(step[0])"
+            switch step[0] as! String {
+            case "points": for side in step[1] as! String { _ = m.give(Int(String(side))!, at: m.at + 30000) }
+            case "undo": _ = m.takeBack(at: m.at + 1000)
+            case "fault": _ = m.fault(at: m.at + 1000)
+            case "end": m.end(at: m.at + 1000, retired: (step[1] as? NSNumber)?.intValue)
+            case "put": m.set(games: (step[1] as! [NSNumber]).map { $0.intValue }, points: (step[2] as? [NSNumber])?.map { $0.intValue }, at: m.at + 5000)
+            default:
+                let format = Setup(["format": step[1]]).format
+                check("why it can’t be", [m.whyNot(format)?.rawValue ?? ""], [step[3] as! String], at)
+                check("what is said", said(m.play(under: format, server: one["server"] as! Bool, at: m.at + (step[2] as! NSNumber).doubleValue)), [step[4] as! String, step[5] as! String], at)
+            }
+            check("how it stands", stands(m).components(separatedBy: ";"), (step.last as! String).components(separatedBy: ";"), at)
+            let kept = try! JSONSerialization.data(withJSONObject: m.plain)
+            // but for the rest its last point is followed by, which isn't kept
+            let back = Match(try! JSONSerialization.jsonObject(with: kept) as? [String: Any])!
+            if back.score != m.score || NSDictionary(dictionary: back.plain) != NSDictionary(dictionary: m.plain) { fail("\(at): kept and read back, it is another match") }
+            done += 1
+        }
+    }
+    print("\(all.count) matches with their rules changed, \(done) steps")
+}
+
 // the heart's line: a reading every five seconds from the start of play, the last of any two in one place, nothing where there was none,
 // nothing before play or that can't be a heart rate, and no more than four hours of it. test/trends.test.mjs reads the same line back.
 var beating = Match(Setup(), at: 1000)

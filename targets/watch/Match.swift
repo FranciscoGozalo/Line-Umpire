@@ -202,10 +202,12 @@ struct Match: Equatable {
         var at: Double = 0
         static func == (_: Moment, _: Moment) -> Bool { true }
     }
+    /// How it was played before its rules were changed as it went (playUnder); setup.format is how it is played now.
+    private(set) var earlier: [Span] = []
     private(set) var score: Score
 
-    private static func play(_ setup: Setup, _ won: String) -> Score {
-        var s = Score(server: setup.server, format: setup.format)
+    private static func play(_ setup: Setup, _ won: String, _ earlier: [Span] = []) -> Score {
+        var s = Score(server: setup.server, format: setup.format, earlier: earlier)
         for ch in won { _ = s.point(ch == "1" ? 1 : 0) }
         return s
     }
@@ -269,7 +271,8 @@ struct Match: Equatable {
         }
         if let booked = (dict["until"] as? NSNumber)?.doubleValue, booked > 0 { until = booked }
         if won.isEmpty, ended == nil { waits = Wait(rawValue: dict["waits"] as? String ?? "") }
-        score = Match.play(self.setup, won)
+        earlier = Match.ruled((dict["earlier"] as? [[String: Any]] ?? []).map { Span(to: ($0["to"] as? NSNumber)?.intValue ?? 0, rule: Rule($0["format"] as? [String: Any] ?? [:])) }, Rule(self.setup.format), won.count)
+        score = Match.play(self.setup, won, earlier)
     }
 
     /// For keeping and for sending: plain values, nothing null.
@@ -278,6 +281,7 @@ struct Match: Equatable {
         // left out where there is nothing to say, so that a match without them is the match it always was
         if !receives.isEmpty { out["receives"] = receives }
         if !beats.isEmpty { out["beats"] = beats }
+        if !earlier.isEmpty { out["earlier"] = earlier.map { ["to": $0.to, "format": $0.rule.plain] as [String: Any] } }
         if let toss { out["toss"] = ["won": toss.won, "serve": toss.serve] as [String: Any] }
         if let body { out["body"] = ["kcal": body.kcal, "heart": body.heart, "peak": body.peak, "metres": body.metres] }
         if let ended { out["ended"] = ended }
@@ -342,7 +346,7 @@ struct Match: Equatable {
         guard !isOver else { return }
         if side != score.turnNow.side {
             setup.server = 1 - setup.server
-            score = Match.play(setup, won)
+            score = Match.play(setup, won, earlier)
         }
         changed(time)
         guard let player, setup.isPair(side) else { return }
@@ -422,7 +426,7 @@ struct Match: Equatable {
         guard waits == .server else { return }
         toss = made
         setup.server = made.server
-        score = Match.play(setup, won)
+        score = Match.play(setup, won, earlier)
         waits = .play
         changed(time)
     }
@@ -503,7 +507,9 @@ struct Match: Equatable {
         if !pulse.isEmpty { pulse.removeLast(back) }
         if !filled.isEmpty { filled.removeLast(back) }
         if !filled.contains("1") { filled = "" }
-        score = Match.play(setup, won)
+        // rules changed since that point was played are still the rules
+        earlier = Match.ruled(earlier, Rule(setup.format), won.count)
+        score = Match.play(setup, won, earlier)
     }
 
     private mutating func changed(_ time: Double, after most: Double = Match.away) {
@@ -600,13 +606,84 @@ struct Match: Equatable {
     mutating func settle(tiebreak: Bool, server names: Bool = false, at time: Double = Match.now()) -> [Line] {
         guard canSettle, setup.format.finalTiebreak != tiebreak else { return [] }
         setup.format.finalTiebreak = tiebreak
-        score = Match.play(setup, won)
+        score = Match.play(setup, won, earlier)
         second = false // a fault before they agreed is no part of it
         changed(time)
         return settled(server: names)
     }
     /// Which of the two it is, and who serves.
     func settled(server names: Bool = false) -> [Line] { Calls.settled(score, names ? serving : nil) }
+
+    // MARK: Other rules, as it is played (match.js playUnder)
+
+    /// The spans as they are kept of a match of n points, played now by `rule`: none where it has only been played as it is now.
+    private static func ruled(_ spans: [Span], _ rule: Rule, _ n: Int) -> [Span] {
+        var out: [Span] = []
+        for x in spans {
+            let to = min(n, x.to)
+            if to <= (out.last?.to ?? 0) { continue }
+            if out.last?.rule == x.rule { out[out.count - 1].to = to } else { out.append(Span(to: to, rule: x.rule)) }
+        }
+        while out.last?.rule == rule { out.removeLast() }
+        return out
+    }
+    /// How point i, counted from none, was played.
+    private func rule(at i: Int) -> Rule { earlier.first { $0.to > i }?.rule ?? Rule(setup.format) }
+
+    /// What has been played stays as it was. One that was won is played from its last point again: as the new rules have it, that finishes a set
+    /// it goes on from, or a game of a set that now goes on; that point is won as it was, though, sudden death or not.
+    private func under(_ format: Format) -> Match {
+        var next = self
+        let was = Rule(setup.format), n = won.count
+        var last = Rule(format)
+        last.deciding = was.deciding
+        next.earlier = Match.ruled(earlier + (n == 0 ? [] : score.over ? [Span(to: n - 1, rule: was), Span(to: n, rule: last)] : [Span(to: n, rule: was)]), Rule(format), n)
+        next.setup.format = format
+        next.score = Match.play(next.setup, won, next.earlier)
+        next.ended = nil
+        next.retired = nil
+        return next
+    }
+
+    /// Why it can't be played on by these rules from where it stands (match.js whyNot).
+    enum Why: String { case over, sets, past, tiebreak, final, game }
+    func whyNot(_ format: Format) -> Why? {
+        let to = Rule(format), was = Rule(setup.format)
+        if score.over {
+            if to.games == 0 || was.games == 0 { return .over }
+            let next = under(format).score
+            return next.over ? .over : to.sets == 1 && !next.sets.isEmpty ? .sets : next.won == [1, 1] && to.finalTiebreak != was.finalTiebreak ? .final : nil
+        }
+        if won.isEmpty || to == was { return nil }
+        if to.games == 0 || was.games == 0 { return .tiebreak }
+        let a = score.games[0], b = score.games[1], playing = score.points[0] + score.points[1] > 0
+        if to.sets == 1 && !score.sets.isEmpty { return .sets }
+        if score.won == [1, 1] && (playing || a + b > 0) && to.finalTiebreak != was.finalTiebreak { return .final }
+        if to.games != was.games && score.tiebreak?.match != true {
+            if score.tiebreak != nil && playing { return .tiebreak }
+            let most = max(a, b)
+            if most > to.games || (most == to.games && (abs(a - b) > 1 || (a == b && playing))) { return .past }
+        }
+        return to.deciding && !was.deciding && score.tiebreak == nil && score.points.max()! > 3 && score.points[0] != score.points[1] ? .game : nil
+    }
+
+    /// Played on by other rules from here, and one that was over taken up again: it then stands over whatever was put right of it on iPhone
+    /// meanwhile. Called where how long it is has changed, and always where it is taken up again.
+    static let again = 100000
+    mutating func play(under format: Format, server names: Bool = false, at time: Double = Match.now()) -> [Line] {
+        guard whyNot(format) == nil else { return [] }
+        let over = isOver, was = Rule(setup.format), to = Rule(format), long = was.sets != to.sets || was.games != to.games
+        // at one set all, how it is settled (settle)
+        let how = !over && !long && was.finalTiebreak != to.finalTiebreak && canSettle
+        self = under(format)
+        changed(time)
+        if over || how { second = false }
+        if over { rev += Match.again }
+        rest = 0
+        guard !won.isEmpty else { return [] }
+        let server = names && score.points == [0, 0] ? serving : nil
+        return how ? Calls.settled(score, server) : over || long ? Calls.playedOn(score, who, long: long, server, way: way) : []
+    }
 
     /// What the umpire says as it is ended by hand, there and then: nothing of one without a point, nor of one left open and only now let go of.
     func closing(retired: Int? = nil, at time: Double = Match.now()) -> [Line] {
@@ -638,7 +715,7 @@ struct Match: Equatable {
         guard !isOver else { return }
         let was = score
         var own: [(side: Int, from: Int, to: Int)] = [], from = 0
-        var s = Score(server: setup.server, format: setup.format)
+        var s = Score(server: setup.server, format: setup.format, earlier: earlier)
         for (i, ch) in won.enumerated() {
             let side = ch == "1" ? 1 : 0, events = s.point(side)
             guard events.contains(where: { if case .game = $0 { return true } else { return false } }) else { continue }
@@ -663,10 +740,13 @@ struct Match: Equatable {
                 for _ in 0..<abs(d) { b.fill(d > 0 ? 0 : 1) }
             } else if let points { b.points(points, from) }
         } else {
+            b.now(Rule(setup.format))
             b.games(games, own)
             if let points, !b.score.over, b.score.sets.count == was.sets.count { b.points(points, won.count) }
         }
+        b.finish()
         won = b.won
+        earlier = Match.ruled(b.spans, Rule(setup.format), won.count)
         when = b.when
         faults = b.faults
         shots = b.shots
@@ -691,12 +771,15 @@ struct Match: Equatable {
         let from: Match, stamp: Int
         var won = "", when: [Int] = [], faults = "", shots = "", pulse: [Int] = [], filled = ""
         var score: Score
+        private(set) var spans: [Span] = []
+        // the length its points are played to within now(), where that isn't each one's own
+        private var length: Rule? = nil
         private let sides: [Int], missed: [Character], held: [Character], unseen: [Character]
 
         init(_ match: Match, stamp: Int) {
             from = match
             self.stamp = stamp
-            score = Score(server: match.setup.server, format: match.setup.format)
+            score = Score(server: match.setup.server, format: match.setup.format.by(match.rule(at: 0)))
             sides = match.won.map { $0 == "1" ? 1 : 0 }
             missed = Array(match.faults)
             held = Array(match.shots)
@@ -712,7 +795,43 @@ struct Match: Equatable {
             filled.append(i.map { unseen.isEmpty ? "0" : unseen[$0] } ?? "1")
             _ = score.point(side)
         }
-        mutating func take(_ i: Int) { add(sides[i], i) }
+        /// Each of the match's own points is played by the rules it was played by, and those put in by the last ones (match.js rebuilt).
+        private mutating func by(_ rule: Rule) {
+            var to = length ?? rule
+            to.deciding = rule.deciding
+            guard to != Rule(score.format) else { return }
+            if won.isEmpty { score = Score(server: from.setup.server, format: from.setup.format.by(to)); return }
+            spans.append(Span(to: won.count, rule: Rule(score.format)))
+            score.now(under: to)
+        }
+        mutating func now(_ rule: Rule) {
+            length = rule
+            by(Rule(score.format))
+        }
+        mutating func finish() {
+            length = nil
+            by(Rule(from.setup.format))
+        }
+        mutating func take(_ i: Int) {
+            by(from.rule(at: i))
+            add(sides[i], i)
+        }
+        /// Whether a game that was seen is still that side's game, and no more, as it would be played here.
+        private func fits(_ g: (side: Int, from: Int, to: Int)) -> Bool {
+            var s = score
+            for i in g.from..<g.to {
+                if s.sets.count != score.sets.count || s.games != score.games { return false }
+                var rule = Rule(s.format)
+                rule.deciding = from.rule(at: i).deciding
+                if rule != Rule(s.format) { s.now(under: rule) }
+                _ = s.point(sides[i])
+            }
+            return (s.sets.count != score.sets.count || s.games != score.games) && sides[g.to - 1] == g.side
+        }
+        private mutating func game(_ side: Int, _ sets: Int) {
+            let games = score.games
+            while score.sets.count == sets && score.games == games { fill(side) }
+        }
         mutating func fill(_ side: Int) { add(side, nil) }
 
         /// Towards a score: those played kept in their order as long as they fit in it, then the rest put in, whoever is behind first.
@@ -731,10 +850,9 @@ struct Match: Equatable {
         }
         mutating func games(_ target: [Int], _ played: [(side: Int, from: Int, to: Int)]) {
             let sets = score.sets.count
-            towards(target, played.map { g in (g.side, { b in for i in g.from..<g.to { b.take(i) } }) }, put: { b, side in
-                let games = b.score.games
-                while b.score.sets.count == sets && b.score.games == games { b.fill(side) }
-            }, at: { $0.score.sets.count == sets ? $0.score.games : target }, ends: { b, side in
+            towards(target, played.map { g in (g.side, { b in
+                if b.fits(g) { for i in g.from..<g.to { b.take(i) } } else { b.game(g.side, sets) }
+            }) }, put: { b, side in b.game(side, sets) }, at: { $0.score.sets.count == sets ? $0.score.games : target }, ends: { b, side in
                 var s = b.score
                 let games = s.games
                 while s.sets.count == sets && s.games == games { _ = s.point(side) }

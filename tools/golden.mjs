@@ -8,7 +8,7 @@ import { board, isDecider, point, restAfter, turnNow, warmFor } from '../src/cor
 import { tossWon, tossed, whoFor, words } from '../src/core/calls.js';
 import { idsOf } from '../src/core/lines.js';
 import { END, flick, lettersOf, pose } from '../src/core/coin.js';
-import { answered, asks, asksCourt, canSettle, closing, receivedLast, takes, begin, fault, give, letServe, resultOf, sayAgain, serverOf, serves, setScore, settle, sideNames, startMatch, stateOf, takeBack, timeUp, warmed, warming } from '../src/core/match.js';
+import { answered, asks, asksCourt, canSettle, closing, receivedLast, takes, begin, endMatch, fault, give, isOver, letServe, playUnder, resultOf, sayAgain, serverOf, serves, setScore, settle, sideNames, startMatch, stateOf, takeBack, timeUp, warmed, warming, whyNot, winnerOf } from '../src/core/match.js';
 
 const NAMES = [
   [['', ''], ['', '']], [['Ana', ''], ['Ben', '']], [['Morag', 'Ewan'], ['Priya', 'Sam']], [['', ''], ['Zoë', '']], [['Isla', 'Tom'], ['', '']],
@@ -159,6 +159,54 @@ export function golden({ matches = 40, seed = 11 } = {}) {
   return out;
 }
 
+/* Matches whose rules are changed as they go, taken up again once they are over, and all that is done besides (match.js playUnder): each a list of
+   what is done, and how it then stands. */
+const LONG = [{ sets: 3, games: 6 }, { sets: 3, games: 4 }, { sets: 1, games: 6 }, { sets: 1, games: 4 }, { sets: 1, games: 8 }, { sets: 1, games: 0 }];
+const spans = (m) => (m.earlier || []).map(({ to, format: f }) => `${to}:${f.sets}/${f.games}/${f.final}/${f.deciding ? 1 : 0}`).join(' ');
+const stands = (m) => [still(m), m.won, m.filled, spans(m), m.rev, m.from ?? '-', isOver(m) ? winnerOf(m) ?? 'ended' : 'on', m.second ? 2 : 1, resultOf(m) ? resultOf(m).words : ''].join(';');
+export function goldenRules({ matches = 45, seed = 3 } = {}) {
+  const out = [];
+  for (let i = 0; i < matches; i++) {
+    const rnd = random(seed * 1000 + i);
+    const pick = (list) => list[Math.floor(rnd() * list.length)];
+    const format = (few) => ({ ...pick(few ? LONG : LONG.slice(0, 5)), final: pick(['set', 'tiebreak']), deciding: rnd() < 0.5, timed: rnd() < 0.5 });
+    const setup = { kind: i % 3 ? 'singles' : 'doubles', players: i % 3 ? [['Morag', ''], ['Sam', '']] : [['Morag', 'Ewan'], ['Priya', 'Sam']], server: i % 2, format: format(true) };
+    const at = Date.UTC(2026, 11, 31, 9, 0, 0) + i * 3600000;
+    let m = startMatch(setup, at);
+    const began = m.setup;
+    const steps = [];
+    const lean = 0.5 + (rnd() - 0.5) * 0.2;
+    const step = (what, ...with_) => steps.push([what, ...with_, stands(m)]);
+    for (let n = 0; n < 60; n++) {
+      const r = rnd();
+      if (isOver(m) ? r < 0.85 : r < 0.3) {
+        const to = isOver(m) && !stateOf(m).over && rnd() < 0.5 ? m.setup.format : format(rnd() < 0.1);
+        const why = whyNot(m, to);
+        const late = pick([5000, 5000, 3 * 86400000]);
+        const next = playUnder(m, to, { server: i % 4 > 0 }, m.at + late);
+        m = next.match;
+        step('rules', to, late, why || '', ...said(next.call));
+      } else if (isOver(m)) break;
+      else if (r < 0.36) { m = takeBack(m, m.at + 1000).match; step('undo'); }
+      else if (r < 0.42) { m = fault(m, {}, m.at + 1000).match; step('fault'); }
+      else if (r < 0.46) { const side = pick([null, 0, 1]); m = endMatch(m, m.at + 1000, side).match; step('end', side); }
+      else if (r < 0.56) {
+        const s = stateOf(m);
+        const games = rnd() < 0.3 ? s.games.slice() : s.games.map((x) => Math.max(0, x + Math.floor(rnd() * 4) - 1));
+        const points = rnd() < 0.5 ? null : [Math.floor(rnd() * 4), Math.floor(rnd() * 4)];
+        m = setScore(m, games, points, m.at + 5000);
+        step('put', games, points);
+      } else {
+        let list = '';
+        for (let k = 0, most = 1 + Math.floor(rnd() * 22); k < most && !isOver(m); k++) { const side = rnd() < lean ? 0 : 1; list += side; m = give(m, side, {}, m.at + 30000).match; }
+        step('points', list);
+      }
+    }
+    out.push({ id: m.id, at, setup: began, server: i % 4 > 0, steps });
+  }
+  return out;
+}
+
 /* The coin (src/core/coin.js), for the Watch's to be held to: letters, and where it is through three tosses. */
 export function goldenCoin() {
   const letters = [[['Morag', ''], ['Sam', '']], [['Morag Duff', ''], ['Sam', '']], [['Mo', ''], ['Ma', '']], [['Priya', 'Lewis'], ['Callum', 'Rhona']], [['Priya', 'Lewis'], ['Paul', 'Lea']], [['Ana', ''], ['', '']],
@@ -184,5 +232,6 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const list = golden({ matches: Number(arg('--matches')) || 40, seed: Number(arg('--seed')) || 11 });
   writeFileSync(file, text(list));
   if (!arg('--out')) writeFileSync(new URL('../test/coin.json', import.meta.url).pathname, goldenCoin());
+  writeFileSync(arg('--out') ? `${file}.rules` : new URL('../test/rules.json', import.meta.url).pathname, text(goldenRules({ matches: Number(arg('--matches')) || undefined, seed: Number(arg('--seed')) || undefined })));
   console.log(`${list.length} matches, ${list.reduce((n, m) => n + m.steps.length, 0)} points: ${file}`);
 }

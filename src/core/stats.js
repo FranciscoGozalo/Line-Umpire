@@ -1,6 +1,6 @@
 /* What a match was made of, worked out from who won each point and when (match.js): the numbers on iPhone's match page
    and in its reel. Sides are 0 and 1 throughout; a figure for both is [side 0's, side 1's]. */
-import { board, isDecider, newScore, point } from './score.js';
+import { board, fromLove, isDecider, point } from './score.js';
 import { plain } from './wording.js';
 import { isPair, playNames, serverOf, sideLabels, sideNames, startOfPlay, stateOf, wholeOf, winnerOf } from './match.js';
 
@@ -56,7 +56,7 @@ export function statsOf(match) {
   const timed = match.when && match.when.length === match.won.length ? match.when : null;
   const pair = () => ({ won: [0, 0], of: [0, 0] });
   const out = { played: 0, unseen: 0, points: [0, 0], games: [0, 0], serve: pair(), held: pair(), breaks: pair(), flow: [0], marks: [], run: { side: 0, points: 0 }, game: null, saved: 0, brink: null, back: null, ahead: null, sets: [], first: pair(), second: pair(), doubles: [0, 0], missed: [0, 0], big: { first: [0, 0], second: [0, 0], doubles: [0, 0] }, bySet: [], shots: { aces: [0, 0], winners: [0, 0] }, pulse: null, tapped: [false, false], deciders: [0, 0], players: [], list: [], runs: { points: [0, 0], games: [0, 0] }, lead: { most: [0, 0], changes: 0, at: [] }, deuce: [0, 0], body: match.body || null, love: [0, 0], opened: pair(), level: [0, 0], fromLove: [0, 0], setPoints: pair(), matchPoints: pair(), backed: pair(), replied: pair(), front: [0, 0], gap: 0, taken: [0, 0], calm: null };
-  let s = newScore({ server: match.setup.server, format: match.setup.format });
+  let s = fromLove(match);
   let run = 0;
   let deuces = 0;
   let from = 0; // where the game being played began
@@ -75,7 +75,7 @@ export function statsOf(match) {
   // a point played before one put in, in the same set: at what score, the app has only its own order of the games to say (Edit Match puts them in last)
   const adrift = [];
   if (match.filled) {
-    let k = newScore({ server: match.setup.server, format: match.setup.format });
+    let k = fromLove(match);
     const sets = [...match.won].map((ch) => { const n = k.sets.length; k = point(k, Number(ch)).state; return n; });
     for (let i = sets.length - 1, last = -1; i >= 0; i--) { if (!seen(i)) last = sets[i]; adrift[i] = sets[i] === last; }
   }
