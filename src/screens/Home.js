@@ -3,12 +3,13 @@
    does. A new match is the lime plus among the page's buttons, as The Tennis Broker's New Session is (Francisco, 28 December 2026: "When
    opening the app, i should not open on the last match, starting a match should be like the tennis broker, a button on the side"); the
    very first one is the page's main button, where there is nothing else yet. The matches themselves are History's (Matches.js). */
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useAccount } from '../account';
 import { useBackup } from '../backup';
-import { isOver, sideLabels, winnerOf } from '../core/match';
+import { formatWords, isOver, sideLabels, winnerOf } from '../core/match';
 import { rosterOf, statsFor, tallyOf } from '../core/players';
+import { cap } from '../core/report';
 import { afresh } from '../core/setup';
 import { asOpened } from '../core/state';
 import { hours, momentsOf, tellingOf } from '../core/stats';
@@ -93,14 +94,29 @@ function Welcome() {
   );
 }
 
+/* Whether what was asked of the Watch has waited for a moment and more: in reach it is done at once, and nothing need be said. */
+function useLate(asked) {
+  const at = asked ? asked.at : 0;
+  const [late, setLate] = useState(0);
+  useEffect(() => {
+    if (!at) return undefined;
+    const wait = setTimeout(() => setLate(at), Math.max(0, at + 2000 - Date.now()));
+    return () => clearTimeout(wait);
+  }, [at]);
+  return !!at && late === at;
+}
+
 export default function Home({ go, tab }) {
   const { kind, pad, h, mid } = useShape();
-  const { match: told, matches, people, setup, warm: warming, opens, sample } = useShown();
+  const { match: told, matches, people, setup, warm: warming, opens, rules, sample } = useShown();
   const { match, warm } = asOpened({ match: told, warm: warming, opens });
   const trouble = useWatch();
   const { live: followed } = useAccount();
   const live = match && !isOver(match) ? match : null;
   const [end, asking] = useEnd(live);
+  const asked = live && rules && rules.id === live.id ? rules : null; // its rules, changed here and not yet there
+  const late = useLate(asked);
+  const played = live ? (late ? 'Waiting for Apple Watch…' : cap(formatWords((asked || live.setup).format))) : '';
   const following = !!live && followed === live.id;
   const [left, right] = [usePaneWidth(true, false), usePaneWidth(true, true)];
   // a match with a result: until there is one, the page is as it is for somebody new
@@ -119,6 +135,7 @@ export default function Home({ go, tab }) {
       <View style={s.parts}>
         <Rows>
           <SwitchRow title="Call the Score" detail="Out loud, even while iPhone is locked." value={calling()} onChange={callHere} />
+          <Row title="Match Rules" detail={played} opens onPress={() => go('rules', live.id)} label={`Match rules, ${played}`} />
           {live.until ? <Row title="Court Time" value={`Until ${clockOf(live.until)}`} /> : null}
           <Row title="Follow Live" detail="Share a link to the score as you play." value={following ? 'On' : null} opens onPress={() => go('link', live.id)} label={`Follow live${following ? ', on' : ''}`} />
         </Rows>

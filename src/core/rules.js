@@ -30,5 +30,5 @@ export function rulesLine(match, format) {
   const why = whyNot(match, format);
   if (why) return { words: WHY[why], can: false };
   if (isOver(match)) return { words: `It goes on from here. ${words(sayAgain(playUnder(match, format, {}, match.at).match).call)}`, can: true };
-  return { words: match.won ? 'From the next point. The score stays as it is.' : '', can: !sameRules(match.setup.format, format) };
+  return { words: match.won ? 'Changes apply from the next point. The score stays as it is.' : '', can: !sameRules(match.setup.format, format) };
 }

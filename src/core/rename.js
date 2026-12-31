@@ -44,7 +44,7 @@ export function renamed(mine, from, to, now) {
     links: link ? { ...links, [small(to)]: links[small(to)] || { ...link, own: true } } : links,
     matches: mine.matches.map((m) => inMatch(m, from, to)),
     match: inMatch(mine.match, from, to),
-    start: inMatch(mine.start, from, to),
+    start: mine.start && mine.start.match ? { ...inMatch(mine.start, from, to), match: inMatch(mine.start.match, from, to) } : inMatch(mine.start, from, to),
     setup: { ...inSetup(setup, from, both ? '' : to) },
     dropped: [from, ...mine.dropped.filter((n) => n !== from && n !== to)].slice(0, 40),
     renames: [...mine.renames, { from, to, at: now }].slice(-RENAMES_KEPT),

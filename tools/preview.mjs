@@ -49,6 +49,10 @@ export const STATES = [
   ['rules-singles', 'screen=new&step=1&names=again'],
   // Raised Arm among the rules: on, where the Watch can't watch for one, and with a Watch app from before it
   ['rules-arm', 'screen=new&step=1&arm=1&twist=1'], ['rules-arm-only', 'screen=new&step=1&arm=1&twist=none'], ['rules-arm-cant', 'screen=new&step=1&arm=cant'], ['rules-arm-none', 'screen=new&step=1&arm=none'],
+  // a match's rules as it is played: as they are, changed, and with what can't be had any more; one that is over played on, longer, and as it was stopped
+  ['change', 'screen=rules&match=deuce&about=live'], ['change-arm', 'screen=rules&match=doubles&about=live&arm=1&twist=1&until=5&menu=deciding'], ['change-not', 'screen=rules&match=deuce&about=live&menu=one'],
+  ['playon', 'screen=rules&match=short'], ['playon-not', 'screen=rules&match=short&menu=one'], ['playon-stopped', 'screen=rules&match=stopped'], ['match-short', 'screen=match&match=short'], ['match-short-end', 'screen=match&match=short&end=1'],
+  ['board-playon', 'screen=board&match=none&start=on&past=short'],
   ['players', 'screen=players'], ['players-none', 'screen=players&past=0'], ['players-add', 'screen=players&menu=add'], ['board-pro', 'screen=board&match=pro'], ['board-alone', 'screen=board&match=alone'], ['playing-warm', 'screen=home&match=warm'], ['playing-pro', 'screen=home&match=pro'], ['board-speaker', 'screen=board&match=play&speaker=JBL%20Flip%206'],
   ['playing', 'screen=home&match=play'], ['playing-unnamed', 'screen=home&match=unnamed'], ['playing-end', 'screen=home&match=play&menu=end'], ['board', 'screen=board&match=play'], ['board-end', 'screen=board&match=begun&menu=end'], ['board-called', 'screen=board&match=called'], ['board-advantage', 'screen=board&match=deuce'],
   ['board-doubles', 'screen=board&match=doubles'], ['board-long', 'screen=board&match=long'], ['board-tiebreak', 'screen=board&match=tiebreak'], ['board-third', 'screen=board&match=third'],

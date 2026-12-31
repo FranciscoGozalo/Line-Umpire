@@ -4,8 +4,10 @@
    useUmpire() answers { match, matches, people, links, caption, rest, warm, opens, sound, says, recorded, start, setup, calls }, and redraws with it.
    links is who among people came from a group in The Tennis Broker (core/groups.js).
    calls is the id of the match called here since its scoreboard was opened (calling, below).
-   start is a match on its way to the Watch: { id, setup, until, open }, open false once the Watch has to be opened by hand; opens what
-   has been said here of how the match opens and the Watch is yet to do (core/state.js); setup what New Match stands at (asSetUp). */
+   start is a match on its way to the Watch: { id, setup, until, open }, open false once the Watch has to be opened by hand, with the match itself
+   in it where it is one that is over, to be played on; opens what
+   has been said here of how the match opens and the Watch is yet to do, and rules what its rules have been changed to here (core/state.js);
+   changes whether the Watch's app can do either of those, null until it has said; setup what New Match stands at (asSetUp). */
 import { useSyncExternalStore } from 'react';
 import { AppState } from 'react-native';
 import { calls, have, hush, onHeard, openWatch, say, tell, watch } from '../modules/umpire';
@@ -18,7 +20,7 @@ import { linesWith, tossLines } from './core/ahead';
 import { heardOf, idsOf, lineId } from './core/lines';
 import { warmBy } from './core/score';
 import { afresh, without } from './core/setup';
-import { PEOPLE_KEPT, asOpened, calledOn, corrected, leftIn, letGo, letGoIfLeft, opens, readEnded, readMatches, readStart, remember, saysOf, startOf, takeIn } from './core/state';
+import { PEOPLE_KEPT, asOpened, calledOn, corrected, leftIn, letGo, letGoIfLeft, newRules, opens, playOnOf, readEnded, readMatches, readRules, readStart, remember, saysOf, startOf, takeIn } from './core/state';
 import { closeSample } from './sample';
 import { fileStore } from './store';
 import { forgetSummary, prepareSummary } from './summary';
@@ -40,7 +42,7 @@ function first() {
   const all = {
     match: readMatch(k.match), ended: readEnded(k.ended), matches: readMatches(k.matches), people: remember([], k.people), gone: Array.isArray(k.gone) ? k.gone : [],
     dropped: Array.isArray(k.dropped) ? k.dropped : [], links: readLinks(k.links), sayings: readSayings(k.sayings), renames: readRenames(k.renames),
-    cleared: typeof k.cleared === 'string' ? k.cleared : '', sound: k.sound !== false, calls: typeof k.calls === 'string' ? k.calls : '', calledAt: Number(k.calledAt) || 0, says: saysOf(k.says), start: previewed ? previewed.start || null : readStart(k.start), setup: asSetUp(k.setup), arm: armOf(k.arm), twist: armOf(k.twist), minutes: typeof k.minutes === 'boolean' ? k.minutes : null, caption: (previewed && previewed.caption) || '', rest: (previewed && previewed.rest) || null, warm: (previewed && previewed.warm) || null, opens: null, recorded: 0,
+    cleared: typeof k.cleared === 'string' ? k.cleared : '', sound: k.sound !== false, calls: typeof k.calls === 'string' ? k.calls : '', calledAt: Number(k.calledAt) || 0, says: saysOf(k.says), start: previewed ? previewed.start || null : readStart(k.start), setup: asSetUp(k.setup), arm: armOf(k.arm), twist: armOf(k.twist), minutes: typeof k.minutes === 'boolean' ? k.minutes : null, rules: previewed ? previewed.rules || null : readRules(k.rules), changes: typeof k.changes === 'boolean' ? k.changes : null, caption: (previewed && previewed.caption) || '', rest: (previewed && previewed.rest) || null, warm: (previewed && previewed.warm) || null, opens: null, recorded: 0,
   };
   return previewed ? all : letGoIfLeft(all, Date.now());
 }
@@ -68,10 +70,10 @@ function set(patch) {
 }
 let written = null; // the matches as their file has them
 function keep() {
-  const { match, ended, matches, people, links, sayings, gone, dropped, renames, cleared, sound, calls: called, calledAt, says, start, setup, arm, twist, minutes } = state;
+  const { match, ended, matches, people, links, sayings, gone, dropped, renames, cleared, sound, calls: called, calledAt, says, start, setup, arm, twist, minutes, rules, changes } = state;
   if (previewed) return;
   if (matches !== written && played.write({ matches })) written = matches;
-  kept.write({ match, ended, matches: matches === written ? undefined : matches, people, links, sayings, gone, dropped, renames, cleared, sound, calls: called, calledAt, says, start, setup, arm, twist, minutes });
+  kept.write({ match, ended, matches: matches === written ? undefined : matches, people, links, sayings, gone, dropped, renames, cleared, sound, calls: called, calledAt, says, start, setup, arm, twist, minutes, rules, changes });
   lookLater();
 }
 /* A match nobody is playing any more, and one the Watch never began, are let go of: when their time comes, or as the app is
@@ -101,12 +103,14 @@ function tune() {
 function share() {
   tune();
   if (previewed) return;
-  const { people, dropped, renames, says, start, ended, opens: said, arm, twist } = state;
+  const { people, dropped, renames, says, start, ended, opens: said, arm, twist, rules } = state;
   tell({
     people, dropped, renames, says, board: calling(), sentAt: Date.now(),
     // Raised Arm and Double Twist, and how the arm has to move where that isn't the Watch's own (core/arm.js)
     arm: armTold(arm), twist: armTold(twist), feel: armFeel(),
-    ...(start ? { start: { id: start.id, at: start.at, setup: start.setup, until: start.until } } : {}),
+    ...(start && !start.match ? { start: { id: start.id, at: start.at, setup: start.setup, until: start.until } } : {}),
+    // a match's rules changed, or, with the match, one that is over taken up again (Start.swift NewRules)
+    ...(start && start.match ? { rules: { id: start.id, at: start.at, format: start.setup.format, match: start.match } } : rules ? { rules } : {}),
     ...(said ? { opens: said } : {}),
     ...(ended && ended.asked ? { ended: { id: ended.id, at: ended.at, ...(ended.retired == null ? {} : { retired: ended.retired }) } } : {}),
   });
@@ -221,8 +225,14 @@ export const hushToss = () => hush();
 
 /* Begun on the Watch, which is told of it and opened if it isn't already. It has begun once it comes back as the match
    (takeIn), which is what opens the scoreboard; its first call is made here, so the sound is on from now. */
-export async function begin(setup) {
-  const start = { ...startOf(setup, Date.now(), setup.until), open: true };
+export const begin = (setup) => send(startOf(setup, Date.now(), setup.until));
+/* One that is over, played on from where it stands by these rules, on the Watch as a new one is (core/rules.js longer: whether it can be). */
+export function playOn(id, format) {
+  const match = state.matches.find((m) => m.id === id);
+  if (match && !playing() && !state.start) send(playOnOf(match, format));
+}
+async function send(asked) {
+  const start = { ...asked, open: true };
   const names = start.setup.players.flat().filter(Boolean);
   closeSample();
   set({ start, people: remember(state.people, names), dropped: state.dropped.filter((n) => !names.includes(n)) });
@@ -239,6 +249,15 @@ export function callOff() {
   set({ start: null });
   keep();
   scoreboard(false);
+}
+
+/* The rules of the match being played, changed here, and when its court is booked to (left out where it is as it was, null for not): the Watch,
+   which keeps the score, does it, and says how it then stands (core/match.js playUnder). */
+export function changeRules({ format, until }) {
+  if (!playing()) return;
+  set({ rules: newRules(state.match, { format, until }) });
+  keep();
+  share();
 }
 
 /* How it opens, said here (screens/Opening.js), which the Watch does: { until } for its warm-up made longer or shorter (nudge), { warm: true } for it over, { toss: { won, serve } }, { server,
@@ -354,6 +373,8 @@ export function takeMatches({ matches, gone, people = [] }) {
   if (matches === state.matches && gone === state.gone && !people.length) return;
   const still = new Set(matches.map((m) => m.id));
   for (const m of state.matches) if (!still.has(m.id)) forgetSummary(m.id);
+  // one being played again is over only where it was read from
+  if (playing() && still.has(state.match.id)) matches = matches.filter((m) => m.id !== state.match.id);
   const known = new Set(state.people.map((n) => n.toLowerCase()));
   const came = [...people, ...matches.slice(0, 40).flatMap((m) => m.setup.players.flat())].filter((n) => n && !known.has(n.toLowerCase()) && !state.dropped.includes(n) && known.add(n.toLowerCase()));
   set({ matches, gone: gone.slice(-GONE), people: [...state.people, ...came].slice(0, PEOPLE_KEPT) });
@@ -361,8 +382,9 @@ export function takeMatches({ matches, gone, people = [] }) {
   if (came.length) share();
 }
 
+const notIn = (had) => { if (state.matches === had) return null; const ids = new Set(had.map((m) => m.id)); return state.matches.find((m) => !ids.has(m.id)); };
 onHeard((theirs) => {
-  const { match: before, start: was, matches: [had] } = state;
+  const { match: before, start: was, rules: asked, matches: had } = state;
   const called = calling();
   const next = takeIn(state, theirs);
   // told of a match left long ago, as the Watch's last word is each time the app opens; shown all the same where it is why another can't begin
@@ -370,14 +392,15 @@ onHeard((theirs) => {
   if (shown() || calledOn(state, was)) follow();
   const { match } = state;
   // the next one is chosen anew
-  if (match && (!before || before.id !== match.id)) set({ setup: asSetUp(afresh(state.setup)) });
+  if (match && (!before || before.id !== match.id) && !(was && was.match)) set({ setup: asSetUp(afresh(state.setup)) });
   keep();
-  // a match begun, whose names may be recorded here; a start that has been taken in; or one over that was called to its end
-  if ((match && (!before || before.id !== match.id)) || was !== state.start || called !== calling()) share();
+  // a match begun, whose names may be recorded here; a start, or rules, that have been taken in; or one over that was called to its end
+  if ((match && (!before || before.id !== match.id)) || was !== state.start || asked !== state.rules || called !== calling()) share();
   else tune();
   if (match && !isOver(match) && match.won && (!before || before.won !== match.won)) show(match);
-  const over = state.matches[0] && (!had || state.matches[0].id !== had.id);
-  if (over) prepareSummary(state.matches[0]);
+  // over just now: one there was no finished copy of, whichever day it was begun
+  const over = notIn(had);
+  if (over) prepareSummary(over);
   // a match of one's own, being played or just over, is what the app shows from then on
   if (over || playing()) closeSample();
 });

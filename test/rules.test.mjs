@@ -23,6 +23,7 @@ import { playerOf } from '../src/core/players.js';
 import { overallOf } from '../src/core/overall.js';
 import { partsOf } from '../src/core/figures.js';
 import { linesAhead } from '../src/core/ahead.js';
+import { askOf, calledOn, letGo, newRules, playOnOf, readRules, readStart, takeIn } from '../src/core/state.js';
 
 const MANY = Number(process.env.MANY) || 700;
 const T0 = Date.UTC(2026, 11, 31, 18, 0, 0);
@@ -259,4 +260,76 @@ test('any match, any rules, any time: what was played stays, and every figure of
   }
   assert.ok(changes > 700 && again > 150, `${changes} changes, ${again} taken up again`);
   trendsOf(kept.slice(0, 40)); playerOf(kept.slice(0, 60), 'Morag'); overallOf(kept.slice(0, 6));
+});
+
+/* What iPhone and the Watch say to each other of it (state.js). */
+const FORMAT = { sets: 1, games: 6, final: 'set', deciding: false, timed: false, warm: false };
+const begun = (format = FORMAT, at = T0) => startMatch({ kind: 'singles', players: [['Morag', ''], ['Sam', '']], server: 0, format }, at);
+const plays = (m, sides, side = (g) => Number(g)) => { let out = m; for (const g of sides) for (let i = 0; i < 4; i++) out = give(out, side(g), {}, out.at + 20000).match; return out; };
+const mine = (more) => ({ match: null, matches: [], people: [], renames: [], gone: [], dropped: [], cleared: '', calls: '', start: null, ended: null, rules: null, ...more });
+const word = (match, sentAt, more) => ({ by: 'watch', match, people: [], ruled: 0, sentAt, ...more });
+
+test('a match taken up again stands over the copy of it that is over, put away there or not, and is over once', () => {
+  const won = plays(begun(), '000000');
+  let m = takeIn(takeIn(mine(), word(won, won.at + 1000)), word(null, won.at + 5000, { cleared: won.id }));
+  assert.deepEqual([m.match, m.matches.length, m.cleared, m.changes], [null, 1, won.id, true]);
+  // asked for here: on its way with the match in it, which stays where it is until the Watch has it
+  const start = playOnOf(m.matches[0], { sets: 3 }, won.at + 60000);
+  assert.deepEqual([start.id, start.setup.format.sets, start.match.won, askOf(start)], [won.id, 3, won.won, `${won.id} ${won.at + 60000}`]);
+  assert.deepEqual(readStart(JSON.parse(JSON.stringify(start)), won.at + 61000), start);
+  assert.equal(readStart({ ...start, match: begun() }, won.at + 61000), null, 'one that isn’t over');
+  m = { ...m, start };
+  // what is still on its way of how it stood changes nothing
+  for (const late of [word(won, won.at + 61000, { cleared: '' }), { by: 'watch', finished: won }, word(null, won.at + 62000, { cleared: won.id })]) {
+    m = takeIn(m, late);
+    assert.deepEqual([m.start, m.matches.length], [start, 1]);
+  }
+  const on = playUnder(won, start.setup.format, {}, won.at + 70000).match;
+  const playing = takeIn(m, word(on, on.at + 1000, { ruled: start.at }));
+  assert.deepEqual([playing.match.id, playing.match.setup.format.sets, playing.start, playing.matches.length, playing.cleared], [won.id, 3, null, 0, '']);
+  assert.deepEqual(takeIn(playing, { by: 'watch', finished: won }).matches, [], 'as it was won before, come late');
+  const done = plays(on, '000000');
+  const over = takeIn(takeIn(playing, word(done, done.at + 1000, { ruled: start.at })), { by: 'watch', finished: done });
+  assert.deepEqual([over.matches.length, resultOf(over.matches[0]).sets], [1, [[6, 0], [6, 0]]]);
+  // taken up again there by itself, and taken back there: over as it was
+  const back = takeIn(takeIn(mine(), word(won, won.at + 1000)), word(on, on.at + 1000));
+  assert.deepEqual([back.match.won, isOver(back.match), back.matches.length], [won.won, false, 0]);
+  const undone = { ...won, rev: on.rev + 1 };
+  assert.deepEqual(takeIn(back, word(undone, on.at + 9000)).matches.map((x) => x.rev), [undone.rev]);
+});
+
+test('one ended here is played on; another in play there is shown in its place, and called only if it is the one asked for', () => {
+  const m = plays(begun({ ...FORMAT, sets: 3 }), '00100');
+  let my = letGo(takeIn(mine(), word(m, m.at + 1000)), m.at + 2000, true);
+  assert.deepEqual([my.match, my.matches.length, my.ended.id], [null, 1, m.id]);
+  const start = playOnOf(my.matches[0], {}, m.at + 5000);
+  my = { ...my, start };
+  // the Watch was away: it has it in play as it was, which isn't it taken up again
+  const away = takeIn(my, word(m, m.at + 6000));
+  assert.deepEqual([away.start, away.match], [start, null]);
+  const on = playUnder(my.matches[0], start.setup.format, {}, m.at + 7000).match;
+  const playing = takeIn(away, word(on, on.at + 500, { ruled: start.at }));
+  assert.deepEqual([playing.match.won, playing.start, playing.matches.length, playing.ended], [m.won, null, 0, null]);
+  // refused
+  const other = plays(begun(FORMAT, m.at + 3000), '0');
+  const busy = takeIn(my, word(other, other.at + 1000, { refused: askOf(start) }));
+  assert.deepEqual([busy.start, busy.match.id, busy.matches.length], [null, other.id, 1]);
+  assert.equal(calledOn({ match: other, calls: '', calledAt: 0 }, start), false);
+  assert.equal(calledOn({ match: on, calls: '', calledAt: 0 }, start), true);
+});
+
+test('its rules changed here are told until the Watch has taken them in, or the match is over', () => {
+  const m = plays(begun({ ...FORMAT, sets: 3 }), '0010');
+  const rules = newRules(m, { format: { games: 4 }, until: null }, m.at + 1000);
+  assert.deepEqual([rules.id, rules.format.sets, rules.format.games, rules.until], [m.id, 3, 4, 0]);
+  assert.equal('until' in newRules(m, { format: {} }), false);
+  assert.deepEqual(readRules(JSON.parse(JSON.stringify(rules))), rules);
+  assert.equal(readRules({ id: m.id }), null);
+  const my = { ...takeIn(mine(), word(m, m.at + 500)), rules };
+  assert.equal(takeIn(my, word(give(m, 0, {}, m.at + 3000).match, m.at + 3500)).rules, rules);
+  assert.equal(takeIn(my, word(m, m.at + 3500, { ruled: rules.at })).rules, null);
+  assert.equal(takeIn(my, word(endMatch(m, m.at + 3000).match, m.at + 3500)).rules, null);
+  assert.equal(letGo(my, m.at + 4000).rules, null);
+  const { ruled, ...old } = word(m, m.at + 3500);
+  assert.equal(takeIn(my, old).changes, false, 'a Watch app from before it');
 });

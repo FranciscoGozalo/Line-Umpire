@@ -721,7 +721,7 @@ struct Match: Equatable {
             _ = next.play(under: format, at: at)
             return ("It goes on from here. " + Calls.words(next.said()), true)
         }
-        return (won.isEmpty ? "" : "From the next point. The score stays as it is.", other)
+        return (won.isEmpty ? "" : "Changes apply from the next point. The score stays as it is.", other)
     }
 
     /// How long it is again, and how it stands: such a change taken back.

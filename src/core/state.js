@@ -2,11 +2,11 @@
    December 2026: "The score tracking during the match needs to exist only on the watch, not the phone"): iPhone shows
    the match as a scoreboard, calls it, keeps the finished ones and makes their reels. So a match goes one way, from the Watch:
 
-     { match, cleared, people, finished, rest, warm, refused, renamed, opened, toss }
+     { match, cleared, people, finished, rest, warm, refused, renamed, opened, ruled, toss }
 
    match is the one being played or just won, cleared the id of the one last put away, finished a match over, sent by
    itself so that it arrives even if iPhone was at home, rest a change of ends being timed, warm the warm-up before its first point, refused a match set up here that couldn't begin for another in
-   play there, renamed the last change of a player's name it has heard of (rename.js), opened the last word from here on how a match opens (opens, below) it has done, and toss a coin toss being made there: { setup, way, won, once it is known }. iPhone tells the Watch the names it knows, whether it is calling, and a match
+   play there, renamed the last change of a player's name it has heard of (rename.js), opened the last word from here on how a match opens (opens, below) it has done, ruled when the last change of a match's rules from here that it has taken in was made (newRules, below), and toss a coin toss being made there: { setup, way, won, once it is known }. iPhone tells the Watch the names it knows, whether it is calling, and a match
    set up here for the Watch to begin (startOf; Francisco, 25 December 2026: "I would like the initial setup for a match to
    be on the phone"), whose id the match then has (modules/umpire, targets/watch/Start.swift).
    A match can be ended here too, and one the Watch no longer has isn't held on to (Francisco, 26 December 2026: "every time
@@ -28,7 +28,22 @@ export const START_FRESH = 10 * 60 * 1000;
 export const startOf = (setup, now = Date.now(), until = null) => ({ id: new Date(now).toISOString(), at: now, setup: setupOf(setup), until: Number(until) > now ? Number(until) : null });
 export function readStart(s, now = Date.now()) {
   if (!s || typeof s !== 'object' || typeof s.id !== 'string' || !(Number(s.at) > now - START_FRESH) || !s.setup) return null;
-  return startOf(s.setup, Number(s.at), s.until);
+  if (!s.match) return startOf(s.setup, Number(s.at), s.until);
+  const match = readMatch(s.match);
+  return match && isOver(match) && match.won ? playOnOf(match, setupOf(s.setup).format, Number(s.at)) : null;
+}
+/* One that is over, to be taken up again there and played on by these rules (Francisco, 31 December 2026: "if needed reopen a closed one to
+   continue"): on its way as a new one is, with the match itself in it, which stays among the finished ones until the Watch plays it again. */
+export const playOnOf = (match, format, now = Date.now()) => ({ id: match.id, at: now, setup: setupOf({ ...match.setup, format: { ...match.setup.format, ...format } }), until: null, match });
+// what the Watch calls one it can't take in for another being played there (Start.swift)
+export const askOf = (start) => (start.match ? `${start.id} ${start.at}` : start.id);
+
+/* The rules of the match being played, changed here: { id, at, format, until }, until left out where the court is booked as it was, and 0 for one
+   not booked any more. It is told until the Watch says it has taken it in (ruled), done or, for a point played meanwhile, not (match.js whyNot). */
+export const newRules = (match, { format, until }, now = Date.now()) => ({ id: match.id, at: now, format: setupOf({ ...match.setup, format: { ...match.setup.format, ...format } }).format, ...(until === undefined ? null : { until: until || 0 }) });
+export function readRules(r) {
+  if (!r || typeof r !== 'object' || typeof r.id !== 'string' || !r.id || !(Number(r.at) > 0) || !r.format) return null;
+  return { id: r.id, at: Number(r.at), format: setupOf({ format: r.format }).format, ...(Number.isFinite(r.until) ? { until: r.until } : null) };
 }
 
 /* How a match opens, where that is said here rather than on the Watch (screens/Opening.js): { id, at, until, warm, toss, server, player, play }, each
@@ -88,7 +103,7 @@ export function corrected(matches, id, change) {
 export function letGo(mine, now, asked = false, retired = null) {
   const { match } = mine;
   if (!match) return mine;
-  const out = { ...mine, match: null, rest: null, warm: null, opens: null };
+  const out = { ...mine, match: null, rest: null, warm: null, opens: null, rules: null };
   if (isOver(match)) return out;
   if (!names(mine.gone).includes(match.id)) out.matches = withMatch(mine.matches, endMatch(match, match.at, retired).match);
   return { ...out, ended: { id: match.id, at: now, asked, retired } };
@@ -115,7 +130,7 @@ export function leftIn({ match, start }, now) {
 export const SOON = 60 * 60 * 1000;
 export function calledOn({ match, calls, calledAt }, start) {
   if (!match || match.id === calls) return false;
-  if (start && match.id >= start.id) return true;
+  if (start && (start.match ? match.id === start.id : match.id >= start.id)) return true;
   return !!calls && match.id > calls && match.at - calledAt < SOON;
 }
 
@@ -139,21 +154,26 @@ export function takeIn(mine, theirs) {
   const heard = Number(theirs.renamed) || 0;
   const told = asNamed(readMatch(theirs.match), out.renames, heard);
   if (typeof theirs.cleared === 'string' && theirs.cleared) out.cleared = theirs.cleared;
+  // put away there, and taken up again since: it stands over the copy of it that is over (match.js AGAIN)
+  const finished = told && !isOver(told) && (out.matches || []).find((m) => m.id === told.id);
+  if (finished && told.id === out.cleared && theirs.cleared !== told.id && newer(finished, told) === told) out.cleared = '';
   if (told && told.id === out.calls) out.calledAt = told.at;
   const { start, ended } = out;
   let here = !!told && !!ended && told.id === ended.id; // ended here, or let go of
-  if (here && !isOver(told) && (told.at > ended.at || (start && theirs.refused === start.id))) {
+  if (here && !isOver(told) && (told.at > ended.at || (start && theirs.refused === askOf(start)))) {
     here = false;
     out.ended = null;
     out.matches = (out.matches || []).filter((m) => m.id !== told.id);
   }
   const was = out.match;
-  if (told && !here && told.id !== out.cleared) out.match = newer(out.match, told);
+  // (one being played there is what there is, whichever was over here before)
+  if (told && !here && told.id !== out.cleared) out.match = out.match && isOver(out.match) && !isOver(told) && out.match.id !== told.id ? told : newer(out.match, told);
   // another has begun, and how the one before it ended was never heard
   if (was && out.match !== was && out.match.id !== was.id && !isOver(was)) keep(endMatch(was, was.at).match);
   if (out.match && out.match.id === out.cleared) out.match = null;
   // begun there, or one after it; or not to be, for another match in play
-  if (start && ((told && told.id >= start.id) || [theirs.finished && theirs.finished.id, theirs.cleared, theirs.refused].includes(start.id))) out.start = null;
+  if (start && (start.match ? (told && !here && told.id === start.id && !isOver(told)) || theirs.refused === askOf(start)
+    : (told && told.id >= start.id) || [theirs.finished && theirs.finished.id, theirs.cleared, theirs.refused].includes(start.id))) out.start = null;
   // the Watch says so for as long as it lasts, and no longer
   if (told) {
     const on = !!out.match && out.match.id === told.id && !isOver(told);
@@ -161,6 +181,7 @@ export function takeIn(mine, theirs) {
     out.warm = on && !told.won ? warmOf(theirs.warm) : null;
   }
   if (!out.match) { out.rest = null; out.warm = null; }
+  if (out.rules && (!out.match || out.match.id !== out.rules.id || isOver(out.match) || Number(theirs.ruled) >= out.rules.at)) out.rules = null;
   if (out.opens && (!out.match || out.match.id !== out.opens.id || Number(theirs.opened) >= out.opens.at)) out.opens = null;
   if (told) {
     if (isOver(told)) keep(told);
@@ -179,6 +200,8 @@ export function takeIn(mine, theirs) {
   // whether it has a warm-up of any length (setup.js rules): one from before 1.5.0 (20) says nothing of it
   if (theirs.sentAt) {
     out.minutes = theirs.minutes === true;
+    // and whether a match's rules can be changed as it is played, and one that is over taken up again: from build 24
+    out.changes = typeof theirs.ruled === 'number';
     out.toldAt = theirs.sentAt;
   }
   return out;

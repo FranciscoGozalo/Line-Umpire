@@ -10,7 +10,7 @@ import { execSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { extname, join, resolve } from 'node:path';
-import { endMatch, give, serverOf, startMatch, takeBack, waiting } from '../src/core/match.js';
+import { endMatch, give, playUnder, serverOf, startMatch, takeBack, waiting } from '../src/core/match.js';
 import { trendMatches } from '../src/core/sample.js';
 import { asOpened } from '../src/core/state.js';
 import { clockOf } from '../src/when.js';
@@ -1600,6 +1600,104 @@ const WALKS = {
     await w.later(600);
     await w.tab('Players');
     await w.sees('Players');
+  },
+  /* The rules of a match changed as it is played (Francisco, 31 December 2026: "i need to be able to change a match settings during the match itself"): what
+     can't be had says why, what can goes to the Watch, which does it, and is told of until then. */
+  'the rules of a match, changed as it is played': async (w) => {
+    const reads = (words) => w.page.getByText(words).first().waitFor({ state: 'visible', timeout: 4000 });
+    const row = (words) => w.page.getByRole('button', { name: words }).first().waitFor({ state: 'visible', timeout: 4000 });
+    await w.open();
+    let m = games('0101010100010', await w.now() - 40 * 60000); // 6–4 2–1
+    await w.says({ match: m, ruled: 0 });
+    await w.tap('Close the Scoreboard');
+    await w.sees('Playing Now');
+    await w.tap(/^Match rules/);
+    await w.sees('Match Rules');
+    const save = async (on) => { const is = await w.page.getByRole('button', { name: 'Save', exact: true }).last().isEnabled(); if (is !== on) throw new Error(`Save can${is ? '' : 'not'} be tapped`); };
+    await save(false);
+    await w.pick(/^One Set/);
+    await reads(/A set has been won, so it can’t be one set/);
+    await save(false);
+    await w.pick(/^Best of Three/);
+    await save(false);
+    await w.page.getByRole('switch', { name: /Short Sets/ }).last().click();
+    await reads(/Changes apply from the next point/);
+    await save(true);
+    await w.tap('Save');
+    await w.sees('Playing Now');
+    const { rules } = await w.told();
+    if (!rules || rules.id !== m.id || rules.format.games !== 4 || rules.format.sets !== 3 || rules.match || 'until' in rules) throw new Error(`the Watch is told ${JSON.stringify(rules)}`);
+    // not in reach: that is said after a moment, and the score goes on
+    await row(/^Match rules, Best of three short sets/);
+    await w.later(2500);
+    await row(/^Match rules, Waiting for Apple Watch/);
+    m = give(m, 0, {}, await w.now()).match;
+    await w.says({ match: m, ruled: 0 });
+    await row(/^Match rules, Waiting for Apple Watch/);
+    m = playUnder(m, rules.format, {}, await w.now()).match;
+    await w.says({ match: m, ruled: rules.at });
+    await row(/^Match rules, Best of three short sets/);
+    if ((await w.told()).rules) throw new Error('the Watch is still told of rules it has taken in');
+    // a Watch whose app is from before this says nothing of it
+    await w.says({ match: m });
+    await w.tap(/^Match rules/);
+    await reads(/open the latest version of Umpire on Apple Watch/);
+    await save(false);
+    // over meanwhile, the page gives way
+    await w.says({ match: endMatch(m, await w.now()).match, ruled: 0 });
+    await w.sees('Umpire');
+  },
+  /* One that is over played on ("and also if needed reopen a closed one to continue if changes from 1 set to 3, that type of thing"): one set that becomes
+     the first of three, on the Watch and out of History until it is over again, once; called off on the way; and refused for another being played. */
+  'a finished match, played on': async (w) => {
+    const reads = (words) => w.page.getByText(words).first().waitFor({ state: 'visible', timeout: 4000 });
+    await w.open();
+    const over = played(WON, await w.now() - 3 * HOUR);
+    await w.says({ match: over, ruled: 0 });
+    await w.says({ cleared: over.id, ruled: 0 });
+    const there = async () => { await w.tab('History'); await w.tap(/Morag beat Sam/); await w.sees('Morag won'); };
+    await there();
+    await w.tap(/^Play on, /);
+    await w.sees('Play On');
+    await reads(/It goes on from here\. Morag leads one set to love/);
+    await w.pick(/^One Set/);
+    await reads(/By these rules the match is still over/);
+    await w.pick(/^Best of Three/);
+    await w.tap('Play On');
+    await reads(/Playing on…/);
+    const { rules, start } = await w.told();
+    if (start || !rules || rules.id !== over.id || rules.format.sets !== 3 || rules.match.won !== over.won) throw new Error(`the Watch is told ${JSON.stringify({ rules, start })}`);
+    // called off, it is as it was
+    await w.tap('Call the Match Off');
+    await w.sees('Morag won');
+    if ((await w.told()).rules) throw new Error('called off, and the Watch is still told of it');
+    // another being played there is what is shown
+    await w.tap(/^Play on, /);
+    await w.tap('Play On');
+    const other = played(3, await w.now() - 60000);
+    await w.says({ match: other, cleared: over.id, ruled: 0, refused: `${over.id} ${(await w.told()).rules.at}` });
+    await w.tap('Close the Scoreboard');
+    await w.sees('Playing Now');
+    if ((await w.told()).rules) throw new Error('refused, and the Watch is still told of it');
+    await w.says({ cleared: other.id, ruled: 0 });
+    // and then it is played on, and won again
+    await w.sees('Umpire');
+    await there();
+    await w.tap(/^Play on, /);
+    await w.tap('Play On');
+    const asked = (await w.told()).rules;
+    let m = playUnder(asked.match, asked.format, {}, await w.now()).match;
+    await w.says({ match: m, cleared: other.id, ruled: asked.at });
+    await w.tap('Close the Scoreboard');
+    await w.sees('Playing Now');
+    if ((await w.told()).rules) throw new Error('taken up again, and the Watch is still told of it');
+    await w.tab('History');
+    if (await w.page.getByRole('button', { name: /Morag beat Sam 6–0/ }).count()) throw new Error('it is among the finished ones while it is played');
+    for (let i = 0; i < WON; i++) m = give(m, 0, {}, m.at + 20000).match;
+    await w.says({ match: m, cleared: other.id, ruled: asked.at });
+    await w.finished(m);
+    const rows = await w.page.getByRole('button', { name: /Morag beat Sam/ }).evaluateAll((all) => all.map((b) => b.getAttribute('aria-label')));
+    if (rows.filter((x) => /6–0 6–0/.test(x)).length !== 1 || rows.some((x) => /6–0(?! 6–0)/.test(x.replace('6–0 6–0', '')))) throw new Error(`History has ${JSON.stringify(rows)}`);
   },
   // every page there is has a button that leaves it
   'the way out of every page': async (w) => {

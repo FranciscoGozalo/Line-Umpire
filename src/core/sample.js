@@ -1,9 +1,11 @@
 /* Made-up matches with invented names, for photographing the app in a browser (preview.web.js) and on a simulator
    (preview.js). Asked for as an address's query: screen=board&match=deuce. */
 import { hoursOf, placeFrom, readHours } from './conditions.js';
-import { boardOf, courtTimes, fault, formatOf, give, isOver, setupOf, startMatch, tossIs, waiting } from './match.js';
+import { boardOf, courtTimes, endMatch, fault, formatOf, give, isOver, setupOf, startMatch, tossIs, waiting } from './match.js';
 import { REST } from './score.js';
+import { longer } from './rules.js';
 import { ruled } from './setup.js';
+import { playOnOf } from './state.js';
 
 const AT = Date.UTC(2026, 11, 23, 14, 5);
 
@@ -11,7 +13,7 @@ function played(kind) {
   const doubles = ['doubles', 'long', 'rest', 'sudden', 'first2', 'pair'].includes(kind);
   const players = kind === 'third' ? [['Alexandrina', ''], ['Maximiliana', '']] : kind === 'long' ? [['Alexandrina', 'Bartholomew'], ['Maximiliana', 'Christopher']]
     : kind === 'unnamed' ? [['', ''], ['', '']] : doubles ? [['Morag', 'Ewan'], ['Priya', 'Callum']] : [['Morag', ''], ['Sam', '']];
-  let m = { ...startMatch(setupOf({ kind: doubles ? 'doubles' : 'singles', players, server: 0, format: { sets: 3, final: kind === 'third' ? 'set' : 'tiebreak', deciding: kind === 'sudden', timed: kind === 'rest', ...(kind === 'pro' ? { sets: 1, games: 8 } : kind === 'alone' ? { sets: 1, games: 0 } : null) } }), AT), order: doubles ? '00' : '' };
+  let m = { ...startMatch(setupOf({ kind: doubles ? 'doubles' : 'singles', players, server: 0, format: { sets: 3, final: kind === 'third' ? 'set' : 'tiebreak', deciding: kind === 'sudden', timed: kind === 'rest', ...(kind === 'short' ? { sets: 1, games: 4, final: 'set' } : null), ...(kind === 'pro' ? { sets: 1, games: 8 } : kind === 'alone' ? { sets: 1, games: 0 } : null) } }), AT), order: doubles ? '00' : '' };
   const points = (who) => { for (const p of who) m = give(m, Number(p), {}, m.at + 28000).match; };
   const games = (who) => { for (const g of who) points(g.repeat(4)); };
   if (kind === 'begun') return m;
@@ -22,12 +24,15 @@ function played(kind) {
   }
   if (kind === 'alone') { points('0010101'); return m; }
   if (kind === 'pro') { games('0101010101010'); points('001'); return m; }
+  // one short set, won
+  if (kind === 'short') { games('010010'); return m; }
   games('0101010100');
   if (kind === 'over') { games('0101010100'); return m; }
   if (kind === 'tiebreak') { games('010101010101'); points('0010101'); return m; }
   if (kind === 'third') { games('101010101101'); points('0001110'); return m; }
   games('010');
   if (kind === 'rest') return m;
+  if (kind === 'stopped') { points('001'); return endMatch(m, m.at).match; }
   points(kind === 'sudden' ? '000111' : kind === 'deuce' ? '0001110' : kind === 'called' ? '0011' : '001');
   return m;
 }
@@ -172,7 +177,7 @@ export function sampleFor(query) {
   const long = q.warm ? { warm: true, warmFor: Number(q.warm) } : null;
   const warms = (m) => (long ? { ...m, setup: setupOf({ ...m.setup, format: { ...m.setup.format, ...long } }) } : m);
   const now = q.match && q.match !== 'none' ? warms(played(q.match)) : null;
-  const past = [...(now && isOver(now) ? [now] : []), ...(q.sample === '1' ? matchesToLookAt() : q.past === '0' ? [] : (q.past === 'day' ? [...dayOfMatches(), ...pastMatches()] : q.past === 'year' ? yearOfMatches() : q.past === 'trend' ? trendMatches() : q.past === 'few' ? trendMatches(true) : pastMatches()).map((m) => (q.body === '0' ? { ...m, body: null, pulse: [] } : m)))];
+  const past = [...(now && isOver(now) ? [now] : []), ...(q.past === 'short' ? [played('short')] : []), ...(q.sample === '1' ? matchesToLookAt() : q.past === '0' ? [] : (q.past === 'day' ? [...dayOfMatches(), ...pastMatches()] : q.past === 'year' ? yearOfMatches() : q.past === 'trend' ? trendMatches() : q.past === 'few' ? trendMatches(true) : pastMatches()).map((m) => (q.body === '0' ? { ...m, body: null, pulse: [] } : m)))];
   return {
     screen: q.screen,
     sample: q.sample === '1', // the sample matches are open (src/sample.js), which are then what there is to be about
@@ -212,7 +217,8 @@ export function sampleFor(query) {
       match: now,
       matches: past,
       setup: { ...setupOf({ kind: q.kind || (q.names === 'again' ? 'singles' : 'doubles'), players: q.names === '0' ? [] : q.names === 'again' ? [['Morag', ''], ['Sam', '']] : q.names === 'long' ? [['Alexandrina', 'Bartholomew'], ['Maximiliana', 'Christopher']] : [['Priya', 'Lewis'], ['Callum', 'Rhona']], server: 0, format: { sets: 3, final: 'tiebreak' } }), step: Number(q.step) || 0, until: q.until ? courtTimes()[Number(q.until)] : null, ...(q.length || long ? { format: formatOf({ ...(q.length ? ruled({ format: { sets: 3 } }, q.length).format : { sets: 3, final: 'tiebreak' }), ...long }) } : null) },
-      start: q.start ? { id: new Date(AT).toISOString(), at: AT, setup: setupOf({ kind: 'doubles', players: [['Priya', 'Lewis'], ['Callum', 'Rhona']], server: 0 }), open: q.start !== 'away' } : null,
+      // on: one that is over, to be played on
+      start: q.start === 'on' ? { ...playOnOf(past[0], longer(past[0]) || past[0].setup.format, AT), open: true } : q.start ? { id: new Date(AT).toISOString(), at: AT, setup: setupOf({ kind: 'doubles', players: [['Priya', 'Lewis'], ['Callum', 'Rhona']], server: 0 }), open: q.start !== 'away' } : null,
       about: q.about === 'live' && now ? now.id : q.screen === 'connect' ? q.about : q.screen === 'new' ? q.about || null : q.screen === 'year' ? q.about || '2026' : q.screen === 'trends' ? q.about || 'all' : q.screen === 'trend' ? q.about || 'serve:all' : q.screen === 'insight' ? q.about || 'firstIn:all' : ['player', 'records'].includes(q.screen) ? q.about || 'Morag' : ['choose', 'overall'].includes(q.screen) ? q.about || null : past.length ? past[Number(q.about) || 0].id : null,
       broker: brokerFor(q.broker),
       account: accountFor(q.account, past),

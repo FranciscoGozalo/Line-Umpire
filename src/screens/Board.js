@@ -11,7 +11,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Animated, Easing, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { stayAwake } from '../awake';
-import { boardOf, isOver, playNames, serverOf, sideLabels, stateOf } from '../core/match';
+import { boardOf, isOver, playNames, playUnder, serverOf, sideLabels, stateOf } from '../core/match';
 import { isDecider } from '../core/score';
 import { asOpened } from '../core/state';
 import { previewScreen } from '../preview';
@@ -101,14 +101,16 @@ export default function Board({ go, home }) {
   if (live && (warm || match.waits)) return <><Opening {...{ match, warm, home, end }} />{asking}</>;
 
   const setup = waiting ? waiting.setup : match.setup;
-  const b = waiting ? { points: ['0', '0'], games: null, sets: [], server: setup.server, over: false } : boardOf(match);
+  // one to be played on is there as it stands
+  const on = waiting && waiting.match ? playUnder(waiting.match, setup.format).match : null;
+  const b = on ? boardOf(on) : waiting ? { points: ['0', '0'], games: null, sets: [], server: setup.server, over: false } : boardOf(match);
   const over = !waiting && !live;
   const serves = live ? serverOf(match) : null;
   const labels = sideLabels(setup);
   const next = !live ? null : b.tiebreak === 'match' ? 'Match tie-break' : b.tiebreak ? 'Tie-break' : isDecider(stateOf(match)) ? 'Sudden-death deuce' : null;
   // once it is kept, the way to its page stands where the words were
   const after = over && matches.some((m) => m.id === match.id) ? () => go('match', match.id, true) : null;
-  const words = after ? '' : waiting ? (waiting.open === false ? 'Open Umpire on Apple Watch to begin.' : 'Starting on Apple Watch…')
+  const words = after ? '' : waiting ? (waiting.open === false ? `Open Umpire on Apple Watch to ${on ? 'play on' : 'begin'}.` : on ? 'Playing on…' : 'Starting on Apple Watch…')
     : over ? 'Game, set and match' : caption || resting || next || '';
   const { kind, side: beside, pad, mid, w, h, apart, points: size, room } = sh;
   const open = kind === 'open';
@@ -181,7 +183,7 @@ export default function Board({ go, home }) {
       </View>
     );
   // called off, it is back where it was set up, with everything as it was chosen
-  const shut = waiting ? () => { callOff(); go('new', null, true); } : home;
+  const shut = waiting ? () => { callOff(); if (on) go('match', on.id, true); else go('new', null, true); } : home;
   const close = <Round icon={CloseIcon} label={waiting ? 'Call the Match Off' : 'Close the Scoreboard'} gone={!shown} onPress={shut} />;
   const speaker = waiting ? null : <Round icon={SpeakerIcon} picture={{ muted: !sound }} gone={!shown} label={sound ? 'Turn iPhone’s Calls Off' : 'Turn iPhone’s Calls On'} onPress={() => { touch(); setSound(!sound); }} />;
   const connect = quiet ? <SpeakerRound gone={!shown} /> : null;

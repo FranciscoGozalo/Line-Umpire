@@ -2,13 +2,15 @@
    Then the match in a paragraph or two, what Apple Watch measured, and the numbers that tell it, the rest of them a page away; its
    link; Share, which is its reel, its picture and its report (ui/shared.js); and the way to put it right, a pencil at the top as a
    player's page has. On an open iPhone Duo the first is one half and the second the other. */
-import React, { useEffect } from 'react';
+import React, { useEffect, useMemo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { resultOf, sideLabels, winnerOf } from '../core/match';
+import { isOver, resultOf, sideLabels, winnerOf } from '../core/match';
 import { statsFor } from '../core/players';
+import { longer } from '../core/rules';
 import { taleOf, tellingOf } from '../core/stats';
 import { askSoon } from '../review';
 import { useMatch } from '../shown';
+import { useUmpire } from '../umpire';
 import { Card, Panel } from '../ui/card';
 import { Effort } from '../ui/effort';
 import { Flow } from '../ui/flow';
@@ -81,6 +83,9 @@ export default function Match({ go, back, id }) {
   const { match, matches, sample } = useMatch(id);
   const { kind, h, mid, pad } = useShape();
   const room = usePaneWidth(true, false) - 42;
+  const { match: now, start } = useUmpire();
+  // stopped before its time, or longer after all; one at a time is played
+  const further = useMemo(() => !!match && !sample && !!longer(match), [match, sample]) && !start && !(now && !isOver(now));
   useEffect(() => (sample ? undefined : askSoon(match, matches)), [id]);
   if (!match) return null;
   const stats = statsFor(match);
@@ -103,8 +108,8 @@ export default function Match({ go, back, id }) {
           <Summary match={match} />
           {effort ? <Effort body={stats.body} /> : null}
           <Telling match={match} stats={stats} most={most} tight={low} onAll={() => go('numbers', id)} />
-          {/* a link is to a match on the website, where the sample's never are */}
-          {sample ? null : <Rows><Row title="Match Link" step opens onPress={() => go('link', id)} /></Rows>}
+          {/* a link is to a match on the website, where the sample's never are, nor can one of them be played on */}
+          {sample ? null : <Rows>{further ? <Row title="Play On" detail="Carry on from where it stands." step opens onPress={() => go('rules', id)} label="Play on, carry on from where it stands" /> : null}<Row title="Match Link" step opens onPress={() => go('link', id)} /></Rows>}
         </View>
       )}
       over
