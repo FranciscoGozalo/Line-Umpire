@@ -53,26 +53,8 @@ enum Calls {
     private static func half(_ way: Int) -> Bool { way / 2 % 2 == 1 }
     private static func pick<T>(_ list: [T], _ way: Int) -> T { list[((way % list.count) + list.count) % list.count] }
     private static let changes = [Line("Change ends.", "ends"), Line("Change ends, please.", "ends_b"), Line("Players, change ends.", "ends_c")]
-    private static let stops = [Line("Play ends there, players.", "stops"), Line("Players, that concludes play.", "stops_b")]
-    private static let finalSet = Line("Final set.", "final_set")
     private static let times = [Line("Time.", "time"), Line("Time, please.", "time_b"), Line("Time, players.", "time_c")]
     private static let plays = [Line("Play.", "play"), Line("Ready? Play.", "play_b"), Line("Players ready? Play.", "play_c")]
-    // how a warm-up starts, in The Tennis Broker's own words, and how it ends, with the toss to come (calls.js WARM_UP)
-    private static let warmUps = [
-        Line("Players, the warm-up is about to begin. The clock starts now.", "warm_up"),
-        Line("Players, the warm-up will now begin. The clock starts now.", "warm_up_b"),
-        Line("Players, the warm-up is now under way. The clock is running.", "warm_up_c"),
-        Line("Players, you may now begin your warm-up. The clock starts now.", "warm_up_d"),
-        Line("Players, the warm-up period is about to begin. The clock starts now.", "warm_up_e"),
-    ]
-    private static let warmedUps = [
-        Line("Players, the warm-up is complete. Please prepare for the match, and come to the net for the toss.", "warmed_up"),
-        Line("Players, that is the end of the warm-up. Please come to the net for the toss, and prepare to play.", "warmed_up_b"),
-        Line("Time, players. The warm-up is over. Please make your way to the net for the toss, and get ready for the match.", "warmed_up_c"),
-        Line("Players, that concludes the warm-up. The match is about to begin. Please come to the net for the toss.", "warmed_up_d"),
-        Line("Players, the warm-up has ended. It is time for the toss. Please come to the net, and get ready for the match.", "warmed_up_e"),
-        Line("Players, the warm-up has finished. Please prepare to play, and make your way to the net for the toss.", "warmed_up_f"),
-    ]
     private static let lengths = [
         "best_of_three": ("Best of three sets.", "This will be the best of three sets."), "one_set": ("One set.", "This will be one set."),
         "best_of_three_short": ("Best of three short sets.", "This will be the best of three short sets."), "one_short_set": ("One short set.", "This will be one short set."),
@@ -132,13 +114,6 @@ enum Calls {
         return who.about(lead, "\(leads(who.names[lead])) \(words)", more ? Line(own: cap(words), [id]) : Line(cap(words), id))
     }
 
-    /// The games from the side of whoever serves next, "Three–four.", said after who that is (calls.js gamesShort).
-    private static func gamesShort(_ s: Score) -> Line {
-        let own = s.games[s.server], their = s.games[1 - s.server]
-        if own == their { return Line("\(cap(number(own)))–all.", "tb_all_\(own)") }
-        return Line("\(cap(love(own)))–\(love(their)).", own > their ? "tb_\(own)_\(their)" : "result_\(own)_\(their)")
-    }
-
     private static func setsLine(_ s: Score, _ who: Who) -> Line {
         if s.won[0] == s.won[1] { return Line("One set all.", "sets_all") }
         let lead = s.won[0] > s.won[1] ? 0 : 1
@@ -159,9 +134,8 @@ enum Calls {
     }
 
     /// What the umpire says after a point. ends: whether "Change ends." is said. way: which wording. server: who serves
-    /// the game now beginning (toServe), said last. brief: the same, whether or not that is asked for, to open the short call
-    /// of a game's end with (Score.quiet).
-    static func announce(_ s: Score, _ events: [Event], _ who: Who, ends: Bool = true, way: Int = 0, server: Line? = nil, brief: Line? = nil) -> [Line] {
+    /// the game now beginning (toServe), said last.
+    static func announce(_ s: Score, _ events: [Event], _ who: Who, ends: Bool = true, way: Int = 0, server: Line? = nil) -> [Line] {
         var out: [Line] = []
         var match: Int? = nil, set: Int? = nil, game: Int? = nil
         var tiebreak = false, change = false, point = false
@@ -175,7 +149,6 @@ enum Calls {
             case .ends: change = true
             }
         }
-        let short = game != nil && s.quiet > 0 ? brief : nil
         if let w = match {
             let (words, plain) = pick(wonBy, way)
             out.append(who.about(w, "\(words)\(who.names[w]).", plain))
@@ -194,8 +167,6 @@ enum Calls {
             out.append(Line("\(cap(number(x))) games to \(love(y)).", "games_\(x)_\(y)"))
             out.append(setsLine(s, who))
             if tiebreak { out.append(Line("Match tie-break. First to ten.", "tiebreak_match")) }
-        } else if let short {
-            out += [Line(own: short.words, ["game"]), gamesShort(s)] // "Game." until their name is recorded
         } else if let w = game {
             out.append(who.about(w, "\(half(way) ? "Game to" : "Game,") \(who.names[w]).", Line("Game.", "game")))
             out.append(gamesLine(s, who, way: tiebreak ? 0 : way))
@@ -204,47 +175,7 @@ enum Calls {
             out.append(now)
         }
         if ends && change { out.append(pick(changes, way)) }
-        if set != nil, !tiebreak, s.won[0] == s.won[1] { out.append(finalSet) }
-        if let server, game != nil, short == nil { out.append(server) }
-        return out
-    }
-
-    /// At one set all, settled with a match tie-break rather than a set, or with the set after all (Match.settle): which it now is, and who serves.
-    static func settled(_ s: Score, _ server: Line?) -> [Line] {
-        [s.tiebreak == nil ? finalSet : Line("Match tie-break. First to ten.", "tiebreak_match"), server].compactMap { $0 }
-    }
-
-    /// Its rules changed as it is played, or taken up again once it was over (Match.play under): how long it now is, where that has changed,
-    /// and how it stands.
-    static func playedOn(_ s: Score, _ who: Who, long: Bool, _ server: Line?, way: Int = 0) -> [Line] {
-        (long ? [length(s.format, 0)] : []) + say(s, who, way: way) + [server].compactMap { $0 }
-    }
-
-    /// A match ended before it was won: play ends there, and how it stands; or a side couldn't go on, and the other has won it. One sentence
-    /// and the score, no more.
-    static func closing(_ s: Score, _ who: Who, retired: Int? = nil, way: Int = 0) -> [Line] {
-        guard let gone = retired else { return [pick(stops, way)] + stands(s, who, way) }
-        let name = who.names[gone], (words, plain) = wonBy[0]
-        return [who.about(gone, "\(name) \(name.contains(" & ") ? "retire" : "retires").", Line("The match ends with a retirement.", "retires")),
-                who.about(1 - gone, "\(words)\(who.names[1 - gone]).", plain)]
-    }
-
-    /// How it stands as it is left: the sets, the games of the one being played, and a tie-break's points, but not those of a game nobody won.
-    private static func stands(_ s: Score, _ who: Who, _ way: Int) -> [Line] {
-        var out = s.sets.isEmpty ? [] : [setsLine(s, who)]
-        let played = s.games[0] + s.games[1]
-        // whose sets they are has just been said: a score the other side is ahead in is said only with their name, or it is heard as the same side's
-        func theirs(_ n: [Int], _ line: Line) -> [Line] {
-            if n[0] == n[1] || s.won[0] == s.won[1] || (n[0] > n[1]) == (s.won[0] > s.won[1]) { return [line] }
-            return who.names[n[0] > n[1] ? 0 : 1].isEmpty ? [] : [Line(own: line.words)]
-        }
-        // "First game." is no way to say how a match stands: one game is said only of somebody with a name
-        if played == 1 {
-            if !who.names[s.games[0] > 0 ? 0 : 1].isEmpty { out.append(Line(own: gamesLine(s, who, way: 1).words)) }
-        } else if played > 1 {
-            out += theirs(s.games, gamesLine(s, who, way: s.tiebreak == nil ? way : 0))
-        }
-        if s.tiebreak != nil, let now = standing(s, who, fromLove: false, way: way) { out += theirs(s.points, now) }
+        if let server, game != nil { out.append(server) }
         return out
     }
 
@@ -260,10 +191,6 @@ enum Calls {
     static func opening(_ s: Score, _ server: Line?, way: Int = 0) -> [Line] {
         [length(s.format, way), server, pick(plays, way)].compactMap { $0 }
     }
-
-    /// The warm-up as it starts, and once it is over.
-    static func warmUp(way: Int = 0) -> [Line] { [pick(warmUps, way)] }
-    static func warmedUp(way: Int = 0) -> [Line] { [pick(warmedUps, way)] }
 
     /// With 30 seconds of a change of ends or a set's rest to go: "Time. Priya to serve."
     static func time(_ server: Line?, way: Int = 0) -> [Line] { [pick(times, way), server].compactMap { $0 } }

@@ -6,10 +6,9 @@ import HealthKit
 import SwiftUI
 import WatchKit
 
-/// watchOS opens the app again by itself if it stopped during a workout: Umpire.shared then takes a match and its workout up where they
-/// were, and one with no match, an arm's being practised, is ended.
+/// watchOS opens the app again by itself if it stopped during a workout: Umpire.shared then takes both up where they were.
 final class Delegate: NSObject, WKApplicationDelegate {
-    func handleActiveWorkoutRecovery() { if Umpire.shared.match == nil { Workout.shared.forget() } }
+    func handleActiveWorkoutRecovery() { _ = Umpire.shared }
     /// Start was tapped on iPhone, which has watchOS open the app here. The match itself comes over the link (Start.swift),
     /// and its workout, begun with it, is what brings the app to the front.
     func handle(_ workoutConfiguration: HKWorkoutConfiguration) { _ = Umpire.shared }

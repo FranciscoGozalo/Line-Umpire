@@ -4,9 +4,9 @@
 // iPhone and, only if they choose it there, its reel. Nothing else is read from Health.
 //
 // A match nobody ended isn't hours of tennis: with no tap for a quarter of an hour the workout pauses, and after an hour
-// it ends. The next tap takes it up again. A warm-up has nothing to tap, and can be longer than that: both are counted from its end.
+// it ends. The next tap takes it up again.
 //
-// Practising Raised Arm, or calibrating it (Practise.swift), needs one too, as an arm that hangs has the wrist down: nothing is read of it, or saved.
+// Practising Raised Arm (Practise.swift) needs one too, as an arm that hangs has the wrist down: nothing is read of it, or saved.
 
 import Combine
 import Foundation
@@ -41,8 +41,6 @@ final class Workout: NSObject, HKWorkoutSessionDelegate, HKLiveWorkoutBuilderDel
     static let pauses: TimeInterval = 15 * 60
     static let ends: TimeInterval = 60 * 60
     static let practises: TimeInterval = 3 * 60
-    /// Ten serves have balls to be picked up between them.
-    static let calibrates: TimeInterval = 10 * 60
 
     private let store = HKHealthStore()
     private var session: HKWorkoutSession? = nil
@@ -56,9 +54,6 @@ final class Workout: NSObject, HKWorkoutSessionDelegate, HKLiveWorkoutBuilderDel
     private var practice: HKWorkoutSession? = nil
     private var practising = false
     private var given: DispatchWorkItem? = nil
-    /// That one has ended, and not because its page was left: no arm went up for a while, or another app's workout took its place. The page
-    /// closes with it (PractiseArmView), rather than begin another the next time it is looked at, which would end the other app's.
-    var lost: (() -> Void)? = nil
 
     private static let energy = HKQuantityType(.activeEnergyBurned)
     private static let heart = HKQuantityType(.heartRate)
@@ -96,12 +91,12 @@ final class Workout: NSObject, HKWorkoutSessionDelegate, HKLiveWorkoutBuilderDel
 
     /// Raised Arm is being practised, or an arm has just gone up there: with the wrist down the Watch goes on seeing it only while a workout runs.
     /// This one collects nothing, so there is nothing to save, and it ends once no arm has gone up for a while. then: whether one may be had.
-    func practise(for time: TimeInterval = Workout.practises, then: @escaping (Bool) -> Void) {
+    func practise(then: @escaping (Bool) -> Void) {
         practising = true
         given?.cancel()
-        let over = DispatchWorkItem { [weak self] in self?.practised(); self?.lost?() }
+        let over = DispatchWorkItem { [weak self] in self?.practised() }
         given = over
-        DispatchQueue.main.asyncAfter(deadline: .now() + time, execute: over)
+        DispatchQueue.main.asyncAfter(deadline: .now() + Workout.practises, execute: over)
         guard practice == nil, session == nil else { return }
         guard HKHealthStore.isHealthDataAvailable() else { return then(false) }
         store.requestAuthorization(toShare: [HKObjectType.workoutType()], read: [Workout.energy, Workout.heart, Workout.distance]) { [weak self] _, error in
@@ -157,15 +152,6 @@ final class Workout: NSObject, HKWorkoutSessionDelegate, HKLiveWorkoutBuilderDel
         }
     }
 
-    /// The app stopped by itself with no match in play: what watchOS gives back is the one an arm was practised in, and nobody is there. With
-    /// nothing collected, it isn't added to Fitness.
-    func forget() {
-        store.recoverActiveWorkoutSession { [weak self] found, _ in
-            // unless a match, or an arm being practised again, has one of its own by then: what is given back is that one
-            DispatchQueue.main.async { if let self, self.session == nil, self.practice == nil { found?.end() } }
-        }
-    }
-
     /// Something was tapped in the match: it is being played, so its workout goes on, or is taken up again.
     func tapped() {
         idle.forEach { $0.cancel() }
@@ -178,9 +164,8 @@ final class Workout: NSObject, HKWorkoutSessionDelegate, HKLiveWorkoutBuilderDel
         let rest = DispatchWorkItem { [weak self] in self?.session?.pause() }
         let over = DispatchWorkItem { Umpire.shared.left() }
         idle = [rest, over]
-        let from = DispatchTime.now() + Umpire.shared.warming
-        DispatchQueue.main.asyncAfter(deadline: from + Workout.pauses, execute: rest)
-        DispatchQueue.main.asyncAfter(deadline: from + Workout.ends, execute: over)
+        DispatchQueue.main.asyncAfter(deadline: .now() + Workout.pauses, execute: rest)
+        DispatchQueue.main.asyncAfter(deadline: .now() + Workout.ends, execute: over)
     }
 
     /// The match is over, or left: the workout ends and is kept in Fitness. then: what was measured, nil when there was no
@@ -248,11 +233,7 @@ final class Workout: NSObject, HKWorkoutSessionDelegate, HKLiveWorkoutBuilderDel
     }
 
     private func gone(_ stopped: HKWorkoutSession) {
-        if practice === stopped {
-            practice = nil
-            practised()
-            lost?()
-        }
+        if practice === stopped { practice = nil }
         // not told to from here
         if session === stopped { Umpire.shared.left() }
         close(stopped)

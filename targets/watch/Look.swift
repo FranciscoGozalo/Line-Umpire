@@ -29,33 +29,22 @@ struct Glassy<S: Shape>: ViewModifier {
     }
 }
 
-/// The step on: a lime capsule across the screen; grey, with its words still to be read, while it can't be taken (can).
+/// The step on: a lime capsule across the screen.
 struct MainButton: View {
     let title: String
-    var can = true
     let action: () -> Void
 
     var body: some View {
-        if can {
-            Button(action: action) { face }.buttonStyle(.plain)
-        } else {
-            Button(action: {}) { face }.buttonStyle(Undimmed()).disabled(true)
+        Button(action: action) {
+            Text(title)
+                .font(.system(size: 18, weight: .semibold))
+                .foregroundStyle(Color.onLime)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+                .frame(maxWidth: .infinity, minHeight: 46)
+                .background(Capsule().fill(Color.lime))
         }
-    }
-
-    private var face: some View {
-        Text(title)
-            .font(.system(size: 18, weight: .semibold))
-            .foregroundStyle(can ? Color.onLime : Color.soft)
-            .lineLimit(1)
-            .minimumScaleFactor(0.7)
-            .frame(maxWidth: .infinity, minHeight: 46)
-            .background(Capsule().fill(can ? Color.lime : Color.key))
-    }
-
-    /// watchOS dims a button of its own styles that can't be used, words and all.
-    private struct Undimmed: ButtonStyle {
-        func makeBody(configuration: Configuration) -> some View { configuration.label }
+        .buttonStyle(.plain)
     }
 }
 
@@ -67,26 +56,7 @@ struct Ball: View {
     }
 }
 
-extension Umpire {
-    /// Whether a question is open, for the page that asks it.
-    func asking(_ one: Question) -> Binding<Bool> { Binding(get: { self.question == one }, set: { self.question = $0 ? one : nil }) }
-}
-
 extension View {
     /// A page over the match (Set Score, the toss): on a ground of its own, or the lime under it glows through watchOS's glass.
-    func sheetLook() -> some View { modifier(OverTheMatch()) }
-}
-
-private struct OverTheMatch: ViewModifier {
-    @EnvironmentObject private var umpire: Umpire
-
-    func body(content: Content) -> some View {
-        content
-            .tint(Color.key)
-            .presentationBackground(Color.black)
-            // its own, where it has more than fits: only the match's are away while it is over them (RootView)
-            .scrollIndicators(.automatic)
-            .onAppear { umpire.covers += 1 }
-            .onDisappear { umpire.covers = max(0, umpire.covers - 1) }
-    }
+    func sheetLook() -> some View { tint(Color.key).presentationBackground(Color.black) }
 }

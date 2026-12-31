@@ -10,16 +10,13 @@ struct Format: Equatable {
     static let usual = 6           // games to win a set, two clear; a tie-break at as many all
     static let tiebreakTo = 7
     static let matchTiebreakTo = 10
-    static let warmUsual = 5       // minutes of warm-up until they set it, and how short or long it can be (src/core/score.js WARM)
-    static let warmUps = 1...20
 
     var sets: Int = 3              // 3 (best of three) or 1
     var games: Int = usual         // 6, or 4 for short sets; with one set 8 too, a pro set, and 0: a match tie-break on its own
     var finalTiebreak: Bool = false // a match tie-break to ten in place of the final set
     var deciding: Bool = false     // at deuce the next point wins the game (Sudden-Death Deuce)
     var timed: Bool = false        // the change of ends is timed (Score.rest), which changes nothing in the score
-    var warm: Bool = false         // a warm-up before it begins, which changes nothing in it either
-    var warmFor: Int = warmUsual   // how many minutes of it
+    var warm: Bool = false         // five minutes to warm up before it begins (Score.warm), which changes nothing in it either
 
     var setsToWin: Int { sets == 1 ? 1 : 2 }
 
@@ -37,38 +34,6 @@ struct Format: Equatable {
         get { games == 4 }
         set { games = newValue ? 4 : Format.usual }
     }
-}
-
-/// What of a format the score follows, as a match's earlier rules are kept (src/core/match.js ruleOf).
-struct Rule: Equatable {
-    var sets: Int, games: Int, finalTiebreak: Bool, deciding: Bool
-
-    init(_ f: Format) {
-        sets = f.sets == 1 ? 1 : 3
-        games = f.games
-        finalTiebreak = f.sets != 1 && f.finalTiebreak
-        deciding = f.games > 0 && f.deciding
-    }
-    init(_ dict: [String: Any]) {
-        self.init(Setup(["format": dict]).format)
-    }
-    var plain: [String: Any] { ["sets": sets, "games": games, "final": finalTiebreak ? "tiebreak" : "set", "deciding": deciding] }
-}
-extension Format {
-    /// This one, played by those rules.
-    func by(_ rule: Rule) -> Format {
-        var f = self
-        f.sets = rule.sets
-        f.games = rule.games
-        f.finalTiebreak = rule.finalTiebreak
-        f.deciding = rule.deciding
-        return f
-    }
-}
-/// How a match was played before its rules were changed, as far as so many points (match.js earlier).
-struct Span: Equatable {
-    var to: Int
-    var rule: Rule
 }
 
 enum Event: Equatable {
@@ -101,36 +66,11 @@ struct Score: Equatable {
     var tiebreak: Tiebreak? = nil
     var over = false
     var winner: Int? = nil
-    /// How many games in a row have ended with the short call, the last among them (score.js QUIET): never more than three,
-    /// and never at eight games to seven, which has no recording.
-    private(set) var quiet = 0
-    static let mostQuiet = 3
-    /// The rules still to come, each after so many points, and how many there have been: only of a match whose rules were changed.
-    private var later: [Span] = []
-    private var played = 0
 
-    /// earlier: how it was played before its rules were changed, the first of them first (score.js newScore).
-    init(server: Int = 0, format: Format = Format(), earlier: [Span] = []) {
+    init(server: Int = 0, format: Format = Format()) {
         self.server = server
-        self.format = earlier.first.map { format.by($0.rule) } ?? format
-        if self.format.games == 0 { tiebreak = matchTiebreak }
-        later = earlier.enumerated().map { i, x in Span(to: x.to, rule: i + 1 < earlier.count ? earlier[i + 1].rule : Rule(format)) }
-    }
-
-    /// Played by other rules from here. What the next game is follows from them, where it hasn't begun (score.js nowUnder).
-    mutating func now(under rule: Rule) {
-        format = format.by(rule)
-        if over || format.games == 0 || points[0] + points[1] > 0 {
-            // deuce is deuce, however often they have been there, where the next point now wins the game
-            if !over && tiebreak == nil && format.deciding && points[0] == points[1] && points[0] > 3 { points = [3, 3] }
-            return
-        }
-        tiebreak = nil
-        if format.sets != 1 && won == [1, 1] && format.finalTiebreak && games == [0, 0] {
-            tiebreak = matchTiebreak
-        } else if games[0] == games[1] && games[0] >= format.games {
-            tiebreak = Tiebreak(to: Format.tiebreakTo, first: server, end: end, match: false)
-        }
+        self.format = format
+        if format.games == 0 { tiebreak = matchTiebreak }
     }
 
     private var matchTiebreak: Tiebreak { Tiebreak(to: Format.matchTiebreakTo, first: server, end: end, match: true) }
@@ -159,14 +99,6 @@ struct Score: Equatable {
         } else if mine >= 4 && (mine - theirs >= 2 || format.deciding) {
             endGame(side, &events)
         }
-        if !later.isEmpty {
-            played += 1
-            while let next = later.first, next.to <= played {
-                now(under: next.rule)
-                later.removeFirst()
-            }
-            if later.isEmpty { played = 0 }
-        }
         return events
     }
 
@@ -179,14 +111,6 @@ struct Score: Equatable {
             let moved = next != end
             let played = points
             server = 1 - tb.first
-            // played at four all, in a set that has since become one to six: it was a game like the others
-            if !tb.match && games[side] <= format.games {
-                points = [0, 0]
-                tiebreak = nil
-                end = next
-                if moved { events.append(.ends) }
-                return
-            }
             endSet(side, played, match: tb.match, &events)
             tiebreak = nil
             end = next
@@ -195,16 +119,13 @@ struct Score: Equatable {
             return
         }
         points = [0, 0]
-        quiet = side == server && games[0] + games[1] > 1 && games[side] < 8 && quiet < Score.mostQuiet ? quiet + 1 : 0
         server = 1 - server
         let odd = (games[0] + games[1]) % 2 == 1
         if odd { end = 1 - end }
         if games[side] >= format.games && games[side] - games[1 - side] >= 2 {
-            quiet = 0
             endSet(side, nil, match: false, &events)
             startFinal(&events)
-        } else if games[0] == games[1] && games[0] >= format.games {
-            quiet = 0
+        } else if games[0] == format.games && games[1] == format.games {
             tiebreak = Tiebreak(to: Format.tiebreakTo, first: server, end: end, match: false)
             events.append(.tiebreak(match: false))
         }
@@ -236,7 +157,7 @@ struct Score: Equatable {
     var turnNow: (side: Int, n: Int) {
         guard let tb = tiebreak else { return (server, (games[0] + games[1]) / 2) }
         let turns = (points[0] + points[1] + 1) / 2
-        return (serverNow, (tb.match ? 0 : games[0]) + turns / 2)
+        return (serverNow, (tb.match ? 0 : format.games) + turns / 2)
     }
 
     /// The rest a point is followed by, in seconds: 90 at a change of ends, two minutes between sets, and none after a
@@ -253,6 +174,8 @@ struct Score: Equatable {
     }
     /// How much of a rest is left as the umpire says "Time."
     static let time = 30
+    /// The warm-up before a match, in seconds, and after it "Time."
+    static let warm = 5 * 60
 
     /// Whether the point about to be played decides its game: deuce, where the next point wins it.
     var isDecider: Bool { !over && tiebreak == nil && format.deciding && points == [3, 3] }

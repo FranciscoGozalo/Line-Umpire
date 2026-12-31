@@ -42,15 +42,14 @@ struct StartView: View {
                 case "court": CourtTimeView { path.removeLast() }
                 case "practise": PractiseTwistView()
                 case "practisearm": PractiseArmView()
-                case "practisetap", "practisetapoff": PractiseTapView()
-                case let page where page.hasPrefix("calibrat"): CalibrateArmView()
+                case "practisetap": PractiseTapView()
                 default: OptionsView()
                 }
             }
         }
-        .onAppear { if let shown = umpire.shown, ["players", "format", "options", "faults", "arm", "armown", "twist", "deuce", "warmup", "warmon"].contains(shown) || shown.hasPrefix("practise") || shown.hasPrefix("calibrat") {
+        .onAppear { if let shown = umpire.shown, ["players", "format", "options", "faults", "arm", "twist", "deuce", "warmup"].contains(shown) || shown.hasPrefix("practise") {
             // a page where one is tried, before and after (practisearm, practisedarm)
-            path = shown.hasPrefix("calibrat") ? ["options", "calibrate"] : shown.hasPrefix("practise") ? ["options", shown.replacingOccurrences(of: "practised", with: "practise")] : [["faults": "options", "arm": "options", "armown": "options", "twist": "options", "deuce": "format", "warmup": "format", "warmon": "format"][shown] ?? shown]
+            path = shown.hasPrefix("practise") ? ["options", shown.replacingOccurrences(of: "practised", with: "practise")] : [["faults": "options", "arm": "options", "twist": "options", "deuce": "format", "warmup": "format"][shown] ?? shown]
         } }
     }
 
@@ -133,78 +132,40 @@ struct NameView: View {
     }
 }
 
-/// How it is played: how long it is, and what goes with that. Before a match, and in it (RulesView), where what comes of it is said under its length,
-/// in sight as it is chosen (line).
-struct FormatRows: View {
-    @Binding var format: Format
-    var line: String?
-
-    var body: some View {
-        let length = format.length
-        if let line {
-            Section { picker } footer: { Text(line) }
-        } else {
-            picker
-        }
-        if length == .three || length == .one {
-            Toggle(isOn: $format.short) { words("Short Sets", "First to four games, with a tie-break at four all.") }
-        }
-        if length == .three {
-            Toggle(isOn: $format.finalTiebreak) { words("Match Tie-Break", "First to ten, instead of a final set.") }
-        }
-        if length != .tiebreak {
-            Toggle(isOn: $format.deciding) { words("Sudden-Death\nDeuce", "At deuce, the next point wins the game.") }
-                .id("deuce")
-            Toggle(isOn: $format.timed) {
-                words("Timed Change of Ends", "90 seconds, two minutes between sets. A tap on the wrist with 30 seconds to go.")
-            }
-        }
-    }
-
-    private var picker: some View {
-        Picker("Length", selection: $format.length) {
-            Text("Best of Three").tag(Format.Length.three)
-            Text("One Set").tag(Format.Length.one)
-            Text("Pro Set to 8").tag(Format.Length.pro)
-            Text("Match Tie-Break to 10").tag(Format.Length.tiebreak)
-        }
-    }
-}
-
 struct FormatView: View {
     @EnvironmentObject private var umpire: Umpire
 
     var body: some View {
         ScrollViewReader { page in
-            list
-                .onAppear { if let to = ["deuce": "deuce", "warmup": "length"][umpire.shown ?? ""] { page.scrollTo(to, anchor: .top) } }
-                // how long it is opens at the foot of the page, out of sight on a small Watch: it is brought up, once it is there
-                .onChange(of: umpire.setup.format.warm) { _, on in
-                    if on { DispatchQueue.main.async { withAnimation { page.scrollTo("length", anchor: .center) } } }
-                }
+            list.onAppear { if let shown = umpire.shown, ["deuce", "warmup"].contains(shown) { page.scrollTo(shown, anchor: .top) } }
         }
         .navigationTitle("Format")
     }
 
     private var list: some View {
         List {
-            FormatRows(format: $umpire.setup.format)
-            Toggle(isOn: $umpire.setup.format.warm) { words("Warm-Up", "A tap on the wrist when it’s over.") }
-            if umpire.setup.format.warm {
-                let minutes = umpire.setup.format.warmFor
-                // the number by itself, and what it counts under it: between the two buttons "5 min" was cut to "5…" on every Watch
-                Stepper(value: $umpire.setup.format.warmFor, in: Format.warmUps) {
-                    VStack(spacing: 0) {
-                        Text("\(minutes)").font(.system(size: 26, weight: .semibold)).monospacedDigit()
-                        Text(minutes == 1 ? "minute" : "minutes").font(.system(size: 12)).foregroundStyle(Color.soft)
-                    }
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
-                }
-                .id("length")
-                .accessibilityLabel("Warm-Up Length")
-                .accessibilityValue(minutes == 1 ? "1 minute" : "\(minutes) minutes")
+            let length = umpire.setup.format.length
+            Picker("Length", selection: $umpire.setup.format.length) {
+                Text("Best of Three").tag(Format.Length.three)
+                Text("One Set").tag(Format.Length.one)
+                Text("Pro Set to 8").tag(Format.Length.pro)
+                Text("Match Tie-Break to 10").tag(Format.Length.tiebreak)
             }
+            if length == .three || length == .one {
+                Toggle(isOn: $umpire.setup.format.short) { words("Short Sets", "First to four games, with a tie-break at four all.") }
+            }
+            if length == .three {
+                Toggle(isOn: $umpire.setup.format.finalTiebreak) { words("Match Tie-Break", "First to ten, instead of a final set.") }
+            }
+            if length != .tiebreak {
+                Toggle(isOn: $umpire.setup.format.deciding) { words("Sudden-Death\nDeuce", "At deuce, the next point wins the game.") }
+                    .id("deuce")
+                Toggle(isOn: $umpire.setup.format.timed) {
+                    words("Timed Change of Ends", "90 seconds, two minutes between sets. A tap on the wrist with 30 seconds to go.")
+                }
+            }
+            Toggle(isOn: $umpire.setup.format.warm) { words("Warm-Up", "Five minutes before the first point.") }
+                .id("warmup")
         }
     }
 }
@@ -214,7 +175,7 @@ struct OptionsView: View {
 
     var body: some View {
         ScrollViewReader { page in
-            list.onAppear { if let shown = umpire.shown, ["faults", "arm", "armown", "twist"].contains(shown) { page.scrollTo(shown == "armown" ? "arm" : shown, anchor: .top) } }
+            list.onAppear { if let shown = umpire.shown, ["faults", "arm", "twist"].contains(shown) { page.scrollTo(shown, anchor: .top) } }
         }
         .navigationTitle("Options")
     }
@@ -234,15 +195,12 @@ struct OptionsView: View {
                     if umpire.settings.pinch { NavigationLink(value: "practisetap") { Text("Practise Double Tap") } }
                 }
                 Toggle(isOn: Binding(get: { umpire.settings.arm }, set: { on in umpire.change { $0.arm = on } })) {
-                    words("Raised Arm", "Raise the arm you wear Apple Watch on, and hold it straight up and still until you feel a tap."
+                    words("Raised Arm", "Raise the arm you wear Apple Watch on sharply from your side, and hold it straight up until you feel a tap."
                         + (umpire.canArm ? "" : " Requires Match as a Workout."))
                 }
                 .id("arm")
                 // only a workout keeps the Watch awake to an arm that hangs
-                if umpire.settings.arm, umpire.canArm {
-                    NavigationLink(value: "calibrate") { words("Calibrate Raised Arm", CalibrateArmView.stands(umpire.taught)) }
-                    NavigationLink(value: "practisearm") { Text("Practise Raised Arm") }
-                }
+                if umpire.settings.arm, umpire.canArm { NavigationLink(value: "practisearm") { Text("Practise Raised Arm") } }
             }
             Toggle(isOn: Binding(get: { umpire.settings.shots }, set: { on in umpire.change { $0.shots = on } })) {
                 words("Aces and Winners", "Touch and hold whoever won the point until it shows Ace or Winner, then let go.")
@@ -257,7 +215,7 @@ struct OptionsView: View {
             }
             Toggle(isOn: Binding(get: { umpire.settings.workout }, set: { on in umpire.change { $0.workout = on } })) {
                 words("Match as a Workout", Workout.shared.refused && umpire.settings.workout
-                    ? "Umpire can’t add workouts. On iPhone, go to Settings, Privacy & Security, Health, then Tennis Umpire."
+                    ? "Umpire can’t add workouts. On iPhone, go to Settings, Privacy & Security, Health, then Umpire."
                     : "Keeps the score on screen and adds your match to Fitness.")
             }
         }

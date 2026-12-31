@@ -41,8 +41,6 @@ struct Start: Equatable {
 struct Opens: Equatable {
     let id: String
     let at: Double
-    /// When its warm-up is to be over, made longer or shorter as it runs.
-    let until: Date?
     /// Its warm-up is over, which who serves first says too.
     let warm: Bool
     private let toss: Toss?
@@ -54,7 +52,6 @@ struct Opens: Equatable {
         guard let dict, let id = dict["id"] as? String, !id.isEmpty, let at = (dict["at"] as? NSNumber)?.doubleValue else { return nil }
         self.id = id
         self.at = at
-        until = (dict["until"] as? NSNumber).map { Date(timeIntervalSince1970: $0.doubleValue / 1000) }
         toss = Toss(dict["toss"] as? [String: Any])
         server = (dict["server"] as? NSNumber).flatMap { [0, 1].contains($0.intValue) ? $0.intValue : nil }
         player = (dict["player"] as? NSNumber).flatMap { [0, 1].contains($0.intValue) ? $0.intValue : nil }
@@ -71,31 +68,6 @@ struct Opens: Equatable {
         if play, next.waits == .play { next.plays(at: time) }
         return next
     }
-}
-
-/// The rules of a match changed on iPhone as it is played, or, with the match, one that is over taken up again there to be played on here
-/// (src/core/state.js). Told again each time the Watch opens, and done once.
-struct NewRules {
-    let id: String
-    let at: Double
-    let format: Format
-    /// Its court booked to (ms), where that was changed too; none for a court that isn't booked any more.
-    let until: Double??
-    let match: Match?
-
-    init?(_ dict: [String: Any]?) {
-        guard let dict, let id = dict["id"] as? String, !id.isEmpty, let at = (dict["at"] as? NSNumber)?.doubleValue, let format = dict["format"] as? [String: Any] else { return nil }
-        self.id = id
-        self.at = at
-        self.format = Setup(["format": format]).format
-        // 0 for a court not booked any more: nothing empty reaches the Watch
-        until = dict["until"].map { ($0 as? NSNumber).flatMap { $0.doubleValue > 0 ? $0.doubleValue : nil } }
-        match = Match(dict["match"] as? [String: Any]).flatMap { $0.id == id && $0.isOver && !$0.won.isEmpty ? $0 : nil }
-    }
-
-    /// What the Watch says of it where it can't be, for another match in play (src/core/state.js askOf). Not by way of Int, which is 32 bits
-    /// long on a Watch up to Series 8.
-    var refusal: String { "\(id) " + String(format: "%.0f", at) }
 }
 
 /// A match ended on iPhone (src/core/state.js letGo), told again each time the Watch opens. One that has gone on here since
