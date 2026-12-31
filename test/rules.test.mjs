@@ -158,8 +158,8 @@ test('what can’t be, and why', () => {
 test('a point taken back after the rules were changed leaves them changed', () => {
   const m = on(games(match({ sets: 3 }), '01'), { games: 4 }).match;
   const next = points(m, '0');
-  assert.deepEqual({ ...takeBack(next).match, rev: 0, at: 0 }, { ...m, rev: 0, at: 0 });
-  const before = takeBack(m).match;
+  assert.deepEqual({ ...takeBack(next, later(next)).match, rev: 0, at: 0 }, { ...m, rev: 0, at: 0 });
+  const before = takeBack(m, later(m)).match;
   assert.equal(shown(before), ' | 1–0 | 0–40');
   assert.equal(before.setup.format.games, 4);
   assert.equal(before.earlier[0].to, before.won.length);
