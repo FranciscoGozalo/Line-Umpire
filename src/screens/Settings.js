@@ -2,8 +2,9 @@
    Umpire is connected to (Connect.js), and help; the version, which opens onto the update running and Check for Updates (src/updates.js);
    and last The Tennis Broker, from the same developer (ui/companion.js). */
 import React, { useEffect, useState } from 'react';
-import { AccessibilityInfo, AppState, Linking, StyleSheet, View } from 'react-native';
+import { AccessibilityInfo, AppState, Linking, Platform, StyleSheet, View } from 'react-native';
 import { useAccount } from '../account';
+import { answersText, summariesWritten } from '../answers';
 import { useBackup } from '../backup';
 import { useBroker } from '../broker';
 import { ON_SALE, REVIEW, SITE } from '../core/brand';
@@ -13,6 +14,7 @@ import { hear, stopHearing, useHearing } from '../hearing';
 import { writingAny } from '../narrator';
 import { previewKeys, previewScreen, previewUpdate } from '../preview';
 import { contactAddress } from '../problems';
+import { copy } from '../paste';
 import { insightsWritten } from '../reading';
 import { closeSample, openSample, useSample } from '../sample';
 import { composingAny } from '../songs';
@@ -126,7 +128,9 @@ function Version() {
   }, [!!doing]);
   const foot = doing ? `Restart once it’s done: ${doing}. Or it’s installed the next time you open Umpire.` : ready ? 'Or it’s installed the next time you open Umpire.' : 'Updates arrive by themselves, and are installed the next time you open Umpire.';
   const trouble = UNCHECKED[state];
-  const wrote = open ? insightsWritten() : null;
+  const wrote = open ? [['Summaries', summariesWritten()], ['Trends', insightsWritten()]].filter(([, x]) => x) : [];
+  const [copied, setCopied] = useState(false);
+  const answers = open ? answersText(`${version || VERSION}, iOS ${Platform.Version}, Apple Intelligence: ${writesState()}`) : null;
   const said = ready ? 'Update ready' : state === 'latest' ? 'Umpire is up to date' : trouble || '';
   useEffect(() => { if (open && said) AccessibilityInfo.announceForAccessibility(said); }, [said]);
   return (
@@ -141,7 +145,8 @@ function Version() {
             <Rule inset />
             {ready ? <Row title="Restart to Update" step disabled={!!doing} onPress={restart} />
               : <Row title={busy || 'Check for Updates'} step disabled={!!busy} value={far ? `${Math.round(far * 100)}%` : state === 'latest' ? 'Up to Date' : null} onPress={check} />}
-            {wrote ? <><Rule inset /><Row title="Trends by Apple Intelligence" value={`${wrote.wrote} of ${wrote.of}`} label={`Trends: Apple Intelligence wrote ${wrote.wrote} of ${wrote.of}`} /></> : null}
+            {wrote.map(([what, x]) => <React.Fragment key={what}><Rule inset /><Row title={`${what} by Apple Intelligence`} value={`${x.wrote} of ${x.of}`} label={`${what}: Apple Intelligence wrote ${x.wrote} of ${x.of}`} /></React.Fragment>)}
+            {answers ? <><Rule inset /><Row title="Copy Its Latest Answers" step value={copied ? 'Copied' : null} onPress={() => { if (copy(answers)) { tick(); setCopied(true); AccessibilityInfo.announceForAccessibility('Copied'); } }} /></> : null}
           </Unfold>
         </View>
       </Rows>

@@ -274,7 +274,19 @@ tennis broker"), wherever it is given whole (`src/core/brand.js`); under its ico
     Each is kept until its figures change, with the next match.
   - *The larger model* is asked first wherever it can be, for what is tapped alone, since a person has only so many a day: with the match
     summary's switch and Apple's leave, which no build has yet. Nothing else has to change for it.
-  - *Seeing it work*: Settings › Version, opened, says how many it wrote of those it was asked for ("Trends by Apple Intelligence, 17 of 19").
+  - *Every figure is asked for, however few matches there are, and so is the whole of them* (Francisco, 31 December 2026: "On the App, I'm not
+    seeing the icon that denotes Apple Intelligence being used", then "I'm at the trends section, shouldn't it use AI?"). A figure with fewer
+    than three sentences to be written from was never asked for, which with two to five matches was all but one or two of the ten on Trends,
+    and nothing on the page itself was ever the model's. Now each has something to be read beside from the second match (`STANDS`), two
+    sentences are enough, and Trends opens with a paragraph on all of it, under the card (`OVERVIEW`): how many were won, what has moved most
+    each way and what that does to a match (`DOES`), or, with nothing to compare yet, what the figures are and come to. How many matches were
+    won, now and before, is held to the same check as every other number.
+  - *One slip doesn't lose the rest* (`src/core/mend.js`, for a match's summary too): where three answers each have a sentence that can't be
+    used, what is right without it stands, if it is enough by itself and passes the whole check; the sparkles still say whose it is. And a
+    true sentence that was refused three times over for its wording ("you win 47% of the points they serve") no longer is.
+  - *Seeing it work*: Settings › Version, opened, says how many it wrote of those it was asked for ("Trends by Apple Intelligence, 17 of 19"),
+    of the summaries too, and Copy Its Latest Answers copies the last sixteen, each with how long it took and why it wasn't used, if it
+    wasn't (`src/answers.js`). They are kept on the iPhone, sent nowhere and have no name in them.
   - *Tried* on two open models of about its size (Llama 3.2 3B and Gemma 3 4B, on 29 December 2026), on the sample's 22 figures: Llama wrote
     all 22, 20 of them at the first go, and Gemma 21, and every paragraph let through was read and is true. The one refused said a "so" that
     wasn't so. Apple's own has been tried on no figure here: GitHub's Macs have none, so it is seen first on Francisco's iPhone.

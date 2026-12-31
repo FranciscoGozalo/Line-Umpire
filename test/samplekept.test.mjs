@@ -60,6 +60,12 @@ test('what Apple’s model writes of one is there while the app is, and in no fi
   hears(mine);
   assert.ok(await writeSummary(mine), 'one’s own is written, and kept');
   assert.ok(JSON.parse(disk.get('documents/summaries.json')).by[mine.id]);
+  // and what the model answered is there to be copied from Settings, with nobody's name in it
+  const { answersText, summariesWritten } = await import('../src/answers.js');
+  const { wrote, of } = summariesWritten();
+  assert.ok(wrote >= 1 && of >= wrote, `${wrote} of ${of}`);
+  assert.match(answersText('1.5.0'), /^The Tennis Umpire 1\.5\.0\n\n\d{4}-.* A match’s summary, on this iPhone, \d+\.\d s: used\n/);
+  assert.doesNotMatch(disk.get('documents/answers.json'), /Ailsa|Lewis/);
   const files = all();
   openSample();
   const [one] = sampleNow().matches;

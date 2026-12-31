@@ -187,6 +187,12 @@ test('a summary is asked of Apple’s larger model first where it is there, and 
   assert.equal(await writtenBy(m, { there: writer('there', [wrong, wrong, wrong, wrong]), here: writer('here', [wrong]) }), null);
   assert.equal(asked.length, TRIES);
 
+  // one slip doesn't lose the rest: what was right stands where no better one comes (core/mend.js)
+  const slip = { text: `${fine} It had been a windy afternoon by the sea.` };
+  got = await writtenBy(m, { there: null, here: writer('here', [slip, slip, slip]) });
+  assert.equal(got.paragraphs.join('\n\n'), fine);
+  assert.ok(readSummary(slip.text, m).problems.length, 'which is refused as it is');
+
   // nothing of it is in a build until Apple gives its leave: the two are set together, or neither (test/writers.test.mjs)
   const { readFileSync } = await import('node:fs');
   const app = JSON.parse(readFileSync(new URL('../app.json', import.meta.url), 'utf8')).expo;

@@ -15,10 +15,12 @@
    Never given to a model, this iPhone's or any other: a name (Trends has none), or anything Apple Watch measured. The figures about the
    heart and the effort are Umpire's own words alone, and set by set goes without its heart rate. */
 import { insightOf, measuredOnly } from './insights.js';
+import { sentences, without } from './mend.js';
 import { NEVER, STOCK, numbersIn } from './story.js';
 
 const LEAST = 22;
 const MOST = 95;
+const SHORT = 45; // words given: with fewer than this there is less to write
 export const TRIES = 3;
 
 /* ---------- one figure beside another ---------- */
@@ -67,9 +69,27 @@ const LINKS = {
   courtServe: [['saved', () => 'and most of those are served to the ad court']],
   courtRet: [['breaks', () => 'and most of those are played in the ad court']],
   pair: [['ret', () => 'and that counts both of you']],
-  sets: [], clock: [], lengths: [['deuce', () => 'and those are the longer ones']],
+  sets: [], clock: [], lengths: [['deuce', () => 'and those are the longer ones']], gap: [],
 };
-export const ASKED = Object.keys(LINKS);
+/* What goes with a figure wherever nothing above does: before there are enough matches to compare, or where neither has moved. It is said
+   to a model alone, since Umpire's own words have most of it already. Until 31 December 2026 a figure with this little to say was never
+   asked of one, so with two to five matches played only one or two of the ten on Trends were, and the page looked as if it had none
+   (Francisco: "On the App, I'm not seeing the icon that denotes Apple Intelligence being used"; "I'm at the trends section, shouldn't it
+   use AI?"). */
+const STANDS = {
+  points: ['ret', 'and about half of a match is played on their serve'],
+  onFirst: ['firstIn', 'so that’s how many of your points on serve start this way'],
+  onSecond: ['faults', 'and every one of them is a point lost behind this serve'],
+  faults: ['onSecond', 'and the double faults are part of that'],
+  held: ['faults', 'and every one of them gives a point away on your serve'],
+  ret: ['breaks', 'and every one of those is a point on their serve'],
+  breaks: ['deuce', 'and many break points come from games like those'],
+  saved: ['onSecond', 'and that’s the serve opponents attack on a break point'],
+  deuce: ['breaks', 'and a game from deuce often comes down to a break point'],
+};
+/* The whole of Trends in a few sentences, at the top of it: no figure of its own, but asked for, checked and kept as each of them is. */
+export const OVERVIEW = 'overview';
+export const ASKED = [OVERVIEW, ...Object.keys(LINKS)];
 
 // how each is spoken of, so that a number can be told to be said of the right one
 const CALLED = {
@@ -80,7 +100,7 @@ const CALLED = {
   held: /\bhold(?:ing|s)?\b|\bheld\b|\bservice games?\b/i,
   saved: /\bsav(?:e|es|ed|ing)\b|\bbreak points? (?:you )?(?:face|faced|against)\b/i,
   breaks: /\bbreak points?\b|\bbreak chances?\b/i,
-  ret: /\breturn(?:ing|s)? points?\b|\bpoints? (?:you |your pair )?returns?\b|\bpoints? your opponents? serve\b|\bon return\b|\bof the points served to\b/i,
+  ret: /\breturn(?:ing|s)? points?\b|\bpoints? (?:you |your pair )?returns?\b|\bpoints? (?:that )?(?:your opponents?|they) serve\b|\bon (?:their|your opponents?’s?|an opponent’s) serve\b|\bon return\b|\bof the points served to\b/i,
   deuce: /\bdeuce\b/i,
   gap: /\bseconds\b|\bbetween points\b/i,
   points: /\bpoints? (?:you )?(?:win|won)\b|\bof (?:all |the |all the |your )?points\b/i,
@@ -94,9 +114,9 @@ const PLACES = {
 };
 
 // its example is of what no match in the app has, so that a piece of it can't be taken for the player's own
-const RULES = `You write a short note to a tennis player about one of their own figures. You are given sentences that are true. Turn them into one paragraph that reads as one piece of writing.
+const RULES = `You write a short note to a tennis player about ONEOF. You are given sentences that are true. Turn them into one paragraph that reads as one piece of writing.
 
-- Write to the player, as “you”. Two to four sentences, ${LEAST + 7} to ${MOST - 30} words.
+- Write to the player, as “you”. HOWLONG
 - Say only what the sentences say. Leave out what doesn’t help.
 - Keep every number as it is, with the thing it belongs to.
 - Use “so” only where a sentence has it, and keep what follows it as it is. Otherwise join with “and”, “but” or “while”.
@@ -108,26 +128,80 @@ const RULES = `You write a short note to a tennis player about one of their own 
 For example, from “More of your lobs land in, 58% against 47% before.”, “Most of them are hit from behind the baseline.” and “You win about as many of the points at the net as before, 41%, and those are over quickly.” you might write:
 More of your lobs are landing in, 58% against 47% before, and most of them are hit from behind the baseline. At the net you’re steady at 41%, and those points are over quickly.`;
 
+const wordsIn = (s) => s.split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w)).length;
+const howLong = (says) => (wordsIn(says.join(' ')) < SHORT ? 'Two or three sentences, no longer than what you are given.' : `Two to four sentences, ${LEAST + 7} to ${MOST - 30} words.`);
+
 const lower = (s) => s.replace(/^./, (c) => c.toLowerCase());
 const upper = (s) => s.replace(/^./, (c) => c.toUpperCase());
 // sentences that lean on the one before them are given as one with it, so that neither is lost without the other
-const JOINED = [[/lose\. Whoever does that /, 'lose, and whoever does that '], [/serve\. With five more, you’d /, 'serve, and with five more in every hundred you’d ']];
+const JOINED = [[/lose\. Whoever does that /, 'lose, and whoever does that '], [/serve\. With five more, you’d /, 'serve, and with five more in every hundred you’d '], [/One is easy to recover from\. One at /, 'One is soon made up for, but one at '], [/the end of one point to/, 'the end of one of your points to']];
 const wayOf = (f) => (f && f.way === 'changed' ? 'steady' : f ? f.way : null);
 const say = (f) => { const s = SAID[f.key]; return !s ? null : f.diff == null ? s.plain(f.words) : f.way === 'steady' ? s.same(f.words) : (f.diff > 0 ? s.more : s.less)(f.words, f.was); };
 
-const AGAIN = /^(The change since|Around 60 to 65|More than half of (?:your first serves|the points you serve)|That’s common|That’s about one|You get|You hold about|You win about|You win \d+% of your break points|You save \d+%|One is easy|Double faults are part)/;
+const AGAIN = /^(The change since|Around 60 to 65|More than half of (?:your first serves|the points you serve)|That’s common|That’s about one|You get|You hold about|You win about|You win \d+% of your break points|You save \d+%|Double faults are part)/;
 // the figures that go with it, said one after another: "But" where one went the other way from the one before it, "also" where the first went the same
 const turned = (is, was) => (is === 'better' && was === 'worse') || (is === 'worse' && was === 'better');
 const told = (linked, main) => linked.map((l, i) => {
   const [is, was] = [wayOf(l.f), wayOf(i ? linked[i - 1].f : main)];
   return `${upper(turned(is, was) ? `but ${say(l.f)}` : !i && is === was && ['better', 'worse'].includes(is) ? say(l.f).replace(/^you /, 'you also ') : say(l.f))}, ${l.how}.`;
 });
+/* What each has done to a match once it has moved: [for the better, for the worse]. Each follows from what the figure is. */
+const DOES = {
+  firstIn: ['so fewer of your points start with a second serve', 'so more of your points start with a second serve'],
+  onFirst: ['so getting it in is worth more than it was', 'so getting it in is worth less than it was'],
+  onSecond: ['so a missed first serve costs you less than it did', 'so a missed first serve costs you more than it did'],
+  faults: ['so you give away fewer points on your serve', 'so you give away more points on your serve'],
+  held: ['so your opponents break you less often', 'so your opponents break you more often'],
+  ret: ['so you can expect more chances to break', 'so you can expect fewer chances to break'],
+  breaks: ['so more of your chances turn into breaks', 'so fewer of your chances turn into breaks'],
+  saved: ['so fewer of them cost you a game', 'and each one lost is a service game gone'],
+};
+// how many were won, as it would be said: "none", "both" and "all" for those that are
+const wins = ({ won, of }, which) => (won === 0 ? `You haven’t won any of your ${which}${of} matches` : won < of ? `You’ve won ${won} of your ${which}${of} matches` : of === 2 ? `You’ve won both of your ${which}matches` : `You’ve won all of your ${which}${of} matches`);
+/* The whole of it: how many were won, what has moved most each way, and what the one means for the other. With nothing to compare yet,
+   what the figures are and what they add up to. */
+function whole(t) {
+  const f = t.figures;
+  const { form } = t;
+  const has = (k) => f[k] && say(f[k]);
+  const plain = (k, end) => (has(k) ? `${upper(say(f[k]))}${end ? `, ${end}` : ''}.` : null);
+  if (!t.span) {
+    // what a first serve is worth, where the serve has enough behind it to say so
+    const first = insightOf(t, 'firstIn', { measured: false });
+    const worth = first && sentences(first.means).map((x) => x.trim()).find((x) => /, so every ten more/.test(x));
+    const ret = insightOf(t, 'ret', { measured: false });
+    const breaks = ret && sentences(ret.means).map((x) => x.trim()).find((x) => /^At that rate/.test(x));
+    const says = [`${wins(form, '')} so far${form.won && has('points') ? `, and ${f.points.words} of the points you play` : ''}.`, form.won ? null : plain('points'), plain('held'), plain('ret', breaks ? `and ${lower(breaks).replace(/\.$/, '')}` : null), worth || plain('firstIn')].filter(Boolean);
+    return { main: f.points || null, linked: [], beside: ['points', 'held', 'ret', 'firstIn', 'onFirst', 'onSecond'].map((k) => f[k]).filter(Boolean), says };
+  }
+  const most = (keys) => keys.map((k) => f[k]).filter((x) => x && x.diff != null && SAID[x.key]).sort((a, b) => Math.abs(b.diff) / b.step - Math.abs(a.diff) / a.step);
+  const [up, down] = [most(t.groups.better), most(t.groups.worse)];
+  const was = form.before;
+  const says = [`${wins(form, 'last ')}${was == null || (was === form.won && !was) ? '' : was === form.won ? `, as many as in the ${form.of} before` : `, against ${was || 'none'} of the ${form.of} before`}.`];
+  const [lead, next] = up.length ? up : down;
+  const other = up.length ? down[0] : null;
+  if (!lead) return { main: f.points || null, linked: [], beside: ['points', 'held', 'ret'].map((k) => f[k]).filter(Boolean), says: [...says, plain('points'), plain('held'), plain('ret')].filter(Boolean) };
+  const does = (x) => (DOES[x.key] ? DOES[x.key][wayOf(x) === 'better' ? 0 : 1] : null);
+  const linked = [];
+  const what = (x, how) => { if (how) linked.push({ f: x, how }); return how; };
+  says.push(plain(lead.key, what(lead, does(lead))));
+  if (next) says.push(`${upper(say(next).replace(/^you /, 'you also '))}.`);
+  // what went the other way, with what the two mean together where either of those above has something to say of it
+  if (other) {
+    const means = [lead, next].filter(Boolean).map((x) => { const l = LINKS[x.key].find(([k]) => k === other.key); return l && l[1](wayOf(x), wayOf(other)); }).find(Boolean);
+    const how = what(other, means || does(other));
+    says.push(`But ${say(other)}${how ? `, ${how}` : ''}.`);
+  } else says.push(up.length + down.length + t.groups.changed.length > (next ? 2 : 1) ? 'Nothing has gone the other way by much.' : 'Everything else is about as it was.');
+  return { main: lead, linked, beside: [next, other].filter(Boolean), says };
+}
 /* What there is to say of it: { x: the app's own insight, main: the figure itself where it is one, beside: those it is read with, says }. */
 function given(t, key) {
+  if (key === OVERVIEW) { const g = t && t.form && t.form.of ? whole(t) : null; return g && { x: { means: '' }, form: t.form, ...g }; }
   const x = LINKS[key] ? insightOf(t, key, { measured: false }) : null;
   if (!x) return null;
   const main = t.figures[key] || null;
   const linked = LINKS[key].map(([other, end]) => { const f = t.figures[other]; const how = f ? end(wayOf(main), wayOf(f)) : null; return how ? { f, how } : null; }).filter(Boolean).slice(0, 2);
+  const stands = !linked.length && STANDS[key] && main && t.figures[STANDS[key][0]] ? [{ f: t.figures[STANDS[key][0]], how: STANDS[key][1] }] : [];
 
   const rows = key === 'sets' ? t.match.rows.filter((r) => ['points', 'first'].includes(r.key)).map((r) => {
     const each = r.values.map((v, i) => `${v} ${i || r.key === 'first' ? '' : 'of the points '}${i ? '' : r.key === 'first' ? 'of the time ' : ''}in the ${lower(t.match.columns[i])}${/set$/.test(t.match.columns[i]) ? '' : ' set'}`);
@@ -137,7 +211,8 @@ function given(t, key) {
   // the app's own sentences, but for those that only say again what the first of these does, and what most players manage: a few sharp
   // ones are made into one piece, and many into a list
   const means = sentences(JOINED.reduce((s, [from, to]) => s.replace(from, to), x.means)).map((s) => s.trim()).filter((s) => !first.length || !AGAIN.test(s));
-  return { x, main, beside: linked.map((l) => l.f), linked, says: [...first, ...rows, ...means.slice(0, 2), ...told(linked, main)] };
+  const beside = [...linked, ...stands];
+  return { x, main, beside: beside.map((l) => l.f), linked: beside, own: linked, says: [...first, ...rows, ...means.slice(0, key === 'gap' ? 3 : 2), ...told(beside, main)] };
 }
 const list = (of) => of.map((s) => `- ${s}`).join('\n');
 
@@ -146,20 +221,21 @@ const list = (of) => of.map((s) => `- ${s}`).join('\n');
    wherever no model writes the two as one. */
 export const besideOf = (t, key) => {
   const g = given(t, key);
-  if (!g || !g.linked.length) return null;
-  return told([g.linked.find((l) => turned(wayOf(l.f), wayOf(g.main))) || g.linked[0]], g.main)[0];
+  if (!g || !g.own || !g.own.length) return null;
+  return told([g.own.find((l) => turned(wayOf(l.f), wayOf(g.main))) || g.own[0]], g.main)[0];
 };
+/* The whole of Trends in Umpire's own words, or null with too little to say. */
+export const overviewOf = (t) => { const g = given(t, OVERVIEW); return g && g.says.length > 1 ? g.says.join(' ') : null; };
 
 export function askInsight(t, key, problems = [], before = '') {
   const g = given(t, key);
-  if (!g || g.says.length < 3) return null; // one or two sentences are a piece of writing already
+  if (!g || g.says.length < 2) return null; // one sentence is a piece of writing already
   const parts = [`The sentences:\n${list(g.says)}`];
   if (problems.length) parts.push(`You wrote this:\n${before}\n\nIt can’t be used:\n${list(problems)}\n\nWrite it again with that put right.`);
-  return { rules: RULES, content: parts.join('\n\n') };
+  return { rules: RULES.replace('ONEOF', key === OVERVIEW ? 'how their tennis is going' : 'one of their own figures').replace('HOWLONG', howLong(g.says)), content: parts.join('\n\n') };
 }
 
 const tidy = (s) => String(s || '').replace(/\r/g, '').replace(/\*+|__|[`“”"]/g, '').replace(/'/g, '’').replace(/(\d) %/g, '$1%').replace(/(\d)\s*(?:percent|per cent)\b/gi, '$1%').replace(/(\d)\s*[-—]\s*(?=\d)/g, '$1–').replace(/\s+/g, ' ').trim();
-const sentences = (s) => s.match(/[^.!?…]+(?:\.(?=\d)[^.!?…]+)*[.!?…]+|[^.!?…]+$/g) || [];
 
 // What can't be said whoever plays, but where it was given.
 export const UNSAID = [
@@ -186,7 +262,7 @@ const HELD = /\b(steady|stable|unchanged|the same as (?:before|over)|hasn’t (?
 
 /* A word it may use that it wasn't given: those that join and turn a sentence, and the plain ones for more, less and the same. Every other
    word it writes has to be one of its sentences' own, in whatever form: what it would add of its own, it has nothing to say it from. */
-const PLAIN = new Set(`a able about across additionally after again all almost along already also although always am among an and another any anything are around as at away back be been before
+const PLAIN = new Set(`a able about across add added adding additionally after again all almost along already also although always am among an and another any anything are around as at away back be been before
 behind being below beside between both but by can case come comes coming could did do does doing done down during each either else even ever every far few fewer for from further furthermore get gets getting
 give given gives go goes going gone got had half hand hit hits hitting happen happening happens has have having here how however if in instead into is it its itself just keep keeping keeps kept land landing lands last least less like likely little long
 lot lots made make makes making many matches may mean means meaning meanwhile might more most mostly much near nearly never no nor not nothing now of off often on once one ones only onto or other others out over
@@ -210,11 +286,12 @@ export function readInsight(answer, t, key) {
   const has = (words) => new RegExp(`(?<![\\p{L}\\d])${words.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\d])`, 'iu').test(content);
   const count = text.split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w)).length;
   const said = sentences(text).map((s) => s.trim());
-  if (count < LEAST) problems.push('It is too short.');
+  if (count < Math.min(LEAST, Math.round(wordsIn(g.says.join(' ')) * 0.7))) problems.push('It is too short.');
   if (count > MOST) problems.push(`It is ${count} words: keep to ${MOST - 30}.`);
   if (!/[.]$/.test(text)) problems.push('It has to end with a whole sentence.');
   if (/!/.test(text)) problems.push('No exclamation marks.');
   if (/^\s*(?:[-•#\d]+[.)]? |[A-Z][^.!?]{0,50}:)/.test(text) || /\n/.test(String(answer || '').trim().replace(/\n+$/, ''))) problems.push('Write one paragraph, with no heading and no list.');
+  if (/\bmatch(?:es)?,? (?:or |about |around |some )?\(?\d+(?:\.\d+)?%/i.test(text)) problems.push('You put a number with the wrong thing: no share you were given is of a match.');
   if (!/\byou(?:r|’re|’ve)?\b/i.test(text)) problems.push('Write it to the player, as “you”.');
   for (const [test, why] of UNSAID) { const m = text.match(test); if (m && !has(m[0])) problems.push(`“${m[0]}” ${why}.`); }
   const stale = [];
@@ -283,6 +360,25 @@ export function readInsight(answer, t, key) {
       const elsewhere = g.says.some((x) => x.includes(end) && !its.some((f) => CALLED[f.key].test(x)));
       if (!elsewhere && s.toLowerCase().includes(end.toLowerCase()) && !its.some((f) => CALLED[f.key].test(s))) problems.push(`“${end}” was said of ${lower(its[0].title)}: keep them together.`);
     }
+    // how many matches were won: now, of how many, and before that, in the order they were given
+    if (g.form && /\bmatch(?:es)?\b/i.test(s) && /\bw[io]n(?:ning|s)?\b/i.test(s)) {
+      const { won, of, before } = g.form;
+      const its = numbersIn(s.replace(/\d+(?:\.\d+)?%/g, ' ').replace(/\d+\.\d+|\bboth\b/gi, ' '));
+      const all = /\b(?:all|both|every)\b/i.test(s);
+      const none = /\b(?:haven’t|not|yet to|without)\b/i.test(s);
+      // "all of your last 5" and "none of the 5 before" have a number the fewer
+      const now = [...(all ? [] : none && won === 0 ? [] : [won]), ...(all && of === 2 ? [] : [of])];
+      const then = before == null ? [[]] : [[], [before], [before, of], ...(before === won || (before === 0 && /\bnone\b/i.test(s)) ? [[of]] : [])];
+      const fair = (!all || won === of) && (!none || won === 0) && then.some((x) => { const a = [...now, ...x]; return a.length === its.length && a.every((n, i) => n === its[i]); });
+      if (its.length ? !fair : (all && won !== of) || (none && won !== 0)) problems.push(`The matches won aren’t as you were given them. Write it as it was: “${g.says[0]}”`);
+      const m = s.match(/\b(more|fewer|less) (?:of your )?(?:\S+ )?matches\b/i);
+      if (m && (before == null || (/more/i.test(m[1]) ? won <= before : won >= before))) problems.push(`“${m[0]}” isn’t so.`);
+    }
+    // which way the time between points has gone
+    if (key === 'gap') {
+      const way = !t.span || !g.main || !g.main.diff ? 0 : Math.sign(g.main.diff);
+      for (const [test, is] of [[/\b(slow\w*|longer|more time|(?:gone|going|went) up|risen|increas\w+|up from|rose)\b/i, way > 0], [/\b(quick\w*|fast\w*|shorter|less time|(?:gone|going|went) down|dropped|fell|fallen|down from)\b/i, way < 0]]) { const m = s.match(test); if (m && !is) problems.push(`“${m[0]}” isn’t so.`); }
+    }
     // a number said of something else
     const strayed = [...new Set(shares(s).filter((x) => !isIts(...x)).map(([n]) => g.says.find((x) => x.includes(`${n}%`)) || n))];
     for (const x of strayed) problems.push(`You put a number with the wrong thing. Write it as it was given: “${x}”`);
@@ -306,7 +402,7 @@ export function readInsight(answer, t, key) {
       moved(SANK, (f) => f.way === 'worse', 'it hasn’t got worse');
       moved(HELD, (f) => f.way === 'steady', 'it has changed');
     } else {
-      const m = [ROSE, FELL, GREW, SANK].map((test) => s.match(test)).find(Boolean);
+      const m = [ROSE, FELL, GREW, SANK, HELD].map((test) => s.match(test)).find(Boolean);
       if (m && !has(m[0])) problems.push(`“${m[0]}” isn’t so: there is nothing to compare it with yet.`);
     }
     // more where it was given fewer, of the same thing; and what is to come
@@ -327,8 +423,9 @@ export function readInsight(answer, t, key) {
 /* Has it written: the larger of Apple's models first, where it is there to be asked, and the one on this iPhone wherever that one doesn't
    answer, as a match's summary is (summary.js writtenBy).
      there(what), here(what)   each asks one of them: → { text }, or anything else where it couldn't; null where it isn't to be asked
-     until()                   whether there is still time to ask again */
-export async function insightBy(t, key, { there = null, here = null, until = () => true }) {
+     until()                   whether there is still time to ask again
+     tell({ by, took, text, why, problems })   told of each answer, to be looked at (src/answers.js) */
+export async function insightBy(t, key, { there = null, here = null, until = () => true, tell = () => {} }) {
   let larger = there;
   let problems = [];
   let before = '';
@@ -339,11 +436,14 @@ export async function insightBy(t, key, { there = null, here = null, until = () 
     let got = larger ? await larger(what) : null;
     let by = 'server';
     if (!got || !got.text) { larger = null; got = here ? await here(what) : null; by = 'here'; }
-    if (!got || !got.text) return fair;
+    if (!got || !got.text) { if (here) tell({ by, took: got && got.took, why: got && (got.why || got.state) }); return fair; }
     const read = readInsight(got.text, t, key);
+    tell({ by, took: got.took, text: got.text, problems: read.problems });
     // only how it is put is asked for once more, and no oftener: somebody is waiting for it
-    if (!read.problems.length && (!read.stale.length || fair)) return { text: read.text, by };
+    if (!read.problems.length && (!read.stale.length || (fair && !fair.less))) return { text: read.text, by };
     if (!read.problems.length) fair = { text: read.text, by };
+    // one more go at the whole of it, and what was right in this one if that is no better
+    else if (!fair) { const rest = without(read.text, (x) => { const again = readInsight(x, t, key); return !again.problems.length && !again.stale.length; }); if (rest) fair = { text: rest, by, less: true }; }
     problems = [...read.problems, ...read.stale].slice(0, 4);
     before = read.text;
   }

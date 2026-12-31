@@ -1194,6 +1194,22 @@ const WALKS = {
     await w.tab('Trends');
     await reads('How your tennis is changing appears here from your second match.');
   },
+  /* Trends itself is opened by a paragraph on all of it (Francisco, 31 December 2026: "I'm at the trends section, shouldn't it use AI?"):
+     Apple's model's with its sparkles, faint lines while it is being written, and Umpire's own without them. */
+  'Trends says what it all comes to, and whose words they are': async (w) => {
+    const mark = () => w.page.getByRole('button', { name: 'Written by Apple Intelligence', exact: true }).count();
+    const words = /^\s*You’ve won 4 of your last 5 matches, against 2 of the 5 before\./;
+    await w.open('?screen=trends&past=trend&insight=apple');
+    await w.page.getByText(words).first().waitFor({ timeout: 4000 });
+    if (await mark() !== 1) throw new Error('Apple’s words have no sparkles');
+    await w.open('?screen=trends&past=trend&insight=writing');
+    await w.page.getByLabel('Apple Intelligence is writing how your tennis is going').first().waitFor({ timeout: 4000 });
+    await w.open('?screen=trends&past=trend');
+    await w.page.getByText(words).first().waitFor({ timeout: 4000 });
+    if (await mark()) throw new Error('Umpire’s own words have Apple’s sparkles');
+    await w.page.getByRole('radio', { name: 'Doubles', exact: true }).click({ timeout: 4000 });
+    await w.page.getByText(/^You’ve won \d of your 3 matches so far/).first().waitFor({ timeout: 4000 });
+  },
   /* A figure tapped says what it means in a sheet over the page, from Trends with a closer look to go on to, where a figure is tapped
      again as the sheet's next page; and every row and chart of a closer look has its own. */
   'what a figure means, from Trends and from a closer look': async (w) => {
@@ -1307,14 +1323,22 @@ const WALKS = {
     });
     const reads = (words) => w.page.getByText(words).first().waitFor({ state: 'visible', timeout: 4000 });
     const by = { button: 'Written by Apple Intelligence' }; // the sparkles before them
-    const none = async () => { if (await w.page.getByRole('button', { name: by.button }).count()) throw new Error('Umpire’s own words are said to be Apple’s'); };
+    // Trends itself has them too, behind the sheet, before the paragraph that opens it: these are the ones under What It Means
+    const marked = () => w.page.evaluate((name) => {
+      const heads = [...document.querySelectorAll('[role=heading], [role=header], h1, h2, h3')].filter((h) => h.textContent === 'What it means');
+      let part = heads[heads.length - 1];
+      while (part && part.textContent === 'What it means') part = part.parentElement;
+      return part ? !!part.querySelector(`[aria-label="${name}"]`) : null;
+    }, by.button);
+    const theirs = async () => { await w.sees('What it means'); for (let i = 0; i < 80 && !await marked(); i++) await w.page.waitForTimeout(50); if (!await marked()) throw new Error('Apple’s words have no sparkles'); };
+    const none = async () => { if (await marked() !== false) throw new Error('Umpire’s own words are said to be Apple’s'); };
     // the matches themselves, as Apple Watch sends them: a page posed for a photograph asks a model for nothing
     await w.open();
     for (const match of trendMatches().reverse()) await w.finished(match);
     // tapped at once, before anything has been written ahead
     await w.tab('Trends');
     await w.tap(/^First serves in: 66%/);
-    await w.sees(by);
+    await theirs();
     await reads('You also hold more of your service games, 73% against 70% before');
     // touched, they say who wrote it, where, and that it can be wrong
     await w.tap(by.button);
@@ -1323,12 +1347,13 @@ const WALKS = {
     await reads('Umpire writes the rest from your figures');
     await w.out();
     await w.sees('Getting better');
-    // the ten figures on the page are written ahead, one at a time, and a figure tapped again isn't asked for again
-    for (let i = 0; i < 40 && asked.length < 10; i++) { await w.later(400); await w.page.waitForTimeout(50); }
+    // the ten figures on the page, and what they come to, are written ahead, one at a time, and a figure tapped again isn't asked for again
+    // (one that could be better put is asked for once more), so until nothing more is
+    for (let i = 0, still = 0, had = 0; i < 80 && still < 8; i++) { await w.later(400); await w.page.waitForTimeout(50); still = asked.length >= 11 && asked.length === had ? still + 1 : 0; had = asked.length; }
     const before = asked.length;
-    if (before < 10) throw new Error(`only ${before} written ahead`);
+    if (before < 11) throw new Error(`only ${before} written ahead`);
     await w.tap(/^First serves in: 66%/);
-    await w.sees(by);
+    await theirs();
     await w.out();
     if (asked.length !== before || new Set(asked).size !== before) throw new Error('a figure already written was asked for again');
     // what Apple Watch measured is Umpire's own to say
@@ -1342,7 +1367,7 @@ const WALKS = {
     how = 'at the second go';
     await w.tap(/^Return and pressure$/);
     await w.tap(/^Tie-breaks/);
-    await w.sees(by);
+    await theirs();
     if (!asked[asked.length - 1].includes('It can’t be used')) throw new Error('it wasn’t told what was wrong');
     await w.out();
     // wrong every time: Umpire's own words

@@ -11,6 +11,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { AppState } from 'react-native';
 import { appleStands, summarise, summariseThere, writesHere } from '../modules/umpire';
+import { counted, noting } from './answers';
 import { wordsHash } from './core/phrases';
 import { inParagraphs, shownIn, summaryOf, writtenBy } from './core/summary';
 import { winnerOf } from './core/match';
@@ -43,11 +44,21 @@ export const ofWhat = (match) => wordsHash([match.won, match.filled || '', winne
 const keptOf = (match) => { if (previewScreen && previewSummary === 'apple') return { paragraphs: inParagraphs(summaryOf(match)), by: 'here' }; const one = isSample(match.id) ? aside.get(match.id) : all()[match.id]; return one && one.of === ofWhat(match) && Array.isArray(one.paragraphs) && one.paragraphs.length ? { paragraphs: one.paragraphs, by: one.by === 'server' ? 'server' : 'here' } : null; };
 
 const asking = new Map(); // by match, whichever page is open
-const given = new Set(); // what it couldn't write since the app was opened: not asked again until it is next
-export const canWrite = (match) => !previewScreen && (writesHere() === 'ready' || larger()) && !given.has(`${match.id} ${ofWhat(match)}`);
+/* What it couldn't write since the app was opened: not asked again until it is next, but for one it had no words for at all (it was busy, or
+   too long about it), which is asked again after a while. */
+const given = new Map();
+const LATER = 2 * 60 * 1000;
+export const giveUp = (set, own, silent) => set.set(own, silent ? Date.now() + LATER : Infinity);
+export const gaveUp = (set, own) => (set.get(own) || 0) > Date.now();
+export const canWrite = (match) => !previewScreen && (writesHere() === 'ready' || larger()) && !gaveUp(given, `${match.id} ${ofWhat(match)}`);
 
-const within = (promise, wait = WAIT) => Promise.race([promise, new Promise((ok) => { setTimeout(() => ok({ state: 'failed' }), wait); })]);
-const written = (match) => writtenBy(match, {
+/* An answer, and how long it took; past `wait` there is none. */
+export const within = (promise, wait = WAIT) => {
+  const began = Date.now();
+  return Promise.race([promise, new Promise((ok) => { setTimeout(() => ok({ state: 'failed', why: `nothing in ${wait / 1000} seconds` }), wait); })]).then((got) => ({ ...got, took: Date.now() - began }));
+};
+const written = (match, tell) => writtenBy(match, {
+  tell,
   there: larger() ? (what) => within(summariseThere(what), WAIT_THERE) : null,
   here: writesHere() === 'ready' ? (what) => within(summarise(what)) : null,
 });
@@ -58,9 +69,11 @@ export function writeSummary(match) {
   if (had) return Promise.resolve(had);
   if (!canWrite(match)) return Promise.resolve(null);
   if (!asking.has(own)) {
-    asking.set(own, written(match).catch(() => null).then((got) => {
+    const tell = noting('A match’s summary', isSample(match.id));
+    asking.set(own, written(match, tell).catch(() => null).then((got) => {
       asking.delete(own);
-      if (!got) { given.add(own); return null; }
+      if (!isSample(match.id)) counted(!!got);
+      if (!got) { giveUp(given, own, tell.silent); return null; }
       const one = { of: ofWhat(match), paragraphs: got.paragraphs, ...(got.by === 'server' ? { by: 'server' } : null) };
       if (isSample(match.id)) { aside.set(match.id, one); return got; }
       const by = { ...all(), [match.id]: one };

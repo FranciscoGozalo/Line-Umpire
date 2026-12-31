@@ -236,7 +236,7 @@ const beside = (title, a, b, least, note = null) => (a.of >= least && b.of >= le
 /* Everything Trends shows, for all the matches kept or the singles or the doubles alone; null with fewer than two that count.
      played     how many matches count; span: how many are in each stretch compared, 0 while nothing is compared
      words      what is compared, in a line
-     form       { won, of: in the stretch looked at, results: the last ten, the latest last, true for one won, points: the figure of points won }
+     form       { won, of: in the stretch looked at, before: won in as many before them, null with none to compare, results: the last ten, the latest last, true for one won, points: the figure of points won }
      figures    by key, those there is enough for: { key, title, unit, page, of: how many points, games or matches are behind it, step: how much
                 of a change is a change, value, before, words, was, change, way: better, steady, changed or worse
                 (null while nothing is compared), line: match by match, the latest last, points: the same with how many matches back each was }
@@ -263,7 +263,7 @@ export function trendsOf(matches, kind = 'all') {
     sudden: recent.some((f) => f.sudden), // whether any was played with Sudden-Death Deuce, where one point at deuce wins the game
     words: span ? `Your last ${span} matches against the ${span} before them.` : `${all.length <= 12 ? small(all.length).replace(/^./, (c) => c.toUpperCase()) : all.length} matches so far.`,
     more: span ? null : `${small(COMPARED - all.length).replace(/^./, (c) => c.toUpperCase())} more ${COMPARED - all.length === 1 ? 'match' : 'matches'} and Trends starts comparing: your last three against the three before.`,
-    form: { won: latest.filter((f) => f.won).length, of: latest.length, results: [...recent].reverse().map((f) => f.won), points: figures.points || null },
+    form: { won: latest.filter((f) => f.won).length, of: latest.length, before: span ? all.slice(span, 2 * span).filter((f) => f.won).length : null, results: [...recent].reverse().map((f) => f.won), points: figures.points || null },
     figures, groups, listed: LISTED.filter((key) => figures[key]),
     // of the points served in the stretch looked at, how many were won: by them, and by them or their pair
     serving: now.serve.of >= 30 ? share(now.serve) : null,

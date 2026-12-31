@@ -12,6 +12,7 @@
    not to work anything out. It never sees a name either, so that no name can turn its head: Alder and Birch stand for whoever
    played, and are put right as it is shown, which also keeps it right when a player's name is edited. */
 import { resultOf, sideNames, stateOf, winnerOf } from './match.js';
+import { without } from './mend.js';
 import { NEVER, STOCK, numbersIn, plotOf } from './story.js';
 import { untrue } from './conditions.js';
 import { percent, statsOf } from './stats.js';
@@ -168,24 +169,29 @@ You are given what happened, in order, and what explains it. Turn them into two 
    What is wrong with an answer is said back to whoever wrote it, TRIES times at most.
 
      there(what), here(what)   each asks one of them: → { text }, or anything else where it couldn't; null where it isn't to be asked
+     tell({ by, took, text, why, problems })   told of each answer, to be looked at (src/answers.js)
      → { paragraphs, by: 'server' | 'here' }, or null where neither wrote what can be used: Umpire's own words stand then */
-export async function writtenBy(match, { there = null, here = null }) {
+export async function writtenBy(match, { there = null, here = null, tell = () => {} }) {
   let larger = there;
   let problems = [];
   let before = '';
+  let fair = null; // what was right in one that wasn't all right (mend.js)
   for (let n = 0; n < TRIES; n++) {
     const what = askSummary(match, problems, before);
     let got = larger ? await larger(what) : null;
     let by = 'server';
     // it answers or it isn't asked again for this match
     if (!got || !got.text) { larger = null; got = here ? await here(what) : null; by = 'here'; }
-    if (!got || !got.text) return null;
+    if (!got || !got.text) { if (here) tell({ by, took: got && got.took, why: got && (got.why || got.state) }); return fair; }
     const read = readSummary(got.text, match);
+    tell({ by, took: got.took, text: got.text, problems: read.problems });
     if (!read.problems.length) return { paragraphs: read.paragraphs, by };
     problems = read.problems;
     before = read.paragraphs.join('\n\n');
+    const rest = fair ? null : without(before, (x) => !readSummary(x, match).problems.length);
+    if (rest) fair = { paragraphs: readSummary(rest, match).paragraphs, by };
   }
-  return null;
+  return fair;
 }
 
 export function askSummary(match, problems = [], written = '') {

@@ -7,8 +7,9 @@
 import React, { memo, useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { kindsIn } from '../core/history';
+import { OVERVIEW, overviewOf } from '../core/reading';
 import { trendsOf } from '../core/trends';
-import { prepareInsights } from '../reading';
+import { prepareInsights, useInsight } from '../reading';
 import { useShown } from '../shown';
 import { Card, Panel } from '../ui/card';
 import { Choice, Row, Rows, Rule, Section, SIDE, Tx } from '../ui/kit';
@@ -16,6 +17,7 @@ import { Chevron, GearIcon } from '../ui/icons';
 import { Page, useShape } from '../ui/page';
 import { TrySample } from '../ui/sampled';
 import { useSheet } from '../ui/sheet';
+import { Written } from '../ui/summary';
 import { themed, useColours, useType } from '../ui/theme';
 import { Bars, Change, changeSaid, Clock, Means, Pair, Results, SetTable, Spark, Stretch, TrendRow } from '../ui/trend';
 import { shortDay } from '../when';
@@ -57,6 +59,16 @@ function Form({ t, onPoints }) {
   );
 }
 
+/* What it all comes to, under how they have done: in a few sentences by Apple's model, its sparkles before them, or in Umpire's own words
+   (Francisco, 31 December 2026: "I'm at the trends section, shouldn't it use AI?": until then it was asked only for what a figure tapped
+   means, and nothing on this page said so). */
+const LINES = [[1, 0.95, 0.98, 0.56]];
+function Overview({ t, kind }) {
+  const { text, writing, apple } = useInsight(t, kind, OVERVIEW);
+  const own = useMemo(() => overviewOf(t), [t]);
+  return <Written paragraphs={[text || own].filter(Boolean)} writing={writing} apple={apple} what="how your tennis is going" from="these figures" lines={LINES} />;
+}
+
 // id: which matches they are of, 'all', 'singles' or 'doubles'
 export default function Trends({ go, back, tab, root, id }) {
   const T = useType();
@@ -94,6 +106,7 @@ export default function Trends({ go, back, tab, root, id }) {
       <Tx style={[T.soft, s.sub]}>{t.words}</Tx>
       {choice}
       <Card><Form t={t} onPoints={ask('points')} /></Card>
+      <Overview key={only} t={t} kind={only} />
     </>
   );
   const groups = t.span
