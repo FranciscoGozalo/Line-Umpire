@@ -6,7 +6,7 @@
 // A match nobody ended isn't hours of tennis: with no tap for a quarter of an hour the workout pauses, and after an hour
 // it ends. The next tap takes it up again. A warm-up has nothing to tap, and can be longer than that: both are counted from its end.
 //
-// Practising Raised Arm (Practise.swift) needs one too, as an arm that hangs has the wrist down: nothing is read of it, or saved.
+// Practising Raised Arm, or calibrating it (Practise.swift), needs one too, as an arm that hangs has the wrist down: nothing is read of it, or saved.
 
 import Combine
 import Foundation
@@ -41,6 +41,8 @@ final class Workout: NSObject, HKWorkoutSessionDelegate, HKLiveWorkoutBuilderDel
     static let pauses: TimeInterval = 15 * 60
     static let ends: TimeInterval = 60 * 60
     static let practises: TimeInterval = 3 * 60
+    /// Ten serves have balls to be picked up between them.
+    static let calibrates: TimeInterval = 10 * 60
 
     private let store = HKHealthStore()
     private var session: HKWorkoutSession? = nil
@@ -94,12 +96,12 @@ final class Workout: NSObject, HKWorkoutSessionDelegate, HKLiveWorkoutBuilderDel
 
     /// Raised Arm is being practised, or an arm has just gone up there: with the wrist down the Watch goes on seeing it only while a workout runs.
     /// This one collects nothing, so there is nothing to save, and it ends once no arm has gone up for a while. then: whether one may be had.
-    func practise(then: @escaping (Bool) -> Void) {
+    func practise(for time: TimeInterval = Workout.practises, then: @escaping (Bool) -> Void) {
         practising = true
         given?.cancel()
         let over = DispatchWorkItem { [weak self] in self?.practised(); self?.lost?() }
         given = over
-        DispatchQueue.main.asyncAfter(deadline: .now() + Workout.practises, execute: over)
+        DispatchQueue.main.asyncAfter(deadline: .now() + time, execute: over)
         guard practice == nil, session == nil else { return }
         guard HKHealthStore.isHealthDataAvailable() else { return then(false) }
         store.requestAuthorization(toShare: [HKObjectType.workoutType()], read: [Workout.energy, Workout.heart, Workout.distance]) { [weak self] _, error in

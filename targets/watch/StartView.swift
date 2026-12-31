@@ -43,13 +43,14 @@ struct StartView: View {
                 case "practise": PractiseTwistView()
                 case "practisearm": PractiseArmView()
                 case "practisetap", "practisetapoff": PractiseTapView()
+                case let page where page.hasPrefix("calibrat"): CalibrateArmView()
                 default: OptionsView()
                 }
             }
         }
-        .onAppear { if let shown = umpire.shown, ["players", "format", "options", "faults", "arm", "twist", "deuce", "warmup", "warmon"].contains(shown) || shown.hasPrefix("practise") {
+        .onAppear { if let shown = umpire.shown, ["players", "format", "options", "faults", "arm", "armown", "twist", "deuce", "warmup", "warmon"].contains(shown) || shown.hasPrefix("practise") || shown.hasPrefix("calibrat") {
             // a page where one is tried, before and after (practisearm, practisedarm)
-            path = shown.hasPrefix("practise") ? ["options", shown.replacingOccurrences(of: "practised", with: "practise")] : [["faults": "options", "arm": "options", "twist": "options", "deuce": "format", "warmup": "format", "warmon": "format"][shown] ?? shown]
+            path = shown.hasPrefix("calibrat") ? ["options", "calibrate"] : shown.hasPrefix("practise") ? ["options", shown.replacingOccurrences(of: "practised", with: "practise")] : [["faults": "options", "arm": "options", "armown": "options", "twist": "options", "deuce": "format", "warmup": "format", "warmon": "format"][shown] ?? shown]
         } }
     }
 
@@ -194,7 +195,7 @@ struct OptionsView: View {
 
     var body: some View {
         ScrollViewReader { page in
-            list.onAppear { if let shown = umpire.shown, ["faults", "arm", "twist"].contains(shown) { page.scrollTo(shown, anchor: .top) } }
+            list.onAppear { if let shown = umpire.shown, ["faults", "arm", "armown", "twist"].contains(shown) { page.scrollTo(shown == "armown" ? "arm" : shown, anchor: .top) } }
         }
         .navigationTitle("Options")
     }
@@ -219,7 +220,10 @@ struct OptionsView: View {
                 }
                 .id("arm")
                 // only a workout keeps the Watch awake to an arm that hangs
-                if umpire.settings.arm, umpire.canArm { NavigationLink(value: "practisearm") { Text("Practise Raised Arm") } }
+                if umpire.settings.arm, umpire.canArm {
+                    NavigationLink(value: "calibrate") { words("Calibrate Raised Arm", CalibrateArmView.stands(umpire.taught)) }
+                    NavigationLink(value: "practisearm") { Text("Practise Raised Arm") }
+                }
             }
             Toggle(isOn: Binding(get: { umpire.settings.shots }, set: { on in umpire.change { $0.shots = on } })) {
                 words("Aces and Winners", "Touch and hold whoever won the point until it shows Ace or Winner, then let go.")

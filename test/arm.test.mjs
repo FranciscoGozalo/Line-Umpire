@@ -52,14 +52,15 @@ test('what the Watch says of it is taken in with the rest', () => {
   assert.deepEqual(takeIn(mine, { by: 'watch', sentAt: 1, people: [] }).arm, mine.arm);
 });
 
-test('how it has to move is told only where it differs from the Watch’s own, in numbers the Watch knows', () => {
+test('how it has to move is told in numbers the Watch knows, and all of the arm’s, for a Watch from before it had them', () => {
   assert.deepEqual(armFeel({}), {});
-  assert.deepEqual(armFeel({ quick: ARM_FEEL.quick, held: 0.5, loud: 3, still: NaN }), { held: 0.5 });
+  assert.deepEqual(armFeel({ quick: ARM_FEEL.quick, held: 0.5, loud: 3, still: NaN }), { quick: ARM_FEEL.quick, held: 0.5 });
+  assert.deepEqual(armFeel(), ARM_FEEL);
 });
 
 test('how long a half is held is the Watch’s own here too, and can be told otherwise', () => {
   const swift = readFileSync(new URL('../targets/watch/Umpire.swift', import.meta.url), 'utf8');
   const own = (name) => Number(swift.match(new RegExp(`var ${name}: TimeInterval = ([0-9.]+)`))[1]);
   assert.deepEqual(HOLD_FEEL, { hold: own('after'), next: own('next') });
-  assert.deepEqual(armFeel({ hold: 0.6, next: HOLD_FEEL.next }), { hold: 0.6 });
+  assert.deepEqual(armFeel({ hold: 0.6 }), { hold: 0.6 });
 });

@@ -22,13 +22,14 @@ export const armTold = (arm) => ({ on: armOf(arm).on, at: armOf(arm).at });
 
 /* How it has to move, as the Watch has it built in, and what iPhone tells the Watch of that. The numbers were reasoned from how
    arms move, not measured on one, so they can be changed here and reach the Watch with an update of iPhone's app, without a new
-   build: whatever FEEL names stands over the Watch's own.
+   build: whatever FEEL names stands over the Watch's own. And over both stands what a Watch has learnt of its own wearer's arm
+   (Calibrate Raised Arm, targets/watch/Calibration.swift, from 1.5.0 (22)), which iPhone is never told.
 
    high, low: how far up the hand points (1 straight up, 0 level) to count as raised, and as lowered. within, quick: from rest to
    raised within this many seconds, its fastest turn at least this many radians a second. calm: at rest, turning no faster than this.
    straight: how much of its swing has to be lift. held, still: stopped there this long, turning no faster than this. gives: given up
    if it hasn't stopped after this long. */
-export const ARM_FEEL = { high: 0.85, low: 0.35, down: -0.5, within: 0.3, quick: 11, calm: 3, straight: 0.8, held: 0.35, still: 2.5, gives: 1.2 };
+export const ARM_FEEL = { high: 0.85, low: 0.5, down: 0.5, within: 1.2, quick: 3, calm: 3, straight: 0.4, held: 1.2, still: 1, gives: 4 };
 /* And a half held down for an ace or a winner (Umpire.swift Holds): hold, how many seconds before it says the first thing it can, and
    next, how many more before the second. */
 export const HOLD_FEEL = { hold: 0.5, next: 0.8 };
@@ -38,14 +39,15 @@ export const HOLD_FEEL = { hold: 0.5, next: 0.8 };
 export const TWIST_FEEL = { turn: 6, over: 0.6, sway: 1, apart: 0.3 };
 const OWN = { ...ARM_FEEL, ...HOLD_FEEL, ...TWIST_FEEL };
 
-/* What is changed from those: { quick: 9.5 } would ask a little less of the arm, { hold: 0.6 } a longer hold of the finger.
+/* What the Watch is told of those: the arm's, all of them, as the Watch has them from 1.5.0 (22), for one from before it. { quick: 9.5 } would
+   ask more of the arm, { hold: 0.6 } a longer hold of the finger.
    31 December 2026, after a match of Francisco's with 1.5.0 (21): "The raised arm pretty much was useless today. Can we enhance it, allow
    slower movement", and "It flagged more during serves than whilst trying to flag a fault". Told by how fast it goes up, the arm that
    tosses the ball is the better raised arm of the two: flicked from the elbow it goes up as fast as any, from the side, straight, and
    stops there for the ball; while one raised at the pace people raise one, or from the ready position, was never taken at all. So it is
    told by the one thing a toss can't do, as it was up to 1.5.0 (16): it stays. Up from anywhere low in a second or so, and then kept
    straight up and still for 1.2 seconds, by when a tossing arm has come down for the hit. */
-export const FEEL = { low: 0.5, down: 0.5, within: 1.2, quick: 3, straight: 0.4, held: 1.2, still: 1, gives: 4 };
+export const FEEL = ARM_FEEL;
 
-// What the Watch is told: only numbers it knows, and only where they differ from its own.
-export const armFeel = (feel = FEEL) => Object.fromEntries(Object.entries(feel).filter(([k, v]) => k in OWN && Number.isFinite(v) && v !== OWN[k]));
+// Only numbers the Watch knows.
+export const armFeel = (feel = FEEL) => Object.fromEntries(Object.entries(feel).filter(([k, v]) => k in OWN && Number.isFinite(v)));

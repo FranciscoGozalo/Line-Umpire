@@ -1,17 +1,20 @@
-// What needs no hand on the screen, tried without a match (Options): Double Twist, Raised Arm and Double Tap, each on a page of its own (Francisco,
-// 30 December 2026: "On the watch add practice for the let and also the fault like you have for the wrist"). What the Watch made of each try is said
+// What needs no hand on the screen, tried without a match (Options): Double Twist, Raised Arm and Double Tap, each on a page of its own, and Raised
+// Arm calibrated to the arm it is on, CalibrateArmView (Francisco, 30 December 2026: "On the watch add practice for the let and also the fault like you have for the wrist"). What the Watch made of each try is said
 // and felt as it is in a match, why one didn't count, and, of a twist or an arm, how quick and how far it was, so that how it has to move can be set
-// from a real one (Twist.Feel and Raise.Feel, src/core/arm.js). Nothing of it is kept, and no score changes.
+// from a real one (Twist.Feel and Raise.Feel, src/core/arm.js). Nothing of it is kept but what a calibration comes to, and no score changes.
 
 import SwiftUI
 import WatchKit
 
-/// One look for the three: what was made of the last try, what to do next, and how it has gone so far.
+/// One look for them all: what was made of the last try, what to do next, and how it has gone so far.
 private struct Tried: View {
     let title: String
     let detail: String
     let counts: Bool
     let soFar: [String]
+    var page = "Practise"
+    /// How many of ten there have been, where they are counted.
+    var done: Int? = nil
 
     var body: some View {
         ScrollView {
@@ -23,6 +26,7 @@ private struct Tried: View {
                     .minimumScaleFactor(0.6)
                     .padding(.horizontal, 10)
                     .accessibilityAddTraits(.isHeader)
+                if let done { Ten(done: done).padding(.vertical, 6) }
                 Text(detail)
                     .font(.system(size: 15))
                     .multilineTextAlignment(.center)
@@ -39,7 +43,23 @@ private struct Tried: View {
             .frame(maxWidth: .infinity)
             .padding(.top, 8)
         }
-        .navigationTitle("Practise")
+        .navigationTitle(page)
+    }
+}
+
+/// Ten dots, lime one by one.
+private struct Ten: View {
+    let done: Int
+
+    var body: some View {
+        HStack(spacing: 5) {
+            ForEach(0..<Calibration.times, id: \.self) { n in
+                Circle().fill(n < done ? Color.lime : Color(white: 0.28)).frame(width: 10, height: 10)
+            }
+        }
+        .animation(.easeOut(duration: 0.3), value: done)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(done) of \(Calibration.times)")
     }
 }
 
@@ -174,6 +194,227 @@ struct PractiseArmView: View {
         case .round: return "Raise it straight up, without swinging it round."
         case .low: return "Point your hand straight up."
         case .dropped: return "Hold it straight up, and still, until you feel a tap."
+        }
+    }
+}
+
+/// Raised Arm set to their own arm (Calibration.swift; Francisco, 31 December 2026: "set a calibration for the raised arm to increase accuracy and be
+/// set to the user's preference", then "Make it 10"): ten raised arms, each felt as it is in a match, then ten serves, and what they come to. It is
+/// done with the wrist down for the most part, so each one is felt, and the tenth more strongly, to say it is time to look.
+struct CalibrateArmView: View {
+    private enum Step: Equatable { case first, raising, next, serving, over(Calibration.Outcome) }
+    /// What is being learnt, outside the page: it changes thirty times a second, and the page only as one is counted.
+    private final class Lesson { var arms = Calibration() }
+
+    @EnvironmentObject private var umpire: Umpire
+    @Environment(\.dismiss) private var dismiss
+    @State private var step = Step.first
+    @State private var lesson = Lesson()
+    @State private var raised = 0
+    @State private var served = 0
+    @State private var short = false
+    @State private var waited = false
+    @State private var able = true
+    @State private var waiting: Task<Void, Never>? = nil
+    @State private var resets = false
+
+    var body: some View {
+        Tried(title: title, detail: detail, counts: found != nil, soFar: soFar, page: "Calibrate", done: done)
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if let on = button {
+                    MainButton(title: on, action: pressed)
+                        .padding(.top, 10)
+                        .padding(.horizontal, 4)
+                        // the words go out under it as they are scrolled
+                        .background { LinearGradient(colors: [.black.opacity(0), .black], startPoint: .top, endPoint: .center).ignoresSafeArea() }
+                }
+            }
+            .toolbar {
+                if step == .first, umpire.taught != nil, able {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button { resets = true } label: { Image(systemName: "arrow.counterclockwise") }
+                            .accessibilityLabel("Reset Calibration")
+                    }
+                }
+            }
+            .confirmationDialog("Reset the calibration?", isPresented: $resets, titleVisibility: .visible) {
+                Button("Reset", role: .destructive) { umpire.calibrated(nil) }
+            } message: {
+                Text("Raised Arm goes back to Umpire’s own settings.")
+            }
+            .onAppear(perform: sampled)
+            .onDisappear { stop() }
+    }
+
+    /// Where it stands, for its row in Options.
+    static func stands(_ own: Taught?) -> String {
+        guard let own else { return "Raise your arm ten times, then serve ten times. Umpire learns to tell them apart." }
+        guard own.left == Arm.onLeft else { return "Set for your \(own.left ? "left" : "right") wrist. Calibrate again for this one." }
+        return "Set to your arm. Hold it up for \(Taught.words(own.feel.held))."
+    }
+
+    // MARK: What it says
+
+    private var found: Calibration.Found? { if case .over(.found(let found)) = step { return found } else { return nil } }
+    private var done: Int? {
+        switch step {
+        case .raising: return raised
+        case .serving: return served
+        default: return nil
+        }
+    }
+    private var title: String {
+        guard able else { return "Not Available" }
+        switch step {
+        case .first: return "Your Arm"
+        case .raising: return short ? "Hold It Up" : "Raise Your Arm"
+        case .next: return "Now Serve"
+        case .serving: return "Serve"
+        case .over(.found): return "All Set"
+        case .over(.unlike): return "Try Again"
+        case .over(.alike): return "Too Alike"
+        }
+    }
+    private var detail: String {
+        guard able else { return "Raised Arm needs Umpire to add workouts. On iPhone, go to Settings, Privacy & Security, Health, then Tennis Umpire." }
+        switch step {
+        case .first: return umpire.taught != nil ? CalibrateArmView.stands(umpire.taught) : "Raise it ten times, then serve ten times. Umpire learns to tell them apart."
+        case .raising: return short ? "Lower your arm only once you feel a tap." : "As you would for a fault. Hold it up until you feel a tap, then lower it."
+        case .next: return "Ten serves, as in a match. You’ll feel a tap after each."
+        case .serving: return waited ? "A serve counts once your arm goes up for the ball." : "As you do in a match."
+        case .over(.found(let found)): return "Raise your arm and hold it up for \(Taught.words(found.feel.held))."
+        case .over(.unlike): return "Raise your arm the same way each time. Nothing has changed."
+        case .over(.alike): return "Your arm stays up as long when you serve. Nothing has changed."
+        }
+    }
+    private var soFar: [String] {
+        guard let found else { return [] }
+        return [found.serve > 0 ? "In your serve it’s up for \(Taught.words(found.serve)) at most." : "None of your serves looks like it."]
+    }
+    private var button: String? {
+        guard able else { return nil }
+        switch step {
+        case .first: return umpire.taught == nil ? "Start" : "Calibrate Again"
+        case .raising: return nil
+        case .next: return "Start Serving"
+        // no way on but serves the Watch can't see would be none
+        case .serving: return waited ? "Finish Now" : nil
+        case .over(.found): return "Done"
+        case .over: return "Start Again"
+        }
+    }
+
+    // MARK: What it does
+
+    private func pressed() {
+        // the Watch is being read, so which way up it is now is the way it is worn
+        Arm.shared.tapped()
+        switch step {
+        case .first, .over(.unlike), .over(.alike): raise()
+        case .next: serve()
+        case .serving: finish()
+        case .over(.found): dismiss()
+        case .raising: break
+        }
+    }
+
+    private func raise() {
+        lesson.arms = Calibration()
+        (raised, served, short) = (0, 0, false)
+        go(.raising)
+        Workout.shared.lost = { dismiss() }
+        awake()
+        Arm.shared.followed = { at, hand, turn in
+            guard able, let seen = lesson.arms.raising(at, hand: hand, turn: turn) else { return }
+            awake()
+            short = seen == .short
+            guard seen == .raised else {
+                WKInterfaceDevice.current().play(.click)
+                return say(title, detail)
+            }
+            raised = lesson.arms.raises.count
+            let more = raised < Calibration.times
+            WKInterfaceDevice.current().play(more ? .notification : .success)
+            if more { return say("\(raised) of \(Calibration.times)", "") }
+            Arm.shared.followed = nil
+            go(.next)
+        }
+        // which way up the Watch is worn is known once it is being followed
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { Arm.shared.tapped() }
+    }
+
+    private func serve() {
+        lesson.arms.begin()
+        go(.serving)
+        awake()
+        wait()
+        Arm.shared.followed = { at, hand, turn in
+            guard able, lesson.arms.serving(at, hand: hand, turn: turn) != nil else { return }
+            awake()
+            wait()
+            served = lesson.arms.serves.count
+            let more = served < Calibration.times
+            WKInterfaceDevice.current().play(more ? .click : .success)
+            if more { return say("\(served) of \(Calibration.times)", "") }
+            finish()
+        }
+    }
+
+    private func finish() {
+        Arm.shared.followed = nil
+        waiting?.cancel()
+        let outcome = lesson.arms.outcome
+        if case .found(let found) = outcome { umpire.calibrated(Taught(found, left: Arm.onLeft)) }
+        // the arms themselves are let go of here
+        lesson.arms = Calibration()
+        Workout.shared.lost = nil
+        Workout.shared.practised()
+        go(.over(outcome))
+    }
+
+    private func go(_ on: Step) {
+        step = on
+        say(title, detail)
+    }
+
+    /// No serve seen for a while: what counts as one is said, and there is a way on without.
+    private func wait() {
+        waited = false
+        waiting?.cancel()
+        waiting = Task {
+            guard (try? await Task.sleep(nanoseconds: 60_000_000_000)) != nil, step == .serving else { return }
+            waited = true
+            say(title, detail)
+        }
+    }
+
+    /// With the wrist down it is seen only while a workout runs (Workout.practise).
+    private func awake() {
+        Workout.shared.practise(for: Workout.calibrates) { can in
+            let could = able
+            able = can
+            if could, !can { say(title, detail) }
+        }
+    }
+
+    private func stop() {
+        waiting?.cancel()
+        Arm.shared.followed = nil
+        Workout.shared.lost = nil
+        Workout.shared.practised()
+    }
+
+    /// For its photographs (Sample).
+    private func sampled() {
+        guard let shown = umpire.shown else { return }
+        let found = Calibration.Found(feel: Raise.Feel(["held": 0.85]), serve: 0.65)
+        switch shown {
+        case "calibrating": (raised, step) = (4, .raising)
+        case "calibratenext": step = .next
+        case "calibrateserving": (served, step, waited) = (7, .serving, true)
+        case "calibrated": step = .over(.found(found))
+        case "calibratealike": step = .over(.alike)
+        default: break
         }
     }
 }

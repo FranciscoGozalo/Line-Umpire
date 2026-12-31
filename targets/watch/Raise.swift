@@ -1,33 +1,33 @@
-// An arm thrown up for a fault, as a line judge's is: fast, straight up, and stopped there. What is seen of the arm goes in, moment by
-// moment, and it says when that has happened, or why it hasn't, for where it is practised (Practise.swift); test/raise.test.mjs plays
-// arms of every kind through it, and Arm.swift has the Watch's.
+// An arm raised for a fault, as a line judge's is: straight up, and kept there. What is seen of the arm goes in, moment by moment, and it says
+// when that has happened, or why it hasn't, for where it is practised (Practise.swift); test/raise.test.mjs plays arms of every kind through it,
+// and Arm.swift has the Watch's.
 //
-// It began as an arm raised quickly and held for a second, which was sure but slow (Francisco, 28 December 2026: "The raised arm should
-// require a more abrupt motion and pick up quicker", and "only picks a really fast movement that raises the arm (not to be confused with
-// serves or smashes)"). So it is told by how it moves, not by how long it stays:
-//   · it starts from rest with the arm hanging, and is up within a moment: a toss takes longer, however it ends, and one flicked
-//     up from the elbow begins level, in front, as a racquet lifted for a smash does;
-//   · its fastest turn is faster than a ball can be tossed at (a toss as fast would send the ball metres up);
-//   · all of its swing goes into lifting: a stroke that finishes over the shoulder swings round far more than it rises;
-//   · it stops there: a serve or a smash hit with that arm goes straight through and down again.
-// What is left is anything else thrown straight up and stopped, a fist pumped with that arm among it.
+// It began as an arm raised quickly and held for a second, then was told by how fast it went up (Francisco, 28 December 2026: "only picks a really
+// fast movement that raises the arm (not to be confused with serves or smashes)"). On court the arm that tosses the ball was the better raised arm
+// of the two (31 December 2026: "It flagged more during serves than whilst trying to flag a fault"; "allow slower movement"). So it is told by the
+// one thing a toss can't do:
+//   · it goes up from anywhere low, at any pace people raise an arm at, and most of its swing goes into lifting: a stroke that finishes over the
+//     shoulder swings round far more than it rises;
+//   · and it stays, straight up and still, for longer than an arm does for the ball. How long that is, is each player's own: Calibration.swift
+//     finds theirs.
+// What is left is anything else kept straight up and still for as long: a hand held to a cap, or pointing at a high lob.
 
 import Foundation
 
 struct Raise {
-    /// How it has to move. The Watch's own, unless iPhone has said otherwise (src/core/arm.js), so that it can be set from a real
-    /// arm without a new build.
+    /// How it has to move: as their own arm does, where it has been calibrated (Calibration.swift); else the Watch's own, unless iPhone has said
+    /// otherwise (src/core/arm.js), so that it can be changed without a new build.
     struct Feel: Equatable {
         /// How far up the hand points, 1 straight up, 0 level and -1 straight down: raised from here on, and lowered below the other.
-        var high = 0.85, low = 0.35
-        /// Where the lift has to have begun: the arm hanging, the hand pointing at least this far down.
-        var down = -0.5
+        var high = 0.85, low = 0.5
+        /// Where the lift has to have begun: anywhere low, or, where this is less, with the hand pointing at least this far down.
+        var down = 0.5
         /// From rest to raised within this long, turning at least this quick on the way (radians a second, over two moments together).
-        var within: TimeInterval = 0.3, quick = 11.0
+        var within: TimeInterval = 1.2, quick = 3.0
         /// At rest: turning no faster than this. And how much of the swing since then has to have been lift.
-        var calm = 3.0, straight = 0.8
+        var calm = 3.0, straight = 0.4
         /// Stopped there for this long, turning no faster than this; given up if it hasn't after the last.
-        var held: TimeInterval = 0.35, still = 2.5, gives: TimeInterval = 1.2
+        var held: TimeInterval = 1.2, still = 1.0, gives: TimeInterval = 4
 
         init() {}
         /// As iPhone says it, each kept within what makes sense; what it doesn't say stays the Watch's own.
@@ -37,10 +37,10 @@ struct Raise {
                 return min(to, max(from, said))
             }
             high = one("high", high, 0.6, 0.98)
-            low = one("low", low, -0.5, min(0.6, high - 0.2))
+            low = one("low", low, -0.5, min(0.6, high - 0.1))
             down = one("down", down, -0.95, low)
             within = one("within", within, 0.15, 1.5)
-            quick = one("quick", quick, 3, 30)
+            quick = one("quick", quick, 1, 30)
             calm = one("calm", calm, 0.5, 8)
             straight = one("straight", straight, 0, 0.95)
             held = one("held", held, 0.1, 2)

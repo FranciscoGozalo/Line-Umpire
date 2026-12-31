@@ -15,9 +15,14 @@ const swiftc = process.env.SWIFTC || 'swiftc';
 let there = true;
 try { execFileSync(swiftc, ['--version'], { stdio: 'ignore' }); } catch (e) { there = false; }
 
-/* Each: what it is, the arm (tools/swift-check/raise/main.swift: where it starts, then "to:seconds" or "to:seconds:round"), and how many
-   faults are called of it. A turn is in radians a second: 150° in 0.3 s is 16 at its fastest, and a ball tossed 1.5 m up leaves a
+/* Each: what it is, the arm (tools/swift-check/raise/Drawn.swift: where it starts, then "to:seconds" or "to:seconds:round"), and how many
+   faults are called of it where it has to be thrown up (THROWN), as the Watch had it until 1.5.0 (21): the numbers are others now, and the
+   code that goes by them the same. A turn is in radians a second: 150° in 0.3 s is 16 at its fastest, and a ball tossed 1.5 m up leaves a
    straight arm turning at about 8. */
+const THROWN = { high: 0.85, low: 0.35, down: -0.5, within: 0.3, quick: 11, calm: 3, straight: 0.8, held: 0.35, still: 2.5, gives: 1.2 };
+const say = (feel) => Object.entries(feel).map(([k, v]) => `,${k}=${v}`).join('');
+// what an arm says of itself after its first comma stands over them
+const thrown = (arm) => { const [move, ...rest] = arm.split(','); return `${move}${say(THROWN)}${rest.map((r) => ',' + r).join('')}`; };
 const ARMS = [
   ['thrown up from the side', '-70 1 80:0.3 1 -70:0.5 1', 1],
   ['thrown up from hanging in front', '-50 1 82:0.33 1 -50:0.5 1', 1],
@@ -90,9 +95,9 @@ test('an arm thrown up, told from every other', { skip: there ? false : 'no Swif
   const dir = mkdtempSync(join(tmpdir(), 'raise-'));
   try {
     const arms = join(dir, 'arms');
-    execFileSync(swiftc, ['tools/swift-check/raise/main.swift', 'targets/watch/Raise.swift', '-o', arms], { cwd: root, stdio: 'pipe' });
+    execFileSync(swiftc, ['tools/swift-check/raise/main.swift', 'tools/swift-check/raise/Drawn.swift', 'targets/watch/Raise.swift', '-o', arms], { cwd: root, stdio: 'pipe' });
     const run = (list) => execFileSync(arms, list, { encoding: 'utf8' }).trim().split('\n');
-    const called = run(ARMS.map(([, arm]) => arm)).map((l) => (l === '-' ? [] : l.split(' ').map(Number)));
+    const called = run(ARMS.map(([, arm]) => thrown(arm))).map((l) => (l === '-' ? [] : l.split(' ').map(Number)));
     for (const [n, [what, arm, times]] of ARMS.entries()) {
       await t.test(what, () => {
         assert.equal(called[n].length, times, called[n].join(' '));
@@ -100,8 +105,8 @@ test('an arm thrown up, told from every other', { skip: there ? false : 'no Swif
         if (times && !arm.includes('=')) assert.ok(called[n][0] > 1.3 && called[n][0] <= 1.75, String(called[n][0]));
       });
     }
-    // and as iPhone tells the Watch to take it (src/core/arm.js FEEL): at any pace, from anywhere low, and told by staying up
-    const told = Object.entries(armFeel()).map(([k, v]) => `,${k}=${v}`).join(''), count = (list) => run(list.map((arm) => arm + told)).map((l) => (l === '-' ? 0 : l.split(' ').length));
+    // and as the Watch has it now, and iPhone tells one from before (src/core/arm.js FEEL): at any pace, from anywhere low, and told by staying up
+    const told = say(armFeel()), count = (list) => run(list.map((arm) => arm + told)).map((l) => (l === '-' ? 0 : l.split(' ').length));
     await t.test('as iPhone says, a raised arm counts at any pace, from the side, the waist or the ready position, on either wrist', () => {
       const arms = [];
       for (const from of [-80, -60, -30, 0, 15]) for (const to of [65, 75, 88]) for (const pace of [0.25, 0.4, 0.55]) for (const worn of ['', ',right', ',turned']) arms.push(`${from} 1 ${to}:${pace} 1.6 ${from}:0.6 1${worn}`);
@@ -123,7 +128,7 @@ test('an arm thrown up, told from every other', { skip: there ? false : 'no Swif
       const taken = count(tosses);
       assert.deepEqual(tosses.filter((_, k) => taken[k]), []);
       // which is what the numbers before these did: a good part of the fast ones went for faults
-      const before = run(tosses.map((arm) => `${arm},within=0.4,quick=9`)).filter((l) => l !== '-').length;
+      const before = run(tosses.map((arm) => thrown(`${arm},within=0.4,quick=9`))).filter((l) => l !== '-').length;
       assert.ok(before > 40, String(before));
     });
     await t.test('as iPhone says, nothing else a player does is one, but for what stays straight up and still for longer than a second', () => {
@@ -143,9 +148,9 @@ test('an arm thrown up, told from every other', { skip: there ? false : 'no Swif
       assert.equal(said('-70 1 80:3 1.6 -70:0.5 1'), 'slow');
       assert.equal(said('-80 1 15:0.4 2 -80:0.5 1'), '-', 'a glance at the Watch');
     });
-    // what is said of each where it is practised (Practise.swift): why it didn't count, by the Watch's own numbers
+    // what is said of each where it is practised (Practise.swift): why it didn't count, where it has to be thrown up, which has the most reasons
     await t.test('where it is practised, an arm that doesn’t count is told why', async (t) => {
-      const why = (arm) => run([`${arm},why`])[0].split(' ').map((one) => one.split(':'));
+      const why = (arm) => run([thrown(`${arm},why`)])[0].split(' ').map((one) => one.split(':'));
       const said = (arm) => why(arm).map(([made]) => made).join(' ');
       for (const [what, arm, says] of [
         ['thrown up from the side', '-70 1 80:0.3 1 -70:0.5 1', 'fault'],
@@ -177,14 +182,15 @@ test('an arm thrown up, told from every other', { skip: there ? false : 'no Swif
       assert.deepEqual(armFeel({}), {});
       assert.deepEqual(armFeel(), FEEL);
       assert.deepEqual(feel(''), ARM_FEEL);
-      assert.deepEqual(feel(told), { ...ARM_FEEL, ...FEEL });
+      assert.deepEqual(feel(told), ARM_FEEL);
+      assert.deepEqual(feel(say(THROWN)), THROWN);
     });
     await t.test('what iPhone says is kept within what makes sense, and what it doesn’t say stays', () => {
-      const wild = feel(',quick=0,held=99,straight=7,high=2,low=5,within=-1,calm=nan,still=x,gives=0');
-      assert.deepEqual(wild, { ...ARM_FEEL, quick: 3, held: 2, straight: 0.95, high: 0.98, low: 0.6, within: 0.15, gives: 2.2 });
+      const wild = feel(',quick=0,held=99,straight=7,high=2,low=5,down=5,within=-1,calm=nan,still=x,gives=0');
+      assert.deepEqual(wild, { ...ARM_FEEL, down: 0.6, quick: 1, held: 2, straight: 0.95, high: 0.98, low: 0.6, within: 0.15, gives: 2.2 });
       assert.deepEqual(feel(',quick=9.5'), { ...ARM_FEEL, quick: 9.5 });
       // where it has to begin is never above where it counts as low, nor so far down that no arm hangs there
-      assert.deepEqual(feel(',down=5'), { ...ARM_FEEL, down: 0.35 });
+      assert.deepEqual(feel(',down=5'), { ...ARM_FEEL, down: ARM_FEEL.low });
       assert.deepEqual(feel(',down=-3'), { ...ARM_FEEL, down: -0.95 });
     });
   } finally {

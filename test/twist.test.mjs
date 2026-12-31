@@ -77,7 +77,7 @@ test('a wrist twisted twice, told from every other', { skip: there ? false : 'no
     const feel = (told) => Object.fromEntries(run([`feel${told}`])[0].split(' ').map((pair) => pair.split('=')).map(([k, v]) => [k, Number(v)]));
     await t.test('how it has to turn is the Watch’s own, until iPhone says otherwise', () => {
       assert.deepEqual(feel(''), TWIST_FEEL);
-      assert.deepEqual(armFeel({ turn: 8, over: TWIST_FEEL.over }), { turn: 8 });
+      assert.deepEqual(armFeel({ turn: 8 }), { turn: 8 });
       assert.deepEqual(feel(',turn=8'), { ...TWIST_FEEL, turn: 8 });
       assert.deepEqual(feel(',turn=0,over=99,sway=nan,apart=-1'), { turn: 2.5, over: 2, sway: 1, apart: 0.1 });
     });

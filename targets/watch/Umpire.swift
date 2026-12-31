@@ -136,6 +136,8 @@ final class Umpire: NSObject, ObservableObject {
     private var holds = Holds()
     // how an arm has to move and how long a half is held, where iPhone has said other than the Watch's own (Raise.Feel, Holds)
     private var feel: [String: Any] = [:]
+    /// Raised Arm as their own arm does it, once it has been calibrated: kept here, and over whatever iPhone says of it.
+    @Published private(set) var taught: Taught? = nil { didSet { Arm.shared.own = taught } }
     // when Raised Arm was last turned on or off, here or on iPhone (ms): the later stands on both (src/core/arm.js)
     private var armAt: Double = 0
     private var twistAt: Double = 0
@@ -177,6 +179,7 @@ final class Umpire: NSObject, ObservableObject {
         armAt = saved["armAt"] as? Double ?? 0
         twistAt = saved["twistAt"] as? Double ?? 0
         feels(saved["feel"] as? [String: Any] ?? [:])
+        if let own = Taught(saved["taught"] as? [String: Any]) { taught = own; Arm.shared.own = own }
         if let until = saved["booked"] as? Double, until > Date().timeIntervalSince1970 { booked = Date(timeIntervalSince1970: until) }
         if let until = saved["warm"] as? Double, let match, match.waits == .server {
             warmUp(until: Date(timeIntervalSince1970: until), called: saved["warmCalled"] as? Bool ?? false, added: saved["warmAdded"] as? Int ?? 0)
@@ -206,6 +209,8 @@ final class Umpire: NSObject, ObservableObject {
         settings.faults = faults
         settings.arm = arm
         settings.twist = twist
+        // as one calibrated on a right-hander's left wrist comes out
+        if ["calibratedagain", "armown"].contains(shown) { taught = Taught(["feel": ["held": 0.85], "serve": 0.65, "left": Arm.onLeft]) }
     }
 
     private func keep() {
@@ -215,6 +220,7 @@ final class Umpire: NSObject, ObservableObject {
         if let warm { out["warm"] = warm.until.timeIntervalSince1970; out["warmAdded"] = warm.added }
         if warmCalled { out["warmCalled"] = true }
         if let booked { out["booked"] = booked.timeIntervalSince1970 }
+        if let taught { out["taught"] = taught.plain }
         UserDefaults.standard.set(out, forKey: Umpire.key)
     }
 
@@ -853,6 +859,12 @@ final class Umpire: NSObject, ObservableObject {
         Arm.shared.turn = Twist.Feel(told)
     }
 
+    /// Raised Arm calibrated (Practise.swift), or, with nothing, as everybody's again.
+    func calibrated(_ own: Taught?) {
+        taught = own
+        keep()
+    }
+
     private func remember(_ names: [String]) {
         let used = names.filter { !$0.isEmpty }
         people = Array((used + people.filter { !used.contains($0) }).prefix(60))
@@ -1055,7 +1067,7 @@ extension Umpire: WCSessionDelegate {
 enum Sample {
     static func asked() -> String? {
         let words = UserDefaults.standard.string(forKey: "umpireShow") ?? ""
-        return ["start", "first", "pair", "toss", "tossing", "tossed", "tossfilm", "which", "ready", "side", "switch", "siding", "moredoubles", "players", "format", "deuce", "warmup", "warmon", "options", "faults", "arm", "twist", "practise", "practised", "practisearm", "practisedarm", "practisetap", "practisetapoff", "practisedtap", "match", "long", "called", "ace", "winner", "won", "fault", "let", "second", "double", "advantage", "sudden", "rest", "time", "warm", "warmlong", "warmask", "warmed", "tiebreak", "alone", "pro", "serves", "doubles", "names", "plain", "more", "morefull", "morearm", "moretwist", "moresettle", "moresettled", "server", "put", "court", "ending", "retired", "over"].contains(words) ? words : nil
+        return ["start", "first", "pair", "toss", "tossing", "tossed", "tossfilm", "which", "ready", "side", "switch", "siding", "moredoubles", "players", "format", "deuce", "warmup", "warmon", "options", "faults", "arm", "twist", "practise", "practised", "practisearm", "practisedarm", "practisetap", "practisetapoff", "practisedtap", "calibrate", "calibrating", "calibratenext", "calibrateserving", "calibrated", "calibratedagain", "calibratealike", "armown", "match", "long", "called", "ace", "winner", "won", "fault", "let", "second", "double", "advantage", "sudden", "rest", "time", "warm", "warmlong", "warmask", "warmed", "tiebreak", "alone", "pro", "serves", "doubles", "names", "plain", "more", "morefull", "morearm", "moretwist", "moresettle", "moresettled", "server", "put", "court", "ending", "retired", "over"].contains(words) ? words : nil
     }
 
     /// A real match, played by itself on the simulator with the iPhone app beside it (-umpirePlay 0f011f0, f Fault, l Let, r an arm raised, a
@@ -1170,12 +1182,12 @@ enum Sample {
         }
         // turned on a moment after the page is there, as a finger does it
         if what == "warmon" { DispatchQueue.main.asyncAfter(deadline: .now() + 2) { umpire.setup.format.warm = true } }
-        let none = ["start", "players", "format", "deuce", "warmup", "warmon", "options", "faults", "arm", "twist"].contains(what) || what.hasPrefix("practise")
+        let none = ["start", "players", "format", "deuce", "warmup", "warmon", "options", "faults", "arm", "armown", "twist"].contains(what) || what.hasPrefix("practise") || what.hasPrefix("calibrat")
         // what a match of 486 kcal has come to by its thirteenth game of twenty; four digits, for the room they take, on a page of their own
         if ["more", "morefull", "morearm", "moretwist", "moresettle", "moresettled"].contains(what) { Pulse.shared.set(heart: 142, kcal: what == "morefull" ? 1048 : 316) }
         if what == "over" { m.measured(Measured(kcal: 486, heart: 139, peak: 172, metres: 3420)) }
         // the next quarter of an hour but two
         if ["more", "morefull", "morearm", "moretwist", "court"].contains(what) { m.court(until: Match.courtTimes()[2]) }
-        umpire.sample(none ? nil : m, setup: setup, people: ["Morag", "Sam", "Ewan", "Priya", "Callum"], caption: caption, lit: lit, faults: what != "plain", arm: ["arm", "morearm", "practisearm", "practisedarm", "practisetap", "practisetapoff", "practisedtap"].contains(what), twist: ["twist", "practise", "practised", "moretwist"].contains(what), rest: rest, held: held, warm: warm)
+        umpire.sample(none ? nil : m, setup: setup, people: ["Morag", "Sam", "Ewan", "Priya", "Callum"], caption: caption, lit: lit, faults: what != "plain", arm: ["arm", "morearm", "practisearm", "practisedarm", "practisetap", "practisetapoff", "practisedtap", "armown"].contains(what) || what.hasPrefix("calibrat"), twist: ["twist", "practise", "practised", "moretwist"].contains(what), rest: rest, held: held, warm: warm)
     }
 }
