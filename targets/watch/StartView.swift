@@ -40,17 +40,11 @@ struct StartView: View {
                 case "players": PlayersView()
                 case "format": FormatView()
                 case "court": CourtTimeView { path.removeLast() }
-                case "practise": PractiseTwistView()
-                case "practisearm": PractiseArmView()
-                case "practisetap": PractiseTapView()
                 default: OptionsView()
                 }
             }
         }
-        .onAppear { if let shown = umpire.shown, ["players", "format", "options", "faults", "arm", "twist", "deuce", "warmup"].contains(shown) || shown.hasPrefix("practise") {
-            // a page where one is tried, before and after (practisearm, practisedarm)
-            path = shown.hasPrefix("practise") ? ["options", shown.replacingOccurrences(of: "practised", with: "practise")] : [["faults": "options", "arm": "options", "twist": "options", "deuce": "format", "warmup": "format"][shown] ?? shown]
-        } }
+        .onAppear { if let shown = umpire.shown, ["players", "format", "options", "faults", "arm", "deuce", "warmup"].contains(shown) { path = [["faults": "options", "arm": "options", "deuce": "format", "warmup": "format"][shown] ?? shown] } }
     }
 
     private var format: String { umpire.setup.formatWords + (umpire.setup.format.warm ? " · warm-up" : "") }
@@ -175,7 +169,7 @@ struct OptionsView: View {
 
     var body: some View {
         ScrollViewReader { page in
-            list.onAppear { if let shown = umpire.shown, ["faults", "arm", "twist"].contains(shown) { page.scrollTo(shown, anchor: .top) } }
+            list.onAppear { if let shown = umpire.shown, ["faults", "arm"].contains(shown) { page.scrollTo(shown, anchor: .top) } }
         }
         .navigationTitle("Options")
     }
@@ -189,29 +183,17 @@ struct OptionsView: View {
             if umpire.settings.faults {
                 if #available(watchOS 11.0, *) {
                     Toggle(isOn: Binding(get: { umpire.settings.pinch }, set: { on in umpire.change { $0.pinch = on } })) {
-                        words("Double Tap", (umpire.pinchLets ? "Tap your index finger and thumb together twice for Let. With Raised Arm off, it’s Fault."
-                            : "Tap your index finger and thumb together twice for Fault. With Raised Arm on, it’s Let.") + " Requires Apple Watch Series 9, SE 3, Ultra 2 or later.")
+                        words("Double Tap", "Tap your index finger and thumb together twice instead of tapping Fault. Requires Apple Watch Series 9, SE 3, Ultra 2 or later.")
                     }
-                    if umpire.settings.pinch { NavigationLink(value: "practisetap") { Text("Practise Double Tap") } }
                 }
                 Toggle(isOn: Binding(get: { umpire.settings.arm }, set: { on in umpire.change { $0.arm = on } })) {
                     words("Raised Arm", "Raise the arm you wear Apple Watch on sharply from your side, and hold it straight up until you feel a tap."
                         + (umpire.canArm ? "" : " Requires Match as a Workout."))
                 }
                 .id("arm")
-                // only a workout keeps the Watch awake to an arm that hangs
-                if umpire.settings.arm, umpire.canArm { NavigationLink(value: "practisearm") { Text("Practise Raised Arm") } }
             }
             Toggle(isOn: Binding(get: { umpire.settings.shots }, set: { on in umpire.change { $0.shots = on } })) {
                 words("Aces and Winners", "Touch and hold whoever won the point until it shows Ace or Winner, then let go.")
-            }
-            if umpire.settings.shots {
-                Toggle(isOn: Binding(get: { umpire.settings.twist }, set: { on in umpire.change { $0.twist = on } })) {
-                    words("Double Twist", "When a serve is an ace, twist your wrist over and back twice, quickly. The point goes to whoever is serving. Wear Apple Watch on the arm that doesn’t hold the racquet."
-                        + (umpire.canArm ? "" : " Requires Match as a Workout."))
-                }
-                .id("twist")
-                if umpire.settings.twist { NavigationLink(value: "practise") { Text("Practise Double Twist") } }
             }
             Toggle(isOn: Binding(get: { umpire.settings.workout }, set: { on in umpire.change { $0.workout = on } })) {
                 words("Match as a Workout", Workout.shared.refused && umpire.settings.workout

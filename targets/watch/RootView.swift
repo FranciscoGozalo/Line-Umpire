@@ -15,15 +15,13 @@ struct RootView: View {
                 } else {
                     TabView(selection: $umpire.page) {
                         if let warm = umpire.warm { WarmView(warm: warm).tag(0) } else { CourtView(front: umpire.page == 0).tag(0) }
-                        // not while the coin's page is over the court: with nothing on it to scroll, the Digital Crown's bar beside it was
-                        // this page's, as if there were more of the toss below
-                        if !umpire.tossIsOpen { MoreView(page: $umpire.page).tag(1) }
+                        MoreView(page: $umpire.page).tag(1)
                     }
                     .tabViewStyle(.verticalPage)
                     .onChange(of: umpire.page) { _, page in if Sample.touching { NSLog("[Umpire] touch: page %d", page) } }
                 }
             }
-            .onAppear { umpire.page = ["more", "morearm", "moretwist", "moredoubles", "server", "siding", "put", "court", "ending"].contains(umpire.shown) ? 1 : 0 }
+            .onAppear { umpire.page = ["more", "morearm", "server", "put", "court", "ending"].contains(umpire.shown) ? 1 : 0 }
         } else {
             StartView()
         }
@@ -36,7 +34,6 @@ struct MoreView: View {
     @Binding var page: Int
     @State private var asking = false
     @State private var choosing = false
-    @State private var siding = false
     @State private var putting = false
     @State private var booking = false
 
@@ -54,12 +51,6 @@ struct MoreView: View {
                             guard let match = umpire.match else { return }
                             if match.setup.isPair(0) || match.setup.isPair(1) { choosing = true } else { umpire.serves(1 - match.score.turnNow.side); page = 0 }
                         }
-                        // in doubles, the court they receive in: asked once a set, and put right here
-                        if let match = umpire.match, match.setup.doubles {
-                            let court = match.receives(in: match.score.sets.count)
-                            Button { siding = true } label: { label("Receiving Side", "arrow.left.arrow.right", value: court.map { "\($0.words) Court" }) }
-                                .id("side")
-                        }
                     }
                     // a fault with no hand on the screen, turned on or off as they play (Francisco, 28 December 2026: "after a match starts,
                     // theres no way to enable/disable it"): only where faults are recorded at all
@@ -74,39 +65,22 @@ struct MoreView: View {
                             .accessibilityAddTraits(.isToggle)
                             .id("arm")
                     }
-                    // and an ace with none, where aces are recorded
-                    if umpire.settings.shots {
-                        let state = !umpire.canArm ? "Requires Match as a Workout" : umpire.settings.twist ? "On" : "Off"
-                        Button { umpire.change { $0.twist.toggle() } } label: { label("Double Twist", "arrow.triangle.2.circlepath", value: state, lit: umpire.canArm && umpire.settings.twist) }
-                            .disabled(!umpire.canArm)
-                            .accessibilityLabel("Double Twist")
-                            .accessibilityValue(state)
-                            .accessibilityHint("Twist your wrist over and back twice for an ace.")
-                            .accessibilityAddTraits(.isToggle)
-                            .id("twist")
-                    }
                     Button { booking = true } label: { label("Court Time", "clock", value: umpire.courtUntil.map { "Until \(CourtTimeView.words($0))" }) }
                     Button(role: .destructive) { asking = true } label: { label("End Match", "flag.checkered", .red) }
                 }
                 .buttonBorderShape(.capsule)
                 .tint(Color.soft)
             }
-            // for its photograph (Sample): the foot of the page, where Raised Arm is, and in doubles the court they receive in
-            .onAppear {
-                if umpire.shown == "morearm" { reader.scrollTo("arm", anchor: .center) }
-                if umpire.shown == "moretwist" { reader.scrollTo("twist", anchor: .center) }
-                if umpire.shown == "moredoubles" { reader.scrollTo("side", anchor: .center) }
-            }
+            // for its photograph (Sample): the foot of the page, where Raised Arm is
+            .onAppear { if umpire.shown == "morearm" { reader.scrollTo("arm", anchor: .center) } }
         }
         // each sheet's own ✕ in grey: the app's lime would fill it, with its cross in white
         .sheet(isPresented: $choosing) { ServerView { choosing = false; page = 0 }.sheetLook() }
-        .sheet(isPresented: $siding) { SideView { siding = false; page = 0 }.sheetLook() }
         .sheet(isPresented: $putting) { if let match = umpire.match { SetScoreView(match: match) { putting = false; page = 0 }.sheetLook() } }
         .sheet(isPresented: $booking) { NavigationStack { CourtTimeView { booking = false } }.sheetLook() }
         .onAppear {
             switch umpire.shown {
             case "server": choosing = true
-            case "siding": siding = true
             case "put", "putting": putting = true
             case "court": booking = true
             case "ending": asking = true
@@ -244,25 +218,6 @@ struct ServerView: View {
             }
         }
         .accessibilityAddTraits(now ? .isSelected : [])
-    }
-}
-
-/// The court they receive in, in doubles, for the set being played.
-struct SideView: View {
-    @EnvironmentObject private var umpire: Umpire
-    let done: () -> Void
-
-    var body: some View {
-        NavigationStack {
-            GeometryReader { room in
-                if let match = umpire.match {
-                    CourtHalves(fit: Fit(room.size.width), lit: match.receives(in: match.score.sets.count)) { umpire.takes($0); done() }
-                }
-            }
-            .padding(.horizontal, 2)
-            .ignoresSafeArea(edges: .bottom)
-            .navigationTitle("Receiving") // whole beside Close on the smallest Watch, where Receiving Side ran across
-        }
     }
 }
 

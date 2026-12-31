@@ -1,13 +1,12 @@
 // A match in play, to be read at a glance and used without looking (Francisco, 25 December 2026: "pragmatic one; it's for a
 // sport so needs to be easy to read and use on the watch"): a scoreboard of two halves, the other side's on top in white
-// and yours below in lime, as on iPhone. Each half is a button: tap whoever won the point. Between them are two more: Fault, for a serve that misses, and
-// Let, for one that is played again. Neither needs a hand on the screen: a raised arm (Raise.swift) is a fault and a double pinch
-// (Double Tap) a let, or a fault too while no arm is watched for. While a change of ends is timed, the time left is shown there. Held down rather than tapped, a half says how the point was won (Held). Undo is at the top left, where a tap meant for the score never lands.
+// and yours below in lime, as on iPhone. Each half is a button: tap whoever won the point. Between them are two more: Fault, for a serve that misses, which a
+// double pinch (Double Tap) and a raised arm (Raise.swift) press too, with no hand on the screen; and Let, for one that is played
+// again. While a change of ends is timed, the time left is shown there. Held down rather than tapped, a half says how the point was won (Held). Undo is at the top left, where a tap meant for the score never lands.
 // A half takes the finger itself, so that one that drifts as it holds is still holding (Finger.swift).
 //
 // In doubles the server is asked for by name, once for each pair, as its first game begins (WhoServes); after that the
-// ball is beside the name serving. The court they receive in themselves is asked for too, once a set, as a pair may change courts when
-// a set begins (ReceivingSide). Before any of it, who serves first at all (Opening.swift).
+// ball is beside the name serving. Before any of it, who serves first at all (Opening.swift).
 
 import SwiftUI
 import UIKit
@@ -23,7 +22,7 @@ struct Fit {
 
 struct CourtView: View {
     @EnvironmentObject private var umpire: Umpire
-    /// Whether this page is the one on screen: the double pinch is Fault's, or Let's, only then.
+    /// Whether this page is the one on screen: the double pinch is Fault's only then.
     let front: Bool
     @State private var tossing = false
 
@@ -41,8 +40,6 @@ struct CourtView: View {
                         FirstView(match: match, fit: fit) { tossing = true }
                     } else if let side = umpire.asks {
                         WhoServes(match: match, side: side, fit: fit)
-                    } else if umpire.asksCourt {
-                        ReceivingSide(match: match, fit: fit)
                     } else if match.waits == .play {
                         ReadyView(match: match, fit: fit)
                     } else {
@@ -51,7 +48,6 @@ struct CourtView: View {
                     }
                 }
                 .animation(.easeOut(duration: 0.2), value: umpire.asks)
-                .animation(.easeOut(duration: 0.2), value: umpire.asksCourt)
                 .animation(.easeOut(duration: 0.2), value: match.waits)
                 // Undo, above the court's left where a toolbar's button would stand: the court's own (UndoButton)
                 .overlay(alignment: .topLeading) { if match.waits != .server { UndoButton(match: match, fit: fit) } }
@@ -64,8 +60,7 @@ struct CourtView: View {
             .sheet(isPresented: $tossing) { NavigationStack { TossView { tossing = false } }.sheetLook() }
             // tossed on iPhone meanwhile, or said there who serves
             .onChange(of: match.waits) { _, waits in if waits != .server { tossing = false } }
-            // for its photograph (Sample): opened a moment after the page, as a finger opens it
-            .onAppear { if let shown = umpire.shown, ["toss", "tossing", "tossed", "tossfilm"].contains(shown) { DispatchQueue.main.asyncAfter(deadline: .now() + 2.2) { tossing = true } } }
+            .onAppear { if let shown = umpire.shown, ["toss", "tossing", "tossed", "tossfilm"].contains(shown) { tossing = true } }
         }
     }
 
@@ -360,12 +355,11 @@ private struct Middle: View {
                 Press(tall: tall, lit: umpire.lit == Umpire.missed, tint: match.second ? Color.lime.opacity(0.3) : nil, tap: umpire.pressed) {
                     word(match.second ? "Double Fault" : "Fault", match.second ? Color.lime : Color.white, lit: umpire.lit == Umpire.missed)
                 }
-                .modifier(Pinch(on: front && umpire.settings.pinch && !umpire.pinchLets))
+                .modifier(Pinch(on: front && umpire.settings.pinch))
                 .accessibilityHint(match.second ? "Gives the point to \(match.setup.labels[1 - match.score.serverNow])." : "For a first serve that misses.")
                 Press(tall: tall, lit: umpire.lit == Umpire.again, tap: umpire.replay) {
                     word("Let", Color.white, lit: umpire.lit == Umpire.again)
                 }
-                .modifier(Pinch(on: front && umpire.settings.pinch && umpire.pinchLets))
                 .frame(width: fit.width * 0.36)
                 .accessibilityHint("The serve is played again. The score stays as it is.")
             }
@@ -385,7 +379,7 @@ private struct Middle: View {
 }
 
 /// One of the buttons between the halves: white for a moment once it is pressed, however it was, and only outlined with the wrist down.
-struct Press<Words: View>: View {
+private struct Press<Words: View>: View {
     @Environment(\.isLuminanceReduced) private var dimmed
     let tall: CGFloat
     var lit = false
@@ -416,9 +410,9 @@ struct Press<Words: View>: View {
     }
 }
 
-/// The double pinch, Apple's Double Tap, presses Fault, or Let while a raised arm is for faults (Umpire.pinchLets), with no hand on the
-/// screen: watchOS 11, on Series 9, SE 3, Ultra 2 and later. One control to a screen may have it.
-struct Pinch: ViewModifier {
+/// The double pinch, Apple's Double Tap, presses Fault with no hand on the screen: watchOS 11, on Series 9, SE 3,
+/// Ultra 2 and later. One control to a screen may have it.
+private struct Pinch: ViewModifier {
     let on: Bool
 
     func body(content: Content) -> some View {
@@ -538,68 +532,5 @@ private struct WhoServes: View {
     private func shape(_ i: Int) -> UnevenRoundedRectangle {
         let small: CGFloat = fit(18, 22), foot: CGFloat = i == 1 ? fit(27, 36) : small
         return UnevenRoundedRectangle(topLeadingRadius: small, bottomLeadingRadius: foot, bottomTrailingRadius: foot, topTrailingRadius: small, style: .continuous)
-    }
-}
-
-/// Asked in doubles as their pair's first receiving game of a set begins (Francisco, 29 December 2026: "when doubles, add a button on the
-/// watch that asks the user which side he'll be taking… at the end of a set technically a user can switch"): which court they
-/// receive in. The court they had in the set before is lit, so that staying is one tap, and changing is one tap too.
-private struct ReceivingSide: View {
-    @EnvironmentObject private var umpire: Umpire
-    let match: Match
-    let fit: Fit
-
-    var body: some View {
-        VStack(spacing: fit(4, 5)) {
-            Text("Receiving Side?")
-                .font(.system(size: fit(17, 20), weight: .semibold))
-                .lineLimit(1)
-                .minimumScaleFactor(0.8)
-                .frame(height: fit(22, 27))
-                .accessibilityAddTraits(.isHeader)
-            CourtHalves(fit: fit, lit: match.receivedLast, note: "Last Set") { umpire.takes($0) }
-        }
-    }
-}
-
-/// The two halves of the court somebody receives in, side by side as they are when facing the net: ad on the left, deuce on the right.
-/// lit: the one they have, or had, in lime. note: what is said under that one in place of its side.
-struct CourtHalves: View {
-    let fit: Fit
-    let lit: Court?
-    var note: String? = nil
-    let choose: (Court) -> Void
-
-    var body: some View {
-        HStack(spacing: fit(4, 5)) {
-            ForEach(Court.allCases, id: \.self) { court in
-                let on = court == lit
-                Button { choose(court) } label: {
-                    VStack(spacing: 2) {
-                        Text(court.words)
-                            .font(.system(size: fit(24, 29), weight: .semibold))
-                            .foregroundStyle(on ? Color.onLime : Color.white)
-                        Text(on ? note ?? court.side : court.side)
-                            .font(.system(size: fit(14, 16), weight: .medium))
-                            .foregroundStyle(on ? Color.onLime : Color.soft)
-                    }
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.6)
-                    .padding(.horizontal, 6)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .modifier(Glassy(shape: shape(court), tint: on ? Color.lime : nil))
-                    .contentShape(shape(court))
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("\(court.words) court, on your \(court.side.lowercased())")
-                .accessibilityHint("You receive there in this set.")
-                .accessibilityAddTraits(on ? .isSelected : [])
-            }
-        }
-    }
-
-    private func shape(_ court: Court) -> UnevenRoundedRectangle {
-        let small: CGFloat = fit(18, 22), foot: CGFloat = fit(27, 36), left = court == .ad
-        return UnevenRoundedRectangle(topLeadingRadius: small, bottomLeadingRadius: left ? foot : small, bottomTrailingRadius: left ? small : foot, topTrailingRadius: small, style: .continuous)
     }
 }

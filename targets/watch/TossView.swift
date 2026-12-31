@@ -21,22 +21,13 @@ struct TossView: View {
 
     var body: some View {
         VStack(spacing: 6) {
-            // the coin's own room, and the coin drawn over it and over the page's title and time: it flies up past them, half out at the
-            // top of the screen, as it does on an iPhone on its side. Drawn over, never given the room, so nothing else moves for it
-            Color.clear
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .overlay {
-                    GeometryReader { room in
-                        TimelineView(.animation(minimumInterval: 1 / 60, paused: began == nil)) { now in
-                            CoinView(spot: spot(now.date), from: began == nil ? side : from, letters: Coin.letters(setup.players, doubles: setup.doubles))
-                        }
-                        .frame(width: room.size.width, height: room.size.height + CoinView.sky)
-                        .offset(y: -CoinView.sky)
-                    }
-                }
-                .contentShape(Rectangle())
-                .onTapGesture { toss() }
-                .accessibilityHidden(true)
+            TimelineView(.animation(minimumInterval: 1 / 60, paused: began == nil)) { now in
+                CoinView(spot: spot(now.date), from: began == nil ? side : from, letters: Coin.letters(setup.players, doubles: setup.doubles))
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .contentShape(Rectangle())
+            .onTapGesture { toss() }
+            .accessibilityHidden(true)
             Text(title)
                 .font(.system(size: 17, weight: .semibold))
                 .lineLimit(1)
@@ -135,22 +126,17 @@ struct CoinView: View {
     let from: Int
     let letters: [String]
 
-    /// How far over its own room it may be drawn: more than the title takes on any Watch.
-    static let sky = 64.0
-
     private static func grey(_ r: Double, _ g: Double, _ b: Double) -> Color { Color(red: r / 255, green: g / 255, blue: b / 255) }
     private static let rim = grey(127, 139, 133), face = grey(220, 226, 223), light = grey(241, 244, 242), line = grey(169, 179, 174), milled = grey(165, 174, 169)
     private static let ink = [grey(36, 116, 79), Color.onLime]
     private static let dashes: [(Double, Double, Double)] = [(-0.34, 0.05, 1), (0.42, 0.62, 0.72), (-0.7, 1.12, 0.5), (0.1, 1.5, 0.9)]
 
     var body: some View {
-        GeometryReader { at in
-            Canvas { g, room in
-                // the coin rests low, as large as its own room allows, and rises until its middle is at the top of the screen
-                let r = min(room.width * 0.4, (room.height - Self.sky) * 0.39), rests = room.height - r * 1.17
-                g.translateBy(x: room.width / 2, y: rests)
-                draw(&g, r, max(0, at.frame(in: .global).minY + rests))
-            }
+        Canvas { g, room in
+            // the coin rests low, with the room over it to fly in
+            let r = min(room.width * 0.4, room.height * 0.39), rise = max(0, room.height - r * 2.25)
+            g.translateBy(x: room.width / 2, y: room.height - r * 1.17)
+            draw(&g, r, rise)
         }
     }
 

@@ -13,7 +13,7 @@
 	<key>NSHealthUpdateUsageDescription</key>
 	<string>Umpire adds your match to Fitness as a tennis workout, which also keeps the score on screen while you play.</string>
 	<key>NSMotionUsageDescription</key>
-	<string>With Raised Arm or Double Twist on, Umpire follows how your Watch moves, to record a fault or an ace.</string>
+	<string>With Raised Arm on, Umpire calls a fault when you raise the arm with your Watch and hold it up.</string>
 	<key>WKApplication</key>
 	<true/>
 	<key>WKBackgroundModes</key>
