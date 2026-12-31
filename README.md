@@ -1202,6 +1202,11 @@ broker uses, what should vary, where required is the text"; "scores are always t
   app archived by GitHub's Mac from 555d2cb, run 52609440775, and signed here), on Francisco's "Do everything yourself": "Tennis Umpire" under
   the icon; the double pinch a let while Raised Arm is on; Double Twist for an ace, with Practise and its readings; Receiving Side asked once a set
   in doubles; the heart's line kept all through a match. The same runtime as 1.5.0 (16) and (17), so an update reaches the three.
+- **The twenty-third update to 1.5.0**, sent on 31 December 2026 at 20:32 UTC to builds 16 to 24 (update group
+  `7a22eaf4-ef83-4968-a28b-14f0046c87d0`, from `claude/umpire` 8550e85; JavaScript only; Francisco: "White Border, build it and send the update"):
+  the cover of both reports (above). Checked here: 513 tests and the Watch's 89, 60 walks, 36 covers laid out for every kind of match and name,
+  Share's pages at the six shapes in light and dark, and both reports printed by Chromium; real iOS prints it in run 53033902015, to be looked at.
+  The website's sample cover is made again to match, and goes up with its next deploy.
 - **The twenty-second update to 1.5.0**, sent on 31 December 2026 at 20:22 UTC to builds 16 to 24 (update group
   `3f5f2119-4621-4ce5-8954-7c3d2257345b`, from `claude/umpire` bcfb50d; JavaScript only; Francisco: "Build for both, turn it on"): Coach's Notes
   at the end of both reports, a report's pages in its cover's colour, and its words by Apple's larger model once a build may ask it (all above).
