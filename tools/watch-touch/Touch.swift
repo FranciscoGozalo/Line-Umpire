@@ -183,8 +183,7 @@ final class Touch: XCTestCase {
         app.terminate()
     }
 
-    /// A match stopped, and played on from its result as it stood; then its format changed on the page below, a rule of it, and Undo; and how long it
-    /// is, which it can't be with two sets played: the button is there and does nothing.
+    /// A match stopped, and played on from its result as it stood; then its format changed on the page below, to short sets, and Undo.
     func testRules() {
         tag = "[rules] "
         app = XCUIApplication()
@@ -219,30 +218,39 @@ final class Touch: XCTestCase {
         press("Play On")
         guard court else { return XCTFail("not played on: \(words())") }
         points("played on", "15", "love")
+        // short sets instead, the row under its length: brought clear of the foot by a slow drag, as a swipe carries a row past the top, where a
+        // tap falls on nothing (runs 53013754534 and 53019128675)
+        func format() -> String {
+            for _ in 1...3 where !row("Format, ").exists { app.swipeUp(); wait() }
+            return row("Format, ").exists ? row("Format, ").label : "no Format"
+        }
         below(); press("Format")
-        // in the middle of the page, clear of its title, before it is touched: a swipe can carry it past the top, where a tap falls on nothing
-        // (run 53013754534)
-        let sudden = app.switches.matching(NSPredicate(format: "label CONTAINS %@", "Deuce")).firstMatch
-        let tall = app.windows.firstMatch.frame.height
-        for _ in 1...10 where !(sudden.exists && sudden.frame.midY > 80 && sudden.frame.midY < tall - 25) {
-            if sudden.exists && sudden.frame.midY <= 80 { app.swipeDown(velocity: .slow) } else { app.swipeUp(velocity: .slow) }
+        let tall = app.frame.height
+        let short = app.switches.matching(NSPredicate(format: "label BEGINSWITH %@", "Short Sets")).firstMatch
+        for _ in 1...6 where !(short.exists && short.frame.midY < tall - 45) {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.8)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.6)), withVelocity: .slow, thenHoldForDuration: 0.4)
             wait()
         }
-        guard sudden.exists else { return XCTFail("no Sudden-Death Deuce: \(words())") }
-        func set() -> String { "\(sudden.exists ? "\(sudden.value ?? "?")" : "out of sight") at \(sudden.exists ? Int(sudden.frame.midY) : 0) of \(Int(tall))" }
-        let was = set()
-        sudden.coordinate(withNormalizedOffset: CGVector(dx: 0.88, dy: 0.5)).tap(); wait(2)
-        print("TOUCH \(tag)sudden death \(was), and touched \(set())")
+        guard short.exists else { return XCTFail("no Short Sets: \(words())") }
+        print("TOUCH \(tag)short sets \(short.value ?? "?"), \(Int(short.frame.midY)) down of \(Int(tall))")
+        short.coordinate(withNormalizedOffset: CGVector(dx: 0.88, dy: 0.5)).tap(); wait(2)
+        print("TOUCH \(tag)and touched \(short.exists ? "\(short.value ?? "?")" : "out of sight")")
         for _ in 1...5 { app.swipeUp(); wait() }
         let change = app.buttons.matching(NSPredicate(format: "label == %@", "Change Format")).firstMatch
         hold(change.exists && change.isEnabled, "Change Format \(change.exists ? "can’t be used" : "isn’t there") with a rule changed")
         press("Change Format")
         guard court else { return XCTFail("its format changed, and no court: \(words())") }
-        points("sudden death from here", "15", "love")
-        for _ in 1...2 { tap(mine); wait(); tap(theirs); wait() }
-        tap(theirs); wait()
-        print("TOUCH \(tag)at deuce: \(words()) | \(mine.label)")
-        tap(mine); points("the next point wins the game", "love", "love")
+        points("short sets from here", "15", "love")
+        below()
+        print("TOUCH \(tag)the row: \(format())")
+        hold(format() == "Format, Best of three short sets", "the page below says \(format())")
+        for _ in 1...3 where !court { app.swipeDown(); wait(2) }
+        // Undo takes the whole of it back, and no point with it
+        app.buttons["undo"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap(); wait(2)
+        points("the change taken back", "15", "love")
+        below()
+        print("TOUCH \(tag)and the row: \(format())")
+        hold(format() == "Format, Best of three", "the page below still says \(format())")
         print("TOUCH \(tag)VERDICT \(misses.isEmpty ? "as it should be" : "not: \(misses)")")
         app.terminate()
     }
