@@ -32,8 +32,11 @@ test('the umpire calls the server first, and names whoever is ahead', () => {
   assert.equal(run('000111').said, 'Deuce.');
   assert.equal(run('0001110').said, 'Advantage Ana.');
   assert.equal(run(games('0'), setup, 11).said, 'Game, Ana. First game. Change ends.');
-  assert.equal(run(games('01')).said, 'Game to Ben. One game all.');
-  assert.equal(run(games('010')).said, 'Game to Ana. Ana leads two games to one, first set. Change ends.');
+  // whoever served has won it: who serves next, and the games from their side
+  assert.equal(run(games('01')).said, 'Ana serving. One–all.');
+  assert.equal(run(games('010')).said, 'Ben to serve. One–two. Change ends.');
+  // serve was broken: the names
+  assert.equal(run(games('00')).said, 'Game to Ana. Ana leads two games to love.');
   assert.equal(run(games('000000'), setup, 6).said, 'Game and first set, Ana. Six games to love. Ana leads one set to love.');
   assert.equal(run(games('010101010101')).said, 'Game, Ben. Six games all. Tie-break.');
   assert.equal(run(`${games('010101010101')}001`).said, 'Two–one, Ana.');
@@ -52,7 +55,8 @@ test('the score is only ever worded one way, and what surrounds it is not', () =
   assert.deepEqual(heard(games('0'), part(0)), new Set(['Game, Ana.', 'Game to Ana.']));
   assert.deepEqual(heard(games('0'), part(1)), new Set(['First game.', 'Ana leads one game to love.']));
   assert.deepEqual(heard(games('0'), part(2)), new Set(['Change ends.', 'Change ends, please.', 'Players, change ends.']));
-  assert.deepEqual(heard(games('01'), part(1)), new Set(['One game all.', 'One game all, first set.']));
+  assert.deepEqual(heard(games('01'), part(1)), new Set(['One–all.']));
+  assert.deepEqual(heard(games('10'), part(1)), new Set(['One game all.', 'One game all, first set.']));
   assert.deepEqual(heard(games('000000'), part(0)), new Set(['Game and first set, Ana.', 'First set to Ana.']));
   assert.deepEqual(heard(games('000000000000'), part(0)), new Set(['Game, set and match, Ana.', 'Game, set, match, Ana.', 'Game, set and match to Ana.']));
   // ends are changed after odd games alone: within one set they are called every way, none twice running, and nor is who serves
@@ -60,7 +64,8 @@ test('the score is only ever worded one way, and what surrounds it is not', () =
   const ends = [];
   const games_ = { 0: [], 1: [] };
   const serves = { 0: [], 1: [] };
-  [...'0101010101'].forEach((w, g) => { for (let n = 0; n < 4; n++) { const r = give(m, Number(w), { server: true }, m.at + 1000); m = r.match; if (n === 3) { const all = r.call.map((l) => l.words); ends.push(all.find((x) => /change ends/i.test(x))); games_[w].push(all[0]); serves[g % 2].push(all[all.length - 1]); } } });
+  // serve broken every time, so that each game ends with the names
+  [...'1010101010'].forEach((w, g) => { for (let n = 0; n < 4; n++) { const r = give(m, Number(w), { server: true }, m.at + 1000); m = r.match; if (n === 3) { const all = r.call.map((l) => l.words); ends.push(all.find((x) => /change ends/i.test(x))); games_[w].push(all[0]); serves[g % 2].push(all[all.length - 1]); } } });
   const each = (list) => { list.forEach((x, i) => i && assert.notEqual(x, list[i - 1], list.join(' '))); return new Set(list).size; };
   assert.equal(each(ends.filter(Boolean)), 3);
   for (const side of [0, 1]) { assert.equal(each(games_[side]), 2); assert.equal(each(serves[side]), 2); }
@@ -299,6 +304,45 @@ test('a warm-up is called as it starts, and once it is over with the match and t
   assert.deepEqual([new Set(days.map((x) => words(warming(x)))).size, new Set(days.map((x) => words(warmed(x)))).size], [5, 6], 'and one match and the next differ');
 });
 
+// Francisco, 31 December 2026, after four matches: "just call the score based on who's going to serve next… every so often you do this, and
+// from time to time you do call the full player names"
+test('a game that was held is called short, from the side of whoever serves next, and one that was broken with the names', () => {
+  const all = recordings();
+  // one set, game by game: who won each, Ana serving the first; what of each call is said of the games
+  const set = (won, s = setup, says = {}) => {
+    let m = startMatch(s, startingOn(0));
+    return [...won].map((w) => { let r; for (let n = 0; n < 4; n++) { r = give(m, Number(w), says, m.at + 1000); m = r.match; } for (const id of r.call.flatMap((l) => l.say)) assert.ok(all.has(id), id); return words(r.call.filter((l) => !/change ends/i.test(l.words))); });
+  };
+  const plain = { ...setup, format: { ...setup.format, sets: 1 } };
+  assert.deepEqual(set('0101011', plain).map((x) => (/^(Ana|Ben) (to serve|serving)\. /.test(x) ? x.replace(/^(\w+) .*?\. /, '$1: ') : x)), [
+    'Game, Ana. Ana leads one game to love.', // a set's first: the names
+    'Ana: One–all.', 'Ben: One–two.', 'Ana: Two–all.', // held
+    'Game, Ana. Ana leads three games to two.', // the fourth in a row: the names again
+    'Ana: Three–all.', // and short from there
+    'Game to Ben. Ben leads four games to three.', // broken
+  ]);
+  // never more than three in a row, whatever is held; and never at the end of a set, or of a match, or at six all
+  const held = set('010101010101', plain);
+  assert.deepEqual(held.map((x) => /^(Ana|Ben) (to serve|serving)\./.test(x)), [false, true, true, true, false, true, true, true, false, true, true, false], held.join(' '));
+  assert.match(held[11], /Six games all\. Tie-break\./);
+  // ahead, behind and level, each the server's own first
+  const [ahead, behind] = [set('0001', plain)[3], set('011011', plain)[5]];
+  assert.deepEqual([ahead, behind], ['Ana to serve. Three–one.', 'Ana serving. Two–four.']);
+  // who serves is said with it whether or not it is asked for, and never twice
+  for (const server of [false, true]) assert.equal(set('01', plain, { server })[1].match(/Ana/g).length, 1);
+  // a side with no name: as it always was
+  assert.match(set('01', { ...plain, players: [['', ''], ['Ben', '']] })[1], /^Game(,| to) Ben\. One game all\.$/);
+  // and until the name is recorded, "Game." is heard in its place
+  let m = startMatch(plain, startingOn(0)); let r;
+  for (const w of '00001111') { r = give(m, Number(w), {}, m.at + 1000); m = r.match; }
+  assert.deepEqual(heardOf(idsOf(r.call), () => false).length, 0);
+  assert.deepEqual(heardOf(idsOf(r.call), (id) => !id.startsWith('line_')), [['game'], ['tb_all_1']]);
+  // every score it can come to is recorded, in the longest set there is, whoever is ahead
+  const pro = { ...setup, format: { sets: 1, games: 8 } };
+  let seed = 3; const chance = () => { seed = (Math.imul(seed, 1103515245) + 12345) & 0x7fffffff; return seed / 0x7fffffff < 0.5 ? '0' : '1'; };
+  for (let n = 0; n < 150; n++) set(Array.from({ length: 15 }, chance).join(''), pro);
+});
+
 test('a sentence with a name is one whole recording, never pieces; until it is there, what is said goes without the name', () => {
   const r = run('0001110');
   assert.equal(r.said, 'Advantage Ana.');
@@ -327,15 +371,16 @@ test('short sets and a pro set are said in full: how long, the games past six, a
   // every score a pro set can stand at past where a set to six ends, for either side, named or not
   const pro = { sets: 1, games: 8 };
   for (let hi = 6; hi <= 8; hi++) for (let lo = hi === 8 ? 7 : 0; lo < hi; lo++) {
-    // level for as long as it goes, then the leader's games in a row
+    // level for as long as it goes, then the leader's games in a row, serve broken in the last of them
     const order = `${'01'.repeat(lo)}${'0'.repeat(hi - lo)}`;
+    const server = order.length % 2; // whoever is behind serves that last game, or it would be called short
     const words = `${['six', 'seven', 'eight'][hi - 6]} games to ${['love', 'one', 'two', 'three', 'four', 'five', 'six', 'seven'][lo]}.`;
-    const named = say(order, as(pro));
+    const named = say(order, { ...as(pro), server });
     assert.ok(named.said.includes(`Ana leads ${words}`) && named.ids.includes(`games_${hi}_${lo}`), named.said);
-    const plain = say(order, as(pro, no));
+    const plain = say(order, { ...as(pro, no), server });
     assert.ok(plain.said.toLowerCase().includes(words) && plain.ids.includes(`games_${hi}_${lo}`), plain.said);
   }
-  assert.ok(say('01'.repeat(7), as(pro)).said.includes('Seven games all.'));
+  assert.ok(say(`${'01'.repeat(6)}10`, as(pro)).said.includes('Seven games all.'));
   // the results, whoever won: with a set lost, and to love
   const result = (won, format) => { const { said, ids } = say(won, as(format)); return [said.replace(/^.*? (Ana|Ben)\. /, ''), ids.filter((id) => /^(result|tb|games)_/.test(id))]; };
   assert.deepEqual(result('0'.repeat(8), pro), ['Eight–love.', ['result_8_0']]);
@@ -513,7 +558,7 @@ test('a serve that misses: Fault once is a second serve, twice gives the point a
   assert.equal(r.match.when.length, 3);
   // said out loud for those who ask
   assert.equal(words(fault(m, { faults: true }).call), 'Fault.');
-  assert.equal(words(fault(fault(m, { faults: true }).match, { faults: true }).call), 'Fault. Thirty–fifteen.');
+  assert.equal(words(fault(fault(m, { faults: true }).match, { faults: true }).call), 'Thirty–fifteen.', 'a second is its score alone');
   assert.equal(words(give(fault(m, { faults: true }).match, 0, { faults: true }).call), 'Forty–love.');
 });
 
@@ -573,12 +618,12 @@ test('in doubles whoever serves is asked for once a pair, and then known all mat
   m = serves(m, 1, 0).match;
   const r = answered(m, { server: true });
   assert.equal(words(r.call), 'Priya serving.', 'their own name, not the pair’s');
-  assert.equal(game(1), 'Game to Priya & Callum. One game all. Morag serving.');
-  assert.equal(game(0), 'Game to Morag & Ewan. Morag & Ewan lead two games to one, first set. Change ends, please. Callum to serve.');
-  assert.equal(game(1), 'Game, Priya & Callum. Two games all. Ewan to serve.');
+  assert.equal(game(1), 'Morag serving. One–all.', 'held: whichever of the pair serves next, and the games from their side');
+  assert.equal(game(0), 'Callum to serve. One–two. Change ends, please.');
+  assert.equal(game(1), 'Ewan to serve. Two–all.');
   assert.deepEqual([asks(m), serverOf(m)], [null, 1]);
-  // Say Who Serves off: the same, without it
-  assert.doesNotMatch(game(0, {}), /to serve/);
+  // three short ones, and the names again; Say Who Serves off: the same, without it
+  assert.equal(game(0, {}), 'Game, Morag & Ewan. Morag & Ewan lead three games to two, first set. Change ends.');
   // it was Callum's partner after all: put right, with the points as they were
   const put = serves(m, 1, 0).match;
   assert.deepEqual([serverOf(m), serverOf(put), put.won], [0, 0, m.won]);

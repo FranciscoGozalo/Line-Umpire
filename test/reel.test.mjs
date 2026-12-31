@@ -20,6 +20,7 @@ import { gapAt, levels, playings } from '../studio/film.js';
 import { drawPicture } from '../studio/picture.js';
 import { drawFrame } from '../studio/reel.js';
 import { pictureOf, saidOf as pictureSaid } from '../src/core/picture.js';
+import { NAME, PROMISE } from '../src/core/brand.js';
 import { crossing, wordsOn } from './support/page.mjs';
 import { SLOTS, TELL, escape, good, n, plot } from './support/story.mjs';
 import { BEHIND, shaped } from './support/shape.mjs';
@@ -640,6 +641,21 @@ test('no words ever cross others, on any page or between two', () => {
   }
   [globalThis.document, globalThis.Path2D] = before;
   assert.deepEqual([...crossed], []);
+});
+
+// Francisco, 31 December 2026, of a reel's last page: "the headliner underneath the name of the app is still the old one"
+test('the last page says what the app is in the words its website and its reports have', () => {
+  const before = [globalThis.document, globalThis.Path2D];
+  globalThis.document = { createElement: () => wordsOn().canvas };
+  globalThis.Path2D = class {};
+  const [match] = pastMatches();
+  const p = plotFor(match);
+  const reel = reelOf(match, p, { chosen: USUAL, day: 'Sun 20 Dec', lines: own(match, p, USUAL) });
+  const page = wordsOn();
+  drawFrame(page.canvas, reel, reel.ms - 200);
+  const all = page.take().map((x) => x.text);
+  [globalThis.document, globalThis.Path2D] = before;
+  assert.ok(all.includes(NAME) && all.includes(PROMISE), all.join(' | '));
 });
 
 // Francisco, 26 December 2026: "Do 1 to 6": the result as a picture

@@ -10,13 +10,14 @@ import { join } from 'node:path';
 import { after, before, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { recordings } from '../../src/core/calls.js';
-import { playedOut } from '../../src/core/sample.js';
+import { dayOfMatches, playedOut } from '../../src/core/sample.js';
 import { endMatch } from '../../src/core/match.js';
 import { CHROME, LANGS, PATHS, TAGS, pathIn } from '../shared/chrome.js';
 import { shell } from '../shared/shell.js';
 import { NAME, SITE } from '../shared/site.js';
 import { APP_STORE } from '../shared/store.js';
 import { called } from '../site/heard.js';
+import { said } from '../site/match.js';
 import { CALLED } from '../tools/voice.mjs';
 
 const web = fileURLToPath(new URL('..', import.meta.url));
@@ -59,7 +60,7 @@ function framed(html, where, lang = 'en', own = false) {
   assert.match(html, /<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">/, `${where}: fits a phone`);
   assert.match(html, /<title>[^<]+<\/title>/);
   assert.match(html, /<meta name="description" content="[^"]{20,}">/, `${where}: says what it is`);
-  assert.ok(html.includes(`<meta property="og:image" content="${SITE}/og-v2${PATHS[lang].replace('/', '-')}.jpg">`), `${where}: a picture for its link`);
+  assert.ok(html.includes(`<meta property="og:image" content="${SITE}/link-v1.png">`), `${where}: the logo for its link`);
 }
 
 test('every page is in the one frame: the bar, Skip to the content, and the foot with Apple’s credit line', () => {
@@ -324,19 +325,26 @@ test('search engines are told what may be listed: the pages anyone may read, nev
   }
 });
 
-test('a link to the site shows the promise: a picture 1200 by 630, and light enough for a message', () => {
-  for (const lang of LANGS) {
-    const b = readFileSync(join(soon, `og-v2${PATHS[lang].replace('/', '-')}.jpg`));
-    assert.equal(b.readUInt16BE(0), 0xffd8, 'a JPEG');
-    let at = 2; let size = null;
-    while (at < b.length && !size) {
-      const marker = b.readUInt16BE(at); const length = b.readUInt16BE(at + 2);
-      if (marker >= 0xffc0 && marker <= 0xffcf && ![0xffc4, 0xffc8, 0xffcc].includes(marker)) size = [b.readUInt16BE(at + 7), b.readUInt16BE(at + 5)];
-      at += 2 + length;
-    }
-    assert.deepEqual(size, [1200, 630]);
-    assert.ok(b.length < 300 * 1024);
-  }
+// Francisco, 31 December 2026, of a link in WhatsApp: "the mini image is the logo, of the app, and then the text is relatable to whatever is being
+// shared"
+test('a link to the site shows the logo: square, for the small square a chat has for it, and light enough for a message', () => {
+  const b = readFileSync(join(soon, 'link-v1.png'));
+  assert.equal(b.toString('latin1', 1, 4), 'PNG');
+  assert.deepEqual([b.readUInt32BE(16), b.readUInt32BE(20)], [600, 600]);
+  assert.ok(b.length < 300 * 1024);
+  for (const dir of [soon, sale]) for (const file of pagesOf(dir)) assert.match(read(dir, file), /<meta property="og:image:width" content="600">\n<meta property="og:image:height" content="600">\n<meta property="og:image:alt" content="[^"]+">\n<meta name="twitter:card" content="summary">/, file);
+});
+
+test('a match’s link says what it is: one being played that it can be followed, and never the score, and one that is over who won', () => {
+  const [match] = dayOfMatches();
+  const over = said(match, false);
+  assert.match(over.title, /^(Morag & Ewan|Priya & Callum) won \d+–\d+/);
+  assert.match(over.about, /^Morag & Ewan v Priya & Callum, [A-Z][a-z]+day \d+ December\. See how it was won, game by game\.$/);
+  const live = said({ ...match, won: match.won.slice(0, 20), when: match.when.slice(0, 20) }, true);
+  assert.deepEqual(live, { title: 'Morag & Ewan v Priya & Callum, live', about: 'Follow every point in your browser. No app needed.' });
+  assert.doesNotMatch(live.title + live.about, /\d/, 'a chat keeps what it was sent: a score would be wrong by the next game');
+  const page = shell({ own: true, follow: true, ...live });
+  assert.ok(page.includes('<meta property="og:title" content="Morag &amp; Ewan v Priya &amp; Callum, live">') && page.includes('<meta property="og:description" content="Follow every point in your browser. No app needed.">'));
 });
 
 test('what a script calls the four names set two and two is nobody else’s name: the page’s own two columns once laid the table out in theirs, half its figures out of sight', () => {

@@ -17,6 +17,14 @@ export function daysOf(first, last) {
   if (a === b) return b;
   return `${good(first) && good(last) && good(first).getFullYear() === good(last).getFullYear() ? dayOf(first, good(last)) : a} – ${b}`;
 }
+// As a file's name has it, with no day of the week: "20 Dec 2026", "20 Dec – 22 Dec 2026".
+export function fileDay(first, last = first) {
+  const [a, b] = [good(first), good(last)];
+  if (!a || !b) return '';
+  const words = (d, year) => d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', ...(year ? { year: 'numeric' } : null) });
+  if (words(a, true) === words(b, true)) return words(b, true);
+  return `${words(a, a.getFullYear() !== b.getFullYear())} – ${words(b, true)}`;
+}
 // Which day it was, by this iPhone's clock: what puts matches together by the day.
 export const dayKey = (id) => stampOf(id).slice(0, 10);
 // A month's name, with its year once that isn't this one: "December", "December 2025".

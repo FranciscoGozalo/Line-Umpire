@@ -132,6 +132,13 @@ enum Calls {
         return who.about(lead, "\(leads(who.names[lead])) \(words)", more ? Line(own: cap(words), [id]) : Line(cap(words), id))
     }
 
+    /// The games from the side of whoever serves next, "Three–four.", said after who that is (calls.js gamesShort).
+    private static func gamesShort(_ s: Score) -> Line {
+        let own = s.games[s.server], their = s.games[1 - s.server]
+        if own == their { return Line("\(cap(number(own)))–all.", "tb_all_\(own)") }
+        return Line("\(cap(love(own)))–\(love(their)).", own > their ? "tb_\(own)_\(their)" : "result_\(own)_\(their)")
+    }
+
     private static func setsLine(_ s: Score, _ who: Who) -> Line {
         if s.won[0] == s.won[1] { return Line("One set all.", "sets_all") }
         let lead = s.won[0] > s.won[1] ? 0 : 1
@@ -152,8 +159,9 @@ enum Calls {
     }
 
     /// What the umpire says after a point. ends: whether "Change ends." is said. way: which wording. server: who serves
-    /// the game now beginning (toServe), said last.
-    static func announce(_ s: Score, _ events: [Event], _ who: Who, ends: Bool = true, way: Int = 0, server: Line? = nil) -> [Line] {
+    /// the game now beginning (toServe), said last. brief: the same, whether or not that is asked for, to open the short call
+    /// of a game's end with (Score.quiet).
+    static func announce(_ s: Score, _ events: [Event], _ who: Who, ends: Bool = true, way: Int = 0, server: Line? = nil, brief: Line? = nil) -> [Line] {
         var out: [Line] = []
         var match: Int? = nil, set: Int? = nil, game: Int? = nil
         var tiebreak = false, change = false, point = false
@@ -167,6 +175,7 @@ enum Calls {
             case .ends: change = true
             }
         }
+        let short = game != nil && s.quiet > 0 ? brief : nil
         if let w = match {
             let (words, plain) = pick(wonBy, way)
             out.append(who.about(w, "\(words)\(who.names[w]).", plain))
@@ -185,6 +194,8 @@ enum Calls {
             out.append(Line("\(cap(number(x))) games to \(love(y)).", "games_\(x)_\(y)"))
             out.append(setsLine(s, who))
             if tiebreak { out.append(Line("Match tie-break. First to ten.", "tiebreak_match")) }
+        } else if let short {
+            out += [Line(own: short.words, ["game"]), gamesShort(s)] // "Game." until their name is recorded
         } else if let w = game {
             out.append(who.about(w, "\(half(way) ? "Game to" : "Game,") \(who.names[w]).", Line("Game.", "game")))
             out.append(gamesLine(s, who, way: tiebreak ? 0 : way))
@@ -194,7 +205,7 @@ enum Calls {
         }
         if ends && change { out.append(pick(changes, way)) }
         if set != nil, !tiebreak, s.won[0] == s.won[1] { out.append(finalSet) }
-        if let server, game != nil { out.append(server) }
+        if let server, game != nil, short == nil { out.append(server) }
         return out
     }
 

@@ -322,12 +322,12 @@ export function give(left, side, options = {}, now = Date.now(), missed = left.s
   const pulse = match.pulse.length === match.won.length ? match.pulse.concat(beatOf(options.pulse)) : [];
   const next = changed(match, { won: match.won + side, when, faults, shots, pulse, filled: match.filled && `${match.filled}0`, second: false }, now);
   memo.set(next, state);
-  const call = announce(state, events, whoFor(sideNames(match.setup)), { ends: options.ends, way: wayOf(next, state), server: options.server && !state.over ? serving(next, state) : null });
-  return { match: next, call: missed === 2 && options.faults ? [...faulted(), ...call] : call };
+  const call = announce(state, events, whoFor(sideNames(match.setup)), { ends: options.ends, way: wayOf(next, state), server: options.server && !state.over ? serving(next, state) : null, brief: state.over ? null : serving(next, state) });
+  return { match: next, call };
 }
 
-/* A serve missed: Fault tapped. The first makes it a second serve, the second gives the point to whoever is receiving.
-   options.faults: whether the umpire says so. */
+/* A serve missed: Fault tapped. The first makes it a second serve, the second gives the point to whoever is receiving,
+   and is called as the score it makes. options.faults: whether the umpire says the first. */
 export function fault(match, options = {}, now = Date.now()) {
   if (isOver(match)) return { match, call: [] };
   if (match.second) return give(match, 1 - boardOf(match).server, { ...options, shot: 0 }, now, 2);

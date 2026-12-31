@@ -121,6 +121,17 @@ function gamesLine(s, who, way = 0) {
   return more ? whole([cap(words), '', ''], [id]) : line(cap(words), id);
 }
 
+/* The games from the side of whoever serves next, as players say them to each other: "Three–four.", said after who that is, since the figures
+   mean nothing until it is known whose they are (Francisco, 31 December 2026: "just call the score based on who's going to serve next… every
+   so often you do this, and from time to time you do call the full player names"). When: a game whoever served has won, never a set's first,
+   and no more than three in a row (score.js QUIET). */
+function gamesShort(s) {
+  const own = s.games[s.server];
+  const their = s.games[other(s.server)];
+  if (own === their) return line(`${cap(number(own))}–all.`, `tb_all_${own}`);
+  return line(`${cap(loveOr(own))}–${loveOr(their)}.`, own > their ? `tb_${own}_${their}` : `result_${own}_${their}`);
+}
+
 function setsLine(s, who) {
   const [a, b] = s.won;
   if (a === b) return line('One set all.', 'sets_all');
@@ -152,13 +163,15 @@ const finalSet = () => line('Final set.', 'final_set');
 const WON_BY = [['Game, set and match, ', 'Game, set and match.', 'match'], ['Game, set, match, ', 'Game, set, match.', 'match_b'], ['Game, set and match to ', 'Game, set and match.', 'match']];
 
 /* What the umpire says after a point. `state` and `events` are point()'s. ends: whether "Change ends." is said. way:
-   which wording. server: who serves the game now beginning (toServe), said last. */
-export function announce(state, events, who, { ends = true, way = 0, server = null } = {}) {
+   which wording. server: who serves the game now beginning (toServe), said last. brief: the same, whether or not that is asked for, to open the
+   short call of a game's end with; left out, a game always ends with the names. */
+export function announce(state, events, who, { ends = true, way = 0, server = null, brief = null } = {}) {
   const has = (type) => events.find((e) => e.type === type);
   const out = [];
   const match = has('match');
   const set = has('set');
   const game = has('game');
+  const short = !!brief && !!game && state.quiet > 0;
   if (match) {
     const w = match.winner;
     const [words, plain, id] = pick(WON_BY, way);
@@ -179,7 +192,8 @@ export function announce(state, events, who, { ends = true, way = 0, server = nu
     out.push(line(`${cap(number(last.games[w]))} games to ${loveOr(last.games[other(w)])}.`, `games_${last.games[w]}_${last.games[other(w)]}`));
     out.push(setsLine(state, who));
     if (has('tiebreak')) out.push(line(LENGTHS.tiebreak_match[0], 'tiebreak_match'));
-  } else if (game) {
+  } else if (short) out.push({ ...brief, say: ['game'] }, gamesShort(state)); // "Game." until their name is recorded
+  else if (game) {
     const w = game.winner;
     out.push(about(who, w, (name) => [half(way) ? 'Game to ' : 'Game, ', name, '.'], ['Game.', 'game']));
     // at six all the tie-break says which set this is by itself
@@ -190,7 +204,7 @@ export function announce(state, events, who, { ends = true, way = 0, server = nu
   }
   if (ends && has('ends')) out.push(line(...pick(ENDS, way)));
   if (set && !has('tiebreak') && state.won[0] === state.won[1]) out.push(finalSet());
-  if (server && game) out.push(server);
+  if (server && game && !short) out.push(server);
   return out.filter(Boolean);
 }
 
@@ -299,7 +313,9 @@ const REMAIN = { 10: ['Ten minutes remaining.', 'Ten minutes left on court.'], 5
 export const courtLeft = (minutes, way = 0) => [second(way) ? line(REMAIN[minutes][1], `left_${minutes}_b`) : line(REMAIN[minutes][0], `left_${minutes}`)];
 
 // A serve that misses. Said only for those who ask for it (Francisco, 24 December 2026: "There's no need for the umpire to
-// say fault (should be optional)"); a second is followed by the score it makes.
+// say fault (should be optional)").
+// It is only said of the first: a second is called as the score it makes, and no more (Francisco, 31 December 2026: "instead of saying fold
+// and then giving the players the new score… just jump into the new score altogether").
 export const faulted = () => [line('Fault.', 'fault')];
 
 // A let, said where faults are: the serve is played again, the first or the second.
@@ -394,6 +410,8 @@ export function recordings() {
     add(`result_${w}_${l}`, `${cap(number(w))}–${loveOr(l)}.`);
     add(`result_${l}_${w}`, `${cap(loveOr(l))}–${number(w)}.`);
   }
+  // and those a game's end is called with from the side of whoever serves next: behind, as ahead has a tie-break's
+  for (let l = 2; l < PRO; l++) for (let w = 0; w < l; w++) if (l - w === 1 || l <= GAMES - 1 || l === PRO - 1) add(`result_${w}_${l}`, `${cap(loveOr(w))}–${loveOr(l)}.`);
   for (const [w, l] of [[4, 0], [8, 0], [0, 4], [1, 4], [2, 4], [3, 5], [4, 5]]) add(`result_${w}_${l}`, `${cap(loveOr(w))}–${loveOr(l)}.`);
   for (let l = 0; l <= 8; l++) add(`result_10_${l}`, `Ten–${number(l)}.`);
   for (let w = 11; w <= 16; w++) add(`result_${w}_${w - 2}`, `${cap(number(w))}–${number(w - 2)}.`);

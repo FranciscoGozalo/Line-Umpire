@@ -11,6 +11,7 @@ import { LOCALE, lang, sides, t, voice } from './tongue.js';
 
 const cap = (words) => words.charAt(0).toUpperCase() + words.slice(1);
 export const day = (id, whole) => cap(new Date(id).toLocaleDateString(LOCALE, whole ? { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' } : { weekday: 'short', day: 'numeric', month: 'short' }));
+const dayAlone = (id) => cap(new Date(id).toLocaleDateString(LOCALE, { weekday: 'long', day: 'numeric', month: 'long' }));
 export const month = (id) => cap(new Date(id).toLocaleDateString(LOCALE, { month: 'long', year: 'numeric' }));
 // where nothing beside it says which year
 export const dated = (id) => new Date(id).toLocaleDateString(LOCALE, { day: 'numeric', month: 'short', year: 'numeric' });
@@ -30,13 +31,14 @@ function wonBy(m, side) {
   const name = sideNames(m.setup)[side];
   return t('{name} won', { name: name || (side ? 'They' : 'You'), named: !!name, side, many: !!name && name.includes(' & '), doubles: m.setup.kind === 'doubles' });
 }
-// for a link's preview
+/* For a link's preview, which a chat keeps as it was when it was sent: of a match being played it says that it can be followed and never the
+   score, and of one that is over who won. */
 export function said(kept, live) {
   const match = toAnyone(kept);
   const r = resultOf(match);
-  if (live || !r) return { title: versus(match), about: `Being played now. Follow it point by point.` };
+  if (live || !r) return { title: t('{match}, live', { match: versus(match) }), about: t('Follow every point in your browser. No app needed.') };
   const w = r.winner == null ? 0 : r.winner;
-  return { title: `${wonBy(match, r.winner)} ${r.sets.map((g) => `${g[w]}–${g[1 - w]}`).join(' ')}`, about: `${versus(match)}, ${day(match.id, true)}. ${taleOf(match, statsFor(match))}` };
+  return { title: `${wonBy(match, r.winner)} ${r.sets.map((g) => `${g[w]}–${g[1 - w]}`).join(' ')}`, about: `${versus(match)}, ${dayAlone(match.id)}. ${t(r.winner == null ? 'See how it went, game by game.' : 'See how it was won, game by game.')}` };
 }
 
 // the first page's match followed live begins this many points before its last (app.js crowd)

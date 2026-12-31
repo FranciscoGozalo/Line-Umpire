@@ -540,10 +540,10 @@ struct Match: Equatable {
     }
 
     /// Each of these answers with what the umpire says of it ([] for nothing).
-    /// The point goes to a side, on whichever serve Fault says it is; missed is 2 for a double fault. faults: whether
-    /// the umpire says "Fault."; server: whether it says who serves as a game begins; shot: how it was won, where that was
+    /// The point goes to a side, on whichever serve Fault says it is; missed is 2 for a double fault, which
+    /// is called as the score it makes. server: whether it says who serves as a game begins; shot: how it was won, where that was
     /// held for; heart: the wearer's heart rate.
-    mutating func give(_ side: Int, ends: Bool = true, faults say: Bool = false, server names: Bool = false, missed: Int? = nil, shot: Shot? = nil, heart: Int = 0, at time: Double = Match.now()) -> [Line] {
+    mutating func give(_ side: Int, ends: Bool = true, server names: Bool = false, missed: Int? = nil, shot: Shot? = nil, heart: Int = 0, at time: Double = Match.now()) -> [Line] {
         guard !isOver, side == 0 || side == 1 else { return [] }
         takenUp(time)
         // only whoever serves can hit an ace
@@ -559,13 +559,14 @@ struct Match: Equatable {
         if !filled.isEmpty { filled += "0" }
         changed(time)
         rest = score.rest(after: events)
-        return (missed == 2 && say ? Calls.faulted() : []) + Calls.announce(score, events, who, ends: ends, way: way, server: names && !score.over ? serving : nil)
+        let next = score.over ? nil : serving
+        return Calls.announce(score, events, who, ends: ends, way: way, server: names ? next : nil, brief: next)
     }
 
     /// A serve missed: the first makes it a second serve, the second gives the point to whoever is receiving.
     mutating func fault(ends: Bool = true, faults say: Bool = false, server names: Bool = false, heart: Int = 0, at time: Double = Match.now()) -> [Line] {
         guard !isOver else { return [] }
-        if second { return give(1 - score.serverNow, ends: ends, faults: say, server: names, missed: 2, heart: heart, at: time) }
+        if second { return give(1 - score.serverNow, ends: ends, server: names, missed: 2, heart: heart, at: time) }
         second = true
         changed(time)
         return say ? Calls.faulted() : []

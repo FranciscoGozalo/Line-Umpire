@@ -4,7 +4,7 @@
    Every page is made the same way: its title, the narrator's line as its headline (a sentence at a time, as they are said),
    its figures, and at the foot what the umpire calls. Who is playing is on screen throughout, large as the reel opens and
    again at the result, small at the top between; each side has its own colour there and in every figure after. */
-import { NAME } from '../src/core/brand.js';
+import { NAME, PROMISE } from '../src/core/brand.js';
 import { bend, curve } from '../src/core/chart.js';
 import { BADGE, CREDIT } from './badge.js';
 import { APPLE, SKIES } from '../src/core/skies.js';
@@ -628,7 +628,7 @@ export function bookends(ctx, day, ms, ending) {
       ctx.restore();
     };
     words(NAME, sizeFor(ctx, NAME, INNER, 108, 60, 800), 800, 1050, 280, C.ink);
-    words('Keeps the score. Calls it out loud.', 46, 400, 1144, 440, C.dim);
+    words(PROMISE, 46, 400, 1144, 440, C.dim);
     appStore(ctx, easeOut(prog(ending, 760, 480)));
   }
 }

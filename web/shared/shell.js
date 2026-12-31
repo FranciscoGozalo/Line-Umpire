@@ -4,7 +4,7 @@
    The bar stays at the top as a page scrolls, frosted once anything is under it (site/app.js says when). No page reads the screen's top
    inset: in a browser it is 0, except on iPhone Duo open and upright, where it comes and goes as Safari's own bar does, and a bar padded by
    it would change height as the page is scrolled. Skip to the content is the first thing Tab reaches, seen only then. */
-import { CHROME, PATHS, TAGS, LANGS, WRITTEN, brokerIn, pathIn } from './chrome.js';
+import { CHROME, TAGS, LANGS, WRITTEN, brokerIn, pathIn } from './chrome.js';
 import { BROKER, NAME, SITE } from './site.js';
 import { APP_STORE } from './store.js';
 
@@ -39,7 +39,9 @@ export function shell({ lang = 'en', own = false, title = null, about = null, ma
   const at = path == null ? null : `${SITE}${pathIn(lang, path)}`;
   // the same page in each language, named for the reader's browser and for search engines alike
   const others = path != null && WRITTEN.includes(path) ? [...LANGS.map((l) => [l, l]), ['x-default', 'en']].map(([code, l]) => `<link rel="alternate" hreflang="${code}" href="${SITE}${pathIn(l, path)}">\n`).join('') : '';
-  const picture = `${SITE}/og-v2${PATHS[lang].replace('/', '-')}.jpg`;
+  // the logo, which a chat shows whole in its small square, where a wide picture lost its words (Francisco, 31 December 2026); a new one takes a
+  // new name, since chat apps keep the old one for a link they've seen
+  const picture = `${SITE}/link-v1.png`;
   return `<!DOCTYPE html>
 <html lang="${TAGS[lang]}" data-language="${own ? '' : lang}">
 <head>
@@ -52,10 +54,10 @@ ${others}${index ? '' : '<meta name="robots" content="noindex">\n'}${index && at
 <meta property="og:description" content="${esc(about || c.promise)}">
 <meta property="og:type" content="website">
 <meta property="og:image" content="${picture}">
-<meta property="og:image:width" content="1200">
-<meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="${esc(`${NAME}. ${c.promise}`)}">
-<meta name="twitter:card" content="summary_large_image">
+<meta property="og:image:width" content="600">
+<meta property="og:image:height" content="600">
+<meta property="og:image:alt" content="${esc(NAME)}">
+<meta name="twitter:card" content="summary">
 <meta name="theme-color" media="(prefers-color-scheme: light)" content="#F7F7F3">
 <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0F1512">
 <link rel="icon" href="/icon.svg" type="image/svg+xml">

@@ -100,7 +100,7 @@ for (i, one) in list.enumerated() {
                 call = m.letServe(faults: loud)
                 if m.second != (missed == 1) || m.faults.count != m.won.count || m.shots.count != m.won.count || m.pulse.count != m.won.count { fail("\(at): a let is on the wrong serve") }
             } else {
-                call = m.give(Int(String(tap))!, ends: ends, faults: loud, server: names, shot: shot, heart: heart, at: time)
+                call = m.give(Int(String(tap))!, ends: ends, server: names, shot: shot, heart: heart, at: time)
             }
             check("tap \(k + 1), \(tap)", [said(call).joined(separator: " = ")], [heard[k]], at)
         }

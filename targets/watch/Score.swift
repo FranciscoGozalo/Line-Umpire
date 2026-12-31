@@ -69,6 +69,10 @@ struct Score: Equatable {
     var tiebreak: Tiebreak? = nil
     var over = false
     var winner: Int? = nil
+    /// How many games in a row have ended with the short call, the last among them (score.js QUIET): never more than three,
+    /// and never at eight games to seven, which has no recording.
+    private(set) var quiet = 0
+    static let mostQuiet = 3
 
     init(server: Int = 0, format: Format = Format()) {
         self.server = server
@@ -122,13 +126,16 @@ struct Score: Equatable {
             return
         }
         points = [0, 0]
+        quiet = side == server && games[0] + games[1] > 1 && games[side] < 8 && quiet < Score.mostQuiet ? quiet + 1 : 0
         server = 1 - server
         let odd = (games[0] + games[1]) % 2 == 1
         if odd { end = 1 - end }
         if games[side] >= format.games && games[side] - games[1 - side] >= 2 {
+            quiet = 0
             endSet(side, nil, match: false, &events)
             startFinal(&events)
         } else if games[0] == format.games && games[1] == format.games {
+            quiet = 0
             tiebreak = Tiebreak(to: Format.tiebreakTo, first: server, end: end, match: false)
             events.append(.tiebreak(match: false))
         }

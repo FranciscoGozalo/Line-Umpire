@@ -22,6 +22,11 @@ export const FORMAT = { sets: 3, games: GAMES, final: 'set', deciding: false, ti
 
 const other = (side) => 1 - side;
 
+/* A game's end is called short where whoever served has won it, as is expected, and with the players' names where serve was broken; and with
+   the names again after so many short ones in a row, so that they are never away for long. Eight games to seven, a pro set's last
+   score but one, is never short: it has no recording. */
+export const QUIET = 3;
+
 const matchTiebreak = (first, end) => ({ to: MATCH_TIEBREAK_TO, first, end, match: true });
 
 export function newScore({ server = 0, format = {} } = {}) {
@@ -37,6 +42,7 @@ export function newScore({ server = 0, format = {} } = {}) {
     tiebreak: all.games ? null : matchTiebreak(server, 0), // { to, first, end, match } while one is being played
     over: false,
     winner: null,
+    quiet: 0, // how many games in a row have ended with the short call, the last among them (calls.js brief)
   };
 }
 
@@ -92,14 +98,17 @@ function endGame(s, winner, events) {
     return;
   }
   s.points = [0, 0];
+  s.quiet = winner === s.server && s.games[0] + s.games[1] > 1 && s.games[winner] < 8 && s.quiet < QUIET ? s.quiet + 1 : 0;
   s.server = other(s.server);
   const odd = (s.games[0] + s.games[1]) % 2 === 1;
   if (odd) s.end = other(s.end);
   const { games } = s.format;
   if (s.games[winner] >= games && s.games[winner] - s.games[other(winner)] >= 2) {
+    s.quiet = 0;
     endSet(s, winner, events, null);
     startFinal(s, events);
   } else if (s.games[0] === games && s.games[1] === games) {
+    s.quiet = 0;
     s.tiebreak = { to: TIEBREAK_TO, first: s.server, end: s.end, match: false };
     events.push({ type: 'tiebreak', match: false });
   }

@@ -508,7 +508,7 @@ final class Umpire: NSObject, ObservableObject {
         drop()
         let was = next.score
         next.heard(Pulse.shared.drain())
-        let call = next.give(side, ends: says.ends, faults: says.faults, server: says.server, shot: shot, heart: Pulse.shared.heart)
+        let call = next.give(side, ends: says.ends, server: says.server, shot: shot, heart: Pulse.shared.heart)
         match = next
         light(side)
         landed(was, call, shot: shot, arm: arm)
@@ -594,9 +594,8 @@ final class Umpire: NSObject, ObservableObject {
         let big = match.score.games != was.games || match.score.sets.count != was.sets.count
         WKInterfaceDevice.current().play(match.isOver ? .success : arm ? .notification : big ? .directionUp : double ? .directionDown : .click)
         if match.setup.format.timed && match.rest > 0 { startRest(match.rest, from: Date()) }
-        // a double fault is named on the screen, unless what it led to needs the room
-        let score = call.filter { $0 != Calls.faulted()[0] }
-        said(call, shown: double && !big ? [Line("Double fault.", "")] + score : score, shot: shot)
+        // a double fault is named on the screen and called as the score alone, unless what it led to needs the room
+        said(call, shown: double && !big ? [Line("Double fault.", "")] + call : call, shot: shot)
         if match.isOver { finish() } else { played() }
     }
 

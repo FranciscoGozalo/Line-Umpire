@@ -129,6 +129,17 @@ tennis broker"), wherever it is given whole (`src/core/brand.js`); under its ico
     shown, letter for letter; shared again unchanged, it's the same file. One that can't be made says so, with Try Again. What is shown
     of a kept summary goes by what it says (`useSummary`), and a test holds the page to making its report in one place only. A walk
     shares the report of a match Apple's model wrote up (`summary=apple`), and fails on the page as it was.
+  - *Several matches in one, for any of the players* (Francisco, 31 December 2026: "based on my own selection of matches… it could be based on the day. But
+    could also be based on the matches that I select from the list from my history… how did I do overall… and also be able to generate reports for the
+    players"): the report button at the top of History, on a player's page, and Report on Several Matches under a match's own. `Choose.js` has History
+    by day, the latest day ticked already and a whole day a tap; one match ticked is its own report, more are one Overall Report (`Overall.js`,
+    `src/core/overall.js`, `overallreport.js`): the matches won and every score on its cover, how it went in words, each match a line, everybody's
+    figures, and all their points together. Report for names whose it is, and all of it is then told from their side of the net (`turned` in
+    `match.js`); a match's own report has either side's too. A table too long for a page breaks between two rows. Never what Apple Watch measured.
+  - *What is sent says what it is* (`src/core/sending.js`; the same day, of WhatsApp: "the mini image is the logo, of the app, and then the text is
+    relatable to whatever is being shared"): a match's link goes in one message with a sentence, "Follow Morag v Sam live, point by point:" or
+    "Morag won 6–4 against Sam. Here’s the whole match:", with the names as they are to be shared; and a report's file is called by who, what and when,
+    "Morag & Ewan, 4 Matches, 22 Dec 2026.pdf", as a chat shows a file by its name. The link's preview is the website's (below).
   - *While a reel is made*, its own pages are drawn in its frame, muted, as they were from the start (Francisco, 28 December 2026: "On
     sharing reel, renove the generating ball bouncing animation, leave the mute rendering of the pages on mute as it was originally"). A
     rally, one ball over a net, was drawn over that frame and over a report's from 27 December ("on the "space" where they'll be add an
@@ -872,7 +883,7 @@ change in `studio/`. `node tools/film.mjs` films a reel here from an invented ma
 
 **Every line is one recording, read whole** (Francisco, 27 December 2026: "it should be the full line recorded and not stitched
 together, no? From the times we tried this before they never sounded correct"). What names nobody is in iPhone's app from the start, so a
-call begins at once and needs no signal: 241 lines (`recordings()` in `src/core/calls.js`), `assets/voice/<id>.wav`, copied into it by
+call begins at once and needs no signal: 256 lines (`recordings()` in `src/core/calls.js`), `assets/voice/<id>.wav`, copied into it by
 `npm run voice` (which needs ffmpeg). What has a player's name in it is recorded whole for that match, as below.
 
 **The delivery never changes; the words do** (Francisco, 27 December 2026: "The intonation should always be the same that the tennis
@@ -885,6 +896,19 @@ broker uses, what should vary, where required is the text"; "scores are always t
   the game): "Game, Ana." and "Game to Ana."; "Ana to serve." and "Ana serving."; "Change ends.", "Change ends, please." and "Players, change
   ends."; "Time.", "Time, please." and "Time, players."; and so for a set, a tie-break, the start and the end. A warm-up, called once a match,
   has five ways to start and six to end.
+- **A game's end is called short where serve was held, and with the names where it was broken** (Francisco, 31 December 2026, after four matches
+  with it: "just call the score based on who's going to serve next… every so often you do this, and from time to time you do call the full
+  player names"; "I'm happy to be challenged"): "Sam to serve. Three–four." is the next server's name first, as the figures mean nothing until
+  it is known whose they are, then the games from that side (`gamesShort` in `src/core/calls.js`, `Calls.swift`). The names, "Game, Sam. Sam
+  leads four games to three.", are for a set's first game, a break, the end of a set, and once after three short calls in a row (`quiet` in
+  `src/core/score.js` and `Score.swift`, `QUIET`), so that they are never away for long. At 6–4 a set reads 70 words where it read 103. It says who
+  serves whether or not Who Serves is on in Settings, and that once. A side with no name typed keeps the names' call; one whose name isn't
+  recorded is heard as "Game. Three–four."; and eight games to seven, a pro set's last score but one, is never short, as it has no recording.
+  The fifteen scores it needed ("Love–two" to "Five–six") were recorded on 31 December in two passages (224 credits), each beginning and ending on scores
+  there already, so that they could be measured against them.
+- **A double fault is called as the score it makes** (the same day: "instead of saying fold and then giving the players the new score, I think it
+  would be better to just jump into the new score altogether"): "Fault." is for a first fault alone. The Watch's screen still says Double
+  fault, under a tap of its own.
 - **Read as passages, then parted.** Asked for one at a time, lines as short as "Fifteen–love." came out up to two and a half semitones
   apart, some with a gap inside the score; the sentences within one of The Tennis Broker's own calls stay within about one. So they are read
   as those calls are, about ten to a passage with a long pause between, and parted at the pauses (`src/core/passage.js`). It costs about half as
@@ -1344,8 +1368,8 @@ for reading a players list (src/broker.js).
   `shared/store.js`: empty, the page says "Coming soon to the App Store."; set, Apple's badge stands at the opening and the close, and the
   bar offers Get the App between them. `public/site/` is made by `tools/pictures.mjs` from the app's web export, the Watch simulator's
   pictures and Apple's device images, which are Apple's and not kept here. `tools/look.mjs` photographs and measures every page at seven widths, light and dark (it fails if
-  anything is wider than its screen, or a device's picture is under the 200 points Apple asks for), `tools/try.mjs` tries everything that plays and the bar before and after the app is on sale, in the three languages, `tools/og.mjs`
-  makes the link's picture, and `test/site.test.mjs` fails on any page without the bar, the footer or the skip link. No price is on it.
+  anything is wider than its screen, or a device's picture is under the 200 points Apple asks for), `tools/try.mjs` tries everything that plays and the bar before and after the app is on sale, in the three languages,
+  and `test/site.test.mjs` fails on any page without the bar, the footer or the skip link. No price is on it.
   Live as it reads now since 29 December 2026 at 23:49 UTC (deploy 6b3445da, from `claude/umpire` 2cc65d6: one match from toss to reel, the
   reel playing inside iPhone with its sound), its narrator since 30 December at 00:12 (6b344abf, from 7136172, with Claude and Anthropic out
   of the Privacy Policy and the Terms), what two readings of the whole site found put right at 02:05 (6b346682, from fade8c9), no word
@@ -1354,10 +1378,15 @@ for reading a players list (src/broker.js).
   the letters alone. An iPhone that stops at iOS 16 (8 and X) has no `light-dark()`: `build.mjs` says the page's colours once more
   without it, for those browsers alone, or the languages' menu, a message and signing in are seen through (found and put right the same
   morning). To see the site as such an iPhone draws it, spell `light-dark(` differently in a copy of `dist/style.css`.
+- **A link's preview is the logo and what is behind it** (Francisco, 31 December 2026, above): WhatsApp shows a picture in a small square, where a wide one with
+  the promise lost its words, so every page has the logo, square (`public/link-v1.png`; a new picture takes a new name, since chat apps keep the
+  old one for a link they've seen). A match's link says "Morag v Sam, live" and "Follow every point in your browser. No app needed.", or who won, the day
+  and "See how it was won, game by game." (`said` in `site/match.js`). One being played never gives the score: a chat keeps what it was sent, and it would be
+  wrong by the next game.
 - **The promise is "Your own umpire, on every court."** (Francisco chose it on 28 December 2026; until then, "Your score, called out
-  loud."). It is `shared/chrome.js` `promise`: the first page's headline and its close, every page's title, the link's picture
-  (`public/og-v2.jpg`; a new picture takes a new name, since chat apps keep the old one for a link they've seen) and the app's own welcome
-  (`src/screens/Home.js`). It is two lines at every width, "Your own umpire," and "on every court.": the type is sized from the room
+  loud."). It is `shared/chrome.js` `promise`: the first page's headline and its close, every page's title, the app's own welcome
+  (`src/screens/Home.js`), its reports' covers and, since 31 December 2026, a reel's last page, which had kept a line of its own, "Keeps the score. Calls
+  it out loud." (Francisco: "the headliner underneath the name of the app is still the old one"; `PROMISE` in `src/core/brand.js`). It is two lines at every width, "Your own umpire," and "on every court.": the type is sized from the room
   there is (`site/first.css`). The App Store's subtitle stays "Your score, called out loud.": the promise is 32 characters and Apple
   allows 30, and the subtitle stands under a name that already says Umpire.
 - **Its ground is the app's** (the same day): the fine lines of a ball's seam at every page's top right, and their echo, turned over and

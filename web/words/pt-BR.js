@@ -84,6 +84,8 @@ const strings = {
   'Longest Run': 'Maior sequência', '{n} in a row': '{n} seguidos', 'Points won by {who}': ({ who }) => `Pontos ganhos por ${joined(who)}`, 'Match Points Saved': 'Match points salvos', 'By {who}': ({ who }) => `Por ${joined(who)}`,
 
   // its line
+  '{match}, live': '{match}, ao vivo', 'Follow every point in your browser. No app needed.': 'Acompanhe cada ponto no navegador. Não precisa de app.',
+  'See how it was won, game by game.': 'Veja como foi a vitória, game a game.', 'See how it went, game by game.': 'Veja como foi, game a game.',
   'Point by point': 'Ponto a ponto', 'The match point by point': 'A partida ponto a ponto', 'The match so far, point by point': 'A partida até aqui, ponto a ponto',
   '{a} points behind': '{a} pontos atrás', '{a} points ahead': '{a} pontos na frente', '{a} match point': '{a} match point', '{a} match points': '{a} match points', saved: 'salvos', 'saved, one': 'salvo',
   'First set': 'Primeiro set', 'Second set': 'Segundo set', 'Third set': 'Terceiro set', '1st': '1º', '2nd': '2º', '3rd': '3º', 'Tie-break': 'Tie-break', TB: 'TB', 'Match tie-break': 'Super tie-break', 'Pro set': 'Pro set', 'One set': 'Um set',

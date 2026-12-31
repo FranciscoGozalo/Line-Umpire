@@ -5,6 +5,7 @@ import { Share, StyleSheet, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { addressOf, follow, linkTo, unlink, useAccount } from '../account';
 import { isOver } from '../core/match';
+import { sentWith } from '../core/sending';
 import { previewScreen } from '../preview';
 import { codeOf } from '../qr';
 import { writesState } from '../summary';
@@ -31,7 +32,7 @@ export default function Link({ go, back, id }) {
   const [ask, sheet] = useAsk();
   const playing = !!now && now.id === id && !isOver(now);
   const match = playing ? now : matches.find((m) => m.id === id);
-  const { names, row } = useNamed(match || null);
+  const { shown, names, row } = useNamed(match || null);
   const token = links[id];
   useEffect(() => { if (!match) back(); }, [!match]);
   // chosen after it has been sent, it changes what the link shows
@@ -39,7 +40,8 @@ export default function Link({ go, back, id }) {
   if (!match) return null;
   const send = async () => {
     const address = playing && live !== id ? await follow(names) : await linkTo(id, names);
-    if (address) Share.share({ url: address }).catch(() => {});
+    // one message, the sentence with its link: sent as two things, an app may take only one of them
+    if (address) Share.share({ message: sentWith(shown, playing, address) }).catch(() => {});
   };
   const stop = () => ask({ title: playing ? 'Stop Following?' : 'Stop Sharing?', message: 'The link stops working immediately for everyone who has it.', confirm: 'Stop', onConfirm: () => unlink(id) });
   return (

@@ -955,6 +955,52 @@ const WALKS = {
     await w.out();
     await w.sees('History');
   },
+  /* A report of several matches (Francisco, 31 December 2026: "it could be based on the day… also be able to generate reports for the players"):
+     from History, the latest day ticked already; for any of those who played; and the same from a player's own page. */
+  'one report of a day’s matches, for any of the players': async (w) => {
+    await w.open('?screen=home&past=day');
+    await w.tab('History');
+    await w.tap('Report on several matches');
+    await w.sees('Choose Matches');
+    await w.sees({ button: 'Continue with 4 Matches' });
+    await w.pick(/^The whole of /);
+    await w.sees({ button: 'Choose at Least One' });
+    await w.pick(/^The whole of /);
+    await w.tap('Continue with 4 Matches');
+    const cover = () => w.page.evaluate(() => { const all = [...document.querySelectorAll('iframe')]; const d = all.length ? all[all.length - 1].srcdoc : ''; return d.replace(/<style[\s\S]*?<\/style>/g, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' '); });
+    const reads = async (words, not) => { for (let i = 0; i < 40; i++) { const x = await cover(); if (x.includes(words) && !(not && x.includes(not))) return; await new Promise((ok) => { setTimeout(ok, 100); }); } throw new Error(`the cover isn't ${words}: ${(await cover()).slice(0, 300)}`); };
+    await w.sees({ button: 'Share Report' });
+    await reads('Morag &amp; Ewan');
+    const first = await cover();
+    if (await w.page.evaluate(() => typeof globalThis.umpireReport === 'string')) throw new Error('a report was made before it was shared');
+    // hers, from the other side of the net
+    await w.page.getByRole('checkbox', { name: 'Priya' }).or(w.page.getByRole('radio', { name: 'Priya' })).first().click({ timeout: 4000 });
+    await w.page.waitForFunction((was) => { const all = [...document.querySelectorAll('iframe')]; return all.length && all[all.length - 1].srcdoc.indexOf('Priya') < all[all.length - 1].srcdoc.indexOf('Morag') && was; }, first.length, { timeout: 8000 });
+    await w.tap('Share Report');
+    await w.page.waitForFunction(() => typeof globalThis.umpireReport === 'string', null, { timeout: 8000 });
+    const whole = await w.page.evaluate(() => globalThis.umpireReport);
+    if ((whole.match(/<section class="page/g) || []).length < 3) throw new Error('the report that was shared is not the whole of it');
+    // and back the way it came, with the same ticked; one alone is that match's own report
+    await w.out();
+    await w.sees({ button: 'Continue with 4 Matches' });
+    await w.pick(/^The whole of /);
+    await w.page.getByRole('checkbox').nth(1).click({ timeout: 4000 });
+    await w.tap('Continue with 1 Match');
+    await w.sees({ button: 'Share Report' });
+    await w.out();
+    await w.out();
+    await w.sees('History');
+    // from a player's page: that player's matches, and theirs the report
+    await w.tab('Players');
+    await w.tap(/^Callum/);
+    await w.tap('Report for Callum');
+    await w.tap(/^Continue with \d Matches/);
+    await w.sees({ button: 'Share Report' });
+    await reads('Priya &amp; Callum');
+    await w.out();
+    await w.out();
+    await w.sees('Callum');
+  },
   /* The sample matches (src/sample.js) are in place of one's own, not among them: what is done to them is theirs alone, and the Watch, the Lock
      Screen and Settings go on with one's own throughout. */
   'sample matches, and one’s own as they were': async (w) => {
