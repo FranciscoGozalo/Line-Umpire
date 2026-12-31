@@ -237,7 +237,7 @@ h3{font-size:12px;line-height:16px;height:26px;color:${SOFT};font-weight:600}
 .set b{font-size:13px;color:${INK};font-weight:600}
 .set span{flex:1;font-variant-numeric:tabular-nums}
 .game{border-top:1px solid rgba(15,21,18,.1);display:flex;align-items:center;gap:10px;font-size:11.5px;line-height:14px;color:${SOFT}}
-.game b{flex:none;width:36px;color:${INK};font-variant-numeric:tabular-nums}
+.game b{flex:none;width:42px;color:${INK};font-variant-numeric:tabular-nums;white-space:nowrap}
 .game span{flex:1;min-width:0}
 .game.broke span{color:${INK};font-weight:600}
 .game .pill{margin-left:4px;vertical-align:1px}

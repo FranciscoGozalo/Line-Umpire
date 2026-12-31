@@ -72,6 +72,9 @@ test('every game has a line of its own, with its points and its time, and each s
       assert.ok(sets.every((s) => /^(\d:)?\d{1,2}:\d\d$/.test(s[3])), sets.map((s) => s[3]).join(' '));
     }
     assert.match(html, new RegExp(`Every game<span>${stats.list.length} games · ${stats.unseen ? '' : `${stats.played} points · `}`));
+    // the score after it on one line, a match tie-break's four figures too (real iOS broke 12–10 in two, 31 December 2026)
+    const room = Number(html.match(/\.game b\{flex:none;width:(\d+)px;[^}]*white-space:nowrap\}/)[1]);
+    assert.ok(games.every((g) => across(g[1], 11.5) * 1.06 <= room), games.map((g) => g[1]).join(' '));
     // and no two of its parts go by one name
     const heads = [...html.matchAll(/<h2[^>]*>([^<]+)/g)].map((x) => x[1]);
     assert.equal(new Set(heads).size, heads.length, heads.join(', '));
