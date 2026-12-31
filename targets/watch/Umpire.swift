@@ -699,13 +699,14 @@ final class Umpire: NSObject, ObservableObject {
     /// it is only taken up while somebody is likely to be waiting for it, as one set up there is (Start).
     private func asked(_ word: NewRules) {
         guard word.at > ruled else { return }
-        ruled = word.at
         if let match, match.id == word.id, !match.isOver {
+            ruled = word.at
             if let until = word.until { court(until: until.map { Date(timeIntervalSince1970: $0 / 1000) }, felt: false) }
             rules(word.format)
         } else if let given = word.match, Match.now() - word.at < Start.fresh {
             if let match, match.id != given.id {
                 guard match.isOver || Match.now() - match.at >= Start.left else {
+                    ruled = word.at
                     refused = word.refusal
                     keep()
                     return tell()
@@ -713,9 +714,12 @@ final class Umpire: NSObject, ObservableObject {
                 if !match.isOver { endMatch(at: match.at) }
                 done()
             }
+            // said with the match in play again, not with the one before it put away
+            ruled = word.at
             // here still, as it was won, and perhaps with what was measured since
             rules(word.format, for: match.map { $0.rev > given.rev ? $0 : given } ?? given)
         }
+        ruled = word.at
         keep()
         tell()
     }

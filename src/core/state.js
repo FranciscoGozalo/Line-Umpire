@@ -171,8 +171,9 @@ export function takeIn(mine, theirs) {
   // another has begun, and how the one before it ended was never heard
   if (was && out.match !== was && out.match.id !== was.id && !isOver(was)) keep(endMatch(was, was.at).match);
   if (out.match && out.match.id === out.cleared) out.match = null;
-  // begun there, or one after it; or not to be, for another match in play
-  if (start && (start.match ? (told && !here && told.id === start.id && !isOver(told)) || theirs.refused === askOf(start)
+  // begun there, or one after it; or not to be, for another match in play. One to be played on has been seen to there whatever came of it: taken
+  // back again, perhaps, before anything of it was heard here
+  if (start && (start.match ? (told && !here && told.id === start.id && !isOver(told)) || theirs.refused === askOf(start) || Number(theirs.ruled) >= start.at
     : (told && told.id >= start.id) || [theirs.finished && theirs.finished.id, theirs.cleared, theirs.refused].includes(start.id))) out.start = null;
   // the Watch says so for as long as it lasts, and no longer
   if (told) {

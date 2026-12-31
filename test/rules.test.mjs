@@ -310,6 +310,11 @@ test('one ended here is played on; another in play there is shown in its place, 
   const on = playUnder(my.matches[0], start.setup.format, {}, m.at + 7000).match;
   const playing = takeIn(away, word(on, on.at + 500, { ruled: start.at }));
   assert.deepEqual([playing.match.won, playing.start, playing.matches.length, playing.ended], [m.won, null, 0, null]);
+  // done there and taken back at once, and only that is heard; or not to be had there after all
+  const back = takeIn(away, word({ ...my.matches[0], rev: on.rev + 1 }, on.at + 9000, { ruled: start.at }));
+  assert.deepEqual([back.start, back.matches.length, isOver(back.matches[0])], [null, 1, true]);
+  assert.equal(takeIn(my, word(null, m.at + 8000, { ruled: start.at })).start, null);
+  assert.equal(takeIn(my, word(null, m.at + 8000, { ruled: start.at - 1 })).start, start);
   // refused
   const other = plays(begun(FORMAT, m.at + 3000), '0');
   const busy = takeIn(my, word(other, other.at + 1000, { refused: askOf(start) }));
