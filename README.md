@@ -1202,17 +1202,20 @@ broker uses, what should vary, where required is the text"; "scores are always t
   app archived by GitHub's Mac from 555d2cb, run 52609440775, and signed here), on Francisco's "Do everything yourself": "Tennis Umpire" under
   the icon; the double pinch a let while Raised Arm is on; Double Twist for an ace, with Practise and its readings; Receiving Side asked once a set
   in doubles; the heart's line kept all through a match. The same runtime as 1.5.0 (16) and (17), so an update reaches the three.
+- **The twenty-fourth update to 1.5.0**, sent on 31 December 2026 at 20:59 UTC to builds 16 to 24 (update group
+  `20cad05f-9b5a-4127-a3ad-16628420f356`, from `claude/umpire` e31b2b7; JavaScript only): a match tie-break's score on one line in Every game,
+  which real iOS had broken in two (run 53032002510), as only a real print showed.
 - **The twenty-third update to 1.5.0**, sent on 31 December 2026 at 20:32 UTC to builds 16 to 24 (update group
   `7a22eaf4-ef83-4968-a28b-14f0046c87d0`, from `claude/umpire` 8550e85; JavaScript only; Francisco: "White Border, build it and send the update"):
   the cover of both reports (above). Checked here: 513 tests and the Watch's 89, 60 walks, 36 covers laid out for every kind of match and name,
-  Share's pages at the six shapes in light and dark, and both reports printed by Chromium; real iOS prints it in run 53033902015, to be looked at.
+  Share's pages at the six shapes in light and dark, and both reports printed by Chromium; and by real iOS, one match's, as it is shown (run 53033902015).
   The website's sample cover, made again to match, went live that evening on his "Yes, update the website with the new cover" (deploy 6b36c1ba).
 - **The twenty-second update to 1.5.0**, sent on 31 December 2026 at 20:22 UTC to builds 16 to 24 (update group
   `3f5f2119-4621-4ce5-8954-7c3d2257345b`, from `claude/umpire` bcfb50d; JavaScript only; Francisco: "Build for both, turn it on"): Coach's Notes
   at the end of both reports, a report's pages in its cover's colour, and its words by Apple's larger model once a build may ask it (all above).
   Checked here: 512 tests and the Watch's 89, 60 walks, one of them turning the notes off, both report pages in light, dark and at the largest
-  words, and the pages printed by Chromium in six colours. Sent before real iOS had printed them, as he has asked where little can go wrong (run
-  53032002510, to be looked at).
+  words, and the pages printed by Chromium in six colours. Sent before real iOS had printed them, as he has asked where little can go wrong; it
+  printed them right within the hour, but for a tie-break's score (run 53032002510; the twenty-fourth).
 - **The twenty-first update to 1.5.0**, sent on 31 December 2026 to builds 16 to 24 (update group `7f638c6a-0855-4df3-9641-96e98eb41c93`, from
   `claude/umpire` 7518eed; JavaScript only; Francisco: "Send it all"): a report doesn't end in a page of one line. On builds before 24 it brings
   iPhone's Match Rules and Play On too, which say there to open the latest version on Apple Watch.
