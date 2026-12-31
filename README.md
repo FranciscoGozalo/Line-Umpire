@@ -1172,6 +1172,14 @@ broker uses, what should vary, where required is the text"; "scores are always t
   app archived by GitHub's Mac from 555d2cb, run 52609440775, and signed here), on Francisco's "Do everything yourself": "Tennis Umpire" under
   the icon; the double pinch a let while Raised Arm is on; Double Twist for an ace, with Practise and its readings; Receiving Side asked once a set
   in doubles; the heart's line kept all through a match. The same runtime as 1.5.0 (16) and (17), so an update reaches the three.
+- **1.5.0 (24)**, sent to TestFlight on 31 December 2026 at 18:33 UTC (Francisco, asked: "Yes"): a match's rules changed as it is played, and one that is over
+  played on (above), on Apple Watch and on iPhone. Made from 5fbcb5b without one of Expo's builds (archive run 53013749583), signed here, sent with
+  `eas submit`; Expo's number is 24, the unsigned app deleted from GitHub. Attached to the App Store draft, not submitted. The website went up just before it (9664c80,
+  deploy 6b369cb6): Help, and the site's own page, in three languages. Checked here: 497 tests and the Watch's, 60 walks, the pages at the six shapes in light,
+  dark and at Larger Text. On watchOS, on the largest and the smallest Watch (runs 53010853093, then 53013731322): why rules can't be had was
+  below the fold and under a button nobody could read, so it is said under Length, and a button that can't be used is grey with its words
+  to be read (`MainButton`). Touched there by a finger: a match stopped and played on, its score as it was (`testRules`, run 53013754534), which then swiped past the
+  switch it meant to touch; asked again as run 53016431531. Not tried by anyone: a real pair of iPhone and Apple Watch.
 - **1.5.0 (23)**, on TestFlight since 31 December 2026 at 17:30 UTC (Francisco: "Yes, send to test flight"), after his first day of matches with it: a double
   fault called as the score it makes, and nothing else; a game called shortly where serve was held; one report of several matches, for any of its players; a
   link that goes with a sentence and its own picture; and the promise as a reel's last page has it. Made from e7f6801 without one of Expo's builds (archive run
