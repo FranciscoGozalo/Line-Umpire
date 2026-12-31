@@ -324,10 +324,32 @@ tennis broker"), wherever it is given whole (`src/core/brand.js`); under its ico
     drawn with the arm up for a second or less is taken. What can be: an arm that stays straight up and quite still for longer than
     that for something else (pointing at a high lob, a hand held to a cap). A closed hand with a finger up can't be told: watchOS gives an
     app the arm's movement and one gesture, its own Double Tap, and nothing of the hand's shape. Still drawn, not measured.
-    A Watch from before 1.5.0 (17) takes none of them. Each is kept by the Watch
+    A Watch from before 1.5.0 (17) takes none of them; from 1.5.0 (22) they are the Watch's own (`Raise.Feel`), and iPhone goes on saying
+    them for one from before it. Each is kept by the Watch
     within what makes sense. It is not listened to for three seconds after anything else was done, nor while ends are changed.
     With the wrist down it needs Match as a Workout, which keeps the app running. The motion is read on the Watch, thirty times a
     second, only during a match and only with this on; none of it is kept or sent.
+
+    **Calibrated to its wearer**, from 1.5.0 (22) (Francisco, 31 December 2026: "That's a great idea, set a calibration for the raised arm to
+    increase accuracy and be set to the user's preference", then "Make it 10"). *Calibrate Raised Arm*, under its switch in Options, above
+    Practise: ten raised arms as they would raise one for a fault, each tapped on the wrist as in a match, then ten serves as they serve,
+    then "All Set" with how long to hold it up and how long their own arm stays up in a serve (`CalibrateArmView` in
+    `targets/watch/Practise.swift`; the learning is `targets/watch/Calibration.swift`, no screen in it). What it finds:
+    - how they raise it: how far up (12° below where theirs is, never more than everybody's), how steady, how fast and from where, each a
+      little easier than the second least of the ten, as one may be unlike the rest;
+    - how long to hold it: the longest any of the ten serves would have been taken for a raised arm, by the very code a match goes by, and
+      0.2 of a second more; 0.7 at the least, everybody's 1.2 where fewer than five serves were seen. One serve far longer than the rest (a
+      hand to a cap) is left out. Past 1.8 seconds it says Too Alike and changes nothing.
+    One hold whoever is serving, so that the tap always comes at the same moment. It works on either arm: the one that hits is seen to serve
+    by how fast it goes through. It is for the wrist it was made on (`Taught.left`): on the other, everybody's numbers stand and Options says
+    to calibrate again. The arms are held only until it is worked out; what is kept is the numbers, on the Watch, over iPhone's, which is
+    never told of them. The arrow at the top of its page resets it, asked first. With no serve seen for a minute it says what counts as one
+    and offers Finish Now, so a player whose serve can't be seen isn't stuck there. A workout of its own keeps the Watch awake to it, as
+    Practise Raised Arm's does, for ten minutes between one arm and the next.
+    `test/calibration.test.mjs` draws two hundred players at random (how each raises, how each tosses, for how long, every one a little unlike
+    the last), calibrates each on ten and ten, and tries it on sixty arms it hasn't seen: over 99% of their raised arms count, and under 0.5%
+    of their serves (under 1.5% where each of theirs is as unlike the last as nearly twice that), against 80 to 95% and 3 to 10% by everybody's
+    numbers. Drawn, still: Francisco's own arm is what it waits for.
 
     It is on or off in three places, the later word standing in all of them (`src/core/arm.js`; the Watch's `armAt`): Options;
     the page under the court during a match (Francisco: "On the watch, after a match starts, theres no way to enable/disable
