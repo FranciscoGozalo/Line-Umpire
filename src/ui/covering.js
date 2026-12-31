@@ -56,7 +56,7 @@ export function useCovering() {
     look, tint, laid, ground: standsOn && laid ? ground.data : null, of: [paint.colour, paint.hue, standsOn, laid].join('|'),
     choices: (
       <>
-        <Section title="Cover colour" footer="Used for your side and the cover. The other side stays white.">
+        <Section title="Colour" footer="Used for the cover, and for your side on every page.">
           <Panel><Colours {...paint} onChange={(p) => { setPaint((was) => ({ ...was, ...p })); choose(p); }} /></Panel>
         </Section>
         <Section title="Cover background">

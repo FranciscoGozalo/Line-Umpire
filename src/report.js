@@ -8,7 +8,7 @@ import { PAPER, coverOf, reportOf } from './core/report';
 import { matchFile, overallFile } from './core/sending';
 import { beganAt, dayKey, dayOf, fileDay, daysOf, wholeDayOf } from './when';
 
-// What it is made of, with its cover's choices: { look, ground, code } (core/report.js)
+// What it is made of, with its cover's choices: { look, ground, code }, and Coach's Notes: { notes } (core/report.js)
 const told = (match, paragraphs, cover) => ({ day: wholeDayOf(match.id), time: beganAt(match.id).time, paragraphs, ...cover });
 // Its cover by itself, to be looked at while its choices are made: nothing is made of it, and nothing kept.
 export const coverPage = (match, cover) => coverOf(match, told(match, [], cover));
@@ -22,6 +22,8 @@ export const makeReport = (match, paragraphs, cover) => made((printed) => report
 /* A report of several matches (core/overallreport.js), o being core/overall.js overallOf's: its cover by itself, and the whole of it as a file, named
    after whose it is, so that each player's can be told from the others'. */
 const put = (o, cover) => { const [a, z] = [o.each[0], o.each[o.each.length - 1]].map((x) => x.match.id); return { day: daysOf(a, z), one: dayKey(a) === dayKey(z), when: (id) => ({ day: dayOf(id), time: beganAt(id).time }), ...cover }; };
+// the day they were all played on, in words, or null where they were on several
+export const dayWhole = (o) => { const { day, one } = put(o); return one ? day : null; };
 export const overallCover = (o, cover) => overallCoverOf(o, put(o, cover));
 export const makeOverall = (o, cover) => made((printed) => overallReportOf(o, { ...put(o, cover), printed }), overallFile(o, fileDay(o.each[0].match.id, o.each[o.each.length - 1].match.id)));
 

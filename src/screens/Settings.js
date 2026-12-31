@@ -88,7 +88,7 @@ function Larger() {
   const [on, setOn] = useState(() => offered && largerOn());
   if (!offered) return null;
   return (
-    <Section title="Apple Intelligence" footer="Apple’s larger model writes each match’s summary, and what your figures in Trends mean, on Apple’s servers. It’s sent the score and those figures, never a name or anything Apple Watch measured. When this is off, they’re written on this iPhone.">
+    <Section title="Apple Intelligence" footer="Apple’s larger model writes each match’s summary, the words in your reports and what your figures in Trends mean, on Apple’s servers. It’s sent the score and those figures, never a name or anything Apple Watch measured. When this is off, they’re written on this iPhone.">
       <Rows><SwitchRow title="Private Cloud Compute" value={on} onChange={(v) => { setLarger(v); setOn(v); }} /></Rows>
     </Section>
   );

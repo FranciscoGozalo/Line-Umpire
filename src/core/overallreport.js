@@ -3,14 +3,17 @@
    words; every match, a line each; who led from the first point of the first to the last of the last; every number; and everyone in them side
    by side. Each player can have theirs: the same matches, from their side.
 
-     overallReportOf(o, { day, when, look, ground, printed })   the pages, as one HTML document (src/report.js makes a PDF of it)
+     overallReportOf(o, { day, when, look, ground, notes, paragraphs, printed })   the pages, as one HTML document (src/report.js makes a PDF of it).
+                                                                notes: Coach's Notes (coach.js), last; paragraphs: how it went, where Apple's
+                                                                larger model wrote it (coached.js), else in Umpire's own words
      overallCoverOf(o, { … })                                   its cover by itself
        o: overall.js overallOf's; day: when it all was, in words; one: whether that is a single day; when: (id) => { day, time } of a match */
 import { flowIn } from './chart.js';
 import { partsOf, unseenWords } from './figures.js';
+import { notesOf } from './coachpage.js';
 import { formatWords } from './match.js';
 import { scoreOf, toldOf } from './overall.js';
-import { GREEN, INK, SOFT, WIDE, aloneOf, broken, cap, coverColours, esc, fitted, frontOf, lines, numbersOf, printedOf, tilesOf, wordsOf } from './report.js';
+import { INK, SOFT, WIDE, aloneOf, broken, cap, coverColours, esc, fitted, frontOf, lines, numbersOf, printedOf, tilesOf, wordsOf } from './report.js';
 import { long, percent } from './stats.js';
 
 export const TITLE = 'Overall Report';
@@ -21,9 +24,12 @@ const share = ({ won, of }) => (of >= FEW ? `${percent(won, of)}%` : '–');
 const outOf = ({ won, of }) => (of ? `${won} of ${of}` : '–');
 const rival = (o) => o.foes || (o.each.some((x) => x.match.setup.kind === 'doubles') ? 'Opponents' : o.vs.length > 1 ? 'Opponents' : 'Opponent');
 
-export function overallReportOf(o, { day = '', one = false, when = () => ({ day: '', time: '' }), printed = false, look = null, ground = null } = {}) {
+// In doubles with one partner and then another the figures are the pair's, never one player's own, and it says so over them.
+const sideOf = (o) => (o.many || !o.each.some((x) => x.match.setup.kind === 'doubles') ? o.who : `${o.who} & partners`);
+
+export function overallReportOf(o, { day = '', one = false, when = () => ({ day: '', time: '' }), printed = false, look = null, ground = null, notes = null, paragraphs = null } = {}) {
   const blocks = [];
-  const said = toldOf(o, { day: one ? day : null });
+  const said = paragraphs || toldOf(o, { day: one ? day : null });
   blocks.push(wordsOf(one ? 'The day' : 'The matches', said));
   blocks.push(tableOf('Match by match', ...matchRows(o, { one, when })));
   if (o.people.length > 1) blocks.push(tableOf('Player by player', ...peopleRows(o)));
@@ -38,8 +44,9 @@ export function overallReportOf(o, { day = '', one = false, when = () => ({ day:
   // where every match was of one set, its set points are its match points
   const sole = o.each.every((x) => x.match.setup.format.sets === 1);
   const [all, ...rest] = partsOf({ setup: { format: { sets: 1 } } }, o.stats).map((p) => (sole ? { ...p, rows: p.rows.filter((r) => r.title !== 'Set Points Won') } : p));
-  blocks.push(...numbersOf([{ ...all, title: 'All together', rows: [...won, ...all.rows] }, ...rest], [o.who, rival(o)], unseenWords(o.stats)));
-  return printedOf(cover(o, { day, one, when, look, ground }), blocks, runningOf(o, day), { printed, more: STYLE });
+  blocks.push(...numbersOf([{ ...all, title: 'All together', rows: [...won, ...all.rows] }, ...rest], [sideOf(o), rival(o)], unseenWords(o.stats)));
+  if (notes) blocks.push(...notesOf(notes));
+  return printedOf(cover(o, { day, one, when, look, ground }), blocks, runningOf(o, day), { printed, more: STYLE, look });
 }
 
 export function overallCoverOf(o, { day = '', one = false, when = () => ({ day: '', time: '' }), look = null, ground = null } = {}) {
@@ -118,7 +125,7 @@ function matchRows(o, { one, when }) {
   });
   const t = o.stats;
   if (rows.length > 1) rows.push({ h: 28, total: true, cells: ['Overall', o.tally.played ? `<b>${o.tally.won} of ${o.tally.played} won</b>` : '', esc(long(o.tally.minutes)), share(points(t)), share(serve(t)), ...(tapped ? [share(first(t))] : []), esc(outOf({ won: t.breaks.won[0], of: t.breaks.of[0] }))] });
-  return [columns, rows, o.many && o.name ? 'In doubles, these are the pair’s.' : null];
+  return [columns, rows, o.name && o.each.some((x) => x.match.setup.kind === 'doubles') ? 'In doubles, these are the pair’s.' : null];
 }
 
 function peopleRows(o) {
@@ -152,9 +159,9 @@ function lineOf(o) {
   const under = o.ends.map((n, i) => { const [a, b] = [i ? to.x(o.ends[i - 1]) : 0, to.x(n)]; const words = scoreOf(o.each[i]); return words.length * 6 <= b - a - 6 ? `<text x="${((a + b) / 2).toFixed(1)}" y="${h + 18}" font-size="11" fill="${o.each[i].won === false ? SOFT : INK}" text-anchor="middle">${esc(words)}</text>` : ''; }).join('');
   return `<svg width="${w}" height="${h + 26}" viewBox="0 0 ${w} ${h + 26}" style="overflow:visible"><defs><clipPath id="up"><rect x="0" y="0" width="${w}" height="${to.base}"/></clipPath><clipPath id="down"><rect x="0" y="${to.base}" width="${w}" height="${h - to.base}"/></clipPath></defs>
 ${o.ends.slice(0, -1).map((n) => `<path d="M${to.x(n).toFixed(1)} 0V${h}" stroke="${INK}" stroke-opacity="0.14"/>`).join('')}
-<path d="${shut}" fill="${GREEN}" fill-opacity="0.16" clip-path="url(#up)"/><path d="${shut}" fill="${INK}" fill-opacity="0.08" clip-path="url(#down)"/>
+<path class="area" d="${shut}" fill-opacity="0.16" clip-path="url(#up)"/><path d="${shut}" fill="${INK}" fill-opacity="0.08" clip-path="url(#down)"/>
 <path d="M0 ${to.base.toFixed(1)}H${w}" stroke="${INK}" stroke-opacity="0.22"/>
-<path d="${to.path}" fill="none" stroke="${GREEN}" stroke-width="2.4" stroke-linejoin="round" clip-path="url(#up)"/><path d="${to.path}" fill="none" stroke="#6F7A73" stroke-width="2.4" stroke-linejoin="round" clip-path="url(#down)"/>
+<path class="line" d="${to.path}" fill="none" stroke-width="2.4" stroke-linejoin="round" clip-path="url(#up)"/><path d="${to.path}" fill="none" stroke="#6F7A73" stroke-width="2.4" stroke-linejoin="round" clip-path="url(#down)"/>
 ${under}</svg>`;
 }
 
@@ -169,7 +176,7 @@ const STYLE = `
 .sum td b{color:${INK};font-weight:600;font-size:12.5px}
 .sum td small{font-size:10px;line-height:13px}
 .sum td.best{color:${INK};font-weight:700}
-.sum .own td:first-child{color:${GREEN};font-weight:700}
+.sum .own td:first-child{color:var(--own);font-weight:700}
 .sum .total td{border-top:1.5px solid rgba(15,21,18,.45);color:${INK};font-weight:600}
 .sum .pill{margin-left:4px;vertical-align:1px}
 .pill.grey{background:#ECEEEA;color:#56605A}

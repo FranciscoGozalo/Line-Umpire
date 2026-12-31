@@ -86,7 +86,7 @@ test('a reel or a picture can be saved to Photos from the share sheet', () => {
    most it should show the cover only and when clicked on share it should then become the full document". */
 test('a report’s page shows the cover and makes the report only when it is shared, one match’s and several matches’ alike', () => {
   const making = read('src/ui/covering.js');
-  for (const [file, cover, make, paged] of [['src/screens/Report.js', 'coverPage(shown, cover)', 'makeReport(shown, paragraphs, cover)', /\[side, names, covering\.of, [^\]]*JSON\.stringify\(paragraphs\)\]\.join\('\|'\)/], ['src/screens/Overall.js', 'overallCover(o, cover)', 'makeOverall(o, cover)', /\[who\.name, names, covering\.of, [^\]]*\]\.join\('\|'\)/]]) {
+  for (const [file, cover, make, paged] of [['src/screens/Report.js', 'coverPage(shown, cover)', 'makeReport(shown, paragraphs, { ...cover, notes: coach.notes })', /\[side, names, covering\.of, [^\]]*JSON\.stringify\(paragraphs\), coach\.of\]\.join\('\|'\)/], ['src/screens/Overall.js', 'overallCover(o, cover)', 'makeOverall(o, { ...cover, notes: coach.notes, paragraphs: told.paragraphs })', /\[who\.name, names, covering\.of, [^\]]*\]\.join\('\|'\)/]]) {
     const report = read(file);
     // the cover alone, as a still picture of the report's own first page
     assert.ok(report.includes(cover), file);

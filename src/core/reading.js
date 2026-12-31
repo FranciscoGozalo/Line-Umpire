@@ -162,7 +162,7 @@ const tidy = (s) => String(s || '').replace(/\r/g, '').replace(/\*+|__|[`“”"
 const sentences = (s) => s.match(/[^.!?…]+(?:\.(?=\d)[^.!?…]+)*[.!?…]+|[^.!?…]+$/g) || [];
 
 // What can't be said whoever plays, but where it was given.
-const UNSAID = [
+export const UNSAID = [
   ...NEVER, ...STOCK,
   [/\b(forehands?|backhands?|technique|grip|stance|follow[- ]through|topspin|slice|kick serve)\b/i, 'says how they hit the ball, which nobody saw'],
   [/\b(heart|pulse|calori\w*|health\w*|injur\w*|doctor|fatigue\w*|exhaust\w*|weight|dehydrat\w*)\b/i, 'is about their body, which isn’t yours to say'],
@@ -175,7 +175,7 @@ const UNSAID = [
   [/\b(accura\w*|powerful\w*|your (?:toss|pace|spin|swing|power|legs|nerves|focus|movement))\b/i, 'says how they play, which nobody saw'],
 ];
 const MORE = /\b(more|fewer|less)(?: of (?:your|the|those|these|them)| double faults)\b/gi;
-const ADVICE = /\b(you (?:should|need to|must|could try|can try|might want|may want|ought to)|try to|try (?:a|and|hitting|serving|taking)|make sure|consider|work on|working on|focus(?:ing)? on|concentrat\w+ on|practi[sc]\w+|aim(?:ing)? (?:to|for)|remember to|don’t forget|it’s worth (?:trying|working)|to improve)\b/i;
+export const ADVICE = /\b(you (?:should|need to|must|could try|can try|might want|may want|ought to)|try to|try (?:a|and|hitting|serving|taking)|make sure|consider|work on|working on|focus(?:ing)? on|concentrat\w+ on|practi[sc]\w+|aim(?:ing)? (?:to|for)|remember to|don’t forget|it’s worth (?:trying|working)|to improve)\b/i;
 const CAUSE = /\b(because|due to|thanks to|caused by|as a result of|the reason|(?:closely |directly )?(?:linked|tied|related) to)\b/i;
 const HEDGE = /\b(usually|often|can|may|might|tends?|sometimes|could)\b/i;
 const ROSE = /\b(up from|(?:has|have|is|are|’s|’ve|you’re) (?:also |now |been )?(?:gone up|going up|risen|rising|climbed|climbing|increased|increasing|jumped))\b|\bincreased? from\b|\brose\b/i;

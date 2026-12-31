@@ -8,6 +8,7 @@ import { pastMatches } from '../src/core/sample.js';
 import { editMatch, formatWords, resultOf, winnerOf } from '../src/core/match.js';
 import { COLOURS, contrast, lookOf } from '../src/core/looks.js';
 import { coverColours, coverOf as coverAlone, PAPER, PRINTED, reportOf } from '../src/core/report.js';
+import { pageInk } from '../src/core/paper.js';
 import { statsOf } from '../src/core/stats.js';
 import { codeOf } from '../src/qr.js';
 
@@ -177,3 +178,16 @@ test('the cover by itself is the report’s own first page, letter for letter, a
   assert.ok(!whole.includes('html,body{height:100%;overflow:hidden'));
 });
 
+
+test('the pages wear the cover’s colour: Lime’s is the app’s green as it was, and every colour’s small words read', () => {
+  assert.deepEqual(pageInk(null), { own: '#24744F', deep: '#1F5A3D', pill: '#E3F0DC', tile: '#F1F3EC', wash: '#EDF4E6' });
+  assert.deepEqual(pageInk(lookOf('lime')), pageInk(null));
+  const looks = [...COLOURS.filter((c) => c.id !== 'any').map((c) => lookOf(c.id)), ...Array.from({ length: 36 }, (_, i) => lookOf('any', i * 10))];
+  for (const look of looks) {
+    const k = pageInk(look);
+    for (const [ink, on] of [[k.own, '#FDFDFB'], [k.own, k.tile], ['#FFFFFF', k.own], [k.deep, k.pill], [k.deep, k.wash], ['#0F1512', k.wash], ['#5F6963', k.tile]]) assert.ok(contrast(ink, on) >= 4.5, `${look.id} ${look.accent}: ${ink} on ${on} is ${contrast(ink, on).toFixed(2)}`);
+  }
+  const html = reportOf(pastMatches()[0], { look: lookOf('coral') });
+  assert.ok(html.includes(`--own:${pageInk(lookOf('coral')).own}`));
+  assert.doesNotMatch(html, /#24744F|#1F5A3D|#E3F0DC/, 'none of Lime’s left behind');
+});

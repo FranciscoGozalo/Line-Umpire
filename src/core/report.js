@@ -13,6 +13,8 @@
    the cover to stand on; code, the match's link as a code to scan (src/qr.js), where it has one and it was asked for. Pills say what
    is so of a thing in a word: the match's rules and its winner on the cover, a break of serve among the games.
 
+   Its pages wear the cover's colour (paper.js pageInk). notes: Coach's Notes (coach.js), after the figures, on a page of their own.
+
    Every page is laid out here to its own height (A4, in points), and a part that doesn't fit goes whole to the next: a printed page
    never breaks a table in two. */
 import { flowIn, marksOf, placed, setEnds, setWords as underLine } from './chart.js';
@@ -20,28 +22,17 @@ import { clock, partsOf, unseenWords } from './figures.js';
 import { colour, hueOf } from './looks.js';
 import { formatWords, resultOf, sideLabels, winnerOf } from './match.js';
 import { NAME, PROMISE } from './brand.js';
+import { NOTES, notesOf } from './coachpage.js';
+import { INK, PAGE, PAPER, PRINTED, SIDE, SOFT, WIDE, broken, esc, inkIn, lines } from './paper.js';
 import { long, momentsOf, playersTable, setWords, statsOf, taleOf } from './stats.js';
 
-export const PAPER = { w: 595, h: 842 };
-// iOS lays a page out to be printed a quarter wider than its paper and prints it at four fifths (WebKit's smallest print scale),
-// so a document laid out to the paper's own width fills only four fifths of it: for iOS to print, it is laid out that much larger.
-export const PRINTED = 1.25;
-const SIDE = 48;
-export const WIDE = PAPER.w - 2 * SIDE;
+export { PAPER, PRINTED, WIDE, INK, SOFT, esc, lines, broken } from './paper.js';
 const TOP = 82; // where a page's own part starts
 const ROOM = PAPER.h - TOP - 56;
 const GAP = 14; // between one part and the next
-export const INK = '#0F1512';
-export const SOFT = '#5F6963';
-export const GREEN = '#24744F';
 const LIME = '#D7F24A';
 
-export const esc = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-export const lines = (text, each) => Math.max(1, Math.ceil(String(text).length / each)); // how many a text takes, on the safe side
-// and how many a name does in a narrow column, where it breaks between its words and at its hyphens
-export const broken = (text, each) => String(text).split(/ |(?<=-)/).reduce(([n, at], w) => (at && at + w.length > each ? [n + 1, w.length] : [n + Math.floor(Math.max(0, w.length - 1) / each), at + w.length + 1]), [1, 0])[0];
-
-export function reportOf(match, { day = '', time = '', paragraphs = [], printed = false, look = null, ground = null, code = null } = {}) {
+export function reportOf(match, { day = '', time = '', paragraphs = [], printed = false, look = null, ground = null, code = null, notes = null } = {}) {
   const stats = statsOf(match);
   const names = sideLabels(match.setup);
   const { sets } = resultOf(match);
@@ -72,13 +63,24 @@ export function reportOf(match, { day = '', time = '', paragraphs = [], printed 
   if (together <= ROOM) put(together, played.map((x) => `<div style="height:${x.h}px">${x.html}</div>`).join(''));
   else played.forEach((x) => put(x.h, x.html));
 
-  return printedOf(cover({ match, stats, names, sets, winner, day, time, look, ground, code }), blocks, runningOf(names, day), { printed });
+  if (notes) blocks.push(...notesOf(notes));
+  return printedOf(cover({ match, stats, names, sets, winner, day, time, look, ground, code }), blocks, runningOf(names, day), { printed, look });
 }
 
 /* A report whole: its cover, then its parts on as many pages as they take, a part that doesn't fit going whole to the next, but for one that
-   says how it is broken (cut(room) → [what fits, the rest], or null). A last page of nothing but figures that stand by themselves (free) is
-   spared where the pages before it have room for them. running: what stands at the head of every page. */
-export function printedOf(first, blocks, running, { printed = false, more = '' } = {}) {
+   says how it is broken (cut(room) → [what fits, the rest], or null), or that starts a page of its own (fresh). running: what stands at the head
+   of every page. */
+export function printedOf(first, blocks, running, { printed = false, more = '', look = null } = {}) {
+  const from = blocks.findIndex((b) => b.fresh);
+  const pages = from < 0 ? pagesOf(blocks) : [...pagesOf(blocks.slice(0, from)), ...pagesOf(blocks.slice(from))];
+  const all = [
+    first,
+    ...pages.map((of, i) => `<section class="page"><header>${mark(15)}<span>${esc(running)}</span></header><main>${of.map((b) => `<div class="part" style="height:${b.h}px">${b.html}</div>`).join('')}</main><footer><span>${esc(NAME)}</span><span>${i + 2} of ${pages.length + 1}</span></footer></section>`),
+  ];
+  return sheetOf(all, running, { printed, more, look });
+}
+/* A last page of nothing but figures that stand by themselves (free) is spared where the pages before it have room for them. */
+function pagesOf(blocks) {
   const pages = [];
   const rooms = []; // what is left of each
   let left = 0;
@@ -100,11 +102,7 @@ export function printedOf(first, blocks, running, { printed = false, more = '' }
     const to = last.map((b) => { const i = room.findLastIndex((r) => b.h <= r); if (i >= 0) room[i] -= b.h + GAP; return i; });
     if (to.every((i) => i >= 0)) { last.forEach((b, k) => pages[to[k]].push(b)); pages.pop(); }
   }
-  const all = [
-    first,
-    ...pages.map((of, i) => `<section class="page"><header>${mark(15)}<span>${esc(running)}</span></header><main>${of.map((b) => `<div class="part" style="height:${b.h}px">${b.html}</div>`).join('')}</main><footer><span>${esc(NAME)}</span><span>${i + 2} of ${pages.length + 1}</span></footer></section>`),
-  ];
-  return sheetOf(all, running, { printed, more });
+  return pages;
 }
 
 /* Parts a report of one match and one of several (overallreport.js) both have: { h, html }. */
@@ -129,7 +127,7 @@ export function numbersOf(parts, names, more = null) {
 
 const runningOf = (names, day) => `${names.join(' v ')}${day ? `, ${day}` : ''}`;
 // The document its pages stand in. more: styles of its own, after the report's.
-export const sheetOf = (parts, title, { printed = false, still = false, more = '' } = {}) => `<!doctype html><html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=${PAPER.w}${still ? ',user-scalable=no' : ''}"><title>${esc(title)}</title><style>@page{size:${PAPER.w * (printed ? PRINTED : 1)}px ${PAPER.h * (printed ? PRINTED : 1)}px;margin:0}${printed ? `html{zoom:${PRINTED}}` : ''}${STYLE}${more}</style></head><body>${parts.join('')}</body></html>`;
+export const sheetOf = (parts, title, { printed = false, still = false, more = '', look = null } = {}) => `<!doctype html><html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=${PAPER.w}${still ? ',user-scalable=no' : ''}"><title>${esc(title)}</title><style>@page{size:${PAPER.w * (printed ? PRINTED : 1)}px ${PAPER.h * (printed ? PRINTED : 1)}px;margin:0}${printed ? `html{zoom:${PRINTED}}` : ''}${inkIn(look)}${STYLE}${NOTES}${more}</style></head><body>${parts.join('')}</body></html>`;
 
 /* The cover by itself (Francisco, 28 December 2026: "At most it should show the cover only and when clicked on share it should then
    become the full document"): what Share shows while its colour, its photograph and its code are chosen. It is the report's own
@@ -140,10 +138,10 @@ export function coverOf(match, { day = '', time = '', look = null, ground = null
   const first = cover({ match, stats: statsOf(match), names, sets: resultOf(match).sets, winner: winnerOf(match), day, time, look, ground, code });
   return aloneOf(first, runningOf(names, day), look);
 }
-export const aloneOf = (first, title, look, more = '') => sheetOf([first], title, { still: true, more: `html,body{height:100%;overflow:hidden;background:${coverColours(look).foot}}${more}` });
+export const aloneOf = (first, title, look, more = '') => sheetOf([first], title, { still: true, look, more: `html,body{height:100%;overflow:hidden;background:${coverColours(look).foot}}${more}` });
 
 // the umpire's chair, the app's mark (assets/icon.svg), in green on paper and in lime on the cover
-const mark = (size, colour = GREEN) => `<svg class="mark" width="${size}" height="${size}" viewBox="230 90 600 840" fill="none" stroke="${colour}" stroke-width="58" stroke-linecap="round" stroke-linejoin="round"><path d="M290 150V868M290 424H600M290 286H560V424M600 424L768 868M290 606H669M290 756H726"/></svg>`;
+const mark = (size, colour = 'var(--own)') => `<svg class="mark" width="${size}" height="${size}" viewBox="230 90 600 840" fill="none" style="stroke:${colour}" stroke-width="58" stroke-linecap="round" stroke-linejoin="round"><path d="M290 150V868M290 424H600M290 286H560V424M600 424L768 868M290 606H669M290 756H726"/></svg>`;
 
 // The cover's light, in its top right corner: rings of one faint lime each, laid on one another. A gradient that fades to
 // nothing is printed by iOS as a solid disc on a black square (seen in a PDF made on a simulator), where a plain faint colour is kept.
@@ -207,9 +205,9 @@ function lineOf(match, stats, winner) {
   const text = (x, y, t, more = '') => `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" font-size="11" fill="${SOFT}" ${more}>${esc(t)}</text>`;
   return `<svg width="${w}" height="${h + 26}" viewBox="0 0 ${w} ${h + 26}" style="overflow:visible"><defs><clipPath id="up"><rect x="0" y="0" width="${w}" height="${at.base}"/></clipPath><clipPath id="down"><rect x="0" y="${at.base}" width="${w}" height="${h - at.base}"/></clipPath></defs>
 ${ends.slice(0, -1).map((n) => `<path d="M${at.x(n).toFixed(1)} 0V${h}" stroke="${INK}" stroke-opacity="0.14"/>`).join('')}
-<path d="${shut}" fill="${GREEN}" fill-opacity="0.16" clip-path="url(#up)"/><path d="${shut}" fill="${INK}" fill-opacity="0.08" clip-path="url(#down)"/>
+<path class="area" d="${shut}" fill-opacity="0.16" clip-path="url(#up)"/><path d="${shut}" fill="${INK}" fill-opacity="0.08" clip-path="url(#down)"/>
 <path d="M0 ${at.base.toFixed(1)}H${w}" stroke="${INK}" stroke-opacity="0.22"/>
-<path d="${at.path}" fill="none" stroke="${GREEN}" stroke-width="2.4" stroke-linejoin="round" clip-path="url(#up)"/><path d="${at.path}" fill="none" stroke="#6F7A73" stroke-width="2.4" stroke-linejoin="round" clip-path="url(#down)"/>
+<path class="line" d="${at.path}" fill="none" stroke-width="2.4" stroke-linejoin="round" clip-path="url(#up)"/><path d="${at.path}" fill="none" stroke="#6F7A73" stroke-width="2.4" stroke-linejoin="round" clip-path="url(#down)"/>
 ${marks.map((m) => `<circle cx="${m.x.toFixed(1)}" cy="${m.y.toFixed(1)}" r="4" fill="#fff" stroke="${INK}" stroke-width="2"/>${m.words.map((t, i) => text(m.right ? m.left + m.width : m.left, m.top + 13 + i * 17, t, m.right ? 'text-anchor="end"' : '')).join('')}`).join('')}
 ${underLine(match, stats, w).map((x) => text(x.right ? w - 2 : x.left, h + 18, x.words, x.right ? 'text-anchor="end"' : '')).join('')}</svg>`;
 }
@@ -248,7 +246,7 @@ export const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 const STYLE = `
 *{box-sizing:border-box;margin:0;padding:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 body{font-family:-apple-system,system-ui,"Helvetica Neue",Arial,sans-serif;color:${INK};background:#fff;width:${PAPER.w}px;-webkit-text-size-adjust:none}
-.page{position:relative;width:${PAPER.w}px;height:${PAPER.h - 1}px;overflow:hidden;background:#FDFDFB;break-after:page;page-break-after:always}
+.page{position:relative;width:${PAPER.w}px;height:${PAPER.h - 1}px;overflow:hidden;background:${PAGE};break-after:page;page-break-after:always}
 .page:last-child{break-after:auto;page-break-after:auto}
 header{position:absolute;left:${SIDE}px;right:${SIDE}px;top:34px;display:flex;align-items:center;gap:7px;font-size:11px;color:${SOFT}}
 main{position:absolute;left:${SIDE}px;right:${SIDE}px;top:${TOP}px}
@@ -261,17 +259,17 @@ h3{font-size:12px;line-height:16px;height:26px;color:${SOFT};font-weight:600}
 .foot{font-size:10px;line-height:14px;color:${SOFT};margin-top:8px}
 .names{display:flex;justify-content:space-between;gap:16px;font-size:12px;line-height:16px}
 .names b{flex:0 1 auto;max-width:calc(50% - 8px)}.names b+b{text-align:right}
-.you{color:${GREEN}}
+.you{color:var(--own)}.area{fill:var(--own)}.line{stroke:var(--own)}
 .row{position:relative;height:33px;border-top:1px solid rgba(15,21,18,.1);display:flex;align-items:baseline;padding-top:6px;font-size:12px;color:${SOFT}}
 .row b{flex:1;font-size:15px;line-height:18px;color:${INK};font-variant-numeric:tabular-nums;font-weight:600}
-.row b.you{color:${GREEN}}
+.row b.you{color:var(--own)}
 .row b:nth-of-type(2){text-align:right}
 .bars{position:absolute;left:0;right:0;bottom:4px;display:flex;gap:2px}
-.bars i{height:3px;border-radius:2px;background:${GREEN}}
+.bars i{height:3px;border-radius:2px;background:var(--own)}
 .bars i+i{background:#B9BFBA}
 .tiles{display:flex;gap:12px}
-.tile{flex:1;min-width:0;border-radius:12px;background:#F1F3EC;padding:9px 13px;display:flex;flex-direction:column}
-.tile b{font-size:16px;line-height:19px}.tile i{font-style:normal;font-size:11px;line-height:14px;font-weight:600;color:${GREEN}}.tile span{font-size:10px;line-height:13px;color:${SOFT}}
+.tile{flex:1;min-width:0;border-radius:12px;background:var(--tile);padding:9px 13px;display:flex;flex-direction:column}
+.tile b{font-size:16px;line-height:19px}.tile i{font-style:normal;font-size:11px;line-height:14px;font-weight:600;color:var(--own)}.tile span{font-size:10px;line-height:13px;color:${SOFT}}
 .four{width:100%;border-collapse:collapse;font-size:12px;table-layout:fixed}
 .four th{height:24px;font-size:12px;line-height:15px;vertical-align:bottom;text-align:right;overflow-wrap:anywhere;padding:0 0 4px 6px}
 .four th:first-child,.four td:first-child{text-align:left;width:32%;color:${SOFT}}
@@ -291,7 +289,7 @@ h3{font-size:12px;line-height:16px;height:26px;color:${SOFT};font-weight:600}
 .set i{font-weight:600;color:${INK}}
 .set i+i,.game i+i{width:58px}
 /* a pill: what is so of a thing, in a word */
-.pill{flex:none;display:inline-block;font-style:normal;font-weight:700;white-space:nowrap;height:13px;line-height:13px;padding:0 6px;border-radius:7px;font-size:7.5px;letter-spacing:.1px;background:#E3F0DC;color:#1F5A3D}
+.pill{flex:none;display:inline-block;font-style:normal;font-weight:700;white-space:nowrap;height:13px;line-height:13px;padding:0 6px;border-radius:7px;font-size:7.5px;letter-spacing:.1px;background:var(--pill);color:var(--deep)}
 .cover{color:#fff}
 .ground{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:cover}
 .cover .pill{height:20px;line-height:20px;padding:0 10px;border-radius:10px;font-size:9.5px;background:rgba(255,255,255,.16);color:#fff}
