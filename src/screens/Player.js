@@ -5,9 +5,10 @@ import { StyleSheet, View } from 'react-native';
 import { resultOf } from '../core/match';
 import { playerOf } from '../core/players';
 import { previewMenu } from '../preview';
+import { chooseFrom } from '../several';
 import { useShown } from '../shown';
 import { Card } from '../ui/card';
-import { PencilIcon } from '../ui/icons';
+import { PencilIcon, ReportIcon } from '../ui/icons';
 import { Disc, Row, Rows, Section, Tx } from '../ui/kit';
 import { Line } from '../ui/line';
 import { Page } from '../ui/page';
@@ -83,7 +84,7 @@ export default function Player({ go, back, id }) {
   const p = useMemo(() => playerOf(matches, id), [matches, id]);
   const [edit, over] = useRename((to) => go('player', to, true));
   useEffect(() => { if (previewMenu === 'edit') edit(id); }, []);
-  return <><Page title={p ? p.name : id} onBack={back} actions={[editName(id, () => edit(id))]} left={<PlayerParts name={id} go={go} part="serve" />} right={p ? <PlayerParts name={id} go={go} part="rest" /> : null} />{over}</>;
+  return <><Page title={p ? p.name : id} onBack={back} actions={[p ? { icon: ReportIcon, label: `Report for ${id}`, short: 'Report', onPress: () => chooseFrom(go, p.matches, id) } : null, editName(id, () => edit(id))]} left={<PlayerParts name={id} go={go} part="serve" />} right={p ? <PlayerParts name={id} go={go} part="rest" /> : null} />{over}</>;
 }
 
 const s = StyleSheet.create({

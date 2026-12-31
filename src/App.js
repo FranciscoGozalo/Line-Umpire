@@ -19,6 +19,7 @@ import { isTab } from './ui/tabs';
 import { useColours, useReduceMotion } from './ui/theme';
 import Account from './screens/Account';
 import Board from './screens/Board';
+import Choose from './screens/Choose';
 import Connect from './screens/Connect';
 import Home from './screens/Home';
 import Insight from './screens/Insight';
@@ -29,6 +30,7 @@ import Matches from './screens/Matches';
 import Names from './screens/Names';
 import New from './screens/New';
 import Numbers from './screens/Numbers';
+import Overall from './screens/Overall';
 import Picture from './screens/Picture';
 import Player from './screens/Player';
 import Players from './screens/Players';
@@ -47,13 +49,13 @@ import { wentWrong } from './problems';
 import { useShown } from './shown';
 import { isOver } from './core/match';
 
-const SCREENS = { home: Home, insight: Insight, new: New, board: Board, matches: Matches, match: Match, numbers: Numbers, reel: Reel, picture: Picture, player: Player, players: Players, edit: Edit, records: Records, report: Report, account: Account, connect: Connect, link: Link, year: Year, settings: Settings, names: Names, trends: Trends, trend: Trend };
+const SCREENS = { home: Home, insight: Insight, new: New, board: Board, matches: Matches, match: Match, numbers: Numbers, reel: Reel, picture: Picture, player: Player, players: Players, edit: Edit, records: Records, report: Report, account: Account, connect: Connect, link: Link, year: Year, settings: Settings, names: Names, trends: Trends, trend: Trend, choose: Choose, overall: Overall };
 const FIRST = [{ at: 'home' }];
 // what opens as a sheet, and where in the pages opened a sheet starts (never the first: a sheet is over a page); -1 where there is none
-const SHEETS = ['settings', 'player', 'reel', 'picture', 'report', 'insight'];
+const SHEETS = ['settings', 'player', 'reel', 'picture', 'report', 'insight', 'choose', 'overall'];
 const sheetFrom = (pages) => pages.findIndex((p, i) => i > 0 && SHEETS.includes(p.at));
 const OF_A_MATCH = ['match', 'numbers', 'reel', 'picture', 'edit', 'report'];
-const OF_THEM = [...OF_A_MATCH, 'player', 'insight', 'trend', 'records', 'year']; // and of the matches together
+const OF_THEM = [...OF_A_MATCH, 'player', 'insight', 'trend', 'records', 'year', 'choose', 'overall']; // and of the matches together
 
 // A page that fails says so in its own place, with a way on; the rest of the app is as it was.
 class Guard extends React.Component {

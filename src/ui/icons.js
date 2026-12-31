@@ -200,6 +200,13 @@ const GEAR = (() => {
   return `${out.join('')}Z`;
 })();
 
+// A report: a page with its lines.
+export function ReportIcon({ size = 24, color: given }) {
+  const color = useInk(given);
+  const drawn = <Icon size={size}><Path d="M7.5 3.8h6.2l4.3 4.3v10.6a1.6 1.6 0 0 1-1.6 1.6H7.5a1.6 1.6 0 0 1-1.6-1.6V5.4a1.6 1.6 0 0 1 1.6-1.6zM13.4 4v4.4h4.4M9 12.4h6M9 16h6" {...line(color, 1.8)} /></Icon>;
+  return <SF name="doc.text" size={size} color={color} fill={0.8} drawn={drawn} />;
+}
+
 // Editing: a player's name.
 export function PencilIcon({ size = 24, color: given }) {
   const color = useInk(given);

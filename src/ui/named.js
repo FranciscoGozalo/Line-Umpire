@@ -23,8 +23,13 @@ export function Names({ value, onChange, footer }) {
 /* { shown: the match as it is to be shared, names: which way, initials: whether it is by initials, row: the choice of it }. A match with nobody
    named has nothing to choose. */
 export function useNamed(match, footer) {
-  const [names, set] = useState(namesChosen);
   const any = !!match && match.setup.players.flat().some(Boolean);
+  const { names, row } = useNames(any, footer);
   const shown = useMemo(() => (any ? namedFor(match, names) : match), [match, any, names]);
-  return { shown, names, initials: any && names === 'initials', row: any ? <Names value={names} footer={footer} onChange={(v) => { set(v); choose({ names: v, initials: v === 'initials' }); }} /> : null };
+  return { shown, names, initials: any && names === 'initials', row };
+}
+// The choice alone, for what is of more than one match. any: whether anybody is named in it.
+export function useNames(any, footer) {
+  const [names, set] = useState(namesChosen);
+  return { names, row: any ? <Names value={names} footer={footer} onChange={(v) => { set(v); choose({ names: v, initials: v === 'initials' }); }} /> : null };
 }

@@ -19,8 +19,8 @@ export const statsFor = (match) => {
   return known.get(match);
 };
 
-// Where a player was in a match: { side, i }, or null.
-function placeOf(match, name) {
+// Where a player was in a match: { side, i }, or null. name: in small letters.
+export function placeOf(match, name) {
   const each = match.setup.kind === 'doubles' ? [0, 1] : [0];
   for (const side of [0, 1]) for (const i of each) if (match.setup.players[side][i] && same(match.setup.players[side][i]) === name) return { side, i };
   return null;
@@ -42,7 +42,7 @@ export function servedIn(match, { side, i }) {
 const none = () => ({ serve: { won: 0, of: 0 }, first: { won: 0, of: 0 }, second: { won: 0, of: 0 }, held: { won: 0, of: 0 }, missed: 0, doubles: 0, aces: null, faults: false });
 /* Several matches' serving put together. Those whose faults nobody tapped say nothing of first and second serves, so they
    are left out of those and kept in the rest. */
-function together(all) {
+export function together(all) {
   const out = none();
   const add = (to, x) => { to.won += x.won; to.of += x.of; };
   for (const s of all) {

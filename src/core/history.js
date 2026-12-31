@@ -25,6 +25,12 @@ export function monthsOf(matches) {
   }
   return out.map((x) => ({ ...x, ...tallyOf(x.matches) }));
 }
+/* By day, the latest first: [{ key, matches }], the latest of a day first in it. */
+export function daysIn(matches) {
+  const out = new Map();
+  for (const m of matches) { const d = new Date(m.id); const key = `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`; if (!out.has(key)) out.set(key, { key, matches: [] }); out.get(key).matches.push(m); }
+  return [...out.values()];
+}
 // The years there are, the latest first.
 export const yearsOf = (matches) => [...new Set(matches.map((m) => monthIn(m.id).year))].sort((a, b) => b - a);
 

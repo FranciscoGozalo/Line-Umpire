@@ -11,6 +11,14 @@ export function dayOf(id, now = new Date()) {
 export const shortDay = (id) => { const d = good(id); return d ? d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) : ''; };
 // The same whatever the year is, for what leaves this iPhone and may be read long after.
 export const wholeDayOf = (id) => dayOf(id, new Date(0));
+// From the first of them to the last, where they aren't one day: "Sun 27 Dec – Thu 31 Dec 2026".
+export function daysOf(first, last) {
+  const [a, b] = [wholeDayOf(first), wholeDayOf(last)];
+  if (a === b) return b;
+  return `${good(first) && good(last) && good(first).getFullYear() === good(last).getFullYear() ? dayOf(first, good(last)) : a} – ${b}`;
+}
+// Which day it was, by this iPhone's clock: what puts matches together by the day.
+export const dayKey = (id) => stampOf(id).slice(0, 10);
 // A month's name, with its year once that isn't this one: "December", "December 2025".
 export const monthWords = ({ year, month }, now = new Date()) => new Date(year, month, 15).toLocaleDateString(undefined, { month: 'long', ...(year === now.getFullYear() ? null : { year: 'numeric' }) });
 // When it began, by this iPhone's clock: { time: "19:30" or "7:30 PM", hour: 19 }.

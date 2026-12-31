@@ -8,10 +8,11 @@ import { kindsIn, monthsOf, ofKind, recordsOf, yearOf, yearsOf } from '../core/h
 import { resultOf } from '../core/match';
 import { statsFor, tallyOf } from '../core/players';
 import { hours } from '../core/stats';
+import { chooseFrom } from '../several';
 import { forget, useShown } from '../shown';
 import { Panel } from '../ui/card';
 import { Opening } from '../ui/drawn';
-import { GearIcon, ShareIcon } from '../ui/icons';
+import { GearIcon, ReportIcon, ShareIcon } from '../ui/icons';
 import { Choice, Figures, Go, Row, Rows, Section, Tx } from '../ui/kit';
 import { Page, usePaneWidth, useShape } from '../ui/page';
 import { kindChosen } from '../ui/shared';
@@ -86,7 +87,7 @@ export default function Matches({ go, back, tab, root }) {
         title="History"
         onBack={root ? null : back}
         tabs={root ? { at: 'matches', pick: tab } : null}
-        actions={root ? [{ icon: GearIcon, label: 'Settings', onPress: () => go('settings') }] : null}
+        actions={root ? [every.length > 1 ? { icon: ReportIcon, label: 'Report on several matches', short: 'Report', onPress: () => chooseFrom(go, every) } : null, { icon: GearIcon, label: 'Settings', onPress: () => go('settings') }] : null}
         left={list}
         right={right}
         foot={open && match ? <Go title="Share" icon={ShareIcon} onPress={() => go(kindChosen(), match.id)} /> : null}

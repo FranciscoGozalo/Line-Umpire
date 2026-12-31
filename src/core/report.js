@@ -27,19 +27,19 @@ export const PAPER = { w: 595, h: 842 };
 // so a document laid out to the paper's own width fills only four fifths of it: for iOS to print, it is laid out that much larger.
 export const PRINTED = 1.25;
 const SIDE = 48;
-const WIDE = PAPER.w - 2 * SIDE;
+export const WIDE = PAPER.w - 2 * SIDE;
 const TOP = 82; // where a page's own part starts
 const ROOM = PAPER.h - TOP - 56;
 const GAP = 14; // between one part and the next
-const INK = '#0F1512';
-const SOFT = '#5F6963';
-const GREEN = '#24744F';
+export const INK = '#0F1512';
+export const SOFT = '#5F6963';
+export const GREEN = '#24744F';
 const LIME = '#D7F24A';
 
-const esc = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-const lines = (text, each) => Math.max(1, Math.ceil(String(text).length / each)); // how many a text takes, on the safe side
+export const esc = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+export const lines = (text, each) => Math.max(1, Math.ceil(String(text).length / each)); // how many a text takes, on the safe side
 // and how many a name does in a narrow column, where it breaks between its words and at its hyphens
-const broken = (text, each) => String(text).split(/ |(?<=-)/).reduce(([n, at], w) => (at && at + w.length > each ? [n + 1, w.length] : [n + Math.floor(Math.max(0, w.length - 1) / each), at + w.length + 1]), [1, 0])[0];
+export const broken = (text, each) => String(text).split(/ |(?<=-)/).reduce(([n, at], w) => (at && at + w.length > each ? [n + 1, w.length] : [n + Math.floor(Math.max(0, w.length - 1) / each), at + w.length + 1]), [1, 0])[0];
 
 export function reportOf(match, { day = '', time = '', paragraphs = [], printed = false, look = null, ground = null, code = null } = {}) {
   const stats = statsOf(match);
@@ -50,21 +50,13 @@ export function reportOf(match, { day = '', time = '', paragraphs = [], printed 
   const put = (h, html) => blocks.push({ h, html });
 
   // the match in words, and its line
-  if (paragraphs.length) put(34 + paragraphs.reduce((n, p) => n + lines(p, 66) * 20 + 10, 0) + 8, `<h2>The match</h2>${paragraphs.map((p) => `<p class="say">${esc(p)}</p>`).join('')}`);
+  if (paragraphs.length) blocks.push(wordsOf('The match', paragraphs));
   put(262, `<h2>Point by point</h2>${lineOf(match, stats, winner)}`);
   const moments = momentsOf(match, stats);
-  // as tall as its longest line needs, in full names too
-  const told = moments.length ? Math.max(...moments.map((m) => broken(m.line, moments.length > 1 ? 40 : 88))) : 0;
-  if (moments.length) put(34 + 74 + (told - 1) * 13, `<h2>Moments</h2><div class="tiles" style="height:${64 + (told - 1) * 13}px">${moments.map((m) => `<div class="tile"><b>${esc(m.big)}</b><i>${esc(m.label)}</i><span>${esc(m.line)}</span></div>`).join('')}</div>`);
+  if (moments.length) blocks.push(tilesOf('Moments', moments));
 
   // every number
-  const abreast = Math.max(...names.map((n) => broken(n, 34)));
-  const head = `<div class="names" style="height:${24 + (abreast - 1) * 16}px"><b class="you">${esc(names[0])}</b><b>${esc(names[1])}</b></div>`;
-  partsOf(match, stats).forEach((part, i) => {
-    const unseen = i ? null : unseenWords(stats);
-    const foot = [part.footer, unseen].filter(Boolean).join(' ');
-    put(34 + 24 + (abreast - 1) * 16 + part.rows.length * 33 + (foot ? lines(foot, 96) * 14 + 8 : 0) + 14, `<h2>${esc(part.title || 'Every number')}</h2>${head}${part.rows.map(row).join('')}${foot ? `<p class="foot">${esc(foot)}</p>` : ''}`);
-  });
+  numbersOf(partsOf(match, stats), names, unseenWords(stats)).forEach((b) => put(b.h, b.html));
   const table = playersTable(stats);
   const top = table ? Math.max(...table.names.map((n) => broken(n, 11))) : 1;
   if (table) put(34 + 24 + (top - 1) * 15 + table.rows.length * 24 + 14, `<h2>Player by player</h2><table class="four"><tr><th></th>${table.names.map((n, i) => `<th class="${table.sides[i] ? '' : 'you'}">${esc(n)}</th>`).join('')}</tr>${table.rows.map((r) => `<tr><td>${esc(r.title)}</td>${r.values.map((v, i) => `<td class="${r.best[i] ? 'best' : ''}">${esc(v)}</td>`).join('')}</tr>`).join('')}</table>`);
@@ -80,24 +72,55 @@ export function reportOf(match, { day = '', time = '', paragraphs = [], printed 
   if (together <= ROOM) put(together, played.map((x) => `<div style="height:${x.h}px">${x.html}</div>`).join(''));
   else played.forEach((x) => put(x.h, x.html));
 
+  return printedOf(cover({ match, stats, names, sets, winner, day, time, look, ground, code }), blocks, runningOf(names, day), { printed });
+}
+
+/* A report whole: its cover, then its parts on as many pages as they take, a part that doesn't fit going whole to the next, but for one that
+   says how it is broken (cut(room) → [what fits, the rest], or null). running: what stands at the head of every page. */
+export function printedOf(first, blocks, running, { printed = false, more = '' } = {}) {
   const pages = [];
   let left = 0;
-  for (const b of blocks) {
+  const todo = blocks.slice();
+  while (todo.length) {
+    let b = todo.shift();
+    if (b.cut && (!pages.length || b.h > left)) {
+      const some = (pages.length && b.cut(left)) || (b.h > ROOM && pages.push([]) && b.cut(left = ROOM));
+      if (some) { b = some[0]; todo.unshift(some[1]); }
+    }
     if (!pages.length || b.h > left) { pages.push([]); left = ROOM; }
     pages[pages.length - 1].push(b);
     left -= b.h + GAP;
   }
-  const running = runningOf(names, day);
   const all = [
-    cover({ match, stats, names, sets, winner, day, time, look, ground, code }),
+    first,
     ...pages.map((of, i) => `<section class="page"><header>${mark(15)}<span>${esc(running)}</span></header><main>${of.map((b) => `<div class="part" style="height:${b.h}px">${b.html}</div>`).join('')}</main><footer><span>${esc(NAME)}</span><span>${i + 2} of ${pages.length + 1}</span></footer></section>`),
   ];
-  return sheetOf(all, running, { printed });
+  return sheetOf(all, running, { printed, more });
+}
+
+/* Parts a report of one match and one of several (overallreport.js) both have: { h, html }. */
+export const wordsOf = (title, paragraphs) => ({ h: 34 + paragraphs.reduce((n, p) => n + lines(p, 66) * 20 + 10, 0) + 8, html: `<h2>${esc(title)}</h2>${paragraphs.map((p) => `<p class="say">${esc(p)}</p>`).join('')}` });
+// moments, two beside each other; as tall as its longest line needs, in full names too
+export function tilesOf(title, moments) {
+  const told = Math.max(...moments.map((m) => broken(m.line, moments.length > 1 ? 40 : 88)));
+  const rows = Math.ceil(moments.length / 2);
+  const tall = 64 + (told - 1) * 13;
+  const each = Array.from({ length: rows }, (_, k) => moments.slice(k * 2, k * 2 + 2));
+  return { h: 34 + rows * (tall + 10) , html: `<h2>${esc(title)}</h2>${each.map((of, k) => `<div class="tiles" style="height:${tall}px${k ? ';margin-top:10px' : ''}">${of.map((m) => `<div class="tile"><b>${esc(m.big)}</b><i>${esc(m.label)}</i><span>${esc(m.line)}</span></div>`).join('')}${of.length < 2 && rows > 1 ? '<div class="tile none"></div>' : ''}</div>`).join('')}` };
+}
+// the numbers of two sides, part by part (figures.js partsOf). more: said under the first of them
+export function numbersOf(parts, names, more = null) {
+  const abreast = Math.max(...names.map((n) => broken(n, 34)));
+  const head = `<div class="names" style="height:${24 + (abreast - 1) * 16}px"><b class="you">${esc(names[0])}</b><b>${esc(names[1])}</b></div>`;
+  return parts.map((part, i) => {
+    const foot = [part.footer, i ? null : more].filter(Boolean).join(' ');
+    return { h: 34 + 24 + (abreast - 1) * 16 + part.rows.length * 33 + (foot ? lines(foot, 96) * 14 + 8 : 0) + 14, html: `<h2>${esc(part.title || 'Every number')}</h2>${head}${part.rows.map(row).join('')}${foot ? `<p class="foot">${esc(foot)}</p>` : ''}` };
+  });
 }
 
 const runningOf = (names, day) => `${names.join(' v ')}${day ? `, ${day}` : ''}`;
 // The document its pages stand in. more: styles of its own, after the report's.
-const sheetOf = (parts, title, { printed = false, still = false, more = '' } = {}) => `<!doctype html><html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=${PAPER.w}${still ? ',user-scalable=no' : ''}"><title>${esc(title)}</title><style>@page{size:${PAPER.w * (printed ? PRINTED : 1)}px ${PAPER.h * (printed ? PRINTED : 1)}px;margin:0}${printed ? `html{zoom:${PRINTED}}` : ''}${STYLE}${more}</style></head><body>${parts.join('')}</body></html>`;
+export const sheetOf = (parts, title, { printed = false, still = false, more = '' } = {}) => `<!doctype html><html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=${PAPER.w}${still ? ',user-scalable=no' : ''}"><title>${esc(title)}</title><style>@page{size:${PAPER.w * (printed ? PRINTED : 1)}px ${PAPER.h * (printed ? PRINTED : 1)}px;margin:0}${printed ? `html{zoom:${PRINTED}}` : ''}${STYLE}${more}</style></head><body>${parts.join('')}</body></html>`;
 
 /* The cover by itself (Francisco, 28 December 2026: "At most it should show the cover only and when clicked on share it should then
    become the full document"): what Share shows while its colour, its photograph and its code are chosen. It is the report's own
@@ -106,8 +129,9 @@ const sheetOf = (parts, title, { printed = false, still = false, more = '' } = {
 export function coverOf(match, { day = '', time = '', look = null, ground = null, code = null } = {}) {
   const names = sideLabels(match.setup);
   const first = cover({ match, stats: statsOf(match), names, sets: resultOf(match).sets, winner: winnerOf(match), day, time, look, ground, code });
-  return sheetOf([first], runningOf(names, day), { still: true, more: `html,body{height:100%;overflow:hidden;background:${coverColours(look).foot}}` });
+  return aloneOf(first, runningOf(names, day), look);
 }
+export const aloneOf = (first, title, look, more = '') => sheetOf([first], title, { still: true, more: `html,body{height:100%;overflow:hidden;background:${coverColours(look).foot}}${more}` });
 
 // the umpire's chair, the app's mark (assets/icon.svg), in green on paper and in lime on the cover
 const mark = (size, colour = GREEN) => `<svg class="mark" width="${size}" height="${size}" viewBox="230 90 600 840" fill="none" stroke="${colour}" stroke-width="58" stroke-linecap="round" stroke-linejoin="round"><path d="M290 150V868M290 424H600M290 286H560V424M600 424L768 868M290 606H669M290 756H726"/></svg>`;
@@ -137,22 +161,29 @@ export function coverColours(look) {
   return { accent: look.accent, top: colour(0.43, 0.075, h), foot: colour(0.35, 0.062, h), on: colour(0.27, 0.05, h) };
 }
 
-function cover({ match, stats, names, sets, winner, day, time, look, ground, code }) {
-  const c = coverColours(look);
-  // the names as large as they fit beside the sets, and the winner's pill: a pair's one under the other where a line would make them small
-  const beside = sets.reduce((w, g) => w + (Math.max(...g) > 9 ? 48 : 26) + 18, 0) + (winner != null ? 84 : 0);
+// Names as large as the cover holds them beside what stands there: a pair's one under the other where a line would make them small.
+export function fitted(names, beside) {
   const fits = (of) => Math.floor((WIDE - beside) / (Math.max(...of.flat().map((n) => n.length)) * 0.56));
   const apart = names.map((n) => (n.includes(' & ') ? [`${n.split(' & ')[0]} &`, n.split(' & ')[1]] : [n]));
   const under = fits(names) < 24 && apart.some((a) => a.length > 1);
-  const size = Math.max(14, Math.min(under ? 30 : 46, fits(under ? apart : names)));
+  return { under, apart, size: Math.max(14, Math.min(under ? 30 : 46, fits(under ? apart : names))) };
+}
+
+function cover({ match, stats, names, sets, winner, day, time, look, ground, code }) {
+  const c = coverColours(look);
+  // the names beside the sets, and the winner's pill
+  const beside = sets.reduce((w, g) => w + (Math.max(...g) > 9 ? 48 : 26) + 18, 0) + (winner != null ? 84 : 0);
+  const { under, size, apart } = fitted(names, beside);
   const side = (x) => `<div class="side${under ? ' under' : ''}"${x ? '' : ` style="color:${c.accent}"`}><b style="font-size:${size}px"><span>${(under ? apart[x] : [names[x]]).map(esc).join('<br>')}</span>${winner === x ? `<em class="pill" style="background:${c.accent};color:${c.on}">Winner</em>` : ''}</b>${sets.map((g) => `<i class="${winner != null && g[x] < g[1 - x] ? 'lost' : ''}">${g[x]}</i>`).join('')}</div>`;
   const rules = [match.setup.kind === 'doubles' ? 'Doubles' : 'Singles', ...formatWords(match.setup.format).split(' · ').map(cap)];
   const about = [[day, 'Played'], [time, 'Began'], [long(stats.minutes), 'On court']].filter(([v]) => v);
   // the code, and where its address is given a link too: read on the iPhone it was sent to, a report's code can't be scanned
   const [open, shut] = code && code.address ? [`<a class="scan" href="${esc(code.address)}">`, '</a>'] : ['<div class="scan">', '</div>'];
   const scan = code ? `${open}<div><span>Online</span><b>Scan to see the match</b></div><svg role="img" aria-label="A code to scan, which opens the match online" width="76" height="76" viewBox="-3 -3 ${code.n + 6} ${code.n + 6}" shape-rendering="crispEdges"><rect x="-3" y="-3" width="${code.n + 6}" height="${code.n + 6}" rx="2.4" fill="#fff"/><path d="${code.d}" fill="${INK}"/></svg>${shut}` : '';
-  return `<section class="page cover${ground ? ' photo' : ''}" style="background:${ground ? c.foot : `linear-gradient(${c.top},${c.foot})`}">${ground ? `<img class="ground" src="${ground}" alt="">` : glow(c.accent)}<div class="brand">${mark(30, c.accent)}<div>${esc(NAME)}<span>${esc(PROMISE)}</span></div></div><div class="middle"><h1>Match Report</h1><div class="pills">${rules.map((r) => `<em class="pill">${esc(r)}</em>`).join('')}</div>${side(0)}${side(1)}<p>${esc(taleOf(match, stats))}</p></div><div class="about">${about.map(([v, k]) => `<div><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join('')}${scan}</div></section>`;
+  return frontOf({ c, ground, title: 'Match Report', pills: rules, inside: `${side(0)}${side(1)}<p>${esc(taleOf(match, stats))}</p>`, about, more: scan });
 }
+/* A cover's own page: what it is, what it is of in pills, whatever it has inside, and at its foot when and how long. */
+export const frontOf = ({ c, ground, title, pills, inside, about, more = '' }) => `<section class="page cover${ground ? ' photo' : ''}" style="background:${ground ? c.foot : `linear-gradient(${c.top},${c.foot})`}">${ground ? `<img class="ground" src="${ground}" alt="">` : glow(c.accent)}<div class="brand">${mark(30, c.accent)}<div>${esc(NAME)}<span>${esc(PROMISE)}</span></div></div><div class="middle"><h1>${esc(title)}</h1><div class="pills">${pills.map((r) => `<em class="pill">${esc(r)}</em>`).join('')}</div>${inside}</div><div class="about">${about.map(([v, k]) => `<div><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join('')}${more}</div></section>`;
 
 const row = (r) => `<div class="row"><b class="you">${esc(r.values[0])}</b><span>${esc(r.title)}</span><b>${esc(r.values[1])}</b><div class="bars"><i style="flex:${Math.max(0.001, r.share[0]).toFixed(3)}"></i><i style="flex:${Math.max(0.001, r.share[1]).toFixed(3)}"></i></div></div>`;
 
@@ -203,7 +234,7 @@ function gamesOf(match, stats, names) {
     return { ...x, score: x.rows[x.rows.length - 1].after, points: seen ? pointsOf(x.of.reduce((n, g) => n + g.points[0] + g.points[1], 0)) : null, took: seen && seconds > 0 ? timed(seconds) : null };
   });
 }
-const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+export const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 
 const STYLE = `
 *{box-sizing:border-box;margin:0;padding:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}

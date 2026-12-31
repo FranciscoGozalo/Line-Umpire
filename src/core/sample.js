@@ -153,6 +153,13 @@ function brokerFor(how) {
   return { signedIn: true, name: 'Morag Dunn', groups, source: { 1: 'a', 2: 'b', long: 'a' }[how] || null };
 }
 const accountFor = (how, past) => (!how ? {} : how === 'trouble' ? { trouble: 'Umpire’s server couldn’t be reached. Try again in a moment.' } : { signedIn: true, name: 'Morag', at: AT, links: how === 'linked' && past.length ? { [past[0].id]: 'q0Zt5xSg4yPq3hT8mVb2Lw' } : {} });
+/* A day on court: four matches between the same four, three first to four games and then a full set, the latest first. */
+export function dayOfMatches() {
+  const players = [['Morag', 'Ewan'], ['Priya', 'Callum']];
+  return [['09:58', { sets: 1, games: 4 }, 2, '00'], ['10:24', { sets: 1, games: 4 }, 9, '10'], ['10:51', { sets: 1, games: 4 }, 14, '01'], ['11:25', { sets: 1 }, 21, '11']]
+    .map(([at, format, seed, order]) => playedOut({ at: `2026-12-22T${at}:00.000Z`, players, seed, edge: 0.03, format, shots: true, order })).reverse();
+}
+
 export function sampleFor(query) {
   const q = {};
   for (const part of String(query || '').replace(/^\?/, '').split('&')) {
@@ -165,7 +172,7 @@ export function sampleFor(query) {
   const long = q.warm ? { warm: true, warmFor: Number(q.warm) } : null;
   const warms = (m) => (long ? { ...m, setup: setupOf({ ...m.setup, format: { ...m.setup.format, ...long } }) } : m);
   const now = q.match && q.match !== 'none' ? warms(played(q.match)) : null;
-  const past = [...(now && isOver(now) ? [now] : []), ...(q.sample === '1' ? matchesToLookAt() : q.past === '0' ? [] : (q.past === 'year' ? yearOfMatches() : q.past === 'trend' ? trendMatches() : q.past === 'few' ? trendMatches(true) : pastMatches()).map((m) => (q.body === '0' ? { ...m, body: null, pulse: [] } : m)))];
+  const past = [...(now && isOver(now) ? [now] : []), ...(q.sample === '1' ? matchesToLookAt() : q.past === '0' ? [] : (q.past === 'day' ? [...dayOfMatches(), ...pastMatches()] : q.past === 'year' ? yearOfMatches() : q.past === 'trend' ? trendMatches() : q.past === 'few' ? trendMatches(true) : pastMatches()).map((m) => (q.body === '0' ? { ...m, body: null, pulse: [] } : m)))];
   return {
     screen: q.screen,
     sample: q.sample === '1', // the sample matches are open (src/sample.js), which are then what there is to be about
@@ -206,7 +213,7 @@ export function sampleFor(query) {
       matches: past,
       setup: { ...setupOf({ kind: q.kind || (q.names === 'again' ? 'singles' : 'doubles'), players: q.names === '0' ? [] : q.names === 'again' ? [['Morag', ''], ['Sam', '']] : q.names === 'long' ? [['Alexandrina', 'Bartholomew'], ['Maximiliana', 'Christopher']] : [['Priya', 'Lewis'], ['Callum', 'Rhona']], server: 0, format: { sets: 3, final: 'tiebreak' } }), step: Number(q.step) || 0, until: q.until ? courtTimes()[Number(q.until)] : null, ...(q.length || long ? { format: formatOf({ ...(q.length ? ruled({ format: { sets: 3 } }, q.length).format : { sets: 3, final: 'tiebreak' }), ...long }) } : null) },
       start: q.start ? { id: new Date(AT).toISOString(), at: AT, setup: setupOf({ kind: 'doubles', players: [['Priya', 'Lewis'], ['Callum', 'Rhona']], server: 0 }), open: q.start !== 'away' } : null,
-      about: q.about === 'live' && now ? now.id : q.screen === 'connect' ? q.about : q.screen === 'new' ? q.about || null : q.screen === 'year' ? q.about || '2026' : q.screen === 'trends' ? q.about || 'all' : q.screen === 'trend' ? q.about || 'serve:all' : q.screen === 'insight' ? q.about || 'firstIn:all' : ['player', 'records'].includes(q.screen) ? q.about || 'Morag' : past.length ? past[Number(q.about) || 0].id : null,
+      about: q.about === 'live' && now ? now.id : q.screen === 'connect' ? q.about : q.screen === 'new' ? q.about || null : q.screen === 'year' ? q.about || '2026' : q.screen === 'trends' ? q.about || 'all' : q.screen === 'trend' ? q.about || 'serve:all' : q.screen === 'insight' ? q.about || 'firstIn:all' : ['player', 'records'].includes(q.screen) ? q.about || 'Morag' : ['choose', 'overall'].includes(q.screen) ? q.about || null : past.length ? past[Number(q.about) || 0].id : null,
       broker: brokerFor(q.broker),
       account: accountFor(q.account, past),
       backup: q.cloud ? { at: q.cloud === 'kept' ? AT : 0, waiting: Number(q.cloud) || 0 } : null,

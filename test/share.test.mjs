@@ -84,22 +84,27 @@ test('a reel or a picture can be saved to Photos from the share sheet', () => {
 
 /* Francisco, 28 December 2026: "Bug report is not shareable. Its rendering a pdf straight away before options are even chosen… At
    most it should show the cover only and when clicked on share it should then become the full document". */
-test('Share’s Report shows the cover and makes the report only when it is shared', () => {
-  const report = read('src/screens/Report.js');
-  // the cover alone, as a still picture of the report's own first page
-  assert.match(report, /coverPage\(shown, cover\)/);
-  assert.match(report, /<Cover html=\{page\}/);
-  assert.ok(!report.includes('pagesOf') && !report.includes("ui/pages'"), 'no view of every page');
-  // made in one place, behind Share Report, and by what it is made of in so many words: never by which copy of anything this is
-  assert.equal(report.split('makeReport(').length - 1, 1);
-  const effect = report.slice(report.indexOf('if (!sharing || waits) return undefined;'), report.indexOf('const share = '));
-  assert.ok(effect.includes('makeReport(shown, paragraphs, cover)') && effect.includes('Share.share({ url: uri })'));
+test('a report’s page shows the cover and makes the report only when it is shared, one match’s and several matches’ alike', () => {
+  const making = read('src/ui/covering.js');
+  for (const [file, cover, make, paged] of [['src/screens/Report.js', 'coverPage(shown, cover)', 'makeReport(shown, paragraphs, cover)', /\[side, names, covering\.of, [^\]]*JSON\.stringify\(paragraphs\)\]\.join\('\|'\)/], ['src/screens/Overall.js', 'overallCover(o, cover)', 'makeOverall(o, cover)', /\[who\.name, names, covering\.of, [^\]]*\]\.join\('\|'\)/]]) {
+    const report = read(file);
+    // the cover alone, as a still picture of the report's own first page
+    assert.ok(report.includes(cover), file);
+    assert.match(report, /<Leaf html=\{page\}/);
+    assert.ok(!report.includes('pagesOf') && !report.includes("ui/pages'"), 'no view of every page');
+    // made in one place, behind Share Report, and by what it is made of in so many words: never by which copy of anything this is
+    assert.ok(report.includes(`useMaking(() => ${make}, `), file);
+    assert.equal(report.split(`${make.split('(')[0]}(`).length - 1, 1);
+    assert.match(report, paged);
+  }
+  assert.match(making, /<Cover html=\{html\}/);
+  const effect = making.slice(making.indexOf('if (!sharing || waits) return undefined;'), making.indexOf('return { sharing, failed'));
+  assert.ok(effect.includes('make()') && effect.includes('Share.share({ url: uri })'));
   assert.match(effect, /\}, \[sharing, waits, of\]\);/);
-  assert.match(report, /const of = \[[^\]]*JSON\.stringify\(paragraphs\)\]\.join\('\|'\);/);
-  assert.match(report, /const \[sharing, setSharing\] = useState\(previewMake\)/);
-  assert.match(report, /<Go title=\{sharing \? 'Making the Report…' : 'Share Report'\} icon=\{ShareIcon\} disabled=\{sharing\} onPress=\{share\} \/>/);
+  assert.match(making, /const \[sharing, setSharing\] = useState\(previewMake\)/);
+  assert.match(making, /<Go title=\{sharing \? 'Making the Report…' : 'Share Report'\} icon=\{ShareIcon\} disabled=\{sharing\} onPress=\{share\} \/>/);
   // a report that couldn't be made says so, with a way on
-  assert.ok(report.includes('The report couldn’t be made.') && report.includes('<Go title="Try Again" onPress={share} />'));
+  assert.ok(making.includes('The report couldn’t be made.') && making.includes('<Go title="Try Again" onPress={share} />'));
   // the cover is a picture: it takes no touch, so the page under it scrolls, and it runs no script
   for (const file of ['src/ui/cover.js']) {
     const cover = read(file);

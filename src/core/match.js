@@ -587,6 +587,19 @@ function resultWords(names, labels, winner, from, retired) {
   return `${winner === 0 ? 'Won' : 'Lost'} ${from(0)}`;
 }
 
+/* The match as the other side has it: theirs first, every point the other way about (Francisco, 31 December 2026: "be able to generate
+   reports for the players… I can generate it for me, but should be able to do that for the players as well"). What the Watch measured is
+   its wearer's alone, and isn't in it. */
+export function turned(match) {
+  const { receives, beats, ...rest } = match;
+  const { setup } = match;
+  return {
+    ...rest, setup: { ...setup, players: [setup.players[1], setup.players[0]], server: 1 - setup.server },
+    won: match.won.replace(/[01]/g, (side) => (side === '0' ? '1' : '0')), order: match.order.replace(/(.)(.)/g, '$2$1'),
+    toss: match.toss && { ...match.toss, won: 1 - match.toss.won }, retired: match.retired == null ? null : 1 - match.retired, body: null, pulse: [],
+  };
+}
+
 /* What is kept of a match among the past ones: { id, at, names, winner, sets, minutes, words }; null for a match
    without a point. retired: whether the other side couldn't go on. */
 export function resultOf(match) {
