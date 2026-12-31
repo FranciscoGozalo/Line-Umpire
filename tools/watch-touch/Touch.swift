@@ -220,9 +220,22 @@ final class Touch: XCTestCase {
         guard court else { return XCTFail("not played on: \(words())") }
         points("played on", "15", "love")
         below(); press("Format")
+        // in the middle of the page, clear of its title, before it is touched: a swipe can carry it past the top, where a tap falls on nothing
+        // (run 53013754534)
         let sudden = app.switches.matching(NSPredicate(format: "label CONTAINS %@", "Deuce")).firstMatch
-        for _ in 1...4 where !(sudden.exists && sudden.isHittable) { app.swipeUp(); wait() }
-        if sudden.exists { tap(sudden) }
+        let tall = app.windows.firstMatch.frame.height
+        for _ in 1...10 where !(sudden.exists && sudden.frame.midY > 80 && sudden.frame.midY < tall - 25) {
+            if sudden.exists && sudden.frame.midY <= 80 { app.swipeDown(velocity: .slow) } else { app.swipeUp(velocity: .slow) }
+            wait()
+        }
+        guard sudden.exists else { return XCTFail("no Sudden-Death Deuce: \(words())") }
+        func set() -> String { "\(sudden.exists ? "\(sudden.value ?? "?")" : "out of sight") at \(sudden.exists ? Int(sudden.frame.midY) : 0) of \(Int(tall))" }
+        let was = set()
+        sudden.coordinate(withNormalizedOffset: CGVector(dx: 0.88, dy: 0.5)).tap(); wait(2)
+        print("TOUCH \(tag)sudden death \(was), and touched \(set())")
+        for _ in 1...5 { app.swipeUp(); wait() }
+        let change = app.buttons.matching(NSPredicate(format: "label == %@", "Change Format")).firstMatch
+        hold(change.exists && change.isEnabled, "Change Format \(change.exists ? "can’t be used" : "isn’t there") with a rule changed")
         press("Change Format")
         guard court else { return XCTFail("its format changed, and no court: \(words())") }
         points("sudden death from here", "15", "love")
