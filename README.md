@@ -1214,6 +1214,13 @@ broker uses, what should vary, where required is the text"; "scores are always t
   app archived by GitHub's Mac from 555d2cb, run 52609440775, and signed here), on Francisco's "Do everything yourself": "Tennis Umpire" under
   the icon; the double pinch a let while Raised Arm is on; Double Twist for an ace, with Practise and its readings; Receiving Side asked once a set
   in doubles; the heart's line kept all through a match. The same runtime as 1.5.0 (16) and (17), so an update reaches the three.
+- **The twenty-fifth update to 1.5.0**, sent on 31 December 2026 at 22:41 UTC to builds 16 to 24 (update group
+  `be074f48-b1aa-4dab-a424-cb0bd8672e8f`, from `claude/umpire` 5a9a0b9; JavaScript only; Francisco: "I'm at the trends section, shouldn't it use
+  AI?"): Trends opens on what it all comes to, every figure there is asked of Apple Intelligence from the second match, one slip no longer loses
+  the rest of an answer, and Settings keeps the latest answers to copy (all above). Checked here: 518 tests and the Watch's 89, 61 walks, two of
+  them for this, and the page at the six shapes, in light and dark and at the largest words. Tried on the two open models at five matches
+  played: 16 answers asked for, 14 used as they came or once put right, one kept but for its wrong sentence, and one that said the time
+  between points "remains steady" with nothing before it, which is refused now. Apple's own model is still only to be seen on an iPhone.
 - **The twenty-fourth update to 1.5.0**, sent on 31 December 2026 at 20:59 UTC to builds 16 to 24 (update group
   `20cad05f-9b5a-4127-a3ad-16628420f356`, from `claude/umpire` e31b2b7; JavaScript only): a match tie-break's score on one line in Every game,
   which real iOS had broken in two (run 53032002510), as only a real print showed.
