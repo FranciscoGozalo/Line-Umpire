@@ -535,12 +535,15 @@ struct Match: Equatable {
     /// when the court is theirs is turned back with it.
     func inPlace(of now: Match, at time: Double = Match.now()) -> Match {
         var back = self
-        back.from = now.from
-        back.at = now.at
-        back.resumed = now.resumed
         back.body = now.body
         back.until = now.until
-        back.changed(time)
+        // but for one that was over, taken up again by mistake: it took as long as it did
+        if !isOver {
+            back.from = now.from
+            back.at = now.at
+            back.resumed = now.resumed
+            back.changed(time)
+        }
         back.rev = now.rev + 1
         return back
     }
@@ -646,7 +649,19 @@ struct Match: Equatable {
     }
 
     /// Why it can't be played on by these rules from where it stands (match.js whyNot).
-    enum Why: String { case over, sets, past, tiebreak, final, game }
+    enum Why: String {
+        case over, sets, past, tiebreak, final, game
+        var words: String {
+            switch self {
+            case .over: return "By these rules the match is still over."
+            case .sets: return "A set has been won, so it can’t be one set."
+            case .past: return "There are more games than this set would have."
+            case .tiebreak: return "This can’t change in a tie-break."
+            case .final: return "The final set has begun, so how it’s played can’t change."
+            case .game: return "Finish this game first."
+            }
+        }
+    }
     func whyNot(_ format: Format) -> Why? {
         let to = Rule(format), was = Rule(setup.format)
         if score.over {
@@ -684,6 +699,33 @@ struct Match: Equatable {
         let server = names && score.points == [0, 0] ? serving : nil
         return how ? Calls.settled(score, server) : over || long ? Calls.playedOn(score, who, long: long, server, way: way) : []
     }
+
+    /// The rules one that is over would most likely be played on by, or nil where nothing makes it longer (src/core/rules.js longer).
+    var longer: Format? {
+        guard isOver, !won.isEmpty else { return nil }
+        func with(_ sets: Int?, _ games: Int?) -> Format {
+            var f = setup.format
+            if let sets { f.sets = sets }
+            if let games { f.games = games }
+            return f
+        }
+        return [setup.format, with(3, setup.format.short ? 4 : Format.usual), with(nil, Format.usual), with(3, Format.usual), with(1, 8)].first { whyNot($0) == nil }
+    }
+
+    /// What stands under the rules as they are chosen, and whether they can be had (src/core/rules.js rulesLine).
+    func line(_ format: Format) -> (words: String, can: Bool) {
+        if let why = whyNot(format) { return (why.words, false) }
+        let other = Rule(format) != Rule(setup.format) || (format.games > 0 && format.timed) != (setup.format.games > 0 && setup.format.timed)
+        if isOver {
+            var next = self
+            _ = next.play(under: format, at: at)
+            return ("It goes on from here. " + Calls.words(next.said()), true)
+        }
+        return (won.isEmpty ? "" : "From the next point. The score stays as it is.", other)
+    }
+
+    /// How long it is again, and how it stands: such a change taken back.
+    func playedOn(server names: Bool = false) -> [Line] { Calls.playedOn(score, who, long: true, names && score.points == [0, 0] ? serving : nil, way: way) }
 
     /// What the umpire says as it is ended by hand, there and then: nothing of one without a point, nor of one left open and only now let go of.
     func closing(retired: Int? = nil, at time: Double = Match.now()) -> [Line] {

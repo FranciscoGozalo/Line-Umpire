@@ -183,6 +183,57 @@ final class Touch: XCTestCase {
         app.terminate()
     }
 
+    /// A match stopped, and played on from its result as it stood; then its format changed on the page below, a rule of it, and Undo; and how long it
+    /// is, which it can't be with two sets played: the button is there and does nothing.
+    func testRules() {
+        tag = "[rules] "
+        app = XCUIApplication()
+        app.launchArguments = ["-umpireTouch", "YES", "-umpireOneAll", "YES"]
+        app.launch()
+        guard mine.waitForExistence(timeout: 40) else { return XCTFail("no court") }
+        wait(2)
+        func row(_ name: String) -> XCUIElement { app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch }
+        func below() { (app.buttons["Let"].exists ? app.buttons["Let"] : app.buttons["Fault"]).swipeUp(); wait(2) }
+        func points(_ what: String, _ yours: String, _ theirs: String) {
+            wait()
+            let now = [mine, self.theirs].map { $0.exists ? $0.label : "no half" }
+            print("TOUCH \(tag)\(what): \(now[0]) | \(now[1])")
+            for (label, want) in zip(now, [yours, theirs]) { hold(label.components(separatedBy: ", ").contains(want), "\(what): \(label), not \(want)") }
+        }
+        /// The last button of that name in reach: a sheet's own, over the page it was opened from.
+        func press(_ name: String) {
+            func last() -> XCUIElement? { app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", name)).allElementsBoundByIndex.last { $0.isHittable } }
+            for _ in 1...6 where last() == nil { app.swipeUp(); wait() }
+            guard let it = last() else { return XCTFail("no \(name): \(app.buttons.allElementsBoundByIndex.map(\.label))") }
+            tap(it); wait(2)
+        }
+        func words() -> [String] { app.staticTexts.allElementsBoundByIndex.map(\.label) }
+        tap(mine); points("a point of the final set", "15", "love")
+        below(); press("End Match"); press("Not Finished"); wait(2)
+        print("TOUCH \(tag)ended: \(words())")
+        press("Play On")
+        print("TOUCH \(tag)the rules it goes on by: \(words()) \(app.switches.allElementsBoundByIndex.map(\.label))")
+        // the page's own button is at its foot, and the row behind it out of reach
+        for _ in 1...5 { app.swipeUp(); wait() }
+        hold(words().contains { $0.hasPrefix("It goes on from here.") }, "nothing says where it goes on from: \(words())")
+        press("Play On")
+        guard court else { return XCTFail("not played on: \(words())") }
+        points("played on", "15", "love")
+        below(); press("Format")
+        let sudden = app.switches.matching(NSPredicate(format: "label CONTAINS %@", "Deuce")).firstMatch
+        for _ in 1...4 where !(sudden.exists && sudden.isHittable) { app.swipeUp(); wait() }
+        if sudden.exists { tap(sudden) }
+        press("Change Format")
+        guard court else { return XCTFail("its format changed, and no court: \(words())") }
+        points("sudden death from here", "15", "love")
+        for _ in 1...2 { tap(mine); wait(); tap(theirs); wait() }
+        tap(theirs); wait()
+        print("TOUCH \(tag)at deuce: \(words()) | \(mine.label)")
+        tap(mine); points("the next point wins the game", "love", "love")
+        print("TOUCH \(tag)VERDICT \(misses.isEmpty ? "as it should be" : "not: \(misses)")")
+        app.terminate()
+    }
+
     func testTouches() {
         app = XCUIApplication()
         app.launchArguments = ["-umpireTouch", "YES"]

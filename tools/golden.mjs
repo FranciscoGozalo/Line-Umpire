@@ -3,6 +3,7 @@
 
      node tools/golden.mjs                       writes test/golden.json (test/golden.test.mjs keeps it current)
      node tools/golden.mjs --matches 400 --seed 7 --out <file>    more of them, to try the Swift on */
+import { longer, rulesLine } from '../src/core/rules.js';
 import { writeFileSync } from 'node:fs';
 import { board, isDecider, point, restAfter, turnNow, warmFor } from '../src/core/score.js';
 import { tossWon, tossed, whoFor, words } from '../src/core/calls.js';
@@ -182,10 +183,12 @@ export function goldenRules({ matches = 45, seed = 3 } = {}) {
       if (isOver(m) ? r < 0.85 : r < 0.3) {
         const to = isOver(m) && !stateOf(m).over && rnd() < 0.5 ? m.setup.format : format(rnd() < 0.1);
         const why = whyNot(m, to);
+        const best = longer(m);
+        const offered = [best ? [best.sets, best.games, best.final].join('/') : '', rulesLine(m, to).words, String(rulesLine(m, to).can)];
         const late = pick([5000, 5000, 3 * 86400000]);
         const next = playUnder(m, to, { server: i % 4 > 0 }, m.at + late);
         m = next.match;
-        step('rules', to, late, why || '', ...said(next.call));
+        step('rules', to, late, why || '', ...said(next.call), offered);
       } else if (isOver(m)) break;
       else if (r < 0.36) { m = takeBack(m, m.at + 1000).match; step('undo'); }
       else if (r < 0.42) { m = fault(m, {}, m.at + 1000).match; step('fault'); }

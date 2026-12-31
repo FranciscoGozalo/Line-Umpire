@@ -183,6 +183,8 @@ if CommandLine.arguments.count > 5 {
             default:
                 let format = Setup(["format": step[1]]).format
                 check("why it can’t be", [m.whyNot(format)?.rawValue ?? ""], [step[3] as! String], at)
+                let best = m.longer, line = m.line(format)
+                check("what is offered", [best.map { "\($0.sets == 1 ? 1 : 3)/\($0.games)/\($0.finalTiebreak ? "tiebreak" : "set")" } ?? "", line.words, "\(line.can)"], step[6] as! [String], at)
                 check("what is said", said(m.play(under: format, server: one["server"] as! Bool, at: m.at + (step[2] as! NSNumber).doubleValue)), [step[4] as! String, step[5] as! String], at)
             }
             check("how it stands", stands(m).components(separatedBy: ";"), (step.last as! String).components(separatedBy: ";"), at)
@@ -241,6 +243,19 @@ since.court(until: 9000 * 1000, at: 31500 + 3600 * 1000)
 let undone = kept.inPlace(of: since, at: 40000 + 3600 * 1000)
 if undone.until != 9000 * 1000 { print("until when the court is theirs is turned back with a change"); exit(1) }
 if undone.server != kept.server || undone.from != 1000 + 3600 * 1000 || undone.body?.kcal != 40 || undone.rev != since.rev + 1 || undone.at != 40000 + 3600 * 1000 { print("a change taken back"); exit(1) }
+// one that is over taken up again two hours later goes on from where it stood, the wait no part of it; and Undo has it over as it was, for as long as it took
+do {
+    var done = Match(Setup(["format": ["sets": 1, "games": 4]]), at: 1000)
+    done.plays(at: 1000)
+    for n in 1...16 { _ = done.give(0, at: 1000 + Double(n) * 60000) }
+    var on = done
+    let gone: Double = 2 * 3600 * 1000
+    let call = on.play(under: on.longer!, server: true, at: done.at + gone)
+    if !done.isOver || on.isOver || on.score.sets.count != 1 || on.setup.format.sets != 3 || on.rev <= done.rev + 1000 || call.isEmpty { print("a set that becomes the first of three: \(on.plain)"); exit(1) }
+    if on.from != (done.from ?? done.began)! + gone { print("the wait is part of how long it took: from \(on.from ?? 0)"); exit(1) }
+    let over = done.inPlace(of: on, at: done.at + gone + 5000)
+    if !over.isOver || over.rev != on.rev + 1 || over.from != done.from || over.at != done.at { print("taken up again by mistake: \(over.plain)"); exit(1) }
+}
 // ended by hand, it is closed aloud there and then, and not once it has been left, nor without a point, nor twice
 if kept.closing(at: 31000 + Match.away).isEmpty || !kept.closing(at: 31001 + Match.away).isEmpty || !Match(Setup(), at: 1000).closing(at: 2000).isEmpty { print("an ending said too late, or of nothing"); exit(1) }
 kept.end(at: 40000, retired: 0)

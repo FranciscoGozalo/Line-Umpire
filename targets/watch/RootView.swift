@@ -23,7 +23,7 @@ struct RootView: View {
                     .onChange(of: umpire.page) { _, page in if Sample.touching { NSLog("[Umpire] touch: page %d", page) } }
                 }
             }
-            .onAppear { umpire.page = ["more", "morefull", "morearm", "moretwist", "moresettle", "moresettled", "moredoubles", "server", "siding", "put", "court", "ending"].contains(umpire.shown) ? 1 : 0 }
+            .onAppear { umpire.page = ["more", "morefull", "morearm", "moretwist", "moresettle", "moresettled", "moredoubles", "server", "siding", "put", "court", "ending", "moreformat", "rules", "rulesnot"].contains(umpire.shown) ? 1 : 0 }
         } else {
             StartView()
         }
@@ -38,6 +38,7 @@ struct MoreView: View {
     @State private var siding = false
     @State private var putting = false
     @State private var booking = false
+    @State private var ruling = false
 
     var body: some View {
         ScrollViewReader { reader in
@@ -92,6 +93,8 @@ struct MoreView: View {
                             .accessibilityAddTraits(.isToggle)
                             .id("twist")
                     }
+                    // how long it is and what goes with that, for the rest of it
+                    if let match = umpire.match { Button { ruling = true } label: { label("Format", "list.number", value: match.setup.formatWords) }.id("format") }
                     Button { booking = true } label: { label("Court Time", "clock", value: umpire.courtUntil.map { "Until \(CourtTimeView.words($0))" }) }
                     Button(role: .destructive) { umpire.question = .match } label: { label("End Match", "flag.checkered", .red) }
                 }
@@ -103,6 +106,7 @@ struct MoreView: View {
                 if umpire.shown == "morearm" { reader.scrollTo("arm", anchor: .center) }
                 if umpire.shown == "moretwist" { reader.scrollTo("twist", anchor: .center) }
                 if umpire.shown == "moredoubles" { reader.scrollTo("side", anchor: .center) }
+                if umpire.shown == "moreformat" { reader.scrollTo("format", anchor: .center) }
             }
         }
         // each sheet's own ✕ in grey: the app's lime would fill it, with its cross in white
@@ -110,8 +114,10 @@ struct MoreView: View {
         .sheet(isPresented: $siding) { SideView { siding = false; page = 0 }.sheetLook() }
         .sheet(isPresented: $putting) { if let match = umpire.match { SetScoreView(match: match) { putting = false; page = 0 }.sheetLook() } }
         .sheet(isPresented: $booking) { NavigationStack { CourtTimeView { booking = false } }.sheetLook() }
+        .sheet(isPresented: $ruling) { if let match = umpire.match { RulesView(match: match) { ruling = false; page = 0 }.sheetLook() } }
         .onAppear {
             switch umpire.shown {
+            case "rules", "rulesnot": ruling = true
             case "server": choosing = true
             case "siding": siding = true
             case "put", "putting": putting = true
@@ -274,9 +280,51 @@ struct SideView: View {
 }
 
 /// A match won, or ended: who, the sets, and what was measured, which comes a few seconds after, as the workout is saved.
+/// How the rest of it is played: its rules changed as it goes, or, once it is over, those it is played on by. Nothing changes until the button, and
+/// what stands under it says where it goes on from, or why it can't.
+struct RulesView: View {
+    @EnvironmentObject private var umpire: Umpire
+    let match: Match
+    let done: () -> Void
+    @State private var format: Format
+
+    init(match: Match, done: @escaping () -> Void) {
+        self.match = match
+        self.done = done
+        _format = State(initialValue: match.longer ?? match.setup.format)
+    }
+
+    var body: some View {
+        let line = match.line(format)
+        NavigationStack {
+            ScrollViewReader { reader in
+                List {
+                    FormatRows(format: $format)
+                    Section {
+                        MainButton(title: match.isOver ? "Play On" : "Change Format") { umpire.rules(format); done() }
+                            .disabled(!line.can)
+                            .opacity(line.can ? 1 : 0.4)
+                            .listRowBackground(Color.clear)
+                            .listRowInsets(EdgeInsets())
+                    } footer: {
+                        if !line.words.isEmpty { Text(line.words) }
+                    }
+                    .id("foot")
+                }
+                .onAppear {
+                    if umpire.shown == "rulesnot" { format.length = .one }
+                    if ["rulesnot", "playonfoot"].contains(umpire.shown) { DispatchQueue.main.async { reader.scrollTo("foot", anchor: .bottom) } }
+                }
+            }
+            .navigationTitle(match.isOver ? "Play On" : "Format")
+        }
+    }
+}
+
 struct ResultView: View {
     @EnvironmentObject private var umpire: Umpire
     let match: Match
+    @State private var goingOn = false
 
     var body: some View {
         ScrollView {
@@ -308,8 +356,14 @@ struct ResultView: View {
                     Button { umpire.undo() } label: { Label("Undo", systemImage: "arrow.uturn.backward").font(.system(size: 16, weight: .medium)) }
                         .accessibilityLabel(umpire.canPutBack ? "Undo" : "Undo the Last Point")
                 }
+                // stopped before its time, or longer after all: the rules it goes on by are chosen first
+                if match.longer != nil {
+                    Button { goingOn = true } label: { Label("Play On", systemImage: "play.fill").font(.system(size: 16, weight: .medium)) }
+                }
             }
         }
+        .sheet(isPresented: $goingOn) { RulesView(match: match) { goingOn = false }.sheetLook() }
+        .onAppear { if umpire.shown == "playon" { goingOn = true } }
     }
 
     private func note(_ words: String) -> some View {

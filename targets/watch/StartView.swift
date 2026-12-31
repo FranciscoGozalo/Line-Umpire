@@ -133,6 +133,34 @@ struct NameView: View {
     }
 }
 
+/// How it is played: how long it is, and what goes with that. Before a match, and in it (RulesView).
+struct FormatRows: View {
+    @Binding var format: Format
+
+    var body: some View {
+        let length = format.length
+        Picker("Length", selection: $format.length) {
+            Text("Best of Three").tag(Format.Length.three)
+            Text("One Set").tag(Format.Length.one)
+            Text("Pro Set to 8").tag(Format.Length.pro)
+            Text("Match Tie-Break to 10").tag(Format.Length.tiebreak)
+        }
+        if length == .three || length == .one {
+            Toggle(isOn: $format.short) { words("Short Sets", "First to four games, with a tie-break at four all.") }
+        }
+        if length == .three {
+            Toggle(isOn: $format.finalTiebreak) { words("Match Tie-Break", "First to ten, instead of a final set.") }
+        }
+        if length != .tiebreak {
+            Toggle(isOn: $format.deciding) { words("Sudden-Death\nDeuce", "At deuce, the next point wins the game.") }
+                .id("deuce")
+            Toggle(isOn: $format.timed) {
+                words("Timed Change of Ends", "90 seconds, two minutes between sets. A tap on the wrist with 30 seconds to go.")
+            }
+        }
+    }
+}
+
 struct FormatView: View {
     @EnvironmentObject private var umpire: Umpire
 
@@ -150,26 +178,7 @@ struct FormatView: View {
 
     private var list: some View {
         List {
-            let length = umpire.setup.format.length
-            Picker("Length", selection: $umpire.setup.format.length) {
-                Text("Best of Three").tag(Format.Length.three)
-                Text("One Set").tag(Format.Length.one)
-                Text("Pro Set to 8").tag(Format.Length.pro)
-                Text("Match Tie-Break to 10").tag(Format.Length.tiebreak)
-            }
-            if length == .three || length == .one {
-                Toggle(isOn: $umpire.setup.format.short) { words("Short Sets", "First to four games, with a tie-break at four all.") }
-            }
-            if length == .three {
-                Toggle(isOn: $umpire.setup.format.finalTiebreak) { words("Match Tie-Break", "First to ten, instead of a final set.") }
-            }
-            if length != .tiebreak {
-                Toggle(isOn: $umpire.setup.format.deciding) { words("Sudden-Death\nDeuce", "At deuce, the next point wins the game.") }
-                    .id("deuce")
-                Toggle(isOn: $umpire.setup.format.timed) {
-                    words("Timed Change of Ends", "90 seconds, two minutes between sets. A tap on the wrist with 30 seconds to go.")
-                }
-            }
+            FormatRows(format: $umpire.setup.format)
             Toggle(isOn: $umpire.setup.format.warm) { words("Warm-Up", "A tap on the wrist when it’s over.") }
             if umpire.setup.format.warm {
                 let minutes = umpire.setup.format.warmFor
