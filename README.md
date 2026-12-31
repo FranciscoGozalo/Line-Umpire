@@ -108,7 +108,16 @@ tennis broker"), wherever it is given whole (`src/core/brand.js`); under its ico
     cover alone, whole and as large as its room allows, so the code at its foot is seen as it's chosen, and the report is made when Share
     Report is tapped (below, "Made when it's shared").
     iOS prints a page a quarter wider than its paper and at 0.8, so it's laid out with `zoom: 1.25` on true A4, and a fade to nothing prints as a
-    disc on black, so the cover's light is drawn in 56 even rings (both seen on a real print, run 52181578147).
+    disc on black, so nothing on it fades to nothing (both seen on a real print, run 52181578147).
+  - *Its cover is the White Border* (`src/core/cover.js`, one match's and several matches' alike; Francisco, 31 December 2026: "Can you mock a
+    better cover layout perhaps with bordes or something (you decide)"; of the three drawn beside the one there was, "White Border, build it and
+    send the update"): the colour or the photograph is a picture with paper round it, the match in it, each side's sets large at the end of its
+    name; and under it, on the paper, the app and its promise, the day, when it began, how long, and the code. A printer at home can't reach the
+    edge of a sheet, so nothing of the picture is lost there, and a code is read best on white. Plain, the picture has the fine lines of a ball's
+    seam the app's own pages have, in the place of the light it had. Several matches: against one pair or player throughout, the matches each side
+    won; else whose report it is and how many of how many they won, every score under it up to twelve. A set or a match lost is a soft white,
+    which reads on every colour (three to one, held by a test at every hue); at half its own colour Rose's was 2 to one. A long name takes two
+    lines before it is made small. Share shows it as a sheet of paper, in light and in dark.
   - *Coach's Notes* (`src/core/coach.js`, `coachpage.js`, `src/ui/coach.js`; Francisco, 31 December 2026: "provide something meaningful to the
     player, as in what can be done, what can be changed… almost like a virtual coach", then, of a first draft with advice under every
     figure, "the player would like the figures first like the original and the advice after or perhaps as an option… meaningful like a

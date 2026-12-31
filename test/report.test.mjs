@@ -7,8 +7,9 @@ import { NAME, PROMISE } from '../src/core/brand.js';
 import { pastMatches } from '../src/core/sample.js';
 import { editMatch, formatWords, resultOf, winnerOf } from '../src/core/match.js';
 import { COLOURS, contrast, lookOf } from '../src/core/looks.js';
+import { sidesOf } from '../src/core/cover.js';
+import { PAGE, across, pageInk } from '../src/core/paper.js';
 import { coverColours, coverOf as coverAlone, PAPER, PRINTED, reportOf } from '../src/core/report.js';
-import { pageInk } from '../src/core/paper.js';
 import { statsOf } from '../src/core/stats.js';
 import { codeOf } from '../src/qr.js';
 
@@ -111,6 +112,8 @@ test('every colour’s cover holds its words: the small white ones, your side’
       // a rule's pill: white on a sixth of white over the ground
       assert.ok(contrast('#FFFFFF', over('#FFFFFF', 0.16, ground)) >= 4.5, `${look.id}: a pill on ${ground}`);
     }
+    // a set or a match lost is fainter: large figures, still read
+    for (const ground of [c.top, c.foot]) assert.ok(contrast(over('#FFFFFF', 0.62, ground), ground) >= 3, `${look.id}: a lost set on ${ground}`);
     assert.ok(contrast(c.on, c.accent) >= 4.5, `${look.id} ${look.accent}: the winner’s pill`);
   }
   // lime's is the app's own green, as it was
@@ -120,13 +123,39 @@ test('every colour’s cover holds its words: the small white ones, your side’
   assert.ok(sky.includes(`linear-gradient(${coverColours(lookOf('sky')).top},${coverColours(lookOf('sky')).foot})`) && sky.includes(`color:${lookOf('sky').accent}`) && !sky.includes('#D7F24A'));
 });
 
-test('on a photograph the cover has no light of its own, and its small words are lighter', () => {
+test('a cover’s names are as large as their line holds, a long one on two, and whole whatever they are', () => {
+  const c = coverColours(null);
+  const sizeOf = (html) => Number(html.match(/<b style="font-size:(\d+)px/)[1]);
+  const three = [['2', '6', '12'], ['6', '4', '10']];
+  assert.ok(sizeOf(sidesOf(['Morag', 'Sam'], { c, figures: three, winner: 0 })) > 38);
+  const long = sidesOf(['Bartholomew Featherstonehaugh', 'Sam'], { c, figures: three, winner: 0 });
+  assert.ok(long.includes('>Bartholomew<br>Featherstonehaugh<em class="pill"') && sizeOf(long) >= 24, `${sizeOf(long)}`);
+  // two names that are short enough stay on one line each, and a pair has one under the other
+  assert.ok(!sidesOf(['Ana M.', 'Ben T.'], { c, figures: three, winner: 1 }).includes('<br>'));
+  assert.equal(sidesOf(['Morag & Ewan', 'Priya & Callum'], { c, figures: [['1'], ['0']] }).split('<br>').length, 3);
+  // and nothing in a name is ever markup
+  assert.ok(!sidesOf(['<i>Ana', 'Ben'], { c, figures: [[], []] }).includes('<i>Ana'));
+  // the most it holds keeps clear of the figures, as its letters measure
+  for (const names of [['Wilhelmina Papadimitriou', 'Maximiliana Oyelaran-Whitcombe'], ['Bartholomew Featherstonehaugh & Maximiliana Oyelaran-Whitcombe', 'Konstantinos Montgomery & Wilhelmina Papadimitriou'], ['MMMMMMMMMMMM', 'WWWWWWWWWWWWWWWW']]) {
+    const html = sidesOf(names, { c, figures: three, winner: 1 });
+    const size = sizeOf(html);
+    const figures = Number(html.match(/class="figures" style="font-size:(\d+)px/)[1]);
+    for (const line of [...html.matchAll(/<b style[^>]*>([^]*?)(?:<em|<\/b>)/g)].flatMap((x) => x[1].split('<br>'))) assert.ok(across(line.replace(/&amp;/g, '&'), size) <= 479 - 4 * figures * 0.6 - 36, `${line} at ${size}`);
+  }
+});
+
+test('on a photograph the cover has no lines of its own, and is a picture on paper either way', () => {
   const ground = 'data:image/jpeg;base64,AAAA';
   const html = reportOf(all[0], { ...told, ground, look: lookOf('rose') });
   const cover = coverOf(html);
-  assert.ok(cover.startsWith('<section class="page cover photo"') && cover.includes(`<img class="ground" src="${ground}" alt="">`) && !cover.includes('class="glow"'));
-  assert.ok(!coverOf(reportOf(all[0], told)).includes('<img') && coverOf(reportOf(all[0], told)).includes('class="glow"'));
-  // a light that fades to nothing is printed by iOS as a disc on black: the cover's is rings of one colour each
+  assert.ok(cover.startsWith('<section class="page cover photo"') && cover.includes(`<img class="ground" src="${ground}" alt="">`) && !cover.includes('class="seam"'));
+  assert.ok(!coverOf(reportOf(all[0], told)).includes('<img') && coverOf(reportOf(all[0], told)).includes('class="seam"'));
+  // who made it, when it was played and its code stand on the paper, under the picture: a printer that can't reach the edge of a sheet loses nothing
+  for (const c of [cover, coverOf(reportOf(all[0], told))]) {
+    const under = c.slice(c.indexOf('<div class="under">'));
+    assert.ok(under.includes(NAME) && under.includes(told.day) && !c.slice(0, c.indexOf('<div class="under">')).includes(NAME));
+  }
+  // a light that fades to nothing is printed by iOS as a disc on black: the cover has none, only lines
   assert.ok(!/radial-gradient|rgba\([^)]*,\s*0\)/.test(reportOf(all[0], told)));
 });
 
@@ -166,9 +195,9 @@ test('the cover by itself is the report’s own first page, letter for letter, a
       assert.equal(coverOf(alone), coverOf(reportOf(m, { ...told, ...cover, printed: true })));
       // nothing written of the match is in it, so it waits for nobody to write
       assert.ok(!alone.includes('class="say"') && !alone.includes('<h2>'));
-      // it stands still: no zooming, nothing to scroll to, and whatever shows past its foot is its own colour
+      // it stands still: no zooming, nothing to scroll to, and whatever shows past its foot is its own paper
       assert.match(alone, /<meta name="viewport" content="width=595,user-scalable=no">/);
-      assert.ok(alone.includes(`html,body{height:100%;overflow:hidden;background:${coverColours(cover.look).foot}}`));
+      assert.ok(alone.includes(`html,body{height:100%;overflow:hidden;background:${PAGE}}`));
       assert.ok(!alone.includes('zoom:'));
     }
   }

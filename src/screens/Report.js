@@ -52,7 +52,7 @@ function Of({ go, back, match, matches }) {
   const [view, rows] = useMemo(() => [ofMatch(theirs, statsFor(theirs), winnerOf(theirs)), rowsIn(partsOf(theirs, statsFor(theirs)))], [theirs]);
   const coach = useCoach(view, rows);
   const covering = useCovering();
-  const { look, tint, ground, laid } = covering;
+  const { look, ground, laid } = covering;
   const [coded, setCoded] = useState(() => choices().code !== false); // on the cover wherever the match has a link, until it is turned off
 
   // the match's link, as a code: only one that is already there, or that was asked for here
@@ -85,7 +85,7 @@ function Of({ go, back, match, matches }) {
       left={(
         <>
         {kinds.above}
-        <Leaf html={page} label={`The report’s cover${initials ? ', with initials' : ''}`} sized={sized} tint={tint} failed={making.failed}>{covering.unseen}</Leaf>
+        <Leaf html={page} label={`The report’s cover${initials ? ', with initials' : ''}`} sized={sized} failed={making.failed}>{covering.unseen}</Leaf>
         </>
       )}
       foot={<Making {...making} />}

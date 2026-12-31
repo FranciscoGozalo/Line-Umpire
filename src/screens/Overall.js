@@ -49,7 +49,7 @@ function Of({ back, picked, about }) {
   const coach = useCoach(view, rows);
   const told = useTold(o, day);
   const covering = useCovering();
-  const { look, tint, ground, laid } = covering;
+  const { look, ground, laid } = covering;
   const cover = useMemo(() => ({ look, ground }), [look, ground]);
   const page = useMemo(() => overallCover(o, cover), [o, cover]);
   const making = useMaking(() => makeOverall(o, { ...cover, notes: coach.notes, paragraphs: told.paragraphs }), coach.writing || told.writing || !laid, [who.name, names, covering.of, picked.map((m) => m.id).join(), coach.of, JSON.stringify(told.paragraphs)].join('|'));
@@ -59,7 +59,7 @@ function Of({ back, picked, about }) {
       onBack={back}
       bar="Overall Report"
       over
-      left={<Leaf html={page} label={`The report’s cover, for ${who.name || 'you'}`} sized={sized} tint={tint} failed={making.failed}>{covering.unseen}</Leaf>}
+      left={<Leaf html={page} label={`The report’s cover, for ${who.name || 'you'}`} sized={sized} failed={making.failed}>{covering.unseen}</Leaf>}
       foot={<Making {...making} />}
       right={(
         <View style={own.parts}>

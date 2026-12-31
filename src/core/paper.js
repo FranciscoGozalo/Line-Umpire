@@ -18,12 +18,13 @@ export const broken = (text, each) => String(text).split(/ |(?<=-)/).reduce(([n,
 
 // how wide a letter is, of its size: Apple's system font as it is set small, and a little more, so that nothing is ever cut
 const wideOf = (c) => (/[ilj.,:;’'|!·]/.test(c) ? 0.29 : /[ tfr()\-–/]/.test(c) ? 0.38 : /[mwMW%@]/.test(c) ? 0.92 : /[A-Z0-9&]/.test(c) ? 0.69 : 0.59);
+export const across = (words, size) => [...String(words)].reduce((sum, c) => sum + wideOf(c), 0) * size;
 /* How many lines a paragraph takes at a size in a width: its words laid as they would be. */
 export function laid(text, size, width) {
   let n = 1;
   let at = 0;
   for (const word of String(text).split(' ')) {
-    const w = [...word].reduce((sum, c) => sum + wideOf(c), 0) * size;
+    const w = across(word, size);
     if (at && at + w > width) { n++; at = 0; }
     at += w + 0.3 * size;
   }

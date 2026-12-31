@@ -11,9 +11,10 @@
 import { flowIn } from './chart.js';
 import { partsOf, unseenWords } from './figures.js';
 import { notesOf } from './coachpage.js';
+import { alone, coverColours, frontOf, sidesOf } from './cover.js';
 import { formatWords } from './match.js';
 import { scoreOf, toldOf } from './overall.js';
-import { INK, SOFT, WIDE, aloneOf, broken, cap, coverColours, esc, fitted, frontOf, lines, numbersOf, printedOf, tilesOf, wordsOf } from './report.js';
+import { INK, SOFT, WIDE, aloneOf, broken, cap, esc, lines, numbersOf, printedOf, tilesOf, wordsOf } from './report.js';
 import { long, percent } from './stats.js';
 
 export const TITLE = 'Overall Report';
@@ -54,24 +55,22 @@ export function overallCoverOf(o, { day = '', one = false, when = () => ({ day: 
 }
 const runningOf = (o, day) => `${o.who}${day ? `, ${day}` : ''}`;
 
-/* The cover: a match's own, with the matches each side won where its sets would be; and under them every match's score, theirs first, those
-   they lost fainter. */
+/* The cover: a match's own (cover.js), with the matches each side won where its sets would be, or how many were won of how many against different
+   sides; and under them every match's score, theirs first, those they lost fainter. */
 const SCORES = 12; // on the cover, before they are only counted
 function cover(o, { day, one, when, look, ground }) {
   const c = coverColours(look);
   const { tally, each } = o;
-  const two = !!o.foes;
-  const names = two ? [o.who, o.foes] : [o.who];
-  const { under, size, apart } = fitted(names, 64);
-  const side = (x) => `<div class="side${under ? ' under' : ''}"${x ? '' : ` style="color:${c.accent}"`}><b style="font-size:${size}px"><span>${(under ? apart[x] : [names[x]]).map(esc).join('<br>')}</span></b>${two ? `<i>${x ? tally.played - tally.won : tally.won}</i>` : ''}</div>`;
   const n = tally.matches;
+  // the two sides where they were the same all through, else whose report it is and how many of them were won
+  const whose = o.foes ? sidesOf([o.who, o.foes], { c, figures: [[tally.won], [tally.played - tally.won]] })
+    : `<div class="one" style="color:${c.accent};font-size:${alone(o.who)}px;line-height:1.1">${o.who.split(' & ').map(esc).join(' &amp;<br>')}</div>${tally.played ? `<div class="won">${tally.won}<small>of ${tally.played} won</small></div>` : ''}`;
   const scores = n <= SCORES ? `<div class="scores">${each.map((x) => `<span${x.won === false ? ' class="lost"' : ''}>${esc(scoreOf(x))}</span>`).join('')}</div>` : '';
   const kinds = [...new Set(each.map((x) => (x.match.setup.kind === 'doubles' ? 'Doubles' : 'Singles')))];
   const formats = [...new Set(each.map((x) => cap(formatWords(x.match.setup.format).split(' · ')[0])))];
   const pills = [...kinds, `${n} ${n === 1 ? 'match' : 'matches'}`, ...(formats.length < 3 ? formats : [])];
-  const tale = [two || !tally.played ? null : `Won ${tally.won} of ${tally.played}`, tally.games.of ? `${tally.games.won} of ${tally.games.of} games` : null].filter(Boolean).join(', ');
   const about = [[day, 'Played'], [one ? when(each[0].match.id).time : null, 'Began'], [long(tally.minutes), 'On court']].filter(([v]) => v);
-  return frontOf({ c, ground, title: TITLE, pills, inside: `${side(0)}${two ? side(1) : ''}${scores}${tale ? `<p>${esc(cap(tale))}${two ? ' won' : ''}.</p>` : ''}`, about });
+  return frontOf({ c, ground, title: TITLE, pills, inside: `${whose}${scores}${tally.games.of ? `<p>${tally.games.won} of ${tally.games.of} games won.</p>` : ''}`, about });
 }
 
 /* ---------- tables ---------- */
@@ -181,7 +180,4 @@ const STYLE = `
 .sum .pill{margin-left:4px;vertical-align:1px}
 .pill.grey{background:#ECEEEA;color:#56605A}
 .tile.none{background:none}
-.scores{display:flex;flex-wrap:wrap;gap:8px 18px;margin-top:20px;font-size:19px;line-height:24px;font-weight:600;font-variant-numeric:tabular-nums}
-.scores .lost{opacity:.55}
-.scores+p{margin-top:12px}
 `;

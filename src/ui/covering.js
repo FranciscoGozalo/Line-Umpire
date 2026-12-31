@@ -2,7 +2,7 @@
    its colour, which is the reel's and the picture's too, and what it stands on, plain or one of the reel's photographs. Kept from one report to
    the next.
 
-     useCovering()   { look, tint: the cover's own colours, ground: the photograph as it is drawn for the cover, or null, laid: whether it is
+     useCovering()   { look, ground: the photograph as it is drawn for the cover, or null, laid: whether it is
                      there yet, of: what the choices come to, in so many words, choices: the two sections they are made in, unseen: what draws
                      the photograph, to be put somewhere on the page }
      useMaking(make, waits, of)   Share Report: { sharing, failed, share }. make(): the file, made only once it is asked for and nothing is waited
@@ -14,7 +14,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Share, StyleSheet, View } from 'react-native';
 import { colourOf, lookOf, USUAL_HUE } from '../core/looks';
 import { BACKGROUNDS, PLAIN } from '../core/photographs';
-import { PAPER, coverColours } from '../core/report';
+import { INK, PAGE, PAPER } from '../core/paper';
 import { choices, choose } from '../narrator';
 import { previewMake } from '../preview';
 import { Backgrounds } from './backgrounds';
@@ -35,7 +35,6 @@ export function useCovering() {
   const [paint, setPaint] = useState({ colour: colourOf(last.colour), hue: Number.isFinite(last.hue) ? last.hue : USUAL_HUE });
   const [photo, setPhoto] = useState(() => (BACKGROUNDS.some((b) => b.id === last.cover) ? last.cover : PLAIN.id));
   const look = useMemo(() => lookOf(paint.colour, paint.hue), [paint]);
-  const tint = useMemo(() => coverColours(look), [look]);
   // a photograph, under its layer and in the colour: drawn by the studio as a reel's is, once it and the colour are settled
   const studio = useRef(null);
   const standsOn = photo === PLAIN.id ? null : `${photo} ${look.id} ${look.accent}`;
@@ -53,7 +52,7 @@ export function useCovering() {
   }, [standsOn]);
   const laid = !standsOn || (!!ground && ground.of === standsOn);
   return {
-    look, tint, laid, ground: standsOn && laid ? ground.data : null, of: [paint.colour, paint.hue, standsOn, laid].join('|'),
+    look, laid, ground: standsOn && laid ? ground.data : null, of: [paint.colour, paint.hue, standsOn, laid].join('|'),
     choices: (
       <>
         <Section title="Colour" footer="Used for the cover, and for your side on every page.">
@@ -92,11 +91,11 @@ export function useSheetOf(over = 0) {
   return { height: tall, width: Math.round((tall * PAPER.w) / PAPER.h), alignSelf: 'center' };
 }
 
-export function Leaf({ html, label, sized, tint, failed, children }) {
+export function Leaf({ html, label, sized, failed, children }) {
   const T = useType();
   const s = useS();
   return (
-    <View style={[s.frame, sized, { backgroundColor: tint.foot }]}>
+    <View style={[s.frame, sized]}>
       {failed ? <View style={s.wait}><Tx style={[T.say, s.words]} accessibilityLiveRegion="polite">The report couldn’t be made. Free some space on this iPhone, then try again.</Tx></View>
         : <Cover html={html} label={label} style={s.pages} />}
       {children}
@@ -108,8 +107,9 @@ export const Making = ({ sharing, failed, share }) => (failed ? <Go title="Try A
 // the studio draws the cover's photograph: nothing of it is to be seen
 const own = StyleSheet.create({ unseen: { position: 'absolute', left: 0, top: 0, width: 2, height: 2, opacity: 0.01 } });
 const useS = themed((C) => StyleSheet.create({
-  frame: { borderRadius: 22, overflow: 'hidden', backgroundColor: C.dark ? '#2A2F2B' : '#E4E7DF' },
+  // a sheet of paper on the page, in light and in dark: a line at its edge in light, where the page is nearly as white
+  frame: { borderRadius: 14, overflow: 'hidden', backgroundColor: PAGE, borderWidth: C.dark ? 0 : StyleSheet.hairlineWidth, borderColor: 'rgba(15,21,18,.18)' },
   pages: { flex: 1 },
   wait: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
-  words: { textAlign: 'center', color: '#fff' },
+  words: { textAlign: 'center', color: INK },
 }));

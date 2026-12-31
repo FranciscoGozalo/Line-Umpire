@@ -19,18 +19,18 @@
    never breaks a table in two. */
 import { flowIn, marksOf, placed, setEnds, setWords as underLine } from './chart.js';
 import { clock, partsOf, unseenWords } from './figures.js';
-import { colour, hueOf } from './looks.js';
 import { formatWords, resultOf, sideLabels, winnerOf } from './match.js';
-import { NAME, PROMISE } from './brand.js';
+import { NAME } from './brand.js';
+import { COVER, coverColours, frontOf, mark, sidesOf } from './cover.js';
 import { NOTES, notesOf } from './coachpage.js';
 import { INK, PAGE, PAPER, PRINTED, SIDE, SOFT, WIDE, broken, esc, inkIn, lines } from './paper.js';
 import { long, momentsOf, playersTable, setWords, statsOf, taleOf } from './stats.js';
 
+export { coverColours } from './cover.js';
 export { PAPER, PRINTED, WIDE, INK, SOFT, esc, lines, broken } from './paper.js';
 const TOP = 82; // where a page's own part starts
 const ROOM = PAPER.h - TOP - 56;
 const GAP = 14; // between one part and the next
-const LIME = '#D7F24A';
 
 export function reportOf(match, { day = '', time = '', paragraphs = [], printed = false, look = null, ground = null, code = null, notes = null } = {}) {
   const stats = statsOf(match);
@@ -127,70 +127,26 @@ export function numbersOf(parts, names, more = null) {
 
 const runningOf = (names, day) => `${names.join(' v ')}${day ? `, ${day}` : ''}`;
 // The document its pages stand in. more: styles of its own, after the report's.
-export const sheetOf = (parts, title, { printed = false, still = false, more = '', look = null } = {}) => `<!doctype html><html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=${PAPER.w}${still ? ',user-scalable=no' : ''}"><title>${esc(title)}</title><style>@page{size:${PAPER.w * (printed ? PRINTED : 1)}px ${PAPER.h * (printed ? PRINTED : 1)}px;margin:0}${printed ? `html{zoom:${PRINTED}}` : ''}${inkIn(look)}${STYLE}${NOTES}${more}</style></head><body>${parts.join('')}</body></html>`;
+export const sheetOf = (parts, title, { printed = false, still = false, more = '', look = null } = {}) => `<!doctype html><html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=${PAPER.w}${still ? ',user-scalable=no' : ''}"><title>${esc(title)}</title><style>@page{size:${PAPER.w * (printed ? PRINTED : 1)}px ${PAPER.h * (printed ? PRINTED : 1)}px;margin:0}${printed ? `html{zoom:${PRINTED}}` : ''}${inkIn(look)}${STYLE}${COVER}${NOTES}${more}</style></head><body>${parts.join('')}</body></html>`;
 
 /* The cover by itself (Francisco, 28 December 2026: "At most it should show the cover only and when clicked on share it should then
    become the full document"): what Share shows while its colour, its photograph and its code are chosen. It is the report's own
    first page, made by the same hand, so what is seen is what is sent; it stands still, and whatever shows past its foot is its own
-   colour. Nothing of the match in words is in it, so it waits for no one to write. */
+   paper. Nothing of the match in words is in it, so it waits for no one to write. */
 export function coverOf(match, { day = '', time = '', look = null, ground = null, code = null } = {}) {
   const names = sideLabels(match.setup);
   const first = cover({ match, stats: statsOf(match), names, sets: resultOf(match).sets, winner: winnerOf(match), day, time, look, ground, code });
   return aloneOf(first, runningOf(names, day), look);
 }
-export const aloneOf = (first, title, look, more = '') => sheetOf([first], title, { still: true, look, more: `html,body{height:100%;overflow:hidden;background:${coverColours(look).foot}}${more}` });
-
-// the umpire's chair, the app's mark (assets/icon.svg), in green on paper and in lime on the cover
-const mark = (size, colour = 'var(--own)') => `<svg class="mark" width="${size}" height="${size}" viewBox="230 90 600 840" fill="none" style="stroke:${colour}" stroke-width="58" stroke-linecap="round" stroke-linejoin="round"><path d="M290 150V868M290 424H600M290 286H560V424M600 424L768 868M290 606H669M290 756H726"/></svg>`;
-
-// The cover's light, in its top right corner: rings of one faint lime each, laid on one another. A gradient that fades to
-// nothing is printed by iOS as a solid disc on a black square (seen in a PDF made on a simulator), where a plain faint colour is kept.
-const LIGHT = [[0, 0.26], [0.5, 0.09], [1, 0]]; // how strong, from its middle to its edge
-function glow(fill = LIME, w = 560, h = 480, rings = 56) {
-  const at = (f) => { const i = f <= LIGHT[1][0] ? 0 : 1; const [f0, a0] = LIGHT[i]; const [f1, a1] = LIGHT[i + 1]; return a0 + ((a1 - a0) * (f - f0)) / (f1 - f0); };
-  let under = 0;
-  const all = Array.from({ length: rings }, (_, k) => {
-    const want = at(1 - (k + 0.5) / rings); // across this ring's own band
-    const a = 1 - (1 - want) / (1 - under);
-    under = want;
-    const f = 1 - k / rings;
-    return `<ellipse cx="${w / 2}" cy="${h / 2}" rx="${((w / 2) * f).toFixed(1)}" ry="${((h / 2) * f).toFixed(1)}" fill-opacity="${a.toFixed(4)}"/>`;
-  });
-  return `<svg class="glow" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" fill="${fill}">${all.join('')}</svg>`;
-}
-
-/* The cover's own colours. Lime's is the app's deep green, as its cards are; another colour's is as deep, in the colour its look has
-   at its foot (looks.js: the next colour along), so every one of them holds the cover's small white words as the green does. */
-const ON_PHOTO = 'rgba(255,255,255,.86)'; // the small words, over a photograph
-export function coverColours(look) {
-  if (!look || look.id === 'lime' || !look.lights) return { accent: LIME, top: '#255A45', foot: '#1A4331', on: '#17382A' };
-  const h = hueOf(look.lights[1][0].split(',').map(Number));
-  return { accent: look.accent, top: colour(0.43, 0.075, h), foot: colour(0.35, 0.062, h), on: colour(0.27, 0.05, h) };
-}
-
-// Names as large as the cover holds them beside what stands there: a pair's one under the other where a line would make them small.
-export function fitted(names, beside) {
-  const fits = (of) => Math.floor((WIDE - beside) / (Math.max(...of.flat().map((n) => n.length)) * 0.56));
-  const apart = names.map((n) => (n.includes(' & ') ? [`${n.split(' & ')[0]} &`, n.split(' & ')[1]] : [n]));
-  const under = fits(names) < 24 && apart.some((a) => a.length > 1);
-  return { under, apart, size: Math.max(14, Math.min(under ? 30 : 46, fits(under ? apart : names))) };
-}
+export const aloneOf = (first, title, look, more = '') => sheetOf([first], title, { still: true, look, more: `html,body{height:100%;overflow:hidden;background:${PAGE}}${more}` });
 
 function cover({ match, stats, names, sets, winner, day, time, look, ground, code }) {
   const c = coverColours(look);
-  // the names beside the sets, and the winner's pill
-  const beside = sets.reduce((w, g) => w + (Math.max(...g) > 9 ? 48 : 26) + 18, 0) + (winner != null ? 84 : 0);
-  const { under, size, apart } = fitted(names, beside);
-  const side = (x) => `<div class="side${under ? ' under' : ''}"${x ? '' : ` style="color:${c.accent}"`}><b style="font-size:${size}px"><span>${(under ? apart[x] : [names[x]]).map(esc).join('<br>')}</span>${winner === x ? `<em class="pill" style="background:${c.accent};color:${c.on}">Winner</em>` : ''}</b>${sets.map((g) => `<i class="${winner != null && g[x] < g[1 - x] ? 'lost' : ''}">${g[x]}</i>`).join('')}</div>`;
-  const rules = [match.setup.kind === 'doubles' ? 'Doubles' : 'Singles', ...formatWords(match.setup.format).split(' · ').map(cap)];
+  const pills = [match.setup.kind === 'doubles' ? 'Doubles' : 'Singles', ...formatWords(match.setup.format).split(' · ').map(cap)];
   const about = [[day, 'Played'], [time, 'Began'], [long(stats.minutes), 'On court']].filter(([v]) => v);
-  // the code, and where its address is given a link too: read on the iPhone it was sent to, a report's code can't be scanned
-  const [open, shut] = code && code.address ? [`<a class="scan" href="${esc(code.address)}">`, '</a>'] : ['<div class="scan">', '</div>'];
-  const scan = code ? `${open}<div><span>Online</span><b>Scan to see the match</b></div><svg role="img" aria-label="A code to scan, which opens the match online" width="76" height="76" viewBox="-3 -3 ${code.n + 6} ${code.n + 6}" shape-rendering="crispEdges"><rect x="-3" y="-3" width="${code.n + 6}" height="${code.n + 6}" rx="2.4" fill="#fff"/><path d="${code.d}" fill="${INK}"/></svg>${shut}` : '';
-  return frontOf({ c, ground, title: 'Match Report', pills: rules, inside: `${side(0)}${side(1)}<p>${esc(taleOf(match, stats))}</p>`, about, more: scan });
+  const sides = sidesOf(names, { c, figures: [0, 1].map((x) => sets.map((g) => g[x])), faint: (x, k) => winner != null && sets[k][x] < sets[k][1 - x], winner });
+  return frontOf({ c, ground, title: 'Match Report', pills, inside: `${sides}<p>${esc(taleOf(match, stats))}</p>`, about, code });
 }
-/* A cover's own page: what it is, what it is of in pills, whatever it has inside, and at its foot when and how long. */
-export const frontOf = ({ c, ground, title, pills, inside, about, more = '' }) => `<section class="page cover${ground ? ' photo' : ''}" style="background:${ground ? c.foot : `linear-gradient(${c.top},${c.foot})`}">${ground ? `<img class="ground" src="${ground}" alt="">` : glow(c.accent)}<div class="brand">${mark(30, c.accent)}<div>${esc(NAME)}<span>${esc(PROMISE)}</span></div></div><div class="middle"><h1>${esc(title)}</h1><div class="pills">${pills.map((r) => `<em class="pill">${esc(r)}</em>`).join('')}</div>${inside}</div><div class="about">${about.map(([v, k]) => `<div><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join('')}${more}</div></section>`;
 
 const row = (r) => `<div class="row"><b class="you">${esc(r.values[0])}</b><span>${esc(r.title)}</span><b>${esc(r.values[1])}</b><div class="bars"><i style="flex:${Math.max(0.001, r.share[0]).toFixed(3)}"></i><i style="flex:${Math.max(0.001, r.share[1]).toFixed(3)}"></i></div></div>`;
 
@@ -259,7 +215,7 @@ h3{font-size:12px;line-height:16px;height:26px;color:${SOFT};font-weight:600}
 .foot{font-size:10px;line-height:14px;color:${SOFT};margin-top:8px}
 .names{display:flex;justify-content:space-between;gap:16px;font-size:12px;line-height:16px}
 .names b{flex:0 1 auto;max-width:calc(50% - 8px)}.names b+b{text-align:right}
-.you{color:var(--own)}.area{fill:var(--own)}.line{stroke:var(--own)}
+.you{color:var(--own)}.mark{stroke:var(--own)}.area{fill:var(--own)}.line{stroke:var(--own)}
 .row{position:relative;height:33px;border-top:1px solid rgba(15,21,18,.1);display:flex;align-items:baseline;padding-top:6px;font-size:12px;color:${SOFT}}
 .row b{flex:1;font-size:15px;line-height:18px;color:${INK};font-variant-numeric:tabular-nums;font-weight:600}
 .row b.you{color:var(--own)}
@@ -290,26 +246,4 @@ h3{font-size:12px;line-height:16px;height:26px;color:${SOFT};font-weight:600}
 .set i+i,.game i+i{width:58px}
 /* a pill: what is so of a thing, in a word */
 .pill{flex:none;display:inline-block;font-style:normal;font-weight:700;white-space:nowrap;height:13px;line-height:13px;padding:0 6px;border-radius:7px;font-size:7.5px;letter-spacing:.1px;background:var(--pill);color:var(--deep)}
-.cover{color:#fff}
-.ground{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:cover}
-.cover .pill{height:20px;line-height:20px;padding:0 10px;border-radius:10px;font-size:9.5px;background:rgba(255,255,255,.16);color:#fff}
-.pills{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:22px}
-.glow{position:absolute;right:-190px;top:-190px}
-.brand{position:absolute;left:${SIDE}px;top:52px;display:flex;align-items:center;gap:11px;font-size:15px;line-height:19px;font-weight:600}
-.brand span{display:block;font-size:11.5px;line-height:15px;font-weight:400;color:rgba(255,255,255,.82)}
-.middle{position:absolute;left:${SIDE}px;right:${SIDE}px;top:266px}
-h1{font-size:15px;font-weight:500;color:rgba(255,255,255,.82);margin-bottom:12px}
-.side{display:flex;align-items:baseline;gap:18px;line-height:1.24}.side+.side.under{margin-top:10px}
-.side b{flex:1;min-width:0;display:flex;align-items:center;gap:12px;letter-spacing:-.026em;font-weight:700}
-.side b span{white-space:nowrap}
-.side b .pill{letter-spacing:.1px;position:relative;top:2px}
-.side i{font-style:normal;font-size:40px;font-weight:600;font-variant-numeric:tabular-nums;letter-spacing:-1px;min-width:26px;text-align:right}
-.side .lost{opacity:.5}
-.middle p{font-size:18px;line-height:25px;margin-top:20px;color:rgba(255,255,255,.88);max-width:420px}
-.about{position:absolute;left:${SIDE}px;right:${SIDE}px;bottom:54px;display:flex;align-items:flex-end;gap:24px;border-top:1px solid rgba(255,255,255,.22);padding-top:16px}
-.about span{display:block;font-size:11px;color:rgba(255,255,255,.7);margin-bottom:3px}
-.about b{font-size:13px;font-weight:600}
-.about div{flex:none;white-space:nowrap}
-.scan{margin-left:auto;display:flex;align-items:flex-end;gap:14px;text-align:right;color:inherit;text-decoration:none}.scan svg{display:block}.scan div{white-space:normal;max-width:84px}
-.photo h1,.photo .middle p{color:#fff}.photo .about span,.photo .brand span{color:${ON_PHOTO}}.photo .about{border-top-color:rgba(255,255,255,.4)}.photo .pills .pill{background:rgba(255,255,255,.22)}
 `;
