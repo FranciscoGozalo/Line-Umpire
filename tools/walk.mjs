@@ -942,6 +942,13 @@ const WALKS = {
     await w.page.waitForFunction(() => typeof globalThis.umpireReport === 'string', null, { timeout: 8000 });
     const whole = await w.page.evaluate(() => globalThis.umpireReport);
     if ((whole.match(/<section class="page/g) || []).length < 3 || !whole.includes('<h2>The match</h2>')) throw new Error('the report that was shared is not the whole of it');
+    // its pages wear the cover's colour, and Coach's Notes are its last part until they are turned off
+    if (whole.includes('#24744F') || !whole.includes('<h2>Coach’s Notes</h2>')) throw new Error('its pages are another colour than its cover, or have no Coach’s Notes');
+    await w.page.getByRole('switch', { name: 'Coach’s Notes' }).click({ timeout: 4000 });
+    await w.page.evaluate(() => { globalThis.umpireReport = null; });
+    await w.tap('Share Report');
+    await w.page.waitForFunction(() => typeof globalThis.umpireReport === 'string', null, { timeout: 8000 });
+    if ((await w.page.evaluate(() => globalThis.umpireReport)).includes('Coach’s Notes')) throw new Error('Coach’s Notes are in a report they were turned off for');
     if (whole.slice(whole.indexOf('<section class="page cover'), whole.indexOf('</section>')) !== (await cover())) throw new Error('the report that was shared has another cover than the one shown');
     await w.sees({ button: 'Share Report' });
     if (await w.page.getByText('QR Code').count()) throw new Error('a sample match has a code to scan');
@@ -980,6 +987,7 @@ const WALKS = {
     await w.page.waitForFunction(() => typeof globalThis.umpireReport === 'string', null, { timeout: 8000 });
     const whole = await w.page.evaluate(() => globalThis.umpireReport);
     if ((whole.match(/<section class="page/g) || []).length < 3) throw new Error('the report that was shared is not the whole of it');
+    if (!whole.includes('<h2>Coach’s Notes</h2>')) throw new Error('it has no Coach’s Notes');
     // and back the way it came, with the same ticked; one alone is that match's own report
     await w.out();
     await w.sees({ button: 'Continue with 4 Matches' });

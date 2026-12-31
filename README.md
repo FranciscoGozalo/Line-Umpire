@@ -109,6 +109,27 @@ tennis broker"), wherever it is given whole (`src/core/brand.js`); under its ico
     Report is tapped (below, "Made when it's shared").
     iOS prints a page a quarter wider than its paper and at 0.8, so it's laid out with `zoom: 1.25` on true A4, and a fade to nothing prints as a
     disc on black, so the cover's light is drawn in 56 even rings (both seen on a real print, run 52181578147).
+  - *Coach's Notes* (`src/core/coach.js`, `coachpage.js`, `src/ui/coach.js`; Francisco, 31 December 2026: "provide something meaningful to the
+    player, as in what can be done, what can be changed… almost like a virtual coach", then, of a first draft with advice under every
+    figure, "the player would like the figures first like the original and the advice after or perhaps as an option… meaningful like a
+    professional coach would give a professional player", and of the second, "Build for both, turn it on"): the last part of a match's report and
+    of one of several, on pages of its own, on from the start, with a switch among the report's choices to leave it out of what is sent. One
+    thing to work on, never ten: its figure in a bar, what it comes to, and four steps (Find out why · In practice · In the match · How you'll know);
+    a strength and how to use it; what it is too soon to say; and the next match in a few lines. Every figure is held against what it would
+    usually be, or against the rest of the same match, by how often chance alone would leave it that far away: under one in twenty it is said
+    outright, under one in four it is something to look at and says so, and otherwise no advice is made of it. Of those, the one that cost
+    the most points. In doubles a player's own serving is what is said where it is known who served. Umpire sees who won each point and which
+    serves missed, never a stroke, so why is something the player is told how to find out. The advice is Umpire's own, fixed and in one file for a
+    coach to read; a qualified coach's reading of it before the App Store is recommended and hasn't been had. Under 30 points there are none.
+  - *Its words by Apple's larger model* (`src/core/coached.js`, `src/coached.js`; Francisco, the same evening: "Ensure that the reports can use
+    the larger intelligence model once available"): in a build with Apple's leave, where Settings has it on, that model writes what Coach's Notes
+    say of the figures and how several matches went, as it is asked for a match's summary already. It is given every figure and nobody's name
+    (trees stand for them), what it writes is read against the figures and said back to it three times at most, and Umpire's own words stand
+    wherever it isn't there, is over a minute about it or can't be used. What to do about a figure is never its to write. Until then nothing is asked.
+  - *Its pages in the cover's colour* (`pageInk` in `src/core/paper.js`; Francisco, 31 December 2026: "Can the report colours use the palette
+    selected for the cover?"): whose report it is wears it in every figure, bar, line and pill, and the other side stays grey. Lime's is the app's
+    green, as it was; another colour's is the one its cover stands on, deep enough for small words (4.5 to one, held by a test at every hue).
+    In doubles with one partner and then another the figures' heading says so: "Morag & partners".
   - *Every game, a line each* (Francisco, 30 December 2026, of a report of doubles: "The games on the last page, its being cropped. Move to
     1 per line. Add total time of the game, etc. Also, the app name is missing its headline"): two sets stood side by side, where a pair's
     names left no room for what they did. Now a set is under a set, each game across the page with its points and how long it took, each
