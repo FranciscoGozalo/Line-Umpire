@@ -1141,7 +1141,7 @@ extension Umpire: WCSessionDelegate {
 enum Sample {
     static func asked() -> String? {
         let words = UserDefaults.standard.string(forKey: "umpireShow") ?? ""
-        return ["start", "first", "pair", "toss", "tossing", "tossed", "tossfilm", "which", "ready", "side", "switch", "siding", "moredoubles", "players", "format", "deuce", "warmup", "warmon", "options", "faults", "arm", "twist", "practise", "practised", "practisearm", "practisedarm", "practisetap", "practisetapoff", "practisedtap", "calibrate", "calibrating", "calibratenext", "calibrateserving", "calibrated", "calibratedagain", "calibratealike", "armown", "match", "long", "called", "ace", "winner", "won", "fault", "let", "second", "double", "advantage", "sudden", "rest", "time", "warm", "warmlong", "warmask", "warmed", "tiebreak", "alone", "pro", "serves", "doubles", "names", "plain", "more", "morefull", "morearm", "moretwist", "moresettle", "moresettled", "server", "put", "court", "ending", "moreformat", "rules", "rulesnot", "retired", "over", "playon", "playonfoot"].contains(words) ? words : nil
+        return ["start", "first", "pair", "toss", "tossing", "tossed", "tossfilm", "which", "ready", "side", "switch", "siding", "moredoubles", "players", "format", "deuce", "warmup", "warmon", "options", "faults", "arm", "twist", "practise", "practised", "practisearm", "practisedarm", "practisetap", "practisetapoff", "practisedtap", "calibrate", "calibrating", "calibratenext", "calibrateserving", "calibrated", "calibratedagain", "calibratealike", "armown", "match", "long", "called", "ace", "winner", "won", "fault", "let", "second", "double", "advantage", "sudden", "rest", "time", "warm", "warmlong", "warmask", "warmed", "tiebreak", "alone", "pro", "serves", "doubles", "names", "plain", "more", "morefull", "morearm", "moretwist", "moresettle", "moresettled", "server", "put", "court", "ending", "moreformat", "rules", "rulesnot", "rulesfoot", "retired", "over", "playon", "playonfoot"].contains(words) ? words : nil
     }
 
     /// A real match, played by itself on the simulator with the iPhone app beside it (-umpirePlay 0f011f0, f Fault, l Let, r an arm raised, a
@@ -1224,7 +1224,7 @@ enum Sample {
         // a rest with this much of it left
         func resting(_ left: TimeInterval) { rest = Rest(from: Date().addingTimeInterval(left - 90), until: Date().addingTimeInterval(left), set: false) }
         switch what {
-        case "match", "long", "more", "morefull", "morearm", "moretwist", "moreformat", "rules", "rulesnot", "plain", "put", "putting", "court", "ending": games(first + "010"); points("001")
+        case "match", "long", "more", "morefull", "morearm", "moretwist", "moreformat", "rules", "rulesnot", "rulesfoot", "plain", "put", "putting", "court", "ending": games(first + "010"); points("001")
         case "retired": games(first + "010"); points("001"); m.end(retired: 1)
         case "server", "doubles", "siding", "moredoubles": games(first + "010"); points("001")
         case "side": games("0"); m.serves(1, 0)

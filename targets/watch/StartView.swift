@@ -133,17 +133,18 @@ struct NameView: View {
     }
 }
 
-/// How it is played: how long it is, and what goes with that. Before a match, and in it (RulesView).
+/// How it is played: how long it is, and what goes with that. Before a match, and in it (RulesView), where what comes of it is said under its length,
+/// in sight as it is chosen (line).
 struct FormatRows: View {
     @Binding var format: Format
+    var line: String?
 
     var body: some View {
         let length = format.length
-        Picker("Length", selection: $format.length) {
-            Text("Best of Three").tag(Format.Length.three)
-            Text("One Set").tag(Format.Length.one)
-            Text("Pro Set to 8").tag(Format.Length.pro)
-            Text("Match Tie-Break to 10").tag(Format.Length.tiebreak)
+        if let line {
+            Section { picker } footer: { Text(line) }
+        } else {
+            picker
         }
         if length == .three || length == .one {
             Toggle(isOn: $format.short) { words("Short Sets", "First to four games, with a tie-break at four all.") }
@@ -157,6 +158,15 @@ struct FormatRows: View {
             Toggle(isOn: $format.timed) {
                 words("Timed Change of Ends", "90 seconds, two minutes between sets. A tap on the wrist with 30 seconds to go.")
             }
+        }
+    }
+
+    private var picker: some View {
+        Picker("Length", selection: $format.length) {
+            Text("Best of Three").tag(Format.Length.three)
+            Text("One Set").tag(Format.Length.one)
+            Text("Pro Set to 8").tag(Format.Length.pro)
+            Text("Match Tie-Break to 10").tag(Format.Length.tiebreak)
         }
     }
 }

@@ -29,22 +29,33 @@ struct Glassy<S: Shape>: ViewModifier {
     }
 }
 
-/// The step on: a lime capsule across the screen.
+/// The step on: a lime capsule across the screen; grey, with its words still to be read, while it can't be taken (can).
 struct MainButton: View {
     let title: String
+    var can = true
     let action: () -> Void
 
     var body: some View {
-        Button(action: action) {
-            Text(title)
-                .font(.system(size: 18, weight: .semibold))
-                .foregroundStyle(Color.onLime)
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
-                .frame(maxWidth: .infinity, minHeight: 46)
-                .background(Capsule().fill(Color.lime))
+        if can {
+            Button(action: action) { face }.buttonStyle(.plain)
+        } else {
+            Button(action: {}) { face }.buttonStyle(Undimmed()).disabled(true)
         }
-        .buttonStyle(.plain)
+    }
+
+    private var face: some View {
+        Text(title)
+            .font(.system(size: 18, weight: .semibold))
+            .foregroundStyle(can ? Color.onLime : Color.soft)
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
+            .frame(maxWidth: .infinity, minHeight: 46)
+            .background(Capsule().fill(can ? Color.lime : Color.key))
+    }
+
+    /// watchOS dims a button of its own styles that can't be used, words and all.
+    private struct Undimmed: ButtonStyle {
+        func makeBody(configuration: Configuration) -> some View { configuration.label }
     }
 }
 

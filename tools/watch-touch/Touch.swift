@@ -213,9 +213,9 @@ final class Touch: XCTestCase {
         print("TOUCH \(tag)ended: \(words())")
         press("Play On")
         print("TOUCH \(tag)the rules it goes on by: \(words()) \(app.switches.allElementsBoundByIndex.map(\.label))")
+        hold(words().contains { $0.hasPrefix("It goes on from here.") }, "nothing says where it goes on from: \(words())")
         // the page's own button is at its foot, and the row behind it out of reach
         for _ in 1...5 { app.swipeUp(); wait() }
-        hold(words().contains { $0.hasPrefix("It goes on from here.") }, "nothing says where it goes on from: \(words())")
         press("Play On")
         guard court else { return XCTFail("not played on: \(words())") }
         points("played on", "15", "love")

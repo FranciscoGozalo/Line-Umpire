@@ -23,7 +23,7 @@ struct RootView: View {
                     .onChange(of: umpire.page) { _, page in if Sample.touching { NSLog("[Umpire] touch: page %d", page) } }
                 }
             }
-            .onAppear { umpire.page = ["more", "morefull", "morearm", "moretwist", "moresettle", "moresettled", "moredoubles", "server", "siding", "put", "court", "ending", "moreformat", "rules", "rulesnot"].contains(umpire.shown) ? 1 : 0 }
+            .onAppear { umpire.page = ["more", "morefull", "morearm", "moretwist", "moresettle", "moresettled", "moredoubles", "server", "siding", "put", "court", "ending", "moreformat", "rules", "rulesnot", "rulesfoot"].contains(umpire.shown) ? 1 : 0 }
         } else {
             StartView()
         }
@@ -117,7 +117,7 @@ struct MoreView: View {
         .sheet(isPresented: $ruling) { if let match = umpire.match { RulesView(match: match) { ruling = false; page = 0 }.sheetLook() } }
         .onAppear {
             switch umpire.shown {
-            case "rules", "rulesnot": ruling = true
+            case "rules", "rulesnot", "rulesfoot": ruling = true
             case "server": choosing = true
             case "siding": siding = true
             case "put", "putting": putting = true
@@ -299,21 +299,17 @@ struct RulesView: View {
         NavigationStack {
             ScrollViewReader { reader in
                 List {
-                    FormatRows(format: $format)
+                    FormatRows(format: $format, line: line.words)
                     Section {
-                        MainButton(title: match.isOver ? "Play On" : "Change Format") { umpire.rules(format); done() }
-                            .disabled(!line.can)
-                            .opacity(line.can ? 1 : 0.4)
+                        MainButton(title: match.isOver ? "Play On" : "Change Format", can: line.can) { umpire.rules(format); done() }
                             .listRowBackground(Color.clear)
                             .listRowInsets(EdgeInsets())
-                    } footer: {
-                        if !line.words.isEmpty { Text(line.words) }
                     }
                     .id("foot")
                 }
                 .onAppear {
-                    if umpire.shown == "rulesnot" { format.length = .one }
-                    if ["rulesnot", "playonfoot"].contains(umpire.shown) { DispatchQueue.main.async { reader.scrollTo("foot", anchor: .bottom) } }
+                    if ["rulesnot", "rulesfoot"].contains(umpire.shown) { format.length = .one }
+                    if umpire.shown == "rulesfoot" { DispatchQueue.main.async { reader.scrollTo("foot", anchor: .bottom) } }
                 }
             }
             .navigationTitle(match.isOver ? "Play On" : "Format")
@@ -362,6 +358,7 @@ struct ResultView: View {
                 }
             }
         }
+        .defaultScrollAnchor(umpire.shown == "playonfoot" ? .bottom : nil)
         .sheet(isPresented: $goingOn) { RulesView(match: match) { goingOn = false }.sheetLook() }
         .onAppear { if umpire.shown == "playon" { goingOn = true } }
     }
