@@ -135,6 +135,14 @@ const ASKED = [
   ['nor once it is over here', '?.w.', 'opening warm'],
 ];
 
+/* Raised Arm calibrated (U), and that reset (V): what an arm goes by, and what is kept of it for the next time. iPhone is never told. */
+const CALIBRATED = [
+  ['a calibration is gone by at once, and kept', '0U.', 'quiet', 'calibrated 0.95 kept 0.95 not told'],
+  ['one kept is gone by as the app opens again', '0..', 'quiet calibrated', 'calibrated 0.85 kept 0.85 not told'],
+  ['another takes its place', '0U.', 'quiet calibrated', 'calibrated 0.95 kept 0.95 not told'],
+  ['reset, it is everybody’s again, and nothing is kept', '0V.', 'quiet calibrated', 'calibrated everybody’s kept everybody’s not told'],
+];
+
 // asyncAfter may be late by a tenth of its wait, which no simulator shows, so the end of a long warm-up came too late to be said (30 December 2026)
 test('nothing the Watch does at its time waits for it by asyncAfter', () => {
   const swift = readFileSync(join(root, 'targets/watch/Umpire.swift'), 'utf8');
@@ -156,8 +164,8 @@ test('faults, lets and a raised arm, as they are called', { skip: there ? false 
     // its own code, without the names of Apple's parts, keeping its match in the program alone
     const own = join(dir, 'Umpire.swift'), play = join(dir, 'play');
     writeFileSync(own, readFileSync(join(root, 'targets/watch/Umpire.swift'), 'utf8').replace(/^import (Accessibility|SwiftUI|WatchConnectivity|WatchKit)$/gm, '').replace(/\bUserDefaults\b/g, 'Kept'));
-    execFileSync(swiftc, ['tools/swift-check/match/main.swift', 'tools/swift-check/match/apple.swift', own, ...['Score', 'Calls', 'Match', 'Start', 'Coin', 'Raise', 'Twist'].map((f) => `targets/watch/${f}.swift`), '-o', play], { cwd: root, stdio: 'pipe' });
-    const said = await Promise.all([...PLAYED, ...OPENED, ...ARMED, ...SIDED, ...TWISTED, ...ASKED].map(([, taps, says]) => new Promise((ok, no) => {
+    execFileSync(swiftc, ['tools/swift-check/match/main.swift', 'tools/swift-check/match/apple.swift', own, ...['Score', 'Calls', 'Match', 'Start', 'Coin', 'Raise', 'Calibration', 'Twist'].map((f) => `targets/watch/${f}.swift`), '-o', play], { cwd: root, stdio: 'pipe' });
+    const said = await Promise.all([...PLAYED, ...OPENED, ...ARMED, ...SIDED, ...TWISTED, ...ASKED, ...CALIBRATED].map(([, taps, says]) => new Promise((ok, no) => {
       execFile(play, [taps, says], { timeout: 60000 }, (e, out) => (e ? no(e) : ok(out.trim().split('\n'))));
     })));
     for (const [n, [what, , , calls, stands, names, over, shots]] of PLAYED.entries()) {
@@ -202,6 +210,12 @@ test('faults, lets and a raised arm, as they are called', { skip: there ? false 
       await t.test(what, () => {
         const lines = said[PLAYED.length + OPENED.length + ARMED.length + SIDED.length + TWISTED.length + n];
         assert.equal(lines.find((l) => l.startsWith('asking')), asking, lines.join('; '));
+      });
+    }
+    for (const [n, [what, , , own]] of CALIBRATED.entries()) {
+      await t.test(what, () => {
+        const lines = said[PLAYED.length + OPENED.length + ARMED.length + SIDED.length + TWISTED.length + ASKED.length + n];
+        assert.equal(lines.find((l) => l.startsWith('calibrated')), own, lines.join('; '));
       });
     }
     for (const [n, [what, , , side, stands]] of SIDED.entries()) {

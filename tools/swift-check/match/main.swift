@@ -3,7 +3,7 @@
 // of the two has it (CourtView's Middle); r an arm raised; v a wrist twisted twice; 0 and 1 the point to a side; u Undo; n
 // Ana's name changed to Anna on iPhone; s the score put at three games to two and 40–15; c the court booked for one more second; e the match
 // ended on iPhone, as side 1 couldn't go on; a and o Raised Arm turned on and off among a match's rules on iPhone, q as iPhone had it long
-// ago, O and F it and Record Faults turned off on the Watch. As it opens: w the warm-up ended; A and B who serves first, by hand; x and y which of the pair; D and C the deuce or the ad
+// ago, O and F it and Record Faults turned off on the Watch; U Raised Arm calibrated, and V its calibration reset. As it opens: w the warm-up ended; A and B who serves first, by hand; x and y which of the pair; D and C the deuce or the ad
 // court they receive in, and + and - the warm-up made a minute longer or shorter on the Watch, m and i on iPhone, I there a moment before now, and J there to have been over
 // three seconds ago; and z x with a second tap straight after, where the deuce court has come up under the finger; g iPhone gone out of
 // reach and h here again, and G gone, or back, with the Watch not knowing of it; t the
@@ -11,7 +11,7 @@
 // for side 1. The second is what is on: faults called, arm watched for, twist too, workout for a match that is
 // one, named for Ana and Ben playing, pairs for
 // two each; opening not to have it opened already, warm to have a warm-up, warming to be opened again with one it kept, a second and a
-// half before it is over, and far to begin with iPhone out of reach.
+// half before it is over, calibrated to have been before it was last closed, and far to begin with iPhone out of reach.
 // What iPhone was asked to say comes back a line at a time: which tap was the last before it, how long after it, and which recordings. (From
 // that tap, as a Mac lets every timer run up to a tenth late.)
 import Foundation
@@ -26,6 +26,8 @@ if warming {
     let kept = Match(Setup(["kind": "singles", "format": ["warm": true, "warmFor": 12] as [String: Any]]), waits: .server)
     Kept.standard.set(["match": kept.plain, "warm": Date().timeIntervalSince1970 + 2.7] as [String: Any], forKey: "umpire")
 }
+// calibrated before it was last closed
+if says.contains("calibrated") { Kept.standard.set(["taught": Taught(Calibration.Found(feel: Raise.Feel(["held": 0.85]), serve: 0.65), left: true).plain] as [String: Any], forKey: "umpire") }
 let umpire = Umpire.shared
 DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
     umpire.change { $0.workout = says.contains("workout"); $0.arm = says.contains("arm"); $0.twist = says.contains("twist") }
@@ -64,6 +66,8 @@ func play(_ n: Int, waited: TimeInterval = 0) {
         case "d": if umpire.rest == nil && umpire.pinchLets { umpire.replay() } else { umpire.pressed() }
         case "r": umpire.raised()
         case "v": umpire.twisted()
+        case "U": umpire.calibrated(Taught(Calibration.Found(feel: Raise.Feel(["held": 0.95]), serve: 0.75), left: true))
+        case "V": umpire.calibrated(nil)
         case "u": umpire.undo()
         case "n":
             var told = phone.receivedApplicationContext
@@ -127,6 +131,9 @@ func tell() -> Never {
     let arm = phone.told["arm"] as? [String: Any]
     print("arm", umpire.settings.arm ? "on" : "off", umpire.settings.faults ? "faults" : "no faults", "told", (arm?["on"] as? Bool).map { $0 ? "on" : "off" } ?? "nothing", (arm?["at"] as? Double ?? 0) > 1000 ? "since" : "as it was", arm?["can"] as? Bool == false ? "cannot" : "can")
     if let match = umpire.match, match.isOver { print("over", match.result) }
+    // Raised Arm as their own arm does it: what an arm goes by, what is kept of it, and whether iPhone was ever told
+    func held(_ own: Taught?) -> String { own.map { String($0.feel.held) } ?? "everybody’s" }
+    print("calibrated", held(Arm.shared.own), "kept", held(Taught(Kept.standard.dictionary(forKey: "umpire")?["taught"] as? [String: Any])), phone.told.description.contains("held") ? "told" : "not told")
     if let question = umpire.question { print("asking", question) }
     if says.contains("opening"), let match = umpire.match { print("opens", umpire.warm == nil ? "" : "warm", match.waits?.rawValue ?? "play begun", match.setup.server, match.server.map { "\($0)" } ?? "", match.toss.map { "toss \($0.won) \($0.serve)" } ?? "") }
     // whether iPhone was last told that the warm-up has been called as over

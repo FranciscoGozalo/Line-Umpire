@@ -74,7 +74,8 @@ final class Arm {
     static let shared = Arm()
     enum Said { case raised, twisted }
     private(set) var on = false, twists = false
-    var feel = Raise.Feel(), turn = Twist.Feel()
+    var feel = Raise.Feel(), turn = Twist.Feel(), own: Taught? = nil
+    static let onLeft = true
     func watch(raise: Bool, twist: Bool, then: @escaping (Said) -> Void) { (on, twists) = (raise, twist) }
     func tapped() {}
 }
