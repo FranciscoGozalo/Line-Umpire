@@ -19,11 +19,9 @@ struct RootView: View {
                     }
                     .tabViewStyle(.verticalPage)
                     // with a page or a question over the match, watchOS made its two dots into a white bar beside it, as if there were more of it below
-                    .scrollIndicators(umpire.covers > 0 || umpire.question != nil ? .never : .automatic)
                     .onChange(of: umpire.page) { _, page in if Sample.touching { NSLog("[Umpire] touch: page %d", page) } }
                 }
             }
-            .sheet(isPresented: $umpire.ruling) { if let match = umpire.match { RulesView(match: match) { umpire.ruling = false; umpire.page = 0 }.sheetLook() } }
             .onAppear { umpire.page = ["more", "morefull", "morearm", "moretwist", "moresettle", "moresettled", "moredoubles", "server", "siding", "put", "court", "ending", "moreformat", "rules", "rulesnot", "rulesfoot"].contains(umpire.shown) ? 1 : 0 }
         } else {
             StartView()
@@ -40,15 +38,12 @@ struct MoreView: View {
     @State private var putting = false
     @State private var booking = false
     @State private var ruling = false
-    @State private var leaving = false
-    private func leave() { if Sample.swipe == "late" { leaving = true } else { page = 0 } }
-    private func gone() { if leaving { leaving = false; page = 0 } }
 
     var body: some View {
         ScrollViewReader { reader in
             ScrollView {
                 VStack(spacing: 6) {
-                    PulseView().id("top")
+                    PulseView()
                     // at one set all, until a point of the next is played: a match tie-break in its place, as two short of time agree at the net, or
                     // the set after all (Francisco, 30 December 2026, offered it: "Yes")
                     if let match = umpire.match, match.canSettle {
@@ -98,14 +93,13 @@ struct MoreView: View {
                             .id("twist")
                     }
                     // how long it is and what goes with that, for the rest of it
-                    if let match = umpire.match { Button { if Sample.swipe == "out" { umpire.ruling = true } else { ruling = true } } label: { label("Format", "list.number", value: match.setup.formatWords) }.id("format") }
+                    if let match = umpire.match { Button { ruling = true } label: { label("Format", "list.number", value: match.setup.formatWords) }.id("format") }
                     Button { booking = true } label: { label("Court Time", "clock", value: umpire.courtUntil.map { "Until \(CourtTimeView.words($0))" }) }
                     Button(role: .destructive) { umpire.question = .match } label: { label("End Match", "flag.checkered", .red) }
                 }
                 .buttonBorderShape(.capsule)
                 .tint(Color.soft)
             }
-            .onChange(of: page) { _, now in if Sample.swipe == "top", now == 0 { reader.scrollTo("top", anchor: .top) } }
             // for its photograph (Sample): the foot of the page, where Raised Arm is, and in doubles the court they receive in
             .onAppear {
                 if umpire.shown == "morearm" { reader.scrollTo("arm", anchor: .center) }
@@ -117,9 +111,9 @@ struct MoreView: View {
         // each sheet's own ✕ in grey: the app's lime would fill it, with its cross in white
         .sheet(isPresented: $choosing) { ServerView { choosing = false; page = 0 }.sheetLook() }
         .sheet(isPresented: $siding) { SideView { siding = false; page = 0 }.sheetLook() }
-        .sheet(isPresented: $putting, onDismiss: gone) { if let match = umpire.match { SetScoreView(match: match) { putting = false; leave() }.sheetLook() } }
+        .sheet(isPresented: $putting) { if let match = umpire.match { SetScoreView(match: match) { putting = false; page = 0 }.sheetLook() } }
         .sheet(isPresented: $booking) { NavigationStack { CourtTimeView { booking = false } }.sheetLook() }
-        .sheet(isPresented: $ruling, onDismiss: gone) { if let match = umpire.match { RulesView(match: match) { ruling = false; leave() }.sheetLook() } }
+        .sheet(isPresented: $ruling) { if let match = umpire.match { RulesView(match: match) { ruling = false; page = 0 }.sheetLook() } }
         .onAppear {
             switch umpire.shown {
             case "rules", "rulesnot", "rulesfoot": ruling = true

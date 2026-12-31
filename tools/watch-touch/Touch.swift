@@ -21,64 +21,6 @@ final class Touch: XCTestCase {
 
     override func setUp() { continueAfterFailure = true }
 
-    /// Which of the things done on the page below keep a swipe from bringing the court back after them, and what would mend it (-umpireSwipe).
-    func testBack() {
-        strict = false
-        for (way, cases) in [("now", ["looked", "scrolled", "court time", "server", "score", "format"]), ("top", ["scrolled", "score", "format"]), ("late", ["score", "format"]), ("out", ["format"])] {
-            for one in cases { back(way, one) }
-        }
-    }
-    private func back(_ way: String, _ what: String) {
-        app = XCUIApplication()
-        app.launchArguments = ["-umpireTouch", "YES", "-umpireSwipe", way]
-        app.launch()
-        guard mine.waitForExistence(timeout: 40) else { return print("TOUCH [back] \(way), \(what): no court") }
-        wait(2)
-        tap(mine); wait()
-        func below() { (app.buttons["Let"].exists ? app.buttons["Let"] : app.buttons["Fault"]).swipeUp(); wait(2) }
-        func top() -> String { app.buttons["Set Score"].firstMatch.exists ? "\(Int(app.buttons["Set Score"].firstMatch.frame.minY))" : "-" }
-        func press(_ name: String) -> Bool {
-            func last() -> XCUIElement? { app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", name)).allElementsBoundByIndex.last { $0.isHittable } }
-            for _ in 1...6 where last() == nil { app.swipeUp(); wait() }
-            guard let it = last() else { print("TOUCH [back] \(way), \(what): no \(name)"); return false }
-            tap(it); wait(2); return true
-        }
-        below()
-        var told: [String] = []
-        switch what {
-        case "scrolled": app.swipeUp(); wait(); app.swipeUp(); wait()
-        case "court time":
-            guard press("Court Time") else { return }
-            told.append("buttons \(app.buttons.allElementsBoundByIndex.prefix(3).map(\.label))")
-            app.coordinate(withNormalizedOffset: CGVector(dx: 0.14, dy: 0.14)).tap(); wait(2)
-        case "server": guard press("Change Server") else { return }
-        case "score": guard press("Set Score") else { return }; app.buttons["Save"].firstMatch.tap(); wait(2)
-        case "format":
-            guard press("Format") else { return }
-            let short = app.switches.matching(NSPredicate(format: "label BEGINSWITH %@", "Short Sets")).firstMatch
-            for _ in 1...6 where !(short.exists && short.frame.midY < app.frame.height - 45) {
-                app.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.8)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.6)), withVelocity: .slow, thenHoldForDuration: 0.4); wait()
-            }
-            guard short.exists else { return print("TOUCH [back] \(way), \(what): no Short Sets") }
-            short.coordinate(withNormalizedOffset: CGVector(dx: 0.88, dy: 0.5)).tap(); wait(2)
-            for _ in 1...5 { app.swipeUp(); wait() }
-            guard press("Change Format") else { return }
-        default: break
-        }
-        if ["server", "score", "format"].contains(what) { told.append(court ? "the court" : "NO COURT"); below() }
-        told.append(court ? "STILL THE COURT" : "below")
-        var tops = [top()]
-        var swipes = 0
-        while swipes < 4 && !court { app.swipeDown(); wait(2); swipes += 1; tops.append(top()) }
-        var crown = ""
-        if !court {
-            for turn in [-1.0, 2.0] where !court { XCUIDevice.shared.rotateDigitalCrown(delta: turn); wait(2); if court { crown = ", the Crown by \(turn) brought it" } }
-            if !court { crown = ", nor the Crown" }
-        }
-        print("TOUCH [back] \(way), \(what): \(told.joined(separator: ", ")); \(swipes < 4 || (crown.isEmpty) ? "back after \(swipes)" : "NOT BACK after \(swipes)")\(crown); Set Score at \(tops.joined(separator: " "))")
-        app.terminate()
-    }
-
     // The same swipes with the app doing otherwise with them (Sample.swipe in the Watch app), each told with its verdict: never
     // turning the page itself, where the page's own swipe, from Fault, is tried after each; and turning it after a slow drag too.
     func testSwipesPlain() { another("plain") }
