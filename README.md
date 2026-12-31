@@ -1132,8 +1132,11 @@ broker uses, what should vary, where required is the text"; "scores are always t
   match today to use it at"): Raised Arm calibrated to its wearer (above), today's numbers as the Watch's own, and the Watch's words for them.
   Made from b41f426 without one of Expo's builds (archive run 52958369538), signed here, sent with `eas submit`; Expo's number is 22, the
   unsigned app deleted from GitHub. Its first photographs (run 52954796228, both Watches) had a reset button lime on lime and words under the
-  button on the smaller Watch: put right in the build, and photographed again after it went (run 52958365952). Attached to the App Store
-  draft, not submitted; Help and the first page of the site say it, in three languages. A real arm and a real serve are Francisco's to try.
+  button on the smaller Watch: put right in the build, and photographed again after it went (run 52962562430: two lines still a little under the button on the
+  smaller Watch, tightened in d648fde for the next build and seen right on both, run 52966121541). Attached to the App Store draft, not
+  submitted; Help and the first page of the site say it, in three languages. The first real arm it was set to, Francisco's the same day: held for
+  1 second, up for 0.8 at most in a serve, where the hold of 1.5.0 (21) was 0.35. How it does in a match is what it waits for: a serve that
+  counts asks for a wider gap (`clear` in `Calibration.swift`).
 - **The twentieth update to 1.5.0**, sent on 31 December 2026 at 11:00 UTC to builds 16 to 21 (update group
   `d63901fc-10d1-4b44-a34f-26ae30184252`, from `claude/umpire` 17832b1; JavaScript only), after a match of Francisco's: Raised Arm at any
   pace, from anywhere low, told by staying up (above). Checked here: 459 tests and the Watch's 85 (each arm is no longer played twice), 57
