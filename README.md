@@ -1332,6 +1332,13 @@ broker uses, what should vary, where required is the text"; "scores are always t
   app archived by GitHub's Mac from 555d2cb, run 52609440775, and signed here), on Francisco's "Do everything yourself": "Tennis Umpire" under
   the icon; the double pinch a let while Raised Arm is on; Double Twist for an ace, with Practise and its readings; Receiving Side asked once a set
   in doubles; the heart's line kept all through a match. The same runtime as 1.5.0 (16) and (17), so an update reaches the three.
+- **1.5.0 (28)**, in TestFlight on 1 January 2027 at 22:29 UTC with its notes (archived by GitHub's Mac from ef5e758, run 53207780473, and signed
+  here), on Francisco's "Yes, build it, send the update and make build 28": Pride in the app itself. Nothing on Apple Watch is new in it. Attached to
+  the App Store's draft in place of (27), not submitted.
+- **The thirty-fourth update to 1.5.0**, sent on 1 January 2027 at 22:15 UTC to builds 16 to 27 (update group
+  `647d0129-5795-4cb7-8463-a184bbf3a9a4`, from `claude/umpire` ef5e758; JavaScript only): Pride, the patch given to everybody (above). Checked here:
+  573 tests and the Watch's 95, and 70 walks, a third at a time. On GitHub's Mac, after it went, the three taps and the sewing on iOS 26 (run
+  53207809612), each as it should be.
 - **1.5.0 (27)**, in TestFlight on 1 January 2027 at 20:54 UTC with its notes (archived by GitHub's Mac from 4908f1b, run 53196612777, and signed
   here), on Francisco's "Yes, make the final build": the first screen in the app itself, so that a new iPhone opens on it. Nothing on Apple Watch is
   new in it. Attached to the App Store's draft, not submitted. The same evening his recording of the weather (Venue, the Apple Weather mark, Apple's

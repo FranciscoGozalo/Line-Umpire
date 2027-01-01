@@ -165,8 +165,7 @@ final class PhoneTouch: XCTestCase {
         holds(named("Sewn on your bag").exists && !hint.exists, "and it says so, in the hint’s place")
         guard share.exists else { return XCTFail("\(misses)") }
         share.tap()
-        wait(9)
-        photograph("pride-share")
+        for n in 1...4 { wait(8); photograph("pride-share-\(n)") } // soft until its photograph is ready, which takes a simulator longer
         holds(named("Shape").exists && !named("Names").exists, "its picture to share, with nobody’s name to choose")
         XCTAssertTrue(misses.isEmpty, "\(misses)")
     }
