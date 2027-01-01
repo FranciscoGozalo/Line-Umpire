@@ -1300,6 +1300,13 @@ broker uses, what should vary, where required is the text"; "scores are always t
   app archived by GitHub's Mac from 555d2cb, run 52609440775, and signed here), on Francisco's "Do everything yourself": "Tennis Umpire" under
   the icon; the double pinch a let while Raised Arm is on; Double Twist for an ace, with Practise and its readings; Receiving Side asked once a set
   in doubles; the heart's line kept all through a match. The same runtime as 1.5.0 (16) and (17), so an update reaches the three.
+- **1.5.0 (26)**, in TestFlight on 1 January 2027 at 12:36 UTC with its notes (archived by GitHub's Mac from cf5fd0d, run 53137725605, and signed
+  here), for the App Store's draft to have the day's changes in the app itself: nothing on Apple Watch is new in it. Attached to the draft, not submitted.
+- **The twenty-ninth update to 1.5.0**, sent on 1 January 2027 at 12:26 UTC to builds 16 to 25 (update group
+  `5d193648-949b-43db-a6e5-7611728ae7d9`, from `claude/umpire` cf5fd0d; JavaScript only; Francisco: "shouldn't the post or story explain what the
+  patch means?"): a shared patch says what it is for, and a new patch's bag is there before its stitches are worked out (both above). Checked
+  here: 564 tests and the Watch's 95, and 65 walks, nine of them only once each was walked by itself, the machine being too busy. On GitHub's Mac
+  a match archived and put back by a real touch on iOS (run 53135804387).
 - **1.5.0 (25)**, in TestFlight on 1 January 2027 at 12:01 UTC with its notes (archived by GitHub's Mac from ebc74ef, run 53133141457, and signed
   here), on Francisco's "Send everything to TestFlight": New Match on Apple Watch with you in your seat, the name sent by iPhone; and Raised Arm
   ignored while you serve (both above). Achievements is in it; the twenty-eighth update reaches it as it opens. Checked here: the Watch's 95 tests; on
