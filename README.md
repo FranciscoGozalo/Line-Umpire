@@ -1322,6 +1322,18 @@ broker uses, what should vary, where required is the text"; "scores are always t
   app archived by GitHub's Mac from 555d2cb, run 52609440775, and signed here), on Francisco's "Do everything yourself": "Tennis Umpire" under
   the icon; the double pinch a let while Raised Arm is on; Double Twist for an ace, with Practise and its readings; Receiving Side asked once a set
   in doubles; the heart's line kept all through a match. The same runtime as 1.5.0 (16) and (17), so an update reaches the three.
+- **1.5.0 (27)**, in TestFlight on 1 January 2027 at 20:54 UTC with its notes (archived by GitHub's Mac from 4908f1b, run 53196612777, and signed
+  here), on Francisco's "Yes, make the final build": the first screen in the app itself, so that a new iPhone opens on it. Nothing on Apple Watch is
+  new in it. Attached to the App Store's draft, not submitted. The same evening his recording of the weather (Venue, the Apple Weather mark, Apple's
+  page of sources) went on the draft for App Review, as `appStoreReviewAttachments` takes it; App Privacy's answers can only be given on the
+  website, signed in: App Store Connect's API has nothing of them (asked again that day).
+- **The thirty-third update to 1.5.0**, sent on 1 January 2027 at 20:09 UTC to builds 16 to 26 (update group
+  `4908fc5e-d620-4421-8bb3-ce0b19d05363`, from `claude/umpire` 4908f1b; JavaScript only): the first screen's photograph whole and softly out of focus,
+  the words straight on it (above). Checked here: 572 tests and the Watch's 95, and 68 walks, a third at a time. On GitHub's Mac a first opening was
+  touched through on iOS 27 (run 53196515761), every touch as it should be and every page looked at.
+- **The thirty-second update to 1.5.0**, sent on 1 January 2027 at 19:53 UTC to builds 16 to 26 (update group
+  `4984e702-e885-4b04-9565-de2468100bc0`, from `claude/umpire` a8880fb; JavaScript only): Francisco's own two photographs, a dark frosted panel (gone
+  again with the next one), and Settings' Your Account the same screen and steps as the first opening.
 - **The thirty-first update to 1.5.0**, sent on 1 January 2027 at 17:55 UTC to builds 16 to 26 (update group
   `3b5a92a7-62e9-4483-af32-5d2f442a1ed3`, from `claude/umpire` bb4b75d; JavaScript only): the app opens on making an account, in three steps, or on
   Sign In or Not Now (above). Checked here: 569 tests and the Watch's 95, and 68 walks, a third at a time. On GitHub's Macs a first opening was
