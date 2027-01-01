@@ -16,6 +16,7 @@ import { Colours } from '../ui/colours';
 import { ShareIcon } from '../ui/icons';
 import { Choice, Go, Section, Tx } from '../ui/kit';
 import { useNamed } from '../ui/named';
+import { PatchPicture } from '../ui/patch';
 import { Page, usePaneWidth, useShape } from '../ui/page';
 import { themed, useType } from '../ui/theme';
 import { fileDay, stampOf } from '../when';
@@ -39,6 +40,7 @@ function Of({ back, patch, match }) {
   const [note, setNote] = useState('');
   const studio = useRef(null);
   const busy = useRef(false);
+  const [drawn, setDrawn] = useState(null);
   const { shown, row } = useNamed(match);
   const content = useMemo(() => sharedOf(patch, { line: patch.line || resultOf(shown).words, day: fileDay(match.id), look, shape: shape.id }), [patch, shown, look, shape]);
   const share = async () => {
@@ -64,7 +66,13 @@ function Of({ back, patch, match }) {
       onBack={back}
       bar="Share"
       over
-      left={<View style={[s.frame, sticker && s.bare, { width: wide, height: (wide * tall) / 1080 }]}><Studio ref={studio} content={content} still label={saidOf(patch, content)} style={s.view} /></View>}
+      left={(
+        <View style={[s.frame, sticker && s.bare, { width: wide, height: (wide * tall) / 1080 }]}>
+          {/* a sticker is sewn as large as it is shared, which takes a moment: the patch is there until then */}
+          {sticker && drawn !== content ? <PatchPicture id={patch.id} size={(wide * 1040) / 1080} style={{ position: 'absolute', left: (wide * 20) / 1080, top: (wide * 20) / 1080 }} /> : null}
+          <Studio ref={studio} content={content} still onDrawn={() => setDrawn(content)} label={saidOf(patch, content)} style={s.view} />
+        </View>
+      )}
       foot={<Go title="Share Patch" icon={ShareIcon} onPress={share} />}
       right={(
         <View style={s.parts}>

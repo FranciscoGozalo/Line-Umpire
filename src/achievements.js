@@ -26,7 +26,7 @@ export function useAchievements({ soon } = {}) {
 
 let own = null;
 let samples = new Set();
-const mine = () => { if (!own) { const { seen } = store.read(); own = new Set(Array.isArray(seen) ? seen : previewed && previewed.seen ? previewed.seen : []); } return own; };
+const mine = () => { if (!own) { const { seen } = previewScreen ? previewed || {} : store.read(); own = new Set(Array.isArray(seen) ? seen : []); } return own; }; // a photograph's are its own
 export function useSeen() {
   const { sample } = useShown();
   const seen = useSyncExternalStore(listen, () => (sample ? samples : mine()), () => mine());
