@@ -589,15 +589,19 @@ function appStore(ctx, p) {
   ctx.restore();
 }
 
-// Whose it is, and the day.
+// Whose it is, and the day. Where a region writes a day at length ("Sun, Dec 27, 2026, 1:18 PM") it ran into the name: the time of day goes first,
+// and then it is written smaller.
 export function heading(ctx, day) {
   font(ctx, 40, 600);
   ctx.fillStyle = C.ink;
   ctx.fillText(NAME, PAD + 82, 162);
+  const room = INNER - 82 - ctx.measureText(NAME).width - 36;
   font(ctx, 34, 400);
+  const said = ctx.measureText(day).width > room && day.includes(', ') ? day.slice(0, day.lastIndexOf(', ')) : day;
+  font(ctx, sizeFor(ctx, said, room, 34, 24, 400), 400);
   ctx.fillStyle = C.dim;
   ctx.textAlign = 'right';
-  ctx.fillText(day, PAD + INNER, 160);
+  ctx.fillText(said, PAD + INNER, 160);
   ctx.textAlign = 'left';
 }
 /* The header, there from the start; at the end its mark goes to the middle and becomes the last page's. ending: ms since

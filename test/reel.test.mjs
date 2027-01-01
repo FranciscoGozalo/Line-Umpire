@@ -18,7 +18,7 @@ import { narrated, spokenIn, wavSeconds } from '../src/core/narrator.js';
 import { soundSeconds } from '../src/core/sound.js';
 import { gapAt, levels, playings } from '../studio/film.js';
 import { drawPicture } from '../studio/picture.js';
-import { drawFrame } from '../studio/reel.js';
+import { drawFrame, heading } from '../studio/reel.js';
 import { pictureOf, saidOf as pictureSaid } from '../src/core/picture.js';
 import { NAME, PROMISE } from '../src/core/brand.js';
 import { crossing, wordsOn } from './support/page.mjs';
@@ -641,6 +641,18 @@ test('no words ever cross others, on any page or between two', () => {
   }
   [globalThis.document, globalThis.Path2D] = before;
   assert.deepEqual([...crossed], []);
+});
+
+// 1 January 2027: last year's matches had their year in the day from then on, and in some regions it ran into the name
+test('however a region writes the day, it stays clear of the name, and the time of day is what goes', () => {
+  const page = wordsOn();
+  const at = (day) => { heading(page.canvas.getContext('2d'), day); return page.take(); };
+  for (const day of ['Sun 27 Dec', 'Sun 27 Dec 2026, 13:18', 'Sun, Dec 27, 2026, 1:18 PM', 'dom., 27 de dez. de 2026, 13:18', 'Mittwoch, 27. Dezember 2026, 13:18']) {
+    const [name, said] = at(day);
+    assert.ok(said.x - (name.x + name.w) >= 30, `${day}: ${Math.round(said.x - name.x - name.w)} apart`);
+    assert.ok(day.startsWith(said.text) && said.size >= 24, said.text);
+  }
+  assert.equal(at('Sun 27 Dec, 13:18')[1].text, 'Sun 27 Dec, 13:18'); // where there is room it is all there
 });
 
 // Francisco, 31 December 2026, of a reel's last page: "the headliner underneath the name of the app is still the old one"
