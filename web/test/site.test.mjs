@@ -103,7 +103,7 @@ test('the first page: the promise, a match in order, and pictures that keep thei
   const html = read(soon, 'index.html');
   for (const l of LANGS) assert.ok(read(soon, `${PATHS[l] ? `${PATHS[l].slice(1)}/` : ''}index.html`).includes(`<title>${NAME}: ${CHROME[l].promise}</title>`), 'its title is the name, then the promise');
   assert.match(html, /<h1 id="promise">Your own umpire, <span class="keep">on every court\.<\/span><\/h1>/);
-  const order = ['toss', 'apple-watch', 'calls', 'crowd', 'after', 'share', 'trends', 'iphone-duo', 'privacy', 'more', 'questions', 'about', 'companion', 'get'];
+  const order = ['toss', 'apple-watch', 'calls', 'crowd', 'after', 'share', 'trends', 'achievements', 'iphone-duo', 'privacy', 'more', 'questions', 'about', 'companion', 'get'];
   const found = [...html.matchAll(/<section class="[^"]*" id="([a-z-]+)"/g)].map((m) => m[1]);
   assert.deepEqual(found, order, 'its chapters, one match from the coin to the weeks after it');
   assert.equal((html.match(/<h1\b/g) || []).length, 1, 'one headline');

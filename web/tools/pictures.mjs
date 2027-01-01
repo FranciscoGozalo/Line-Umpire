@@ -29,7 +29,7 @@ const out = resolve(arg('--out', here('../public/site')));
 const only = arg('--only');
 
 /* name: [the app's state (tools/preview.mjs STATES), more of its address]. Each is made light and dark. */
-export const IPHONE = { 'iphone-toss': ['first-coin'], 'iphone-trends': ['trends'], 'iphone-insight': ['insight-firstIn'] };
+export const IPHONE = { 'iphone-toss': ['first-coin'], 'iphone-trends': ['trends'], 'iphone-insight': ['insight-firstIn'], 'iphone-bag': ['achievements-all'], 'iphone-patch': ['patch'] };
 /* name: [shape, state]: iPhone Duo closed (open on its side, it's a scoreboard: BOARD). */
 export const DUO = { 'duo-closed': ['duo-closed-upright', 'match'] };
 /* name: [shape]: the scoreboard as it is at the court, out by the net with nobody touching it (live.mjs): Sam serves at 4–6, 1–2, and
@@ -80,7 +80,10 @@ export const intoIPhone = async ({ shot, frame }) => {
   x.imageSmoothingQuality = 'high';
   x.save(); x.beginPath(); x.roundRect(37, 33, 661, 1434, 90); x.clip(); x.drawImage(s, 37, 33, 661, 1434); x.restore();
   x.drawImage(f, 0, 0);
-  return c.toDataURL('image/webp', 0.9);
+  // as good as it can be and still light (test/site.test.mjs: no picture over 130 KB): a photograph on the screen is heavier than the app's pages
+  let made = '';
+  for (let quality = 0.9; quality > 0.6; quality -= 0.02) { made = c.toDataURL('image/webp', quality); if (made.length * 0.75 < 128 * 1024) break; }
+  return made;
 };
 
 /* Apple Watch: its glass is whatever is as dark in every one of the given images (their screens differ, the glass's own edge doesn't);

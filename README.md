@@ -1297,6 +1297,10 @@ broker uses, what should vary, where required is the text"; "scores are always t
   app archived by GitHub's Mac from 555d2cb, run 52609440775, and signed here), on Francisco's "Do everything yourself": "Tennis Umpire" under
   the icon; the double pinch a let while Raised Arm is on; Double Twist for an ace, with Practise and its readings; Receiving Side asked once a set
   in doubles; the heart's line kept all through a match. The same runtime as 1.5.0 (16) and (17), so an update reaches the three.
+- **The twenty-eighth update to 1.5.0**, sent on 1 January 2027 at 11:58 UTC to builds 16 to 24 (update group
+  `a6bba5a7-a8e2-4bb4-819e-ed2755bf9983`, from `claude/umpire` d1bcc52; JavaScript only; Francisco: "I saw no way to remove/delete a season I
+  previously created nor a way to archive individual matches"): Delete Season, and a match archived with a swipe to the right (both above).
+  Checked here: 563 tests and the Watch's 95, and 65 walks, the swipes by a real touch in the browser. Not seen on real iOS before it went.
 - **The twenty-seventh update to 1.5.0**, sent on 1 January 2027 at 11:44 UTC to builds 16 to 24 (update group
   `db47efe7-83f6-4de4-bf23-df914361c637`, from `claude/umpire` 38a65ef; JavaScript only; Francisco: "Yes, build Achievements and send the
   update", then "Send everything to TestFlight"): Achievements with its nineteen patches, New Match with you in your seat, and a reel's date clear of
@@ -1509,7 +1513,8 @@ for reading a players list (src/broker.js).
   promise, the photograph, Apple Watch and Privacy sold; half of the rest sold and half explained; and five only explained: a form of settings
   right after the photograph, the match's line, a list of file types for the reel, a list of matches and iPhone Duo. So it is now one match,
   told in the order it happens: It starts with a coin. You play. It just knows. "Thirty–all." Now it's a match. Your crowd can be anywhere.
-  Find the moment it turned. Now showing: your match. Proof you're getting better. Each chapter opens with what it is like, and what it does is
+  Find the moment it turned. Now showing: your match. Proof you're getting better. A match
+  worth wearing (Achievements, since 1 January 2027). Each chapter opens with what it is like, and what it does is
   in the small print under it; what is only a setting is a tile in And more. The match is the same one throughout, Morag's against Sam from the app's own
   samples (`pastMatches()[0]`): a visitor hears a game of it called, follows it from its link as three match points are saved, slides along
   its line and plays its reel. (Two matches, in truth: the game heard, and Apple Watch's result, are Morag's 6–4 6–4, and what is followed,
@@ -1518,6 +1523,9 @@ for reading a players list (src/broker.js).
   And more. is one card with a picture beside each name, as And So Much More is on The Tennis Broker's site ("use lucide on the umpire"):
   Lucide's own, `web/assets/lucide`, ISC, the licence kept with them and on the site. The Tennis Broker has a card near the foot as Umpire's
   social companion ("as in from the same creator"), its picture from its own site.
+  Brought level with the app on 1 January 2027 (Francisco: "Once all this is done, the website will need updating"): the chapter of Achievements,
+  with the bag and one of its patches; Play On, Seasons, Archive a Match and Coach's Notes in And more.; Raised Arm ignored while you serve; and
+  in Help how to start and delete a season, to archive a match, and how a patch is won.
 - **What plays on it** (`site/first.js`, `site/app.js`; the films by `tools/films.mjs`, the stills by `tools/pictures.mjs` and
   `tools/made.mjs`). Everything heard is asked for with a tap, one at a time, and stops with its own button, the other's, or once it
   has left the screen; one that can't play says so under its button, and is asked for afresh the next time.
