@@ -1468,6 +1468,72 @@ const WALKS = {
       await w.sees('Look closer');
     }
   },
+  /* The app opened for the first time, with the server's part and iPhone's sheet played by this script: signed up, on without an account, and signed in */
+  'opened for the first time, and an account made': async (w) => {
+    const asked = [];
+    await w.page.addInitScript(() => { window.umpirePasskey = true; });
+    await w.page.route('**/api/**', async (route) => {
+      const request = route.request();
+      const what = `${request.method()} ${new URL(request.url()).pathname.split('/')[2]}`;
+      asked.push([what, request.postDataJSON()]);
+      await route.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }, json: { 'POST passkey': { rp: { id: 'x' }, rpId: 'x', challenge: 'x', user: { id: 'x', name: 'Ailsa' } }, 'POST join': { token: 'one', name: 'Ailsa' }, 'GET matches': { rev: 1, matches: [], gone: [] } }[what] || {} });
+    });
+    await w.open('?first=1');
+    await w.sees({ button: 'Create Account' });
+    if (await w.page.getByRole('tab').count()) throw new Error('the app’s places are there beside it');
+    await w.tap('Create Account');
+    await w.sees('Your First Name');
+    if (await w.page.getByRole('button', { name: 'Continue' }).getAttribute('aria-disabled') !== 'true') throw new Error('it goes on without a name');
+    await w.page.getByLabel('Your first name').fill(' ailsa ');
+    await w.tap('Continue');
+    await w.sees('Terms of Service');
+    await w.sees('Privacy Policy');
+    // back to the name, which is as it was left
+    await w.tap('Disagree');
+    if (!/ailsa/i.test(await w.page.getByLabel('Your first name').inputValue())) throw new Error('the name typed is gone');
+    await w.tap('Continue');
+    await w.tap('Agree');
+    await w.sees('Your Passkey');
+    if (asked.length) throw new Error(`asked of the server before the last step: ${JSON.stringify(asked)}`);
+    await w.tap('Create Account');
+    await w.sees('Welcome, Ailsa.');
+    if (asked[0][0] !== 'POST passkey' || !asked[0][1].new || asked[1][0] !== 'POST join' || !/ailsa/i.test(asked[1][1].name)) throw new Error(JSON.stringify(asked.slice(0, 2)));
+    // the first match has its player already
+    await w.tap('New Match');
+    await w.sees({ button: /^You, Ailsa/ });
+    await w.tap('Close');
+    // and signed out of, it is back to the first screen
+    await w.tap('Settings');
+    await w.tap(/^Your Account/);
+    await w.tap('Sign Out');
+    await w.page.getByRole('button', { name: 'Sign Out' }).last().click();
+    await w.sees({ button: 'Not Now' });
+    await w.tap('Not Now');
+    await w.sees(NEW);
+  },
+  'opened for the first time, and on without an account': async (w) => {
+    await w.open('?first=1');
+    await w.tap('Create Account');
+    await w.sees('Your First Name');
+    await w.tap('Close');
+    await w.tap('Not Now');
+    await w.sees(NEW);
+    await w.tap('Settings');
+    await w.tap(/^Your Account/);
+    // from there it is the same steps, and back to the page they were opened from
+    await w.tap('Create Account');
+    await w.sees('Your First Name');
+    await w.tap('Back');
+    await w.sees('Your Account');
+  },
+  'a match begun on Apple Watch before the first screen is answered': async (w) => {
+    await w.open('?first=1');
+    await w.sees({ button: 'Create Account' });
+    await w.says({ match: startMatch(SETUP, await w.now()) });
+    await w.sees(BOARD);
+    await w.tap('Close the Scoreboard');
+    await w.sees('Playing Now');
+  },
   /* A match followed from its link as it is played (src/account.js), the server's part and Apple's model's played by this script: it is sent
      after each point, and once a game is over so are the three sentences written of it (src/followed.js): that they are being written, then
      what was right of them, never a name, and none where the model doesn't answer. */

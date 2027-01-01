@@ -25,6 +25,59 @@ final class PhoneTouch: XCTestCase {
     }
     private func named(_ label: String) -> XCUIElement { app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", label)).firstMatch }
 
+    /// The app opened for the first time: its first screen, the steps of making an account up to the passkey (which is never made here, so
+    /// nothing is sent), and on without one, which is remembered. Run first, by its name: nothing has been kept yet.
+    func testAFirstOpening() {
+        app.terminate()
+        app.launchArguments = []
+        app.launch()
+        let create = app.buttons["Create Account"].firstMatch, later = app.buttons["Not Now"].firstMatch, start = app.buttons["New Match"].firstMatch
+        guard create.waitForExistence(timeout: 90) else {
+            photograph("first-nothing")
+            return XCTFail("the first screen isn’t there")
+        }
+        wait(3)
+        photograph("first")
+        holds(app.buttons["Sign In"].firstMatch.isHittable && later.isHittable, "Sign In and Not Now can be touched")
+        holds(!start.isHittable, "and nothing of the app behind them")
+        create.tap()
+        let field = app.textFields["Your first name"].firstMatch, on = app.buttons["Continue"].firstMatch
+        guard field.waitForExistence(timeout: 10) else { photograph("first-no-name"); return XCTFail("no field for a name") }
+        wait(1.5)
+        photograph("first-name")
+        holds(!on.isEnabled, "it doesn’t go on without a name")
+        field.tap()
+        field.typeText("Ailsa")
+        wait(1)
+        photograph("first-typed")
+        let keys = app.keyboards.firstMatch
+        holds(on.isEnabled && (!keys.exists || on.frame.maxY <= keys.frame.minY), "Continue is clear of the keyboard: \(on.frame), \(keys.exists ? "\(keys.frame)" : "no keyboard")")
+        on.tap()
+        wait(1.5)
+        photograph("first-terms")
+        holds(named("Terms of Service").exists, "the Terms are there to read")
+        app.buttons["Agree"].firstMatch.tap()
+        wait(1.5)
+        photograph("first-passkey")
+        holds(named("Made for Ailsa. Your first name is all we ask for.").exists, "the passkey is for the name typed")
+        for _ in 0..<2 { app.buttons["Back"].firstMatch.tap(); wait(1) }
+        holds((field.value as? String) == "Ailsa", "back at the name, it is as it was left: \(field.value ?? "nothing")")
+        app.buttons["Close"].firstMatch.tap()
+        wait(1.5)
+        photograph("first-again")
+        later.tap()
+        wait(0.25)
+        photograph("first-parting")
+        holds(start.waitForExistence(timeout: 5), "Not Now, and it is the app’s own first page")
+        wait(1.5)
+        photograph("first-home")
+        app.terminate()
+        app.launch()
+        holds(start.waitForExistence(timeout: 60) && !later.exists, "opened again, it isn’t asked again")
+        photograph("first-reopened")
+        XCTAssertTrue(misses.isEmpty, "\(misses)")
+    }
+
     /// New Match's Rules: a warm-up turned on, and how long it is.
     func testWarmUp() {
         for (page, name) in [("screen=new&step=1", "three"), ("screen=new&step=1&length=tiebreak", "tiebreak")] {

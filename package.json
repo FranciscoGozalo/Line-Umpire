@@ -12,6 +12,7 @@
     "golden": "node tools/golden.mjs",
     "studio": "node studio/build.mjs",
     "photographs": "node tools/photographs.mjs",
+    "legal": "node tools/legal.mjs",
     "patches": "node tools/patches.mjs",
     "walk": "node tools/walk.mjs",
     "music": "node tools/music.mjs",

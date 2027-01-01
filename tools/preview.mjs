@@ -38,6 +38,9 @@ const STATUS_ON = {
 const drawStatus = (boxes) => { for (const [i, [x, y, w, h]] of boxes.entries()) { const d = document.createElement('div'); d.style.cssText = `position:fixed;z-index:9;pointer-events:none;left:${x}px;top:${y}px;width:${w}px;height:${h}px;border-radius:${i === 1 ? 3 : 23}px;${i === 2 ? 'border:4px solid #888;box-sizing:border-box' : `background:${i ? '#888' : '#000'}`}`; document.body.append(d); } };
 
 export const STATES = [
+  // the app's first screen, and the steps of making an account: over it, and from Your Account
+  ['welcome', 'screen=welcome'], ['welcome-trouble', 'screen=welcome&account=trouble'], ['join', 'screen=join&pane=name'], ['join-terms', 'screen=join&pane=terms'], ['join-passkey', 'screen=join&pane=passkey'], ['join-trouble', 'screen=join&pane=passkey&account=trouble'],
+  ['home-named', 'screen=home&past=0&account=1'],
   // the patches won: the bag, one of each kind, one shared, and a new one on its match's page (the last of them, as it was before, a row)
   ['achievements', 'screen=achievements&past=patches'], ['achievements-none', 'screen=achievements&past=trend'], ['achievements-all', 'screen=achievements&past=patchall'], ['achievements-rose', 'screen=achievements&past=patchall&bag=rose'],
   ['patch', 'screen=patch&past=patches&about=escape'], ['patch-not', 'screen=patch&past=patches&about=giant'], ['patch-fun', 'screen=patch&past=patches&about=doughnut'], ['patch-many', 'screen=patch&past=patchall&about=untouched'],

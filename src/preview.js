@@ -35,3 +35,4 @@ export const previewDraw = sample && sample.draw != null ? sample.draw : null; /
 export const previewEdge = !!(sample && sample.edge); // a page's top edge as it is once scrolled (ui/page.js)
 export const previewEnd = (sample && sample.end) || 0; // a page scrolled to its foot, or so many points down it (ui/page.js)
 export const previewInset = null;
+export const previewAnswered = false; // an iPhone remembers whether the app's first screen has been answered (account.js); a browser doesn't, and is asked with first=1

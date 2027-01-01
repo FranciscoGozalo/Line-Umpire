@@ -393,6 +393,9 @@ jobs:
           show "screen=reel&making=song&colour=sky" iphone-26-reel-making-song 8
           show "screen=year&past=year&pane=reel&making=film&colour=amber" iphone-26-year-making 8
           show "screen=account" iphone-18-account
+          show "screen=welcome" iphone-30-welcome
+          show "screen=join&pane=terms" iphone-30-join-terms
+          show "screen=join&pane=passkey" iphone-30-join-passkey
           show "screen=connect&about=elevenlabs" iphone-18-connect
           show "screen=match" iphone-14-match
           show "screen=match&summary=apple" iphone-14-match-written
@@ -526,10 +529,13 @@ jobs:
         run: |
           mkdir -p /tmp/phone-touch sim-shots
           ruby tools/phone-touch/add.rb build-phone-touch/PhoneTouch.xcodeproj
+          xcrun simctl io "$IPHONE_SIM" recordVideo --codec h264 --force sim-shots/phone-touch.mov & REC=$!
           xcodebuild test -project build-phone-touch/PhoneTouch.xcodeproj -scheme PhoneTouch -destination "platform=iOS Simulator,id=$IPHONE_SIM" \
             -derivedDataPath build-phone-touch/data -parallel-testing-enabled NO \
             CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=YES COMPILER_INDEX_STORE_ENABLE=NO > sim-shots/phone-touch-xcodebuild.txt 2>&1 || echo "xcodebuild test: $?"
           grep -E "TOUCH |error:|XCTAssert|Test Case|Executed|\*\* TEST|Testing failed" sim-shots/phone-touch-xcodebuild.txt | tee sim-shots/phone-touch.txt || true
+          kill -INT "$REC" 2> /dev/null || true
+          wait "$REC" 2> /dev/null || true
           for F in /tmp/phone-touch/*.png; do [ -f "$F" ] && cp "$F" "sim-shots/touch-$(basename "$F")"; done
           grep -q "\*\* TEST SUCCEEDED \*\*" sim-shots/phone-touch-xcodebuild.txt || { tail -n 60 sim-shots/phone-touch-xcodebuild.txt; exit 1; }
 

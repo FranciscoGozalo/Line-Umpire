@@ -249,6 +249,17 @@ export function CloudIcon({ size = 22, color: given }) {
   const drawn = <Icon size={size}><Path d="M7 18.5h10a4 4 0 0 0 .6-8 5.8 5.8 0 0 0-11.2-.9A4.5 4.5 0 0 0 7 18.5z" {...line(color)} /></Icon>;
   return <SF name="icloud" size={size} color={color} fill={0.86} drawn={drawn} />;
 }
+// What is asked for one: a passkey, and a first name.
+export function KeyIcon({ size = 22, color: given }) {
+  const color = useInk(given);
+  const drawn = <Icon size={size}><Circle cx={8} cy={8.4} r={4.4} {...line(color)} /><Path d="M11.2 11.6l8.3 8.3M16 16.4l2.4-2.4" {...line(color)} /></Icon>;
+  return <SF name="key" size={size} color={color} fill={0.84} drawn={drawn} />;
+}
+export function PersonIcon({ size = 22, color: given }) {
+  const color = useInk(given);
+  const drawn = <Icon size={size}><Circle cx={12} cy={8} r={3.8} {...line(color)} /><Path d="M4.8 19.8c0-3.8 3.2-6.4 7.2-6.4s7.2 2.6 7.2 6.4" {...line(color)} /></Icon>;
+  return <SF name="person" size={size} color={color} fill={0.82} drawn={drawn} />;
+}
 export function WebIcon({ size = 22, color: given }) {
   const color = useInk(given);
   const drawn = <Icon size={size}><Circle cx={12} cy={12} r={8.5} {...line(color)} /><Path d="M3.5 12h17M12 3.5c5 5 5 12 0 17c-5-5-5-12 0-17z" {...line(color, 1.7)} /></Icon>;

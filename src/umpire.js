@@ -163,14 +163,15 @@ export function addFrom(group, player) {
   return name;
 }
 /* New Match: played as the last was, with nobody in it but oneself (core/players.js youOf). Until a match has been played under a name, that is whoever
-   a group in The Tennis Broker says one is, unless they have been taken off the list here. */
-export function newMatch(groups = []) {
+   a group in The Tennis Broker says one is, else whoever the account is (own, its first name), unless they have been taken off the list here. */
+export function newMatch(groups = [], own = null) {
   let you = youOf(state.people, state.matches);
-  const group = state.matches.some((m) => m.setup.players[0][0]) ? null : groups.find((g) => g.me);
+  const named = state.matches.some((m) => m.setup.players[0][0]);
+  const group = named ? null : groups.find((g) => g.me);
   if (group) {
     const me = group.players.find((p) => p.id === group.me);
     if (!state.dropped.includes(keptAs(me.name, { people: state.people, links: state.links, group }))) you = addFrom(group, me);
-  }
+  } else if (!named && own && !state.dropped.includes(own)) you = addPlayer(own);
   setUp(afresh(state.setup, you));
 }
 // their matches stay

@@ -1,5 +1,6 @@
 /* Umpire on iPhone: one page at a time (the first page, New Match, the scoreboard, Matches, a match, its numbers, its reel, the way to put it
-   right, a player, Settings, the players' names), over the state of src/umpire.js. Home is always the first; Back is to the page a page was opened from.
+   right, a player, Settings, the players' names), over the state of src/umpire.js. Home is always the first, but for somebody who has
+   neither an account nor said Not Now to one, whose first is Welcome.js; Back is to the page a page was opened from.
    No page is a dead end: one whose match has gone gives way to the one before it, and one that can't be drawn to Problem.js.
 
    Settings, a player, a patch, a match's share and what a figure in Trends means open as a sheet over the page they are opened from
@@ -24,6 +25,7 @@ import Board from './screens/Board';
 import Choose from './screens/Choose';
 import Connect from './screens/Connect';
 import Home from './screens/Home';
+import Join from './screens/Join';
 import Insight from './screens/Insight';
 import Link from './screens/Link';
 import Match from './screens/Match';
@@ -46,19 +48,21 @@ import SharePatch from './screens/SharePatch';
 import Seasons, { NewSeason, Season } from './screens/Seasons';
 import Settings from './screens/Settings';
 import Trends, { Trend } from './screens/Trends';
+import Welcome, { Parting } from './screens/Welcome';
 import Year from './screens/Year';
 import { useNamesRecorded } from './names';
-import './account';
+import { useAccount } from './account';
 import './backup';
 import './live';
 import { wentWrong } from './problems';
 import { useShown } from './shown';
 import { isOver } from './core/match';
+import { asksFor } from './core/welcome';
 
-const SCREENS = { home: Home, achievements: Achievements, patch: Patch, sharepatch: SharePatch, insight: Insight, new: New, board: Board, matches: Matches, archived: Archived, match: Match, numbers: Numbers, reel: Reel, picture: Picture, player: Player, players: Players, edit: Edit, records: Records, report: Report, account: Account, connect: Connect, link: Link, year: Year, settings: Settings, names: Names, trends: Trends, trend: Trend, choose: Choose, overall: Overall, rules: Rules, seasons: Seasons, season: Season, newseason: NewSeason };
+const SCREENS = { home: Home, welcome: Welcome, join: Join, achievements: Achievements, patch: Patch, sharepatch: SharePatch, insight: Insight, new: New, board: Board, matches: Matches, archived: Archived, match: Match, numbers: Numbers, reel: Reel, picture: Picture, player: Player, players: Players, edit: Edit, records: Records, report: Report, account: Account, connect: Connect, link: Link, year: Year, settings: Settings, names: Names, trends: Trends, trend: Trend, choose: Choose, overall: Overall, rules: Rules, seasons: Seasons, season: Season, newseason: NewSeason };
 const FIRST = [{ at: 'home' }];
 // what opens as a sheet, and where in the pages opened a sheet starts (never the first: a sheet is over a page); -1 where there is none
-const SHEETS = ['settings', 'player', 'reel', 'picture', 'report', 'insight', 'choose', 'overall', 'seasons', 'season', 'newseason', 'patch', 'sharepatch'];
+const SHEETS = ['join', 'settings', 'player', 'reel', 'picture', 'report', 'insight', 'choose', 'overall', 'seasons', 'season', 'newseason', 'patch', 'sharepatch'];
 const sheetFrom = (pages) => pages.findIndex((p, i) => i > 0 && SHEETS.includes(p.at));
 const OF_A_MATCH = ['match', 'numbers', 'reel', 'picture', 'edit', 'report'];
 const OF_THEM = [...OF_A_MATCH, 'rules', 'player', 'insight', 'trend', 'records', 'archived', 'year', 'choose', 'overall', 'seasons', 'season', 'newseason', 'achievements', 'patch', 'sharepatch']; // and of the matches together
@@ -88,17 +92,22 @@ function Pages() {
   const C = useColours();
   const reduce = useReduceMotion();
   const { match, all: matches, start, sample } = useShown();
+  const account = useAccount();
+  const playing = !!(start || (match && !isOver(match)));
   // a match being played, or on its way to the Watch, is what the app opens on
   const [pages, setPages] = useState(() => {
-    const at = previewScreen || (start || (match && !isOver(match)) ? 'board' : 'home');
-    return isTab(at) ? [{ at, id: previewed ? previewed.about : null }] : [...FIRST, { at, id: previewed ? previewed.about : null }];
+    const at = previewScreen || (playing ? 'board' : asksFor(account) ? 'welcome' : 'home');
+    return isTab(at) || at === 'welcome' ? [{ at, id: previewed ? previewed.about : null }] : [...FIRST, { at, id: previewed ? previewed.about : null }];
   });
   const { at, id: about } = pages[pages.length - 1];
   useNamesRecorded(at);
   const come = useRef(new Animated.Value(1)).current;
   const comeIn = useRef(new Animated.Value(1)).current; // a sheet's own pages
   const opening = useRef('up'); // how the page shown now got there: one come back to has been drawn before (ui/drawn.js)
+  const [parting, setParting] = useState(false);
   const show = (next, still = false) => {
+    // the first screen fades away over the page that is there next, which is whole from the start
+    if (pages[0].at === 'welcome' && next[0].at !== 'welcome') { opening.current = 'up'; setPages(next); setParting(true); return; }
     const was = sheetFrom(pages);
     const is = sheetFrom(next);
     opening.current = still || next.length < pages.length ? null : 'up';
@@ -125,9 +134,18 @@ function Pages() {
   useGroundPace(!!id);
   const seen = useRef(id);
   useEffect(() => {
-    if (id && id !== seen.current && ['home', 'new'].includes(at)) show([...FIRST, { at: 'board' }]);
+    if (id && id !== seen.current && ['home', 'new', 'welcome'].includes(at)) show([...FIRST, { at: 'board' }]);
     seen.current = id;
   }, [id]);
+  // answered, the first screen gives way to the app; signed out of, or the account deleted, the app to it: but never over a match being played
+  const answered = !asksFor(account);
+  const was = useRef(answered);
+  useEffect(() => {
+    if (previewed || was.current === answered) return;
+    was.current = answered;
+    if (answered && pages[0].at === 'welcome') show(FIRST);
+    if (!answered && !playing) show([{ at: 'welcome' }]);
+  }, [answered]);
   /* The sample matches opened or closed (sample.js): the app's places stay where they are, with the others on them, and a page opened from
      one gives way to it. Which of them there are now is said to VoiceOver, unless a match beginning has closed them. */
   const had = useRef(sample);
@@ -194,16 +212,17 @@ function Pages() {
   return (
     <Opening.Provider value={opening.current}>
     <View style={[s.fill, { backgroundColor: C.bg }]}>
-      <StatusBar style={C.dark ? 'light' : 'dark'} />
+      <StatusBar style={C.dark || page.at === 'welcome' ? 'light' : 'dark'} />
       <Lit quiet={page.at === 'board'} />
       <Animated.View style={[s.fill, posed ? null : comes(come)]}><Guard key={`${under.length} ${page.at} ${page.id}`} at={page.at} first={page.at === 'home'} home={() => home()}><Screen go={go} back={back} home={home} tab={tab} root={under.length === 1} id={page.id} /></Guard></Animated.View>
       {veil(come, page.at === 'board')}
+      {parting ? <Parting onGone={() => setParting(false)} /> : null}
       <Sheet visible={cut >= 0} onClose={away} still={!!posed}>
         {over ? (
           <Sized sheet>
             <InSheet value={over}>
               <Lit />
-              <Animated.View style={[s.fill, posed ? null : comes(comeIn)]}><Guard key={`${over.deep} ${over.at} ${over.id}`} at={over.at} home={() => home()}><Over go={go} back={back} home={home} tab={tab} root={false} id={over.id} /></Guard></Animated.View>
+              <Animated.View style={[s.fill, posed ? null : comes(comeIn)]}><Guard key={`${over.deep} ${over.at} ${over.id}`} at={over.at} home={() => home()}><Over go={go} back={back} home={home} tab={tab} root={false} fresh={pages[0].at === 'welcome'} id={over.id} /></Guard></Animated.View>
               {veil(comeIn)}
             </InSheet>
             <FloatHost on={cut >= 0} />

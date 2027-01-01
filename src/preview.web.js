@@ -33,3 +33,5 @@ export const previewEnd = (sample && sample.end) || 0; // a page scrolled to its
 export const previewGround = (sample && sample.ground) || null; // the light on the ground moving, where a photograph is not what is wanted: calm or lively (ui/ground.js)
 const inset = ((sample && sample.inset) || '').split(',').map(Number);
 export const previewInset = inset.length === 4 && inset.every(Number.isFinite) ? { top: inset[0], right: inset[1], bottom: inset[2], left: inset[3] } : null;
+// a browser keeps nothing between openings: the app's first screen has been answered there, unless it is asked for (?first=1; tools/walk.mjs)
+export const previewAnswered = !/[?&]first=1(&|$)/.test(typeof window === 'undefined' ? '' : window.location.search);

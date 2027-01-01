@@ -11,6 +11,7 @@ import { useBroker } from '../broker';
 import { useBackup } from '../backup';
 import { freshIn, PATCHES, TO_WIN } from '../core/achievements';
 import { formatWords, isOver, sideLabels, winnerOf } from '../core/match';
+import { inPlay } from '../core/naming';
 import { rosterOf, statsFor, tallyOf } from '../core/players';
 import { cap } from '../core/report';
 import { asOpened } from '../core/state';
@@ -108,13 +109,13 @@ function Achieved({ onPress }) {
   );
 }
 
-// For somebody new, in place of how they have done.
-function Said() {
+// For somebody new, in place of how they have done: by name, where there is an account; they have just read the promise (Welcome.js).
+function Said({ name }) {
   const T = useType(); // the card's own: it is asked for within it
   return (
     <>
       {/* the promise, as the site has it, in its two lines: a space no line breaks at would break a word at the largest text sizes */}
-      <Tx style={T.title} accessibilityRole="header" accessibilityLabel="Your own umpire, on every court.">{'Your own umpire,\non every court.'}</Tx>
+      {name ? <Tx style={T.title} accessibilityRole="header">{`Welcome, ${name}.`}</Tx> : <Tx style={T.title} accessibilityRole="header" accessibilityLabel="Your own umpire, on every court.">{'Your own umpire,\non every court.'}</Tx>}
       <Tx style={[T.say, s.under]}>Keep the score on Apple Watch. This iPhone is the umpire.</Tx>
     </>
   );
@@ -152,7 +153,7 @@ export default function Home({ go, tab }) {
   const { match: told, matches, people, warm: warming, opens, rules, sample } = useShown();
   const { match, warm } = asOpened({ match: told, warm: warming, opens });
   const trouble = useWatch();
-  const { live: followed } = useAccount();
+  const { live: followed, signedIn, name: own } = useAccount();
   const live = match && !isOver(match) ? match : null;
   const [end, asking] = useEnd(live);
   const asked = live && rules && rules.id === live.id ? rules : null; // its rules, changed here and not yet there
@@ -168,7 +169,7 @@ export default function Home({ go, tab }) {
   const begun = its.some((m) => winnerOf(m) != null);
   useEffect(() => lookAt(null), []); // the other pages are of it again too
   // nobody in it each time but oneself, and played as the last was; a match is always one's own, whichever were being looked at
-  const start = () => { closeSample(); newMatch(groups); go('new'); };
+  const start = () => { closeSample(); newMatch(groups, signedIn ? own : null); go('new'); };
 
   // as tall as its half of an open Duo, else as its words are
   const head = pad.t + 61 + (kind === 'tall' ? 54 : 0); // on an open Duo upright the app's places stand over the title
@@ -189,7 +190,7 @@ export default function Home({ go, tab }) {
       </View>
     );
   } else {
-    card = <Card style={s.card}>{!decided ? <Said /> : begun ? <Form matches={its} season={now && now.name} /> : <Fresh name={now.name} any={its.length > 0} />}</Card>;
+    card = <Card style={s.card}>{!decided ? <Said name={signedIn && own ? inPlay(own) : null} /> : begun ? <Form matches={its} season={now && now.name} /> : <Fresh name={now.name} any={its.length > 0} />}</Card>;
     // whoever you have played most, as many as there is room for: each the way to their page
     const most = rosterOf(people, its).filter((p) => p.played).sort((a, b) => b.played - a.played).slice(0, kind === 'open' ? 5 : 3);
     rest = (

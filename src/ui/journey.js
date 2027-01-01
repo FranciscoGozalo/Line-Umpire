@@ -15,6 +15,7 @@ import { Ground } from './ground';
 import { Chevron, CloseIcon, TickIcon } from './icons';
 import { oneLine, Round, Tx } from './kit';
 import { usePaneWidth, useShape } from './page';
+import { useSheet } from './sheet';
 import { useColours, useReduceMotion } from './theme';
 
 const NATIVE = Platform.OS !== 'web';
@@ -71,6 +72,8 @@ function Slide({ i, on, at, fade, still, w, children }) {
 export function Journey({ steps, at, onBack, children }) {
   const { w, h, pad, side } = useShape();
   const still = useReduceMotion();
+  const sheet = useSheet(); // opened from a page of the same sheet, its first step goes back to that page rather than closing anything
+  const deep = at > 0 || (!!sheet && !sheet.first);
   const half = usePaneWidth(true, false) - 54;
   const pages = Children.toArray(children);
   const seen = useRef(new Set()).current;
@@ -92,7 +95,7 @@ export function Journey({ steps, at, onBack, children }) {
       {pages.map((page, i) => (seen.has(i) ? <Slide key={i} {...{ i, still, fade, w }} at={now} on={i === at}>{page}</Slide> : null))}
       {/* beside the way back: in the middle of the page, or of its first half where it has two */}
       <Steps {...{ steps, at, still }} style={[s.at, { top: pad.t }, side ? { left: pad.l + 54, width: Math.min(320, half) } : { left: pad.l + 54, right: pad.r + 54 }]} />
-      <View style={[s.at, { left: pad.l - 4, top: pad.t }]}><Round icon={at ? Chevron : CloseIcon} label={at ? 'Back' : 'Close'} onPress={onBack} /></View>
+      <View style={[s.at, { left: pad.l - 4, top: pad.t }]}><Round icon={deep ? Chevron : CloseIcon} label={deep ? 'Back' : 'Close'} onPress={onBack} /></View>
     </View>
   );
 }
