@@ -81,4 +81,41 @@ final class PhoneTouch: XCTestCase {
         holds(row.frame.minY > 60, "Court Time: the row is in view, at \(Int(row.frame.minY)) (\(row.frame))")
         XCTAssertTrue(misses.isEmpty, "\(misses)")
     }
+
+    /// History: a match swiped right is archived, and put back from Archived; short of half way it goes back, and a list still scrolls.
+    func testArchive() {
+        open("screen=matches&past=trend")
+        let latest = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Morag beat Sam 2'")).firstMatch
+        let archived = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Archived'")).firstMatch
+        guard latest.waitForExistence(timeout: 60) else { photograph("archive-nothing"); return XCTFail("no matches") }
+        wait(2)
+        func drag(_ by: CGFloat, from: CGFloat = 0.3) {
+            let at = latest.coordinate(withNormalizedOffset: CGVector(dx: from, dy: 0.5))
+            at.press(forDuration: 0.05, thenDragTo: at.withOffset(CGVector(dx: by, dy: 0)), withVelocity: XCUIGestureVelocity(rawValue: 500), thenHoldForDuration: 0.15)
+            wait(1)
+        }
+        let home = latest.frame.minX
+        holds(!archived.exists, "nothing is archived to begin with")
+        drag(30)
+        holds(abs(latest.frame.minX - home) < 2, "a little to the right, and it is back: \(latest.frame.minX - home)")
+        drag(100)
+        photograph("archive-open")
+        let open = latest.frame.minX - home
+        holds(open > 70 && open < 110, "swiped right, it rests open: \(open)")
+        latest.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5)).withOffset(CGVector(dx: -40, dy: 0)).tap()
+        wait(1.5)
+        photograph("archive-done")
+        holds(!latest.exists, "Archive touched, it is gone from the list")
+        holds(archived.exists, "and Archived is there: \(archived.exists ? archived.label : "nothing")")
+        guard archived.exists else { return XCTFail("\(misses)") }
+        archived.tap()
+        wait(1.5)
+        photograph("archive-page")
+        holds(latest.exists, "it is on the page of them")
+        if latest.exists { drag(300, from: 0.15) }
+        wait(1)
+        photograph("archive-back")
+        holds(!latest.exists, "swiped all the way, it is put back")
+        XCTAssertTrue(misses.isEmpty, "\(misses)")
+    }
 }

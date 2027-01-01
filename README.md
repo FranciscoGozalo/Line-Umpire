@@ -1297,6 +1297,11 @@ broker uses, what should vary, where required is the text"; "scores are always t
   app archived by GitHub's Mac from 555d2cb, run 52609440775, and signed here), on Francisco's "Do everything yourself": "Tennis Umpire" under
   the icon; the double pinch a let while Raised Arm is on; Double Twist for an ace, with Practise and its readings; Receiving Side asked once a set
   in doubles; the heart's line kept all through a match. The same runtime as 1.5.0 (16) and (17), so an update reaches the three.
+- **1.5.0 (25)**, in TestFlight on 1 January 2027 at 12:01 UTC with its notes (archived by GitHub's Mac from ebc74ef, run 53133141457, and signed
+  here), on Francisco's "Send everything to TestFlight": New Match on Apple Watch with you in your seat, the name sent by iPhone; and Raised Arm
+  ignored while you serve (both above). Achievements is in it; the twenty-eighth update reaches it as it opens. Checked here: the Watch's 95 tests; on
+  GitHub's Mac, on the largest and the smallest Watch, New Match and Options (run 53133139680). Not tried by anyone: a real serve with the arm on.
+  Attached to the App Store's draft, not submitted.
 - **The twenty-eighth update to 1.5.0**, sent on 1 January 2027 at 11:58 UTC to builds 16 to 24 (update group
   `a6bba5a7-a8e2-4bb4-819e-ed2755bf9983`, from `claude/umpire` d1bcc52; JavaScript only; Francisco: "I saw no way to remove/delete a season I
   previously created nor a way to archive individual matches"): Delete Season, and a match archived with a swipe to the right (both above).
@@ -1525,7 +1530,7 @@ for reading a players list (src/broker.js).
   social companion ("as in from the same creator"), its picture from its own site.
   Brought level with the app on 1 January 2027 (Francisco: "Once all this is done, the website will need updating"): the chapter of Achievements,
   with the bag and one of its patches; Play On, Seasons, Archive a Match and Coach's Notes in And more.; Raised Arm ignored while you serve; and
-  in Help how to start and delete a season, to archive a match, and how a patch is won.
+  in Help how to start and delete a season, to archive a match, and how a patch is won. Live at 12:04 UTC (deploy 6b3795d7).
 - **What plays on it** (`site/first.js`, `site/app.js`; the films by `tools/films.mjs`, the stills by `tools/pictures.mjs` and
   `tools/made.mjs`). Everything heard is asked for with a tap, one at a time, and stops with its own button, the other's, or once it
   has left the screen; one that can't play says so under its button, and is asked for afresh the next time.
