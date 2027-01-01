@@ -5,6 +5,7 @@
      sharedOf(patch, { on, line, day, look, shape })  one patch as a picture to share: a story or a post, close on it where it is sewn with the
                                          others (on) grey, its name, what it is for and the match (line, or null), or the patch alone as a sticker
      wholeOf(patches, { won, day, look, shape })  all of them on the bag as a story or a post, so many of the twelve won
+     filmOf(content)                     either as a film for a story, with a ball (studio/ball.js)
      saidOf(content)                     either, in words
      giftOf(patch, taps)                 the patch that is given, by itself and only in its colours, tapped so many times (studio/gift.js)
      tallOf(content)                     how tall it is beside its width
@@ -59,5 +60,10 @@ export function wholeOf(patches, { won, day, look, shape = 'story' }) {
   const line = !won ? `All ${TO_WIN} still to win` : won === TO_WIN ? `All ${TO_WIN} won` : `${won} of ${TO_WIN} won`;
   return bag(id, WHOLE[id], { on: places(patches), whole: true, tall, name: BAG, means: lineOf(patches, won), line, foot: `${NAME} · ${day}`, look });
 }
+/* A story can be a film too (Francisco, 1 January 2027: "could it be a video with a tennis ball bouncing and rolling of screen or staying besides the bag?"):
+   the ball comes to rest beside the whole bag; past one patch it goes on, and the film then ends close on it, so it starts on the whole bag. */
+export const FILM = 5000;
+export const filmOf = (content) => ({ ...content, picture: false, ms: FILM, film: content.whole ? 'stay' : 'past', ...(content.whole ? null : { view: WHOLE.story, close: content.view }) });
 const ended = (words) => (words ? ` ${words.replace(/\u00a0/g, ' ').replace(/\.$/, '')}.` : '');
-export const saidOf = ({ scene, whole, on, name, means, line }) => (scene === 'sticker' ? `The ${name} patch.` : whole ? `A tennis bag with ${on.length === 1 ? 'one patch' : `${on.length} patches`} on it.${ended(means)}${ended(line)}` : `The ${name} patch on a tennis bag.${ended(means)}${ended(line)}`);
+const BALL = { stay: ' A tennis ball bounces in and comes to rest beside the bag.', past: ' A tennis ball bounces past.' };
+export const saidOf = ({ scene, whole, on, name, means, line, film }) => (scene === 'sticker' ? `The ${name} patch.` : whole ? `A tennis bag with ${on.length === 1 ? 'one patch' : `${on.length} patches`} on it.${ended(means)}${ended(line)}` : `The ${name} patch on a tennis bag.${ended(means)}${ended(line)}`) + (BALL[film] || '');

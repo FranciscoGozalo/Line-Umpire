@@ -250,7 +250,7 @@ export function sampleFor(query) {
     contrast: q.contrast === '1',
     apple: q.apple,
     summary: q.summary || null,
-    choices: { writer: q.by, colour: q.colour, style: q.style, music: q.music, photo: q.photo, initials: !!q.initials, names: q.names, shape: q.shape, kind: q.kind, cover: q.cover, code: q.code !== '0' },
+    choices: { writer: q.by, colour: q.colour, style: q.style, music: q.music, photo: q.photo, initials: !!q.initials, names: q.names, shape: q.shape, bagAs: q.as, kind: q.kind, cover: q.cover, code: q.code !== '0' },
     menu: q.menu || null,
     // who wins a toss that is shown, 0 or 1, for a picture or a film of it that can be made again
     won: q.won === '0' || q.won === '1' ? Number(q.won) : null,

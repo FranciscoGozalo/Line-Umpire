@@ -39,7 +39,9 @@ export const Studio = forwardRef(function Studio({ content, still, style, onHear
   const bring = (id) => { if (!id || !photographs[id] || !ready.current || sent.current.has(id)) return; sent.current.add(id); run(`studio.photograph('${id}', '${photographs[id]}')`); };
   // and the tennis bag's three, read only by a page that has the bag on it
   const bag = () => { if (sent.current.has('bag') || !ready.current) return; sent.current.add('bag'); const three = require('../studio/bagged').default; for (const id of Object.keys(three)) run(`studio.bag('${id}', '${three[id]}')`); };
-  const show = () => { if (!content) return; if (content.of === 'bag') bag(); bring(content.photo); run(`studio.show(${JSON.stringify(content)}, ${!!still})`); };
+  // and the ball's two, where it is a film (studio/ball.js)
+  const ball = () => { if (sent.current.has('ball') || !ready.current) return; sent.current.add('ball'); const two = require('../studio/ball').default; for (const id of ['ball', 'grass']) run(`studio.bag('${id}', '${two[id]}')`); };
+  const show = () => { if (!content) return; if (content.of === 'bag') bag(); if (content.film) ball(); bring(content.photo); run(`studio.show(${JSON.stringify(content)}, ${!!still})`); };
   // a cover's photograph: asked for by number, and waiting until the page is there
   const covers = useRef(new Map());
   const count = useRef(0);
@@ -80,6 +82,7 @@ export const Studio = forwardRef(function Studio({ content, still, style, onHear
       covers.current.set(n, { ok, no, parts: [], photo, ask: `studio.cover(${n}, ${JSON.stringify({ photo, look })})` });
       cover(n);
     }),
+    show, // what is shown once more, where a film of it was being watched
     play: (wait) => run(`studio.play(${!!wait})`),
     hear: (track) => run(`studio.hear(${JSON.stringify(track || null)})`),
     cancel: () => {

@@ -1,12 +1,13 @@
 // Achievements (src/core/achievements.js): what wins each patch, what nearly does, and that they come of the matches kept and nothing else
 import assert from 'node:assert/strict';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { achievementsOf, freshIn, keyOf, PATCHES, patchesOf, standsOf, timesOf, TO_WIN } from '../src/core/achievements.js';
 import { PATCHES as DESIGNS } from '../studio/patches.js';
-import { bagOf, behind, PHOTO, saidOf, sewingOf, sharedOf, softOf, tallOf, wholeOf } from '../src/core/bag.js';
+import { bagOf, behind, FILM, filmOf, PHOTO, saidOf, sewingOf, sharedOf, softOf, tallOf, wholeOf } from '../src/core/bag.js';
 import { COLOURS, lookOf } from '../src/core/looks.js';
 import soft from '../src/studio/soft.js';
+import { written } from '../tools/ball.mjs';
 import { editMatch, endMatch, resultOf } from '../src/core/match.js';
 import { patchMatches, scripted, trendMatches } from '../src/core/sample.js';
 
@@ -300,6 +301,41 @@ test('the whole bag to share says what is true of what is on it', () => {
   assert.equal(wholeOf(PATCHES, { ...as, won: 12, shape: 'sticker' }).scene, 'story');
   assert.equal(saidOf(wholeOf(PATCHES.slice(0, 1), { ...as, won: 1 })), 'A tennis bag with one patch on it. The best of my tennis. The rest stays on court. 1 of 12 won.');
   assert.equal(saidOf(wholeOf(PATCHES, { ...as, won: 12 })), 'A tennis bag with 20 patches on it. The best of my tennis, and the bits we don’t talk about. All 12 won.');
+});
+
+test('a story can be a video: the ball stays beside the whole bag, and goes past one patch before the picture comes close on it', () => {
+  const as = { day: '1 Jan 2027', look: {}, shape: 'story' };
+  const whole = wholeOf(PATCHES, { ...as, won: 12 });
+  const one = sharedOf(PATCHES[0], { ...as, on: PATCHES });
+  const [stay, past] = [whole, one].map(filmOf);
+  assert.deepEqual([stay.film, stay.picture, stay.ms, stay.view], ['stay', false, FILM, whole.view]);
+  // it starts on the whole bag, every patch on it, and ends where the picture is
+  assert.deepEqual([past.film, past.picture, past.ms, past.view, past.close], ['past', false, FILM, whole.view, one.view]);
+  assert.equal([...past.on, past.shown].length, 20);
+  for (const [film, picture] of [[stay, whole], [past, one]]) { const { film: a, ms, close, view, picture: b, ...rest } = film; const { view: c, picture: d, ...was } = picture; assert.deepEqual(rest, was); }
+  assert.equal(saidOf(stay), `${saidOf(whole)} A tennis ball bounces in and comes to rest beside the bag.`);
+  assert.equal(saidOf(past), `${saidOf(one)} A tennis ball bounces past.`);
+});
+
+test('the ball is in the app as its files are: each frame of it on its sheet, in from the side, and at rest or gone by the end', () => {
+  const at = (name) => readFileSync(new URL(`../${name}`, import.meta.url));
+  assert.equal(at('src/studio/ball.js').toString(), written(), 'npm run ball');
+  const size = (name) => { const b = at(`assets/ball/${name}`); assert.equal(b.toString('latin1', 8, 16), 'WEBPVP8X', name); return [b.readUIntLE(24, 3) + 1, b.readUIntLE(27, 3) + 1]; };
+  const where = JSON.parse(at('assets/ball/ball.json'));
+  const [w, h] = size('ball.webp');
+  assert.deepEqual(size('grass.webp'), [1080, where.grass[1]]);
+  for (const film of ['stay', 'past']) {
+    for (const [it, shade] of where[film]) for (const r of [it, shade]) if (r) assert.ok(r[0] >= 0 && r[1] >= 0 && r[2] > 0 && r[3] > 0 && r[0] + r[2] <= w && r[1] + r[3] <= h, `${film} ${r}`);
+    // a shadow (half its size) is always on the grass there is, and fits where it is laid
+    for (const [, shade] of where[film]) if (shade) assert.ok(shade[5] >= where.grass[0] && shade[5] + shade[3] * 2 <= where.grass[0] + where.grass[1] + 1 && shade[2] * 2 <= 640 && shade[3] * 2 <= 200, `${film} ${shade}`);
+    const middle = ([it]) => it && it[4] + it[2] / 2;
+    const there = where[film].map(middle).filter((x) => x != null);
+    assert.ok(there[0] < 120, `${film} starts at ${there[0]}`);
+    for (let i = 1; i < there.length; i++) assert.ok(there[i] >= there[i - 1] - 1, `${film} goes back at ${i}`);
+    if (film === 'stay') assert.ok(there.at(-1) > 500 && there.at(-1) < 900 && there.at(-1) - there.at(-2) < 4, 'at rest'); else assert.ok(there.at(-1) > 1000, 'gone');
+  }
+  // its sound lasts as long as its film: a recorder stops as the sound does
+  for (const film of ['stay', 'past']) { const b = at(`assets/ball/${film}.mp3`); assert.ok(b.length * 8 / 48000 > FILM / 1000, film); }
 });
 
 test('while the bag’s photograph gets ready there is a soft one, in the colour chosen and in the same place', () => {

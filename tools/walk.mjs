@@ -1130,6 +1130,39 @@ const WALKS = {
     await w.finished(games('000000' + '000000', from + 5400000));
     await bag('A tennis bag with 6 patches on it. The best of my tennis, and the bits we don’t talk about. 3 of 12 won.');
   },
+  'a story of the bag, or of a patch, can be a video, and that is remembered': async (w) => {
+    await w.open();
+    await w.finished(games('000000' + '000000', await w.now() - 7200000));
+    const radio = (name) => w.page.getByRole('radio', { name, exact: true });
+    const there = async (name, yes) => { if ((await w.page.getByRole('button', { name, exact: true }).count() > 0) !== yes) throw new Error(`${name} ${yes ? 'isn’t' : 'is'} there`); };
+    const drawn = async (label) => { for (const until = Date.now() + 9000; !(await w.page.evaluate(() => [...document.querySelectorAll('iframe[data-drawn]')].map((x) => x.title))).some((x) => label.test(x));) { if (Date.now() > until) throw new Error(`no ${label}`); await new Promise((ok) => setTimeout(ok, 100)); } };
+    await w.tap(/^Achievements/);
+    await w.tap('Share Bag');
+    await radio('Picture').waitFor({ timeout: 4000 });
+    await there('Share Bag', true); await there('Make the Video', false);
+    await radio('Video').click({ timeout: 4000 });
+    await w.page.getByText('Five seconds, with sound. A ball bounces in and comes to rest beside your bag.', { exact: true }).waitFor({ timeout: 4000 });
+    await there('Make the Video', true);
+    await drawn(/comes to rest beside the bag\.$/);
+    // a post is a picture, and the story is a video again after it
+    await radio('Post').click({ timeout: 4000 });
+    await w.page.getByText('A picture for a post.', { exact: true }).waitFor({ timeout: 4000 });
+    if (await radio('Video').count()) throw new Error('a post can be a video');
+    await there('Make the Video', false);
+    await radio('Story').click({ timeout: 4000 });
+    // a browser can't make one, and the page says what can still be done
+    await w.tap('Make the Video');
+    await w.page.getByText(/You can still share a picture\.$/).waitFor({ timeout: 4000 });
+    await radio('Picture').click({ timeout: 4000 });
+    if (await w.page.getByText(/You can still share a picture\.$/).count()) throw new Error('what went wrong is still said of a picture');
+    await radio('Video').click({ timeout: 4000 });
+    await w.out(); await w.out();
+    await w.tap(/^Achievements/);
+    await w.tap(/^Love Match\. .* Won once\.$/);
+    await w.tap('Share Patch');
+    await w.page.getByText('Five seconds, with sound. A ball bounces past, then the picture moves in on your patch.', { exact: true }).waitFor({ timeout: 4000 });
+    await drawn(/A tennis ball bounces past\.$/);
+  },
   'Pride is sewn on with three taps, kept, and there to share, whatever was won': async (w) => {
     const sewn = () => w.page.getByText('Sewn on your bag', { exact: true }).waitFor({ timeout: 4000 });
     const shares = async (yes, when) => { if ((await w.page.getByRole('button', { name: 'Share Patch' }).count() > 0) !== yes) throw new Error(`${yes ? 'there is no way' : 'there is a way'} to share it ${when}`); };

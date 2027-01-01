@@ -292,6 +292,10 @@ jobs:
           show "screen=match&past=patches&end=400" iphone-29-patch-match
           show "screen=home&past=patches" iphone-29-patch-home
           moving "screen=match&past=patches&end=400&sew=1" iphone-29-patch-film 40
+          # the whole bag shared, a post of it, and the page with Video chosen (pages: bag-share bag-post bag-video)
+          show "screen=sharepatch&past=patches&about=bag&given=1&shape=story" iphone-29-bag-share 4
+          show "screen=sharepatch&past=patches&about=bag&given=1&shape=post" iphone-29-bag-post 4
+          show "screen=sharepatch&past=patches&about=bag&given=1&shape=story&as=video" iphone-29-bag-video 9
           show "screen=board&match=ready&speaker=JBL%20Flip%206" iphone-05-ready
           show "screen=board&match=pair" iphone-05-ready-pair
           show "screen=board&match=first&menu=speaker" iphone-05-speaker-list 12
@@ -515,6 +519,9 @@ jobs:
           elif wanted iphone-26-making; then
             film "screen=reel&make=1&place=partlyCloudy,9,22" iphone-26-making
           fi
+          # the bag's two videos, made and watched (pages: bag-film patch-video)
+          if wanted iphone-29-bag-film; then film "screen=sharepatch&past=patches&about=bag&given=1&shape=story&as=video&make=1" iphone-29-bag-film; fi
+          if wanted iphone-29-patch-video; then film "screen=sharepatch&past=patches&about=love&shape=story&as=video&make=1" iphone-29-patch-video; fi
           ls -l sim-shots
           echo "IPHONE_SIM=$DEVICE" >> "$GITHUB_ENV"
           echo "WATCH=$WATCH" >> "$GITHUB_ENV"

@@ -15,6 +15,7 @@ export const Studio = forwardRef(function Studio({ content, still, label, onDraw
     const w = page();
     if (!w) return;
     if (content && content.of === 'bag' && !w.bagged) { w.bagged = true; const three = require('../studio/bagged').default; for (const id of Object.keys(three)) w.studio.bag(id, three[id]); }
+    if (content && content.film && !w.balled) { w.balled = true; const two = require('../studio/ball').default; for (const id of ['ball', 'grass']) w.studio.bag(id, two[id]); }
     if (content) { if (photographs[content.photo]) w.studio.photograph(content.photo, photographs[content.photo]); w.studio.show(content, still); }
     for (const n of [...covers.current.keys()]) cover(n);
   };
@@ -41,6 +42,7 @@ export const Studio = forwardRef(function Studio({ content, still, label, onDraw
     picture: () => Promise.reject(new Error('unsupported')),
     cover: ({ photo, look }) => new Promise((ok, no) => { const n = ++count.current; covers.current.set(n, { ok, no, parts: [], ask: { photo, look } }); cover(n); }),
     cancel: () => {},
+    show,
     play: () => {},
     hear: () => {},
   }));

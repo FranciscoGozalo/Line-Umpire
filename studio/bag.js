@@ -3,28 +3,30 @@
    like the reels does"). One that is new is sewn on stitch by stitch, in the order a machine would. One lies under the zips' pulls, which hang over it
    and throw their shadow on it ("You can fit one underneath the zipper and layer the zip on top of it").
 
-     brought(id, data)          one of its three pictures (src/studio/bagged.js): photo, where (red: its leather, blue: the zips' pulls, green: the shadow they throw),
+     brought(id, data)          one of its pictures (src/studio/bagged.js): photo, where (red: its leather, blue: the zips' pulls, green: the shadow they throw),
                                 and patches (all of them, small, as tools/patches.mjs draws them)
-     waitsBag(), broughtBag()   whether one is still on its way, and once none is
+                                and the ball's two for a film of it (src/studio/ball.js, studio/ball.js)
+     waitsBag(film), broughtBag(film)   whether one is still on its way, and once none is
      drawBag(canvas, content, soon)  as it is once everything is sewn on; answers whether it is as fine as it gets, which with soon it may not be yet: one
                                 patch shown close is sewn as large as it is there, a second or so on an old iPhone
      sewing(canvas, content)    the same with its new patch still to be sewn, there to see at once; answers begin(), which works its stitches out (a
                                 second or more on an old iPhone), and answers (ms) → whether it is done */
 import { PATCHES } from './patches.js';
 import { sew, sewn } from './stitch.js';
-import { C, lines, mark, sizeFor, wear, font } from './draw.js';
+import { C, icon, lines, sizeFor, wear, font } from './draw.js';
 import { colour, hueOf, lightnessOf } from '../src/core/looks.js';
 import { PHOTO } from '../src/core/bag.js';
 import { ACROSS, CELL, ORDER } from './sheet.js';
 
-const canvasOf = (w, h) => Object.assign(document.createElement('canvas'), { width: Math.round(w), height: Math.round(h) });
+export const canvasOf = (w, h) => Object.assign(document.createElement('canvas'), { width: Math.round(w), height: Math.round(h) });
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 
 /* ---------- its pictures ---------- */
 
-const here = new Map(); // id → the picture, once it can be drawn
+export const here = new Map(); // id → the picture, once it can be drawn
 const coming = new Map();
 const THREE = ['photo', 'where', 'patches'];
+const all = (film) => (film ? [...THREE, 'ball', 'grass'] : THREE);
 export function brought(id, data) {
   if (coming.has(id)) return;
   const image = new Image();
@@ -32,8 +34,8 @@ export function brought(id, data) {
   coming.set(id, image.decode().then(() => { here.set(id, image); }));
   coming.get(id).catch(() => coming.delete(id));
 }
-export const waitsBag = () => THREE.some((id) => !here.has(id));
-export const broughtBag = () => Promise.all(THREE.map((id) => coming.get(id)));
+export const waitsBag = (film) => all(film).some((id) => !here.has(id));
+export const broughtBag = (film) => Promise.all(all(film).map((id) => coming.get(id)));
 
 // One patch, ready sewn: cut from the sheet of them, or as large as is asked, sewn there and then.
 const works = new Map();
@@ -283,13 +285,28 @@ function words(g, w, h, { scene, name, means, line, foot, look }) {
   font(g, match.size, 600);
   g.fillStyle = C.ink;
   match.rows.forEach((l, n) => g.fillText(l, w / 2, y + n * match.tall));
-  const [small2, gap, at] = story ? [34, 52, h - 138] : [27, 42, h - 48];
+  const [small2, tile, gap, at] = story ? [34, 54, 72, h - 138] : [27, 43, 58, h - 46];
   font(g, small2, 600);
   g.textAlign = 'left';
   const x = (w - g.measureText(foot).width - gap) / 2;
-  mark(g, x, at - small2 * 1.02, small2 * 1.3, C.ink);
+  icon(g, x, at - small2 * 0.36 - tile / 2, tile);
   g.fillStyle = C.ink;
   g.fillText(foot, x + gap, at);
+}
+
+/* for a film of it (ball.js): a part of the photograph as wide as is asked, dyed, with its patches, all but one of them (alone) grey where that is asked;
+   and close on the one patch, before its words are on it */
+export function laidOn(view, wide, look, patches, grey, alone) {
+  const c = canvasOf(wide, (wide * view.h) / view.w);
+  const g = c.getContext('2d');
+  photograph(g, c.width, c.height, view, look);
+  for (const { id, at } of patches) patchOn(g, view, wide / view.w, grey && id !== alone ? greyed(id) : ready(id), at);
+  return c;
+}
+export function closeOn(canvas, content) {
+  const { g, w } = bare(canvas, content);
+  if (fine.id !== content.shown.id) fine = { id: content.shown.id, art: large(content.shown.id, FINE) };
+  patchOn(g, content.view, w / content.view.w, fine.art, content.shown.at);
 }
 
 export function drawBag(canvas, content, soon = false) {

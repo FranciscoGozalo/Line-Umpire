@@ -15,6 +15,7 @@ import { Studio } from '../ui/Studio';
 import { Backgrounds } from '../ui/backgrounds';
 import { Panel } from '../ui/card';
 import { Colours } from '../ui/colours';
+import { Filming } from '../ui/filming';
 import { CloseIcon, ShareIcon } from '../ui/icons';
 import { Choice, Go, Row, Rows, Section, SwitchRow, Tx, useReduceMotion } from '../ui/kit';
 import { Names, namesChosen } from '../ui/named';
@@ -101,11 +102,7 @@ export default function Year({ back, id }) {
       left={<View style={[s.frame, { height: tall, width: Math.floor(tall * (reel ? 9 / 16 : 0.8)) }]}><Studio key={as} ref={studio} content={reel ? (made ? made.film : film) : picture} still={!reel || (still && !filming)} label={reel ? (made ? 'Your reel' : null) : yearInWords(picture)} style={s.view} /></View>}
       foot={foot}
       right={filming ? (
-        <View style={s.making} accessible accessibilityRole="progressbar" accessibilityLabel="Making the reel" accessibilityValue={{ min: 0, max: 100, now: Math.round(making * 100) }}>
-          <Tx style={T.name}>Making the reel…</Tx>
-          <Tx style={[T.say, T.num]}>{`${Math.max(0, Math.ceil(seconds * (1 - making)))} seconds left. Keep Umpire open.`}</Tx>
-          <View style={s.track}><View style={[s.done, { width: `${making * 100}%` }]} /></View>
-        </View>
+        <Filming what="Making the reel" seconds={seconds} at={making} />
       ) : (
         <View style={s.parts}>
           <View style={s.top}>
@@ -114,7 +111,7 @@ export default function Year({ back, id }) {
           </View>
           {made ? <Tx style={T.name} accessibilityLiveRegion="polite">Your reel is ready.</Tx> : null}
           {note ? <Tx style={T.say} accessibilityLiveRegion="polite">{note}</Tx> : null}
-          {made ? <Rows><Row title="Edit Reel" step onPress={() => { setMade(null); setNote(''); }} /></Rows> : (
+          {made ? <Rows><Row title="Edit Reel" step onPress={() => { setMade(null); setNote(''); studio.current.show(); }} /></Rows> : (
             <>
               <Section title="Colour"><Panel><Colours {...paint} onChange={(p) => { setPaint((was) => ({ ...was, ...p })); choose(p); }} /></Panel></Section>
               {reel ? <Section title="Background"><Panel><Backgrounds value={photo} look={look} onChange={(v) => { setPhoto(v); choose({ photo: v }); }} /></Panel></Section> : null}
@@ -133,7 +130,4 @@ const useS = themed((C) => StyleSheet.create({
   view: { flex: 1 },
   parts: { gap: 30 },
   top: { gap: 12 },
-  making: { gap: 14, paddingTop: 8 },
-  track: { height: 6, borderRadius: 3, backgroundColor: C.fill, overflow: 'hidden' },
-  done: { height: 6, borderRadius: 3, backgroundColor: C.you },
 }));

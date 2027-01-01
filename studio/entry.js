@@ -2,7 +2,8 @@
      studio.show(content, still)  the reel playing over and over (still: one picture of it, for Reduce Motion), from its
                                   start unless only its colours or its photograph are new
      studio.photograph(id, data)  a photograph a reel can stand on, before the first content that asks for it (content.photo)
-     studio.bag(id, data)         the tennis bag's pictures, before the first content that is of it (bag.js; content.of 'bag'); 'drawn' once it is, and
+     studio.bag(id, data)         the tennis bag's pictures, before the first content that is of it (bag.js; content.of 'bag'; content.film: it is a film of it,
+                                  ball.js, which has two more); 'drawn' once it is, and
                                   'sewn' once a new patch is on it. Of one patch by itself (gift.js; content.of 'patch') only what is in colour is drawn,
                                   again at each tap, and it is 'sewn' after the last
      studio.make({ content, music, cues }) films a reel, telling how far along it is, then hands the film back in
@@ -15,6 +16,7 @@
      studio.hear(track)           a song by itself, the reel starting over with it ('heard' once it is over); null stops it
      studio.cancel()
    and it answers with messages: { type: 'ready' | 'progress' | 'piece' | 'done' | 'error' | 'playing' | 'heard' | 'drawn' | 'sewn' }. */
+import { filming, firstOf } from './ball.js';
 import { brought, broughtBag, drawBag, sewing, waitsBag } from './bag.js';
 import { film, canFilm } from './film.js';
 import { H, W } from './draw.js';
@@ -45,6 +47,8 @@ let drawn = null; // what the still picture was last drawn for
 let made = null; // the film just made, for the page itself to play
 let rough = false; // a bag is there, and is to be drawn once more, finer (bag.js drawBag)
 let sews = null; // a new patch being sewn on the bag: { begin }, and { step } once its stitches are worked out (bag.js sewing)
+let rolls = null; // a film of the bag, once it is ready: { of (the content), at (ms) → it as it is then }
+let asked = 0; // when it was asked for
 let gives = null; // the patch that is given, from one tap to the next (gift.js giving)
 
 function frame(now) {
@@ -56,7 +60,8 @@ function frame(now) {
     return;
   }
   // one on its way: the reel before stays until it can be drawn
-  if (!content || making || !screen.hidden || (content.of === 'bag' ? waitsBag() : waits(content.photo))) return;
+  if (!content || making || !screen.hidden || (content.of === 'bag' ? waitsBag(content.film) : waits(content.photo))) return;
+  if (content.film) { rolling(now); return; }
   if (sews) {
     // the bag is there to see before its stitches are worked out, which the page stands still for
     if (!sews.step) { sews.step = sews.begin(); return; }
@@ -75,6 +80,29 @@ function frame(now) {
   }
   if (!from) from = now;
   reelAt(content, (now - from) % (lengthOf(content) + 600));
+}
+
+/* What it starts on is there at once; the rest is got ready, which the page stands still for, once its colour has been left alone for a moment.
+   still: as it ends. */
+function rolling(now) {
+  if (drawn !== content) {
+    drawn = content;
+    asked = now;
+    rolls = null;
+    firstOf(canvas, content);
+    tell({ type: 'drawn' });
+    return;
+  }
+  if (rolls && still) return;
+  if (!rolls) {
+    if (now - asked < 260) return;
+    rolls = { of: content, at: filming(canvas, content) };
+    from = 0;
+    if (still) rolls.at(content.ms);
+    return;
+  }
+  if (!from) from = now;
+  rolls.at((now - from) % (content.ms + 900));
 }
 
 const said = (c) => c && JSON.stringify({ ...c, look: null, photo: null });
@@ -121,25 +149,30 @@ window.studio = {
     content = next;
     still = !!isStill;
     drawn = null;
+    rolls = null;
     sews = null;
     gives = null;
     away();
   },
-  async make({ content: asked, music, cues }) {
+  async make({ content: wanted, music, cues }) {
     if (making) return;
     quiet();
     away();
-    content = asked;
+    content = wanted;
     if (!canFilm()) { tell({ type: 'error', why: 'unsupported' }); return; }
     making = true;
     stop = false;
     if (made) { URL.revokeObjectURL(made); made = null; }
     let last = 0;
     try {
-      await arrived(content.photo);
+      if (content.film) {
+        await broughtBag(content.film);
+        if (!rolls || rolls.of !== content) rolls = { of: content, at: filming(canvas, content) };
+        drawn = content;
+      } else await arrived(content.photo);
       const filmed = await film({
         canvas, ms: lengthOf(content), music, cues,
-        draw: (ms) => reelAt(content, ms),
+        draw: content.film ? rolls.at : (ms) => reelAt(content, ms),
         onProgress: (p) => { if (p - last > 0.01 || p === 1) { last = p; tell({ type: 'progress', p }); } },
         cancelled: () => stop,
       });
