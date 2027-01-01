@@ -24,7 +24,7 @@ const dist = args.includes('--dist') ? resolve(args[args.indexOf('--dist') + 1])
 const HOUR = 3600 * 1000;
 
 if (!args.includes('--no-export') && !args.includes('--dist')) execSync('npx expo export --platform web --output-dir dist', { cwd: root, stdio: 'inherit' });
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.wav': 'audio/wav', '.json': 'application/json' };
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.wav': 'audio/wav', '.json': 'application/json', '.webp': 'image/webp' };
 const server = createServer((req, res) => {
   const path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
   const file = join(dist, path === '/' ? 'index.html' : path);
@@ -1011,6 +1011,56 @@ const WALKS = {
   },
   /* The sample matches (src/sample.js) are in place of one's own, not among them: what is done to them is theirs alone, and the Watch, the Lock
      Screen and Settings go on with one's own throughout. */
+  'a patch is sewn on where it was won, once, and is then on the bag, to open and to share': async (w) => {
+    const row = async (name) => { const it = w.page.getByRole('button', { name }).last(); await it.waitFor({ timeout: 9000 }); return it.getAttribute('aria-label'); };
+    const none = async (name) => { if (await w.page.getByRole('button', { name }).count()) throw new Error(`there is ${name}`); };
+    await w.open();
+    const from = await w.now() - 7200000;
+    await w.finished(games('000000' + '000000', from));
+    await w.tab('Home');
+    const won = await row(/^Achievements, /);
+    if (won !== 'Achievements, 3 of 12 won, 3 new') throw new Error(`Home says ${won}`);
+    await w.tab('History');
+    await w.page.getByRole('button', { name: /^Morag beat Sam|^Morag.*Sam.*6/ }).first().click({ timeout: 4000 });
+    // sewn on once it has been scrolled to, and seen by then, the match's others with it
+    const fresh = w.page.getByRole('button', { name: 'New patch: Golden Set. You won a set without losing a point.' });
+    await fresh.scrollIntoViewIfNeeded({ timeout: 4000 });
+    await row(/^Love Match patch\. /);
+    await row(/^Untouchable patch\. /);
+    await w.page.frameLocator('iframe[data-drawn]').locator('canvas').first().waitFor({ timeout: 9000 });
+    await w.page.waitForFunction(() => { // its words come in once it has been
+      const said = [...document.querySelectorAll('*')].find((x) => !x.children.length && x.textContent === 'You won a set without losing a point.');
+      return !!said && Number(getComputedStyle(said.parentElement).opacity) === 1;
+    }, null, { timeout: 15000 }).catch(() => { throw new Error('it was never sewn on'); });
+    await w.out();
+    await w.tab('Home');
+    await row('Achievements, 3 of 12 won');
+    // the next time the match is opened it is a row, as the others are
+    await w.tab('History');
+    await w.page.getByRole('button', { name: /^Morag beat Sam|^Morag.*Sam.*6/ }).first().click({ timeout: 4000 });
+    await row(/^Golden Set patch\. /);
+    await none(/^New patch: /);
+    await w.out();
+    // those just for fun are not of the twelve, and are new as any other is
+    await w.finished(games('111111' + '0111111', from + 3600000));
+    await w.tab('Home');
+    await row('Achievements, 3 of 12 won, 3 new');
+    await w.tap(/^Achievements, /);
+    await w.sees('Achievements');
+    await w.page.getByText('3 of 12 won', { exact: true }).waitFor({ timeout: 4000 });
+    await w.tap(/^Giant Killer\. .* Not won yet\.$/);
+    await w.sees('Giant Killer');
+    await none('Share Patch');
+    await w.out();
+    await w.tap(/^Love Match\. .* Won once\.$/); // on the bag
+    await w.sees('Love Match');
+    await w.tap('Share Patch');
+    await w.sees('Shape');
+    await w.out();
+    await w.sees('Love Match');
+    await w.tap(/^Morag beat Sam 6–0 6–0\. /); // the match it was won in
+    await row(/^Love Match patch\. /);
+  },
   'a season started counts from there, and nothing of the one before it is lost': async (w) => {
     const sum = async () => { const all = await w.page.getByRole('header').or(w.page.getByRole('heading')).evaluateAll((x) => x.map((e) => e.getAttribute('aria-label') || e.textContent)); return (all.join(' | ').match(/\d+ of \d+ match(?:es)? won/) || ['none'])[0]; };
     const row = async (name) => { const it = w.page.getByRole('button', { name }).last(); await it.waitFor({ timeout: 4000 }); return it.getAttribute('aria-label'); };

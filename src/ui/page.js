@@ -129,7 +129,7 @@ function Pane({ box, pad, top, foot, back, children, still, within = null, lift 
         <ScrollView
           ref={list}
           onScroll={scrolled}
-          onContentSizeChange={previewEnd ? () => list.current && list.current.scrollToEnd({ animated: false }) : undefined}
+          onContentSizeChange={previewEnd ? () => list.current && (previewEnd > 1 ? list.current.scrollTo({ y: previewEnd, animated: false }) : list.current.scrollToEnd({ animated: false })) : undefined}
           scrollEventThrottle={32}
           scrollEnabled={!held}
           keyboardShouldPersistTaps="handled"

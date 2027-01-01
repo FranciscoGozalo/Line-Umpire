@@ -1,0 +1,49 @@
+/* The patches won (core/achievements.js), over every match there is whatever its season, and the two things kept of them on this iPhone: which
+   have been seen, as a new one is sewn on in front of you once, and the bag's colour.
+
+     useAchievements()   achievementsOf's answer, or null for a moment on the first page, which doesn't wait for it (soon)
+     useSeen()           { seen: a Set of keys, see(keys) }; the sample's are seen for as long as the app is open
+     useBagColour()      { colour, hue, look, paint({ colour, hue }) } */
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { achievementsOf } from './core/achievements';
+import { colourOf, lookOf, USUAL_HUE } from './core/looks';
+import { previewed, previewScreen } from './preview';
+import { useShown } from './shown';
+import { fileStore } from './store';
+
+const store = fileStore('achievements.json');
+const listeners = new Set();
+const listen = (fn) => { listeners.add(fn); return () => listeners.delete(fn); };
+const tell = () => { for (const fn of listeners) fn(); };
+
+export function useAchievements({ soon } = {}) {
+  const { matches } = useShown();
+  // a hundred matches take a moment to go through the first time: the app's first page is there before they have been
+  const [now, setNow] = useState(!soon || !!previewScreen);
+  useEffect(() => { if (now) return undefined; const wait = setTimeout(() => setNow(true), 60); return () => clearTimeout(wait); }, []);
+  return useMemo(() => (now ? achievementsOf(matches) : null), [matches, now]);
+}
+
+let own = null;
+let samples = new Set();
+const mine = () => { if (!own) { const { seen } = store.read(); own = new Set(Array.isArray(seen) ? seen : previewed && previewed.seen ? previewed.seen : []); } return own; };
+export function useSeen() {
+  const { sample } = useShown();
+  const seen = useSyncExternalStore(listen, () => (sample ? samples : mine()), () => mine());
+  const see = (keys) => {
+    const more = keys.filter((k) => !(sample ? samples : mine()).has(k));
+    if (!more.length) return;
+    if (sample) samples = new Set([...samples, ...more]);
+    else { own = new Set([...mine(), ...more]); store.write({ seen: [...own] }); }
+    tell();
+  };
+  return { seen, see };
+}
+
+let paint = null;
+const painted = () => { if (!paint) { const { colour = previewed && previewed.bag, hue } = store.read(); paint = { colour: colourOf(colour), hue: Number.isFinite(hue) ? hue : USUAL_HUE }; } return paint; };
+export function useBagColour() {
+  const now = useSyncExternalStore(listen, painted, painted);
+  const look = useMemo(() => lookOf(now.colour, now.hue), [now]);
+  return { ...now, look, paint: (to) => { paint = { ...painted(), ...to }; store.write(paint); tell(); } };
+}

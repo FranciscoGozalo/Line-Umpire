@@ -22,7 +22,7 @@ export const Opening = createContext('up');
 export const Eyes = createContext(null); // the page's own, which says when it is scrolled: { view, watch } (page.js)
 
 // once the middle of it is on the page, now or when it is scrolled to
-function whenSeen(view, eyes, then) {
+export function whenSeen(view, eyes, then) {
   if (!eyes) { then(); return () => {}; }
   let on = true;
   let off = null;

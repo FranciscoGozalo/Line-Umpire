@@ -278,6 +278,19 @@ jobs:
           moving "screen=board&match=first&menu=coin" iphone-05-toss-film
           # what is opened in Trends draws itself in (src/ui/drawn.js)
           moving "screen=home&past=trend&then=insight@firstIn:all:trends" iphone-13-insight-film
+          # Achievements (pages: patches patches-all patches-none patch patch-not patch-share patch-sticker patch-shared patch-match patch-home; patch-film: one sewn on, filmed)
+          show "screen=achievements&past=patches" iphone-29-patches
+          show "screen=achievements&past=patchall&bag=rose" iphone-29-patches-all
+          show "screen=achievements&past=trend" iphone-29-patches-none
+          show "screen=patch&past=patches&about=escape" iphone-29-patch
+          show "screen=patch&past=patches&about=giant" iphone-29-patch-not
+          show "screen=sharepatch&past=patches&about=love&shape=story" iphone-29-patch-share 4
+          show "screen=sharepatch&past=patches&about=clean&shape=sticker" iphone-29-patch-sticker 4
+          # handed to iOS's share sheet six seconds in
+          show "screen=sharepatch&past=patches&about=clean&shape=post&bag=sky" iphone-29-patch-shared 14
+          show "screen=match&past=patches&end=400" iphone-29-patch-match
+          show "screen=home&past=patches" iphone-29-patch-home
+          moving "screen=match&past=patches&end=400&sew=1" iphone-29-patch-film
           show "screen=board&match=ready&speaker=JBL%20Flip%206" iphone-05-ready
           show "screen=board&match=pair" iphone-05-ready-pair
           show "screen=board&match=first&menu=speaker" iphone-05-speaker-list 12

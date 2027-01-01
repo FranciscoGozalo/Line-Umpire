@@ -2,6 +2,8 @@
      studio.show(content, still)  the reel playing over and over (still: one picture of it, for Reduce Motion), from its
                                   start unless only its colours or its photograph are new
      studio.photograph(id, data)  a photograph a reel can stand on, before the first content that asks for it (content.photo)
+     studio.bag(id, data)         the tennis bag's pictures, before the first content that is of it (bag.js; content.of 'bag'); 'drawn' once it is, and
+                                  'sewn' once a new patch is on it
      studio.make({ content, music, cues }) films a reel, telling how far along it is, then hands the film back in
                                   pieces, and keeps it here to be watched
      studio.play(wait)            the film just made, with its sound, in the reel's place, with iPhone's own controls, until
@@ -11,7 +13,8 @@
                                   as a JPEG in base64: { type: 'cover', n, data, done } a piece at a time, or { type: 'cover', n, why }
      studio.hear(track)           a song by itself, the reel starting over with it ('heard' once it is over); null stops it
      studio.cancel()
-   and it answers with messages: { type: 'ready' | 'progress' | 'piece' | 'done' | 'error' | 'playing' | 'heard' }. */
+   and it answers with messages: { type: 'ready' | 'progress' | 'piece' | 'done' | 'error' | 'playing' | 'heard' | 'drawn' | 'sewn' }. */
+import { brought, broughtBag, drawBag, sewing, waitsBag } from './bag.js';
 import { film, canFilm } from './film.js';
 import { H, W } from './draw.js';
 import { arrived, take, under, waits } from './photograph.js';
@@ -19,9 +22,9 @@ import { drawPicture } from './picture.js';
 import { drawFrame, lengthOf, stillMs } from './reel.js';
 import { drawYear, drawYearPicture } from './year.js';
 
-// a match, or a year of them
+// a match, or a year of them; and a picture is of the tennis bag too
 const reelAt = (c, ms) => (c.of === 'year' ? drawYear : drawFrame)(canvas, c, ms);
-const pictured = (c) => (c.of === 'year' ? drawYearPicture : drawPicture)(canvas, c);
+const pictured = (c) => (c.of === 'bag' ? drawBag : c.of === 'year' ? drawYearPicture : drawPicture)(canvas, c);
 
 const canvas = document.getElementById('view');
 const screen = document.getElementById('film');
@@ -38,13 +41,23 @@ let making = false;
 let stop = false;
 let drawn = null; // what the still picture was last drawn for
 let made = null; // the film just made, for the page itself to play
+let sews = null; // a new patch being sewn on the bag: { step } (bag.js sewing)
 
 function frame(now) {
   requestAnimationFrame(frame);
   // one on its way: the reel before stays until it can be drawn
-  if (!content || making || !screen.hidden || waits(content.photo)) return;
+  if (!content || making || !screen.hidden || (content.of === 'bag' ? waitsBag() : waits(content.photo))) return;
+  if (sews) {
+    if (!from) from = now;
+    if (sews.step(now - from)) { sews = null; tell({ type: 'sewn' }); }
+    return;
+  }
   if (still || content.picture) {
-    if (drawn !== content) { if (content.picture) pictured(content); else reelAt(content, stillMs(content)); drawn = content; }
+    if (drawn === content) return;
+    drawn = content;
+    if (content.sew && !still) { from = 0; sews = { step: sewing(canvas, content) }; }
+    else if (content.picture) pictured(content); else reelAt(content, stillMs(content));
+    if (content.of === 'bag') { tell({ type: 'drawn' }); if (content.sew && still) tell({ type: 'sewn' }); }
     return;
   }
   if (!from) from = now;
@@ -89,11 +102,13 @@ async function hand({ blob, ext, silent, gap }) {
 
 window.studio = {
   photograph(id, data) { take(id, data); },
+  bag(id, data) { brought(id, data); },
   show(next, isStill) {
     if (said(content) !== said(next)) from = 0;
     content = next;
     still = !!isStill;
     drawn = null;
+    sews = null;
     away();
   },
   async make({ content: asked, music, cues }) {
@@ -140,8 +155,11 @@ window.studio = {
       tell({ type: 'cover', n, why: (e && e.message) || 'empty' });
     }
   },
-  picture() {
-    pictured(content);
+  async picture() {
+    try {
+      if (content.of === 'bag') await broughtBag();
+      pictured(content);
+    } catch (e) { tell({ type: 'error', why: 'empty' }); return; }
     canvas.toBlob((blob) => { (blob ? hand({ blob, ext: 'png' }) : Promise.reject(new Error('empty'))).catch((e) => tell({ type: 'error', why: e.message })); }, 'image/png');
   },
   play(wait) {

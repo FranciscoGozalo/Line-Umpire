@@ -6,7 +6,9 @@
 import React, { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useAccount } from '../account';
+import { useAchievements, useSeen } from '../achievements';
 import { useBackup } from '../backup';
+import { freshIn, PATCHES, TO_WIN } from '../core/achievements';
 import { formatWords, isOver, sideLabels, winnerOf } from '../core/match';
 import { rosterOf, statsFor, tallyOf } from '../core/players';
 import { cap } from '../core/report';
@@ -23,6 +25,7 @@ import { ClockIcon, GearIcon, PlusIcon, SpeakerIcon, WatchIcon } from '../ui/ico
 import { Compared, Disc, Go, Row, Rows, Rule, Section, SwitchRow, Tx } from '../ui/kit';
 import { Playing } from '../ui/matchup';
 import { Page, usePaneWidth, useShape } from '../ui/page';
+import { PatchPicture } from '../ui/patch';
 import { TrySample } from '../ui/sampled';
 import { useColours, useLarger, useType } from '../ui/theme';
 import { useWatch, WatchRow } from '../ui/watch';
@@ -77,6 +80,31 @@ function Fresh({ name, any }) {
       <Tx style={T.title} accessibilityRole="header">{name}</Tx>
       <Tx style={[T.say, s.under]}>{any ? 'Your results appear here with the first match that has one.' : 'It starts with your next match.'}</Tx>
     </>
+  );
+}
+
+// The patches won (core/achievements.js), the latest three to see, or before there are any the first three there are to win.
+function Achieved({ onPress }) {
+  const C = useColours();
+  const all = useAchievements({ soon: true });
+  const { seen } = useSeen();
+  const big = useLarger() >= 1.5;
+  const fresh = all ? freshIn(all, seen).length : 0;
+  const n = all ? all.won.length : 0;
+  const shown = (all && all.latest.length ? all.latest : PATCHES).slice(0, big ? 2 : 3);
+  return (
+    <Section title="Achievements">
+      <Rows>
+        <Row
+          left={<View style={s.patches}>{shown.map((p) => <PatchPicture key={p.id} id={p.id} size={54} won={!!(all && all.latest.length)} style={all ? null : { opacity: 0 }} />)}</View>}
+          title={all ? `${n} of ${TO_WIN}` : ' '}
+          detail={fresh ? <Tx style={{ color: C.you }}>{fresh === 1 ? '1 new' : `${fresh} new`}</Tx> : null}
+          opens
+          onPress={onPress}
+          label={all ? `Achievements, ${n} of ${TO_WIN} won${fresh ? `, ${fresh} new` : ''}` : 'Achievements'}
+        />
+      </Rows>
+    </Section>
   );
 }
 
@@ -166,6 +194,7 @@ export default function Home({ go, tab }) {
     rest = (
       <View style={s.parts}>
         {trouble && !sample ? <Rows><WatchRow words={trouble} /></Rows> : null}
+        {decided ? <Achieved onPress={() => go('achievements')} /> : null}
         {decided && most.length ? <Section title="Played most"><Rows>{most.map((p) => <Row key={p.name} title={p.name} value={right < 330 ? `${p.won} of ${p.played}` : wonWords(p)} label={`${p.name}, won ${p.won} of ${p.played}`} left={<Disc name={p.name} />} opens onPress={() => go('player', p.name)} />)}</Rows></Section> : null}
         {decided && !begun && before.played ? <Section title="Last season"><Rows><Row title={before.name} value={wonWords(before)} opens onPress={() => { lookAt(before.id); tab('matches'); }} /></Rows></Section> : null}
         {decided ? null : <Welcome />}
@@ -207,4 +236,5 @@ const s = StyleSheet.create({
   feet: { flexDirection: 'row', gap: 10 },
   icon: { width: 32, alignItems: 'center' },
   note: { padding: 18 },
+  patches: { flexDirection: 'row', gap: 8, marginVertical: -2 },
 });

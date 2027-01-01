@@ -2,7 +2,7 @@
    right, a player, Settings, the players' names), over the state of src/umpire.js. Home is always the first; Back is to the page a page was opened from.
    No page is a dead end: one whose match has gone gives way to the one before it, and one that can't be drawn to Problem.js.
 
-   Settings, a player, a match's share and what a figure in Trends means open as a sheet over the page they are opened from
+   Settings, a player, a patch, a match's share and what a figure in Trends means open as a sheet over the page they are opened from
    (ui/sheet.js), as The Tennis Broker's do, and what is opened from one of them is the same sheet's next page: one sheet whose pages change, never a sheet over a sheet. */
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Animated, BackHandler, Easing, Platform, StyleSheet, View } from 'react-native';
@@ -18,6 +18,7 @@ import { InSheet, Sheet } from './ui/sheet';
 import { isTab } from './ui/tabs';
 import { useColours, useReduceMotion } from './ui/theme';
 import Account from './screens/Account';
+import Achievements from './screens/Achievements';
 import Board from './screens/Board';
 import Choose from './screens/Choose';
 import Connect from './screens/Connect';
@@ -31,6 +32,7 @@ import Names from './screens/Names';
 import New from './screens/New';
 import Numbers from './screens/Numbers';
 import Overall from './screens/Overall';
+import Patch from './screens/Patch';
 import Picture from './screens/Picture';
 import Player from './screens/Player';
 import Players from './screens/Players';
@@ -39,6 +41,7 @@ import Report from './screens/Report';
 import Records from './screens/Records';
 import Reel from './screens/Reel';
 import Rules from './screens/Rules';
+import SharePatch from './screens/SharePatch';
 import Seasons, { NewSeason, Season } from './screens/Seasons';
 import Settings from './screens/Settings';
 import Trends, { Trend } from './screens/Trends';
@@ -51,13 +54,13 @@ import { wentWrong } from './problems';
 import { useShown } from './shown';
 import { isOver } from './core/match';
 
-const SCREENS = { home: Home, insight: Insight, new: New, board: Board, matches: Matches, match: Match, numbers: Numbers, reel: Reel, picture: Picture, player: Player, players: Players, edit: Edit, records: Records, report: Report, account: Account, connect: Connect, link: Link, year: Year, settings: Settings, names: Names, trends: Trends, trend: Trend, choose: Choose, overall: Overall, rules: Rules, seasons: Seasons, season: Season, newseason: NewSeason };
+const SCREENS = { home: Home, achievements: Achievements, patch: Patch, sharepatch: SharePatch, insight: Insight, new: New, board: Board, matches: Matches, match: Match, numbers: Numbers, reel: Reel, picture: Picture, player: Player, players: Players, edit: Edit, records: Records, report: Report, account: Account, connect: Connect, link: Link, year: Year, settings: Settings, names: Names, trends: Trends, trend: Trend, choose: Choose, overall: Overall, rules: Rules, seasons: Seasons, season: Season, newseason: NewSeason };
 const FIRST = [{ at: 'home' }];
 // what opens as a sheet, and where in the pages opened a sheet starts (never the first: a sheet is over a page); -1 where there is none
-const SHEETS = ['settings', 'player', 'reel', 'picture', 'report', 'insight', 'choose', 'overall', 'seasons', 'season', 'newseason'];
+const SHEETS = ['settings', 'player', 'reel', 'picture', 'report', 'insight', 'choose', 'overall', 'seasons', 'season', 'newseason', 'patch', 'sharepatch'];
 const sheetFrom = (pages) => pages.findIndex((p, i) => i > 0 && SHEETS.includes(p.at));
 const OF_A_MATCH = ['match', 'numbers', 'reel', 'picture', 'edit', 'report'];
-const OF_THEM = [...OF_A_MATCH, 'rules', 'player', 'insight', 'trend', 'records', 'year', 'choose', 'overall', 'seasons', 'season', 'newseason']; // and of the matches together
+const OF_THEM = [...OF_A_MATCH, 'rules', 'player', 'insight', 'trend', 'records', 'year', 'choose', 'overall', 'seasons', 'season', 'newseason', 'achievements', 'patch', 'sharepatch']; // and of the matches together
 
 // A page that fails says so in its own place, with a way on; the rest of the app is as it was.
 class Guard extends React.Component {

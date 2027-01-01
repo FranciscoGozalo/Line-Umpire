@@ -29,7 +29,7 @@ export const previewThen = (sample && sample.then) || null; // the page to open 
 export const previewFade = (sample && sample.fade) || null; // how a page comes in, where a photograph asks: veil or opacity (App.js)
 export const previewDraw = sample && sample.draw != null ? sample.draw : null; // how far a drawing has drawn itself in, 0 to 1 (ui/drawn.js)
 export const previewEdge = !!(sample && sample.edge); // a page's top edge as it is once scrolled (ui/page.js)
-export const previewEnd = !!(sample && sample.end); // a page scrolled to its foot (ui/page.js)
+export const previewEnd = (sample && sample.end) || 0; // a page scrolled to its foot, or so many points down it (ui/page.js)
 export const previewGround = (sample && sample.ground) || null; // the light on the ground moving, where a photograph is not what is wanted: calm or lively (ui/ground.js)
 const inset = ((sample && sample.inset) || '').split(',').map(Number);
 export const previewInset = inset.length === 4 && inset.every(Number.isFinite) ? { top: inset[0], right: inset[1], bottom: inset[2], left: inset[3] } : null;

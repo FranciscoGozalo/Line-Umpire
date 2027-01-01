@@ -33,5 +33,5 @@ export const previewFade = (sample && sample.fade) || null; // how a page comes 
 export const previewGround = (sample && sample.ground) || null; // the light on the ground moving, where a photograph is not what is wanted: calm or lively (ui/ground.js)
 export const previewDraw = sample && sample.draw != null ? sample.draw : null; // how far a drawing has drawn itself in, 0 to 1 (ui/drawn.js)
 export const previewEdge = !!(sample && sample.edge); // a page's top edge as it is once scrolled (ui/page.js)
-export const previewEnd = !!(sample && sample.end); // a page scrolled to its foot (ui/page.js)
+export const previewEnd = (sample && sample.end) || 0; // a page scrolled to its foot, or so many points down it (ui/page.js)
 export const previewInset = null;

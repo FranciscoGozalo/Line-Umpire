@@ -38,6 +38,11 @@ const STATUS_ON = {
 const drawStatus = (boxes) => { for (const [i, [x, y, w, h]] of boxes.entries()) { const d = document.createElement('div'); d.style.cssText = `position:fixed;z-index:9;pointer-events:none;left:${x}px;top:${y}px;width:${w}px;height:${h}px;border-radius:${i === 1 ? 3 : 23}px;${i === 2 ? 'border:4px solid #888;box-sizing:border-box' : `background:${i ? '#888' : '#000'}`}`; document.body.append(d); } };
 
 export const STATES = [
+  // the patches won: the bag, one of each kind, one shared, and a new one on its match's page (the last of them, as it was before, a row)
+  ['achievements', 'screen=achievements&past=patches'], ['achievements-none', 'screen=achievements&past=trend'], ['achievements-all', 'screen=achievements&past=patchall'], ['achievements-rose', 'screen=achievements&past=patchall&bag=rose'],
+  ['patch', 'screen=patch&past=patches&about=escape'], ['patch-not', 'screen=patch&past=patches&about=giant'], ['patch-fun', 'screen=patch&past=patches&about=doughnut'], ['patch-many', 'screen=patch&past=patchall&about=untouched'],
+  ['sharepatch', 'screen=sharepatch&past=patches&about=love&shape=story'], ['sharepatch-post', 'screen=sharepatch&past=patches&about=clean&shape=post&bag=coral'], ['sharepatch-sticker', 'screen=sharepatch&past=patches&about=love&shape=sticker'], ['sharepatch-doubles', 'screen=sharepatch&past=patches&about=love&shape=story&who=full&names=full'],
+  ['match-patch', 'screen=match&past=patches'], ['match-patches', 'screen=match&past=patches&seen=1'], ['home-patches', 'screen=home&past=patches'],
   ['home', 'screen=home'], ['home-new', 'screen=home&past=0'], ['home-restore', 'screen=home&past=0&cloud=34'],
   ['who-empty', 'screen=new&names=0&kind=singles'], ['who', 'screen=new&about=10'], ['who-first', 'screen=new&names=0&past=0'], ['who-singles', 'screen=new&names=again'], ['who-long', 'screen=new&names=long'], ['who-group', 'screen=new&about=10&broker=1'], ['who-group-new', 'screen=new&names=0&past=0&broker=2'], ['who-group-long', 'screen=new&names=long&broker=long'], ['who-choose', 'screen=new&broker=0&menu=group'], ['who-trouble', 'screen=new&past=0&names=0&broker=unknown'],
   ['rules', 'screen=new&step=1'], ['rules-one', 'screen=new&step=1&length=one'], ['rules-tiebreak', 'screen=new&step=1&length=tiebreak'], ['rules-court', 'screen=new&step=1&length=pro&until=5&menu=court'], ['rules-court-set', 'screen=new&step=1&until=5'],
@@ -81,7 +86,7 @@ export const STATES = [
 if (import.meta.url === `file://${process.argv[1]}`) {
   if (!args.includes('--no-export')) execSync('npx expo export --platform web', { cwd: root, stdio: 'inherit' });
   mkdirSync(out, { recursive: true });
-  const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.wav': 'audio/wav', '.json': 'application/json', '.png': 'image/png' };
+  const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.wav': 'audio/wav', '.json': 'application/json', '.png': 'image/png', '.webp': 'image/webp' };
   const server = createServer((req, res) => {
     const path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
     const file = join(dist, path === '/' ? 'index.html' : path);
@@ -108,6 +113,8 @@ if (import.meta.url === `file://${process.argv[1]}`) {
       // a reel's opening has arrived by then
       await page.waitForTimeout(state.startsWith('reel') ? 3500 : query.includes('menu=coin') ? 2300 : query.includes('menu=') ? 900 : /screen=(report|overall)\b/.test(query) ? 800 : 300); // a report: once its cover's page is drawn in its frame
       // a report whose cover stands on a photograph is there once the studio has drawn it
+      // the tennis bag, once it has been drawn (src/ui/Studio.web.js)
+      await page.waitForFunction(() => !document.querySelector('iframe[data-bag]:not([data-drawn])'), null, { timeout: 15000 }).catch(() => wrong.push(`${name}: the bag was never drawn`));
       if (/screen=(report|overall)\b/.test(query) && /cover=(?!plain)/.test(query)) await page.waitForFunction(() => { const f = document.querySelector('iframe[title="Report"]'); return !!f && f.srcdoc.includes('class="ground"'); }, null, { timeout: 15000 }).then(() => page.waitForTimeout(600)).catch(() => {});
       const cut = await page.evaluate(() => {
         const found = [];

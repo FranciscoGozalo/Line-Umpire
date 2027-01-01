@@ -1,0 +1,220 @@
+// Achievements (src/core/achievements.js): what wins each patch, what nearly does, and that they come of the matches kept and nothing else
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { achievementsOf, freshIn, keyOf, PATCHES, patchesOf, timesOf, TO_WIN } from '../src/core/achievements.js';
+import { editMatch, endMatch, resultOf } from '../src/core/match.js';
+import { patchMatches, scripted, trendMatches } from '../src/core/sample.js';
+
+const ALT = '0101010100'; // 6–4, each side holding its serve
+const LOST = '1010101011';
+const day = (n) => new Date(Date.UTC(2026, 0, 1 + n, 10)).toISOString();
+const on = (n, of) => scripted({ at: day(n), ...of });
+const ids = (...matches) => { const all = achievementsOf(matches.sort((a, b) => (a.id < b.id ? 1 : -1))); return PATCHES.filter((p) => all.of[p.id].matches.length).map((p) => p.id); };
+const has = (id, ...matches) => ids(...matches).includes(id);
+const so = (id, ...matches) => achievementsOf(matches.sort((a, b) => (a.id < b.id ? 1 : -1))).of[id].so;
+
+test('twelve are to be won and seven are just for fun, each with its words and a place of its own', () => {
+  assert.equal(TO_WIN, 12);
+  assert.equal(PATCHES.length, 19);
+  assert.equal(new Set(PATCHES.map((p) => p.id)).size, 19);
+  for (const p of PATCHES) {
+    for (const words of [p.what, p.done, p.odds, p.note].filter(Boolean)) assert.match(words, /^[A-Z].*\.$/, p.id);
+    assert.match(p.done, /^You /);
+    assert.ok(!/night|\bzero\b/i.test(p.what + p.done));
+  }
+  // none over another (their shapes were fitted together beforehand; here only that no two are in one place), and one alone under the zips' pulls
+  for (const a of PATCHES) for (const b of PATCHES) {
+    if (a.id >= b.id) continue;
+    assert.ok(Math.hypot(a.at[0] - b.at[0], a.at[1] - b.at[1]) > ((a.at[2] + b.at[2]) / 2) * 0.82, `${a.id} and ${b.id}`);
+  }
+  const under = PATCHES.filter(({ at: [x, y] }) => x > 236 && x < 332 && y > 672 && y < 794);
+  assert.deepEqual(under.map((p) => p.id), ['clean']);
+});
+
+test('nothing is won of no matches, one that wasn’t finished, or one of a few games', () => {
+  assert.deepEqual(ids(), []);
+  assert.deepEqual(achievementsOf([]).latest, []);
+  const stopped = endMatch(on(1, { sets: ['000000', '0000'] }), Date.parse(day(1)) + 3600000).match;
+  assert.deepEqual(ids(stopped), []);
+  const retired = endMatch(on(1, { sets: ['000000', '0000'] }), Date.parse(day(1)) + 3600000, 1).match;
+  assert.deepEqual(ids(retired), []);
+  // one set, however it went, has neither a Love Match nor an Untouchable in it
+  assert.deepEqual(ids(on(1, { sets: ['000000'], format: { sets: 1 } })), []);
+  assert.deepEqual(ids(on(1, { sets: ['0000', '0000'], format: { games: 4 } })), ['untouched']);
+});
+
+test('Love Match is 6–0 6–0, and a game lost says how near', () => {
+  assert.ok(has('love', on(1, { sets: ['000000', '000000'] })));
+  const near = on(1, { sets: ['000000', '0000010'] });
+  assert.equal(has('love', near), false);
+  assert.deepEqual(so('love', near), ['Fewest games lost in a win', '1']);
+});
+
+test('Golden Set is a set without a point lost, and the run shows until there is one', () => {
+  assert.ok(has('golden', on(1, { sets: ['000000', ALT], clean: [0] })));
+  assert.equal(has('golden', on(1, { sets: ['000000', ALT], clean: [0], points: { '0.5': '00100' } })), false);
+  // both sets of a match so are one patch
+  assert.equal(achievementsOf([on(1, { sets: ['000000', '000000'], clean: [0, 1] })]).of.golden.matches.length, 1);
+  // theirs is not yours
+  assert.equal(has('golden', on(1, { sets: ['111111', ALT, 'T0'], clean: [0] })), false);
+  assert.equal(so('golden', on(1, { sets: [ALT, ALT] }))[0], 'Most points in a row');
+});
+
+test('The Climb is from 0–5, not from 1–5, and only of a set won', () => {
+  assert.ok(has('climb', on(1, { sets: ['111110000000', ALT] })));
+  const near = on(1, { sets: ['011111000000', ALT] });
+  assert.equal(has('climb', near), false);
+  assert.deepEqual(so('climb', near), ['Furthest back', 'From 1–5']);
+  assert.equal(has('climb', on(1, { sets: ['1111100000' + '11', ALT, 'T0'] })), false);
+});
+
+test('Untouchable and Clean Serve need two sets, and what nobody recorded wins neither', () => {
+  const held = on(1, { sets: [ALT, ALT], missed: true });
+  assert.ok(has('untouched', held) && has('clean', held));
+  // no fault tapped: nothing is known of the serve
+  assert.equal(has('clean', on(1, { sets: [ALT, ALT] })), false);
+  // one break point, though it was saved
+  const faced = on(1, { sets: [ALT, ALT], points: { '0.0': '11100000' } });
+  assert.equal(has('untouched', faced), false);
+  assert.deepEqual(so('untouched', faced), ['Fewest faced in a win', '3']);
+  // a score put in by hand was seen by nobody
+  const put = editMatch(on(1, { sets: [ALT, ALT], missed: true }), { sets: [[6, 4], [7, 5]] });
+  assert.equal(resultOf(put).winner, 0);
+  assert.equal(has('untouched', put) || has('clean', put), false);
+});
+
+test('Great Escape is three match points saved and the match won', () => {
+  const sets = [LOST, '010101011000', 'T0'];
+  assert.ok(has('escape', on(1, { sets, points: { '1.9': '11100000' } })));
+  const two = on(1, { sets, points: { '1.9': '01110000' } });
+  assert.equal(has('escape', two), false);
+  assert.deepEqual(so('escape', two), ['Most saved', '2']);
+});
+
+test('Marathon is three hours on court and won', () => {
+  assert.ok(has('marathon', on(1, { sets: [ALT, LOST, 'T0'], gap: 95 })));
+  assert.equal(has('marathon', on(1, { sets: [ALT, LOST, 'T1'], gap: 95 })), false);
+  assert.match(so('marathon', on(1, { sets: [ALT, ALT] }))[1], /^56 min$/);
+});
+
+test('Ten Aces are one’s own, won or lost', () => {
+  assert.ok(has('aces', on(1, { sets: [LOST, LOST], aces: 10 })));
+  assert.deepEqual(so('aces', on(1, { sets: [ALT, ALT], aces: 9 })), ['Most in a match', '9']);
+});
+
+test('Ten in a row, then another ten, and a loss begins again', () => {
+  const won = (n) => on(n, { sets: [ALT, ALT] });
+  const ten = Array.from({ length: 10 }, (_, i) => won(i));
+  assert.ok(has('ten', ...ten));
+  assert.equal(achievementsOf(Array.from({ length: 19 }, (_, i) => won(i)).reverse()).of.ten.matches.length, 1);
+  assert.equal(achievementsOf(Array.from({ length: 20 }, (_, i) => won(i)).reverse()).of.ten.matches.length, 2);
+  const broken = [...ten.slice(0, 9), on(20, { sets: [LOST, LOST] }), won(21)];
+  assert.equal(has('ten', ...broken), false);
+  assert.deepEqual(so('ten', ...broken), ['Won so far', '1 of 10']);
+});
+
+test('Clean Sweep is five in straight sets; a match of one set neither counts nor breaks it', () => {
+  const won = (n) => on(n, { sets: [ALT, ALT] });
+  assert.ok(has('sweep', won(1), won(2), on(3, { sets: ['111111'], format: { sets: 1 } }), won(4), won(5), won(6)));
+  assert.equal(has('sweep', won(1), won(2), on(3, { sets: [ALT, LOST, 'T0'] }), won(4), won(5), won(6)), false);
+});
+
+test('Giant Killer is beating whoever has won the last five, whatever capitals they are typed in', () => {
+  const lost = (n, who = 'Callum') => on(n, { players: [['Morag', ''], [who, '']], sets: [LOST, LOST] });
+  const beat = (n, who = 'callum') => on(n, { players: [['Morag', ''], [who, '']], sets: [ALT, ALT] });
+  const five = [1, 2, 3, 4, 5].map((n) => lost(n));
+  assert.ok(has('giant', ...five, on(6, { players: [['Morag', ''], ['Sam', '']], sets: [ALT, ALT] }), beat(7)));
+  assert.equal(has('giant', ...five.slice(1), beat(7)), false);
+  assert.equal(has('giant', ...five, beat(7, 'Sam')), false);
+  assert.deepEqual(so('giant', ...five.slice(2)), ['Callum has beaten you', '3 times running']);
+  assert.deepEqual(so('giant', ...five), ['Callum has beaten you', 'Beat them next']);
+  // in doubles nobody has beaten you by themselves
+  const pair = (n, sets) => on(n, { players: [['Morag', 'Ewan'], ['Callum', 'Priya']], sets });
+  assert.equal(has('giant', ...[1, 2, 3, 4, 5].map((n) => pair(n, [LOST, LOST])), pair(6, [ALT, ALT])), false);
+});
+
+test('All Year Round is a win in each month of one year, on the match that made it twelve', () => {
+  const months = Array.from({ length: 12 }, (_, i) => scripted({ at: `2025-${String(i + 1).padStart(2, '0')}-10T10:00:00.000Z`, sets: [ALT, ALT] }));
+  const all = achievementsOf([scripted({ at: '2025-12-20T10:00:00.000Z', sets: [ALT, ALT] }), ...months.slice().reverse()]);
+  assert.deepEqual(all.of.year.matches, [months[11].id]);
+  assert.deepEqual(so('year', ...months.slice(1)), ['Months in 2025', '11 of 12']);
+  // twelve months in a row over two years are not one year's
+  assert.equal(has('year', ...months.slice(3), ...[1, 2, 3].map((m) => scripted({ at: `2026-0${m}-10T10:00:00.000Z`, sets: [ALT, ALT] }))), false);
+});
+
+test('the bakery: a doughnut is 0–6, a baguette 1–6, both the full bakery, and 0–6 twice a double bagel', () => {
+  assert.deepEqual(ids(on(1, { sets: ['111111', LOST] })), ['doughnut']);
+  assert.deepEqual(ids(on(1, { sets: ['0111111', LOST] })), ['baguette']);
+  assert.deepEqual(ids(on(1, { sets: ['0111111', '111111'] })), ['doughnut', 'baguette', 'bakery']);
+  assert.deepEqual(ids(on(1, { sets: ['111111', '111111'] })), ['bagel', 'doughnut']);
+  // yours to give is not yours to have, and a set of four games is no doughnut
+  assert.equal(has('doughnut', on(1, { sets: ['000000', ALT] })), false);
+  assert.equal(has('doughnut', on(1, { sets: ['1111', '1111'], format: { games: 4 } })), false);
+  const all = achievementsOf([on(1, { sets: ['111111', '111111'] })]);
+  assert.deepEqual([all.won.length, all.fun.length], [0, 2]);
+});
+
+test('The Choke is three match points had and the match lost', () => {
+  const sets = [ALT, '101010100111', 'T1'];
+  assert.ok(has('choke', on(1, { sets, points: { '1.9': '00011111' } })));
+  const two = on(1, { sets, points: { '1.9': '00101111' } });
+  assert.equal(has('choke', two), false);
+  assert.deepEqual(so('choke', two), ['Most had before losing', '2']);
+  // had, and won in the end
+  assert.equal(has('choke', on(1, { sets: [ALT, '101010100111', 'T0'], points: { '1.9': '00011111' } })), false);
+});
+
+test('Ad Nauseam is a game with ten deuces, whoever won it and the match', () => {
+  const game = (n, end) => `000111${'01'.repeat(n - 1)}${end}`;
+  assert.ok(has('nauseam', on(1, { sets: [ALT, ALT], points: { '0.0': game(10, '00') } })));
+  assert.ok(has('nauseam', on(1, { sets: [LOST, LOST], points: { '0.0': game(10, '11') } })));
+  const nine = on(1, { sets: [ALT, ALT], points: { '0.0': game(9, '00') } });
+  assert.equal(has('nauseam', nine), false);
+  assert.deepEqual(so('nauseam', nine), ['Most in a game', '9']);
+});
+
+test('Smash and Grab is fewer points and the match, never of one whose points nobody saw', () => {
+  const m = on(1, { sets: ['0111111', ALT, 'T0'], clean: [0] });
+  assert.ok(has('smash', m));
+  assert.equal(has('smash', on(1, { sets: [ALT, ALT] })), false);
+  assert.equal(has('smash', on(1, { sets: ['0111111', ALT, 'T1'], clean: [0] })), false);
+  const put = editMatch(m, { sets: [[1, 6], [7, 5], [10, 8]] });
+  assert.equal(resultOf(put).winner, 0);
+  assert.equal(has('smash', put), false);
+});
+
+test('every one of them can be won, and the sample wins what it says', () => {
+  const all = achievementsOf(patchMatches('all'));
+  assert.deepEqual([all.won.length, all.fun.length], [12, 7]);
+  const few = achievementsOf(patchMatches());
+  assert.deepEqual(few.won.map((p) => p.id), ['love', 'untouched', 'escape', 'marathon', 'clean']);
+  assert.deepEqual(few.fun.map((p) => p.id), ['doughnut', 'baguette', 'bakery']);
+  assert.deepEqual(few.latest[0].id, 'love');
+  assert.ok(achievementsOf(trendMatches()).won.length);
+});
+
+test('a match put right gives and takes away, and nothing else is changed', () => {
+  const ms = patchMatches();
+  const love = ms[0];
+  assert.deepEqual(patchesOf(achievementsOf(ms), love.id).map((p) => p.id), ['love', 'untouched']);
+  const fixed = editMatch(love, { sets: [[6, 0], [6, 2]] });
+  const after = achievementsOf([fixed, ...ms.slice(1)]);
+  assert.equal(after.of.love.matches.length, 0);
+  assert.deepEqual(after.of.escape.matches, achievementsOf(ms).of.escape.matches);
+  assert.equal(achievementsOf(ms.slice(1)).of.love.matches.length, 0);
+});
+
+test('what is new is what hasn’t been seen', () => {
+  const ms = patchMatches();
+  const all = achievementsOf(ms);
+  const every = freshIn(all, new Set());
+  assert.ok(every.includes(keyOf('love', ms[0].id)));
+  assert.deepEqual(freshIn(all, new Set(every)), []);
+  assert.deepEqual(freshIn(all, new Set(every.slice(1))), [every[0]]);
+});
+
+test('words', () => {
+  const [love, doughnut] = ['love', 'doughnut'].map((id) => PATCHES.find((p) => p.id === id));
+  assert.deepEqual([1, 2, 3].map((n) => timesOf(love, n)), ['Won once', 'Won twice', 'Won 3 times']);
+  assert.deepEqual([1, 2, 3].map((n) => timesOf(doughnut, n)), ['Once', 'Twice', '3 times']);
+});

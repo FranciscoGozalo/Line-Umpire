@@ -19,6 +19,7 @@ import { Compared, Go, Row, Rows, Rule, Tx } from '../ui/kit';
 import { Page, usePaneWidth, useShape, Wide } from '../ui/page';
 import { kindChosen } from '../ui/shared';
 import { LINE } from '../ui/shape';
+import { MatchPatches } from '../ui/newpatch';
 import { Summary } from '../ui/summary';
 import { themed, useType } from '../ui/theme';
 import { dayOf } from '../when';
@@ -105,6 +106,7 @@ export default function Match({ go, back, id }) {
       right={(
         <View style={styles.parts}>
           {low ? <Panel style={styles.card}><Wide>{(x) => <Flow match={match} stats={stats} w={x} h={210} draws />}</Wide></Panel> : null}
+          <MatchPatches id={id} go={go} />
           <Summary match={match} />
           {effort ? <Effort body={stats.body} /> : null}
           <Telling match={match} stats={stats} most={most} tight={low} onAll={() => go('numbers', id)} />

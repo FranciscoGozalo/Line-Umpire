@@ -1,0 +1,88 @@
+/* A patch to share (core/bag.js, studio/bag.js): on the tennis bag as a story or a post, or the patch alone as a sticker, made on this iPhone as a
+   match's picture is (Picture.js) and handed to iOS's share sheet. The bag's colour is the one it has in Achievements, and is changed there too. */
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Share, StyleSheet, View } from 'react-native';
+import { useAchievements, useBagColour } from '../achievements';
+import { patchOf } from '../core/achievements';
+import { saidOf, sharedOf } from '../core/bag';
+import { resultOf } from '../core/match';
+import { shapeOf, SHAPES } from '../core/picture';
+import { choices, choose } from '../narrator';
+import { previewScreen } from '../preview';
+import { useShown } from '../shown';
+import { Studio } from '../ui/Studio';
+import { Panel } from '../ui/card';
+import { Colours } from '../ui/colours';
+import { ShareIcon } from '../ui/icons';
+import { Choice, Go, Section, Tx } from '../ui/kit';
+import { useNamed } from '../ui/named';
+import { Page, usePaneWidth, useShape } from '../ui/page';
+import { themed, useType } from '../ui/theme';
+import { fileDay, stampOf } from '../when';
+
+export default function SharePatch({ back, id }) {
+  const { matches } = useShown();
+  const all = useAchievements();
+  const [which, from] = String(id).split('@');
+  const patch = patchOf(which);
+  const at = patch && (all.of[patch.id].matches.includes(from) ? from : all.of[patch.id].matches[0]);
+  const match = matches.find((m) => m.id === at);
+  return match ? <Of key={id} {...{ back, patch, match }} /> : null;
+}
+function Of({ back, patch, match }) {
+  const T = useType();
+  const s = useS();
+  const { kind, h, mid, pad } = useShape();
+  const room = usePaneWidth(true, false);
+  const { colour, hue, look, paint } = useBagColour();
+  const [shape, setShape] = useState(() => shapeOf(choices().shape || 'story'));
+  const [note, setNote] = useState('');
+  const studio = useRef(null);
+  const busy = useRef(false);
+  const { shown, row } = useNamed(match);
+  const content = useMemo(() => sharedOf(patch, { line: patch.line || resultOf(shown).words, day: fileDay(match.id), look, shape: shape.id }), [patch, shown, look, shape]);
+  const share = async () => {
+    if (busy.current) return;
+    busy.current = true;
+    setNote('');
+    try {
+      const { uri } = await studio.current.picture(`${patch.name} ${stampOf(match.id).slice(0, 10)}`);
+      await Share.share({ url: uri }).catch(() => {});
+    } catch (e) {
+      setNote(e.message === 'full' ? 'The picture couldn’t be saved. Free some space on this iPhone, then try again.' : 'The picture couldn’t be made. Try again.');
+    } finally {
+      busy.current = false;
+    }
+  };
+  useEffect(() => { if (previewScreen !== 'sharepatch') return undefined; const asked = setTimeout(share, 6000); return () => clearTimeout(asked); }, []);
+  const sticker = shape.id === 'sticker';
+  const tall = content.tall;
+  const most = kind === 'open' ? h - pad.t - 60 - pad.b : kind === 'low' ? h - pad.t - 60 - pad.b - 96 : kind === 'tall' ? mid - pad.t - 60 - 12 : h * 0.5;
+  const wide = Math.floor(Math.min(room, (most * 1080) / tall, 520));
+  return (
+    <Page
+      onBack={back}
+      bar="Share"
+      over
+      left={<View style={[s.frame, sticker && s.bare, { width: wide, height: (wide * tall) / 1080 }]}><Studio ref={studio} content={content} still label={saidOf(patch, content)} style={s.view} /></View>}
+      foot={<Go title="Share Patch" icon={ShareIcon} onPress={share} />}
+      right={(
+        <View style={s.parts}>
+          {note ? <Tx style={T.say} accessibilityLiveRegion="polite">{note}</Tx> : null}
+          <Section title="Shape" footer={shape.about}>
+            <Choice label="Shape" value={shape.id} onChange={(v) => { setShape(shapeOf(v)); choose({ shape: v }); }} options={SHAPES.map((x) => [x.id, x.title])} />
+          </Section>
+          {sticker ? null : <Section title="Colour"><Panel><Colours colour={colour} hue={hue} onChange={paint} /></Panel></Section>}
+          {sticker || patch.line ? null : row}
+        </View>
+      )}
+    />
+  );
+}
+
+const useS = themed((C) => StyleSheet.create({
+  frame: { alignSelf: 'center', borderRadius: 22, overflow: 'hidden', backgroundColor: '#0F1512', borderWidth: C.dark ? 1 : 0, borderColor: C.line },
+  bare: { backgroundColor: 'transparent', borderWidth: 0, borderRadius: 0 },
+  view: { flex: 1 },
+  parts: { gap: 30 },
+}));

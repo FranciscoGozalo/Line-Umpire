@@ -3,8 +3,10 @@ import React, { forwardRef, useEffect, useImperativeHandle, useRef } from 'react
 import html from '../studio/page';
 import photographs from '../studio/photographs';
 
-export const Studio = forwardRef(function Studio({ content, still }, ref) {
+export const Studio = forwardRef(function Studio({ content, still, onDrawn, onSewn }, ref) {
   const frame = useRef(null);
+  const told = useRef({});
+  told.current = { onDrawn, onSewn };
   const covers = useRef(new Map());
   const count = useRef(0);
   const page = () => { const w = frame.current && frame.current.contentWindow; return w && w.studio ? w : null; };
@@ -12,6 +14,7 @@ export const Studio = forwardRef(function Studio({ content, still }, ref) {
   const show = () => {
     const w = page();
     if (!w) return;
+    if (content && content.of === 'bag' && !w.bagged) { w.bagged = true; const three = require('../studio/bagged').default; for (const id of Object.keys(three)) w.studio.bag(id, three[id]); }
     if (content) { if (photographs[content.photo]) w.studio.photograph(content.photo, photographs[content.photo]); w.studio.show(content, still); }
     for (const n of [...covers.current.keys()]) cover(n);
   };
@@ -21,6 +24,8 @@ export const Studio = forwardRef(function Studio({ content, still }, ref) {
       if (!frame.current || e.source !== frame.current.contentWindow) return;
       let m;
       try { m = JSON.parse(e.data); } catch (x) { return; }
+      if (m.type === 'drawn') { frame.current.dataset.drawn = '1'; if (told.current.onDrawn) told.current.onDrawn(); }
+      if (m.type === 'sewn' && told.current.onSewn) told.current.onSewn();
       const c = m.type === 'cover' && covers.current.get(m.n);
       if (!c) return;
       if (m.data) c.parts.push(m.data);
@@ -39,5 +44,5 @@ export const Studio = forwardRef(function Studio({ content, still }, ref) {
     play: () => {},
     hear: () => {},
   }));
-  return <iframe ref={frame} title="Reel" srcDoc={html} onLoad={show} style={{ border: 0, width: '100%', height: '100%', display: 'block' }} />;
+  return <iframe ref={frame} data-bag={content && content.of === 'bag' ? '1' : undefined} title="Reel" srcDoc={html} onLoad={show} style={{ border: 0, width: '100%', height: '100%', display: 'block' }} />;
 });

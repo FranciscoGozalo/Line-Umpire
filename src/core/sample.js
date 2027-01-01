@@ -1,5 +1,6 @@
 /* Made-up matches with invented names, for photographing the app in a browser (preview.web.js) and on a simulator
    (preview.js). Asked for as an address's query: screen=board&match=deuce. */
+import { achievementsOf, freshIn } from './achievements.js';
 import { hoursOf, placeFrom, readHours } from './conditions.js';
 import { boardOf, courtTimes, endMatch, fault, formatOf, give, isOver, setupOf, startMatch, tossIs, waiting } from './match.js';
 import { REST } from './score.js';
@@ -164,6 +165,59 @@ const seasonsFor = (how, past) => {
   return { seasons: [{ id: 's0', from: 0, name: 'Autumn 2026' }, ...(how === '3' ? [{ id: 's1', from: at(past.length - 3), name: 'Winter 2026–27' }] : []), { id: how === '3' ? 's2' : 's1', from: last, name: how === '3' ? 'Club Championship 2027' : '2027' }] };
 };
 const accountFor = (how, past) => (!how ? {} : how === 'trouble' ? { trouble: 'Umpire’s server couldn’t be reached. Try again in a moment.' } : { signedIn: true, name: 'Morag', at: AT, links: how === 'linked' && past.length ? { [past[0].id]: 'q0Zt5xSg4yPq3hT8mVb2Lw' } : {} });
+/* A match over whose games are said: sets: who won each game of each set, in order ('000000'), or 'T0' for a match tie-break and who won it; each
+   game goes to thirty all but those of a set in `clean`; points: a game's own, { 'set.game': who won each point }. missed: a first serve of one's own
+   tapped as missed, so that faults are known; aces: so many of one's own; gap: seconds from one point to the next. */
+export function scripted({ at, players = [['Morag', ''], ['Sam', '']], sets, clean = [], points = {}, missed = false, aces = 0, gap = 28, format = {} }) {
+  let m = startMatch(setupOf({ kind: players[0][1] ? 'doubles' : 'singles', players, server: 0, format: { sets: 3, final: 'tiebreak', ...format } }), Date.parse(at));
+  let left = aces;
+  let tap = missed;
+  const play = (who) => {
+    for (const p of who) {
+      const then = m.at + gap * 1000;
+      const own = boardOf(m).server === 0;
+      if (own && tap) { m = fault(m, {}, then).match; tap = false; }
+      m = give(m, Number(p), own && p === '0' && left > 0 ? { shot: 2 } : {}, then).match;
+      if (own && p === '0' && left > 0) left--;
+    }
+  };
+  sets.forEach((games, i) => {
+    if (games[0] === 'T') { play(games[1].repeat(10)); return; }
+    [...games].forEach((w, k) => { const l = w === '0' ? '1' : '0'; play(points[`${i}.${k}`] || (k === 12 ? w.repeat(7) : clean.includes(i) ? w.repeat(4) : `${w}${l}${w}${l}${w}${w}`)); });
+  });
+  return m;
+}
+/* Matches with patches in them (core/achievements.js), the latest first: a few of them, a doughnut too; or every patch there is (all), the last of them Love Match.
+   last: the patch the latest match has. */
+const ALT = '0101010100'; // 6–4, each side holding
+const BACK = '1111100000'; // from 0–5 to 5–5
+const TEN = `000111${'01'.repeat(9)}00`; // a game with ten deuces
+export function patchMatches(how = 'few') {
+  const [sam, priya, callum, ewan] = ['Sam', 'Priya', 'Callum', 'Ewan'].map((n) => [['Morag', ''], [n, '']]);
+  const held = { '1.9': '11100000' }; // three match points saved on the way to a break
+  const few = [
+    scripted({ at: '2026-07-19T10:10:00.000Z', players: callum, sets: ['010101010111', '0101010101010', 'T0'], gap: 70 }),
+    scripted({ at: '2026-10-04T09:30:00.000Z', players: ewan, sets: ['010101000', '01001000'], missed: true }),
+    scripted({ at: '2026-11-08T14:00:00.000Z', players: priya, sets: ['1010101011', '010101011000', 'T0'], points: held }),
+    scripted({ at: '2026-12-06T11:00:00.000Z', players: callum, sets: ['111111', '0111111'] }),
+    scripted({ at: '2026-12-12T11:00:00.000Z', players: ewan, sets: ['1010101011', ALT, 'T1'] }),
+    scripted({ at: '2026-12-31T10:32:00.000Z', players: sam, sets: ['000000', '000000'], aces: 3 }),
+  ];
+  if (how !== 'all') return few.reverse();
+  const year = Array.from({ length: 12 }, (_, i) => scripted({ at: `2025-${two(i + 1)}-08T10:00:00.000Z`, players: priya, sets: [ALT, ALT] }));
+  const five = Array.from({ length: 5 }, (_, i) => scripted({ at: `2026-01-${two(i + 5)}T10:00:00.000Z`, players: callum, sets: ['1010101011', '1010101011'] }));
+  const rest = [
+    scripted({ at: '2026-01-20T10:00:00.000Z', players: callum, sets: [`${BACK}00`, ALT], aces: 11 }),
+    scripted({ at: '2026-02-02T10:00:00.000Z', players: callum, sets: ['111111', '111111'] }),
+    scripted({ at: '2026-02-09T10:00:00.000Z', players: ewan, sets: ['000000', ALT], clean: [0] }),
+    scripted({ at: '2026-03-09T10:00:00.000Z', players: sam, sets: [ALT, '010101010111', 'T0'], gap: 95 }),
+    scripted({ at: '2026-03-16T10:00:00.000Z', players: ewan, sets: [ALT, '101010100111', 'T1'], points: { '1.9': '00011111' } }), // three match points, and lost
+    scripted({ at: '2026-03-23T10:00:00.000Z', players: sam, sets: [ALT, '1010101011', 'T1'], points: { '0.4': TEN } }),
+    scripted({ at: '2026-03-30T10:00:00.000Z', players: priya, sets: ['111111', ALT, 'T0'], clean: [0] }),
+  ];
+  return [...year, ...five, ...rest, ...few].reverse();
+}
+
 /* A day on court: four matches between the same four, three first to four games and then a full set, the latest first. */
 export function dayOfMatches() {
   const players = [['Morag', 'Ewan'], ['Priya', 'Callum']];
@@ -183,7 +237,7 @@ export function sampleFor(query) {
   const long = q.warm ? { warm: true, warmFor: Number(q.warm) } : null;
   const warms = (m) => (long ? { ...m, setup: setupOf({ ...m.setup, format: { ...m.setup.format, ...long } }) } : m);
   const now = q.match && q.match !== 'none' ? warms(played(q.match)) : null;
-  const past = [...(now && isOver(now) ? [now] : []), ...(q.past === 'short' ? [played('short')] : []), ...(q.sample === '1' ? matchesToLookAt() : q.past === '0' ? [] : (q.past === 'day' ? [...dayOfMatches(), ...pastMatches()] : q.past === 'year' ? yearOfMatches() : q.past === 'trend' ? trendMatches() : q.past === 'few' ? trendMatches(true) : pastMatches()).map((m) => (q.body === '0' ? { ...m, body: null, pulse: [] } : m)))];
+  const past = [...(now && isOver(now) ? [now] : []), ...(q.past === 'short' ? [played('short')] : []), ...(q.sample === '1' ? matchesToLookAt() : q.past === '0' ? [] : (q.past === 'day' ? [...dayOfMatches(), ...pastMatches()] : q.past === 'year' ? yearOfMatches() : q.past === 'patches' ? patchMatches() : q.past === 'patchall' ? patchMatches('all') : q.past === 'trend' ? trendMatches() : q.past === 'few' ? trendMatches(true) : pastMatches()).map((m) => (q.body === '0' ? { ...m, body: null, pulse: [] } : m)))];
   return {
     screen: q.screen,
     sample: q.sample === '1', // the sample matches are open (src/sample.js), which are then what there is to be about
@@ -219,8 +273,12 @@ export function sampleFor(query) {
     edge: !!q.edge,
     insight: q.insight || null, // apple: what a figure in Trends means as Apple's model wrote it; writing: while it does
     notes: q.notes || null, // apple: Coach's Notes marked as Apple's model's; writing: while it writes them
-    end: !!q.end, // a page scrolled to its foot (end=1; ui/page.js)
+    end: Number(q.end) || 0, // a page scrolled to its foot (end=1), or so many points down it (end=400; ui/page.js)
     state: {
+      // patches seen already (seen=1), and the bag's colour (bag=rose)
+      seen: q.seen ? freshIn(achievementsOf(past), new Set()) : [],
+      bag: q.bag || null,
+      sew: q.sew === '1', // a new one sewn on as it is in use: a photograph is of it done (ui/newpatch.js)
       match: now,
       matches: past,
       setup: { ...setupOf({ kind: q.kind || (q.names === 'again' ? 'singles' : 'doubles'), players: q.names === '0' ? [] : q.names === 'again' ? [['Morag', ''], ['Sam', '']] : q.names === 'long' ? [['Alexandrina', 'Bartholomew'], ['Maximiliana', 'Christopher']] : [['Priya', 'Lewis'], ['Callum', 'Rhona']], server: 0, format: { sets: 3, final: 'tiebreak' } }), step: Number(q.step) || 0, until: q.until ? courtTimes()[Number(q.until)] : null, ...(q.length || long ? { format: formatOf({ ...(q.length ? ruled({ format: { sets: 3 } }, q.length).format : { sets: 3, final: 'tiebreak' }), ...long }) } : null) },
@@ -228,7 +286,7 @@ export function sampleFor(query) {
       ...seasonsFor(q.seasons, past),
       // on: one that is over, to be played on
       start: q.start === 'on' ? { ...playOnOf(past[0], longer(past[0]) || past[0].setup.format, AT), open: true } : q.start ? { id: new Date(AT).toISOString(), at: AT, setup: setupOf({ kind: 'doubles', players: [['Priya', 'Lewis'], ['Callum', 'Rhona']], server: 0 }), open: q.start !== 'away' } : null,
-      about: q.about === 'live' && now ? now.id : q.screen === 'connect' ? q.about : q.screen === 'new' ? q.about || null : q.screen === 'year' ? q.about || '2026' : q.screen === 'season' ? q.about || 's1' : q.screen === 'trends' ? q.about || 'all' : q.screen === 'trend' ? q.about || 'serve:all' : q.screen === 'insight' ? q.about || 'firstIn:all' : ['player', 'records'].includes(q.screen) ? q.about || 'Morag' : ['choose', 'overall'].includes(q.screen) ? q.about || null : past.length ? past[Number(q.about) || 0].id : null,
+      about: ['patch', 'sharepatch'].includes(q.screen) ? q.about || 'love' : q.about === 'live' && now ? now.id : q.screen === 'connect' ? q.about : q.screen === 'new' ? q.about || null : q.screen === 'year' ? q.about || '2026' : q.screen === 'season' ? q.about || 's1' : q.screen === 'trends' ? q.about || 'all' : q.screen === 'trend' ? q.about || 'serve:all' : q.screen === 'insight' ? q.about || 'firstIn:all' : ['player', 'records'].includes(q.screen) ? q.about || 'Morag' : ['choose', 'overall'].includes(q.screen) ? q.about || null : past.length ? past[Number(q.about) || 0].id : null,
       broker: brokerFor(q.broker),
       account: accountFor(q.account, past),
       backup: q.cloud ? { at: q.cloud === 'kept' ? AT : 0, waiting: Number(q.cloud) || 0 } : null,

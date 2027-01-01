@@ -27,8 +27,9 @@ const ANSWERS = 3000; // and Cancel for the page to stop
    changes (wait: from its own button). hear(track in base64, or null): a song by itself; onHeard() once it is over or was stopped. content: the reel shown
    playing; still: one picture of it. label: what the film is, to VoiceOver, once there is one to play.
    cover({ photo, look }) → { data }: a photograph under its layer, in a look, as a picture for a report's cover (a data: address);
-   content may then be null, as nothing is shown. Any number may be asked for at once: each is answered by itself. */
-export const Studio = forwardRef(function Studio({ content, still, style, onHeard, label }, ref) {
+   content may then be null, as nothing is shown. Any number may be asked for at once: each is answered by itself.
+   content may be of the tennis bag too (core/bag.js): onDrawn() once it is there to see, onSewn() once its new patch is on it. */
+export const Studio = forwardRef(function Studio({ content, still, style, onHeard, onDrawn, onSewn, label }, ref) {
   const web = useRef(null);
   const ready = useRef(false);
   const job = useRef(null);
@@ -36,7 +37,9 @@ export const Studio = forwardRef(function Studio({ content, still, style, onHear
   // the photograph a reel stands on goes to the page once, before the reel that asks for it
   const sent = useRef(new Set());
   const bring = (id) => { if (!id || !photographs[id] || !ready.current || sent.current.has(id)) return; sent.current.add(id); run(`studio.photograph('${id}', '${photographs[id]}')`); };
-  const show = () => { if (!content) return; bring(content.photo); run(`studio.show(${JSON.stringify(content)}, ${!!still})`); };
+  // and the tennis bag's three, read only by a page that has the bag on it
+  const bag = () => { if (sent.current.has('bag') || !ready.current) return; sent.current.add('bag'); const three = require('../studio/bagged').default; for (const id of Object.keys(three)) run(`studio.bag('${id}', '${three[id]}')`); };
+  const show = () => { if (!content) return; if (content.of === 'bag') bag(); bring(content.photo); run(`studio.show(${JSON.stringify(content)}, ${!!still})`); };
   // a cover's photograph: asked for by number, and waiting until the page is there
   const covers = useRef(new Map());
   const count = useRef(0);
@@ -102,6 +105,8 @@ export const Studio = forwardRef(function Studio({ content, still, style, onHear
       return;
     }
     if (m.type === 'heard') { if (onHeard) onHeard(); return; }
+    if (m.type === 'drawn') { if (onDrawn) onDrawn(); return; }
+    if (m.type === 'sewn') { if (onSewn) onSewn(); return; }
     const j = job.current;
     if (!j) return;
     if (m.type === 'progress') { j.onProgress(m.p); return; }

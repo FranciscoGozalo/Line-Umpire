@@ -271,6 +271,34 @@ tennis broker"), wherever it is given whole (`src/core/brand.js`); under its ico
     still knows how the same two have met before.
   - They go to one's iCloud with the matches, the later change standing between two iPhones; not to the account on the server, which has no
     place for them. The sample matches have none.
+- **Achievements** (Francisco, 1 January 2027: "a trophy Room or something for stuff like a match without double faults, winning clean… Each should
+  have its own badge", "they must look like jacket patches, stitching etc.… They should be hard to attain and once attained should be shareable",
+  "Instead of calling it the trophy room change to something else, like achievements"; then, of the mock, "Yes, build Achievements";
+  `src/core/achievements.js`, `src/achievements.js`): nineteen embroidered patches, each sewn on a tennis bag as it is won.
+  - *Twelve are won*: Golden Set, Love Match, The Climb, Ten Straight, Clean Sweep, Giant Killer, Ten Aces, All Year Round, Untouchable, Great
+    Escape, Marathon and Clean Serve. *Seven are just for fun*, in tennis's own slang, and are not counted among the twelve: Doughnut, Baguette,
+    Double Bagel, Full Bakery, The Choke, Ad Nauseam, and Smash and Grab ("Include patches for losing 6-0 as well… thats known slang amongst
+    tennis players", and "Add the 4"). Each says how often it happens, between two players as good as each other, by 150,000 matches played by
+    the sums. They are one's own (side 0's), a pair's in doubles but for aces.
+  - *Nothing is kept of them* but which have been seen and the bag's colour: they are worked out from every match there is, whatever its season,
+    so a match put right or deleted gives or takes away what it gave. What nobody recorded wins nothing: a score put in by hand, a serve
+    whose faults weren't tapped. A patch is won once in a match, however often it happened in it.
+  - *Where they are*: a row on Home (the latest three, how many of the twelve, how many are new) opens Achievements: the bag, each patch on it the
+    way to its own page, the reels' colours for the bag, then those still to win, undyed, and those just for fun. A patch's page has the matches it
+    was won in, or how near one has come. A match's page shows a new one being sewn on, once, as it is scrolled to (`src/ui/newpatch.js`); after
+    that it is a row there.
+  - *Share Patch* (`src/screens/SharePatch.js`): on the bag as a story or a post, with the match's result under its name, or the patch alone as a
+    sticker on nothing. Names as in Share.
+  - *The bag* is a picture Francisco had made with Gemini and chose ("More like this", of one that looked real), its stripe taken out at his word
+    so that every patch has a place ("map where all patches goes if they are all achieved without distorting the image"). `assets/bag/photo.webp`
+    is it, and `where.webp` which of it is leather (red), the zips' pulls (blue) and the shadow they throw (green): the leather and the pulls are
+    dyed as the page is drawn, in the photograph's own light (`studio/bag.js`). The places were fitted by a script, no two nearer than about nine
+    millimetres on a real bag, none over a zip or a seam; but one is under the zips' pulls, which hang over it with their shadow on it ("You can
+    fit one underneath the zipper and layer the zip on top of it").
+  - *The patches are drawn by code as thread*, stitch by stitch in the order a machine would sew them (`studio/stitch.js`, each one's design in
+    `studio/patches.js`; the letters are Alfa Slab One's outlines, OFL 1.1, `studio/letters.js`). `npm run patches` (`tools/patches.mjs`, with
+    Playwright's Chromium) makes the pictures the app shows, `assets/patches` (in colour, and undyed), and the bag's three for the studio's page,
+    `src/studio/bagged.js`, which is brought only when a bag is first drawn. Run it after any change to a patch.
 - **Trends** (Francisco, 29 December 2026: "What other metrics can we get from what we have? Have we tried to cross the health data… with the
   match graphs", then of the mock, "That looks great do all"; `src/core/trends.js`, `src/screens/Trends.js`, drawn by `src/ui/trend.js`):
   how somebody's tennis is changing, a place of its own (How it looks), its figures from their second match. Its first page has what has changed most in words, the
