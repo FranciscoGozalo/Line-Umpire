@@ -1252,6 +1252,12 @@ broker uses, what should vary, where required is the text"; "scores are always t
   app archived by GitHub's Mac from 555d2cb, run 52609440775, and signed here), on Francisco's "Do everything yourself": "Tennis Umpire" under
   the icon; the double pinch a let while Raised Arm is on; Double Twist for an ace, with Practise and its readings; Receiving Side asked once a set
   in doubles; the heart's line kept all through a match. The same runtime as 1.5.0 (16) and (17), so an update reaches the three.
+- **The twenty-sixth update to 1.5.0**, sent on 1 January 2027 at 09:58 UTC to builds 16 to 24 (update group
+  `c7d507a5-cf03-4253-8638-540dbd31f8ad`, from `claude/umpire` fc13580; JavaScript only; Francisco: "Allow the user to "archive" matches or
+  close/start a season so previous figures don't impact current statistics" and "The coach notes, on the .pdf report should all be AI"): seasons,
+  and Coach's Notes written whole by Apple Intelligence (both above). Checked here: 531 tests and the Watch's 89, the website's 42, and 63 walks,
+  two of them only once each was walked by itself, the machine being too busy with both halves at once. Not seen by anyone: Apple's own model
+  at the notes, and a print of them by real iOS.
 - **The twenty-fifth update to 1.5.0**, sent on 31 December 2026 at 22:41 UTC to builds 16 to 24 (update group
   `be074f48-b1aa-4dab-a424-cb0bd8672e8f`, from `claude/umpire` 5a9a0b9; JavaScript only; Francisco: "I'm at the trends section, shouldn't it use
   AI?"): Trends opens on what it all comes to, every figure there is asked of Apple Intelligence from the second match, one slip no longer loses
