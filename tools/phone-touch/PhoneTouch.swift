@@ -115,7 +115,8 @@ final class PhoneTouch: XCTestCase {
         if latest.exists { drag(300, from: 0.15) }
         wait(1)
         photograph("archive-back")
-        holds(!latest.exists, "swiped all the way, it is put back")
+        // with none left there it goes back to History, where the match is again
+        holds(latest.exists && !archived.exists, "swiped all the way, it is put back: in History, and nothing archived")
         XCTAssertTrue(misses.isEmpty, "\(misses)")
     }
 }

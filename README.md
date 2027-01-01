@@ -1637,8 +1637,13 @@ for reading a players list (src/broker.js).
   ten, new, and Apple Watch's six, whose clock says 10:10 as Apple's own do, where the ones before said 2:01), Trends among them; a
   headline of two sentences breaks between them ("You play. / It just knows."). Health or Wellness Topics is answered Yes since then,
   which makes the app 9+ (12+ in Vietnam, 10+ in Brazil): Apple counts exercise and diet advice there, and Trends has a tip on drinking,
-  eating and pacing. The two newest questions, dating and sharing a location, are answered No. Nothing is submitted. The price, App
-  Privacy's answers and sending it for review are Francisco's.
+  eating and pacing. The two newest questions, dating and sharing a location, are answered No. Nothing is submitted. App Privacy's answers and
+  sending it for review are Francisco's. Since 1 January 2027 (Francisco: "Right now the app model is free… complete everything that's required")
+  its price is Free, from the United Kingdom, in the 175 countries and regions The Tennis Broker is sold in, new ones not added by themselves. The same
+  day iPhone's ten and iPhone Duo's ten were taken again from the app as it is, with Achievements ("A match worth wearing.") in Every Number's
+  place, and the review's notes say what Apple Intelligence writes now and that nothing is sold.
+  *If something is ever sold in it*: guideline 4.10 lets no app charge for what Apple provides (what Apple Intelligence writes, heart rate, the
+  weather, iCloud), and 3.1.1 wants In-App Purchase for anything unlocked, never somebody's own key. Ideas were given on 1 January; nothing is built.
 - **App Privacy's answers**, worked out from the Privacy Policy and the code on 28 December 2026 for Francisco to give (App Store
   Connect's API can't): no analytics, crash-reporting or advertising library, and nothing used to track. Linked to you, for App
   Functionality alone: Contact Info → Name (the account's first name; who played, in matches kept in an account); User Content → Other
