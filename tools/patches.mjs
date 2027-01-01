@@ -1,6 +1,7 @@
 /* The patches as pictures (npm run patches), after any change to studio/patches.js, studio/stitch.js or assets/bag: each sewn in a browser by the
    studio's own code, once in its colours and once undyed, for one not won yet, in assets/patches; and the tennis bag's three pictures written into
-   the app as words (src/studio/bagged.js), as the photographs are (tools/photographs.mjs), since the studio's page can't open the app's files.
+   the app as words (src/studio/bagged.js), as the photographs are (tools/photographs.mjs), since the studio's page can't open the app's files;
+   and the bag small and soft, in every colour, for while that is on its way (src/studio/soft.js).
    Needs Playwright's Chromium. Everything it writes is committed. */
 import { createRequire } from 'node:module';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -10,7 +11,7 @@ import { build } from 'esbuild';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const root = new URL('..', import.meta.url).pathname;
 const made = await build({
-  stdin: { contents: "import { PATCHES } from './patches.js'; import { sew, sewn } from './stitch.js'; import { ACROSS, CELL, ORDER } from './sheet.js'; window.made = { PATCHES, sew, sewn, ACROSS, CELL, ORDER };", resolveDir: join(root, 'studio') },
+  stdin: { contents: "import { PATCHES } from './patches.js'; import { sew, sewn } from './stitch.js'; import { ACROSS, CELL, ORDER } from './sheet.js'; import { broughtBag, brought, drawBag } from './bag.js'; import { COLOURS, lookOf } from '../src/core/looks.js'; window.made = { PATCHES, sew, sewn, ACROSS, CELL, ORDER, brought, broughtBag, drawBag, COLOURS, lookOf };", resolveDir: join(root, 'studio') },
   bundle: true, write: false, format: 'iife', target: ['safari16'],
 });
 const browser = await chromium.launch();
@@ -33,6 +34,25 @@ const out = await page.evaluate(async () => {
   });
   return { all, sheet: webp(sheet, 0.88) };
 });
+const asset = (name) => readFileSync(join(root, `assets/bag/${name}.webp`)).toString('base64');
+// the whole photograph with nothing on the bag, small and soft, in each colour there is to choose and twelve hues for Any Colour
+const soft = await page.evaluate(async ([photo, where, patches]) => {
+  const { brought, broughtBag, drawBag, COLOURS, lookOf } = window.made;
+  brought('photo', photo); brought('where', where); brought('patches', patches);
+  await broughtBag();
+  const canvas = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h });
+  const looks = [...COLOURS.filter((c) => c.id !== 'any').map((c) => [c.id, lookOf(c.id)]), ...Array.from({ length: 12 }, (_, n) => [n * 30, lookOf('any', n * 30)])];
+  return Object.fromEntries(looks.map(([id, look]) => {
+    const big = canvas(768, 1344);
+    drawBag(big, { of: 'bag', picture: true, scene: 'room', view: { x: 0, y: 0, w: 768, h: 1344 }, on: [], look });
+    const small = canvas(192, 336);
+    const g = small.getContext('2d');
+    g.imageSmoothingQuality = 'high';
+    g.filter = 'blur(4px)';
+    g.drawImage(big, -5, -8.75, 202, 353.5); // a little past each edge, where a blur would thin
+    return [id, small.toDataURL('image/webp', 0.9).split(',')[1]];
+  }));
+}, [asset('photo'), asset('where'), out.sheet]);
 await browser.close();
 
 mkdirSync(join(root, 'assets/patches'), { recursive: true });
@@ -40,7 +60,8 @@ let size = 0;
 for (const [id, { sewn, plain }] of Object.entries(out.all)) {
   for (const [name, data] of [[id, sewn], [`${id}-plain`, plain]]) { const b = Buffer.from(data, 'base64'); size += b.length; writeFileSync(join(root, `assets/patches/${name}.webp`), b); }
 }
-const asset = (name) => readFileSync(join(root, `assets/bag/${name}.webp`)).toString('base64');
 const words = `// Written by tools/patches.mjs: change assets/bag or studio/patches.js, then npm run patches.\nexport default {\n  photo: '${asset('photo')}',\n  where: '${asset('where')}',\n  patches: '${out.sheet}',\n};\n`;
 writeFileSync(join(root, 'src/studio/bagged.js'), words);
-console.log(`${Object.keys(out.all).length} patches, ${Math.round(size / 1024)} KB; the bag's three, ${Math.round(words.length / 1024)} KB`);
+const blurs = `// Written by tools/patches.mjs: the tennis bag small and soft, for while its photograph gets ready (src/ui/bag.js Soft).\nexport default {\n${Object.entries(soft).map(([id, data]) => `  ${id}: '${data}',\n`).join('')}};\n`;
+writeFileSync(join(root, 'src/studio/soft.js'), blurs);
+console.log(`${Object.keys(out.all).length} patches, ${Math.round(size / 1024)} KB; the bag's three, ${Math.round(words.length / 1024)} KB, and soft, ${Math.round(blurs.length / 1024)} KB`);

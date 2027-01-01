@@ -2,7 +2,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { achievementsOf, freshIn, keyOf, PATCHES, patchesOf, timesOf, TO_WIN } from '../src/core/achievements.js';
-import { saidOf, sharedOf } from '../src/core/bag.js';
+import { bagOf, behind, PHOTO, saidOf, sewingOf, sharedOf, softOf, tallOf } from '../src/core/bag.js';
+import { COLOURS, lookOf } from '../src/core/looks.js';
+import soft from '../src/studio/soft.js';
 import { editMatch, endMatch, resultOf } from '../src/core/match.js';
 import { patchMatches, scripted, trendMatches } from '../src/core/sample.js';
 
@@ -230,5 +232,19 @@ test('a story and a post say what the patch is for, to somebody who has never he
       assert.deepEqual([c.name, c.means, c.line], [p.name, p.means, line]);
       assert.equal(saidOf(p, c), `The ${p.name} patch on a tennis bag. ${p.means}.${line ? ` ${line}.` : ''}`);
     }
+  }
+});
+
+test('while the bag’s photograph gets ready there is a soft one, in the colour chosen and in the same place', () => {
+  for (const { id } of COLOURS) if (id !== 'any') assert.ok(soft[softOf(lookOf(id))], id);
+  for (let hue = 0; hue < 360; hue += 1) assert.ok(soft[softOf(lookOf('any', hue))], `hue ${hue}`);
+  const look = lookOf('sky');
+  const day = '1 Jan 2027';
+  for (const c of [bagOf(PATCHES, look), ...PATCHES.map((p) => sewingOf(p, PATCHES, look)), sharedOf(PATCHES[0], { day, look }), sharedOf(PATCHES[0], { day, look, shape: 'post' })]) {
+    const [at, tall] = [behind(c), tallOf(c)];
+    // a point of the photograph is where the view has it, and the whole frame has some of it behind
+    assert.ok(Math.abs(at.left + (c.view.x / PHOTO.w) * at.width) < 1e-9 && Math.abs(at.top + (c.view.y / PHOTO.h) * at.height) < 1e-9);
+    assert.ok(Math.abs((at.height * tall) / at.width - PHOTO.h / PHOTO.w) < 1e-9, 'its own shape');
+    assert.ok(at.left <= 0 && at.top <= 0 && at.left + at.width >= 1 && at.top + at.height >= 1, JSON.stringify(c.view));
   }
 });

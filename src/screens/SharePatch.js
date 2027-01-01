@@ -11,6 +11,7 @@ import { choices, choose } from '../narrator';
 import { previewScreen } from '../preview';
 import { useShown } from '../shown';
 import { Studio } from '../ui/Studio';
+import { Soft } from '../ui/bag';
 import { Panel } from '../ui/card';
 import { Colours } from '../ui/colours';
 import { ShareIcon } from '../ui/icons';
@@ -70,6 +71,7 @@ function Of({ back, patch, match }) {
         <View style={[s.frame, sticker && s.bare, { width: wide, height: (wide * tall) / 1080 }]}>
           {/* a sticker is sewn as large as it is shared, which takes a moment: the patch is there until then */}
           {sticker && drawn !== content ? <PatchPicture id={patch.id} size={(wide * 1040) / 1080} style={{ position: 'absolute', left: (wide * 20) / 1080, top: (wide * 20) / 1080 }} /> : null}
+          {sticker ? null : <Soft content={content} />}
           <Studio ref={studio} content={content} still onDrawn={() => setDrawn(content)} label={saidOf(patch, content)} style={s.view} />
         </View>
       )}

@@ -311,6 +311,8 @@ tennis broker"), wherever it is given whole (`src/core/brand.js`); under its ico
     `src/studio/bagged.js`, which is brought only when a bag is first drawn. Run it after any change to a patch. Where one is sewn in front of
     you the bag is shown first and the stitches are worked out behind it: on real iOS the frame had stood empty for over ten seconds (a film from
     GitHub's Mac, run 53133656691), most of it the browser measuring a line afresh for each stitch along it, which the page now measures once.
+    And while the photograph itself is got ready (about five seconds on that Mac, which draws slowly: run 53137395087) the same bag is there
+    at once, small and soft, in the colour chosen and in its own place, as Photos shows a picture on its way (`src/studio/soft.js`, `Soft` in `src/ui/bag.js`).
 - **Trends** (Francisco, 29 December 2026: "What other metrics can we get from what we have? Have we tried to cross the health data… with the
   match graphs", then of the mock, "That looks great do all"; `src/core/trends.js`, `src/screens/Trends.js`, drawn by `src/ui/trend.js`):
   how somebody's tennis is changing, a place of its own (How it looks), its figures from their second match. Its first page has what has changed most in words, the

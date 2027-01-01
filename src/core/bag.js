@@ -7,6 +7,7 @@
      tallOf(content)                     how tall it is beside its width
    patches: those on it. Every one of them answers { of: 'bag', picture: true, scene, view, on: [{ id, at }], … }. Places and views are in the
    photograph's points, 768 across and 1,344 down. */
+import { hueOf } from './looks.js';
 import { shapeOf } from './picture.js';
 import { NAME } from './brand.js';
 
@@ -21,6 +22,14 @@ const bag = (scene, view, more) => ({ of: 'bag', picture: true, scene, view, ...
 export const bagOf = (patches, look) => bag('room', ROOM, { on: places(patches), look });
 export const sewingOf = (patch, patches, look) => bag('near', nearTo(patch.at), { on: places(patches.filter((p) => p.id !== patch.id)), sew: { id: patch.id, at: patch.at }, look });
 export const tallOf = ({ view, tall }) => (tall ? tall / 1080 : view.h / view.w);
+/* While the photograph gets ready there is the same one, small and soft (src/studio/soft.js, src/ui/bag.js): which of them is in a look's colour, and where the
+   whole of it lies behind a view, in parts of the view's own size. */
+export const softOf = (look) => (look.id === 'any' ? String((Math.round(hueOf(look.accent) / 30) * 30) % 360) : look.id);
+export function behind(content) {
+  const { view } = content;
+  const h = view.w * tallOf(content);
+  return { left: -view.x / view.w, top: -view.y / h, width: PHOTO.w / view.w, height: PHOTO.h / h };
+}
 
 // one by itself, where a single patch stands best
 const ALONE = [168, 790, 122, -5];
