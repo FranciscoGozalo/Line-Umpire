@@ -88,7 +88,7 @@ function Achieved({ onPress }) {
   const C = useColours();
   const all = useAchievements({ soon: true });
   const { seen } = useSeen();
-  const big = useLarger() >= 1.5;
+  const big = useLarger() >= 1.2;
   const fresh = all ? freshIn(all, seen).length : 0;
   const n = all ? all.won.length : 0;
   const shown = (all && all.latest.length ? all.latest : PATCHES).slice(0, big ? 2 : 3);

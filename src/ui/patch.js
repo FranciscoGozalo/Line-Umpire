@@ -3,6 +3,7 @@ import React from 'react';
 import { Image, View } from 'react-native';
 import { timesOf } from '../core/achievements';
 import { Row } from './kit';
+import { whole } from './summary';
 import { useColours } from './theme';
 
 const PICTURES = {
@@ -34,5 +35,5 @@ export function PatchPicture({ id, size, won = true, style }) {
 
 // As a row: the patch, its name, and what it was for.
 export function PatchRow({ patch, n, onPress }) {
-  return <Row title={patch.name} detail={patch.done} left={<View style={{ marginVertical: -3 }}><PatchPicture id={patch.id} size={52} /></View>} opens onPress={onPress} label={`${patch.name} patch. ${patch.done}${n ? ` ${timesOf(patch, n)}.` : ''}`} />;
+  return <Row title={patch.name} detail={whole(patch.done)} left={<View style={{ marginVertical: -3 }}><PatchPicture id={patch.id} size={52} /></View>} opens onPress={onPress} label={`${patch.name} patch. ${patch.done}${n ? ` ${timesOf(patch, n)}.` : ''}`} />;
 }

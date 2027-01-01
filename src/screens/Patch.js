@@ -8,14 +8,16 @@ import { resultOf } from '../core/match';
 import { useShown } from '../shown';
 import { ShareIcon } from '../ui/icons';
 import { Go, Row, Rows, Section, Tx } from '../ui/kit';
-import { Page } from '../ui/page';
+import { Page, useShape } from '../ui/page';
 import { PatchPicture } from '../ui/patch';
+import { whole } from '../ui/summary';
 import { useType } from '../ui/theme';
 import { dayOf } from '../when';
 
 const MOST = 20; // matches listed
 export default function Patch({ go, back, id }) {
   const T = useType();
+  const { h } = useShape();
   const { matches } = useShown();
   const all = useAchievements();
   const [which, from] = String(id).split('@');
@@ -29,10 +31,10 @@ export default function Patch({ go, back, id }) {
       bar={patch.fun ? 'Just for Fun' : 'Achievement'}
       left={(
         <View style={s.top}>
-          <PatchPicture id={patch.id} size={220} won={!!won.length} />
+          <PatchPicture id={patch.id} size={h < 430 ? 120 : h < 520 ? 150 : 220} won={!!won.length} />
           <View style={s.words}>
             <Tx style={[T.title, s.middle]} accessibilityRole="header">{patch.name}</Tx>
-            <Tx style={[T.say, s.middle]}>{won.length ? patch.done : patch.what}</Tx>
+            <Tx style={[T.say, s.middle]}>{whole(won.length ? patch.done : patch.what)}</Tx>
             {patch.odds ? <Tx style={[T.foot, s.middle]}>{patch.odds}</Tx> : null}
           </View>
         </View>
@@ -41,7 +43,7 @@ export default function Patch({ go, back, id }) {
         <View style={s.parts}>
           {rows.length ? (
             <Section title={timesOf(patch, won.length)}>
-              <Rows>{rows.map((m) => { const { words } = resultOf(m); return <Row key={m.id} title={words} detail={dayOf(m.id)} label={`${words}. ${dayOf(m.id)}`} opens onPress={() => go('match', m.id)} />; })}</Rows>
+              <Rows>{rows.map((m) => { const { words } = resultOf(m); return <Row key={m.id} title={whole(words)} detail={dayOf(m.id)} label={`${words}. ${dayOf(m.id)}`} opens onPress={() => go('match', m.id)} />; })}</Rows>
             </Section>
           ) : so ? <Rows><Row title={so[0]} value={so[1]} /></Rows> : null}
           {patch.note ? <Tx style={[T.foot, s.middle]}>{patch.note}</Tx> : null}

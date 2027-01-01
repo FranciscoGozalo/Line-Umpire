@@ -10,6 +10,7 @@ import { Bag } from './bag';
 import { Eyes, whenSeen } from './drawn';
 import { Rows, Section, Tx } from './kit';
 import { PatchRow } from './patch';
+import { whole } from './summary';
 import { useReduceMotion, useType } from './theme';
 
 export function MatchPatches({ id, go }) {
@@ -52,7 +53,7 @@ function Sewn({ patch, all, onDone, onPress }) {
           <Bag content={content} still={PHOTOGRAPH} onSewn={done} />
           <Animated.View style={[s.told, { opacity: told }]}>
             <Tx style={[T.title, s.middle]}>{patch.name}</Tx>
-            <Tx style={[T.say, s.middle]}>{patch.done}</Tx>
+            <Tx style={[T.say, s.middle]}>{whole(patch.done)}</Tx>
           </Animated.View>
         </Pressable>
       </View>
