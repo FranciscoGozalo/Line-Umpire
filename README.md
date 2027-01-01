@@ -408,11 +408,13 @@ tennis broker"), wherever it is given whole (`src/core/brand.js`); under its ico
   Privacy Policy in full, to agree to (`src/legal.js`, written from the website's own pages by `npm run legal`, a test failing once it isn't what
   they say); and the passkey, with what one is said before iPhone asks. Nothing is sent before its last button. **Settings' Your Account is the
   same screen and the same steps** while nobody is signed in, Not Now being the way back (Francisco: "From the settings menu the journey looks
-  different"); asked only once is meant. The words are on a dark frosted panel over the whole photograph, sharp to its edges: until that evening it
-  faded into a colour (Francisco: "I don't like the blur to full colour background, why don't we try a panel"; then "dark blur not full green,
-  opaque, as you can see the background behind but just barely"). The panel is the photograph itself, out of focus and with less of its colour,
-  lying exactly where the sharp one does, under 70% of near black (`assets/welcome/*-soft.webp`): no system blur is in the builds, a photograph
-  that never moves needs none, and its small words read at 4.5:1 or better on it (a test). Two photographs, both Francisco's, made in Gemini from the
+  different"); asked only once is meant. The whole screen is the photograph, a little out of focus and under half of near black, never so far that it isn't a
+  chair by a court any more, with the words straight on it: it comes up sharp, and goes out of focus as they come. That is the third look of its first
+  evening: it faded into a colour ("I don't like the blur to full colour background"), then had a dark frosted panel, then Francisco asked for the
+  photograph itself to be blurred ("soften the blur enough so that you can see what's behind") and, of the two drawn, chose the whole of it over a blur
+  under the words alone ("I would pick 2 if we didn't have to account for iPhone Duo, but since we do, 1 is better"). The blurred ones are pictures of
+  their own, lying exactly where the sharp ones do (`assets/welcome/*-soft.webp`): no system blur is in the builds, and a photograph that never
+  moves needs none. Its small words read at 4.5:1 or better on the lightest the photograph has (a test). Two photographs, both Francisco's, made in Gemini from the
   reels' chair: with plain court under the chair for a screen held upright, and with the court going on to its right for one on its side; a first
   try of ours carried the one photograph on by turning it round, and bent the net. `bash tools/chair.sh <upright> <on its side>` cuts the four files,
   and `src/core/welcome.js` has where the chair stands in each. Home then greets by name, and the first match has that name in its You seat. A browser is past the first screen unless it

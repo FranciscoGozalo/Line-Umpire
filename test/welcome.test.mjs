@@ -40,7 +40,7 @@ test('the photograph covers the whole of every screen, sharp to its edges, and t
       assert.ok(Math.abs(on.width / on.height - of.ratio) < 0.001, `${name}: out of shape`);
       const back = on.top + on.height * of.top;
       assert.ok(back >= (shape.side ? 20 : top), `${name}, ${words}: the chair’s back is off the top, at ${back}`);
-      if (shape.side) assert.ok(on.left + on.width * of.middle < shape.mid, `${name}: the chair is under the panel`);
+      if (shape.side) assert.ok(on.left + on.width * of.middle < shape.mid, `${name}: the chair is under the words`);
     }
   }
 });
@@ -59,16 +59,24 @@ test('the photographs are the shape they are laid out as, and the ones out of fo
   }
 });
 
-test('nothing on it fades into a colour, and the panel is dark enough for its words with the court behind it', () => {
+test('nothing on it fades into a colour, and it is dark enough for its words wherever they lie on the photograph', () => {
   const page = of('src/screens/Welcome.js');
   assert.doesNotMatch(page, /LinearGradient/);
-  const dark = Number(/backgroundColor: DARK, opacity: ([\d.]+)/.exec(page)[1]);
-  assert.ok(dark >= 0.6 && dark <= 0.75, 'the court is just to be seen through it');
-  // over the lightest a court behind it is, out of focus
+  const [shade, more] = ['SHADE', 'MORE'].map((name) => Number(new RegExp(`const ${name} = ([\\d.]+)`).exec(page)[1]));
+  assert.ok(shade <= 0.55, 'the chair and the court are still to be seen through it');
   const light = (rgb) => rgb.map((v) => v / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((n, v, i) => n + v * [0.2126, 0.7152, 0.0722][i], 0);
-  const under = [120, 128, 104].map((v, i) => v * (1 - dark) + [0x0b, 0x10, 0x0d][i] * dark);
-  const ratio = (light([0xa3, 0xae, 0xa7]) + 0.05) / (light(under) + 0.05);
-  assert.ok(ratio >= 4.5, `its small words read at ${ratio.toFixed(2)} to 1`);
+  const dark = [0x0b, 0x10, 0x0d];
+  const over = (rgb, at) => rgb.map((v, i) => v * (1 - at) + dark[i] * at);
+  const ratio = (ink, under) => (light(ink) + 0.05) / (light(under) + 0.05);
+  const words = (under) => under.map((v) => 255 * 0.88 + v * 0.12);
+  // the court under them, the sky behind them at the largest text, and the white tape along the net beside the chair, out of focus
+  for (const [what, rgb] of [['court', [126, 138, 88]], ['sky', [172, 166, 184]], ['tape', [176, 168, 146]]]) {
+    const under = over(rgb, shade);
+    assert.ok(ratio(words(under), under) >= 4.5, `its small words on the ${what}: ${ratio(words(under), under).toFixed(2)} to 1`);
+    const trouble = /const TROUBLE = '#(\w{6})'/.exec(page)[1].match(/../g).map((v) => parseInt(v, 16));
+    assert.ok(ratio(trouble, under) >= 4.5, `what went wrong, on the ${what}: ${ratio(trouble, under).toFixed(2)} to 1`);
+    assert.ok(ratio(words(over(rgb, more)), over(rgb, more)) >= 7, `with Increase Contrast, on the ${what}`);
+  }
 });
 
 test('Your Account is the same screen while nobody is signed in, and Not Now is the way back from it', () => {
