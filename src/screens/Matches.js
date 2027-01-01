@@ -1,5 +1,5 @@
 /* History, the last of the app's places (ui/tabs.js): the matches played, month by month, each a small scoreboard, yours first, opened
-   with a tap and deleted with a swipe. The singles or the doubles alone, the best there has been of each thing (Records.js), and a year
+   with a tap and deleted with a swipe. The singles or the doubles alone, those of one season once there are any (Seasons.js), the best there has been of each thing (Records.js), and a year
    of them (Year.js). On an open iPhone Duo on its side the list is one half and the match picked the other. Who has played them is
    Players' (Players.js), and how their tennis is changing Trends' (Trends.js). */
 import React, { useMemo, useState } from 'react';
@@ -9,6 +9,7 @@ import { resultOf } from '../core/match';
 import { statsFor, tallyOf } from '../core/players';
 import { hours } from '../core/stats';
 import { chooseFrom } from '../several';
+import { useSeason } from '../seasons';
 import { forget, useShown } from '../shown';
 import { Panel } from '../ui/card';
 import { Opening } from '../ui/drawn';
@@ -18,6 +19,7 @@ import { Page, usePaneWidth, useShape } from '../ui/page';
 import { kindChosen } from '../ui/shared';
 import { Result } from '../ui/result';
 import { TrySample } from '../ui/sampled';
+import { SeasonChoice } from '../ui/season';
 import { useSwipeList } from '../ui/swipeList';
 import { Summary } from '../ui/summary';
 import { useBig, useType } from '../ui/theme';
@@ -30,11 +32,12 @@ let kindKept = 'all'; // which matches were looked at last
 export default function Matches({ go, back, tab, root }) {
   const T = useType();
   const big = useBig();
-  const { matches: every } = useShown();
+  const { sample } = useShown();
+  const { matches: its, every, seasons, at } = useSeason();
   const [kind_, setKind] = useState(kindKept);
-  const kinds = useMemo(() => kindsIn(every), [every]);
+  const kinds = useMemo(() => kindsIn(its), [its]);
   const only = kinds.length ? kind_ : 'all';
-  const matches = useMemo(() => ofKind(every, only), [every, only]);
+  const matches = useMemo(() => ofKind(its, only), [its, only]);
   const { kind } = useShape();
   const tight = usePaneWidth(false) < 300;
   const room = usePaneWidth(true, true) - 42;
@@ -60,14 +63,17 @@ export default function Matches({ go, back, tab, root }) {
   });
   const list = every.length ? (
       <View style={own.parts}>
+        <SeasonChoice go={go} />
+        {its.length ? null : <Tx style={T.say}>{`No matches yet in ${at.name}. Your next one is its first.`}</Tx>}
         {kinds.length ? <Choice label="Which matches" value={only} onChange={(v) => { kindKept = v; setKind(v); }} options={kinds} /> : null}
         {matches.length > 1 ? <Panel style={own.sum}><Figures of={[[tally.played, 'Played'], [tally.won, 'Won'], [hours(tally.minutes), 'On court']]} /></Panel> : null}
-        {matches.length > 1 && (records || year) ? (
+        {sample && !records && !year ? null : (
           <Rows>
-            {records ? <Row title="Records" value={records} opens onPress={() => go('records', only)} label={`Records, ${records}`} /> : null}
+            {records && matches.length > 1 ? <Row title="Records" value={records} opens onPress={() => go('records', only)} label={`Records, ${records}`} /> : null}
             {year ? <Row title="Your Year" value={year} opens onPress={() => go('year', year)} /> : null}
+            {sample ? null : <Row title="Seasons" value={seasons.length || null} opens onPress={() => go('seasons')} label={seasons.length ? `Seasons, ${seasons.length}` : 'Seasons'} />}
           </Rows>
-        ) : null}
+        )}
         {months.reduce(({ at: from, out }, x) => ({ at: from + x.matches.length, out: [...out, <Section key={x.key} title={`${monthWords(x)}${x.played > 1 ? `${big ? '\n' : ' · '}${wonWords(x)}` : ''}`}><Panel>{rows.slice(from, from + x.matches.length)}</Panel></Section>] }), { at: 0, out: [] }).out}
       </View>
   ) : <View style={own.parts}><Tx style={T.say}>Your matches appear here, each with its numbers and a reel to share.</Tx><Rows><TrySample /></Rows></View>;

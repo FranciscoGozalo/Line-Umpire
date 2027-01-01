@@ -6,13 +6,14 @@ import { resultOf } from '../core/match';
 import { playerOf } from '../core/players';
 import { previewMenu } from '../preview';
 import { chooseFrom } from '../several';
-import { useShown } from '../shown';
+import { useSeason } from '../seasons';
 import { Card } from '../ui/card';
 import { PencilIcon, ReportIcon } from '../ui/icons';
 import { Disc, Row, Rows, Section, Tx } from '../ui/kit';
 import { Line } from '../ui/line';
 import { Page } from '../ui/page';
 import { useRename } from '../ui/rename';
+import { SeasonChoice } from '../ui/season';
 import { useColours, useType } from '../ui/theme';
 import { dayOf } from '../when';
 
@@ -52,7 +53,7 @@ function About({ p, line, whole }) {
 // part: 'serve' or 'rest'; whole: all of them under each other, with the name over them (beside the list on an open Duo)
 export function PlayerParts({ name, go, part, whole }) {
   const T = useType();
-  const { matches } = useShown();
+  const { matches } = useSeason();
   const p = useMemo(() => playerOf(matches, name), [matches, name]);
   if (!p) return part === 'rest' ? null : <View>{whole ? <Tx style={T.title} accessibilityRole="header">{name}</Tx> : null}<Tx style={T.say}>No matches yet.</Tx></View>;
   const line = p.line.slice(-LINE_MOST);
@@ -80,11 +81,11 @@ export function PlayerParts({ name, go, part, whole }) {
 export const editName = (name, onPress) => ({ icon: PencilIcon, label: `Edit ${name}’s name`, short: 'Edit Name', onPress });
 
 export default function Player({ go, back, id }) {
-  const { matches } = useShown();
+  const { matches } = useSeason();
   const p = useMemo(() => playerOf(matches, id), [matches, id]);
   const [edit, over] = useRename((to) => go('player', to, true));
   useEffect(() => { if (previewMenu === 'edit') edit(id); }, []);
-  return <><Page title={p ? p.name : id} onBack={back} actions={[p ? { icon: ReportIcon, label: `Report for ${id}`, short: 'Report', onPress: () => chooseFrom(go, p.matches, id) } : null, editName(id, () => edit(id))]} left={<PlayerParts name={id} go={go} part="serve" />} right={p ? <PlayerParts name={id} go={go} part="rest" /> : null} />{over}</>;
+  return <><Page title={p ? p.name : id} onBack={back} actions={[p ? { icon: ReportIcon, label: `Report for ${id}`, short: 'Report', onPress: () => chooseFrom(go, p.matches, id) } : null, editName(id, () => edit(id))]} left={<View style={{ gap: 18 }}><SeasonChoice go={go} /><PlayerParts name={id} go={go} part="serve" /></View>} right={p ? <PlayerParts name={id} go={go} part="rest" /> : null} />{over}</>;
 }
 
 const s = StyleSheet.create({

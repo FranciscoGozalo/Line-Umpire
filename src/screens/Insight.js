@@ -8,7 +8,7 @@ import { insightOf, WRITTEN, WRITTEN_REST } from '../core/insights';
 import { besideOf } from '../core/reading';
 import { trendsOf } from '../core/trends';
 import { useInsight } from '../reading';
-import { useShown } from '../shown';
+import { useSeason } from '../seasons';
 import { Card, Panel } from '../ui/card';
 import { Row, Rows, Section, SIDE, Tx } from '../ui/kit';
 import { Page } from '../ui/page';
@@ -38,7 +38,7 @@ export default function Insight({ go, back, id }) {
   const T = useType();
   const s = useS();
   const [key, kind = 'all', from] = String(id || '').split(':');
-  const { matches } = useShown();
+  const { matches } = useSeason();
   const t = useMemo(() => trendsOf(matches, kind), [matches, kind]);
   const x = useMemo(() => insightOf(t, key), [t, key]);
   const { text, writing, apple } = useInsight(t, kind, key);

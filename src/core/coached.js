@@ -1,18 +1,14 @@
-/* A report's own words by the larger of Apple's models, on its servers, in a build that has Apple's leave for it (Francisco, 31 December 2026: "Ensure
-   that the reports can use the larger intelligence model once available"): how the matches went, at the head of a report of several (overall.js toldOf),
-   and what Coach's Notes say of the figures (coach.js). A match's own summary is asked of it already (summary.js). Umpire's words are there for all of
-   it, and stand wherever the model isn't there, wrote nothing in time, or wrote what the figures don't bear out.
+/* How several matches went, at the head of a report of them (overall.js toldOf), by the larger of Apple's models, on its servers, in a build that has
+   Apple's leave for it (Francisco, 31 December 2026: "Ensure that the reports can use the larger intelligence model once available"). Umpire's words
+   are there for it, and stand wherever the model isn't there, wrote nothing in time, or wrote what the figures don't bear out. Coach's Notes are
+   coaching.js's, and a match's own summary summary.js's.
 
-     askNotes(notes, rows, n)      { rules, content }, the notes and every figure behind them; readNotes(text, notes, rows) → { parts, problems }
-     notedWith(notes, parts)       the notes with its words in them
-     askTold(o, day)               the same of how the matches went; readTold(text, o, day) → { paragraphs, problems };
+     askTold(o, day)               { rules, content }; readTold(text, o, day) → { paragraphs, problems };
                                    toldIn(paragraphs, o): with everyone's names in them
      askedOf(there, ask, read)     has one written, and what is wrong with it said back, TRIES times at most: → what was read, or null
 
-   What to do about a figure is never the model's: the steps, what to do with a strength and the plan stay as they are written in coach.js, where each
-   can be checked by a coach. It is told so, and an answer with advice in it isn't used. It never gets a name, only whoever stands for it. */
+   It never gets a name, only whoever stands for it. */
 import { toldOf } from './overall.js';
-import { ADVICE, UNSAID } from './reading.js';
 import { NEVER, STOCK, numbersIn } from './story.js';
 import { untrue } from './conditions.js';
 import { oneStop } from './wording.js';
@@ -47,67 +43,6 @@ function wrongIn(text, facts, never) {
   if (bad != null) problems.push(`${bad} isn’t a number you were given.`);
   return problems;
 }
-
-/* ---------- Coach's Notes ---------- */
-
-const NOTES = `You are an experienced tennis coach, writing to a player about figures from their own tennis. Everything you are given is so.
-
-Write it as labelled parts, each one paragraph after its label and a colon:
-READ: what decided it, and what that means the next time they meet someone better. 30 to 60 words.
-WORK: only if you are given one thing to work on. What their figures say about it, why it matters more than anything else, and what else in the figures bears it out. 40 to 90 words.
-STRENGTH: only if you are given a strength. What the figures say about it. 15 to 40 words.
-
-- Speak to the player as “you”. Say “your side” where the figures are a pair’s.
-- Use only the numbers you are given, and say of each only what it was given as.
-- Give no advice and no practice: what to do about it is printed straight after, and is written already.
-- Nobody saw a stroke. Never say how a point was played, why a serve missed, or how anyone felt.
-- Plain British English, as a good coach talks. Short sentences. No praise, no list, no exclamation mark.`;
-// what a figure's note in Trends never says, but for what is so of a report: it is about the other side too, and an ace is one of its figures
-const BARRED = [...UNSAID.filter(([test]) => !['their', 'stronger', 'ace', 'every ten points'].some((w) => test.test(w))), [/\b(volleys?|smash(es)?|lobs?|drop shots?|passing shots?|net cord|baseline|footwork|unforced)\b/i, 'says how a point was played, which nobody recorded']];
-const ABOUT = { missed: /second[- ]serve/i, attacked: /second[- ]serve/i, first: /first[- ]serve/i, blunt: /first[- ]serve/i, returns: /\breturn|their serve/i, chances: /break point/i, saves: /break point/i, close: /deuce|30–all|close game/i, holding: /\bserv/i };
-const factsOf = (notes, rows) => [notes.opening, ...(notes.work ? [notes.work.title, notes.work.chart.title, ...notes.work.chart.parts.map(([n, what]) => `${what}: ${n}`), ...notes.work.says, ...(notes.work.yet ? [notes.work.yet] : [])] : []), ...(notes.strength ? [notes.strength.says] : []), ...(notes.soon ? [notes.soon] : []), ...rows];
-/* Every figure behind them, "First Serves In: 61% and 68%", theirs and then the other side's (figures.js partsOf). */
-export const rowsIn = (parts) => parts.flatMap((p) => p.rows.map((r) => `${p.title ? `${p.title}, ` : ''}${r.title}: ${r.values[0]} and ${r.values[1]}`));
-
-export function askNotes(notes, rows, problems = [], before = '') {
-  const parts = [`What Umpire makes of it:\n- ${notes.opening}`];
-  if (notes.work) parts.push(`The one thing to work on is ${notes.work.title}${notes.work.sure ? '' : ', and there isn’t enough yet to be sure of it, so say it may be'}:\n- ${notes.work.chart.title}: ${notes.work.chart.parts.map(([n, what]) => `${n} ${what.toLowerCase()}`).join(', ')}\n${notes.work.says.map((t) => `- ${t}`).join('\n')}`);
-  if (notes.strength) parts.push(`A strength is ${notes.strength.title}:\n- ${notes.strength.says}`);
-  if (notes.soon) parts.push(`Too soon to say, so make nothing of it:\n- ${notes.soon}`);
-  parts.push(`Every figure, the player’s side first and then the other side’s:\n${rows.map((r) => `- ${r}`).join('\n')}`);
-  return { rules: NOTES, content: parts.join('\n\n') + again(problems, before) };
-}
-export function readNotes(text, notes, rows) {
-  const all = tidy(text);
-  const parts = {};
-  for (const m of all.matchAll(/^\s*(READ|WORK|STRENGTH)\s*:\s*([\s\S]*?)(?=^\s*(?:READ|WORK|STRENGTH)\s*:|(?![\s\S]))/gm)) parts[m[1].toLowerCase()] = m[2].replace(/\s+/g, ' ').trim();
-  const problems = [];
-  const facts = factsOf(notes, rows);
-  for (const [key, asked, least, most] of [['read', true, 18, 75], ['work', !!notes.work, 25, 110], ['strength', !!notes.strength, 9, 55]]) {
-    const t = parts[key];
-    const name = key.toUpperCase();
-    if (!asked) { delete parts[key]; continue; }
-    if (!t) { problems.push(`${name} is missing.`); continue; }
-    const n = wordsIn(t);
-    if (n < least) problems.push(`${name} is too short.`);
-    if (n > most) problems.push(`${name} is ${n} words: keep to ${most - 15}.`);
-    if (!/[.…]$/.test(t)) problems.push(`${name} has to be whole sentences.`);
-    problems.push(...wrongIn(t, facts, BARRED).map((p) => `In ${name}, ${p}`));
-    const told = t.match(ADVICE);
-    if (told) problems.push(`In ${name}, “${told[0]}” is advice, which is printed after it.`);
-  }
-  if (notes.work && parts.work && !ABOUT[notes.work.key].test(parts.work)) problems.push(`WORK has to be about ${notes.work.title}.`);
-  if (notes.strength && parts.strength && !ABOUT[notes.strength.key].test(parts.strength)) problems.push(`STRENGTH has to be about ${notes.strength.title}.`);
-  const gave = /^You won on/.test(notes.opening) ? /\byou (?:lost|were beaten)\b(?! (?:only|just|on|the points|\w+ of))/i : null;
-  const wrong = gave && (parts.read || '').match(gave);
-  if (wrong) problems.push(`“${wrong[0]}” is the wrong way round.`);
-  return { parts, problems };
-}
-export const notedWith = (notes, parts) => (!parts ? notes : {
-  ...notes, apple: true, opening: parts.read,
-  work: notes.work && parts.work ? { ...notes.work, says: [parts.work] } : notes.work,
-  strength: notes.strength && parts.strength ? { ...notes.strength, says: parts.strength } : notes.strength,
-});
 
 /* ---------- how the matches went ---------- */
 

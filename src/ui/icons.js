@@ -5,6 +5,7 @@
 import React, { useEffect, useRef } from 'react';
 import { Animated, Easing, StyleSheet, View } from 'react-native';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
+import { STARS } from '../core/stars';
 import { SymbolView } from './symbol';
 import { useColours } from './theme';
 
@@ -34,8 +35,6 @@ function SF({ name, size, color, fill, weight = 'medium', drawn, moves }) {
 
 /* An AI's words, as apps mark them (sparkles.js). twinkling: while it writes; its three stars one after another where the app draws them,
    and iOS's own pulse on iPhone. */
-const star = (x, y, r, k = r * 0.17) => `M${x} ${y - r}Q${x + k} ${y - k} ${x + r} ${y}Q${x + k} ${y + k} ${x} ${y + r}Q${x - k} ${y + k} ${x - r} ${y}Q${x - k} ${y - k} ${x} ${y - r}z`;
-const STARS = [star(9.6, 13.2, 8.4), star(18.6, 5.8, 4.2), star(18.4, 19.4, 3)];
 const PULSE = { effect: { type: 'pulse' }, repeating: true };
 export function SparklesIcon({ size = 20, color: given, twinkling }) {
   const color = useInk(given);

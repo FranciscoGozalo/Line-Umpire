@@ -10,12 +10,14 @@ import { kindsIn } from '../core/history';
 import { OVERVIEW, overviewOf } from '../core/reading';
 import { trendsOf } from '../core/trends';
 import { prepareInsights, useInsight } from '../reading';
+import { useSeason } from '../seasons';
 import { useShown } from '../shown';
 import { Card, Panel } from '../ui/card';
 import { Choice, Row, Rows, Rule, Section, SIDE, Tx } from '../ui/kit';
 import { Chevron, GearIcon } from '../ui/icons';
 import { Page, useShape } from '../ui/page';
 import { TrySample } from '../ui/sampled';
+import { SeasonChoice } from '../ui/season';
 import { useSheet } from '../ui/sheet';
 import { Written } from '../ui/summary';
 import { themed, useColours, useType } from '../ui/theme';
@@ -73,7 +75,8 @@ function Overview({ t, kind }) {
 export default function Trends({ go, back, tab, root, id }) {
   const T = useType();
   const s = useS();
-  const { matches, sample } = useShown();
+  const { sample } = useShown();
+  const { matches, every, at } = useSeason();
   const kinds = useMemo(() => kindsIn(matches), [matches]);
   const [kind_, setKind] = useState(id && id !== 'all' ? id : kindKept);
   const only = kinds.length ? kind_ : 'all';
@@ -85,6 +88,7 @@ export default function Trends({ go, back, tab, root, id }) {
     return () => { on = false; clearTimeout(soon); };
   }, [t, only]);
   const open = useShape().kind === 'open';
+  const season = <SeasonChoice go={go} />;
   const choice = kinds.length ? <Choice label="Which matches" value={only} onChange={(v) => { kindKept = v; setKind(v); }} options={kinds} /> : null;
   const place = {
     title: 'Trends',
@@ -95,8 +99,8 @@ export default function Trends({ go, back, tab, root, id }) {
   };
   if (!t) {
     // two matches played, and still nothing: a match that ended early says too little to count (core/trends.js)
-    const words = only !== 'all' ? `Trends come with your second match of ${only}.` : matches.length < 2 ? 'How your tennis is changing appears here from your second match.' : 'Trends need two matches with a result and at least 20 points each.';
-    return <Page {...place} left={<View style={s.parts}>{choice}<Tx style={T.say}>{words}</Tx>{sample || only !== 'all' ? null : <Rows><TrySample /></Rows>}</View>} />;
+    const words = only !== 'all' ? `Trends come with your second match of ${only}.` : matches.length < 2 ? (at && every.length > 1 ? `Trends come with your second match of ${at.name}.` : 'How your tennis is changing appears here from your second match.') : 'Trends need two matches with a result and at least 20 points each.';
+    return <Page {...place} left={<View style={s.parts}>{season}{choice}<Tx style={T.say}>{words}</Tx>{sample || at || only !== 'all' ? null : <Rows><TrySample /></Rows>}</View>} />;
   }
   const looks = LOOKS.filter(([page]) => page !== 'effort' || t.effort.measured);
   const ask = (key) => () => go('insight', `${key}:${only}:trends`);
@@ -104,6 +108,7 @@ export default function Trends({ go, back, tab, root, id }) {
   const head = (
     <>
       <Tx style={[T.soft, s.sub]}>{t.words}</Tx>
+      {season}
       {choice}
       <Card><Form t={t} onPoints={ask('points')} /></Card>
       <Overview key={only} t={t} kind={only} />
@@ -263,7 +268,7 @@ export function Trend({ go, back, id }) {
   const s = useS();
   const [page, kind = 'all'] = String(id || '').split(':');
   const look = PAGES[page] || PAGES.serve;
-  const { matches } = useShown();
+  const { matches } = useSeason();
   const t = useMemo(() => trendsOf(matches, kind), [matches, kind]);
   const open = useShape().kind === 'open';
   const over = useSheet(); // opened from an insight, it is that sheet's next page

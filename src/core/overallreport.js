@@ -31,7 +31,7 @@ const sideOf = (o) => (o.many || !o.each.some((x) => x.match.setup.kind === 'dou
 export function overallReportOf(o, { day = '', one = false, when = () => ({ day: '', time: '' }), printed = false, look = null, ground = null, notes = null, paragraphs = null } = {}) {
   const blocks = [];
   const said = paragraphs || toldOf(o, { day: one ? day : null });
-  blocks.push(wordsOf(one ? 'The day' : 'The matches', said));
+  blocks.push(wordsOf(one ? 'The day' : 'The matches', said, !!paragraphs));
   blocks.push(tableOf('Match by match', ...matchRows(o, { one, when })));
   if (o.people.length > 1) blocks.push(tableOf('Player by player', ...peopleRows(o)));
   const met = [...o.withs.map((p) => ['With', p]), ...o.vs.map((p) => ['Against', p])].map(([how, p]) => ({ h: 26, cells: [`${esc(how)} ${esc(p.name)}`, outOf({ won: p.won, of: p.played })] }));

@@ -118,13 +118,15 @@ export function Choice({ options, value, onChange, label, style }) {
 }
 
 /* A part of a page: what it is, small, over its rows; and a sentence under them where one is needed. */
-export function Section({ title, footer, children, style }) {
+// under: in a footer's place, where it is more than words
+export function Section({ title, footer, under, children, style }) {
   const T = useType();
   return (
     <View style={style}>
       {title ? <Tx style={[T.soft, s.sectionTitle]} accessibilityRole="header">{title}</Tx> : null}
       {children}
       {footer ? <Tx style={[T.foot, s.sectionFoot]}>{footer}</Tx> : null}
+      {under ? <View style={s.sectionFoot}>{under}</View> : null}
     </View>
   );
 }

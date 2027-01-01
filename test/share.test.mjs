@@ -86,7 +86,7 @@ test('a reel or a picture can be saved to Photos from the share sheet', () => {
    most it should show the cover only and when clicked on share it should then become the full document". */
 test('a report’s page shows the cover and makes the report only when it is shared, one match’s and several matches’ alike', () => {
   const making = read('src/ui/covering.js');
-  for (const [file, cover, make, paged] of [['src/screens/Report.js', 'coverPage(shown, cover)', 'makeReport(shown, paragraphs, { ...cover, notes: coach.notes })', /\[side, names, covering\.of, [^\]]*JSON\.stringify\(paragraphs\), coach\.of\]\.join\('\|'\)/], ['src/screens/Overall.js', 'overallCover(o, cover)', 'makeOverall(o, { ...cover, notes: coach.notes, paragraphs: told.paragraphs })', /\[who\.name, names, covering\.of, [^\]]*\]\.join\('\|'\)/]]) {
+  for (const [file, cover, make, paged] of [['src/screens/Report.js', 'coverPage(shown, cover)', 'makeReport(shown, paragraphs, { ...cover, notes: coach.notes, apple: !!apple })', /\[side, names, covering\.of, [^\]]*JSON\.stringify\(paragraphs\), coach\.of\]\.join\('\|'\)/], ['src/screens/Overall.js', 'overallCover(o, cover)', 'makeOverall(o, { ...cover, notes: coach.notes, paragraphs: told.paragraphs })', /\[who\.name, names, covering\.of, [^\]]*\]\.join\('\|'\)/]]) {
     const report = read(file);
     // the cover alone, as a still picture of the report's own first page
     assert.ok(report.includes(cover), file);
@@ -102,7 +102,7 @@ test('a report’s page shows the cover and makes the report only when it is sha
   assert.ok(effect.includes('make()') && effect.includes('Share.share({ url: uri })'));
   assert.match(effect, /\}, \[sharing, waits, of\]\);/);
   assert.match(making, /const \[sharing, setSharing\] = useState\(previewMake\)/);
-  assert.match(making, /<Go title=\{sharing \? 'Making the Report…' : 'Share Report'\} icon=\{ShareIcon\} disabled=\{sharing\} onPress=\{share\} \/>/);
+  assert.match(making, /<Go title=\{!sharing \? 'Share Report' : notes \? [^}]*\}[^}]*\}[^}]*'Making the Report…'\} icon=\{ShareIcon\} disabled=\{sharing\} onPress=\{share\} \/>/);
   // a report that couldn't be made says so, with a way on
   assert.ok(making.includes('The report couldn’t be made.') && making.includes('<Go title="Try Again" onPress={share} />'));
   // the cover is a picture: it takes no touch, so the page under it scrolls, and it runs no script

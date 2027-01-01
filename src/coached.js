@@ -1,16 +1,23 @@
-/* A report's own words (core/coached.js) by Apple's larger model where this build may ask it (src/summary.js larger): Coach's Notes, and how several
-   matches went. Umpire's own are there from the start and are what is shared wherever the model isn't there, is too long about it, or wrote what
-   can't be used. What it wrote is kept, by what it was written of, so that the same report is never asked for twice.
+/* A report's own words by Apple's models. Coach's Notes (core/coaching.js) are all of them the model's, which reads every figure before it writes a
+   word (Francisco, 1 January 2027: "The coach notes, on the .pdf report should all be AI, as it will need to interpret the data available first"):
+   the one on this iPhone, or the larger one where this build may ask it (src/summary.js larger). How several matches went (core/coached.js) is asked
+   of the larger alone. Umpire's own words are what is shared wherever there is no model, or it wrote what can't be used. What a model wrote is
+   kept, by what it was written of, so that the same report is never asked for twice.
 
-     useNotes(notes, rows)   { notes, writing }: the notes, with its words where it wrote them; notes: coach.js coachOf's, or null
+     useNotes(view)          { notes, writing, failed: it was asked and couldn't }: coach.js ofMatch's or ofSeveral's → the notes, or null with too little to go on; writing: how far it
+                             is while it does, { n, of }, or false
      useTold(o, day)         { paragraphs: what it wrote, or null where Umpire's own stand, writing } */
 import { useEffect, useMemo, useState } from 'react';
-import { summariseThere } from '../modules/umpire';
-import { askNotes, askTold, askedOf, notedWith, readNotes, readTold, toldIn } from './core/coached';
+import { summarise, summariseThere, writesHere } from '../modules/umpire';
+import { noting } from './answers';
+import { coachOf } from './core/coach';
+import { RULES, coachedBy, evidenceOf } from './core/coaching';
+import { askTold, askedOf, readTold, toldIn } from './core/coached';
 import { wordsHash } from './core/phrases';
 import { sampleNow } from './sample';
 import { fileStore } from './store';
-import { larger } from './summary';
+import { previewNotes, previewScreen } from './preview';
+import { gaveUp, giveUp, larger, within } from './summary';
 
 const kept = fileStore('reports.json'); // { by: { [what it was written of]: { at, said } } }
 const MOST = 200; // the oldest let go
@@ -53,10 +60,62 @@ function useSaid(first, ask, read) {
   return { said: said || null, writing };
 }
 
-export function useNotes(notes, rows) {
-  const first = useMemo(() => (notes && larger() ? askNotes(notes, rows) : null), [notes, rows]);
-  const { said, writing } = useSaid(first, (problems, before) => askNotes(notes, rows, problems, before), (text) => readNotes(text, notes, rows));
-  return { notes: useMemo(() => (notes ? notedWith(notes, said && said.parts) : null), [notes, said]), writing };
+/* ---------- Coach's Notes ---------- */
+
+const keep = (of, said) => kept.write({ by: Object.fromEntries([...Object.entries(all()), [of, { at: Date.now(), said }]].sort(([, a], [, b]) => b.at - a.at).slice(0, MOST)) });
+const LONGEST = 5 * 60 * 1000; // for all of it: eight pieces or so, each of a few seconds and some of them twice
+const notesGiven = new Map(); // what it couldn't write since the app was opened (summary.js giveUp)
+const notesAsking = new Map(); // { [what they are of]: { done, at: { n, of }, told: whoever is shown how far it is } }
+const canNote = (of) => !previewScreen && (writesHere() === 'ready' || larger()) && !gaveUp(notesGiven, of);
+const notesKept = (of) => aside.get(of) || (all()[of] || {}).said || null;
+
+// the larger first, where it may be asked, and the one on this iPhone where that had no words
+const askOne = async (what) => {
+  const got = larger() ? await within(summariseThere(what), WAIT) : null;
+  if (got && got.text) return { ...got, by: 'server' };
+  return writesHere() === 'ready' ? { ...await within(summarise(what)), by: 'here' } : got;
+};
+function writeNotes(of, view) {
+  if (!notesAsking.has(of)) {
+    const sample = sampleNow();
+    const one = { at: { n: 0, of: 1 }, told: new Set() };
+    notesAsking.set(of, one);
+    const note = noting('Coach’s Notes', sample);
+    const began = Date.now();
+    one.done = coachedBy(view, {
+      ask: askOne,
+      step: (n, many) => { one.at = { n, of: many }; for (const f of one.told) f(one.at); },
+      until: () => Date.now() - began < LONGEST,
+      tell: note,
+    }).catch(() => null).then((got) => {
+      notesAsking.delete(of);
+      if (!got) { giveUp(notesGiven, of, note.silent); return null; }
+      if (sample) aside.set(of, got.notes); else keep(of, got.notes);
+      return got.notes;
+    });
+  }
+  return notesAsking.get(of);
+}
+
+export function useNotes(view) {
+  const own = useMemo(() => (view ? coachOf(view) : null), [view]);
+  const of = useMemo(() => (own ? wordsHash(`notes ${RULES}|${JSON.stringify([evidenceOf(view).rows, own])}`) : null), [view, own]);
+  const [had, setHad] = useState({}); // by what they are of: the notes, or false once it is known there are none
+  const [at, setAt] = useState(null);
+  const said = !of ? null : of in had ? had[of] : previewNotes === 'apple' ? { ...own, apple: 'here' } : notesKept(of);
+  const waits = !!of && said == null && (canNote(of) || previewNotes === 'writing');
+  useEffect(() => {
+    if (!waits || previewScreen) return undefined;
+    let open = true;
+    const one = writeNotes(of, view);
+    const tell = (x) => { if (open) setAt(x); };
+    tell(one.at);
+    one.told.add(tell);
+    one.done.then((got) => { if (open) setHad((x) => ({ ...x, [of]: got || false })); });
+    return () => { open = false; one.told.delete(tell); };
+  }, [of, waits]);
+  const words = said ? JSON.stringify(said) : null; // by what it says: the one kept is read afresh each time
+  return { notes: useMemo(() => said || own, [words, own]), writing: waits ? at || { n: 2, of: 7 } : false, failed: !!of && !said && !waits && gaveUp(notesGiven, of) };
 }
 export function useTold(o, day) {
   const first = useMemo(() => (larger() ? askTold(o, day) : null), [o, day]);

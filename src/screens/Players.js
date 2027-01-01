@@ -4,8 +4,9 @@
    an album's. On an open iPhone Duo on its side the list is one half and the player picked the other. */
 import React, { useEffect, useMemo, useState } from 'react';
 import { View } from 'react-native';
-import { rosterOf } from '../core/players';
+import { placeOf, rosterOf } from '../core/players';
 import { previewMenu } from '../preview';
+import { useSeason } from '../seasons';
 import { addPlayer, removePlayer, useShown } from '../shown';
 import { Panel } from '../ui/card';
 import { AddPersonIcon, GearIcon } from '../ui/icons';
@@ -14,13 +15,15 @@ import { Page, useShape } from '../ui/page';
 import { REMOVE } from '../ui/players';
 import { usePrompt } from '../ui/prompt';
 import { useRename } from '../ui/rename';
+import { SeasonChoice } from '../ui/season';
 import { useSwipeList } from '../ui/swipeList';
 import { useType } from '../ui/theme';
 import { editName, PlayerParts, wonWords } from './Player';
 
 export default function Players({ go, back, tab, root }) {
   const T = useType();
-  const { matches, people } = useShown();
+  const { people } = useShown();
+  const { matches, every } = useSeason();
   const open = useShape().kind === 'open';
   const players = useMemo(() => rosterOf(people, matches), [people, matches]);
   const [picked, pick] = useState(null);
@@ -29,7 +32,7 @@ export default function Players({ go, back, tab, root }) {
   const [names, asked] = useSwipeList({
     items: players,
     idOf: (p) => p.name,
-    question: (p) => REMOVE(p.name, p.played),
+    question: (p) => REMOVE(p.name, every.some((m) => placeOf(m, p.name.toLowerCase()))),
     onDelete: (p) => removePlayer(p.name),
     word: 'Remove',
     row: (p, { closeFirst, remove }) => <Row title={p.name} value={wonWords(p)} left={<Disc name={p.name} />} opens={!open} picked={open && p.name === player} onPress={closeFirst(() => (open ? pick(p.name) : go('player', p.name)))} actions={[{ name: 'delete', label: 'Remove' }]} onAction={remove} />,
@@ -50,7 +53,7 @@ export default function Players({ go, back, tab, root }) {
           open && player ? editName(player, () => edit(player)) : null,
           root ? { icon: GearIcon, label: 'Settings', onPress: () => go('settings') } : null,
         ]}
-        left={players.length ? <Panel>{names}</Panel> : <Tx style={T.say}>Add the people you play with. Each of them gets a page with their results and numbers.</Tx>}
+        left={players.length ? <View style={{ gap: 18 }}><SeasonChoice go={go} /><Panel>{names}</Panel></View> : <Tx style={T.say}>Add the people you play with. Each of them gets a page with their results and numbers.</Tx>}
         right={open ? (player ? <PlayerParts key={player} name={player} go={go} whole /> : <View />) : null}
       />
       {asked}

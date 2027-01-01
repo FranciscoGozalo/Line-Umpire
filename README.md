@@ -118,23 +118,44 @@ tennis broker"), wherever it is given whole (`src/core/brand.js`); under its ico
     won; else whose report it is and how many of how many they won, every score under it up to twelve. A set or a match lost is a soft white,
     which reads on every colour (three to one, held by a test at every hue); at half its own colour Rose's was 2 to one. A long name takes two
     lines before it is made small. Share shows it as a sheet of paper, in light and in dark.
-  - *Coach's Notes* (`src/core/coach.js`, `coachpage.js`, `src/ui/coach.js`; Francisco, 31 December 2026: "provide something meaningful to the
-    player, as in what can be done, what can be changed… almost like a virtual coach", then, of a first draft with advice under every
-    figure, "the player would like the figures first like the original and the advice after or perhaps as an option… meaningful like a
-    professional coach would give a professional player", and of the second, "Build for both, turn it on"): the last part of a match's report and
-    of one of several, on pages of its own, on from the start, with a switch among the report's choices to leave it out of what is sent. One
-    thing to work on, never ten: its figure in a bar, what it comes to, and four steps (Find out why · In practice · In the match · How you'll know);
-    a strength and how to use it; what it is too soon to say; and the next match in a few lines. Every figure is held against what it would
-    usually be, or against the rest of the same match, by how often chance alone would leave it that far away: under one in twenty it is said
-    outright, under one in four it is something to look at and says so, and otherwise no advice is made of it. Of those, the one that cost
-    the most points. In doubles a player's own serving is what is said where it is known who served. Umpire sees who won each point and which
-    serves missed, never a stroke, so why is something the player is told how to find out. The advice is Umpire's own, fixed and in one file for a
-    coach to read; a qualified coach's reading of it before the App Store is recommended and hasn't been had. Under 30 points there are none.
-  - *Its words by Apple's larger model* (`src/core/coached.js`, `src/coached.js`; Francisco, the same evening: "Ensure that the reports can use
-    the larger intelligence model once available"): in a build with Apple's leave, where Settings has it on, that model writes what Coach's Notes
-    say of the figures and how several matches went, as it is asked for a match's summary already. It is given every figure and nobody's name
-    (trees stand for them), what it writes is read against the figures and said back to it three times at most, and Umpire's own words stand
-    wherever it isn't there, is over a minute about it or can't be used. What to do about a figure is never its to write. Until then nothing is asked.
+  - *Coach's Notes* (`src/core/coaching.js`, `coach.js`, `coachpage.js`, `src/coached.js`, `src/ui/coach.js`; Francisco, 31 December 2026:
+    "provide something meaningful to the player, as in what can be done, what can be changed… almost like a virtual coach"; "the player would
+    like the figures first like the original and the advice after… meaningful like a professional coach would give a professional player"; and, on
+    1 January 2027, of notes whose words were Umpire's own, picked by the figures: "The coach notes, on the .pdf report should all be AI, as it
+    will need to interpret the data available first"): the last part of a match's report and of one of several, on pages of its own, on from the
+    start, with a switch among the report's choices to leave it out of what is sent. One thing to work on, never ten, with its figure in a bar and
+    four steps (Find out why · In practice · In the match · How you'll know); a strength and how to use it; what it is too soon to say; and the
+    next match in a few lines.
+    - *Every word of them is Apple's model's*, which reads before it writes: the one on this iPhone, or the larger one in a build with Apple's
+      leave. First it is given every figure, each said of whose serve it is and how far it is from what is usual, and how a coach reads a match;
+      it says which three decided it, how it was won or lost, which one thing to work on and why, and what already works. Then it writes from
+      that reading a piece at a time: the opening, the thing to work on, the steps, the strength, what it is too soon to say and the plan; a piece
+      each, since an answer on iPhone is short and a small model given everything at once recites it. For what to do it has a coach's handbook
+      beside it (`KNOWS`, `USES`, `PLANS`), to choose from and put to this player's figures: a model of this size makes advice up where it has
+      nothing to go on. The handbook is in one file for a coach to read; a qualified coach's reading of it before the App Store is recommended
+      and hasn't been had.
+    - *What stays Umpire's* is what can be worked out and not argued with: the figures, the bar, the next aim, and what could be made of them at
+      all. Every figure is held against what it would usually be, or against the rest of the same match, by how often chance alone would leave it that
+      far away: under one in twenty it can be said outright, under one in four as something to look at, and otherwise it isn't there to be chosen.
+      In doubles a player's own serving is what is said where it is known who served. Under 30 points there are no notes.
+    - *What it writes is read before it is printed*: every number one it was given, of the right thing and the right way round (a share of the points
+      won is never how often a serve went in; what wasn't won was lost); who won; on whose serve it was won or lost, worked out from how far each
+      was from usual, as a small model writes "on your serve" of any match that was won; no stroke described and nowhere a ball went, since nobody
+      saw either; nothing said to have changed, or to be below one's own usual, which one match can't show; nothing of how anyone felt, no praise;
+      and the next aim the one worked out. Talk ("Okay, here's a revised paragraph") and a "mostly" nobody knows are taken out. What is wrong is
+      said back to it, three times at most, the last with a coach's rough draft to put in its own words; a sentence at fault is left out where
+      the rest stands, and of the four steps each stands by itself, so one slip doesn't lose the others. If a piece still can't be used, or there
+      is no model here, all of the notes are Umpire's own (`coach.js`), never some of each. It is never given a name or anything the Watch measured.
+    - *Whose words they are* is shown as it is everywhere: the sparkles before the first of them, on the page too, with a line at the foot saying
+      they are Apple Intelligence's, that it can make mistakes and that it can't see a stroke. Umpire's own have none. A match's summary that
+      Apple's model wrote has them in the report as well. Share says how far the writing is under the switch, and on its button once it is tapped.
+    - *Tried* on the two open models the insights were tried on, on eight of the sample matches (1 January 2027). At first three sets of eight
+      came out whole, the rest lost to a word ("let's", "mostly") or to one slip in one step; once those are mended, and each step stands by
+      itself, five of the seven that were finished did, and one of the two that hadn't did when the last of the rules was put right. Read through, they are
+      plain and true, and no better written than a model of that size writes. Apple's own is seen first on Francisco's iPhone.
+  - *How several matches went, by Apple's larger model* (`src/core/coached.js`; Francisco, 31 December 2026: "Ensure that the reports can use the
+    larger intelligence model once available"): in a build with Apple's leave, where Settings has it on, that model writes the lines at the head of
+    a report of several, as it is asked for a match's summary already, with trees for names. Until then nothing is asked, and they are Umpire's own.
   - *Its pages in the cover's colour* (`pageInk` in `src/core/paper.js`; Francisco, 31 December 2026: "Can the report colours use the palette
     selected for the cover?"): whose report it is wears it in every figure, bar, line and pill, and the other side stays grey. Lime's is the app's
     green, as it was; another colour's is the one its cover stands on, deep enough for small words (4.5 to one, held by a test at every hue).
@@ -233,6 +254,23 @@ tennis broker"), wherever it is given whole (`src/core/brand.js`); under its ico
   (`wrongWith` in `src/core/match.js`).
 - **Records, months and Your Year** (`src/core/history.js`, `src/core/year.js`, `studio/year.js`): the matches by month, singles or doubles alone, the best
   of each thing, and a year of them as a picture or a reel with music.
+- **Seasons** (Francisco, 1 January 2027: "Allow the user to "archive" matches or close/start a season so previous figures don't impact current
+  statistics"; `src/core/seasons.js`, `src/seasons.js`, `src/screens/Seasons.js`, `src/ui/season.js`), as The Tennis Broker has them: a name and
+  the moment it begins, kept beside the matches, which aren't touched. A match is of the season it was played in, and every figure is of one
+  season: Home's card and Played Most, Trends with what Apple Intelligence makes of it, Players and each of their pages, History with its sums
+  and Records. Starting one closes the one before it; joining it to that one undoes it, and with one left there are no seasons.
+  - *Until one is started* nothing says so but the row Seasons in History. From then on the season's name stands over Trends, Players, a player
+    and History, and a tap on it gives the others, All Matches, and Seasons…, for all of them at once. Home is always of the one being played,
+    and going there puts the others back to it, so nobody is left looking at last year.
+  - *New Season* begins with the next match, or with one of the last five days played, for somebody who thinks of it a few matches in. It is
+    called by the time of year, as in The Tennis Broker (turned round south of the equator, by iPhone's time zone), and by its year where that is
+    taken, which a season begun in January after one in December is; any other name can be given it.
+  - *A season nothing has been played in yet* says that it starts with the next match, with the last one a tap away.
+  - One of these, and not single matches put away out of sight: an archive of picked matches would have to be kept up by hand, and a figure
+    would then be of matches nobody can name. Your Year and the reports are of the matches they say, whatever their season, and a reel's story
+    still knows how the same two have met before.
+  - They go to one's iCloud with the matches, the later change standing between two iPhones; not to the account on the server, which has no
+    place for them. The sample matches have none.
 - **Trends** (Francisco, 29 December 2026: "What other metrics can we get from what we have? Have we tried to cross the health data… with the
   match graphs", then of the mock, "That looks great do all"; `src/core/trends.js`, `src/screens/Trends.js`, drawn by `src/ui/trend.js`):
   how somebody's tennis is changing, a place of its own (How it looks), its figures from their second match. Its first page has what has changed most in words, the
@@ -1603,9 +1641,8 @@ found is kept here so that it needn't be found again.
 
 From 28 December 2026 ("perhaps for later, not for now"; asked after again on the 30th):
 
-- **Seasons, and a year's recap as Spotify has.** Seasons that are closed and begun again suit a group, whose ranking has to start afresh; one
-  player's record has nothing to reset, and Trends has what changes. The year is a player's season, and Your Year has it already, as a picture
-  and as a reel (`src/core/year.js`). The recap would be that reel at more length, with a story: worth making for a December in which
+- **A year's recap as Spotify has.** (Seasons, put aside with it, were asked for on 1 January 2027 and are in the app: above.) Your Year has the
+  year already, as a picture and as a reel (`src/core/year.js`). The recap would be that reel at more length, with a story: worth making for a December in which
   somebody has a year of matches, not before. A playable mock of the recap was made the same evening (Francisco: "Mock the Spotify recap with
   an invented player's year"): nine screens carried by one lime dot, which draws the year, fills the screen for the moments that matter and
   shrinks back; every figure worked out by `yearOf` and `statsOf` from 52 invented matches. Nothing of it is in the app.

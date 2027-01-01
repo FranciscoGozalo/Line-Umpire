@@ -5,10 +5,11 @@
 export const sentences = (s) => s.match(/[^.!?…]+(?:\.(?=\d)[^.!?…]+)*[.!?…]+|[^.!?…]+$/g) || [];
 const LEANS = /^(?:but|and|so|that|that’s|this|these|those|it|it’s|they|even so|however|still|which|also)\b/i;
 
-export function without(text, usable) {
+// least: how many sentences there have to be left
+export function without(text, usable, least = 2) {
   const all = text.split(/\n+/).flatMap((p, at) => sentences(p).map((s) => ({ at, s: s.trim() }))).filter((x) => x.s);
   const rest = (gone) => {
-    if (all.length - gone.length < 2 || all.some((x, i) => !gone.includes(i) && gone.includes(i - 1) && LEANS.test(x.s))) return null;
+    if (all.length - gone.length < least || all.some((x, i) => !gone.includes(i) && gone.includes(i - 1) && LEANS.test(x.s))) return null;
     const paragraphs = [];
     all.forEach((x, i) => { if (!gone.includes(i)) (paragraphs[x.at] = paragraphs[x.at] || []).push(x.s); });
     return paragraphs.filter(Boolean).map((p) => p.join(' ')).join('\n\n');

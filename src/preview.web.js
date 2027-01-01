@@ -13,6 +13,7 @@ export const previewPane = (sample && sample.pane) || null;
 export const previewApple = (sample && sample.apple) || null; // how Apple's model stands: ready, limit or wait
 export const previewInsight = (sample && sample.insight) || null; // apple: what a figure means as Apple's model wrote it; writing: while it does (reading.js)
 export const previewSummary = (sample && sample.summary) || null; // apple: the match's summary as Apple's model wrote it and it was kept (summary.js)
+export const previewNotes = (sample && sample.notes) || null; // apple: Coach's Notes as Apple's model wrote them; writing: while it does (coached.js)
 export const previewTold = !!(sample && sample.told); // the story as if Apple's model had written it
 export const previewChoices = (sample && sample.choices) || {}; // what the last reel was made with
 export const previewMenu = sample && sample.menu;

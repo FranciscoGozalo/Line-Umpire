@@ -3,8 +3,6 @@
 import React, { useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { ofSeveral } from '../core/coach';
-import { rowsIn } from '../core/coached';
-import { partsOf } from '../core/figures';
 import { allNamedFor } from '../core/naming';
 import { overallOf } from '../core/overall';
 import { placeOf } from '../core/players';
@@ -45,14 +43,14 @@ function Of({ back, picked, about }) {
     const at = placeOf(picked[k], small(who.name));
     return overallOf(shown, shown[k].setup.players[at.side][at.i]);
   }, [picked, names, who]);
-  const [view, rows, day] = useMemo(() => [ofSeveral(o), rowsIn(partsOf({ setup: { format: { sets: 1 } } }, o.stats)), dayWhole(o)], [o]);
-  const coach = useCoach(view, rows);
+  const [view, day] = useMemo(() => [ofSeveral(o), dayWhole(o)], [o]);
+  const coach = useCoach(view);
   const told = useTold(o, day);
   const covering = useCovering();
   const { look, ground, laid } = covering;
   const cover = useMemo(() => ({ look, ground }), [look, ground]);
   const page = useMemo(() => overallCover(o, cover), [o, cover]);
-  const making = useMaking(() => makeOverall(o, { ...cover, notes: coach.notes, paragraphs: told.paragraphs }), coach.writing || told.writing || !laid, [who.name, names, covering.of, picked.map((m) => m.id).join(), coach.of, JSON.stringify(told.paragraphs)].join('|'));
+  const making = useMaking(() => makeOverall(o, { ...cover, notes: coach.notes, paragraphs: told.paragraphs }), !!coach.writing || told.writing || !laid, [who.name, names, covering.of, picked.map((m) => m.id).join(), coach.of, JSON.stringify(told.paragraphs)].join('|'));
   const sized = useSheetOf();
   return (
     <Page
@@ -60,7 +58,7 @@ function Of({ back, picked, about }) {
       bar="Overall Report"
       over
       left={<Leaf html={page} label={`The report’s cover, for ${who.name || 'you'}`} sized={sized} failed={making.failed}>{covering.unseen}</Leaf>}
-      foot={<Making {...making} />}
+      foot={<Making {...making} notes={coach.writing} />}
       right={(
         <View style={own.parts}>
           {people.length > 1 ? (

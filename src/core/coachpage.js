@@ -1,11 +1,12 @@
-/* Coach's Notes on the page (coach.js coachOf's, as they are or as Apple's larger model put them: coached.js): after every figure, on a page of its own,
+/* Coach's Notes on the page, written by Apple's model (coaching.js), marked as they are, or Umpire's own (coach.js coachOf's): after every figure, on a page of its own,
    so that they can be left out whole. What to work on is a chart of its figure and what it comes to, then what to do about it in four steps; what is good
    already; what it is too soon to say; and the next match in a few lines, to be read on the way to it. */
 import { INK, SOFT, WIDE, esc, laid } from './paper.js';
+import { MARK, MARKED } from './stars.js';
 
 export const COACH = 'Coach’s Notes';
 const SAY = 13.5; // the size of its paragraphs
-const say = (t) => ({ h: laid(t, SAY, WIDE) * 20 + 10, html: `<p class="say">${esc(t)}</p>` });
+const say = (t, marked) => ({ h: laid(t, SAY, WIDE - (marked === true ? 22 : 0)) * 20 + 10, html: `<p class="say">${marked === true ? MARK : ''}${esc(t)}</p>` });
 const add = (parts) => ({ h: parts.reduce((n, p) => n + p.h, 0), html: parts.map((p) => p.html).join('') });
 const head = (t) => ({ h: 28, html: `<h3 class="note">${esc(t)}</h3>` });
 
@@ -31,16 +32,16 @@ const ROW = WIDE - 172;
 const planOf = (plan) => ({ h: plan.reduce((n, [when, what]) => n + Math.max(laid(what, 13, ROW), laid(when, 13, 144)) * 18 + 19, 0), html: `<table class="plan">${plan.map(([when, what]) => `<tr><th>${esc(when)}</th><td>${esc(what)}</td></tr>`).join('')}</table>` });
 
 export function notesOf({ opening, work, strength, soon, plan, none = null, apple = false }) {
-  const foot = apple ? 'Written by Apple Intelligence from your figures. What to do about them is what coaches generally advise. Umpire can’t see your strokes.' : 'From your figures and what coaches generally advise. Umpire can’t see your strokes.';
+  const foot = apple ? 'Written by Apple Intelligence, which read your figures and what coaches generally advise. It can make mistakes, and it can’t see your strokes.' : 'From your figures and what coaches generally advise. Umpire can’t see your strokes.';
   const parts = [
-    { ...add([{ h: 34, html: `<h2>${COACH}</h2>` }, say(opening)]), fresh: true },
-    work ? add([head(`${work.sure ? 'Work on one thing' : 'One thing to look at'}: ${work.title}`), chartOf(work.chart), ...[...work.says, work.yet].filter(Boolean).map(say)]) : null,
+    { ...add([{ h: 34, html: `<h2>${COACH}</h2>` }, say(opening, !!apple)]), fresh: true },
+    work ? add([head(`${work.sure ? 'Work on one thing' : 'One thing to look at'}: ${work.title}`), chartOf(work.chart), ...[...work.says, work.yet].filter(Boolean).map((t) => say(t))]) : null,
     work ? stepsOf(work.steps) : null,
     !work && none ? add([head('What to work on'), say(none)]) : null,
     strength ? add([head(`Use your strength: ${strength.title}`), say([strength.says, strength.then].filter(Boolean).join(' '))]) : null,
     soon ? add([head('Too soon to say'), say(soon)]) : null,
     plan.length ? add([head('Your next match'), planOf(plan)]) : null,
-    { h: laid(foot, 10, WIDE) * 14 + 8, html: `<p class="foot">${foot}</p>` },
+    { h: laid(foot, 10, WIDE) * 14 + 8, html: `<p class="foot">${apple ? MARK : ''}${foot}</p>` },
   ].filter(Boolean);
   // the last line stays with what is over it
   const last = parts.pop();
@@ -49,6 +50,7 @@ export function notesOf({ opening, work, strength, soon, plan, none = null, appl
 }
 
 export const NOTES = `
+${MARKED}
 h3.note{font-size:15px;line-height:20px;height:20px;color:${INK};letter-spacing:-.2px;margin-bottom:8px}
 .count{margin:0 0 12px}.count figcaption{font-size:12px;line-height:16px;color:${SOFT};margin-bottom:6px}
 .stack{display:flex;gap:2px}.stack i{font-style:normal;font-weight:700;font-size:15px;line-height:34px;height:34px;text-align:center;font-variant-numeric:tabular-nums}.stack i:first-child{border-radius:8px 0 0 8px}.stack i:last-child{border-radius:0 8px 8px 0}.stack i:only-child{border-radius:8px}

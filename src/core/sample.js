@@ -157,6 +157,12 @@ function brokerFor(how) {
   if (how === 'ended') return { signedIn: false, trouble: how, groups };
   return { signedIn: true, name: 'Morag Dunn', groups, source: { 1: 'a', 2: 'b', long: 'a' }[how] || null };
 }
+const seasonsFor = (how, past) => {
+  if (!how || past.length < 3) return {};
+  const at = (i) => new Date(past[i].id).getTime() - 60000;
+  const last = how === 'fresh' ? new Date(past[0].id).getTime() + 3 * 3600000 : at(how === '3' ? 2 : Math.min(5, past.length - 2));
+  return { seasons: [{ id: 's0', from: 0, name: 'Autumn 2026' }, ...(how === '3' ? [{ id: 's1', from: at(past.length - 3), name: 'Winter 2026–27' }] : []), { id: how === '3' ? 's2' : 's1', from: last, name: how === '3' ? 'Club Championship 2027' : '2027' }] };
+};
 const accountFor = (how, past) => (!how ? {} : how === 'trouble' ? { trouble: 'Umpire’s server couldn’t be reached. Try again in a moment.' } : { signedIn: true, name: 'Morag', at: AT, links: how === 'linked' && past.length ? { [past[0].id]: 'q0Zt5xSg4yPq3hT8mVb2Lw' } : {} });
 /* A day on court: four matches between the same four, three first to four games and then a full set, the latest first. */
 export function dayOfMatches() {
@@ -212,14 +218,17 @@ export function sampleFor(query) {
     // a page's top edge as it is once the page has been scrolled, where no finger can scroll it (edge=1; ui/page.js)
     edge: !!q.edge,
     insight: q.insight || null, // apple: what a figure in Trends means as Apple's model wrote it; writing: while it does
+    notes: q.notes || null, // apple: Coach's Notes marked as Apple's model's; writing: while it writes them
     end: !!q.end, // a page scrolled to its foot (end=1; ui/page.js)
     state: {
       match: now,
       matches: past,
       setup: { ...setupOf({ kind: q.kind || (q.names === 'again' ? 'singles' : 'doubles'), players: q.names === '0' ? [] : q.names === 'again' ? [['Morag', ''], ['Sam', '']] : q.names === 'long' ? [['Alexandrina', 'Bartholomew'], ['Maximiliana', 'Christopher']] : [['Priya', 'Lewis'], ['Callum', 'Rhona']], server: 0, format: { sets: 3, final: 'tiebreak' } }), step: Number(q.step) || 0, until: q.until ? courtTimes()[Number(q.until)] : null, ...(q.length || long ? { format: formatOf({ ...(q.length ? ruled({ format: { sets: 3 } }, q.length).format : { sets: 3, final: 'tiebreak' }), ...long }) } : null) },
+      // seasons=1: one begun with the third latest match; fresh: one with nothing in it yet; 3: three of them
+      ...seasonsFor(q.seasons, past),
       // on: one that is over, to be played on
       start: q.start === 'on' ? { ...playOnOf(past[0], longer(past[0]) || past[0].setup.format, AT), open: true } : q.start ? { id: new Date(AT).toISOString(), at: AT, setup: setupOf({ kind: 'doubles', players: [['Priya', 'Lewis'], ['Callum', 'Rhona']], server: 0 }), open: q.start !== 'away' } : null,
-      about: q.about === 'live' && now ? now.id : q.screen === 'connect' ? q.about : q.screen === 'new' ? q.about || null : q.screen === 'year' ? q.about || '2026' : q.screen === 'trends' ? q.about || 'all' : q.screen === 'trend' ? q.about || 'serve:all' : q.screen === 'insight' ? q.about || 'firstIn:all' : ['player', 'records'].includes(q.screen) ? q.about || 'Morag' : ['choose', 'overall'].includes(q.screen) ? q.about || null : past.length ? past[Number(q.about) || 0].id : null,
+      about: q.about === 'live' && now ? now.id : q.screen === 'connect' ? q.about : q.screen === 'new' ? q.about || null : q.screen === 'year' ? q.about || '2026' : q.screen === 'season' ? q.about || 's1' : q.screen === 'trends' ? q.about || 'all' : q.screen === 'trend' ? q.about || 'serve:all' : q.screen === 'insight' ? q.about || 'firstIn:all' : ['player', 'records'].includes(q.screen) ? q.about || 'Morag' : ['choose', 'overall'].includes(q.screen) ? q.about || null : past.length ? past[Number(q.about) || 0].id : null,
       broker: brokerFor(q.broker),
       account: accountFor(q.account, past),
       backup: q.cloud ? { at: q.cloud === 'kept' ? AT : 0, waiting: Number(q.cloud) || 0 } : null,

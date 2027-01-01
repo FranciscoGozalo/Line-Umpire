@@ -21,6 +21,7 @@ import { heardOf, idsOf, lineId } from './core/lines';
 import { warmBy } from './core/score';
 import { afresh, without } from './core/setup';
 import { PEOPLE_KEPT, asOpened, calledOn, corrected, leftIn, letGo, letGoIfLeft, newRules, opens, playOnOf, readEnded, readMatches, readRules, readStart, remember, saysOf, startOf, takeIn } from './core/state';
+import { joined, readSeasons, renamedIn, started } from './core/seasons';
 import { closeSample } from './sample';
 import { fileStore } from './store';
 import { forgetSummary, prepareSummary } from './summary';
@@ -41,7 +42,7 @@ function first() {
   const k = previewed || { ...kept.read(), ...played.read() };
   const all = {
     match: readMatch(k.match), ended: readEnded(k.ended), matches: readMatches(k.matches), people: remember([], k.people), gone: Array.isArray(k.gone) ? k.gone : [],
-    dropped: Array.isArray(k.dropped) ? k.dropped : [], links: readLinks(k.links), sayings: readSayings(k.sayings), renames: readRenames(k.renames),
+    dropped: Array.isArray(k.dropped) ? k.dropped : [], links: readLinks(k.links), sayings: readSayings(k.sayings), renames: readRenames(k.renames), seasons: readSeasons(k.seasons), seasonsAt: Number(k.seasonsAt) || 0,
     cleared: typeof k.cleared === 'string' ? k.cleared : '', sound: k.sound !== false, calls: typeof k.calls === 'string' ? k.calls : '', calledAt: Number(k.calledAt) || 0, says: saysOf(k.says), start: previewed ? previewed.start || null : readStart(k.start), setup: asSetUp(k.setup), arm: armOf(k.arm), twist: armOf(k.twist), minutes: typeof k.minutes === 'boolean' ? k.minutes : null, rules: previewed ? previewed.rules || null : readRules(k.rules), changes: typeof k.changes === 'boolean' ? k.changes : null, caption: (previewed && previewed.caption) || '', rest: (previewed && previewed.rest) || null, warm: (previewed && previewed.warm) || null, opens: null, recorded: 0,
   };
   return previewed ? all : letGoIfLeft(all, Date.now());
@@ -70,10 +71,10 @@ function set(patch) {
 }
 let written = null; // the matches as their file has them
 function keep() {
-  const { match, ended, matches, people, links, sayings, gone, dropped, renames, cleared, sound, calls: called, calledAt, says, start, setup, arm, twist, minutes, rules, changes } = state;
+  const { match, ended, matches, people, links, sayings, gone, dropped, renames, cleared, sound, calls: called, calledAt, says, start, setup, arm, twist, minutes, rules, changes, seasons, seasonsAt } = state;
   if (previewed) return;
   if (matches !== written && played.write({ matches })) written = matches;
-  kept.write({ match, ended, matches: matches === written ? undefined : matches, people, links, sayings, gone, dropped, renames, cleared, sound, calls: called, calledAt, says, start, setup, arm, twist, minutes, rules, changes });
+  kept.write({ match, ended, matches: matches === written ? undefined : matches, people, links, sayings, gone, dropped, renames, cleared, sound, calls: called, calledAt, says, start, setup, arm, twist, minutes, rules, changes, seasons, seasonsAt });
   lookLater();
 }
 /* A match nobody is playing any more, and one the Watch never began, are let go of: when their time comes, or as the app is
@@ -364,6 +365,20 @@ export function forget(id) {
   set({ matches: state.matches.filter((m) => m.id !== id), gone: [...state.gone, id].slice(-GONE) });
   keep();
 }
+
+/* ---------- seasons (core/seasons.js) ---------- */
+
+// seasonsAt: when they were last changed, so that of two iPhones' the later stand (backup.js)
+function season(seasons, at = Date.now()) {
+  if (seasons === state.seasons) return false;
+  set({ seasons, seasonsAt: at });
+  keep();
+  return true;
+}
+export const startSeason = (of) => season(started(state.seasons, state.matches, of));
+export const renameSeason = (id, name) => season(renamedIn(state.seasons, id, name));
+export const joinSeason = (id) => season(joined(state.seasons, id));
+export const takeSeasons = (list, at) => at > state.seasonsAt && season(readSeasons(list), at);
 
 /* The same matches kept elsewhere (src/account.js, src/backup.js): what there is here, told of each change of it, and what has come from
    there, taken in. */

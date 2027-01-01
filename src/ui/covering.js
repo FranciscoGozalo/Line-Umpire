@@ -102,7 +102,8 @@ export function Leaf({ html, label, sized, failed, children }) {
     </View>
   );
 }
-export const Making = ({ sharing, failed, share }) => (failed ? <Go title="Try Again" onPress={share} /> : <Go title={sharing ? 'Making the Report…' : 'Share Report'} icon={ShareIcon} disabled={sharing} onPress={share} />);
+// notes: how far Coach's Notes are, { n, of }, while they are written (coached.js): what is waited for says what it is and how much of it is done
+export const Making = ({ sharing, failed, share, notes }) => (failed ? <Go title="Try Again" onPress={share} /> : <Go title={!sharing ? 'Share Report' : notes ? (notes.n ? `Writing the Notes, ${notes.n} of ${notes.of - 1}…` : 'Reading the Figures…') : 'Making the Report…'} icon={ShareIcon} disabled={sharing} onPress={share} />);
 
 // the studio draws the cover's photograph: nothing of it is to be seen
 const own = StyleSheet.create({ unseen: { position: 'absolute', left: 0, top: 0, width: 2, height: 2, opacity: 0.01 } });

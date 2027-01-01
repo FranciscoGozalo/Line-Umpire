@@ -24,6 +24,7 @@ import { NAME } from './brand.js';
 import { COVER, coverColours, frontOf, mark, sidesOf } from './cover.js';
 import { NOTES, notesOf } from './coachpage.js';
 import { INK, PAGE, PAPER, PRINTED, SIDE, SOFT, WIDE, broken, esc, inkIn, lines } from './paper.js';
+import { MARK } from './stars.js';
 import { long, momentsOf, playersTable, setWords, statsOf, taleOf } from './stats.js';
 
 export { coverColours } from './cover.js';
@@ -32,7 +33,7 @@ const TOP = 82; // where a page's own part starts
 const ROOM = PAPER.h - TOP - 56;
 const GAP = 14; // between one part and the next
 
-export function reportOf(match, { day = '', time = '', paragraphs = [], printed = false, look = null, ground = null, code = null, notes = null } = {}) {
+export function reportOf(match, { day = '', time = '', paragraphs = [], printed = false, look = null, ground = null, code = null, notes = null, apple = false } = {}) {
   const stats = statsOf(match);
   const names = sideLabels(match.setup);
   const { sets } = resultOf(match);
@@ -41,7 +42,7 @@ export function reportOf(match, { day = '', time = '', paragraphs = [], printed 
   const put = (h, html) => blocks.push({ h, html });
 
   // the match in words, and its line
-  if (paragraphs.length) blocks.push(wordsOf('The match', paragraphs));
+  if (paragraphs.length) blocks.push(wordsOf('The match', paragraphs, apple));
   put(262, `<h2>Point by point</h2>${lineOf(match, stats, winner)}`);
   const moments = momentsOf(match, stats);
   if (moments.length) blocks.push(tilesOf('Moments', moments));
@@ -106,7 +107,8 @@ function pagesOf(blocks) {
 }
 
 /* Parts a report of one match and one of several (overallreport.js) both have: { h, html }. */
-export const wordsOf = (title, paragraphs) => ({ h: 34 + paragraphs.reduce((n, p) => n + lines(p, 66) * 20 + 10, 0) + 8, html: `<h2>${esc(title)}</h2>${paragraphs.map((p) => `<p class="say">${esc(p)}</p>`).join('')}` });
+// apple: whether its words are Apple's model's, which are marked as they are in the app
+export const wordsOf = (title, paragraphs, apple = false) => ({ h: 34 + paragraphs.reduce((n, p, i) => n + lines(apple && !i ? `    ${p}` : p, 66) * 20 + 10, 0) + 8, html: `<h2>${esc(title)}</h2>${paragraphs.map((p, i) => `<p class="say">${apple && !i ? MARK : ''}${esc(p)}</p>`).join('')}` });
 // moments, two beside each other; as tall as its longest line needs, in full names too
 export function tilesOf(title, moments) {
   const told = Math.max(...moments.map((m) => broken(m.line, moments.length > 1 ? 40 : 88)));

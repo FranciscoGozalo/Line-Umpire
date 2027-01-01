@@ -16,7 +16,8 @@
    - Of those, the one that cost the most points.
    - Umpire sees who won each point and which serves missed, never a stroke. So why a figure is as it is, is something to find out, with how.
    - What to do about it is written here and is what coaches generally advise (the LTA on practising with second serves alone and from 0–30; the T and
-     the body in doubles). No model ever adds advice of its own: core/coached.js says what one may write. */
+     the body in doubles). These are the notes
+     where there is no model to write them: where there is one, all of them are its own, from what foundIn finds here (coaching.js). */
 import { inWords, cap } from './saying.js';
 
 const SURE = 0.05;
@@ -312,7 +313,7 @@ function soonOf(f, stats, about) {
 /* ---------- how it went ---------- */
 
 const PLACE = { missed: 'the second serve', attacked: 'the second serve', first: 'getting the first one in', blunt: 'the ball after the first one', saves: 'the break points against you' };
-function openingOf(f, { won, tally }, work) {
+export function openingOf(f, { won, tally }, work) {
   const { held, broke, ret, serve, them, side, doubles, all, matches } = f;
   const several = matches > 1;
   const on = work && ON_SERVE.includes(work.key);
@@ -339,16 +340,26 @@ function openingOf(f, { won, tally }, work) {
 
 /* ---------- all of it ---------- */
 
+/* What the figures bear out, before anything is made of it: { f: the figures as they are read, works: what could be worked on, the surest and the
+   dearest first, strong: what could be used more, the least likely by chance first }, or null where too few points were seen. The first of each is
+   what Umpire's own notes are of; a model reads them all and chooses for itself (coaching.js). */
+export function foundIn(view) {
+  if (!view.stats || view.stats.played < ENOUGH) return null;
+  const f = read({ matches: 1, ...view });
+  const of = (them, far) => Object.entries(them).map(([key, one]) => { const x = one(f); return x && { key, ...x }; }).filter((x) => x && far(x));
+  const works = of(WORK, (x) => x.p < LIKELY && x.at > 0.5).map((x) => ({ ...x, sure: x.p < SURE })).sort((a, b) => b.sure - a.sure || b.at - a.at);
+  return { f, works, strong: of(STRONG, (x) => x.p < 0.15).sort((a, b) => a.p - b.p) };
+}
+const SAME = { returns: ['chances'], chances: ['returns'], first: ['blunt'], holding: ['saves', 'missed', 'attacked', 'blunt'], close: ['close'] }; // what can't be a strength beside it
+export const beside = (strong, work) => strong.filter((x) => !(work && (x.key === work.key || (SAME[x.key] || []).includes(work.key))));
+export const soonIn = (f, stats, work) => soonOf(f, stats, work && work.key);
+
 export function coachOf(view) {
   const { stats, won = null, tally = { won: 0, played: 0 }, again = false } = view;
-  if (!stats || stats.played < ENOUGH) return null;
-  const f = read({ matches: 1, ...view });
-  const found = Object.entries(WORK).map(([key, of]) => { const x = of(f); return x && { key, ...x }; }).filter((x) => x && x.p < LIKELY && x.at > 0.5);
-  const best = (list) => list.sort((a, b) => b.at - a.at)[0] || null;
-  const work = best(found.map((x) => ({ ...x, sure: x.p < SURE })).sort((a, b) => b.sure - a.sure).filter((x, _, all) => x.sure === all[0].sure));
-  const same = { returns: ['chances'], chances: ['returns'], first: ['blunt'], holding: ['saves', 'missed', 'attacked', 'blunt'], close: ['close'] }; // what can't be a strength beside it
-  const strong = Object.entries(STRONG).map(([key, of]) => { const x = of(f); return x && { key, ...x }; })
-    .filter((x) => x && x.p < 0.15 && !(work && (x.key === work.key || (same[x.key] || []).includes(work.key)))).sort((a, b) => a.p - b.p)[0] || null;
+  const found = foundIn(view);
+  if (!found) return null;
+  const { f, works: [work = null] } = found;
+  const [strong = null] = beside(found.strong, work);
   const plan = [];
   const put = (row) => { if (row && !plan.some(([when]) => when === row[0])) plan.push(row); };
   if (strong) put(strong.rows[0]);

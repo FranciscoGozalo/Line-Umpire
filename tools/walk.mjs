@@ -1011,6 +1011,71 @@ const WALKS = {
   },
   /* The sample matches (src/sample.js) are in place of one's own, not among them: what is done to them is theirs alone, and the Watch, the Lock
      Screen and Settings go on with one's own throughout. */
+  'a season started counts from there, and nothing of the one before it is lost': async (w) => {
+    const sum = async () => { const all = await w.page.getByRole('header').or(w.page.getByRole('heading')).evaluateAll((x) => x.map((e) => e.getAttribute('aria-label') || e.textContent)); return (all.join(' | ').match(/\d+ of \d+ match(?:es)? won/) || ['none'])[0]; };
+    const row = async (name) => { const it = w.page.getByRole('button', { name }).last(); await it.waitFor({ timeout: 4000 }); return it.getAttribute('aria-label'); };
+    const choose = async (which) => { await w.tap(/^Season: /); await w.page.getByRole('menuitem', { name: which, exact: true }).click({ timeout: 4000 }); };
+    const gone = async (name) => { if (await w.page.getByRole('button', { name }).count()) throw new Error(`there is still ${name}`); };
+    await w.open('?screen=home&past=trend');
+    const before = await sum();
+    await w.tab('Players');
+    const ewan = await row(/^Ewan/);
+    await w.tab('History');
+    await gone(/^Season: /); // nothing about seasons until there is one, but the way to them
+    await w.tap('Seasons');
+    await w.tap('Start a New Season');
+    await w.tap(/^Name, /);
+    await w.page.getByRole('textbox').last().fill('Club Season');
+    await w.tap('Save');
+    await w.page.getByRole('checkbox').nth(3).click({ timeout: 4000 }); // with a day already played
+    await w.tap('Start Club Season');
+    await row(/^Club Season, being played now\./);
+    await w.out();
+    await row('Season: Club Season');
+    await w.tab('Home');
+    const now = await sum();
+    if (now === before || !/ of 3 /.test(now)) throw new Error(`Home says ${now}, and ${before} before it`);
+    // Trends and Players are of it too
+    await w.tab('Trends');
+    await row('Season: Club Season');
+    await w.tab('Players');
+    if ((await row(/^Ewan/)) === ewan) throw new Error(`Players still says ${ewan}`);
+    // every match, and the season before, are a tap away, for all three pages at once
+    await choose('All Matches');
+    if ((await row(/^Ewan/)) !== ewan) throw new Error('with every match it isn’t as it was');
+    await w.tab('History');
+    await row('Season: All Matches');
+    // back to the one being played by going Home
+    await w.tab('Home');
+    await w.tab('History');
+    await row('Season: Club Season');
+    // and another begun with the next match: nothing in it yet, and the last one's matches one tap from Home
+    await choose('Seasons…');
+    await w.tap('Start a New Season');
+    await w.page.getByRole('button', { name: /^Start (?!a New)/ }).last().click({ timeout: 4000 });
+    await w.out();
+    await w.tab('Home');
+    await w.page.getByText('It starts with your next match.').waitFor({ timeout: 4000 });
+    await w.tap(/^Club Season/);
+    await row('Season: Club Season');
+    await w.finished({ ...played(WON, await w.now() - 900000), id: new Date(await w.now() + 1000).toISOString() });
+    await w.tab('Home');
+    if ((await sum()) !== '1 of 1 match won') throw new Error(`the next match isn't the first of it: ${await sum()}`);
+    // both joined again, everything is as it was, and the match since
+    await w.tab('History');
+    for (let i = 0; i < 2; i++) {
+      await w.tap('Seasons, ' + (3 - i));
+      await w.tap(/, being played now\./);
+      await w.tap(/^Join to /);
+      await w.tap('Join');
+      await w.sees('Seasons');
+      await w.out();
+    }
+    await gone(/^Season: /);
+    await w.tab('Home');
+    const [won, of] = before.match(/\d+/g).map(Number);
+    if ((await sum()) !== `${won + 1} of ${of + 1} matches won`) throw new Error(`joined, Home says ${await sum()}, and it was ${before}`);
+  },
   'sample matches, and one’s own as they were': async (w) => {
     const close = 'Close the sample matches. Their players and scores are made up.';
     const reads = (words) => w.page.getByText(words, { exact: true }).first().waitFor({ state: 'visible', timeout: 4000 });
@@ -1158,6 +1223,30 @@ const WALKS = {
     if (await w.page.evaluate(() => typeof globalThis.umpireReport === 'string')) throw new Error('the report was made again by itself');
     if (await grey()) throw new Error('Share Report cannot be tapped again');
     await w.out();
+  },
+  /* Coach's Notes by Apple's model (Francisco, 1 January 2027: "The coach notes, on the .pdf report should all be AI"): how far the writing is, under
+     the switch and on the button once it is tapped, whose words they are once it has, and the same on the page that is shared. */
+  'Coach’s Notes say how far Apple’s model is with them, and whose words they are': async (w) => {
+    await w.open('?screen=report&notes=writing');
+    await w.page.getByRole('switch', { name: 'Coach’s Notes' }).waitFor({ state: 'visible', timeout: 4000 });
+    if (!(await w.page.getByLabel('Apple Intelligence is writing them, 2 of 6.').count())) throw new Error('it doesn’t say how far the notes are');
+    await w.tap('Share Report');
+    await w.page.getByText('Writing the Notes, 2 of 6…').first().waitFor({ state: 'visible', timeout: 4000 });
+    await w.page.waitForTimeout(800);
+    if (await w.page.evaluate(() => typeof globalThis.umpireReport === 'string')) throw new Error('the report was made before its notes were written');
+    await w.open('?screen=report&notes=apple');
+    await w.sees({ button: 'Written by Apple Intelligence' });
+    await w.tap('Share Report');
+    await w.page.waitForFunction(() => typeof globalThis.umpireReport === 'string', null, { timeout: 8000 });
+    const made = await w.page.evaluate(() => globalThis.umpireReport);
+    const notes = made.slice(made.indexOf('<h2>Coach’s Notes</h2>'));
+    if (!/^<h2>Coach’s Notes<\/h2><p class="say"><svg class="ai"/.test(notes) || !notes.includes('Written by Apple Intelligence, which read your figures')) throw new Error('the page doesn’t say whose words the notes are');
+    // turned off, they are neither waited for nor there
+    await w.open('?screen=report&notes=writing');
+    await w.page.getByRole('switch', { name: 'Coach’s Notes' }).click();
+    await w.tap('Share Report');
+    await w.page.waitForFunction(() => typeof globalThis.umpireReport === 'string', null, { timeout: 8000 });
+    if ((await w.page.evaluate(() => globalThis.umpireReport)).includes('<h2>Coach’s Notes</h2>')) throw new Error('notes that were turned off are on the page');
   },
   /* Trends, one of the app's places: each figure the way to its closer look, each look the way back, and the singles or doubles alone. */
   'trends, its closer looks, and back': async (w) => {

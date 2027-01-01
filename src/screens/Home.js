@@ -14,6 +14,7 @@ import { afresh } from '../core/setup';
 import { asOpened } from '../core/state';
 import { hours, momentsOf, tellingOf } from '../core/stats';
 import { closeSample } from '../sample';
+import { lookAt, useSeasons } from '../seasons';
 import { useShown } from '../shown';
 import { callHere, calling, setUp } from '../umpire';
 import { Card, Panel } from '../ui/card';
@@ -42,11 +43,11 @@ function SoFar({ match, most, tight, moments }) {
   );
 }
 
-/* How you have done over every match kept, as a player's page says how they have (Player.js): the matches won of those played, the
-   latest of them as dots, the last one last, and how the last few went; then when you last played, and how long you have been on
-   court in all. */
+/* How you have done over every match kept, or those of the season being played once there are seasons (core/seasons.js), as a player's page says
+   how they have (Player.js): the matches won of those played, the latest of them as dots, the last one last, and how the last few went; then when
+   you last played, and how long you have been on court in all. */
 const LATEST = 5;
-function Form({ matches }) {
+function Form({ matches, season }) {
   const T = useType(); // the card's own: it is asked for within it
   const C = useColours();
   const { played, won, minutes } = tallyOf(matches);
@@ -55,7 +56,7 @@ function Form({ matches }) {
   const run = form.findIndex((x) => x !== form[0]) < 0 ? form.length : form.findIndex((x) => x !== form[0]);
   return (
     <>
-      <Tx style={T.soft}>{played === 1 ? 'Match won' : 'Matches won'}</Tx>
+      <Tx style={T.soft}>{`${played === 1 ? 'Match won' : 'Matches won'}${season ? ` · ${season}` : ''}`}</Tx>
       <Tx maxFontSizeMultiplier={1.2} style={[s.won, T.num, { color: C.ink }]} accessibilityRole="header" accessibilityLabel={`${won} of ${played} ${played === 1 ? 'match' : 'matches'} won`}><Tx style={{ color: C.you }}>{won}</Tx>{` of ${played}`}</Tx>
       {form.length > 1 ? (
         <View style={s.form} accessible accessibilityLabel={`Latest results, the last one first: ${form.slice(0, LATEST).map((x) => (x ? 'won' : 'lost')).join(', ')}`}>
@@ -64,6 +65,17 @@ function Form({ matches }) {
         </View>
       ) : null}
       <Tx style={[T.foot, s.last]}>{`Last played ${dayOf(matches[0].id).replace(/ /g, '\u00a0')}${minutes ? `${apart}${hours(minutes)} on court` : ''}`}</Tx>
+    </>
+  );
+}
+
+// A season nothing has been played in yet (Seasons.js), or nothing with a result.
+function Fresh({ name, any }) {
+  const T = useType();
+  return (
+    <>
+      <Tx style={T.title} accessibilityRole="header">{name}</Tx>
+      <Tx style={[T.say, s.under]}>{any ? 'Your results appear here with the first match that has one.' : 'It starts with your next match.'}</Tx>
     </>
   );
 }
@@ -121,6 +133,11 @@ export default function Home({ go, tab }) {
   const [left, right] = [usePaneWidth(true, false), usePaneWidth(true, true)];
   // a match with a result: until there is one, the page is as it is for somebody new
   const decided = matches.some((m) => winnerOf(m) != null);
+  // the season being played, and the one before it while there is nothing in this one yet
+  const [now, before] = useSeasons();
+  const its = now ? now.matches : matches;
+  const begun = its.some((m) => winnerOf(m) != null);
+  useEffect(() => lookAt(null), []); // the other pages are of it again too
   // empty each time, played as the last was; a match is always one's own, whichever were being looked at
   const start = () => { closeSample(); setUp(afresh(setup)); go('new'); };
 
@@ -143,13 +160,14 @@ export default function Home({ go, tab }) {
       </View>
     );
   } else {
-    card = <Card style={s.card}>{decided ? <Form matches={matches} /> : <Said />}</Card>;
+    card = <Card style={s.card}>{!decided ? <Said /> : begun ? <Form matches={its} season={now && now.name} /> : <Fresh name={now.name} any={its.length > 0} />}</Card>;
     // whoever you have played most, as many as there is room for: each the way to their page
-    const most = rosterOf(people, matches).filter((p) => p.played).sort((a, b) => b.played - a.played).slice(0, kind === 'open' ? 5 : 3);
+    const most = rosterOf(people, its).filter((p) => p.played).sort((a, b) => b.played - a.played).slice(0, kind === 'open' ? 5 : 3);
     rest = (
       <View style={s.parts}>
         {trouble && !sample ? <Rows><WatchRow words={trouble} /></Rows> : null}
         {decided && most.length ? <Section title="Played most"><Rows>{most.map((p) => <Row key={p.name} title={p.name} value={right < 330 ? `${p.won} of ${p.played}` : wonWords(p)} label={`${p.name}, won ${p.won} of ${p.played}`} left={<Disc name={p.name} />} opens onPress={() => go('player', p.name)} />)}</Rows></Section> : null}
+        {decided && !begun && before.played ? <Section title="Last season"><Rows><Row title={before.name} value={wonWords(before)} opens onPress={() => { lookAt(before.id); tab('matches'); }} /></Rows></Section> : null}
         {decided ? null : <Welcome />}
       </View>
     );

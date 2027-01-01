@@ -12,8 +12,6 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { addressOf, linkTo, useAccount } from '../account';
 import { ofMatch } from '../core/coach';
-import { rowsIn } from '../core/coached';
-import { partsOf } from '../core/figures';
 import { sideNames, turned, winnerOf } from '../core/match';
 import { namedFor } from '../core/naming';
 import { placeOf, statsFor } from '../core/players';
@@ -47,10 +45,10 @@ function Of({ go, back, match, matches }) {
   const { shown, names, initials, row } = useNamed(theirs);
   // what is written of it names both sides, so theirs is told in the same words, never written again
   const told = useMemo(() => (side ? namedFor(match, names) : shown), [side, match, names, shown]);
-  const { paragraphs, writing } = useSummary(told);
+  const { paragraphs, writing, apple } = useSummary(told);
   const { signedIn, links, busy, trouble } = useAccount();
-  const [view, rows] = useMemo(() => [ofMatch(theirs, statsFor(theirs), winnerOf(theirs)), rowsIn(partsOf(theirs, statsFor(theirs)))], [theirs]);
-  const coach = useCoach(view, rows);
+  const view = useMemo(() => ofMatch(theirs, statsFor(theirs), winnerOf(theirs)), [theirs]);
+  const coach = useCoach(view);
   const covering = useCovering();
   const { look, ground, laid } = covering;
   const [coded, setCoded] = useState(() => choices().code !== false); // on the cover wherever the match has a link, until it is turned off
@@ -73,7 +71,7 @@ function Of({ go, back, match, matches }) {
   const page = useMemo(() => coverPage(shown, cover), [shown, cover]);
   /* Made when it is shared, of the match as it is named, what is written of it and the cover as it stands. What is written is waited for where
      Apple's model is still at it, and so is a photograph still being drawn. */
-  const making = useMaking(() => makeReport(shown, paragraphs, { ...cover, notes: coach.notes }), !!writing || coach.writing || !laid, [side, names, covering.of, code ? code.address : '', JSON.stringify(paragraphs), coach.of].join('|'));
+  const making = useMaking(() => makeReport(shown, paragraphs, { ...cover, notes: coach.notes, apple: !!apple }), !!writing || !!coach.writing || !laid, [side, names, covering.of, code ? code.address : '', JSON.stringify(paragraphs), coach.of].join('|'));
   const kinds = useKinds('report', go, match.id);
   const sized = useSheetOf(kinds.tall);
   const can = signedIn || !!token;
@@ -88,7 +86,7 @@ function Of({ go, back, match, matches }) {
         <Leaf html={page} label={`The report’s cover${initials ? ', with initials' : ''}`} sized={sized} failed={making.failed}>{covering.unseen}</Leaf>
         </>
       )}
-      foot={<Making {...making} />}
+      foot={<Making {...making} notes={coach.writing} />}
       right={(
         <View style={own.parts}>
           {kinds.first}
