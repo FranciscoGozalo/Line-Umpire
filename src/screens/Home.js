@@ -7,18 +7,18 @@ import React, { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useAccount } from '../account';
 import { useAchievements, useSeen } from '../achievements';
+import { useBroker } from '../broker';
 import { useBackup } from '../backup';
 import { freshIn, PATCHES, TO_WIN } from '../core/achievements';
 import { formatWords, isOver, sideLabels, winnerOf } from '../core/match';
 import { rosterOf, statsFor, tallyOf } from '../core/players';
 import { cap } from '../core/report';
-import { afresh } from '../core/setup';
 import { asOpened } from '../core/state';
 import { hours, momentsOf, tellingOf } from '../core/stats';
 import { closeSample } from '../sample';
 import { lookAt, useSeasons } from '../seasons';
 import { useShown } from '../shown';
-import { callHere, calling, setUp } from '../umpire';
+import { callHere, calling, newMatch } from '../umpire';
 import { Card, Panel } from '../ui/card';
 import { useEnd } from '../ui/end';
 import { ClockIcon, GearIcon, PlusIcon, SpeakerIcon, WatchIcon } from '../ui/icons';
@@ -148,7 +148,8 @@ function useLate(asked) {
 
 export default function Home({ go, tab }) {
   const { kind, pad, h, mid } = useShape();
-  const { match: told, matches, people, setup, warm: warming, opens, rules, sample } = useShown();
+  const { groups } = useBroker();
+  const { match: told, matches, people, warm: warming, opens, rules, sample } = useShown();
   const { match, warm } = asOpened({ match: told, warm: warming, opens });
   const trouble = useWatch();
   const { live: followed } = useAccount();
@@ -166,8 +167,8 @@ export default function Home({ go, tab }) {
   const its = now ? now.matches : matches;
   const begun = its.some((m) => winnerOf(m) != null);
   useEffect(() => lookAt(null), []); // the other pages are of it again too
-  // empty each time, played as the last was; a match is always one's own, whichever were being looked at
-  const start = () => { closeSample(); setUp(afresh(setup)); go('new'); };
+  // nobody in it each time but oneself, and played as the last was; a match is always one's own, whichever were being looked at
+  const start = () => { closeSample(); newMatch(groups); go('new'); };
 
   // as tall as its half of an open Duo, else as its words are
   const head = pad.t + 61 + (kind === 'tall' ? 54 : 0); // on an open Duo upright the app's places stand over the title

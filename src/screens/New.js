@@ -1,7 +1,7 @@
 /* New Match, a step at a time, as The Tennis Broker's New Session is (Francisco, 27 December 2026: "The app should have a familiar journey
    like the tennis broker as in with steps before the match, one of them being the rules and configuration of the match etc"): who is
    playing (Who.js), then its rules, whose button starts it on Apple Watch, which keeps its score. The toss is part of the match itself
-   (Opening.js). It starts with nobody in it each time (Home.js); what has been chosen, and the step it is at, are kept while something else
+   (Opening.js). It starts with nobody in it each time but oneself (Home.js); what has been chosen, and the step it is at, are kept while something else
    is opened from it, and by a match called off before it began. */
 import React from 'react';
 import { StyleSheet, View } from 'react-native';

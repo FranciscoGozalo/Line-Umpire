@@ -8,6 +8,7 @@ import { asks, boardOf, editMatch, endMatch, formatOf, formatWords, give, playBe
 import { rivalryOf, rosterOf, tallyOf } from '../src/core/players.js';
 import { pastMatches, sampleFor } from '../src/core/sample.js';
 import { warmBy, warmFor } from '../src/core/score.js';
+import { youOf } from '../src/core/players.js';
 import { afresh, emptySeat, lengths, named, nobody, ruled, rules, seat, seatOf, seatsOf, serverPicked, servers, warmUpFor } from '../src/core/setup.js';
 import { asOpened, opens, takeIn } from '../src/core/state.js';
 import { hours, statsOf } from '../src/core/stats.js';
@@ -341,10 +342,26 @@ test('New Match offers how long a warm-up is where the Watch has one of any leng
   assert.equal(takeIn({ ...mine, minutes: true }, null).minutes, true);
 });
 
-test('a new match has nobody in it, and is played as the last was', () => {
+test('a new match has nobody in it but oneself, and is played as the last was', () => {
   const next = afresh({ ...setup, server: 1, until: 5, step: 1, format: { sets: 1, games: 8 } });
   assert.ok(nobody(next));
   assert.deepEqual([next.kind, next.server, next.format.games, next.until, next.step], ['doubles', 0, 8, undefined, undefined]);
+  // but oneself, where it is known who that is: the partner's place and theirs are still to fill
+  const mine = afresh({ ...setup, server: 1 }, 'Morag');
+  assert.deepEqual([mine.players, emptySeat({ ...mine, kind: 'singles' })], [[['Morag', ''], ['', '']], { side: 1, i: 0 }]);
+});
+
+test('You is whoever has sat there most in the latest ten, if they are still kept', () => {
+  const as = (...names) => names.map((name, i) => ({ id: String(i), setup: { kind: 'doubles', players: [[name, 'Priya'], ['Sam', 'Ewan']] } }));
+  const people = ['Ewan', 'Morag', 'Priya', 'Sam'];
+  assert.equal(youOf(people, []), null);
+  assert.equal(youOf(people, as('', '')), null);
+  // lent for a match, the latest at that; whatever the capitals; those nobody was named in aside
+  assert.equal(youOf(people, as('Ewan', '', 'morag', 'Morag')), 'Morag');
+  assert.equal(youOf(people, as('Ewan', 'Morag')), 'Ewan');
+  // long ago is not now, and somebody taken off the list doesn't come back
+  assert.equal(youOf(people, as(...Array(6).fill('Morag'), ...Array(30).fill('Ewan'))), 'Morag');
+  assert.equal(youOf(people.filter((p) => p !== 'Morag'), as('Morag', 'Morag')), null);
 });
 
 test('every page photographed can be made from the sample', () => {

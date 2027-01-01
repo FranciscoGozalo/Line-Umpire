@@ -78,5 +78,6 @@ export function ruled(setup, id) {
 export const warmUpFor = (setup, minutes) => setupOf({ ...setup, format: { ...setup.format, warmFor: Math.min(WARM.most, Math.max(WARM.least, minutes)) } });
 
 /* A new match has nobody in it (Francisco, 27 December 2026: "a new match should always have empty players, right now it seems to be
-   starting from the last match's value"): only how it is played is as it was. */
-export const afresh = (setup) => setupOf({ ...setup, players: [['', ''], ['', '']], server: 0 });
+   starting from the last match's value") but oneself, where it is known who that is (1 January 2027: "on the "you" section; shouldn't that be pre
+   populated with you already?"; players.js youOf): only how it is played is as it was. */
+export const afresh = (setup, you = '') => setupOf({ ...setup, players: [[you || '', ''], ['', '']], server: 0 });

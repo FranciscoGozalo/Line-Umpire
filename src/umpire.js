@@ -16,6 +16,7 @@ import { TOSS_WAYS, coins, tossWon, tossed, whoFor, words } from './core/calls';
 import { cleanName, closing, isOver, readMatch, sayAgain, setupOf, sideNames, warmed } from './core/match';
 import { playedIn, readRenames, renamed, renaming } from './core/rename';
 import { keptAs, linked, readLinks, readSayings, withSaying } from './core/groups';
+import { youOf } from './core/players';
 import { linesWith, tossLines } from './core/ahead';
 import { heardOf, idsOf, lineId } from './core/lines';
 import { warmBy } from './core/score';
@@ -155,6 +156,17 @@ export function addFrom(group, player) {
   set({ links: linked(state.links, state.people, name, player) });
   keep();
   return name;
+}
+/* New Match: played as the last was, with nobody in it but oneself (core/players.js youOf). Until a match has been played under a name, that is whoever
+   a group in The Tennis Broker says one is, unless they have been taken off the list here. */
+export function newMatch(groups = []) {
+  let you = youOf(state.people, state.matches);
+  const group = state.matches.some((m) => m.setup.players[0][0]) ? null : groups.find((g) => g.me);
+  if (group) {
+    const me = group.players.find((p) => p.id === group.me);
+    if (!state.dropped.includes(keptAs(me.name, { people: state.people, links: state.links, group }))) you = addFrom(group, me);
+  }
+  setUp(afresh(state.setup, you));
 }
 // their matches stay
 export function removePlayer(name) {

@@ -760,9 +760,12 @@ const WALKS = {
     await w.toss();
     await w.hears((x) => x.some((id) => /^toss_(you|to_you|opponent|to_opponent)/.test(id)), 'whoever won, without a name');
   },
-  // Francisco, 27 December 2026: "a new match should always have empty players"
-  'a new match with nobody in it': async (w) => {
+  // Francisco, 27 December 2026: "a new match should always have empty players"; and 1 January 2027: "on the "you" section; shouldn't that be pre populated with you already?"
+  'a new match with nobody in it but you': async (w) => {
     await w.open();
+    await w.tap('New Match');
+    await w.sees({ button: 'You, nobody yet' }); // nothing has been played
+    await w.tap('Close');
     await w.players(['Morag', 'Sam']);
     await w.tap('Start on Apple Watch');
     const { start } = await w.told();
@@ -777,13 +780,25 @@ const WALKS = {
     await w.sees('Morag v Sam');
     await w.out();
     await w.tap('New Match');
-    await w.sees({ button: 'Continue Without Names' });
-    // nor is whoever was chosen for one that was left
-    await w.pick('Morag');
-    await w.sees({ button: 'Continue' });
+    await w.sees({ button: 'You, Morag' });
+    await w.sees({ button: 'Opponent, nobody yet' });
+    // whoever was chosen for one that was left isn't in the next, and whoever is tapped sits opposite
+    await w.pick('Sam');
+    await w.sees({ button: 'Opponent, Sam' });
     await w.tap('Close');
     await w.tap('New Match');
-    await w.sees({ button: 'Continue Without Names' });
+    await w.sees({ button: 'You, Morag' });
+    await w.sees({ button: 'Opponent, nobody yet' });
+    // somebody else with your Watch: a tap takes you out, and the next one chosen sits there
+    await w.pick('Morag');
+    await w.sees({ button: 'You, nobody yet' });
+    await w.pick('Sam');
+    await w.sees({ button: 'You, Sam' });
+    // signed in to The Tennis Broker, before the first match: whoever a group there says you are
+    await w.open('?screen=home&past=0&broker=1');
+    await w.tap('New Match');
+    await w.sees({ button: 'You, Morag' });
+    await w.sees({ button: 'Opponent, nobody yet' });
   },
   // Francisco, 27 December 2026: "The app should have a familiar journey like the tennis broker as in with steps before the match"
   'the steps of a new match, there and back': async (w) => {

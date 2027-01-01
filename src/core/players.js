@@ -85,6 +85,22 @@ export function rosterOf(people, matches) {
   return people.map((name) => ({ played: 0, won: 0, ...done.get(same(name)), name })).sort((a, b) => a.name.localeCompare(b.name, 'en', { sensitivity: 'base' }));
 }
 
+/* Who "You" is: whoever has been in that seat most often in the latest ten matches it was named in, the later of two alike, by the name they go by now;
+   null where nobody has, or where they have been taken off the list since. One match played by somebody else with one's Watch changes nothing. */
+const LATEST = 10;
+export function youOf(people, matches) {
+  const sat = new Map();
+  let n = 0;
+  for (const m of matches) {
+    const name = m.setup.players[0][0];
+    if (!name) continue;
+    if (++n > LATEST) break;
+    sat.set(same(name), (sat.get(same(name)) || 0) + 1); // in the order they were last there
+  }
+  const [most] = [...sat].sort((a, b) => b[1] - a[1]); // the later stays first of two alike
+  return (most && people.find((p) => same(p) === most[0])) || null;
+}
+
 /* One of them: { name, played, won, matches: theirs, the latest first,
      form      whether each of those was won, the latest first; run: how many of the latest went the same way
      more      what else their matches say (moreOf)

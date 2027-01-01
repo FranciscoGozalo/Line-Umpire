@@ -692,7 +692,10 @@ and **the match**, told in a sentence, its points as one line, then its numbers.
   match called off before the Watch has begun it is back at its rules.
 - **It starts with nobody in it** (the same day: "a new match should always have empty players, right now it seems to be starting from the
   last match's value"), each time New Match is pressed, on the Watch too (`afresh` in `src/core/setup.js` and `Match.swift`): only how the
-  last was played stays, singles or doubles and its rules.
+  last was played stays, singles or doubles and its rules. **But you are in it** on iPhone (1 January 2027: "on the "you" section; shouldn't that
+  be pre populated with you already?"; `youOf` in `src/core/players.js`): whoever has sat there most in the latest ten matches, so a Watch lent for
+  one changes nothing; before the first, whoever a group in The Tennis Broker says you are. The first tap on a name then fills the seat opposite.
+  The Watch's own New Match still starts with nobody, until a build changes it.
 - **The match stands on a green card, the rest on panels** (Francisco, once 1.1.0 (7) was on an iPhone: "The app interface looks
   barebones"; `src/ui/card.js`, `matchup.js`, `result.js`). One deep green card to a page, lit from its top corners as The Tennis
   Broker's are, for what the page is about: the match about to begin, with the two sides' head to head; the one being played, its
