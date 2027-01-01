@@ -72,7 +72,8 @@ function Of({ back, patch, match }) {
           {/* a sticker is sewn as large as it is shared, which takes a moment: the patch is there until then */}
           {sticker && drawn !== content ? <PatchPicture id={patch.id} size={(wide * 1040) / 1080} style={{ position: 'absolute', left: (wide * 20) / 1080, top: (wide * 20) / 1080 }} /> : null}
           {sticker ? null : <Soft content={content} />}
-          <Studio ref={studio} content={content} still onDrawn={() => setDrawn(content)} label={saidOf(patch, content)} style={s.view} />
+          {/* in a place of its own, over what is there until then */}
+          <View style={s.view}><Studio ref={studio} content={content} still onDrawn={() => setDrawn(content)} label={saidOf(patch, content)} style={s.view} /></View>
         </View>
       )}
       foot={<Go title="Share Patch" icon={ShareIcon} onPress={share} />}

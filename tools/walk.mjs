@@ -1087,6 +1087,13 @@ const WALKS = {
     await w.sees('Love Match');
     await w.tap('Share Patch');
     await w.sees('Shape');
+    // what is seen is the picture itself, and not the soft bag that is there until it has been drawn
+    await w.page.waitForFunction(() => {
+      const of = [...document.querySelectorAll('iframe[data-drawn]')].at(-1);
+      if (!of) return false;
+      const { left, top, width, height } = of.getBoundingClientRect();
+      return width > 100 && document.elementsFromPoint(left + width / 2, top + height / 2)[0] === of;
+    }, null, { timeout: 9000 }).catch(() => { throw new Error('something lies over the picture to share'); });
     await w.out();
     await w.sees('Love Match');
     await w.tap(/^Morag beat Sam 6–0 6–0\. /); // the match it was won in
