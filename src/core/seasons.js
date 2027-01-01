@@ -1,12 +1,13 @@
 /* Seasons (Francisco, 1 January 2027: "Allow the user to "archive" matches or close/start a season so previous figures don't impact current
    statistics"), as The Tennis Broker has them: a season is a name and the moment it begins, a match is of the season it was played in, and every figure
    is of one season. Starting one closes the one before it. Nothing is deleted or moved: the matches stay in History, an earlier season can be looked
-   at whenever one likes, and joining a season to the one before it undoes it.
+   at whenever one likes, and deleting a season gives its matches to the one before it, or the first one's to the next.
 
      readSeasons(v)                     what was kept of them: [{ id, from (ms, 0 for the first, which has everything before the second), name }], by when they begin
      seasonsIn(starts, matches)         the seasons, the latest first: [{ ...start, to (ms or null), matches, played, won, now: whether it is this one }]; [] with none
      started(starts, matches, { from, name })   starts with another begun then, the first season of all named too where there was none
-     renamedIn(starts, id, name), joined(starts, id)   a season named otherwise, or put back into the one before it
+     renamedIn(starts, id, name), deleted(starts, id)   a season named otherwise, or none any more, with none of its matches lost
+     takesOver(seasons, id)             the season that has them then, of seasonsIn's; null with two, as there are no seasons after
      daysToStart(matches, starts)       the days one could begin with, the latest first: [{ from, id: its latest match, n }]
      nameFor(ms, { taken, to, south })  what one is called until it is called something else
    matches: the latest first, as they are kept; a match's id is when it began. */
@@ -73,8 +74,9 @@ export function started(starts, matches, { from, name, south = false }) {
   return [...before, { id: `s${n}`, from, name: clean(name) || nameFor(from, { taken: before.map((s) => s.name), south }) }];
 }
 export const renamedIn = (starts, id, name) => (clean(name) ? starts.map((s) => (s.id === id ? { ...s, name: clean(name) } : s)) : starts);
-// its matches are the one before's again; with one left there are no seasons
-export const joined = (starts, id) => { const i = starts.findIndex((s) => s.id === id); return i > 0 ? readSeasons(starts.filter((s) => s.id !== id)) : starts; };
+// its matches are the one before's, and the first one's the next's, which then has everything from the start; with one left there are no seasons
+export const deleted = (starts, id) => (starts.some((s) => s.id === id) ? readSeasons(starts.filter((s) => s.id !== id)) : starts);
+export const takesOver = (seasons, id) => { const i = seasons.findIndex((s) => s.id === id); return seasons.length > 2 && i >= 0 ? seasons[i + 1] || seasons[i - 1] : null; };
 
 const MOST = 5;
 export function daysToStart(matches, starts) {

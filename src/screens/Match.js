@@ -9,7 +9,7 @@ import { statsFor } from '../core/players';
 import { longer } from '../core/rules';
 import { taleOf, tellingOf } from '../core/stats';
 import { askSoon } from '../review';
-import { useMatch } from '../shown';
+import { archiveMatch, useMatch } from '../shown';
 import { useUmpire } from '../umpire';
 import { Card, Panel } from '../ui/card';
 import { Effort } from '../ui/effort';
@@ -81,7 +81,7 @@ export function Telling({ match, stats, most = 3, tight, onAll }) {
 }
 
 export default function Match({ go, back, id }) {
-  const { match, matches, sample } = useMatch(id);
+  const { match, matches, archived, sample } = useMatch(id);
   const { kind, h, mid, pad } = useShape();
   const room = usePaneWidth(true, false) - 42;
   const { match: now, start } = useUmpire();
@@ -106,6 +106,7 @@ export default function Match({ go, back, id }) {
       right={(
         <View style={styles.parts}>
           {low ? <Panel style={styles.card}><Wide>{(x) => <Flow match={match} stats={stats} w={x} h={210} draws />}</Wide></Panel> : null}
+          {archived ? <Rows><Row title="Put Match Back" detail="Archived, so it isn’t in your statistics." step onPress={() => archiveMatch(id, false)} /></Rows> : null}
           <MatchPatches id={id} go={go} />
           <Summary match={match} />
           {effort ? <Effort body={stats.body} /> : null}

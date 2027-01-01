@@ -22,7 +22,7 @@ import { themed, useType } from '../ui/theme';
 import { fileDay, stampOf } from '../when';
 
 export default function SharePatch({ back, id }) {
-  const { matches } = useShown();
+  const { all: matches } = useShown();
   const all = useAchievements();
   const [which, from] = String(id).split('@');
   const patch = patchOf(which);

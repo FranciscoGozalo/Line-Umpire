@@ -22,7 +22,8 @@ import { heardOf, idsOf, lineId } from './core/lines';
 import { warmBy } from './core/score';
 import { afresh, without } from './core/setup';
 import { PEOPLE_KEPT, asOpened, calledOn, corrected, leftIn, letGo, letGoIfLeft, newRules, opens, playOnOf, readEnded, readMatches, readRules, readStart, remember, saysOf, startOf, takeIn } from './core/state';
-import { joined, readSeasons, renamedIn, started } from './core/seasons';
+import { archive, bothArchived, readArchived, forgotten } from './core/archive';
+import { deleted, readSeasons, renamedIn, started } from './core/seasons';
 import { closeSample } from './sample';
 import { fileStore } from './store';
 import { forgetSummary, prepareSummary } from './summary';
@@ -43,7 +44,7 @@ function first() {
   const k = previewed || { ...kept.read(), ...played.read() };
   const all = {
     match: readMatch(k.match), ended: readEnded(k.ended), matches: readMatches(k.matches), people: remember([], k.people), gone: Array.isArray(k.gone) ? k.gone : [],
-    dropped: Array.isArray(k.dropped) ? k.dropped : [], links: readLinks(k.links), sayings: readSayings(k.sayings), renames: readRenames(k.renames), seasons: readSeasons(k.seasons), seasonsAt: Number(k.seasonsAt) || 0,
+    dropped: Array.isArray(k.dropped) ? k.dropped : [], links: readLinks(k.links), sayings: readSayings(k.sayings), renames: readRenames(k.renames), seasons: readSeasons(k.seasons), seasonsAt: Number(k.seasonsAt) || 0, archived: readArchived(k.archived),
     cleared: typeof k.cleared === 'string' ? k.cleared : '', sound: k.sound !== false, calls: typeof k.calls === 'string' ? k.calls : '', calledAt: Number(k.calledAt) || 0, says: saysOf(k.says), start: previewed ? previewed.start || null : readStart(k.start), setup: asSetUp(k.setup), arm: armOf(k.arm), twist: armOf(k.twist), minutes: typeof k.minutes === 'boolean' ? k.minutes : null, rules: previewed ? previewed.rules || null : readRules(k.rules), changes: typeof k.changes === 'boolean' ? k.changes : null, caption: (previewed && previewed.caption) || '', rest: (previewed && previewed.rest) || null, warm: (previewed && previewed.warm) || null, opens: null, recorded: 0,
   };
   return previewed ? all : letGoIfLeft(all, Date.now());
@@ -72,10 +73,10 @@ function set(patch) {
 }
 let written = null; // the matches as their file has them
 function keep() {
-  const { match, ended, matches, people, links, sayings, gone, dropped, renames, cleared, sound, calls: called, calledAt, says, start, setup, arm, twist, minutes, rules, changes, seasons, seasonsAt } = state;
+  const { match, ended, matches, people, links, sayings, gone, dropped, renames, cleared, sound, calls: called, calledAt, says, start, setup, arm, twist, minutes, rules, changes, seasons, seasonsAt, archived } = state;
   if (previewed) return;
   if (matches !== written && played.write({ matches })) written = matches;
-  kept.write({ match, ended, matches: matches === written ? undefined : matches, people, links, sayings, gone, dropped, renames, cleared, sound, calls: called, calledAt, says, start, setup, arm, twist, minutes, rules, changes, seasons, seasonsAt });
+  kept.write({ match, ended, matches: matches === written ? undefined : matches, people, links, sayings, gone, dropped, renames, cleared, sound, calls: called, calledAt, says, start, setup, arm, twist, minutes, rules, changes, seasons, seasonsAt, archived });
   lookLater();
 }
 /* A match nobody is playing any more, and one the Watch never began, are let go of: when their time comes, or as the app is
@@ -246,7 +247,9 @@ export const begin = (setup) => send(startOf(setup, Date.now(), setup.until));
 /* One that is over, played on from where it stands by these rules, on the Watch as a new one is (core/rules.js longer: whether it can be). */
 export function playOn(id, format) {
   const match = state.matches.find((m) => m.id === id);
-  if (match && !playing() && !state.start) send(playOnOf(match, format));
+  if (!match || playing() || state.start) return;
+  archiveMatch(id, false); // one being played again counts
+  send(playOnOf(match, format));
 }
 async function send(asked) {
   const start = { ...asked, open: true };
@@ -378,7 +381,7 @@ export function correct(id, change) {
 
 export function forget(id) {
   forgetSummary(id);
-  set({ matches: state.matches.filter((m) => m.id !== id), gone: [...state.gone, id].slice(-GONE) });
+  set({ matches: state.matches.filter((m) => m.id !== id), gone: [...state.gone, id].slice(-GONE), archived: forgotten(state.archived, id) });
   keep();
 }
 
@@ -393,8 +396,19 @@ function season(seasons, at = Date.now()) {
 }
 export const startSeason = (of) => season(started(state.seasons, state.matches, of));
 export const renameSeason = (id, name) => season(renamedIn(state.seasons, id, name));
-export const joinSeason = (id) => season(joined(state.seasons, id));
+export const deleteSeason = (id) => season(deleted(state.seasons, id));
 export const takeSeasons = (list, at) => at > state.seasonsAt && season(readSeasons(list), at);
+
+/* ---------- matches put away (core/archive.js) ---------- */
+
+function putAway(archived) {
+  if (archived === state.archived) return false;
+  set({ archived });
+  keep();
+  return true;
+}
+export const archiveMatch = (id, on) => putAway(archive(state.archived, id, on));
+export const takeArchived = (theirs) => putAway(bothArchived(state.archived, readArchived(theirs)));
 
 /* The same matches kept elsewhere (src/account.js, src/backup.js): what there is here, told of each change of it, and what has come from
    there, taken in. */

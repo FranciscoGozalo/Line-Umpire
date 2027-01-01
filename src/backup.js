@@ -11,7 +11,7 @@ import { cloudKeep, cloudRead, cloudStands, onCloud } from '../modules/umpire';
 import { lacking, takeFrom, together } from './core/sync';
 import { previewed } from './preview';
 import { fileStore } from './store';
-import { listen, stateNow, takeMatches, takeSeasons } from './umpire';
+import { listen, stateNow, takeArchived, takeMatches, takeSeasons } from './umpire';
 
 const SETTLE = 4000;
 const kept = fileStore('backup.json'); // { off, at }
@@ -39,12 +39,13 @@ function keep() {
   const { matches, gone, people } = stateNow();
   const was = there();
   takeSeasons(was.seasons, Number(was.seasonsAt) || 0); // another iPhone's, changed since these were
-  const { seasons, seasonsAt } = stateNow();
+  takeArchived(was.archived);
+  const { seasons, seasonsAt, archived } = stateNow();
   const all = together({ matches, gone }, was.matches);
   if (!all.length) return;
   let full = false;
   for (let n = all.length; n > 0; n = Math.floor(n * 0.8)) {
-    if (cloudKeep(JSON.stringify({ v: 1, at: Date.now(), matches: all.slice(0, n), people, seasons, seasonsAt }))) {
+    if (cloudKeep(JSON.stringify({ v: 1, at: Date.now(), matches: all.slice(0, n), people, seasons, seasonsAt, archived }))) {
       const at = Date.now();
       kept.write({ at });
       set({ at, full, waiting: missing(all) });
@@ -54,10 +55,11 @@ function keep() {
   }
 }
 function restore() {
-  const { matches, people, seasons, seasonsAt } = there();
+  const { matches, people, seasons, seasonsAt, archived } = there();
   const { matches: mine, gone } = stateNow();
   takeMatches({ ...takeFrom({ matches: mine, gone, had: {} }, { matches }), people: Array.isArray(people) ? people.filter((n) => typeof n === 'string') : [] });
   takeSeasons(seasons, Number(seasonsAt) || 0);
+  takeArchived(archived);
   set({ waiting: 0 });
 }
 function turn(on) {
@@ -72,13 +74,14 @@ export function useBackup() {
 
 if (!previewed) {
   let seen = stateNow().matches;
-  let seasons = stateNow().seasons;
+  let { seasons, archived } = stateNow();
   let settle = null;
   listen(() => {
     const now = stateNow();
-    if (now.matches === seen && now.seasons === seasons) return;
+    if (now.matches === seen && now.seasons === seasons && now.archived === archived) return;
     seen = now.matches;
     seasons = now.seasons;
+    archived = now.archived;
     clearTimeout(settle);
     settle = setTimeout(keep, SETTLE);
   });

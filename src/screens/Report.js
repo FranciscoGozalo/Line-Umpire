@@ -31,8 +31,8 @@ import { Page } from '../ui/page';
 import { useKinds } from '../ui/shared';
 
 export default function Report({ go, back, id }) {
-  const { match, matches } = useMatch(id);
-  return match ? <Of key={id} {...{ go, back, match, matches }} /> : null;
+  const { match, matches, archived } = useMatch(id);
+  return match ? <Of key={id} {...{ go, back, match, matches: archived ? [match] : matches }} /> : null;
 }
 function Of({ go, back, match, matches }) {
   /* Whose report it is: yours, or the other side's, with the same match told from theirs. Only where both sides are named, and theirs already

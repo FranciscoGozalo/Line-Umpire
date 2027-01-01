@@ -1,4 +1,4 @@
-/* The patches won (core/achievements.js), over every match there is whatever its season, and the two things kept of them on this iPhone: which
+/* The patches won (core/achievements.js), over every match there is, whatever its season and archived or not, and the two things kept of them on this iPhone: which
    have been seen, as a new one is sewn on in front of you once, and the bag's colour.
 
      useAchievements()   achievementsOf's answer, or null for a moment on the first page, which doesn't wait for it (soon)
@@ -17,7 +17,7 @@ const listen = (fn) => { listeners.add(fn); return () => listeners.delete(fn); }
 const tell = () => { for (const fn of listeners) fn(); };
 
 export function useAchievements({ soon } = {}) {
-  const { matches } = useShown();
+  const { all: matches } = useShown(); // those archived too: what was won is won
   // a hundred matches take a moment to go through the first time: the app's first page is there before they have been
   const [now, setNow] = useState(!soon || !!previewScreen);
   useEffect(() => { if (now) return undefined; const wait = setTimeout(() => setNow(true), 60); return () => clearTimeout(wait); }, []);

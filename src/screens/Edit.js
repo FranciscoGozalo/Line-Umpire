@@ -22,7 +22,7 @@ const SETS = ['First set', 'Second set', 'Final set'];
 export default function Edit({ back, id }) {
   const s = useS();
   const T = useType();
-  const { matches, people } = useShown();
+  const { all: matches, people } = useShown();
   const match = matches.find((m) => m.id === id);
   const had = useMemo(() => (match ? resultOf(match).sets : []), [match]);
   const [setup, setSetup] = useState(match && match.setup);

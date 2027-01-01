@@ -18,7 +18,7 @@ const MOST = 20; // matches listed
 export default function Patch({ go, back, id }) {
   const T = useType();
   const { h } = useShape();
-  const { matches } = useShown();
+  const { all: matches } = useShown();
   const all = useAchievements();
   const [which, from] = String(id).split('@');
   const patch = patchOf(which);

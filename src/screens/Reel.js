@@ -88,7 +88,7 @@ export default function Reel({ go, back, id }) {
   return match ? <Of key={id} {...{ go, back, match }} /> : null;
 }
 function Of({ go, back, match }) {
-  const { matches, recorded } = useShown();
+  const { all: matches, recorded } = useShown();
   const minutes = useMemo(() => statsOf(match).minutes, [match]);
   const where = useConditions(match, minutes);
   const { shown, initials, row } = useNamed(match);

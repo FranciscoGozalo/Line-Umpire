@@ -1,7 +1,7 @@
 // Seasons (src/core/seasons.js): which matches are whose, what they are called, and that nothing is ever lost by starting one
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { daysToStart, inSouth, joined, nameFor, readSeasons, renamedIn, seasonsIn, started } from '../src/core/seasons.js';
+import { daysToStart, deleted, inSouth, nameFor, readSeasons, renamedIn, seasonsIn, started, takesOver } from '../src/core/seasons.js';
 import { trendMatches } from '../src/core/sample.js';
 import { trendsOf } from '../src/core/trends.js';
 
@@ -36,18 +36,26 @@ test('one begun with the next match has none until it is played, and then that o
   assert.equal(seasonsIn(starts, [next, ...matches])[0].matches[0], next);
 });
 
-test('never begun before the one being played, renamed, and joined again with nothing lost', () => {
+test('never begun before the one being played, renamed, and any of them deleted with nothing lost', () => {
   const one = started([], matches, { from, name: 'Second' });
   assert.equal(started(one, matches, { from: from - 1, name: 'Third' }), one);
   const two = started(one, matches, { from: from + 86400000 * 3, name: 'Third' });
   assert.deepEqual(two.map((s) => s.id), ['s0', 's1', 's2']);
   assert.deepEqual(renamedIn(two, 's1', '  Club   season ').map((s) => s.name)[1], 'Club season');
   assert.equal(renamedIn(two, 's1', '  '), two);
-  const back = joined(two, 's1');
+  const back = deleted(two, 's1');
   assert.deepEqual(back.map((s) => s.name), [two[0].name, 'Third']);
   assert.equal(seasonsIn(back, matches).reduce((n, s) => n + s.matches.length, 0), matches.length);
-  assert.deepEqual(joined(back, 's2'), [], 'the last of them joined, there are no seasons');
-  assert.equal(joined(two, 's0'), two, 'the first has none before it');
+  assert.deepEqual(deleted(back, 's2'), [], 'with one left there are no seasons');
+  assert.deepEqual(deleted(back, 's0'), [], 'nor whichever of the two it is');
+  assert.equal(deleted(two, 's9'), two);
+  // the first one's matches are the next one's, and the others' the one before's
+  const all = seasonsIn(two, matches);
+  const first = deleted(two, 's0');
+  assert.deepEqual(first.map((s) => [s.id, s.from]), [['s1', 0], ['s2', two[2].from]]);
+  assert.equal(seasonsIn(first, matches)[1].matches.length, all[1].matches.length + all[2].matches.length);
+  assert.deepEqual(['s2', 's1', 's0'].map((id) => takesOver(all, id).id), ['s1', 's0', 's1']);
+  assert.equal(takesOver(seasonsIn(back, matches), 's2'), null);
   assert.deepEqual(readSeasons(JSON.parse(JSON.stringify(two))), two);
 });
 

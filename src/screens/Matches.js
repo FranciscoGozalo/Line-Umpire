@@ -1,16 +1,16 @@
 /* History, the last of the app's places (ui/tabs.js): the matches played, month by month, each a small scoreboard, yours first, opened
-   with a tap and deleted with a swipe. The singles or the doubles alone, those of one season once there are any (Seasons.js), the best there has been of each thing (Records.js), and a year
+   with a tap, deleted with a swipe to the left and archived with one to the right (Archived.js has those). The singles or the doubles alone, those of one season once there are any (Seasons.js), the best there has been of each thing (Records.js), and a year
    of them (Year.js). On an open iPhone Duo on its side the list is one half and the match picked the other. Who has played them is
    Players' (Players.js), and how their tennis is changing Trends' (Trends.js). */
 import React, { useMemo, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { AccessibilityInfo, StyleSheet, View } from 'react-native';
 import { kindsIn, monthsOf, ofKind, recordsOf, yearOf, yearsOf } from '../core/history';
 import { resultOf } from '../core/match';
 import { statsFor, tallyOf } from '../core/players';
 import { hours } from '../core/stats';
 import { chooseFrom } from '../several';
 import { useSeason } from '../seasons';
-import { forget, useShown } from '../shown';
+import { archiveMatch, forget, useShown } from '../shown';
 import { Panel } from '../ui/card';
 import { Opening } from '../ui/drawn';
 import { GearIcon, ReportIcon, ShareIcon } from '../ui/icons';
@@ -32,7 +32,7 @@ let kindKept = 'all'; // which matches were looked at last
 export default function Matches({ go, back, tab, root }) {
   const T = useType();
   const big = useBig();
-  const { sample } = useShown();
+  const { sample, away } = useShown();
   const { matches: its, every, seasons, at } = useSeason();
   const [kind_, setKind] = useState(kindKept);
   const kinds = useMemo(() => kindsIn(its), [its]);
@@ -57,21 +57,23 @@ export default function Matches({ go, back, tab, root }) {
     idOf: (m) => m.id,
     question: (m) => ({ title: 'Delete This Match?', message: resultOf(m).words, confirm: 'Delete' }),
     onDelete: (m) => forget(m.id),
-    row: (m, { closeFirst, remove }) => (
-      <Result match={m} tight={tight} picked={open && match === m} onPress={closeFirst(() => (open ? pick(m.id) : go('match', m.id)))} actions={[{ name: 'delete', label: 'Delete' }]} onAction={remove} />
+    right: { word: 'Archive', on: (m) => { archiveMatch(m.id, true); AccessibilityInfo.announceForAccessibility('Archived'); } },
+    row: (m, { closeFirst, remove, aside }) => (
+      <Result match={m} tight={tight} picked={open && match === m} onPress={closeFirst(() => (open ? pick(m.id) : go('match', m.id)))} actions={[{ name: 'archive', label: 'Archive' }, { name: 'delete', label: 'Delete' }]} onAction={(what) => (what === 'archive' ? aside() : remove())} />
     ),
   });
-  const list = every.length ? (
+  const list = every.length || away.length ? (
       <View style={own.parts}>
         <SeasonChoice go={go} />
-        {its.length ? null : <Tx style={T.say}>{`No matches yet in ${at.name}. Your next one is its first.`}</Tx>}
+        {its.length ? null : <Tx style={T.say}>{at ? `No matches yet in ${at.name}. Your next one is its first.` : 'Every match you’ve played is archived.'}</Tx>}
         {kinds.length ? <Choice label="Which matches" value={only} onChange={(v) => { kindKept = v; setKind(v); }} options={kinds} /> : null}
         {matches.length > 1 ? <Panel style={own.sum}><Figures of={[[tally.played, 'Played'], [tally.won, 'Won'], [hours(tally.minutes), 'On court']]} /></Panel> : null}
-        {sample && !records && !year ? null : (
+        {sample && !records && !year && !away.length ? null : (
           <Rows>
             {records && matches.length > 1 ? <Row title="Records" value={records} opens onPress={() => go('records', only)} label={`Records, ${records}`} /> : null}
             {year ? <Row title="Your Year" value={year} opens onPress={() => go('year', year)} /> : null}
             {sample ? null : <Row title="Seasons" value={seasons.length || null} opens onPress={() => go('seasons')} label={seasons.length ? `Seasons, ${seasons.length}` : 'Seasons'} />}
+            {away.length ? <Row title="Archived" value={away.length} opens onPress={() => go('archived')} label={`Archived, ${away.length}`} /> : null}
           </Rows>
         )}
         {months.reduce(({ at: from, out }, x) => ({ at: from + x.matches.length, out: [...out, <Section key={x.key} title={`${monthWords(x)}${x.played > 1 ? `${big ? '\n' : ' · '}${wonWords(x)}` : ''}`}><Panel>{rows.slice(from, from + x.matches.length)}</Panel></Section>] }), { at: 0, out: [] }).out}

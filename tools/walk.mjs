@@ -80,6 +80,21 @@ class Walk {
   }
   // one of the app's places, along its foot (ui/tabs.js)
   async tab(name) { await this.page.getByRole('tab', { name, exact: true }).first().click({ timeout: 4000 }); }
+  // a row dragged aside by so many points, to the left below zero, as a finger does it: held still before it is let go, so that it isn't a flick
+  async swipe(label, by) {
+    const it = this.page.getByRole('button', { name: label, exact: typeof label === 'string' }).last();
+    // clear of the buttons over the page; and across, as it was: a browser scrolls a row that is open back to its own edge, which iPhone has no way to
+    await it.evaluate((x) => { x.scrollIntoView({ block: 'center' }); for (let p = x.parentElement; p; p = p.parentElement) p.scrollLeft = 0; }, null, { timeout: 4000 });
+    const { x, y, width, height } = await it.boundingBox({ timeout: 4000 });
+    const from = Math.max(30, Math.min(this.page.viewportSize().width - 30, by < 0 ? x + width - 20 : x + 20));
+    // a touch and not a mouse, whose letting go is a click too
+    this.finger ||= await this.page.context().newCDPSession(this.page);
+    const touch = (type, at, off = 0) => this.finger.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x: at, y: y + height / 2 + off }] });
+    await touch('touchStart', from);
+    for (let i = 1; i <= 8; i++) await touch('touchMove', from + (by * i) / 8);
+    for (let i = 0; i < 3; i++) await touch('touchMove', from + by, i % 2);
+    await touch('touchEnd');
+  }
   // a row that is ticked
   async pick(label) { await this.page.getByRole('checkbox', { name: label }).first().click({ timeout: 4000 }); }
   async sees(what) {
@@ -1127,20 +1142,69 @@ const WALKS = {
     await w.finished({ ...played(WON, await w.now() - 900000), id: new Date(await w.now() + 1000).toISOString() });
     await w.tab('Home');
     if ((await sum()) !== '1 of 1 match won') throw new Error(`the next match isn't the first of it: ${await sum()}`);
-    // both joined again, everything is as it was, and the match since
+    // both deleted, from its page and then with a swipe in the list, everything is as it was, and the match since
     await w.tab('History');
     for (let i = 0; i < 2; i++) {
       await w.tap('Seasons, ' + (3 - i));
-      await w.tap(/, being played now\./);
-      await w.tap(/^Join to /);
-      await w.tap('Join');
+      if (i) { await w.swipe(/, being played now\./, -260); } else { await w.tap(/, being played now\./); await w.tap('Delete Season'); }
+      await w.page.getByText('No match is deleted.').last().waitFor({ timeout: 4000 });
+      await w.page.getByRole('button', { name: 'Delete', exact: true }).last().click({ timeout: 4000 });
       await w.sees('Seasons');
       await w.out();
     }
     await gone(/^Season: /);
     await w.tab('Home');
     const [won, of] = before.match(/\d+/g).map(Number);
-    if ((await sum()) !== `${won + 1} of ${of + 1} matches won`) throw new Error(`joined, Home says ${await sum()}, and it was ${before}`);
+    if ((await sum()) !== `${won + 1} of ${of + 1} matches won`) throw new Error(`deleted, Home says ${await sum()}, and it was ${before}`);
+  },
+  'a match is archived with a swipe to the right, counts nowhere, and is put back': async (w) => {
+    const sum = async () => { const all = await w.page.getByRole('header').or(w.page.getByRole('heading')).evaluateAll((x) => x.map((e) => e.getAttribute('aria-label') || e.textContent)); return (all.find((t) => / won$/.test(t)) || '').trim(); };
+    const count = () => w.page.getByRole('button', { name: /^Archived, / }).last().getAttribute('aria-label', { timeout: 4000 });
+    await w.open('?screen=home&past=trend');
+    const before = await sum();
+    const [won, of] = before.match(/\d+/g).map(Number);
+    await w.tab('History');
+    const results = () => w.page.getByRole('button', { name: /\b(beat|played|retired)\b/ });
+    const all = await results().count();
+    const latest = await results().first().getAttribute('aria-label');
+    // a short swipe shows Archive, and a tap on the row closes it again; a long one archives it there and then
+    await w.swipe(latest, 100);
+    await w.page.getByText('Archive', { exact: true }).first().waitFor({ state: 'visible', timeout: 4000 });
+    if (!(await results().first().getAttribute('aria-label')).startsWith(latest)) throw new Error('the swipe opened it');
+    await results().first().click();
+    await w.sees({ button: latest });
+    await w.swipe(latest, 300);
+    if ((await count()) !== 'Archived, 1') throw new Error(`History says ${await count()}`);
+    if ((await results().count()) !== all - 1) throw new Error('it is still among the others');
+    await w.tab('Home');
+    const then = await sum();
+    if (!then.includes(` of ${of - 1} `)) throw new Error(`Home says ${then}, and it was ${before}`);
+    // it has its page, which says so, and can be archived and put back from Every Number too
+    await w.tab('History');
+    await w.tap('Archived, 1');
+    await w.tap(latest);
+    await w.page.getByText('Archived, so it isn’t in your statistics.').waitFor({ timeout: 4000 });
+    await w.tap(/^Put Match Back/);
+    await w.out();
+    await w.sees('History');
+    // with Archive touched, once it shows
+    await w.swipe(latest, 100);
+    await w.page.getByText('Archive', { exact: true }).first().click({ timeout: 4000 });
+    if ((await count()) !== 'Archived, 1') throw new Error('not with Archive touched');
+    await w.tap('Archived, 1');
+    await w.swipe(latest, 300);
+    await w.tap(latest);
+    await w.tap(/^Every Number/);
+    await w.tap(/^Archive Match/);
+    if ((await count()) !== 'Archived, 1') throw new Error('not from Every Number');
+    // the last one put back, there is nothing to show
+    await w.tap('Archived, 1');
+    await w.swipe(latest, 300);
+    await w.sees({ button: latest });
+    if (await w.page.getByRole('button', { name: /^Archived, / }).count()) throw new Error('there is still an Archived row');
+    await w.tab('Home');
+    if ((await sum()) !== before) throw new Error(`put back, Home says ${await sum()}, and it was ${before}`);
+    if (!won) throw new Error('nothing won');
   },
   'sample matches, and one’s own as they were': async (w) => {
     const close = 'Close the sample matches. Their players and scores are made up.';

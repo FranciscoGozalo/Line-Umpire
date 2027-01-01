@@ -258,7 +258,9 @@ tennis broker"), wherever it is given whole (`src/core/brand.js`); under its ico
   statistics"; `src/core/seasons.js`, `src/seasons.js`, `src/screens/Seasons.js`, `src/ui/season.js`), as The Tennis Broker has them: a name and
   the moment it begins, kept beside the matches, which aren't touched. A match is of the season it was played in, and every figure is of one
   season: Home's card and Played Most, Trends with what Apple Intelligence makes of it, Players and each of their pages, History with its sums
-  and Records. Starting one closes the one before it; joining it to that one undoes it, and with one left there are no seasons.
+  and Records. Starting one closes the one before it. Any of them can be deleted, from its page or with a swipe to the left among them (Francisco, the
+  same day: "I saw no way to remove/delete a season I previously created"; it had said Join to the one before, and the first one couldn't be): its
+  matches are then the one before's, or the first one's the next one's, and with one left there are no seasons. No match is ever deleted with one.
   - *Until one is started* nothing says so but the row Seasons in History. From then on the season's name stands over Trends, Players, a player
     and History, and a tap on it gives the others, All Matches, and Seasons…, for all of them at once. Home is always of the one being played,
     and going there puts the others back to it, so nobody is left looking at last year.
@@ -266,11 +268,18 @@ tennis broker"), wherever it is given whole (`src/core/brand.js`); under its ico
     called by the time of year, as in The Tennis Broker (turned round south of the equator, by iPhone's time zone), and by its year where that is
     taken, which a season begun in January after one in December is; any other name can be given it.
   - *A season nothing has been played in yet* says that it starts with the next match, with the last one a tap away.
-  - One of these, and not single matches put away out of sight: an archive of picked matches would have to be kept up by hand, and a figure
-    would then be of matches nobody can name. Your Year and the reports are of the matches they say, whatever their season, and a reel's story
-    still knows how the same two have met before.
   - They go to one's iCloud with the matches, the later change standing between two iPhones; not to the account on the server, which has no
-    place for them. The sample matches have none.
+    place for them. The sample matches have none. Your Year and the reports are of the matches they say, whatever their season, and a reel's
+    story still knows how the same two have met before.
+- **Archived matches** (Francisco, 1 January 2027: "nor a way to archive individual matches. The swiper left deletes perhaps swipe right
+  archives?"; `src/core/archive.js`, `src/screens/Archived.js`, `src/ui/swipeRow.js`): a match swiped to the right in History, or Archive Match
+  under Every Number, is out of the list and of every figure: Home, Trends, Players, Records, Your Year, the seasons and the report of several. It
+  is done at once, as it is undone as easily: the row *Archived* in History, there while there are any, has them, and a swipe to the right puts one
+  back. Its own page is as it was, with its reel and its report, and says that it is archived.
+  - *What it won stays won*: a patch is sewn on for good, and how the same two have met before is still known to a reel.
+  - One played on after all counts again. One deleted is gone from there too.
+  - They are kept as when each was archived or put back, so of two iPhones' the later word on each match stands; in one's iCloud with the matches,
+    and, as the seasons, not on the account, where the website goes on showing every match.
 - **Achievements** (Francisco, 1 January 2027: "a trophy Room or something for stuff like a match without double faults, winning clean… Each should
   have its own badge", "they must look like jacket patches, stitching etc.… They should be hard to attain and once attained should be shareable",
   "Instead of calling it the trophy room change to something else, like achievements"; then, of the mock, "Yes, build Achievements";
@@ -1288,6 +1297,11 @@ broker uses, what should vary, where required is the text"; "scores are always t
   app archived by GitHub's Mac from 555d2cb, run 52609440775, and signed here), on Francisco's "Do everything yourself": "Tennis Umpire" under
   the icon; the double pinch a let while Raised Arm is on; Double Twist for an ace, with Practise and its readings; Receiving Side asked once a set
   in doubles; the heart's line kept all through a match. The same runtime as 1.5.0 (16) and (17), so an update reaches the three.
+- **The twenty-seventh update to 1.5.0**, sent on 1 January 2027 at 11:44 UTC to builds 16 to 24 (update group
+  `db47efe7-83f6-4de4-bf23-df914361c637`, from `claude/umpire` 38a65ef; JavaScript only; Francisco: "Yes, build Achievements and send the
+  update", then "Send everything to TestFlight"): Achievements with its nineteen patches, New Match with you in your seat, and a reel's date clear of
+  the app's name (all above). Checked here: 554 tests and the Watch's 95, and 64 walks. On GitHub's Mac (run 53130547179) the bag, its colours, the
+  patches and both shared pictures as iOS draws them; the sticker, seen empty there while it was being sewn, has the patch under it until it is done.
 - **The twenty-sixth update to 1.5.0**, sent on 1 January 2027 at 09:58 UTC to builds 16 to 24 (update group
   `c7d507a5-cf03-4253-8638-540dbd31f8ad`, from `claude/umpire` fc13580; JavaScript only; Francisco: "Allow the user to "archive" matches or
   close/start a season so previous figures don't impact current statistics" and "The coach notes, on the .pdf report should all be AI"): seasons,

@@ -5,7 +5,7 @@ import { StyleSheet, View } from 'react-native';
 import { formatWords, resultOf, sideLabels } from '../core/match';
 import { partsOf, unseenWords } from '../core/figures';
 import { long, momentsOf, playersTable, statsOf } from '../core/stats';
-import { forget, useMatch } from '../shown';
+import { archiveMatch, forget, useMatch } from '../shown';
 import { useAsk } from '../ui/ask';
 import { Panel } from '../ui/card';
 import { Effort } from '../ui/effort';
@@ -63,7 +63,7 @@ function PlayerByPlayer({ table, tight }) {
 export default function Numbers({ back, home, id }) {
   const s = useS();
   const T = useType();
-  const { match } = useMatch(id);
+  const { match, archived } = useMatch(id);
   const tight = useShape().kind === 'low';
   const [ask, sheet] = useAsk();
   if (!match) return null;
@@ -75,6 +75,7 @@ export default function Numbers({ back, home, id }) {
   const unseen = unseenWords(stats);
   const calm = stats.calm;
   const { words } = resultOf(match);
+  const aside = () => { archiveMatch(id, !archived); home('matches'); };
   const remove = () => ask({ title: 'Delete This Match?', message: words, confirm: 'Delete', onConfirm: () => { home('matches'); forget(id); } });
   return (
     <>
@@ -94,7 +95,7 @@ export default function Numbers({ back, home, id }) {
             {parts.map((p) => <Section key={p.id} title={p.title} footer={p.footer}><Sides names={names} rows={p.rows} tight={tight} /></Section>)}
             {moments.length ? <Section title="Moments"><Rows>{moments.map((m) => <Row key={m.label} title={m.label} detail={m.line} value={m.big} />)}</Rows></Section> : null}
             <Effort body={stats.body} match={match} stats={stats} footer={`${calm ? `Your heart rate averaged ${calm.big} on break points and at deuce, and ${calm.rest} on other points. ` : ''}Only you can see this, unless you add it to a reel.`} />
-            <Section footer={`${whenWords(id)} · ${long(stats.minutes)} · ${formatWords(match.setup.format)}`}><Rows><Row title="Delete Match" danger onPress={remove} /></Rows></Section>
+            <Section footer={`${whenWords(id)} · ${long(stats.minutes)} · ${formatWords(match.setup.format)}`}><Rows><Row title={archived ? 'Put Match Back' : 'Archive Match'} detail={archived ? 'It counts in your statistics again.' : 'It stays in History, out of your statistics.'} step onPress={aside} /><Row title="Delete Match" danger onPress={remove} /></Rows></Section>
           </View>
         )}
       />
