@@ -67,7 +67,7 @@ class Walk {
   async tap(label) {
     try { await this.page.getByRole('button', { name: label, exact: typeof label === 'string' }).last().click({ timeout: 4000 }); } catch (e) {
       const there = await this.page.evaluate(() => [...document.querySelectorAll('[role=button]')].map((b) => b.getAttribute('aria-label') || b.textContent).filter(Boolean).slice(0, 14).join(' · ')).catch(() => '');
-      throw new Error(`can't tap ${label}; there is: ${there || 'nothing to tap'}`);
+      throw new Error(`can't tap ${label}; there is: ${there || 'nothing to tap'}${args.includes('--why') ? `\n${e.message}` : ''}`);
     }
   }
   // the way out of the page in front: Back, or Close on the first page of a sheet (ui/sheet.js) and on a journey's
