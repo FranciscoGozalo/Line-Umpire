@@ -12,12 +12,14 @@ import { Page, useShape } from '../ui/page';
 import { PatchPicture } from '../ui/patch';
 import { whole } from '../ui/summary';
 import Gift from './Gift';
-import { useType } from '../ui/theme';
+import { useColours, useType } from '../ui/theme';
 import { dayOf } from '../when';
 
 const MOST = 20; // matches listed
+const together = (words) => whole(words).replace(/ (\S+) (\S+)$/, '\u00a0$1\u00a0$2'); // its last three words on one line
 export default function Patch({ go, back, id }) {
   const T = useType();
+  const C = useColours();
   const { h } = useShape();
   const { all: matches } = useShown();
   const all = useAchievements();
@@ -37,6 +39,7 @@ export default function Patch({ go, back, id }) {
           <View style={s.words}>
             <Tx style={[T.title, s.middle]} accessibilityRole="header">{patch.name}</Tx>
             <Tx style={[T.say, s.middle]}>{whole(won.length ? patch.done : patch.what)}</Tx>
+            <Tx style={[T.soft, s.middle, s.story, { color: C.ink }]}>{together(patch.story)}</Tx>
             {patch.odds ? <Tx style={[T.foot, s.middle]}>{patch.odds}</Tx> : null}
           </View>
         </View>
@@ -62,5 +65,6 @@ const s = StyleSheet.create({
   top: { alignItems: 'center', gap: 14, paddingTop: 4, paddingBottom: 6 },
   words: { gap: 6, paddingHorizontal: 8, alignItems: 'center' },
   middle: { textAlign: 'center' },
+  story: { maxWidth: 340, marginVertical: 4 },
   parts: { gap: 18 },
 });

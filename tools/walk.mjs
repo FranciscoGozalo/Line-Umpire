@@ -1094,10 +1094,41 @@ const WALKS = {
       const { left, top, width, height } = of.getBoundingClientRect();
       return width > 100 && document.elementsFromPoint(left + width / 2, top + height / 2)[0] === of;
     }, null, { timeout: 9000 }).catch(() => { throw new Error('something lies over the picture to share'); });
+    if (!(await w.page.frameLocator('iframe[data-drawn]').last().locator('canvas').count())) throw new Error('there is no picture');
+    await w.page.getByRole('radio', { name: 'Sticker' }).click({ timeout: 4000 });
     await w.out();
     await w.sees('Love Match');
     await w.tap(/^Morag beat Sam 6–0 6–0\. /); // the match it was won in
     await row(/^Love Match patch\. /);
+  },
+  'the whole bag is there to share once there is a patch on it, and says what is on it': async (w) => {
+    await w.open();
+    const from = await w.now() - 9000000;
+    await w.finished(games('1010101011' + '1010101011', from)); // one that gives none
+    await w.tap(/^Achievements/);
+    await w.sees('Achievements');
+    await w.page.getByText('Each patch you win is sewn on your bag.', { exact: true }).waitFor({ timeout: 4000 });
+    if (await w.page.getByRole('button', { name: 'Share Bag' }).count()) throw new Error('an empty bag is there to share');
+    await w.out();
+    const bag = async (label) => {
+      await w.tap(/^Achievements/);
+      await w.tap('Share Bag');
+      await w.sees('Shape');
+      const there = () => w.page.evaluate(() => [...document.querySelectorAll('iframe[data-drawn]')].map((x) => x.title)); // (the bag on the page behind it is one too)
+      for (const until = Date.now() + 9000; !(await there()).includes(label);) { if (Date.now() > until) throw new Error(`it says ${(await there()).join(' · ')}`); await new Promise((ok) => setTimeout(ok, 100)); }
+      for (const [name, there] of [['Story', 1], ['Post', 1], ['Sticker', 0]]) if ((await w.page.getByText(name, { exact: true }).count() > 0) !== !!there) throw new Error(`${name}: ${there ? 'isn’t' : 'is'} there`);
+      await w.out(); await w.out();
+    };
+    await w.finished(games('111111' + '0111111', from + 2400000));
+    // the last thing shared was a sticker, which a whole bag can't be
+    await w.tap(/^Achievements/);
+    await w.tap(/^Doughnut\. .* Once\.$/);
+    await w.tap('Share Patch');
+    await w.page.getByRole('radio', { name: 'Sticker' }).click({ timeout: 4000 });
+    await w.out(); await w.out(); await w.out();
+    await bag('A tennis bag with 3 patches on it. The best of my tennis is still to come. All 12 still to win.');
+    await w.finished(games('000000' + '000000', from + 5400000));
+    await bag('A tennis bag with 6 patches on it. The best of my tennis, and the bits we don’t talk about. 3 of 12 won.');
   },
   'Pride is sewn on with three taps, kept, and there to share, whatever was won': async (w) => {
     const sewn = () => w.page.getByText('Sewn on your bag', { exact: true }).waitFor({ timeout: 4000 });

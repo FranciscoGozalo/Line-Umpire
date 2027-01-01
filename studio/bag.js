@@ -6,7 +6,8 @@
      brought(id, data)          one of its three pictures (src/studio/bagged.js): photo, where (red: its leather, blue: the zips' pulls, green: the shadow they throw),
                                 and patches (all of them, small, as tools/patches.mjs draws them)
      waitsBag(), broughtBag()   whether one is still on its way, and once none is
-     drawBag(canvas, content)   as it is once everything is sewn on
+     drawBag(canvas, content, soon)  as it is once everything is sewn on; answers whether it is as fine as it gets, which with soon it may not be yet: one
+                                patch shown close is sewn as large as it is there, a second or so on an old iPhone
      sewing(canvas, content)    the same with its new patch still to be sewn, there to see at once; answers begin(), which works its stitches out (a
                                 second or more on an old iPhone), and answers (ms) → whether it is done */
 import { PATCHES } from './patches.js';
@@ -47,6 +48,23 @@ function ready(id) {
   }
   return small.get(id);
 }
+/* the same with its colours gone, and no brighter than the leather round it: of a picture that is close on one patch, that one alone has its colours */
+const ash = new Map();
+function greyed(id) {
+  if (!ash.has(id)) {
+    const c = canvasOf(CELL, CELL);
+    const g = c.getContext('2d');
+    g.drawImage(ready(id), 0, 0);
+    const p = g.getImageData(0, 0, CELL, CELL);
+    const d = p.data;
+    for (let o = 0; o < d.length; o += 4) { const v = (0.2126 * d[o] + 0.7152 * d[o + 1] + 0.0722 * d[o + 2]) * 0.41 + 34; d[o] = v * 0.95; d[o + 1] = v * 1.03; d[o + 2] = v; }
+    g.putImageData(p, 0, 0);
+    ash.set(id, c);
+  }
+  return ash.get(id);
+}
+let fine = { id: null }; // the one shown close, as large as it is there, kept while the bag's colour or the picture's shape is changed
+const FINE = 480;
 export function large(id, size) {
   const c = canvasOf(size, size);
   sew(c.getContext('2d'), size, workOf(id));
@@ -226,7 +244,7 @@ function blank(canvas, { scene, view, tall }) {
 function bare(canvas, content) {
   const { g, w, h } = blank(canvas, content);
   photograph(g, w, h, content.view, content.look);
-  for (const { id, at } of content.on) patchOn(g, content.view, w / content.view.w, ready(id), at);
+  for (const { id, at } of content.on) patchOn(g, content.view, w / content.view.w, content.shown ? greyed(id) : ready(id), at);
   return { g, w, h };
 }
 
@@ -274,17 +292,26 @@ function words(g, w, h, { scene, name, means, line, foot, look }) {
   g.fillText(foot, x + gap, at);
 }
 
-export function drawBag(canvas, content) {
+export function drawBag(canvas, content, soon = false) {
   if (content.scene === 'sticker') {
     const { g, w, h } = blank(canvas, content);
     g.clearRect(0, 0, w, h);
     g.drawImage(large(content.on[0].id, w - 40), 20, 20);
-    return canvas;
+    return true;
   }
   const { g, w, h } = bare(canvas, content);
   if (content.sew) patchOn(g, content.view, w / content.view.w, large(content.sew.id, 760), content.sew.at);
+  const { shown } = content;
+  const rough = !!shown && soon && fine.id !== shown.id;
+  if (shown) {
+    if (!rough && fine.id !== shown.id) fine = { id: shown.id, art: large(shown.id, FINE) };
+    patchOn(g, content.view, w / content.view.w, rough ? ready(shown.id) : fine.art, shown.at);
+  }
+  // in a story the words are over the bag itself, or over the sky
+  if (shown && content.scene === 'story') { shade(g, w, 0, 760, 0.62, 0.5); shade(g, w, h, h - 420, 0.86, 0.9); }
+  if (content.whole && content.scene === 'story') shade(g, w, 0, h * 0.5, 0.66, 0.55);
   if (content.name) words(g, w, h, content);
-  return canvas;
+  return !rough;
 }
 
 /* ---------- sewn on, in front of you ---------- */

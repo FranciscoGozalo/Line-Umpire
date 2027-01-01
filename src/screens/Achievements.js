@@ -9,6 +9,7 @@ import { bagOf, ROOM } from '../core/bag';
 import { Bag } from '../ui/bag';
 import { Panel } from '../ui/card';
 import { Colours } from '../ui/colours';
+import { ShareIcon } from '../ui/icons';
 import { Section, Tx } from '../ui/kit';
 import { Page, Wide } from '../ui/page';
 import { PatchPicture } from '../ui/patch';
@@ -56,6 +57,7 @@ export default function Achievements({ go, back }) {
     <Page
       title="Achievements"
       bar={undefined}
+      actions={on.length ? [{ icon: ShareIcon, label: 'Share Bag', short: 'Share', onPress: () => go('sharepatch', 'bag') }] : undefined}
       onBack={back}
       near
       left={(

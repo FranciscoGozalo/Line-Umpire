@@ -306,9 +306,19 @@ tennis broker"), wherever it is given whole (`src/core/brand.js`); under its ico
     way to its own page, the reels' colours for the bag, then those still to win, undyed, and those just for fun. A patch's page has the matches it
     was won in, or how near one has come. A match's page shows a new one being sewn on, once, as it is scrolled to (`src/ui/newpatch.js`); after
     that it is a row there.
-  - *Share Patch* (`src/screens/SharePatch.js`): on the bag as a story or a post, with its name, what it is for ("A match won without losing a
-    game": `means`; Francisco, 1 January 2027: "shouldn't the post or story explain what the patch means?") and the match, or the patch alone as
-    a sticker on nothing. Names as in Share.
+  - *Each has a story* (Francisco, 1 January 2027: "Should all badges have a "story" like the pride one does?"): a line or two on its page about its
+    name or how seldom it comes, true whether it has been won or not (`story`), where Pride's, a message to everybody, is the longest. What is said
+    of tennis in them was checked: the first golden set in singles at a Grand Slam (Guinness, the WTA), the longest match (Wimbledon), the bagel's
+    name and the game of 37 deuces (Wikipedia), and the 2019 final won with fewer points (the ATP).
+  - *Share Patch* (`src/screens/SharePatch.js`): close on the patch where it is really sewn, as a story or a post, with any others in the picture
+    grey ("their location on the bag should be their real one, no?", "zoom into the patch and if others are on screen grey them out"; until then
+    every one was drawn larger on one flat part of the bag), its name, what it is for ("A match won without losing a game": `means`; "shouldn't
+    the post or story explain what the patch means?") and the match; or the patch alone as a sticker on nothing. Names as in Share. It is there at
+    once, and a moment later as finely sewn as it is large (`studio/bag.js` `drawBag`, `soon`).
+  - *Share Bag* ("achievements should be shareable too as that's the player whole bag"), from the top of Achievements once there is a patch on it:
+    the whole bag as a story or a post, "My Tennis Bag", how many of the twelve are won, and a line that is true of what is on it (`wholeOf`):
+    "The best of my tennis, and the bits we don't talk about" (his pick) where something lost is on it (`low`), "The best of my tennis. The rest
+    stays on court." where nothing is, and "The best of my tennis is still to come" until one of the twelve is won.
   - *The bag* is a picture Francisco had made with Gemini and chose ("More like this", of one that looked real), its stripe taken out at his word
     so that every patch has a place ("map where all patches goes if they are all achieved without distorting the image"). `assets/bag/photo.webp`
     is it, and `where.webp` which of it is leather (red), the zips' pulls (blue) and the shadow they throw (green): the leather and the pulls are

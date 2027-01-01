@@ -43,6 +43,7 @@ let making = false;
 let stop = false;
 let drawn = null; // what the still picture was last drawn for
 let made = null; // the film just made, for the page itself to play
+let rough = false; // a bag is there, and is to be drawn once more, finer (bag.js drawBag)
 let sews = null; // a new patch being sewn on the bag: { begin }, and { step } once its stitches are worked out (bag.js sewing)
 let gives = null; // the patch that is given, from one tap to the next (gift.js giving)
 
@@ -64,10 +65,11 @@ function frame(now) {
     return;
   }
   if (still || content.picture) {
-    if (drawn === content) return;
+    if (drawn === content) { if (rough) { rough = false; pictured(content); } return; }
     drawn = content;
+    rough = false;
     if (content.sew && !still) { from = 0; sews = { begin: sewing(canvas, content), step: null }; }
-    else if (content.picture) pictured(content); else reelAt(content, stillMs(content));
+    else if (content.of === 'bag') rough = !drawBag(canvas, content, true); else if (content.picture) pictured(content); else reelAt(content, stillMs(content));
     if (content.of === 'bag') { tell({ type: 'drawn' }); if (content.sew && still) tell({ type: 'sewn' }); }
     return;
   }

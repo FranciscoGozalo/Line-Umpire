@@ -3,7 +3,7 @@ import React, { forwardRef, useEffect, useImperativeHandle, useRef } from 'react
 import html from '../studio/page';
 import photographs from '../studio/photographs';
 
-export const Studio = forwardRef(function Studio({ content, still, onDrawn, onSewn }, ref) {
+export const Studio = forwardRef(function Studio({ content, still, label, onDrawn, onSewn }, ref) {
   const frame = useRef(null);
   const told = useRef({});
   told.current = { onDrawn, onSewn };
@@ -44,5 +44,5 @@ export const Studio = forwardRef(function Studio({ content, still, onDrawn, onSe
     play: () => {},
     hear: () => {},
   }));
-  return <iframe ref={frame} data-bag={content && content.of === 'bag' ? '1' : undefined} title="Reel" srcDoc={html} onLoad={show} style={{ border: 0, width: '100%', height: '100%', display: 'block' }} />;
+  return <iframe ref={frame} data-bag={content && content.of === 'bag' ? '1' : undefined} title={label || 'Reel'} srcDoc={html} onLoad={show} style={{ border: 0, width: '100%', height: '100%', display: 'block' }} />;
 });

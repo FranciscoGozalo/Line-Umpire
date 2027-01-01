@@ -4,7 +4,7 @@ import { existsSync } from 'node:fs';
 import { test } from 'node:test';
 import { achievementsOf, freshIn, keyOf, PATCHES, patchesOf, standsOf, timesOf, TO_WIN } from '../src/core/achievements.js';
 import { PATCHES as DESIGNS } from '../studio/patches.js';
-import { bagOf, behind, PHOTO, saidOf, sewingOf, sharedOf, softOf, tallOf } from '../src/core/bag.js';
+import { bagOf, behind, PHOTO, saidOf, sewingOf, sharedOf, softOf, tallOf, wholeOf } from '../src/core/bag.js';
 import { COLOURS, lookOf } from '../src/core/looks.js';
 import soft from '../src/studio/soft.js';
 import { editMatch, endMatch, resultOf } from '../src/core/match.js';
@@ -26,6 +26,8 @@ test('twelve are to be won and eight are just for fun, one of them given, each w
   for (const p of PATCHES) {
     for (const words of [p.what, p.done, p.odds, p.note, p.last, p.small, ...(p.more || [])].filter(Boolean)) assert.match(words, /^[A-Z].*\.$/, p.id);
     if (!p.gift) assert.match(p.done, /^You /);
+    // what is said of it besides is said before it is won and after, so of nobody's match
+    assert.ok(p.gift ? p.more : /^[A-Z].*\.$/.test(p.story) && p.story.length < 130 && !/\b(you|your|yours)\b|night/i.test(p.story), `${p.id}: ${p.story}`);
     assert.ok(DESIGNS[p.id], `${p.id} has no design`);
     for (const like of ['', '-plain', ...(p.gift ? ['-glow'] : [])]) assert.ok(existsSync(new URL(`../assets/patches/${p.id}${like}.webp`, import.meta.url)), `${p.id}${like}: npm run patches`);
     assert.ok(!/night|\bzero\b/i.test(p.what + p.done));
@@ -229,7 +231,7 @@ test('Pride is given to everybody, and is had once it has been sewn on, whatever
   assert.equal(standsOf(pride, { matches: [], at: null }), 'Be your true self on court. Not sewn on yet.');
   assert.equal(standsOf(pride, { matches: [], at: when }), 'Be your true self on court. Sewn on your bag.');
   const c = sharedOf(pride, { line: pride.line, day: '24 Dec 2026', look: {}, shape: 'story' });
-  assert.equal(saidOf(pride, c), 'The Pride patch on a tennis bag. Be your true self on court. Play as yourself. Play with pride.');
+  assert.equal(saidOf(c), 'The Pride patch on a tennis bag. Be your true self on court. Play as yourself. Play with pride.');
 });
 
 test('what is new is what hasn’t been seen', () => {
@@ -259,9 +261,45 @@ test('a story and a post say what the patch is for, to somebody who has never he
     for (const shape of ['story', 'post']) {
       const c = sharedOf(p, { line, day: '1 Jan 2027', look: {}, shape });
       assert.deepEqual([c.name, c.means, c.line], [p.name, p.means, line]);
-      assert.equal(saidOf(p, c), `The ${p.name} patch on a tennis bag. ${p.means}.${line ? ` ${line}.` : ''}`);
+      assert.equal(saidOf(c), `The ${p.name} patch on a tennis bag. ${p.means}.${line ? ` ${line}.` : ''}`);
     }
   }
+});
+
+test('a patch is shared where it is really sewn, close, with the others that are in the picture round it', () => {
+  for (const p of PATCHES) for (const shape of ['story', 'post']) {
+    const c = sharedOf(p, { on: PATCHES, day: '1 Jan 2027', look: {}, shape });
+    const [x, y, wide] = p.at;
+    assert.deepEqual(c.shown, { id: p.id, at: p.at });
+    assert.equal(c.on.length, PATCHES.length - 1);
+    assert.ok(!c.on.some((q) => q.id === p.id));
+    // whole, a quarter of the picture across at the least, and clear of its words: under them in a story, over them in a post
+    const [left, top] = [(x - c.view.x) / c.view.w, (y - c.view.y) / (c.view.w * tallOf(c))];
+    const [half, high] = [wide / 2 / c.view.w, wide / 2 / (c.view.w * tallOf(c))];
+    assert.ok(wide / c.view.w > 0.25 && left - half > 0.02 && left + half < 0.98, `${p.id}: ${left}`);
+    assert.ok(shape === 'story' ? top - high > 0.4 && top + high < 0.85 : top - high > 0.1 && top + high < 0.62, `${p.id}, ${shape}: ${top}`);
+  }
+  const alone = sharedOf(PATCHES[0], { on: PATCHES, day: '1 Jan 2027', look: {}, shape: 'sticker' });
+  assert.deepEqual([alone.on.length, alone.view, alone.shown, saidOf(alone)], [1, null, undefined, 'The Golden Set patch.']);
+});
+
+test('the whole bag to share says what is true of what is on it', () => {
+  const as = { day: '1 Jan 2027', look: {} };
+  const of = (ids, won) => { const c = wholeOf(PATCHES.filter((p) => ids.includes(p.id)), { ...as, won }); return [c.means.replace(/\u00a0/g, ' '), c.line]; };
+  assert.deepEqual(of(['love', 'doughnut', 'pride'], 1), ['The best of my tennis, and the bits we don’t talk about', '1 of 12 won']);
+  // nothing lost on it, though one or two are just for fun
+  assert.deepEqual(of(['love', 'clean', 'smash', 'pride'], 2), ['The best of my tennis. The rest stays on court.', '2 of 12 won']);
+  for (const ids of [['pride'], ['doughnut', 'baguette'], ['nauseam']]) assert.deepEqual(of(ids, 0), ['The best of my tennis is still to come', 'All 12 still to win']);
+  assert.deepEqual(of(PATCHES.map((p) => p.id), 12), ['The best of my tennis, and the bits we don’t talk about', 'All 12 won']);
+  assert.deepEqual(PATCHES.filter((p) => p.low).map((p) => p.id), ['bagel', 'doughnut', 'baguette', 'bakery', 'choke']);
+  for (const shape of ['story', 'post']) {
+    const c = wholeOf(PATCHES, { ...as, won: 12, shape });
+    assert.deepEqual([c.scene, c.name, c.foot, c.on.length], [shape, 'My Tennis Bag', 'The Tennis Umpire · 1 Jan 2027', 20]);
+    for (const { at: [x, y, wide] } of c.on) assert.ok(x - wide / 2 > c.view.x && x + wide / 2 < c.view.x + c.view.w && y - wide / 2 > c.view.y && y + wide / 2 < c.view.y + c.view.w * tallOf(c));
+  }
+  assert.equal(wholeOf(PATCHES, { ...as, won: 12, shape: 'sticker' }).scene, 'story');
+  assert.equal(saidOf(wholeOf(PATCHES.slice(0, 1), { ...as, won: 1 })), 'A tennis bag with one patch on it. The best of my tennis. The rest stays on court. 1 of 12 won.');
+  assert.equal(saidOf(wholeOf(PATCHES, { ...as, won: 12 })), 'A tennis bag with 20 patches on it. The best of my tennis, and the bits we don’t talk about. All 12 won.');
 });
 
 test('while the bag’s photograph gets ready there is a soft one, in the colour chosen and in the same place', () => {
@@ -269,7 +307,7 @@ test('while the bag’s photograph gets ready there is a soft one, in the colour
   for (let hue = 0; hue < 360; hue += 1) assert.ok(soft[softOf(lookOf('any', hue))], `hue ${hue}`);
   const look = lookOf('sky');
   const day = '1 Jan 2027';
-  for (const c of [bagOf(PATCHES, look), ...PATCHES.map((p) => sewingOf(p, PATCHES, look)), sharedOf(PATCHES[0], { day, look }), sharedOf(PATCHES[0], { day, look, shape: 'post' })]) {
+  for (const c of [bagOf(PATCHES, look), ...PATCHES.map((p) => sewingOf(p, PATCHES, look)), ...PATCHES.flatMap((p) => ['story', 'post'].map((shape) => sharedOf(p, { day, look, shape }))), ...['story', 'post'].map((shape) => wholeOf(PATCHES, { day, look, shape, won: 12 }))]) {
     const [at, tall] = [behind(c), tallOf(c)];
     // a point of the photograph is where the view has it, and the whole frame has some of it behind
     assert.ok(Math.abs(at.left + (c.view.x / PHOTO.w) * at.width) < 1e-9 && Math.abs(at.top + (c.view.y / PHOTO.h) * at.height) < 1e-9);
