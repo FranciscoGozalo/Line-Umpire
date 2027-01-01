@@ -19,13 +19,28 @@ const canvas = (w, h) => (typeof OffscreenCanvas !== 'undefined' ? new Offscreen
 
 const sheet = canvas(SIZE * RES, SIZE * RES);
 const sx = sheet.getContext('2d', { willReadFrequently: true });
-function maskOf(draw) { sx.setTransform(1, 0, 0, 1, 0, 0); sx.clearRect(0, 0, SIZE * RES, SIZE * RES); sx.setTransform(RES, 0, 0, RES, 0, 0); sx.fillStyle = '#000'; draw(sx); const { data } = sx.getImageData(0, 0, SIZE * RES, SIZE * RES); const W = SIZE * RES; const m = new Uint8Array(W * W); for (let i = 0; i < m.length; i++) m[i] = data[i * 4 + 3] > 110 ? 1 : 0; return m; }
+/* What a shape covers: a 1 for each point that is in it (and in `within`, another's), with the box it is in, as it is looked through once. near: [x, y,
+   how far], where no more of the square than that need be looked at. */
+function maskOf(draw, within, near) {
+  const W = SIZE * RES;
+  const [x0, y0, x1, y1] = near ? [near[0] - near[2], near[1] - near[2], near[0] + near[2], near[1] + near[2]].map((v) => Math.max(0, Math.min(W, Math.round(v * RES)))) : [0, 0, W, W];
+  sx.setTransform(1, 0, 0, 1, 0, 0); sx.clearRect(0, 0, W, W); sx.setTransform(RES, 0, 0, RES, 0, 0); sx.fillStyle = '#000'; draw(sx);
+  const m = new Uint8Array(W * W); let [l, u, r, d] = [W, W, -1, -1];
+  if (x1 > x0 && y1 > y0) {
+    const w = x1 - x0; const seen = new Uint32Array(sx.getImageData(x0, y0, w, y1 - y0).data.buffer);
+    for (let y = y0, i = 0; y < y1; y++) for (let x = x0, o = y * W + x0; x < x1; x++, i++, o++) {
+      if (!seen[i] || seen[i] >>> 24 <= 110 || (within && !within[o])) continue;
+      m[o] = 1; if (x < l) l = x; if (x > r) r = x; if (y < u) u = y; d = y;
+    }
+  }
+  m.box = r < 0 ? null : [l / RES, u / RES, r / RES, d / RES];
+  return m;
+}
 const at = (m, x, y) => { const a = Math.round(x * RES); const b = Math.round(y * RES); return a >= 0 && b >= 0 && a < SIZE * RES && b < SIZE * RES ? m[b * SIZE * RES + a] : 0; };
-const boxOf = (m) => { const W = SIZE * RES; let x0 = W, y0 = W, x1 = -1, y1 = -1; for (let y = 0; y < W; y++) for (let x = 0; x < W; x++) if (m[y * W + x]) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; } return x1 < 0 ? null : [x0 / RES, y0 / RES, x1 / RES, y1 / RES]; };
 
 /* Filled at one angle, row by row: a narrow part in one stitch (satin), a wide one in a brickwork of them. */
 function fill(mask, { a = 0, c, gap = 1.9, len = 19, w = 2.1 }, rnd) {
-  const box = boxOf(mask); if (!box) return [];
+  const { box } = mask; if (!box) return [];
   const [ux, uy] = [Math.cos(rad(a)), Math.sin(rad(a))]; const [nx, ny] = [-uy, ux];
   const [cx, cy] = [(box[0] + box[2]) / 2, (box[1] + box[3]) / 2]; const R = Math.hypot(box[2] - box[0], box[3] - box[1]) / 2 + 2;
   const out = []; let row = 0;
@@ -49,7 +64,49 @@ function fill(mask, { a = 0, c, gap = 1.9, len = 19, w = 2.1 }, rnd) {
   return out;
 }
 /* Along a line, across it: a satin stitch, as letters, seams and a racquet's frame are sewn. */
-const pathEl = (d, m) => { const p = document.createElementNS('http://www.w3.org/2000/svg', 'path'); p.setAttribute('d', d); return { length: p.getTotalLength(), point: (l) => { const q = p.getPointAtLength(l); return m ? new DOMPoint(q.x, q.y).matrixTransform(m) : q; } }; };
+/* A line (M L Q C A Z, all from the corner) measured once: its length, and the point at any distance along it. A browser has both of its own
+   (getPointAtLength), but measures it again for each point asked for, and a patch asks for thousands. */
+function pathEl(d, m) {
+  const xs = []; const ys = []; const far = [];
+  let [x, y, sx0, sy0, run] = [0, 0, 0, 0, 0];
+  const to = (a, b, lifted) => { if (!lifted) run += Math.hypot(a - x, b - y); xs.push(a); ys.push(b); far.push(run); x = a; y = b; };
+  const along = (at2, rough) => { const n = Math.max(4, Math.min(400, Math.ceil(rough / 0.6))); for (let i = 1; i <= n; i++) to(...at2(i / n)); };
+  for (const [, c, v] of d.matchAll(/([MLQCAZ])([^MLQCAZ]*)/gi)) {
+    const n = (v.match(/-?(?:\d*\.\d+|\d+\.?)(?:e[-+]?\d+)?/gi) || []).map(Number);
+    if (c === 'Z' || c === 'z') { to(sx0, sy0); continue; }
+    const each = { M: 2, L: 2, Q: 4, C: 6, A: 7 }[c];
+    for (let k = 0; k + each <= n.length; k += each) {
+      const q = n.slice(k, k + each); const [ax, ay, bx, by] = [x, y, q[each - 2], q[each - 1]];
+      if (c === 'M' && !k) { to(bx, by, true); sx0 = bx; sy0 = by; } else if (c === 'M' || c === 'L') to(bx, by);
+      else if (c === 'Q') along((s) => { const r = 1 - s; return [r * r * ax + 2 * r * s * q[0] + s * s * bx, r * r * ay + 2 * r * s * q[1] + s * s * by]; }, Math.hypot(q[0] - ax, q[1] - ay) + Math.hypot(bx - q[0], by - q[1]));
+      else if (c === 'C') along((s) => { const r = 1 - s; const [e, f, g, h] = [r * r * r, 3 * r * r * s, 3 * r * s * s, s * s * s]; return [e * ax + f * q[0] + g * q[2] + h * bx, e * ay + f * q[1] + g * q[3] + h * by]; }, Math.hypot(q[0] - ax, q[1] - ay) + Math.hypot(q[2] - q[0], q[3] - q[1]) + Math.hypot(bx - q[2], by - q[3]));
+      else { // an arc, by its two ends: where its middle is, and how far round it goes
+        let [rx, ry] = [Math.abs(q[0]), Math.abs(q[1])]; const turn = rad(q[2]); const [cs, sn] = [Math.cos(turn), Math.sin(turn)];
+        if (!rx || !ry || (ax === bx && ay === by)) { to(bx, by); continue; }
+        const [u, w] = [(cs * (ax - bx) + sn * (ay - by)) / 2, (-sn * (ax - bx) + cs * (ay - by)) / 2];
+        const over = (u / rx) ** 2 + (w / ry) ** 2; if (over > 1) { rx *= Math.sqrt(over); ry *= Math.sqrt(over); }
+        const off = (q[3] === q[4] ? -1 : 1) * Math.sqrt(Math.max(0, ((rx * ry) ** 2 - (rx * w) ** 2 - (ry * u) ** 2) / ((rx * w) ** 2 + (ry * u) ** 2)));
+        const [e, f] = [(off * rx * w) / ry, (-off * ry * u) / rx]; const [cx, cy] = [cs * e - sn * f + (ax + bx) / 2, sn * e + cs * f + (ay + by) / 2];
+        const a0 = Math.atan2((w - f) / ry, (u - e) / rx); let by2 = Math.atan2((-w - f) / ry, (-u - e) / rx) - a0;
+        if (q[4] && by2 < 0) by2 += 2 * Math.PI; if (!q[4] && by2 > 0) by2 -= 2 * Math.PI;
+        along((s) => { const a = a0 + by2 * s; return [cs * rx * Math.cos(a) - sn * ry * Math.sin(a) + cx, sn * rx * Math.cos(a) + cs * ry * Math.sin(a) + cy]; }, Math.abs(by2) * Math.max(rx, ry));
+      }
+    }
+  }
+  const put = (a, b) => (m ? { x: m.a * a + m.c * b + m.e, y: m.b * a + m.d * b + m.f } : { x: a, y: b });
+  return {
+    length: run,
+    point: (l) => {
+      if (!far.length) return put(0, 0);
+      let [lo, hi] = [0, far.length - 1];
+      if (l <= 0) return put(xs[0], ys[0]);
+      if (l >= run) return put(xs[hi], ys[hi]);
+      while (lo < hi) { const mid = (lo + hi) >> 1; if (far[mid] < l) lo = mid + 1; else hi = mid; }
+      const s = (l - far[lo - 1]) / (far[lo] - far[lo - 1] || 1);
+      return put(xs[lo - 1] + (xs[lo] - xs[lo - 1]) * s, ys[lo - 1] + (ys[lo] - ys[lo - 1]) * s);
+    },
+  };
+}
 function satin(d, { w: wide, c, gap = 1.75, slant = 0, t = 2.05, m, ends = 0 }, rnd) {
   const p = pathEl(d, m); const out = []; const n = Math.max(2, Math.round(p.length / gap));
   let was = null; let first = 0; const sharp = d.includes('L') || d.includes('C') || d.includes('Q');
@@ -85,7 +142,6 @@ function thread(g, [x1, y1, x2, y2, w, c, loose], rnd) {
 export function sewn(patch) {
   const rnd = random(patch.seed || 11); const shape = new Path2D(patch.shape); const whole = maskOf((g) => g.fill(shape));
   const steps = [];
-  const inside = (m) => { const o = new Uint8Array(m.length); for (let i = 0; i < m.length; i++) o[i] = m[i] & whole[i]; return o; };
   for (const x of patch.art) {
     const m = x.m ? new DOMMatrix(x.m) : null;
     if (x.text) {
@@ -94,11 +150,11 @@ export function sewn(patch) {
         let px, py, turn;
         if (x.arc) { const [cx, cy, r, side] = x.arc; const k = mid / r; if (side === 'top') { px = cx + Math.sin(k) * r; py = cy - Math.cos(k) * r; turn = k; } else { px = cx + Math.sin(k) * r; py = cy + Math.cos(k) * r; turn = -k; } } else { const th = rad(x.turn || 0); px = x.x + Math.cos(th) * mid; py = x.y + Math.sin(th) * mid; turn = th; }
         const draw = (g) => { g.save(); g.translate(px, py); g.rotate(turn); g.scale(x.size, x.size); g.translate(-LETTERS[ch][0] / 2, 0); g.fill(new Path2D(LETTERS[ch][1])); g.restore(); };
-        steps.push({ shade: draw, threads: fill(maskOf(draw), { a: (turn * 180) / Math.PI + 4, c: x.c, gap: 1.5, len: 40, w: 1.75 }, rnd) });
+        steps.push({ shade: draw, threads: fill(maskOf(draw, null, [px, py, x.size * 1.7]), { a: (turn * 180) / Math.PI + 4, c: x.c, gap: 1.5, len: 40, w: 1.75 }, rnd) });
       });
     } else if (x.line) steps.push({ shade: (g) => { const p = new Path2D(); p.addPath(new Path2D(x.line), m || undefined); g.lineWidth = x.w; g.lineCap = 'butt'; g.strokeStyle = g.fillStyle; g.stroke(p); }, threads: satin(x.line, { ...x, m }, rnd).filter(([a, b, e, f]) => at(whole, (a + e) / 2, (b + f) / 2)) });
     else if (x.run) steps.push({ threads: running(x.run, { ...x, c: x.c, m }, rnd).filter(([a, b, e, f]) => at(whole, a, b) && at(whole, e, f)) });
-    else { const p = new Path2D(); p.addPath(new Path2D(x.d), m || undefined); steps.push({ over: p, shade: (g) => g.fill(p), threads: fill(inside(maskOf((g) => g.fill(p))), { ...x, a: x.a || 0 }, rnd) }); }
+    else { const p = new Path2D(); p.addPath(new Path2D(x.d), m || undefined); steps.push({ over: p, shade: (g) => g.fill(p), threads: fill(maskOf((g) => g.fill(p), whole), { ...x, a: x.a || 0 }, rnd) }); }
   }
   // the edge last, over everything: an overlocked border, thick and round
   if (patch.edge) steps.push({ edge: true, threads: satin(patch.shape, { w: patch.wide || 21, c: patch.edge, gap: 2.55, slant: 13, t: 3.15 }, rnd) });

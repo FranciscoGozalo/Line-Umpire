@@ -41,13 +41,15 @@ let making = false;
 let stop = false;
 let drawn = null; // what the still picture was last drawn for
 let made = null; // the film just made, for the page itself to play
-let sews = null; // a new patch being sewn on the bag: { step } (bag.js sewing)
+let sews = null; // a new patch being sewn on the bag: { begin }, and { step } once its stitches are worked out (bag.js sewing)
 
 function frame(now) {
   requestAnimationFrame(frame);
   // one on its way: the reel before stays until it can be drawn
   if (!content || making || !screen.hidden || (content.of === 'bag' ? waitsBag() : waits(content.photo))) return;
   if (sews) {
+    // the bag is there to see before its stitches are worked out, which the page stands still for
+    if (!sews.step) { sews.step = sews.begin(); return; }
     if (!from) from = now;
     if (sews.step(now - from)) { sews = null; tell({ type: 'sewn' }); }
     return;
@@ -55,7 +57,7 @@ function frame(now) {
   if (still || content.picture) {
     if (drawn === content) return;
     drawn = content;
-    if (content.sew && !still) { from = 0; sews = { step: sewing(canvas, content) }; }
+    if (content.sew && !still) { from = 0; sews = { begin: sewing(canvas, content), step: null }; }
     else if (content.picture) pictured(content); else reelAt(content, stillMs(content));
     if (content.of === 'bag') { tell({ type: 'drawn' }); if (content.sew && still) tell({ type: 'sewn' }); }
     return;

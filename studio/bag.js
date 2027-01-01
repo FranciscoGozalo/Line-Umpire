@@ -7,7 +7,8 @@
                                 and patches (all of them, small, as tools/patches.mjs draws them)
      waitsBag(), broughtBag()   whether one is still on its way, and once none is
      drawBag(canvas, content)   as it is once everything is sewn on
-     sewing(canvas, content)    the same with its new patch still to be sewn: (ms) → whether it is done */
+     sewing(canvas, content)    the same with its new patch still to be sewn, there to see at once; answers begin(), which works its stitches out (a
+                                second or more on an old iPhone), and answers (ms) → whether it is done */
 import { PATCHES } from './patches.js';
 import { sew, sewn } from './stitch.js';
 import { C, lines, mark, sizeFor, wear, font } from './draw.js';
@@ -288,6 +289,9 @@ export function sewing(canvas, content) {
   const k = w / view.w;
   const before = canvasOf(w, h);
   before.getContext('2d').drawImage(canvas, 0, 0);
+  return () => stitching(canvas, { g, before, view, k, id, at });
+}
+function stitching(canvas, { g, before, view, k, id, at }) {
   const art = canvasOf(760, 760);
   const a = art.getContext('2d');
   const work = workOf(id);

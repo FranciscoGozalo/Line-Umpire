@@ -271,7 +271,7 @@ jobs:
             for D in $DISPLAYS; do xcrun simctl io "$DEVICE" recordVideo --display="$D" --codec h264 --force "sim-shots/$2-display-$D.mov" & REC="$REC $!"; done
             sleep 3
             xcrun simctl launch "$DEVICE" "$BUNDLE" -umpireShow "$1"
-            sleep 14
+            sleep "${3:-14}"
             kill -INT $REC || true; wait $REC || true
           }
           # the coin flies to the top of the screen (src/core/coin.js), so nothing may cut it on the way
@@ -291,7 +291,7 @@ jobs:
           show "screen=sharepatch&past=patches&about=clean&shape=post&bag=sky" iphone-29-patch-shared 14
           show "screen=match&past=patches&end=400" iphone-29-patch-match
           show "screen=home&past=patches" iphone-29-patch-home
-          moving "screen=match&past=patches&end=400&sew=1" iphone-29-patch-film
+          moving "screen=match&past=patches&end=400&sew=1" iphone-29-patch-film 40
           show "screen=board&match=ready&speaker=JBL%20Flip%206" iphone-05-ready
           show "screen=board&match=pair" iphone-05-ready-pair
           show "screen=board&match=first&menu=speaker" iphone-05-speaker-list 12
