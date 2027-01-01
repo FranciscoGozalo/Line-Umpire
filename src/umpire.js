@@ -102,12 +102,16 @@ function tune() {
   if (now && !playing()) done = setTimeout(share, lingers() + 1);
 }
 // all the Watch is to know, each time whole: only the latest reaches a Watch that was away
+// who wears the Watch, which its next match then has in it already
+const wearer = () => youOf(state.people, state.matches) || '';
+let toldOf = null;
 function share() {
   tune();
   if (previewed) return;
   const { people, dropped, renames, says, start, ended, opens: said, arm, twist, rules } = state;
+  toldOf = wearer();
   tell({
-    people, dropped, renames, says, board: calling(), sentAt: Date.now(),
+    people, you: wearer(), dropped, renames, says, board: calling(), sentAt: Date.now(),
     // Raised Arm and Double Twist, and how the arm has to move where that isn't the Watch's own (core/arm.js)
     arm: armTold(arm), twist: armTold(twist), feel: armFeel(),
     ...(start && !start.match ? { start: { id: start.id, at: start.at, setup: start.setup, until: start.until } } : {}),
@@ -421,8 +425,8 @@ onHeard((theirs) => {
   // the next one is chosen anew
   if (match && (!before || before.id !== match.id) && !(was && was.match)) set({ setup: asSetUp(afresh(state.setup)) });
   keep();
-  // a match begun, whose names may be recorded here; a start, or rules, that have been taken in; or one over that was called to its end
-  if ((match && (!before || before.id !== match.id)) || was !== state.start || asked !== state.rules || called !== calling()) share();
+  // a match begun, whose names may be recorded here; a start, or rules, that have been taken in; one over that was called to its end; or one that says who wears it
+  if ((match && (!before || before.id !== match.id)) || was !== state.start || asked !== state.rules || called !== calling() || wearer() !== toldOf) share();
   else tune();
   if (match && !isOver(match) && match.won && (!before || before.won !== match.won)) show(match);
   // over just now: one there was no finished copy of, whichever day it was begun

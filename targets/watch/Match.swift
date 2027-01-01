@@ -44,10 +44,10 @@ struct Setup: Equatable {
     var server = 0
     var format = Format()
 
-    /// Played the same way, with nobody in it yet: what a new match starts from (src/core/setup.js afresh).
-    var afresh: Setup {
+    /// Played the same way, with nobody in it yet but whoever wears it, where that is known: what a new match starts from (src/core/setup.js afresh).
+    func afresh(_ you: String = "") -> Setup {
         var next = self
-        next.players = Setup().players
+        next.players = [[you, ""], ["", ""]]
         next.server = 0
         return next
     }

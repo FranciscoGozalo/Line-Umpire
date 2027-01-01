@@ -6,7 +6,7 @@
 //                         delivered whenever iPhone's app wakes) and, in reach, as a message, with { say: [[recordings], …] }
 //                         when iPhone is to make a call; and { finished: match } once a match is over, by itself and
 //                         queued, so that it arrives however far away iPhone was
-//   iPhone to the Watch   { people, dropped, renames, board, says, start, opens, rules, ended }: the names it knows, those taken off and those changed;
+//   iPhone to the Watch   { people, you, dropped, renames, board, says, start, opens, rules, ended }: the names it knows, which of them wears the Watch, those taken off and those changed;
 //                         whether it is calling (board); what it wants called (Says); a match set up there, to be begun here (Start),
 //                         what was said there of who serves first (Opens), its rules changed or one that is over taken up again (NewRules),
 //                         and one ended there (Ended)
@@ -102,6 +102,7 @@ final class Umpire: NSObject, ObservableObject {
     private var tossing: [String: Any]? = nil
     /// Names used lately, on either, the latest first.
     @Published private(set) var people: [String] = []
+    private var you = "" // who wears it, as iPhone has worked it out from the matches played (src/core/players.js youOf)
     /// What has just been said, on the screen for a moment, and the side the point went to, or a button between them.
     @Published private(set) var caption: String? = nil
     @Published private(set) var lit: Int? = nil
@@ -171,9 +172,10 @@ final class Umpire: NSObject, ObservableObject {
         match = Match(saved["match"] as? [String: Any])
         setup = Setup(saved["next"] as? [String: Any] ?? saved["setup"] as? [String: Any] ?? [:])
         // until 1.4.0 ("setup") whoever played last stayed
-        if saved["next"] == nil, match == nil { setup = setup.afresh }
+        if saved["next"] == nil, match == nil { setup = setup.afresh() }
         settings = Settings(saved["settings"] as? [String: Any] ?? [:])
         people = saved["people"] as? [String] ?? []
+        you = saved["you"] as? String ?? ""
         says = Says(saved["says"] as? [String: Any] ?? [:])
         started = saved["started"] as? String ?? ""
         renamed = saved["renamed"] as? Double ?? 0
@@ -219,7 +221,7 @@ final class Umpire: NSObject, ObservableObject {
 
     private func keep() {
         guard shown == nil else { return }
-        var out: [String: Any] = ["next": setup.plain, "settings": settings.plain, "people": people, "says": says.plain, "started": started, "cleared": cleared, "renamed": renamed, "opened": opened, "ruled": ruled, "armAt": armAt, "twistAt": twistAt, "feel": feel]
+        var out: [String: Any] = ["next": setup.plain, "settings": settings.plain, "people": people, "you": you, "says": says.plain, "started": started, "cleared": cleared, "renamed": renamed, "opened": opened, "ruled": ruled, "armAt": armAt, "twistAt": twistAt, "feel": feel]
         if let match { out["match"] = match.plain }
         if let warm { out["warm"] = warm.until.timeIntervalSince1970; out["warmAdded"] = warm.added }
         if warmCalled { out["warmCalled"] = true }
@@ -882,7 +884,7 @@ final class Umpire: NSObject, ObservableObject {
         finish()
     }
 
-    /// Done with a match that is over: back to the start, played the same way and with nobody in it yet.
+    /// Done with a match that is over: back to the start, played the same way and with nobody in it yet but whoever wears it.
     func done() {
         guard let over = match else { return }
         drop()
@@ -891,7 +893,7 @@ final class Umpire: NSObject, ObservableObject {
         hand(over)
         cleared = over.id
         match = nil
-        setup = setup.afresh
+        setup = setup.afresh(you)
         watchCourt()
         keep()
         tell()
@@ -1089,6 +1091,11 @@ final class Umpire: NSObject, ObservableObject {
             self.people.removeAll { dropped.contains($0) }
             for name in (dict["people"] as? [String] ?? []).reversed() where !self.people.contains(name) { self.people.insert(name, at: 0) }
             self.people = Array(self.people.prefix(60))
+            // who wears it: in the next match already, unless somebody has been chosen for it here
+            if let now = dict["you"] as? String, now != self.you {
+                if self.match == nil, self.setup.players == self.setup.afresh(self.you).players { self.setup.players = self.setup.afresh(now).players }
+                self.you = now
+            }
             self.keep()
             if let ended = Ended(dict["ended"] as? [String: Any]), ended.ends(self.match) { self.endMatch(at: self.match?.at, retired: ended.retired) }
             if let word = Opens(dict["opens"] as? [String: Any]) { self.asked(word) }

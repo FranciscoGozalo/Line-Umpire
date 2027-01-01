@@ -782,6 +782,7 @@ const WALKS = {
     await w.tap('New Match');
     await w.sees({ button: 'You, Morag' });
     await w.sees({ button: 'Opponent, nobody yet' });
+    if ((await w.told()).you !== 'Morag') throw new Error(`the Watch was told ${(await w.told()).you} wears it`);
     // whoever was chosen for one that was left isn't in the next, and whoever is tapped sits opposite
     await w.pick('Sam');
     await w.sees({ button: 'Opponent, Sam' });

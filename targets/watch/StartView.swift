@@ -275,8 +275,7 @@ private func words(_ title: String, _ detail: String) -> some View {
                 // only for want of width: a list’s row, asked how tall it is, would shrink them for want of height too
                 ForEach(lines, id: \.self) { Text($0).lineLimit(1).minimumScaleFactor(0.7).fixedSize(horizontal: false, vertical: true) }
             }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(lines.joined(separator: " "))
+            .accessibilityRepresentation { Text(lines.joined(separator: " ")) } // once, and as one
         }
         Text(detail).font(.system(size: 12)).foregroundStyle(Color.soft)
     }
