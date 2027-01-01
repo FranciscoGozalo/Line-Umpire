@@ -2,7 +2,8 @@
 
      bagOf(patches, look)                the whole of it, for Achievements
      sewingOf(patch, patches, look)      near one patch, which is sewn on while one watches, the others round it there already
-     sharedOf(patch, { line, day, look, shape })  one patch as a picture to share: a story, a post, or the patch alone as a sticker
+     sharedOf(patch, { line, day, look, shape })  one patch as a picture to share: a story or a post, with its name, what it is for and the match
+                                         (line, or null), or the patch alone as a sticker
      tallOf(content)                     how tall it is beside its width
    patches: those on it. Every one of them answers { of: 'bag', picture: true, scene, view, on: [{ id, at }], … }. Places and views are in the
    photograph's points, 768 across and 1,344 down. */
@@ -26,6 +27,6 @@ const ALONE = [168, 790, 122, -5];
 const VIEWS = { story: { x: 14, y: 300, w: 480 }, post: { x: 14, y: 470, w: 480 } };
 export function sharedOf(patch, { line, day, look, shape = 'story' }) {
   const { id, tall } = shapeOf(shape);
-  return bag(id, VIEWS[id] || null, { on: [{ id: patch.id, at: ALONE }], tall: id === 'sticker' ? 1080 : tall, name: patch.name, line, foot: `${NAME} · ${day}`, look });
+  return bag(id, VIEWS[id] || null, { on: [{ id: patch.id, at: ALONE }], tall: id === 'sticker' ? 1080 : tall, name: patch.name, means: patch.means, line, foot: `${NAME} · ${day}`, look });
 }
-export const saidOf = (patch, { line, scene }) => (scene === 'sticker' ? `The ${patch.name} patch.` : `The ${patch.name} patch on a tennis bag. ${line}.`);
+export const saidOf = (patch, { means, line, scene }) => (scene === 'sticker' ? `The ${patch.name} patch.` : `The ${patch.name} patch on a tennis bag. ${means}.${line ? ` ${line}.` : ''}`);

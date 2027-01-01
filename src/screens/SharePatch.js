@@ -42,7 +42,7 @@ function Of({ back, patch, match }) {
   const busy = useRef(false);
   const [drawn, setDrawn] = useState(null);
   const { shown, row } = useNamed(match);
-  const content = useMemo(() => sharedOf(patch, { line: patch.line || resultOf(shown).words, day: fileDay(match.id), look, shape: shape.id }), [patch, shown, look, shape]);
+  const content = useMemo(() => sharedOf(patch, { line: patch.many ? null : resultOf(shown).words, day: fileDay(match.id), look, shape: shape.id }), [patch, shown, look, shape]);
   const share = async () => {
     if (busy.current) return;
     busy.current = true;
@@ -81,7 +81,7 @@ function Of({ back, patch, match }) {
             <Choice label="Shape" value={shape.id} onChange={(v) => { setShape(shapeOf(v)); choose({ shape: v }); }} options={SHAPES.map((x) => [x.id, x.title])} />
           </Section>
           {sticker ? null : <Section title="Colour"><Panel><Colours colour={colour} hue={hue} onChange={paint} /></Panel></Section>}
-          {sticker || patch.line ? null : row}
+          {sticker || patch.many ? null : row}
         </View>
       )}
     />

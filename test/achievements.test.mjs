@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { achievementsOf, freshIn, keyOf, PATCHES, patchesOf, timesOf, TO_WIN } from '../src/core/achievements.js';
+import { saidOf, sharedOf } from '../src/core/bag.js';
 import { editMatch, endMatch, resultOf } from '../src/core/match.js';
 import { patchMatches, scripted, trendMatches } from '../src/core/sample.js';
 
@@ -217,4 +218,17 @@ test('words', () => {
   const [love, doughnut] = ['love', 'doughnut'].map((id) => PATCHES.find((p) => p.id === id));
   assert.deepEqual([1, 2, 3].map((n) => timesOf(love, n)), ['Won once', 'Won twice', 'Won 3 times']);
   assert.deepEqual([1, 2, 3].map((n) => timesOf(doughnut, n)), ['Once', 'Twice', '3 times']);
+});
+
+test('a story and a post say what the patch is for, to somebody who has never heard of it', () => {
+  for (const p of PATCHES) {
+    assert.ok(p.means && p.means.length > 8 && p.means.length < 60, `${p.id}: ${p.means}`);
+    assert.doesNotMatch(p.means, /\b(you|your)\b|\.$/i, `${p.id} is said of whoever shares it, to anybody`);
+    const line = p.many ? null : 'Morag beat Sam 6–0 6–0';
+    for (const shape of ['story', 'post']) {
+      const c = sharedOf(p, { line, day: '1 Jan 2027', look: {}, shape });
+      assert.deepEqual([c.name, c.means, c.line], [p.name, p.means, line]);
+      assert.equal(saidOf(p, c), `The ${p.name} patch on a tennis bag. ${p.means}.${line ? ` ${line}.` : ''}`);
+    }
+  }
 });

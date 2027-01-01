@@ -296,8 +296,9 @@ tennis broker"), wherever it is given whole (`src/core/brand.js`); under its ico
     way to its own page, the reels' colours for the bag, then those still to win, undyed, and those just for fun. A patch's page has the matches it
     was won in, or how near one has come. A match's page shows a new one being sewn on, once, as it is scrolled to (`src/ui/newpatch.js`); after
     that it is a row there.
-  - *Share Patch* (`src/screens/SharePatch.js`): on the bag as a story or a post, with the match's result under its name, or the patch alone as a
-    sticker on nothing. Names as in Share.
+  - *Share Patch* (`src/screens/SharePatch.js`): on the bag as a story or a post, with its name, what it is for ("A match won without losing a
+    game": `means`; Francisco, 1 January 2027: "shouldn't the post or story explain what the patch means?") and the match, or the patch alone as
+    a sticker on nothing. Names as in Share.
   - *The bag* is a picture Francisco had made with Gemini and chose ("More like this", of one that looked real), its stripe taken out at his word
     so that every patch has a place ("map where all patches goes if they are all achieved without distorting the image"). `assets/bag/photo.webp`
     is it, and `where.webp` which of it is leather (red), the zips' pulls (blue) and the shadow they throw (green): the leather and the pulls are
@@ -307,7 +308,9 @@ tennis broker"), wherever it is given whole (`src/core/brand.js`); under its ico
   - *The patches are drawn by code as thread*, stitch by stitch in the order a machine would sew them (`studio/stitch.js`, each one's design in
     `studio/patches.js`; the letters are Alfa Slab One's outlines, OFL 1.1, `studio/letters.js`). `npm run patches` (`tools/patches.mjs`, with
     Playwright's Chromium) makes the pictures the app shows, `assets/patches` (in colour, and undyed), and the bag's three for the studio's page,
-    `src/studio/bagged.js`, which is brought only when a bag is first drawn. Run it after any change to a patch.
+    `src/studio/bagged.js`, which is brought only when a bag is first drawn. Run it after any change to a patch. Where one is sewn in front of
+    you the bag is shown first and the stitches are worked out behind it: on real iOS the frame had stood empty for over ten seconds (a film from
+    GitHub's Mac, run 53133656691), most of it the browser measuring a line afresh for each stitch along it, which the page now measures once.
 - **Trends** (Francisco, 29 December 2026: "What other metrics can we get from what we have? Have we tried to cross the health data… with the
   match graphs", then of the mock, "That looks great do all"; `src/core/trends.js`, `src/screens/Trends.js`, drawn by `src/ui/trend.js`):
   how somebody's tennis is changing, a place of its own (How it looks), its figures from their second match. Its first page has what has changed most in words, the

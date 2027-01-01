@@ -237,33 +237,41 @@ function shade(g, w, from, to, most, fall) {
   g.fillStyle = d;
   g.fillRect(0, Math.min(from, to), w, Math.abs(to - from));
 }
-// The patch's name, the match, and whose picture it is.
-function words(g, w, h, { scene, name, line, foot, look }) {
+/* The patch's name, what it is for, since whoever sees it may never have heard of it (Francisco, 1 January 2027: "shouldn't the post or story explain
+   what the patch means?"), the match, and whose picture it is. */
+function words(g, w, h, { scene, name, means, line, foot, look }) {
   const story = scene === 'story';
   const room = w - 140;
-  if (story) { shade(g, w, 0, 940, 0.92, 0.72); shade(g, w, h, h - 430, 0.72, 1.7); } else shade(g, w, h, h - 460, 0.97, 0.5);
   wear(g, look, null);
   g.textBaseline = 'alphabetic';
   g.textAlign = 'center';
-  const least = story ? 38 : 30;
-  const size = sizeFor(g, line, room, story ? 46 : 38, least);
-  font(g, size, 600); // broken as it is drawn
-  const told = lines(g, line, room, 3);
-  const tall = Math.round(size * 1.3);
-  const top = story ? 312 : h - 172 - (told.length - 1) * tall;
-  sizeFor(g, name, room, story ? 118 : 80, 44, 700);
+  // each as large as one line of it can be, and broken only where it still wouldn't fit
+  const part = (text, most, least, across, rows) => { if (!text) return { rows: [], size: 0, tall: 0 }; const size = sizeFor(g, text, across, most, least); font(g, size, 600); return { rows: lines(g, text, across, rows), size, tall: Math.round(size * 1.28) }; };
+  const why = part(means, story ? 52 : 44, story ? 44 : 38, room, 2);
+  const match = part(line, story ? 40 : 34, story ? 34 : 29, room, 3);
+  // down from the name to the last of them
+  const under = story ? [82, 66] : [64, 54];
+  const deep = under[0] + (why.rows.length - 1) * why.tall + (match.rows.length ? under[1] + (match.rows.length - 1) * match.tall : 0);
+  const top = story ? 300 : h - 124 - deep;
+  if (story) { shade(g, w, 0, Math.max(940, top + deep + 500), 0.92, 0.72); shade(g, w, h, h - 430, 0.72, 1.7); } else shade(g, w, h, top - 210, 0.97, 0.5);
+  sizeFor(g, name, room, story ? 118 : 84, 44, 700);
   g.fillStyle = C.ink;
   g.fillText(name, w / 2, top);
-  font(g, size, 600);
+  let y = top + under[0];
+  font(g, why.size, 600);
   g.fillStyle = C.lime;
-  told.forEach((l, i) => g.fillText(l, w / 2, top + (story ? 76 : 58) + i * tall));
-  const [small2, gap, y] = story ? [34, 52, h - 138] : [27, 42, h - 48];
+  why.rows.forEach((l, n) => g.fillText(l, w / 2, y + n * why.tall));
+  y += (why.rows.length - 1) * why.tall + under[1];
+  font(g, match.size, 600);
+  g.fillStyle = C.ink;
+  match.rows.forEach((l, n) => g.fillText(l, w / 2, y + n * match.tall));
+  const [small2, gap, at] = story ? [34, 52, h - 138] : [27, 42, h - 48];
   font(g, small2, 600);
   g.textAlign = 'left';
   const x = (w - g.measureText(foot).width - gap) / 2;
-  mark(g, x, y - small2 * 1.02, small2 * 1.3, C.ink);
+  mark(g, x, at - small2 * 1.02, small2 * 1.3, C.ink);
   g.fillStyle = C.ink;
-  g.fillText(foot, x + gap, y);
+  g.fillText(foot, x + gap, at);
 }
 
 export function drawBag(canvas, content) {

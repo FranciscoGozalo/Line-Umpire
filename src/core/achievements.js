@@ -9,8 +9,9 @@
    gave, and seasons have nothing to do with them. They are one's own, so side 0's (match.js), in doubles one's pair's except for aces, and only
    matches played to their end count, those in a row aside, which a side that couldn't go on decides too.
 
-     PATCHES                 each: { id, name, what: how it is won, done: the same once it has been, line: what is said of it where it is
-                             shared, one match's result unless it took more, odds, note: what it needs, fun, at: its own
+     PATCHES                 each: { id, name, what: how it is won, done: the same once it has been, means: what it is for, said to somebody
+                             who has never seen it, where it is shared, with the match under it unless it took more than one (many), odds,
+                             note: what it needs, fun, at: its own
                              place on the bag, in the photograph's points [across, down, how wide, degrees] (studio/bag.js) }
      achievementsOf(matches) { of: { id: { matches: [the ids it was won in, the latest first], so: [what, how near] or null } }, won: the patches
                              won, in their order, fun: those just for fun, latest: every one of both, whichever was last won first }
@@ -25,25 +26,25 @@ import { long } from './stats.js';
 /* odds: between two players as good as each other over the best of three, by the sums (150,000 matches). Places: worked out together, so that all of them are on the bag with none over a zip, a seam or
    another, nine millimetres apart at the least, like colours and those won first kept from each other. */
 export const PATCHES = [
-  { id: 'golden', name: 'Golden Set', what: 'Win a set without losing a point.', done: 'You won a set without losing a point.', odds: 'Between even players, not once in 150,000 matches.', at: [241.4, 865.7, 73.9, 0.6] },
-  { id: 'love', name: 'Love Match', what: 'Win a match 6–0 6–0.', done: 'You won a match 6–0 6–0.', odds: 'Between even players, about 1 match in 9,400.', at: [571.6, 883.9, 79.9, 7.1] },
-  { id: 'climb', name: 'The Climb', what: 'Win a set from 0–5 down.', done: 'You won a set from 0–5 down.', odds: 'Between even players, about 1 match in 1,800.', at: [307.4, 920, 78.9, 2] },
-  { id: 'ten', name: 'Ten Straight', what: 'Win ten matches in a row.', done: 'You won ten matches in a row.', line: 'Ten wins in a row', at: [372.4, 797.5, 73.2, 1] },
-  { id: 'sweep', name: 'Clean Sweep', what: 'Win five matches in a row in straight sets.', done: 'You won five matches in a row in straight sets.', line: 'Five wins in a row in straight sets', note: 'Counts your matches of the best of three.', at: [455.3, 925.1, 73.6, 3.5] },
-  { id: 'giant', name: 'Giant Killer', what: 'Beat someone who has beaten you five times running.', done: 'You beat someone who had beaten you five times running.', note: 'In singles.', at: [422.1, 852.1, 78.8, 1.7] },
-  { id: 'aces', name: 'Ten Aces', what: 'Serve ten aces in one match.', done: 'You served ten aces in one match.', note: 'Needs your aces marked on Apple Watch.', at: [194.4, 701.8, 74, 0.4] },
-  { id: 'year', name: 'All Year Round', what: 'Win a match in every month of one year.', done: 'You won a match in every month of the year.', line: 'A win in every month of the year', at: [100.9, 868.8, 75.2, -0.6] },
-  { id: 'untouched', name: 'Untouchable', what: 'Win a match of two sets or more without facing a break point.', done: 'You won without facing a break point.', odds: 'Between even players, about 1 match in 160.', at: [377.5, 923.9, 76.2, -0.1] },
-  { id: 'escape', name: 'Great Escape', what: 'Save three match points, then win.', done: 'You saved three match points, then won.', odds: 'Between even players, about 1 match in 80.', at: [176.2, 919.2, 77.4, -0.2] },
-  { id: 'marathon', name: 'Marathon', what: 'Win a match of three hours or more.', done: 'You won a match of three hours or more.', at: [82.9, 779.9, 70.4, -0.9] },
-  { id: 'clean', name: 'Clean Serve', what: 'Win a match of two sets or more without a double fault.', done: 'You won without a double fault.', odds: 'Between even players, about 1 match in 23.', note: 'Needs your missed serves recorded on Apple Watch.', at: [263, 736, 73.2, -4] },
-  { id: 'bagel', fun: true, name: 'Double Bagel', what: 'Lose a match 6–0 6–0.', done: 'You lost a match 6–0 6–0.', odds: 'Between even players, about 1 match in 9,400.', at: [618.6, 937.8, 84, 0.3] },
-  { id: 'doughnut', fun: true, name: 'Doughnut', what: 'Lose a set 6–0.', done: 'You lost a set 6–0.', odds: 'Between even players, about 1 match in 50.', at: [311.2, 843.3, 62, 0.8] },
-  { id: 'baguette', fun: true, name: 'Baguette', what: 'Lose a set 6–1.', done: 'You lost a set 6–1.', odds: 'Between even players, about 1 match in 13.', at: [115.3, 715.2, 90, 21.7] },
-  { id: 'bakery', fun: true, name: 'Full Bakery', what: 'Lose a match 6–0 and 6–1.', done: 'You lost one set 6–0 and another 6–1.', odds: 'Between even players, about 1 match in 1,150.', at: [497.5, 855.7, 62, 5.4] },
-  { id: 'choke', fun: true, name: 'The Choke', what: 'Have three match points, then lose.', done: 'You had three match points, then lost.', odds: 'Between even players, about 1 match in 85.', at: [158.1, 777.2, 64, -0.1] },
-  { id: 'nauseam', fun: true, name: 'Ad Nauseam', what: 'Play a game with ten deuces.', done: 'You played a game with ten deuces.', odds: 'Between even players, about 1 match in 110.', at: [527.7, 936.4, 64, 6.8] },
-  { id: 'smash', fun: true, name: 'Smash and Grab', what: 'Win a match with fewer points than the other side.', done: 'You won with fewer points than the other side.', odds: 'Between even players, about 1 match in 17.', at: [170.2, 849.5, 64, 1.5] },
+  { id: 'golden', name: 'Golden Set', what: 'Win a set without losing a point.', done: 'You won a set without losing a point.', means: 'A set won without losing a point', odds: 'Between even players, not once in 150,000 matches.', at: [241.4, 865.7, 73.9, 0.6] },
+  { id: 'love', name: 'Love Match', what: 'Win a match 6–0 6–0.', done: 'You won a match 6–0 6–0.', means: 'A match won without losing a game', odds: 'Between even players, about 1 match in 9,400.', at: [571.6, 883.9, 79.9, 7.1] },
+  { id: 'climb', name: 'The Climb', what: 'Win a set from 0–5 down.', done: 'You won a set from 0–5 down.', means: 'A set won from 0–5 down', odds: 'Between even players, about 1 match in 1,800.', at: [307.4, 920, 78.9, 2] },
+  { id: 'ten', name: 'Ten Straight', what: 'Win ten matches in a row.', done: 'You won ten matches in a row.', means: 'Ten matches won in a row', many: true, at: [372.4, 797.5, 73.2, 1] },
+  { id: 'sweep', name: 'Clean Sweep', what: 'Win five matches in a row in straight sets.', done: 'You won five matches in a row in straight sets.', means: 'Five matches won in a row in straight sets', many: true, note: 'Counts your matches of the best of three.', at: [455.3, 925.1, 73.6, 3.5] },
+  { id: 'giant', name: 'Giant Killer', what: 'Beat someone who has beaten you five times running.', done: 'You beat someone who had beaten you five times running.', means: 'A win after five losses in a row to the same player', note: 'In singles.', at: [422.1, 852.1, 78.8, 1.7] },
+  { id: 'aces', name: 'Ten Aces', what: 'Serve ten aces in one match.', done: 'You served ten aces in one match.', means: 'Ten aces in one match', note: 'Needs your aces marked on Apple Watch.', at: [194.4, 701.8, 74, 0.4] },
+  { id: 'year', name: 'All Year Round', what: 'Win a match in every month of one year.', done: 'You won a match in every month of the year.', means: 'A win in every month of the year', many: true, at: [100.9, 868.8, 75.2, -0.6] },
+  { id: 'untouched', name: 'Untouchable', what: 'Win a match of two sets or more without facing a break point.', done: 'You won without facing a break point.', means: 'A match won without facing a break point', odds: 'Between even players, about 1 match in 160.', at: [377.5, 923.9, 76.2, -0.1] },
+  { id: 'escape', name: 'Great Escape', what: 'Save three match points, then win.', done: 'You saved three match points, then won.', means: 'Three match points saved, then the match won', odds: 'Between even players, about 1 match in 80.', at: [176.2, 919.2, 77.4, -0.2] },
+  { id: 'marathon', name: 'Marathon', what: 'Win a match of three hours or more.', done: 'You won a match of three hours or more.', means: 'A win after three hours or more on court', at: [82.9, 779.9, 70.4, -0.9] },
+  { id: 'clean', name: 'Clean Serve', what: 'Win a match of two sets or more without a double fault.', done: 'You won without a double fault.', means: 'A match won without a double fault', odds: 'Between even players, about 1 match in 23.', note: 'Needs your missed serves recorded on Apple Watch.', at: [263, 736, 73.2, -4] },
+  { id: 'bagel', fun: true, name: 'Double Bagel', what: 'Lose a match 6–0 6–0.', done: 'You lost a match 6–0 6–0.', means: 'A match lost without winning a game', odds: 'Between even players, about 1 match in 9,400.', at: [618.6, 937.8, 84, 0.3] },
+  { id: 'doughnut', fun: true, name: 'Doughnut', what: 'Lose a set 6–0.', done: 'You lost a set 6–0.', means: 'A set lost 6–0', odds: 'Between even players, about 1 match in 50.', at: [311.2, 843.3, 62, 0.8] },
+  { id: 'baguette', fun: true, name: 'Baguette', what: 'Lose a set 6–1.', done: 'You lost a set 6–1.', means: 'A set lost 6–1', odds: 'Between even players, about 1 match in 13.', at: [115.3, 715.2, 90, 21.7] },
+  { id: 'bakery', fun: true, name: 'Full Bakery', what: 'Lose a match 6–0 and 6–1.', done: 'You lost one set 6–0 and another 6–1.', means: 'One set lost 6–0, and another 6–1', odds: 'Between even players, about 1 match in 1,150.', at: [497.5, 855.7, 62, 5.4] },
+  { id: 'choke', fun: true, name: 'The Choke', what: 'Have three match points, then lose.', done: 'You had three match points, then lost.', means: 'Three match points, and the match still lost', odds: 'Between even players, about 1 match in 85.', at: [158.1, 777.2, 64, -0.1] },
+  { id: 'nauseam', fun: true, name: 'Ad Nauseam', what: 'Play a game with ten deuces.', done: 'You played a game with ten deuces.', means: 'A game with ten deuces', odds: 'Between even players, about 1 match in 110.', at: [527.7, 936.4, 64, 6.8] },
+  { id: 'smash', fun: true, name: 'Smash and Grab', what: 'Win a match with fewer points than the other side.', done: 'You won with fewer points than the other side.', means: 'A match won with fewer points than the other side', odds: 'Between even players, about 1 match in 17.', at: [170.2, 849.5, 64, 1.5] },
 ];
 export const patchOf = (id) => PATCHES.find((p) => p.id === id) || null;
 export const TO_WIN = PATCHES.filter((p) => !p.fun).length;
