@@ -401,13 +401,21 @@ tennis broker"), wherever it is given whole (`src/core/brand.js`); under its ico
 - **Your Account** (`src/account.js`, `src/core/sync.js`): the website's (below). Signed in, finished matches go there and come back by themselves.
 - **The app's first screen** (`src/screens/Welcome.js`, `src/core/welcome.js`) is making an account, for whoever has none (Francisco, 1 January
   2027: "When you run the app for the first time and you're not signed up or logged in, your first screen should be a sign up to the app
-  screen. So there should be like a flow for you to make an account"): the umpire's chair by a court, one of the photographs made for the reels,
-  the promise, and Create Account, Sign In and Not Now. Not Now stays: Umpire keeps score without an account, and Apple asks that an app
+  screen. So there should be like a flow for you to make an account"): the umpire's chair by a court, the promise,
+  and Create Account, Sign In and Not Now. Not Now stays: Umpire keeps score without an account, and Apple asks that an app
   which can be used without one is (guideline 5.1.1(v)). It is asked once, never over a match being played; signing out, or deleting the
   account, comes back to it. **Create Account** (`src/screens/Join.js`) is three steps, as The Tennis Broker's is: a first name; the Terms and the
   Privacy Policy in full, to agree to (`src/legal.js`, written from the website's own pages by `npm run legal`, a test failing once it isn't what
-  they say); and the passkey, with what one is said before iPhone asks. Nothing is sent before its last button. Your Account opens the same
-  steps. Home then greets by name, and the first match has that name in its You seat. A browser is past the first screen unless it
+  they say); and the passkey, with what one is said before iPhone asks. Nothing is sent before its last button. **Settings' Your Account is the
+  same screen and the same steps** while nobody is signed in, Not Now being the way back (Francisco: "From the settings menu the journey looks
+  different"); asked only once is meant. The words are on a dark frosted panel over the whole photograph, sharp to its edges: until that evening it
+  faded into a colour (Francisco: "I don't like the blur to full colour background, why don't we try a panel"; then "dark blur not full green,
+  opaque, as you can see the background behind but just barely"). The panel is the photograph itself, out of focus and with less of its colour,
+  lying exactly where the sharp one does, under 70% of near black (`assets/welcome/*-soft.webp`): no system blur is in the builds, a photograph
+  that never moves needs none, and its small words read at 4.5:1 or better on it (a test). Two photographs, both Francisco's, made in Gemini from the
+  reels' chair: with plain court under the chair for a screen held upright, and with the court going on to its right for one on its side; a first
+  try of ours carried the one photograph on by turning it round, and bent the net. `bash tools/chair.sh <upright> <on its side>` cuts the four files,
+  and `src/core/welcome.js` has where the chair stands in each. Home then greets by name, and the first match has that name in its You seat. A browser is past the first screen unless it
   is asked for it (`?first=1`).
 - **Larger Text and Increase Contrast** (`src/ui/theme.js`, `src/ui/kit.js`): words grow as far as each size can, rows put a value under its name at the
   accessibility sizes, and the glass and the ground's light and lines give way to plain grounds. `node tools/preview.mjs --text 2.4 --contrast` draws both,

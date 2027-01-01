@@ -1520,11 +1520,14 @@ const WALKS = {
     await w.sees(NEW);
     await w.tap('Settings');
     await w.tap(/^Your Account/);
-    // from there it is the same steps, and back to the page they were opened from
+    // from there it is the same screen and the same steps, and Not Now is back to Settings
+    await w.sees(/on every court/);
+    await w.sees({ button: 'Sign In' });
     await w.tap('Create Account');
     await w.sees('Your First Name');
     await w.tap('Back');
-    await w.sees('Your Account');
+    await w.tap('Not Now');
+    await w.sees({ button: /^Your Account/ });
   },
   'a match begun on Apple Watch before the first screen is answered': async (w) => {
     await w.open('?first=1');
@@ -1562,7 +1565,7 @@ const WALKS = {
     await w.open();
     await w.tap('Settings');
     await w.tap(/^Your Account/);
-    await w.tap('Sign in to your account');
+    await w.tap('Sign In');
     await w.sees(/^Sign Out/);
     await w.out();
     await w.out();

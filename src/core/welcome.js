@@ -1,13 +1,14 @@
 /* Where the photograph of the umpire's chair lies on the app's first screen (src/screens/Welcome.js), and who that screen is for. Plain arithmetic, tested
    (test/welcome.test.mjs). */
 
-/* The one photograph, carried on past its own edges so that it covers a whole screen, sharp to every one of them: the court on down, for a screen held
-   upright, whose words are at its foot; the net and the trees on to the side, for one on its side, whose words are beside the chair. Of each: its shape,
-   and where the chair stands in it. */
+/* The chair, photographed twice (Francisco's, 1 January 2027), so that it covers a whole screen, sharp to every edge: with plain court under it, for a
+   screen held upright, whose panel is at its foot; and with the court going on to its right, for one on its side, whose panel is there. Of each: its
+   shape, and where the chair stands in it. */
 export const CHAIR = {
-  tall: { ratio: 1290 / 3253, top: 0.236, foot: 0.553, middle: 0.675 },
-  wide: { ratio: 1890 / 2293, top: 0.335, foot: 0.785, middle: 0.222 },
+  tall: { ratio: 1449 / 2576, top: 0.336, foot: 0.53, middle: 0.607 },
+  wide: { ratio: 2576 / 1449, top: 0.158, foot: 0.934, middle: 0.245 },
 };
+const MOST = 1.6; // how much taller than an upright screen the photograph may be, for the chair to stand clear of the panel
 const between = (least, x, most) => Math.min(Math.max(x, least), most);
 
 /* shape: the screen's (src/ui/shape.js). words: how much of its foot the panel takes, the margin under it too. Answers { left, top, width, height } of the
@@ -15,7 +16,8 @@ const between = (least, x, most) => Math.min(Math.max(x, least), most);
    in the half the panel leaves, its back on the screen whatever its feet are. */
 export function chairOn({ w, h, mid, side, inset }, words) {
   const of = side ? CHAIR.wide : CHAIR.tall;
-  const width = Math.max(w, h * of.ratio);
+  const room = side ? h : between(h, (words + 12) / (1 - of.foot), h * MOST); // as much court under the chair as the panel lies on
+  const width = Math.max(w, room * of.ratio);
   const height = width / of.ratio;
   const back = height * of.top;
   const left = between(w - width, (side ? mid * 0.5 : w * 0.6) - width * of.middle, 0);
