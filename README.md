@@ -1312,6 +1312,14 @@ broker uses, what should vary, where required is the text"; "scores are always t
   app archived by GitHub's Mac from 555d2cb, run 52609440775, and signed here), on Francisco's "Do everything yourself": "Tennis Umpire" under
   the icon; the double pinch a let while Raised Arm is on; Double Twist for an ace, with Practise and its readings; Receiving Side asked once a set
   in doubles; the heart's line kept all through a match. The same runtime as 1.5.0 (16) and (17), so an update reaches the three.
+- **The thirty-first update to 1.5.0**, sent on 1 January 2027 at 17:55 UTC to builds 16 to 26 (update group
+  `3b5a92a7-62e9-4483-af32-5d2f442a1ed3`, from `claude/umpire` bb4b75d; JavaScript only): the app opens on making an account, in three steps, or on
+  Sign In or Not Now (above). Checked here: 569 tests and the Watch's 95, and 68 walks, a third at a time. On GitHub's Macs a first opening was
+  touched through on iOS 26 and iOS 27 (runs 53172153401 and 53172476558): the first screen with nothing of the app behind it, no
+  going on without a name, Continue clear of the keyboard, the Terms, the passkey for the name typed, back to it as it was left, Not Now to Home, and
+  opened again, not asked again. No account is made there: a simulator has no passkey to keep. Help and App Review's notes went with it. Whoever is
+  signed in sees it only by signing out; build 26 has it once it has opened twice, so the next build is to have it in the app itself.
+  A new iPhone's keyboard has a tip over it with a Continue of its own, as narrow as its word: the touch reads that one first.
 - **The thirtieth update to 1.5.0**, sent on 1 January 2027 at 13:29 UTC to builds 16 to 26 (update group
   `2cd16c2e-877d-467f-8b7d-98c32f895a83`, from `claude/umpire` a21e215; JavaScript only): the tennis bag there at once, small and soft, until its
   photograph is ready (above). Checked here: 565 tests and the Watch's 95, and 65 walks; on GitHub's Mac a new patch sewn on, filmed from the soft bag
