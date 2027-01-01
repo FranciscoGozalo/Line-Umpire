@@ -41,10 +41,15 @@ final class PhoneTouch: XCTestCase {
         holds(app.buttons["Sign In"].firstMatch.isHittable && later.isHittable, "Sign In and Not Now can be touched")
         holds(!start.isHittable, "and nothing of the app behind them")
         create.tap()
-        let field = app.textFields["Your first name"].firstMatch, on = app.buttons["Continue"].firstMatch
+        let field = app.textFields["Your first name"].firstMatch
         guard field.waitForExistence(timeout: 10) else { photograph("first-no-name"); return XCTFail("no field for a name") }
         wait(1.5)
         photograph("first-name")
+        // a new iPhone has a word about its keyboard over it, with a Continue of its own, as narrow as its word: read, and gone
+        let every = app.buttons.matching(NSPredicate(format: "label == 'Continue'"))
+        func wide(_ ours: Bool) -> XCUIElement? { every.allElementsBoundByIndex.first { ($0.frame.width > 280) == ours } }
+        if let tip = wide(false) { tip.tap(); wait(1) }
+        guard let on = wide(true) else { photograph("first-no-way-on"); return XCTFail("no Continue") }
         holds(!on.isEnabled, "it doesn’t go on without a name")
         field.tap()
         field.typeText("Ailsa")
