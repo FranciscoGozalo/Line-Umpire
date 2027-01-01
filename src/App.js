@@ -48,7 +48,7 @@ import SharePatch from './screens/SharePatch';
 import Seasons, { NewSeason, Season } from './screens/Seasons';
 import Settings from './screens/Settings';
 import Trends, { Trend } from './screens/Trends';
-import Welcome, { Chair } from './screens/Welcome';
+import Welcome from './screens/Welcome';
 import Year from './screens/Year';
 import { useNamesRecorded } from './names';
 import { useAccount } from './account';
@@ -59,7 +59,7 @@ import { useShown } from './shown';
 import { isOver } from './core/match';
 import { asksFor } from './core/welcome';
 
-const SCREENS = { home: Home, welcome: Welcome, join: Join, achievements: Achievements, patch: Patch, sharepatch: SharePatch, insight: Insight, new: New, board: Board, matches: Matches, archived: Archived, match: Match, numbers: Numbers, reel: Reel, picture: Picture, player: Player, players: Players, edit: Edit, records: Records, report: Report, account: Account, connect: Connect, link: Link, year: Year, settings: Settings, names: Names, trends: Trends, trend: Trend, choose: Choose, overall: Overall, rules: Rules, seasons: Seasons, season: Season, newseason: NewSeason };
+const SCREENS = { home: Home, welcome: () => null, join: Join, achievements: Achievements, patch: Patch, sharepatch: SharePatch, insight: Insight, new: New, board: Board, matches: Matches, archived: Archived, match: Match, numbers: Numbers, reel: Reel, picture: Picture, player: Player, players: Players, edit: Edit, records: Records, report: Report, account: Account, connect: Connect, link: Link, year: Year, settings: Settings, names: Names, trends: Trends, trend: Trend, choose: Choose, overall: Overall, rules: Rules, seasons: Seasons, season: Season, newseason: NewSeason };
 const FIRST = [{ at: 'home' }];
 // what opens as a sheet, and where in the pages opened a sheet starts (never the first: a sheet is over a page); -1 where there is none
 const SHEETS = ['join', 'settings', 'player', 'reel', 'picture', 'report', 'insight', 'choose', 'overall', 'seasons', 'season', 'newseason', 'patch', 'sharepatch'];
@@ -106,7 +106,7 @@ function Pages() {
   const opening = useRef('up'); // how the page shown now got there: one come back to has been drawn before (ui/drawn.js)
   const [parting, setParting] = useState(false);
   const show = (next, still = false) => {
-    // the first screen fades away over the page that is there next, which is whole from the start
+    // the first screen goes away over the page that is there next, which is whole from the start
     if (pages[0].at === 'welcome' && next[0].at !== 'welcome') { opening.current = 'up'; setPages(next); setParting(true); return; }
     const was = sheetFrom(pages);
     const is = sheetFrom(next);
@@ -214,9 +214,9 @@ function Pages() {
     <View style={[s.fill, { backgroundColor: C.bg }]}>
       <StatusBar style={C.dark || page.at === 'welcome' ? 'light' : 'dark'} />
       <Lit quiet={page.at === 'board'} />
-      {page.at === 'welcome' || parting ? <Chair leaving={parting} onGone={() => setParting(false)} /> : null}
       <Animated.View style={[s.fill, posed ? null : comes(come)]}><Guard key={`${under.length} ${page.at} ${page.id}`} at={page.at} first={page.at === 'home'} home={() => home()}><Screen go={go} back={back} home={home} tab={tab} root={under.length === 1} id={page.id} /></Guard></Animated.View>
       {veil(come, page.at === 'board')}
+      {page.at === 'welcome' || parting ? <Guard at="welcome" first home={() => home()}><Welcome go={go} leaving={parting} onGone={() => setParting(false)} /></Guard> : null}
       <Sheet visible={cut >= 0} onClose={away} still={!!posed}>
         {over ? (
           <Sized sheet>

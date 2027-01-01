@@ -1,15 +1,16 @@
-/* Your account (src/account.js): what it is for and how to have one, or once there is one, how your matches stand there and the ways out. */
-import React from 'react';
+/* Your account (src/account.js): how your matches stand there, and the ways out. While there is none it is the app's own first screen (Welcome.js), so that
+   making one or signing in is the same wherever it is started from (Francisco, 1 January 2027: "From the settings menu the journey looks different"). */
+import React, { useEffect, useRef, useState } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
-import { leave, signIn, signOut, sync, useAccount } from '../account';
+import { leave, signOut, sync, useAccount } from '../account';
 import { SITE } from '../core/brand';
 import { useUmpire } from '../umpire';
 import { clockOf, dayOf } from '../when';
 import { useAsk } from '../ui/ask';
-import { CloudIcon, LinkIcon, WebIcon } from '../ui/icons';
-import { Go, Row, Rows, Section, Tx } from '../ui/kit';
+import { Row, Rows, Section, Tx } from '../ui/kit';
 import { Page } from '../ui/page';
 import { useColours, useType } from '../ui/theme';
+import Welcome from './Welcome';
 
 const open = (path) => () => Linking.openURL(`${SITE}/${path}`).catch(() => {});
 
@@ -19,8 +20,16 @@ export default function Account({ back, go }) {
   const { matches } = useUmpire();
   const { signedIn, name, busy, trouble, at } = useAccount();
   const [ask, sheet] = useAsk();
-  const why = (Icon, title, detail) => <Row key={title} left={<View style={s.icon}><Icon size={26} color={C.you} /></View>} title={title} detail={detail} label={`${title}. ${detail}`} />;
-  const said = trouble ? <Tx style={[T.foot, s.trouble, { color: C.danger }]} accessibilityLiveRegion="polite">{trouble}</Tx> : null;
+  // signed out of, it is as it was while the sheet it is in goes down over the app's first screen, rather than turning into a second one
+  const was = useRef(null);
+  if (signedIn) was.current = { name };
+  const [, gone] = useState(0);
+  useEffect(() => {
+    if (signedIn || !was.current) return undefined;
+    const soon = setTimeout(() => { was.current = null; gone((n) => n + 1); }, trouble ? 0 : 700);
+    return () => clearTimeout(soon);
+  }, [signedIn]);
+  if (!signedIn && !was.current) return <Welcome go={go} onLater={back} />;
   const today = at && dayOf(new Date(at).toISOString()) === dayOf(new Date().toISOString());
   const when = at ? `Saved to your account ${today ? `at ${clockOf(at)}` : `on ${dayOf(new Date(at).toISOString())}`}.` : 'Your matches are saved to your account as soon as this iPhone is online.';
   return (
@@ -28,46 +37,28 @@ export default function Account({ back, go }) {
       <Page
         title="Your Account"
         onBack={back}
-        left={signedIn ? (
+        left={(
           <View style={s.parts}>
             <Section footer={`${when} Heart rate, calories and distance stay on this iPhone.`}>
-              <Rows><Row title={name || 'Signed In'} value={`${matches.length} ${matches.length === 1 ? 'match' : 'matches'}`} /></Rows>
-              {said}
+              <Rows><Row title={was.current.name || 'Signed In'} value={`${matches.length} ${matches.length === 1 ? 'match' : 'matches'}`} /></Rows>
+              {trouble ? <Tx style={[T.foot, s.trouble, { color: C.danger }]} accessibilityLiveRegion="polite">{trouble}</Tx> : null}
             </Section>
             <Rows>
               <Row title="See Your Matches on the Web" step onPress={open('matches')} />
               {trouble ? <Row title="Try Again" step onPress={sync} /> : null}
             </Rows>
           </View>
-        ) : (
-          <View style={s.parts}>
-            <Rows>
-              {why(CloudIcon, 'Every Match, Saved', 'They’re there on your next iPhone, too.')}
-              {why(WebIcon, 'On the Web, Too', 'See your matches in any browser.')}
-              {why(LinkIcon, 'A Link to a Match', 'Send it as you play, or afterwards.')}
-            </Rows>
-            {said}
-          </View>
         )}
-        right={signedIn ? (
+        right={(
           <Rows>
-            <Row title="Sign Out" danger disabled={!!busy} onPress={() => ask({ title: 'Sign Out?', message: 'Your matches stay on this iPhone, and with your account.', confirm: 'Sign Out', onConfirm: signOut })} />
-            <Row title={busy === 'leave' ? 'Deleting…' : 'Delete Account'} danger disabled={!!busy} onPress={() => ask({ title: 'Delete Your Account?', message: 'Your account, its matches on the web and every link you’ve sent are deleted for good. The matches on this iPhone stay.', confirm: 'Delete Account', onConfirm: leave })} />
+            <Row title="Sign Out" danger disabled={!!busy || !signedIn} onPress={() => ask({ title: 'Sign Out?', message: 'Your matches stay on this iPhone, and with your account.', confirm: 'Sign Out', onConfirm: signOut })} />
+            <Row title={busy === 'leave' ? 'Deleting…' : 'Delete Account'} danger disabled={!!busy || !signedIn} onPress={() => ask({ title: 'Delete Your Account?', message: 'Your account, its matches on the web and every link you’ve sent are deleted for good. The matches on this iPhone stay.', confirm: 'Delete Account', onConfirm: leave })} />
           </Rows>
-        ) : (
-          <Section footer="All you need is a first name and a passkey. There’s no email address or password.">
-            <Rows>
-              <Row title={busy === 'in' ? 'Signing In…' : 'Sign In'} step disabled={!!busy} onPress={signIn} label="Sign in to your account" />
-              <Row title="Terms of Service" opens onPress={open('terms')} />
-              <Row title="Privacy Policy" opens onPress={open('privacy')} />
-            </Rows>
-          </Section>
         )}
-        foot={signedIn ? null : <Go title="Create Account" disabled={!!busy} onPress={() => go('join')} />}
       />
       {sheet}
     </>
   );
 }
 
-const s = StyleSheet.create({ parts: { gap: 24 }, icon: { width: 32, alignItems: 'center' }, trouble: { marginTop: 8, marginHorizontal: 18 } });
+const s = StyleSheet.create({ parts: { gap: 24 }, trouble: { marginTop: 8, marginHorizontal: 18 } });
