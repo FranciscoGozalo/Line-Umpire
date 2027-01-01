@@ -10,7 +10,7 @@
 // coin settled on side 1, S and R what they chose; p Play; and said on iPhone, W, T (the toss) and P each told of with what went before, or b
 // for side 1. The second is what is on: faults called, arm watched for, twist too, workout for a match that is
 // one, named for Ana and Ben playing, pairs for
-// two each; opening not to have it opened already, warm to have a warm-up, warming to be opened again with one it kept, a second and a
+// two each; theirs for side 1 to serve first; opening not to have it opened already, warm to have a warm-up, warming to be opened again with one it kept, a second and a
 // half before it is over, calibrated to have been before it was last closed, and far to begin with iPhone out of reach.
 // What iPhone was asked to say comes back a line at a time: which tap was the last before it, how long after it, and which recordings. (From
 // that tap, as a Mac lets every timer run up to a tenth late.)
@@ -35,7 +35,7 @@ DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
     if says.contains("pairs") { umpire.setup.players = [["Ana", "Ben"], ["Cat", "Dan"]]; umpire.setup.doubles = true }
     umpire.setup.format.warm = says.contains("warm")
     if !warming { umpire.start() }
-    if !says.contains("opening") { umpire.first(0) }
+    if !says.contains("opening") { umpire.first(says.contains("theirs") ? 1 : 0) }
     play(0) // the first tap is a second after this too, whenever it was that a busy machine got to it
 }
 var tapped: [Date] = []

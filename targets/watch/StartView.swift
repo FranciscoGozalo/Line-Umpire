@@ -228,13 +228,13 @@ struct OptionsView: View {
             if umpire.settings.faults {
                 if #available(watchOS 11.0, *) {
                     Toggle(isOn: Binding(get: { umpire.settings.pinch }, set: { on in umpire.change { $0.pinch = on } })) {
-                        words("Double Tap", (umpire.pinchLets ? "Tap your index finger and thumb together twice for Let. With Raised Arm off, it’s Fault."
-                            : "Tap your index finger and thumb together twice for Fault. With Raised Arm on, it’s Let.") + " Requires Apple Watch Series 9, SE 3, Ultra 2 or later.")
+                        words("Double Tap", (umpire.armFaults ? "Tap your index finger and thumb together twice for Fault when you serve, and for Let when you don’t."
+                            : "Tap your index finger and thumb together twice for Fault. With Raised Arm on, it’s Let when you’re not serving.") + " Requires Apple Watch Series 9, SE 3, Ultra 2 or later.")
                     }
                     if umpire.settings.pinch { NavigationLink(value: "practisetap") { Text("Practise Double Tap") } }
                 }
                 Toggle(isOn: Binding(get: { umpire.settings.arm }, set: { on in umpire.change { $0.arm = on } })) {
-                    words("Raised Arm", "Raise the arm you wear Apple Watch on, and hold it straight up and still until you feel a tap."
+                    words("Raised Arm", "Raise the arm you wear Apple Watch on, and hold it straight up and still until you feel a tap. It’s ignored while you serve."
                         + (umpire.canArm ? "" : " Requires Match as a Workout."))
                 }
                 .id("arm")

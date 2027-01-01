@@ -529,8 +529,11 @@ final class Umpire: NSObject, ObservableObject {
     }
 
     /// Which of the two the double pinch presses, as only one button to a screen may have it: Let while a raised arm records the faults
-    /// (Francisco, 29 December 2026: "we can give the pinch gesture to let"), so that neither needs a hand on the screen, and Fault otherwise.
-    var pinchLets: Bool { armed && canArm }
+    /// (Francisco, 29 December 2026: "we can give the pinch gesture to let"), so that neither needs a hand on the screen, and Fault otherwise,
+    /// as it is while they serve, when no raised arm counts.
+    var pinchLets: Bool { armFaults && match?.youServe != true }
+    /// Whether a raised arm is for the faults of this match, or the next.
+    var armFaults: Bool { armed && canArm }
 
     /// Fault, tapped or pinched for: a serve that has missed; and while a change of ends is timed, that they are ready to play.
     func pressed() {
@@ -540,9 +543,11 @@ final class Umpire: NSObject, ObservableObject {
         if settings.faults { fault() }
     }
 
-    /// An arm raised and held. Not between games, nor straight after anything else was done: no serve has been missed by then.
+    /// An arm raised and held. Not between games, nor straight after anything else was done: no serve has been missed by then. Nor while
+    /// they serve, when an arm goes up for the ball, however they serve it (Francisco, 1 January 2027: "when the user is serving it should
+    /// ignore it… without being concerned that it's trigger a false fault call").
     func raised() {
-        guard settings.faults, settings.arm, let match, !match.isOver, match.waits == nil, rest == nil, asks == nil, !asksCourt, Date().timeIntervalSince(lastTap) > Umpire.soon else { return }
+        guard settings.faults, settings.arm, let match, !match.isOver, match.waits == nil, !match.youServe, rest == nil, asks == nil, !asksCourt, Date().timeIntervalSince(lastTap) > Umpire.soon else { return }
         NSLog("[Umpire] an arm raised")
         lastTap = Date()
         fault(arm: true)

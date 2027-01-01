@@ -328,6 +328,10 @@ struct Match: Equatable {
         return (first + turn.n) % 2
     }
 
+    /// Whether whoever wears the Watch serves the point about to be played. In doubles their partner's serve isn't theirs, and until it is known
+    /// which of the two it is, it may be them.
+    var youServe: Bool { !isOver && score.turnNow.side == 0 && server != 1 }
+
     /// The side whose server has to be asked for before the next point: once for each pair, as its first game begins.
     var asks: Int? { !isOver && waits != .server && setup.isPair(score.turnNow.side) && server == nil ? score.turnNow.side : nil }
 

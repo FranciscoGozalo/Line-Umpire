@@ -425,10 +425,15 @@ tennis broker"), wherever it is given whole (`src/core/brand.js`); under its ico
     next build, as the site and the App Store page already call it). It is the one gesture of the kind an app may have, and one
     button to a screen. watchOS 11, on Series 9, SE 3, Ultra 2 and later. From the next build it presses Let while Raised Arm is on and
     can be watched for (Francisco, 29 December 2026, with Raised Arm "working reliably now": "that means we can give the pinch gesture to
-    let"), so a fault and a let both need no hand on the screen; with Raised Arm off it is Fault, as before (`Umpire.pinchLets`). Built and
+    let"), so a fault and a let both need no hand on the screen; with Raised Arm off it is Fault, as before (`Umpire.pinchLets`), and from
+    1.5.0 (25) it is Fault while you serve too, when no raised arm counts (below). Built and
     photographed on a Mac, largest and smallest Watch (run 52598068900); a simulator has no double pinch, so a real one waits for the build. With
     that build, what says a double tap is a fault says this instead: Help, Accessibility and the first page of the site, in its three
     languages, and the App Store description.
+  - *Raised Arm* is ignored while you serve, from 1.5.0 (25) (Francisco, 1 January 2027: "when the user is serving it should ignore it or
+    something, this way the user can comfortably use whatever his movement is without being concerned that it's trigger a false fault
+    call"): an arm goes up for the ball then, and a fault of your own is a double tap, or Fault. In doubles it is your own serve alone
+    (`Match.youServe`): on your partner's an arm still counts.
   - *Raised Arm*, off to begin with, to be tried (first set aside, as it "can false trigger"; then "reinstate the fast hand up for a
     fault as an option so I can test it"). It began as an arm raised quickly and held still for a second, the second being what told
     it from the arm that tosses the ball: sure, but slow (Francisco, 28 December 2026: "The raised arm should require a more abrupt

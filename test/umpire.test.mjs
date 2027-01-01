@@ -26,11 +26,14 @@ const PLAYED = [
   ['a fault taken back, and the serve is the first again', 'f.u..', 'faults', [[1, 0, 'fault']], ' first serve'],
   ['a double fault taken back is put right out loud', 'f.f.u..', 'faults', [[1, 0, 'fault'], [2, 0, 'score_love_fifteen'], [3, 0, 'correction', 'score_love_all']], ' second serve'],
   ['with faults not called, a double fault is its score too', 'l.f.l.f..', 'quiet', [[4, 0, 'score_love_fifteen']], '1 first serve'],
-  ['a raised arm is a fault', '....r..', 'faults arm', [[1, 0, 'fault']], ' second serve'],
-  ['and a double fault', '....r....r..', 'faults arm', [[1, 0, 'fault'], [2, 0, 'score_love_fifteen']], '1 first serve'],
-  ['but not straight after anything else', '....f.r.0.r.', 'faults arm', [[1, 0, 'fault'], [3, 0, 'score_fifteen_love']], '0 first serve'],
+  ['a raised arm is a fault of theirs', '....r..', 'faults arm theirs', [[1, 0, 'fault']], ' second serve'],
+  ['and a double fault', '....r....r..', 'faults arm theirs', [[1, 0, 'fault'], [2, 0, 'score_love_fifteen']], '0 first serve'],
+  ['but not straight after anything else', '....f.r.0.r.', 'faults arm theirs', [[1, 0, 'fault'], [3, 0, 'score_love_fifteen']], '0 first serve'],
+  // Francisco, 1 January 2027: "when the user is serving it should ignore it"
+  ['while you serve it is no fault, on either serve', '....r.f....r..', 'faults arm', [[2, 0, 'fault']], ' second serve'],
   ['a double pinch is a fault', 'd..', 'faults', [[1, 0, 'fault']], ' second serve'],
-  ['and a let while a raised arm is for faults', '....r.d..', 'faults arm workout', [[1, 0, 'fault'], [2, 0, 'let_second']], ' second serve'],
+  ['and a let while a raised arm is for faults', '....r.d..', 'faults arm workout theirs', [[1, 0, 'fault'], [2, 0, 'let_second']], ' second serve'],
+  ['but a fault again as you serve, when no arm is', 'd..', 'faults arm workout', [[1, 0, 'fault']], ' second serve'],
   ['but still a fault where no arm can be watched for', 'd..', 'faults arm', [[1, 0, 'fault']], ' second serve'],
   ['a wrist twisted twice is an ace, to whoever serves', '....v..', 'faults twist workout', [[1, 0, 'score_fifteen_love']], '0 first serve', undefined, undefined, '2'],
   ['theirs too', 'B....v..', 'faults twist opening', [[1, 0, 'best_of_three', 'play'], [2, 0, 'score_fifteen_love']], '1 first serve', undefined, undefined, '2'],
@@ -58,11 +61,15 @@ const PLAYED = [
    been changed on either, and "cannot" as no workout here keeps the Watch awake to it. (The Watch tells iPhone when it is changed there, and with
    every call.) */
 const ARMED = [
-  ['turned on from iPhone, and an arm raised is a fault', 'a...r..', 'quiet', 'arm on faults told on since cannot', ' second serve'],
-  ['and off again from there', 'a.o.r..', 'quiet', 'arm off faults told off as it was cannot', ' first serve'],
-  ['what iPhone had before it was last changed here is not gone back to', 'O.q.r..', 'quiet arm', 'arm off faults told off since cannot', ' first serve'],
-  ['turned on from iPhone, the faults it is for are on too', 'F.a...r..', 'quiet', 'arm on faults told on since cannot', ' second serve'],
-  ['and with those turned off on the Watch, iPhone hears that it is off', 'a.F.r..', 'quiet', 'arm on no faults told off since cannot', ' first serve'],
+  ['turned on from iPhone, and an arm raised is a fault', 'a...r..', 'quiet theirs', 'arm on faults told on since cannot', ' second serve'],
+  ['and off again from there', 'a.o.r..', 'quiet theirs', 'arm off faults told off as it was cannot', ' first serve'],
+  ['what iPhone had before it was last changed here is not gone back to', 'O.q.r..', 'quiet arm theirs', 'arm off faults told off since cannot', ' first serve'],
+  ['turned on from iPhone, the faults it is for are on too', 'F.a...r..', 'quiet theirs', 'arm on faults told on since cannot', ' second serve'],
+  ['and with those turned off on the Watch, iPhone hears that it is off', 'a.F.r..', 'quiet theirs', 'arm on no faults told off since cannot', ' first serve'],
+  ['no raised arm is a fault as you serve', '....r..', 'faults arm', 'arm on faults told on since cannot', ' first serve'],
+  ['and in doubles none is as you serve', 'x....r..', 'faults arm pairs', 'arm on faults told on since cannot', ' first serve'],
+  ['but one is as your partner does', 'y....r..', 'faults arm pairs', 'arm on faults told on since cannot', ' second serve'],
+  ['and as they serve in their turn', '0000....r..', 'faults arm', 'arm on faults told on since cannot', '0000 second serve'],
 ];
 
 /* And Double Twist the same: k and j it turned on and off on iPhone, H Aces and Winners turned off on the Watch, v a wrist twisted twice. */
@@ -71,7 +78,7 @@ const TWISTED = [
   ['and off again from there', 'k.j.v..', 'quiet', 'wrist off aces told off as it was', ' first serve'],
   ['turned on from iPhone, the aces it is for are on too', 'H.k...v..', 'quiet', 'wrist on aces told on since', '0 first serve'],
   ['and with those turned off on the Watch, iPhone hears that it is off', 'k.H.v..', 'quiet', 'wrist on no aces told off since', ' first serve'],
-  ['Raised Arm is as it was', 'k.a..v...r..', 'quiet', 'wrist on aces told on since', '0 second serve'],
+  ['Raised Arm is as it was', 'k.a..v...r..', 'quiet theirs', 'wrist on aces told on since', '1 second serve'],
 ];
 
 /* Which court they receive in, in doubles (Francisco, 29 December 2026: "add a button on the watch that asks the user which side he'll be taking"):

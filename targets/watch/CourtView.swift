@@ -416,8 +416,8 @@ struct Press<Words: View>: View {
     }
 }
 
-/// The double pinch, Apple's Double Tap, presses Fault, or Let while a raised arm is for faults (Umpire.pinchLets), with no hand on the
-/// screen: watchOS 11, on Series 9, SE 3, Ultra 2 and later. One control to a screen may have it.
+/// The double pinch, Apple's Double Tap, presses Fault, or Let while a raised arm is for faults and the serve isn't theirs (Umpire.pinchLets),
+/// with no hand on the screen: watchOS 11, on Series 9, SE 3, Ultra 2 and later. One control to a screen may have it.
 struct Pinch: ViewModifier {
     let on: Bool
 

@@ -16,7 +16,7 @@ export const switchRows = (list, onTurn) => list.map((x) => <SwitchRow key={x.id
 
 /* A fault, or an ace, recorded with no hand on the Watch: they are the Watch's own options, set here too with the rest of how a match is played,
    and only where the Watch has them (core/arm.js). */
-const ARM = 'On Apple Watch, raise your arm for a fault, and hold it up until you feel a tap.';
+const ARM = 'On Apple Watch, raise your arm for a fault on the other side’s serve, and hold it up until you feel a tap.';
 const TWIST = 'On Apple Watch, twist your wrist over and back twice, quickly, for an ace.';
 // an arm is watched for only while the match is a workout there
 const NO_ARM = 'Requires Match as a Workout, in Options on Apple Watch.';
