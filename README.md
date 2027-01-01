@@ -1302,6 +1302,13 @@ broker uses, what should vary, where required is the text"; "scores are always t
   app archived by GitHub's Mac from 555d2cb, run 52609440775, and signed here), on Francisco's "Do everything yourself": "Tennis Umpire" under
   the icon; the double pinch a let while Raised Arm is on; Double Twist for an ace, with Practise and its readings; Receiving Side asked once a set
   in doubles; the heart's line kept all through a match. The same runtime as 1.5.0 (16) and (17), so an update reaches the three.
+- **The thirtieth update to 1.5.0**, sent on 1 January 2027 at 13:29 UTC to builds 16 to 26 (update group
+  `2cd16c2e-877d-467f-8b7d-98c32f895a83`, from `claude/umpire` a21e215; JavaScript only): the tennis bag there at once, small and soft, until its
+  photograph is ready (above). Checked here: 565 tests and the Watch's 95, and 65 walks; on GitHub's Mac a new patch sewn on, filmed from the soft bag
+  to its name (run 53140309705), and a story, a post and Achievements (run 53142576948). Build 26 has it only once it has opened twice: the next
+  build is to have it in the app itself.
+  The walks are run one half after the other (`--part 1/2`, then `2/2`): both at once are more than four processors can draw, and a few taps, never the
+  same ones, then wait over four seconds for the browser's next frame (`--why` gives Playwright's own reason).
 - **1.5.0 (26)**, in TestFlight on 1 January 2027 at 12:36 UTC with its notes (archived by GitHub's Mac from cf5fd0d, run 53137725605, and signed
   here), for the App Store's draft to have the day's changes in the app itself: nothing on Apple Watch is new in it. Attached to the draft, not submitted.
 - **The twenty-ninth update to 1.5.0**, sent on 1 January 2027 at 12:26 UTC to builds 16 to 25 (update group
