@@ -2026,7 +2026,7 @@ const WALKS = {
   },
   // every page there is has a button that leaves it
   'the way out of every page': async (w) => {
-    const OUT = ['Back', 'Close', 'Cancel', 'Done', 'Close the Scoreboard', 'Call the Match Off'];
+    const OUT = ['Back', 'Close', 'Cancel', 'Done', 'Close the Scoreboard', 'Call the Match Off', 'Not Now'];
     const stuck = [];
     for (const [state, query] of STATES.filter(([, q]) => !/screen=home(&|$)/.test(q))) {
       await w.open(`?${query}`);

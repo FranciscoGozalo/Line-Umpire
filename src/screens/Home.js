@@ -114,8 +114,7 @@ function Said({ name }) {
   const T = useType(); // the card's own: it is asked for within it
   return (
     <>
-      {/* the promise, as the site has it, in its two lines: a space no line breaks at would break a word at the largest text sizes */}
-      {name ? <Tx style={T.title} accessibilityRole="header">{`Welcome, ${name}.`}</Tx> : <Tx style={T.title} accessibilityRole="header" accessibilityLabel="Your own umpire, on every court.">{'Your own umpire,\non every court.'}</Tx>}
+      <Tx style={T.title} accessibilityRole="header">{name ? `Welcome, ${name}.` : 'Welcome.'}</Tx>
       <Tx style={[T.say, s.under]}>Keep the score on Apple Watch. This iPhone is the umpire.</Tx>
     </>
   );

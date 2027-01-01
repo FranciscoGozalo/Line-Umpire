@@ -48,7 +48,7 @@ import SharePatch from './screens/SharePatch';
 import Seasons, { NewSeason, Season } from './screens/Seasons';
 import Settings from './screens/Settings';
 import Trends, { Trend } from './screens/Trends';
-import Welcome, { Parting } from './screens/Welcome';
+import Welcome, { Chair } from './screens/Welcome';
 import Year from './screens/Year';
 import { useNamesRecorded } from './names';
 import { useAccount } from './account';
@@ -214,9 +214,9 @@ function Pages() {
     <View style={[s.fill, { backgroundColor: C.bg }]}>
       <StatusBar style={C.dark || page.at === 'welcome' ? 'light' : 'dark'} />
       <Lit quiet={page.at === 'board'} />
+      {page.at === 'welcome' || parting ? <Chair leaving={parting} onGone={() => setParting(false)} /> : null}
       <Animated.View style={[s.fill, posed ? null : comes(come)]}><Guard key={`${under.length} ${page.at} ${page.id}`} at={page.at} first={page.at === 'home'} home={() => home()}><Screen go={go} back={back} home={home} tab={tab} root={under.length === 1} id={page.id} /></Guard></Animated.View>
       {veil(come, page.at === 'board')}
-      {parting ? <Parting onGone={() => setParting(false)} /> : null}
       <Sheet visible={cut >= 0} onClose={away} still={!!posed}>
         {over ? (
           <Sized sheet>

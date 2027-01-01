@@ -5,7 +5,7 @@
 
    One look in light and dark, as it stands on a photograph (assets/welcome/chair.webp, made for Umpire's reels). Upright, the photograph is the whole
    screen, the chair standing over the words and the court going on under them; on an open Duo, and on its side, it has the left half. */
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useSyncExternalStore } from 'react';
 import { Animated, Easing, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { signIn, skip, useAccount } from '../account';
@@ -17,7 +17,7 @@ import { useShape } from '../ui/page';
 import { Tone, useColours, useReduceMotion, useType } from '../ui/theme';
 
 const CHAIR = require('../../assets/welcome/chair.webp');
-export const COURT = '#212E1B'; // the photograph's own court, in shade: what the words stand on
+const COURT = '#212E1B'; // the photograph's own court, in shade: what the words stand on
 const NATIVE = Platform.OS !== 'web';
 const SOFT = Easing.bezier(0.16, 1, 0.3, 1);
 
@@ -39,16 +39,31 @@ function Shade({ style, across }) {
   );
 }
 
-/* The photograph as it lies on this screen. words: how tall what stands on its foot is. near: from 1, a little nearer, to 0, where it rests. */
-export function Scene({ words = 0, near }) {
+// How tall the words at its foot are, measured as they are laid out, for the chair to stand over them: on an iPhone, until then, about this.
+let tall = 427;
+const hearing = new Set();
+const isTall = (now) => { if (now !== tall) { tall = now; for (const fn of hearing) fn(); } };
+const useTall = () => useSyncExternalStore((fn) => { hearing.add(fn); return () => hearing.delete(fn); }, () => tall, () => tall);
+
+/* The photograph under the first screen. App.js draws it, and draws the same one until it has gone: it comes up as soon as iPhone has it, a little
+   nearer than where it settles; and once the screen has been answered (leaving) it lies over the page that is there next and fades away, rather than
+   cutting to it. Drawn again instead, it would be read again from its file, and flash. */
+export function Chair({ leaving, onGone }) {
   const shape = useShape();
+  const reduce = useReduceMotion();
+  const still = reduce || !!previewScreen;
   const { w, h, mid, side } = shape;
-  const on = chairOn(shape, words);
-  const scale = near ? near.interpolate({ inputRange: [0, 1], outputRange: [1, 1.07] }) : 1;
+  const on = chairOn(shape, useTall());
+  const near = useRef(new Animated.Value(still ? 0 : 1)).current;
+  const seen = useRef(new Animated.Value(still ? 1 : 0)).current;
+  const away = useRef(new Animated.Value(1)).current;
+  const to = (value, toValue, duration, easing = SOFT) => Animated.timing(value, { toValue, duration, easing, useNativeDriver: NATIVE });
+  const come = () => { if (still) { near.setValue(0); seen.setValue(1); } else Animated.parallel([to(seen, 1, 450), to(near, 0, 2400)]).start(); };
+  useEffect(() => { if (leaving) to(away, 0, 520, Easing.out(Easing.cubic)).start(onGone); }, [leaving]);
   return (
-    <View style={[StyleSheet.absoluteFill, { backgroundColor: COURT, overflow: 'hidden', pointerEvents: 'none' }]}>
+    <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: COURT, overflow: 'hidden', pointerEvents: 'none', zIndex: leaving ? 1 : 0, opacity: away }]}>
       <View style={[s.at, { left: 0, top: 0, width: side ? mid : w, height: h, overflow: 'hidden' }]}>
-        <Animated.Image source={CHAIR} accessible={false} fadeDuration={0} style={[s.at, { left: on.left, top: on.top, width: on.width, height: on.height, transform: [{ scale }] }]} />
+        <Animated.Image source={CHAIR} accessible={false} fadeDuration={0} onLoad={come} style={[s.at, { left: on.left, top: on.top, width: on.width, height: on.height, opacity: seen, transform: [{ scale: near.interpolate({ inputRange: [0, 1], outputRange: [1, 1.07] }) }] }]} />
       </View>
       {side ? <Shade across style={{ left: mid - 90, top: 0, width: 91, height: h }} /> : (
         <>
@@ -56,18 +71,11 @@ export function Scene({ words = 0, near }) {
           <View style={[s.at, { left: 0, right: 0, top: on.solid, bottom: 0, backgroundColor: COURT }]} />
         </>
       )}
-    </View>
+    </Animated.View>
   );
 }
 
-// Gone from, it fades away over the page that is there next (App.js), rather than cutting to it.
-export function Parting({ onGone }) {
-  const away = useRef(new Animated.Value(1)).current;
-  useEffect(() => { Animated.timing(away, { toValue: 0, duration: 520, easing: Easing.out(Easing.cubic), useNativeDriver: NATIVE }).start(onGone); }, []);
-  return <Animated.View style={[StyleSheet.absoluteFill, { opacity: away, pointerEvents: 'none' }]}><Scene words={320} /></Animated.View>;
-}
-
-function Words({ go, onTall, come }) {
+function Words({ go, come }) {
   const T = useType();
   const C = useColours();
   const { w, h, pad, mid, side, kind } = useShape();
@@ -88,7 +96,7 @@ function Words({ go, onTall, come }) {
       bounces={false}
       showsVerticalScrollIndicator={false}
     >
-      <View style={{ width: wide, alignSelf: 'center' }} onLayout={(e) => onTall(Math.round(e.nativeEvent.layout.height) + pad.b)}>
+      <View style={{ width: wide, alignSelf: 'center' }} onLayout={(e) => isTall(Math.round(e.nativeEvent.layout.height) + pad.b)}>
         <Animated.View style={part(0)}>
           <Tx style={[T.head, { color: C.you }]}>{NAME}</Tx>
           <Tx style={[T.title, s.promise, low && s.smaller]} accessibilityRole="header" accessibilityLabel="Your own umpire, on every court.">{'Your own umpire,\non every court.'}</Tx>
@@ -113,24 +121,11 @@ function Words({ go, onTall, come }) {
 export default function Welcome({ go }) {
   const reduce = useReduceMotion();
   const still = reduce || !!previewScreen;
-  const [words, setWords] = useState(320);
   const come = useRef(new Animated.Value(still ? 1 : 0)).current;
-  const near = useRef(new Animated.Value(still ? 0 : 1)).current;
   useEffect(() => {
-    if (still) { come.setValue(1); near.setValue(0); return; }
-    Animated.parallel([
-      Animated.timing(come, { toValue: 1, duration: 1100, delay: 180, easing: SOFT, useNativeDriver: NATIVE }),
-      Animated.timing(near, { toValue: 0, duration: 2400, easing: SOFT, useNativeDriver: NATIVE }),
-    ]).start();
+    if (still) come.setValue(1); else Animated.timing(come, { toValue: 1, duration: 1100, delay: 180, easing: SOFT, useNativeDriver: NATIVE }).start();
   }, [still]);
-  return (
-    <Tone.Provider value="dark">
-      <View style={s.fill}>
-        <Scene words={words} near={near} />
-        <Words go={go} onTall={setWords} come={come} />
-      </View>
-    </Tone.Provider>
-  );
+  return <Tone.Provider value="dark"><View style={s.fill}><Words go={go} come={come} /></View></Tone.Provider>;
 }
 
 const s = StyleSheet.create({
