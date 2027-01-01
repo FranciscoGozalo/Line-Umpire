@@ -11,7 +11,7 @@ import { build } from 'esbuild';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const root = new URL('..', import.meta.url).pathname;
 const made = await build({
-  stdin: { contents: "import { PATCHES } from './patches.js'; import { sew, sewn } from './stitch.js'; import { ACROSS, CELL, ORDER } from './sheet.js'; import { broughtBag, brought, drawBag } from './bag.js'; import { COLOURS, lookOf } from '../src/core/looks.js'; window.made = { PATCHES, sew, sewn, ACROSS, CELL, ORDER, brought, broughtBag, drawBag, COLOURS, lookOf };", resolveDir: join(root, 'studio') },
+  stdin: { contents: "import { PATCHES } from './patches.js'; import { sew, sewn } from './stitch.js'; import { ACROSS, CELL, ORDER } from './sheet.js'; import { broughtBag, brought, drawBag } from './bag.js'; import { COLOURS, lookOf } from '../src/core/looks.js'; import { PATCHES as ALL } from '../src/core/achievements.js'; const GIFTS = ALL.filter((p) => p.gift).map((p) => p.id); window.made = { GIFTS, PATCHES, sew, sewn, ACROSS, CELL, ORDER, brought, broughtBag, drawBag, COLOURS, lookOf };", resolveDir: join(root, 'studio') },
   bundle: true, write: false, format: 'iife', target: ['safari16'],
 });
 const browser = await chromium.launch();
@@ -19,7 +19,7 @@ const page = await browser.newPage();
 await page.setContent('<!doctype html><title>patches</title>');
 await page.addScriptTag({ content: made.outputFiles[0].text });
 const out = await page.evaluate(async () => {
-  const { PATCHES, sew, sewn, ACROSS, CELL, ORDER } = window.made;
+  const { PATCHES, sew, sewn, ACROSS, CELL, ORDER, GIFTS } = window.made;
   const canvas = (w, h = w) => Object.assign(document.createElement('canvas'), { width: w, height: h });
   const webp = (c, q) => c.toDataURL('image/webp', q).split(',')[1];
   const sheet = canvas(CELL * ACROSS, CELL * Math.ceil(ORDER.length / ACROSS));
@@ -30,6 +30,8 @@ const out = await page.evaluate(async () => {
     sew(big.getContext('2d'), 1120, sewn(PATCHES[id]));
     const at = (size, filter) => { const c = canvas(size); const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; if (filter) g.filter = filter; g.drawImage(big, 0, 0, size, size); return c; };
     all[id] = { sewn: webp(at(560), 0.86), plain: webp(at(420, 'grayscale(1) contrast(.62) brightness(1.22)'), 0.8) };
+    // the one that is given has the light of its colours behind it, half as wide again as it is
+    if (GIFTS.includes(id)) { const c = canvas(330); const g = c.getContext('2d'); g.filter = 'blur(20px) saturate(1.25)'; g.drawImage(big, 55, 55, 220, 220); all[id].glow = webp(c, 0.8); }
     sheet.getContext('2d').drawImage(at(CELL), (i % ACROSS) * CELL, Math.floor(i / ACROSS) * CELL);
   });
   return { all, sheet: webp(sheet, 0.88) };
@@ -57,8 +59,8 @@ await browser.close();
 
 mkdirSync(join(root, 'assets/patches'), { recursive: true });
 let size = 0;
-for (const [id, { sewn, plain }] of Object.entries(out.all)) {
-  for (const [name, data] of [[id, sewn], [`${id}-plain`, plain]]) { const b = Buffer.from(data, 'base64'); size += b.length; writeFileSync(join(root, `assets/patches/${name}.webp`), b); }
+for (const [id, { sewn, plain, glow }] of Object.entries(out.all)) {
+  for (const [name, data] of [[id, sewn], [`${id}-plain`, plain], ...(glow ? [[`${id}-glow`, glow]] : [])]) { const b = Buffer.from(data, 'base64'); size += b.length; writeFileSync(join(root, `assets/patches/${name}.webp`), b); }
 }
 const words = `// Written by tools/patches.mjs: change assets/bag or studio/patches.js, then npm run patches.\nexport default {\n  photo: '${asset('photo')}',\n  where: '${asset('where')}',\n  patches: '${out.sheet}',\n};\n`;
 writeFileSync(join(root, 'src/studio/bagged.js'), words);

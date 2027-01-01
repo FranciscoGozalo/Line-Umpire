@@ -1,7 +1,9 @@
 // Achievements (src/core/achievements.js): what wins each patch, what nearly does, and that they come of the matches kept and nothing else
 import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
 import { test } from 'node:test';
-import { achievementsOf, freshIn, keyOf, PATCHES, patchesOf, timesOf, TO_WIN } from '../src/core/achievements.js';
+import { achievementsOf, freshIn, keyOf, PATCHES, patchesOf, standsOf, timesOf, TO_WIN } from '../src/core/achievements.js';
+import { PATCHES as DESIGNS } from '../studio/patches.js';
 import { bagOf, behind, PHOTO, saidOf, sewingOf, sharedOf, softOf, tallOf } from '../src/core/bag.js';
 import { COLOURS, lookOf } from '../src/core/looks.js';
 import soft from '../src/studio/soft.js';
@@ -16,13 +18,16 @@ const ids = (...matches) => { const all = achievementsOf(matches.sort((a, b) => 
 const has = (id, ...matches) => ids(...matches).includes(id);
 const so = (id, ...matches) => achievementsOf(matches.sort((a, b) => (a.id < b.id ? 1 : -1))).of[id].so;
 
-test('twelve are to be won and seven are just for fun, each with its words and a place of its own', () => {
+test('twelve are to be won and eight are just for fun, one of them given, each with its words and a place of its own', () => {
   assert.equal(TO_WIN, 12);
-  assert.equal(PATCHES.length, 19);
-  assert.equal(new Set(PATCHES.map((p) => p.id)).size, 19);
+  assert.equal(PATCHES.length, 20);
+  assert.equal(new Set(PATCHES.map((p) => p.id)).size, 20);
+  assert.deepEqual(PATCHES.filter((p) => p.gift).map((p) => p.id), ['pride']);
   for (const p of PATCHES) {
-    for (const words of [p.what, p.done, p.odds, p.note].filter(Boolean)) assert.match(words, /^[A-Z].*\.$/, p.id);
-    assert.match(p.done, /^You /);
+    for (const words of [p.what, p.done, p.odds, p.note, p.last, p.small, ...(p.more || [])].filter(Boolean)) assert.match(words, /^[A-Z].*\.$/, p.id);
+    if (!p.gift) assert.match(p.done, /^You /);
+    assert.ok(DESIGNS[p.id], `${p.id} has no design`);
+    for (const like of ['', '-plain', ...(p.gift ? ['-glow'] : [])]) assert.ok(existsSync(new URL(`../assets/patches/${p.id}${like}.webp`, import.meta.url)), `${p.id}${like}: npm run patches`);
     assert.ok(!/night|\bzero\b/i.test(p.what + p.done));
   }
   // none over another (their shapes were fitted together beforehand; here only that no two are in one place), and one alone under the zips' pulls
@@ -207,6 +212,26 @@ test('a match put right gives and takes away, and nothing else is changed', () =
   assert.equal(achievementsOf(ms.slice(1)).of.love.matches.length, 0);
 });
 
+test('Pride is given to everybody, and is had once it has been sewn on, whatever was played', () => {
+  const when = '2026-12-24T18:00:00.000Z';
+  const pride = PATCHES.find((p) => p.id === 'pride');
+  for (const ms of [[], patchMatches('all')]) {
+    const without = achievementsOf(ms);
+    const all = achievementsOf(ms, { pride: when });
+    assert.equal(without.of.pride.at, null);
+    assert.ok(![...without.latest, ...without.fun, ...without.won].includes(pride));
+    assert.deepEqual([all.of.pride.at, all.of.pride.matches], [when, []]);
+    assert.ok(all.latest.includes(pride) && all.fun.includes(pride));
+    assert.deepEqual([all.won, freshIn(all, new Set())], [without.won, freshIn(without, new Set())]); // neither won nor new
+  }
+  assert.equal(achievementsOf([], { pride: when }).latest[0], pride);
+  assert.equal(achievementsOf([], { love: when }).latest.length, 0); // no other can be given
+  assert.equal(standsOf(pride, { matches: [], at: null }), 'Be your true self on court. Not sewn on yet.');
+  assert.equal(standsOf(pride, { matches: [], at: when }), 'Be your true self on court. Sewn on your bag.');
+  const c = sharedOf(pride, { line: pride.line, day: '24 Dec 2026', look: {}, shape: 'story' });
+  assert.equal(saidOf(pride, c), 'The Pride patch on a tennis bag. Be your true self on court. Play as yourself. Play with pride.');
+});
+
 test('what is new is what hasn’t been seen', () => {
   const ms = patchMatches();
   const all = achievementsOf(ms);
@@ -220,12 +245,16 @@ test('words', () => {
   const [love, doughnut] = ['love', 'doughnut'].map((id) => PATCHES.find((p) => p.id === id));
   assert.deepEqual([1, 2, 3].map((n) => timesOf(love, n)), ['Won once', 'Won twice', 'Won 3 times']);
   assert.deepEqual([1, 2, 3].map((n) => timesOf(doughnut, n)), ['Once', 'Twice', '3 times']);
+  const at = { matches: ['x'], at: 'x' };
+  assert.deepEqual([standsOf(love, at), standsOf(doughnut, at)], [`${love.done} Won once.`, `${doughnut.done} Once.`]);
+  const none = { matches: [], at: null };
+  assert.deepEqual([standsOf(love, none), standsOf(doughnut, none)], [`${love.what} Not won yet.`, `${doughnut.what} Not yet.`]);
 });
 
 test('a story and a post say what the patch is for, to somebody who has never heard of it', () => {
   for (const p of PATCHES) {
     assert.ok(p.means && p.means.length > 8 && p.means.length < 60, `${p.id}: ${p.means}`);
-    assert.doesNotMatch(p.means, /\b(you|your)\b|\.$/i, `${p.id} is said of whoever shares it, to anybody`);
+    assert.doesNotMatch(p.means, p.gift ? /\.$/ : /\b(you|your)\b|\.$/i, `${p.id} is said of whoever shares it, to anybody`); // (one that is given says it to everybody)
     const line = p.many ? null : 'Morag beat Sam 6–0 6–0';
     for (const shape of ['story', 'post']) {
       const c = sharedOf(p, { line, day: '1 Jan 2027', look: {}, shape });

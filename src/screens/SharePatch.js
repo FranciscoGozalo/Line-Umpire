@@ -27,11 +27,11 @@ export default function SharePatch({ back, id }) {
   const all = useAchievements();
   const [which, from] = String(id).split('@');
   const patch = patchOf(which);
-  const at = patch && (all.of[patch.id].matches.includes(from) ? from : all.of[patch.id].matches[0]);
-  const match = matches.find((m) => m.id === at);
-  return match ? <Of key={id} {...{ back, patch, match }} /> : null;
+  const at = patch && (all.of[patch.id].matches.includes(from) ? from : all.of[patch.id].at);
+  const match = (patch && !patch.gift && matches.find((m) => m.id === at)) || null; // one that is given is of no match
+  return at && (match || patch.gift) ? <Of key={id} {...{ back, patch, match, at }} /> : null;
 }
-function Of({ back, patch, match }) {
+function Of({ back, patch, match, at }) {
   const T = useType();
   const s = useS();
   const { kind, h, mid, pad } = useShape();
@@ -43,13 +43,13 @@ function Of({ back, patch, match }) {
   const busy = useRef(false);
   const [drawn, setDrawn] = useState(null);
   const { shown, row } = useNamed(match);
-  const content = useMemo(() => sharedOf(patch, { line: patch.many ? null : resultOf(shown).words, day: fileDay(match.id), look, shape: shape.id }), [patch, shown, look, shape]);
+  const content = useMemo(() => sharedOf(patch, { line: match ? (patch.many ? null : resultOf(shown).words) : patch.line, day: fileDay(at), look, shape: shape.id }), [patch, shown, look, shape]);
   const share = async () => {
     if (busy.current) return;
     busy.current = true;
     setNote('');
     try {
-      const { uri } = await studio.current.picture(`${patch.name} ${stampOf(match.id).slice(0, 10)}`);
+      const { uri } = await studio.current.picture(`${patch.name} ${stampOf(at).slice(0, 10)}`);
       await Share.share({ url: uri }).catch(() => {});
     } catch (e) {
       setNote(e.message === 'full' ? 'The picture couldn’t be saved. Free some space on this iPhone, then try again.' : 'The picture couldn’t be made. Try again.');

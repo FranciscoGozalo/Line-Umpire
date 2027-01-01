@@ -1099,6 +1099,57 @@ const WALKS = {
     await w.tap(/^Morag beat Sam 6–0 6–0\. /); // the match it was won in
     await row(/^Love Match patch\. /);
   },
+  'Pride is sewn on with three taps, kept, and there to share, whatever was won': async (w) => {
+    const sewn = () => w.page.getByText('Sewn on your bag', { exact: true }).waitFor({ timeout: 4000 });
+    const shares = async (yes, when) => { if ((await w.page.getByRole('button', { name: 'Share Patch' }).count() > 0) !== yes) throw new Error(`${yes ? 'there is no way' : 'there is a way'} to share it ${when}`); };
+    await w.page.emulateMedia({ reducedMotion: 'no-preference' });
+    await w.open();
+    await w.finished(games('0101010100' + '0101010100', await w.now() - 7200000));
+    await w.tab('Home');
+    await w.tap(/^Achievements, 1 of 12 won, 1 new$/);
+    await w.tap(/^Pride\. .* Not sewn on yet\.$/);
+    await w.page.getByText('Tap the patch three times to sew it on', { exact: true }).waitFor({ timeout: 4000 });
+    await w.page.locator('iframe').last().waitFor({ timeout: 4000 });
+    for (let i = 0; i < 2; i++) await w.tap('The Pride patch');
+    await w.later(12000);
+    await shares(false, 'after two taps');
+    await w.tap('The Pride patch');
+    await shares(false, 'before it is sewn on');
+    await w.page.getByRole('button', { name: 'Share Patch' }).waitFor({ timeout: 15000 });
+    await sewn();
+    await w.tap('Share Patch');
+    await w.sees('Shape');
+    if (await w.page.getByText('Names', { exact: true }).count()) throw new Error('it asks whose names to show');
+    await w.out();
+    await w.out();
+    // in its colours on the shelf and on the bag; and neither one of the twelve nor new
+    const both = async () => { await w.page.getByRole('button', { name: /^Pride\. .* Sewn on your bag\.$/ }).nth(1).waitFor({ timeout: 4000 }); };
+    await both();
+    await w.out();
+    await w.tap(/^Achievements, 1 of 12 won$/);
+    await both();
+    await w.tap(/^Pride\. .* Sewn on your bag\.$/);
+    await sewn();
+    await shares(true, 'the next time');
+  },
+  'with Reduce Motion Pride is there at once, and left as it is sewn it is on the bag all the same': async (w) => {
+    await w.open();
+    await w.finished(games('0101010100' + '0101010100', await w.now() - 7200000));
+    await w.tab('Home');
+    await w.tap(/^Achievements, /);
+    await w.tap(/^Pride\. .* Not sewn on yet\.$/);
+    for (let i = 0; i < 3; i++) await w.tap('The Pride patch');
+    await w.page.getByRole('button', { name: 'Share Patch' }).waitFor({ timeout: 1500 });
+    await w.page.emulateMedia({ reducedMotion: 'no-preference' });
+    await w.open();
+    await w.finished(games('0101010100' + '0101010100', await w.now() - 7200000));
+    await w.tab('Home');
+    await w.tap(/^Achievements, /);
+    await w.tap(/^Pride\. .* Not sewn on yet\.$/);
+    for (let i = 0; i < 3; i++) await w.tap('The Pride patch');
+    await w.out();
+    await w.page.getByRole('button', { name: /^Pride\. .* Sewn on your bag\.$/ }).nth(1).waitFor({ timeout: 4000 });
+  },
   'a season started counts from there, and nothing of the one before it is lost': async (w) => {
     const sum = async () => { const all = await w.page.getByRole('header').or(w.page.getByRole('heading')).evaluateAll((x) => x.map((e) => e.getAttribute('aria-label') || e.textContent)); return (all.join(' | ').match(/\d+ of \d+ match(?:es)? won/) || ['none'])[0]; };
     const row = async (name) => { const it = w.page.getByRole('button', { name }).last(); await it.waitFor({ timeout: 4000 }); return it.getAttribute('aria-label'); };

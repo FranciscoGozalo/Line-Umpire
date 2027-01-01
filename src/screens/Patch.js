@@ -11,6 +11,7 @@ import { Go, Row, Rows, Section, Tx } from '../ui/kit';
 import { Page, useShape } from '../ui/page';
 import { PatchPicture } from '../ui/patch';
 import { whole } from '../ui/summary';
+import Gift from './Gift';
 import { useType } from '../ui/theme';
 import { dayOf } from '../when';
 
@@ -23,6 +24,7 @@ export default function Patch({ go, back, id }) {
   const [which, from] = String(id).split('@');
   const patch = patchOf(which);
   if (!patch) return null;
+  if (patch.gift) return <Gift {...{ go, back, patch }} />;
   const { matches: won, so } = all.of[patch.id];
   const rows = won.slice(0, MOST).map((m) => matches.find((x) => x.id === m)).filter(Boolean);
   return (

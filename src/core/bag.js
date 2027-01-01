@@ -4,6 +4,7 @@
      sewingOf(patch, patches, look)      near one patch, which is sewn on while one watches, the others round it there already
      sharedOf(patch, { line, day, look, shape })  one patch as a picture to share: a story or a post, with its name, what it is for and the match
                                          (line, or null), or the patch alone as a sticker
+     giftOf(patch, taps)                 the patch that is given, by itself and only in its colours, tapped so many times (studio/gift.js)
      tallOf(content)                     how tall it is beside its width
    patches: those on it. Every one of them answers { of: 'bag', picture: true, scene, view, on: [{ id, at }], … }. Places and views are in the
    photograph's points, 768 across and 1,344 down. */
@@ -21,6 +22,7 @@ const places = (patches) => patches.map(({ id, at }) => ({ id, at }));
 const bag = (scene, view, more) => ({ of: 'bag', picture: true, scene, view, ...more });
 export const bagOf = (patches, look) => bag('room', ROOM, { on: places(patches), look });
 export const sewingOf = (patch, patches, look) => bag('near', nearTo(patch.at), { on: places(patches.filter((p) => p.id !== patch.id)), sew: { id: patch.id, at: patch.at }, look });
+export const giftOf = ({ id }, taps) => ({ of: 'patch', id, taps });
 export const tallOf = ({ view, tall }) => (tall ? tall / 1080 : view.h / view.w);
 /* While the photograph gets ready there is the same one, small and soft (src/studio/soft.js, src/ui/bag.js): which of them is in a look's colour, and where the
    whole of it lies behind a view, in parts of the view's own size. */
@@ -38,4 +40,4 @@ export function sharedOf(patch, { line, day, look, shape = 'story' }) {
   const { id, tall } = shapeOf(shape);
   return bag(id, VIEWS[id] || null, { on: [{ id: patch.id, at: ALONE }], tall: id === 'sticker' ? 1080 : tall, name: patch.name, means: patch.means, line, foot: `${NAME} · ${day}`, look });
 }
-export const saidOf = (patch, { means, line, scene }) => (scene === 'sticker' ? `The ${patch.name} patch.` : `The ${patch.name} patch on a tennis bag. ${means}.${line ? ` ${line}.` : ''}`);
+export const saidOf = (patch, { means, line, scene }) => (scene === 'sticker' ? `The ${patch.name} patch.` : `The ${patch.name} patch on a tennis bag. ${means}.${line ? ` ${line.replace(/\.$/, '')}.` : ''}`);

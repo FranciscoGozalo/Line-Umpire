@@ -3,7 +3,8 @@
                                   start unless only its colours or its photograph are new
      studio.photograph(id, data)  a photograph a reel can stand on, before the first content that asks for it (content.photo)
      studio.bag(id, data)         the tennis bag's pictures, before the first content that is of it (bag.js; content.of 'bag'); 'drawn' once it is, and
-                                  'sewn' once a new patch is on it
+                                  'sewn' once a new patch is on it. Of one patch by itself (gift.js; content.of 'patch') only what is in colour is drawn,
+                                  again at each tap, and it is 'sewn' after the last
      studio.make({ content, music, cues }) films a reel, telling how far along it is, then hands the film back in
                                   pieces, and keeps it here to be watched
      studio.play(wait)            the film just made, with its sound, in the reel's place, with iPhone's own controls, until
@@ -19,6 +20,7 @@ import { film, canFilm } from './film.js';
 import { H, W } from './draw.js';
 import { arrived, take, under, waits } from './photograph.js';
 import { drawPicture } from './picture.js';
+import { giving } from './gift.js';
 import { drawFrame, lengthOf, stillMs } from './reel.js';
 import { drawYear, drawYearPicture } from './year.js';
 
@@ -42,9 +44,16 @@ let stop = false;
 let drawn = null; // what the still picture was last drawn for
 let made = null; // the film just made, for the page itself to play
 let sews = null; // a new patch being sewn on the bag: { begin }, and { step } once its stitches are worked out (bag.js sewing)
+let gives = null; // the patch that is given, from one tap to the next (gift.js giving)
 
 function frame(now) {
   requestAnimationFrame(frame);
+  if (content && content.of === 'patch') {
+    if (!gives) { from = 0; gives = still ? () => false : giving(canvas, content); return; }
+    if (!from) from = now;
+    if (gives(now - from)) tell({ type: 'sewn' });
+    return;
+  }
   // one on its way: the reel before stays until it can be drawn
   if (!content || making || !screen.hidden || (content.of === 'bag' ? waitsBag() : waits(content.photo))) return;
   if (sews) {
@@ -111,6 +120,7 @@ window.studio = {
     still = !!isStill;
     drawn = null;
     sews = null;
+    gives = null;
     away();
   },
   async make({ content: asked, music, cues }) {

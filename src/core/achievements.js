@@ -1,22 +1,26 @@
 /* Achievements (Francisco, 1 January 2027: "lets mock a trophy Room or something for stuff like a match without double faults, winning clean, not
    loaing a game, that type of thing. Each should have its own badge", then "The badges can be full colour, they must look like jacket patches,
    stitching etc.… They should be hard to attain and once attained should be shareable"): patches, sewn on a tennis bag as they are won. Twelve are
-   won; seven more are just for fun, most of them for what went the other way ("Include patches for losing 6-0 as well usually referred to a
+   won; eight more are just for fun, most of them for what went the other way ("Include patches for losing 6-0 as well usually referred to a
    doughnut, or 6-1 baguette, stuff like that; thats known slang amongst tennis players etc", and of four more, "Add the 4"), and are not among
-   those counted as won.
+   those counted as won. The last is given to everybody: Pride ("i want a LGBTQIA+ one"), sewn on by tapping it three times on its own page ("do a
+   single full animation after the user clicks it 3 times"; screens/Gift.js).
 
    They are worked out from the matches kept, every time, and nothing else is kept of them: a match put right or deleted gives or takes away what it
-   gave, and seasons have nothing to do with them. They are one's own, so side 0's (match.js), in doubles one's pair's except for aces, and only
+   gave, and seasons have nothing to do with them (one given is kept by itself, with when it was sewn on: src/achievements.js). They are one's own, so side 0's (match.js), in doubles one's pair's except for aces, and only
    matches played to their end count, those in a row aside, which a side that couldn't go on decides too.
 
      PATCHES                 each: { id, name, what: how it is won, done: the same once it has been, means: what it is for, said to somebody
                              who has never seen it, where it is shared, with the match under it unless it took more than one (many), odds,
-                             note: what it needs, fun, at: its own
+                             note: what it needs, fun, gift: given, with the words of its own page (more, last, small) and of a picture
+                             of it (line), at: its own
                              place on the bag, in the photograph's points [across, down, how wide, degrees] (studio/bag.js) }
-     achievementsOf(matches) { of: { id: { matches: [the ids it was won in, the latest first], so: [what, how near] or null } }, won: the patches
-                             won, in their order, fun: those just for fun, latest: every one of both, whichever was last won first }
+     achievementsOf(matches, given) { of: { id: { matches: [the ids it was won in, the latest first], so: [what, how near] or null, at: when the
+                             last of them was, or when one given was sewn on, or null } }, won: the patches won, in their order, fun: those
+                             just for fun, latest: every one of both, whichever was last won first }; given: { id: when }
      patchesOf(all, id)      the patches of a match, in their order
      timesOf(patch, n)       "Won twice", or "Twice" for one just for fun
+     standsOf(patch, of)     how it stands, as it is heard: what it was for and how often, or what it takes
      freshIn(all, seen)      [key, …] of those not seen yet; keyOf(patch id, match id)
    matches: the latest first, as they are kept. */
 import { stateOf, winnerOf } from './match.js';
@@ -45,9 +49,16 @@ export const PATCHES = [
   { id: 'choke', fun: true, name: 'The Choke', what: 'Have three match points, then lose.', done: 'You had three match points, then lost.', means: 'Three match points, and the match still lost', odds: 'Between even players, about 1 match in 85.', at: [158.1, 777.2, 64, -0.1] },
   { id: 'nauseam', fun: true, name: 'Ad Nauseam', what: 'Play a game with ten deuces.', done: 'You played a game with ten deuces.', means: 'A game with ten deuces', odds: 'Between even players, about 1 match in 110.', at: [527.7, 936.4, 64, 6.8] },
   { id: 'smash', fun: true, name: 'Smash and Grab', what: 'Win a match with fewer points than the other side.', done: 'You won with fewer points than the other side.', means: 'A match won with fewer points than the other side', odds: 'Between even players, about 1 match in 17.', at: [170.2, 849.5, 64, 1.5] },
+  {
+    id: 'pride', fun: true, gift: true, name: 'Pride', what: 'Be your true self on court.', done: 'Be your true self on court.', means: 'Be your true self on court', line: 'Play as yourself. Play with pride.',
+    more: ['Whoever you are and whoever you love, you belong here. This patch is for every LGBTQIA+ player, and for everyone who stands beside them.', 'Hold your head high, swing freely and enjoy every point.'],
+    last: 'Play as yourself. Play with pride.',
+    small: 'The colours stand for life, healing, sunlight, nature, serenity and spirit, with trans people, people of colour and intersex people at the heart of the flag.', at: [239, 796, 68, 8],
+  },
 ];
 export const patchOf = (id) => PATCHES.find((p) => p.id === id) || null;
 export const TO_WIN = PATCHES.filter((p) => !p.fun).length;
+export const TAPS = 3; // what it takes to sew on the one that is given
 export const keyOf = (patch, match) => `${patch}@${match}`;
 
 const ROW = { ten: 10, sweep: 5, giant: 5 };
@@ -114,8 +125,8 @@ function workOut(match) {
   return out;
 }
 
-export function achievementsOf(matches) {
-  const of = Object.fromEntries(PATCHES.map((p) => [p.id, { matches: [], so: null }]));
+export function achievementsOf(matches, given = {}) {
+  const of = Object.fromEntries(PATCHES.map((p) => [p.id, { matches: [], so: null, at: null }]));
   const give = (id, m) => of[id].matches.unshift(m.id);
   const best = {};
   const least = (k, v) => { if (v != null && (best[k] == null || v < best[k])) best[k] = v; };
@@ -172,13 +183,18 @@ export function achievementsOf(matches) {
   if (worst) so('giant', `${first(worst.name)} has beaten you`, worst.n >= ROW.giant ? 'Beat them next' : worst.n === 1 ? 'Once' : worst.n === 2 ? 'Twice' : `${worst.n} times running`);
   const year = [...months.keys()].sort((a, b) => b - a)[0];
   if (year) so('year', `Months in ${year}`, `${months.get(year).size} of 12`);
-  const got = PATCHES.filter((p) => of[p.id].matches.length);
+  for (const p of PATCHES) of[p.id].at = (p.gift ? given[p.id] : of[p.id].matches[0]) || null;
+  const got = PATCHES.filter((p) => of[p.id].at);
   return {
     of, won: got.filter((p) => !p.fun), fun: got.filter((p) => p.fun),
-    latest: got.map((p, i) => [p, i]).sort(([a, i], [b, k]) => (of[a.id].matches[0] === of[b.id].matches[0] ? i - k : of[a.id].matches[0] < of[b.id].matches[0] ? 1 : -1)).map(([p]) => p),
+    latest: got.map((p, i) => [p, i]).sort(([a, i], [b, k]) => (of[a.id].at === of[b.id].at ? i - k : of[a.id].at < of[b.id].at ? 1 : -1)).map(([p]) => p),
   };
 }
 
 export const patchesOf = (all, match) => PATCHES.filter((p) => all.of[p.id].matches.includes(match));
 export const freshIn = (all, seen) => PATCHES.flatMap((p) => all.of[p.id].matches.map((m) => keyOf(p.id, m))).filter((k) => !seen.has(k));
 export const timesOf = (patch, n) => { const times = n === 1 ? 'once' : n === 2 ? 'twice' : `${n} times`; return patch.fun ? times[0].toUpperCase() + times.slice(1) : `Won ${times}`; };
+export function standsOf(patch, { matches, at }) {
+  if (patch.gift) return `${patch.what} ${at ? 'Sewn on your bag.' : 'Not sewn on yet.'}`;
+  return matches.length ? `${patch.done} ${timesOf(patch, matches.length)}.` : `${patch.what} ${patch.fun ? 'Not yet.' : 'Not won yet.'}`;
+}

@@ -1,7 +1,8 @@
-/* The patches won (core/achievements.js), over every match there is, whatever its season and archived or not, and the two things kept of them on this iPhone: which
-   have been seen, as a new one is sewn on in front of you once, and the bag's colour.
+/* The patches won (core/achievements.js), over every match there is, whatever its season and archived or not, and the three things kept of them on this iPhone: which
+   have been seen, as a new one is sewn on in front of you once; when the one that is given was sewn on; and the bag's colour.
 
      useAchievements()   achievementsOf's answer, or null for a moment on the first page, which doesn't wait for it (soon)
+     useGive()           (id) → sewn on now, and kept so; over the sample, for as long as the app is open
      useSeen()           { seen: a Set of keys, see(keys) }; the sample's are seen for as long as the app is open
      useBagColour()      { colour, hue, look, paint({ colour, hue }) } */
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
@@ -16,12 +17,27 @@ const listeners = new Set();
 const listen = (fn) => { listeners.add(fn); return () => listeners.delete(fn); };
 const tell = () => { for (const fn of listeners) fn(); };
 
+let gifts = null;
+let lent = {}; // the sample's
+const had = () => { if (!gifts) { const { given } = previewScreen ? previewed || {} : store.read(); gifts = given && typeof given === 'object' ? given : {}; } return gifts; };
+export function useGive() {
+  const { sample } = useShown();
+  return (id) => {
+    if ((sample ? lent : had())[id]) return;
+    const when = { [id]: new Date().toISOString() };
+    if (sample) lent = { ...lent, ...when };
+    else { gifts = { ...had(), ...when }; store.write({ given: gifts }); }
+    tell();
+  };
+}
+
 export function useAchievements({ soon } = {}) {
-  const { all: matches } = useShown(); // those archived too: what was won is won
+  const { all: matches, sample } = useShown(); // those archived too: what was won is won
+  const given = useSyncExternalStore(listen, () => (sample ? lent : had()), () => had());
   // a hundred matches take a moment to go through the first time: the app's first page is there before they have been
   const [now, setNow] = useState(!soon || !!previewScreen);
   useEffect(() => { if (now) return undefined; const wait = setTimeout(() => setNow(true), 60); return () => clearTimeout(wait); }, []);
-  return useMemo(() => (now ? achievementsOf(matches) : null), [matches, now]);
+  return useMemo(() => (now ? achievementsOf(matches, given) : null), [matches, given, now]);
 }
 
 let own = null;

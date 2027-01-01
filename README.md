@@ -283,13 +283,23 @@ tennis broker"), wherever it is given whole (`src/core/brand.js`); under its ico
 - **Achievements** (Francisco, 1 January 2027: "a trophy Room or something for stuff like a match without double faults, winning clean… Each should
   have its own badge", "they must look like jacket patches, stitching etc.… They should be hard to attain and once attained should be shareable",
   "Instead of calling it the trophy room change to something else, like achievements"; then, of the mock, "Yes, build Achievements";
-  `src/core/achievements.js`, `src/achievements.js`): nineteen embroidered patches, each sewn on a tennis bag as it is won.
+  `src/core/achievements.js`, `src/achievements.js`): twenty embroidered patches, each sewn on a tennis bag as it is won, and one that is given.
   - *Twelve are won*: Golden Set, Love Match, The Climb, Ten Straight, Clean Sweep, Giant Killer, Ten Aces, All Year Round, Untouchable, Great
     Escape, Marathon and Clean Serve. *Seven are just for fun*, in tennis's own slang, and are not counted among the twelve: Doughnut, Baguette,
     Double Bagel, Full Bakery, The Choke, Ad Nauseam, and Smash and Grab ("Include patches for losing 6-0 as well… thats known slang amongst
     tennis players", and "Add the 4"). Each says how often it happens, between two players as good as each other, by 150,000 matches played by
     the sums. They are one's own (side 0's), a pair's in doubles but for aces.
-  - *Nothing is kept of them* but which have been seen and the bag's colour: they are worked out from every match there is, whatever its season,
+  - *Pride is given to everybody* (Francisco, 1 January 2027: "There seems to be space for one more patch on the tennis bag. i want a LGBTQIA+ one",
+    "We already have a heart shaped one so and the name is already used. So new shape and call it Pride", "you click the greyed patch not the bag", "The
+    hint to click is after you click it to read about the patch", "do a single full animation after the user clicks it 3 times… inspirational be your
+    true self on court; that kind of thing (should be uplifting)"; then, of the third mock, "Yes, build it"): the Progress Pride flag with the intersex
+    ring, flying. It waits undyed at the end of those just for fun, with nothing on the shelf or the bag to say what it does. Its own page
+    (`src/screens/Gift.js`) says what it is for, and under that "Tap the patch three times to sew it on", and now and then a soft band of its own
+    colours passes over it. The third tap sews it whole in one thread, 5.2 seconds from the red stripe to the white border (`studio/gift.js`); a light
+    passes over it, and it is "Sewn on your bag", to be shared as any other. Left while it is being sewn it is on the bag all the same; with Reduce
+    Motion it is there at once. When it was sewn on is kept on this iPhone (`given`), and it is neither one of the twelve nor ever new. What its
+    colours stand for is as the Government of Canada and National Geographic give it.
+  - *Nothing else is kept of them* but which have been seen and the bag's colour: they are worked out from every match there is, whatever its season,
     so a match put right or deleted gives or takes away what it gave. What nobody recorded wins nothing: a score put in by hand, a serve
     whose faults weren't tapped. A patch is won once in a match, however often it happened in it.
   - *Where they are*: a row on Home (the latest three, how many of the twelve, how many are new) opens Achievements: the bag, each patch on it the

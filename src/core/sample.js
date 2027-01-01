@@ -278,6 +278,7 @@ export function sampleFor(query) {
       // patches seen already (seen=1), and the bag's colour (bag=rose)
       seen: q.seen ? freshIn(achievementsOf(past), new Set()) : [],
       bag: q.bag || null,
+      given: q.given ? { pride: past.length ? past[0].id : '2026-12-01T10:00:00.000Z' } : {}, // the patch that is given, sewn on (screens/Gift.js)
       sew: q.sew === '1', // a new one sewn on as it is in use: a photograph is of it done (ui/newpatch.js)
       match: now,
       matches: past,

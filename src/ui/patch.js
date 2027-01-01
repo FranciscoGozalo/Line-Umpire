@@ -1,6 +1,6 @@
 /* A patch as a picture (assets/patches, drawn by tools/patches.mjs): in its colours once it is won, and undyed until then. */
 import React from 'react';
-import { Image, View } from 'react-native';
+import { Animated, Image, View } from 'react-native';
 import { timesOf } from '../core/achievements';
 import { Row } from './kit';
 import { whole } from './summary';
@@ -26,11 +26,20 @@ const PICTURES = {
   choke: [require('../../assets/patches/choke.webp'), require('../../assets/patches/choke-plain.webp')],
   nauseam: [require('../../assets/patches/nauseam.webp'), require('../../assets/patches/nauseam-plain.webp')],
   smash: [require('../../assets/patches/smash.webp'), require('../../assets/patches/smash-plain.webp')],
+  pride: [require('../../assets/patches/pride.webp'), require('../../assets/patches/pride-plain.webp')],
 };
+const GLOWS = { pride: [require('../../assets/patches/pride-glow.webp'), 1.5] }; // a patch's own colours, out of focus, so many times as wide as it is
 
 export function PatchPicture({ id, size, won = true, style }) {
   const C = useColours();
   return <Image source={PICTURES[id][won ? 0 : 1]} accessible={false} fadeDuration={0} style={[{ width: size, height: size, opacity: won ? 1 : C.dark ? 0.34 : 0.56 }, style]} />;
+}
+
+// The light of its colours behind it. style: how strong, which may be Animated's.
+export function PatchGlow({ id, size, style }) {
+  const [source, wide] = GLOWS[id];
+  const n = size * wide;
+  return <Animated.Image source={source} accessible={false} fadeDuration={0} style={[{ position: 'absolute', left: (size - n) / 2, top: (size - n) / 2, width: n, height: n }, style]} />;
 }
 
 // As a row: the patch, its name, and what it was for.

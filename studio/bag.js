@@ -36,7 +36,7 @@ export const broughtBag = () => Promise.all(THREE.map((id) => coming.get(id)));
 
 // One patch, ready sewn: cut from the sheet of them, or as large as is asked, sewn there and then.
 const works = new Map();
-const workOf = (id) => { if (!works.has(id)) works.set(id, sewn(PATCHES[id])); return works.get(id); };
+export const workOf = (id) => { if (!works.has(id)) works.set(id, sewn(PATCHES[id])); return works.get(id); };
 const small = new Map();
 function ready(id) {
   if (!small.has(id)) {
@@ -47,7 +47,7 @@ function ready(id) {
   }
   return small.get(id);
 }
-function large(id, size) {
+export function large(id, size) {
   const c = canvasOf(size, size);
   sew(c.getContext('2d'), size, workOf(id));
   return c;

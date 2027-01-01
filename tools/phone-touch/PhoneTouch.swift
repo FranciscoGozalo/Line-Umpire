@@ -140,6 +140,37 @@ final class PhoneTouch: XCTestCase {
         XCTAssertTrue(misses.isEmpty, "\(misses)")
     }
 
+    /// The patch that is given: its page says how, three taps sew it on, and it can then be shared. Filmed with the rest (phone-touch.mov).
+    func testPride() {
+        open("screen=patch&past=patches&about=pride&sew=1")
+        let patch = app.buttons["The Pride patch"].firstMatch, share = app.buttons["Share Patch"].firstMatch
+        guard patch.waitForExistence(timeout: 60) else { photograph("pride-nothing"); return XCTFail("no patch") }
+        let hint = named("Tap the patch three times to sew it on")
+        holds(hint.exists, "its page says how to have it")
+        photograph("pride-open")
+        wait(6)
+        photograph("pride-waits")
+        patch.tap()
+        photograph("pride-tapped")
+        patch.tap()
+        wait(4)
+        holds(patch.exists && !share.exists, "two taps are not three")
+        patch.tap()
+        let began = Date()
+        for n in 1...8 { wait(0.35); photograph("pride-sewing-\(n)") }
+        holds(share.waitForExistence(timeout: 15), "sewn on, there is Share Patch, \(String(format: "%.1f", Date().timeIntervalSince(began))) seconds after the last tap")
+        photograph("pride-sewn")
+        wait(2)
+        photograph("pride-after")
+        holds(named("Sewn on your bag").exists && !hint.exists, "and it says so, in the hint’s place")
+        guard share.exists else { return XCTFail("\(misses)") }
+        share.tap()
+        wait(9)
+        photograph("pride-share")
+        holds(named("Shape").exists && !named("Names").exists, "its picture to share, with nobody’s name to choose")
+        XCTAssertTrue(misses.isEmpty, "\(misses)")
+    }
+
     /// History: a match swiped right is archived, and put back from Archived; short of half way it goes back, and a list still scrolls.
     func testArchive() {
         open("screen=matches&past=trend")

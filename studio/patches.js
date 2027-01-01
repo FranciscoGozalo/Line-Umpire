@@ -28,7 +28,30 @@ const leaves = [[[0, 92, 0]], [[-25, 112, -14], [25, 112, 14]], [[-50, 138, -24]
 const choke = leaves.flatMap((row, n) => row.flatMap(([x, y, turn], i) => { const m = `translate(${200 + x}px,${y}px) rotate(${turn}deg) scale(${n < 2 ? 0.92 : 1.06})`; return [{ d: LEAF, c: '#1E5A35', a: 90 + turn, m: `${m} scale(1.14)` }, { d: LEAF, c: (n + i) % 2 ? '#5FAE57' : '#7CC462', a: 90 + turn, m }, { d: 'M0 -40C9 -32 14 -23 15 -13C7 -18 -7 -18 -15 -13C-14 -23 -9 -32 0 -40Z', c: '#A569B8', a: 90 + turn, m }]; }));
 const coil = (from, to, turns, turn = 0) => `M${Array.from({ length: turns * 40 + 1 }, (_, i) => { const t = (i / 40) * 2 * Math.PI + turn; const r = from + ((to - from) * i) / (turns * 40); return `${(200 + Math.cos(t) * r).toFixed(2)} ${(200 + Math.sin(t) * r).toFixed(2)}`; }).join('L')}`;
 
+/* The Progress Pride flag with the intersex ring, flying: six stripes, five chevrons, the gold at the pole and its ring, all on one wave. left, right, top
+   and tall: where the cloth is. The ring is as far from each of the three sides of the gold that is seen, worked out beforehand. */
+const RAINBOW = ['#F0202E', '#FF8A1E', '#FFEE3C', '#12A04A', '#2C6BFF', '#9A35C8'];
+const CHEVRONS = ['#15141A', '#7B4A1E', '#62D0F2', '#FFA6C6', '#FFFFFF'];
+function flying() {
+  const [left, right, top, tall, corner] = [30, 370, 76, 248, 15];
+  const wave = (x) => { const t = (x - left) / (right - left); return -Math.sin(t * Math.PI * 2 * 0.94 + 0.25) * 26 * (0.55 + 0.45 * t); };
+  const xs = (a, b, n = 60) => Array.from({ length: n + 1 }, (_, i) => a + ((b - a) * i) / n);
+  const cut = (x) => { const d = Math.min(x - left, right - x); return d < corner ? corner - Math.sqrt(Math.max(0, corner ** 2 - (corner - d) ** 2)) : 0; };
+  const across = [...xs(left, left + corner, 8), ...xs(left + corner, right - corner, 70).slice(1), ...xs(right - corner, right, 8).slice(1)];
+  const shape = poly([...across.map((x) => [x, top + wave(x) + cut(x)]), ...[...across].reverse().map((x) => [x, top + tall + wave(x) - cut(x)])]);
+  const [mid, h] = [top + tall / 2, tall / 6];
+  const stripe = (y0, y1) => poly([...xs(left - 20, right + 20).map((x) => [x, y0 + wave(x)]), ...xs(left - 20, right + 20).reverse().map((x) => [x, y1 + wave(x)])]);
+  const art = RAINBOW.map((c, i) => ({ d: stripe(top + i * h - 0.6 - (i ? 0 : 20), top + (i + 1) * h + 0.6 + (i === 5 ? 20 : 0)), c, a: 86, len: 90 }));
+  const [point, step, along] = [left + tall * 0.735, tall * 0.078, xs(0, 240, 40)];
+  const side = (p, k) => along.map((d) => [p - d, mid + k * d + wave(Math.max(left - 30, p - d))]);
+  CHEVRONS.forEach((c, i) => { const p = point - i * step; for (const k of [-1, 1]) art.push({ d: poly([[p + 1.5, mid - k * 1.6 + wave(p)], ...side(p, k), ...side(p - step - 1.2, k).reverse()]), c, a: k * 45, len: 60, gap: 1.6 }); });
+  const gold = point - CHEVRONS.length * step;
+  art.push({ d: poly([...side(gold, -1), ...side(gold, 1).reverse()]), c: '#FFD21A', a: 90, len: 26 }, { line: circle(71.6, 184, 18.7), w: 8.4, c: '#7A1FA8' });
+  return { shape, twill: C.white, edge: C.white, wide: 19, art };
+}
+
 export const PATCHES = {
+  pride: flying(),
   bakery: { shape: 'M62 40L338 40Q368 40 368 70L368 330Q368 360 338 360L62 360Q32 360 32 330L32 70Q32 40 62 40Z', twill: '#F7E6C2', edge: '#7A3E16', wide: 20, art: [
     { d: 'M0 262L400 262L400 400L0 400Z', c: '#8A4A1E', a: 0 }, { line: 'M0 262L400 262', w: 9, c: '#C98646' },
     { d: circle(122, 208, 46), c: '#E9B26A', a: 35 }, { d: 'M122 168C148 166 163 186 161 208C160 234 144 246 122 247C98 247 82 232 83 207C84 184 98 168 122 168Z', c: '#FF9EC0', a: 62 }, { d: circle(122, 208, 15), c: '#F7E6C2', a: 0 }, ...round(9, (t, i) => ({ line: 'M-6 0L6 0', w: 6, c: [C.sky, C.white, C.lime, C.violet, C.yellow][i % 5], m: `translate(${(122 + Math.cos(t) * 27).toFixed(1)}px,${(208 + Math.sin(t) * 27).toFixed(1)}px) rotate(${i * 77}deg)`, ends: 3 })),

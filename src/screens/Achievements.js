@@ -4,7 +4,7 @@
 import React, { useEffect, useMemo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useAchievements, useBagColour, useSeen } from '../achievements';
-import { freshIn, PATCHES, timesOf, TO_WIN } from '../core/achievements';
+import { freshIn, PATCHES, standsOf, TO_WIN } from '../core/achievements';
 import { bagOf, ROOM } from '../core/bag';
 import { Bag } from '../ui/bag';
 import { Panel } from '../ui/card';
@@ -14,7 +14,6 @@ import { Page, Wide } from '../ui/page';
 import { PatchPicture } from '../ui/patch';
 import { useBig, useType } from '../ui/theme';
 
-const SAID = { plain: 'Not won yet.', fun: 'Not yet.' };
 const LEAST = 44; // to press
 
 // As many across as each has room for its name.
@@ -30,10 +29,9 @@ function Shelf({ patches, all, go }) {
         return (
           <View style={s.shelf}>
             {patches.map((p) => {
-              const n = all.of[p.id].matches.length;
               return (
-                <Pressable key={p.id} accessibilityRole="button" accessibilityLabel={`${p.name}. ${n ? `${p.done} ${timesOf(p, n)}.` : `${p.what} ${p.fun ? SAID.fun : SAID.plain}`}`} onPress={() => go('patch', p.id)} style={({ pressed }) => [s.cell, { width: cell, opacity: pressed ? 0.6 : 1 }]}>
-                  <PatchPicture id={p.id} size={size} won={!!n} />
+                <Pressable key={p.id} accessibilityRole="button" accessibilityLabel={`${p.name}. ${standsOf(p, all.of[p.id])}`} onPress={() => go('patch', p.id)} style={({ pressed }) => [s.cell, { width: cell, opacity: pressed ? 0.6 : 1 }]}>
+                  <PatchPicture id={p.id} size={size} won={!!all.of[p.id].at} />
                   <Tx style={[T.foot, s.name]}>{p.name}</Tx>
                 </Pressable>
               );
@@ -71,7 +69,7 @@ export default function Achievements({ go, back }) {
                   {on.map((p) => {
                     const [x, y, wide] = p.at;
                     const z = Math.max(LEAST, wide * k);
-                    return <Pressable key={p.id} accessibilityRole="button" accessibilityLabel={`${p.name}. ${p.done} ${timesOf(p, all.of[p.id].matches.length)}.`} onPress={() => go('patch', p.id)} style={{ position: 'absolute', left: (x - ROOM.x) * k - z / 2, top: (y - ROOM.y) * k - z / 2, width: z, height: z }} />;
+                    return <Pressable key={p.id} accessibilityRole="button" accessibilityLabel={`${p.name}. ${standsOf(p, all.of[p.id])}`} onPress={() => go('patch', p.id)} style={{ position: 'absolute', left: (x - ROOM.x) * k - z / 2, top: (y - ROOM.y) * k - z / 2, width: z, height: z }} />;
                   })}
                 </Bag>
               );
