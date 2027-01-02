@@ -1372,6 +1372,12 @@ broker uses, what should vary, where required is the text"; "scores are always t
   app archived by GitHub's Mac from 555d2cb, run 52609440775, and signed here), on Francisco's "Do everything yourself": "Tennis Umpire" under
   the icon; the double pinch a let while Raised Arm is on; Double Twist for an ace, with Practise and its readings; Receiving Side asked once a set
   in doubles; the heart's line kept all through a match. The same runtime as 1.5.0 (16) and (17), so an update reaches the three.
+- **The thirty-sixth update to 1.5.0**, sent on 2 January 2027 at 08:50 UTC to builds 16 to 28 (update group
+  `d547eac4-8ad2-4026-93df-7e2cc0ffda8d`, from `claude/umpire` 5535ddb; JavaScript only), on Francisco's yes: the reel, its last page, the match's
+  picture and its sticker carry the app's own lime icon, as a shared patch does; and the light line round a patch's video before it's made has gone
+  (the frame's edge took a point of the picture's room all round, so the photograph beneath showed: the frame now has room of its own for it).
+  Checked here: 579 tests and the Watch's 95, and 73 walks, a third at a time. On GitHub's Macs, the page's four edges read pixel by pixel on iOS 27
+  (run 53272100214) before it went, and on iOS 26 (run 53272100184) as it did.
 - **The thirty-fifth update to 1.5.0**, sent on 2 January 2027 at 00:47 UTC to builds 16 to 28 (update group
   `6f1aa5ca-e82d-4e63-b15d-6db2acab1c40`, from `claude/umpire` 9a5d75e; JavaScript only), on Francisco's "Do everything, publish everything": a
   patch shared close, in its own place on the bag, with its story; Share Bag; both as a picture or a five-second video with the ball, the umpire's
