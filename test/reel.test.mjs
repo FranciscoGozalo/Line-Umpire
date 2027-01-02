@@ -554,6 +554,7 @@ test('the music gives way to a voice, and a short track is joined to itself unde
   // one longer than the reel is heard from part of the way in, so that it ends with it
   assert.deepEqual(playings(25, 40), [{ at: -15, from: 0, to: null }]);
   assert.deepEqual(levels([]), [[0, 0.63]]);
+  assert.deepEqual([levels([], 0.42)[0], levels([[1, 3, 0.22]], 0.42).at(-1)], [[0, 0.42], [3.5, 0.42]]);
   // where a song's own silence is heard, for the note on it
   assert.equal(gapAt(null, playings(25, 25), 25), null);
   assert.equal(gapAt(12, playings(25, 25), 25), 12);

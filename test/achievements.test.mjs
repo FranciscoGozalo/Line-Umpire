@@ -1,10 +1,10 @@
 // Achievements (src/core/achievements.js): what wins each patch, what nearly does, and that they come of the matches kept and nothing else
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { achievementsOf, freshIn, keyOf, PATCHES, patchesOf, standsOf, timesOf, TO_WIN } from '../src/core/achievements.js';
 import { PATCHES as DESIGNS } from '../studio/patches.js';
-import { bagOf, behind, FILM, filmOf, PHOTO, saidOf, sewingOf, sharedOf, softOf, tallOf, wholeOf } from '../src/core/bag.js';
+import { bagOf, behind, FILM, filmOf, heardIn, PHOTO, saidOf, sewingOf, sharedOf, softOf, tallOf, wholeOf } from '../src/core/bag.js';
 import { COLOURS, lookOf } from '../src/core/looks.js';
 import soft from '../src/studio/soft.js';
 import { written } from '../tools/ball.mjs';
@@ -319,7 +319,7 @@ test('a story can be a video: the ball stays beside the whole bag, and goes past
 
 test('the ball is in the app as its files are: each frame of it on its sheet, in from the side, and at rest or gone by the end', () => {
   const at = (name) => readFileSync(new URL(`../${name}`, import.meta.url));
-  assert.equal(at('src/studio/ball.js').toString(), written(), 'npm run ball');
+  for (const [name, module] of Object.entries(written())) assert.equal(at(name).toString(), module, `npm run ball: ${name}`);
   const size = (name) => { const b = at(`assets/ball/${name}`); assert.equal(b.toString('latin1', 8, 16), 'WEBPVP8X', name); return [b.readUIntLE(24, 3) + 1, b.readUIntLE(27, 3) + 1]; };
   const where = JSON.parse(at('assets/ball/ball.json'));
   const [w, h] = size('ball.webp');
@@ -336,6 +336,24 @@ test('the ball is in the app as its files are: each frame of it on its sheet, in
   }
   // its sound lasts as long as its film: a recorder stops as the sound does
   for (const film of ['stay', 'past']) { const b = at(`assets/ball/${film}.mp3`); assert.ok(b.length * 8 / 48000 > FILM / 1000, film); }
+});
+
+test('over a video the umpire calls each patch by its name, or asks for new balls, unless there is to be no voice', () => {
+  const ball = { stay: 'bounces', past: 'passing' };
+  const as = { day: '1 Jan 2027', look: {}, shape: 'story' };
+  const calls = Object.fromEntries(readdirSync(new URL('../assets/ball/calls', import.meta.url)).map((f) => [f.split('.')[0], f]));
+  assert.deepEqual(Object.keys(calls).sort(), ['bag', ...PATCHES.map((p) => p.id)].sort());
+  for (const p of PATCHES) {
+    const film = filmOf(sharedOf(p, { ...as, on: PATCHES }));
+    const [bounces, call] = heardIn(film, { ball, calls });
+    assert.deepEqual(bounces, { at: 0, ms: FILM, data: ['passing'], beside: true });
+    assert.deepEqual([call.data, call.beside], [[`${p.id}.mp3`], true]);
+    // it is over before the film is: 48,000 bits a second
+    const long = (readFileSync(new URL(`../assets/ball/calls/${p.id}.mp3`, import.meta.url)).length * 8) / 48000;
+    assert.ok(long > 0.6 && call.at + long < FILM / 1000 - 0.3, `${p.id}: ${long}`);
+    assert.equal(heardIn(film, { ball, calls: null }).length, 1);
+  }
+  assert.deepEqual(heardIn(filmOf(wholeOf(PATCHES, { ...as, won: 12 })), { ball, calls })[1].data, ['bag.mp3']);
 });
 
 test('while the bag’s photograph gets ready there is a soft one, in the colour chosen and in the same place', () => {

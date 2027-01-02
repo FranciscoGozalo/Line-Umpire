@@ -6,6 +6,7 @@
                                          others (on) grey, its name, what it is for and the match (line, or null), or the patch alone as a sticker
      wholeOf(patches, { won, day, look, shape })  all of them on the bag as a story or a post, so many of the twelve won
      filmOf(content)                     either as a film for a story, with a ball (studio/ball.js)
+     heardIn(film, { ball, calls })      what is heard over that film, for studio/film.js: its bounces, and the umpire's call (calls: null for none)
      saidOf(content)                     either, in words
      giftOf(patch, taps)                 the patch that is given, by itself and only in its colours, tapped so many times (studio/gift.js)
      tallOf(content)                     how tall it is beside its width
@@ -65,5 +66,13 @@ export function wholeOf(patches, { won, day, look, shape = 'story' }) {
 export const FILM = 5000;
 export const filmOf = (content) => ({ ...content, picture: false, ms: FILM, film: content.whole ? 'stay' : 'past', ...(content.whole ? null : { view: WHOLE.story, close: content.view }) });
 const ended = (words) => (words ? ` ${words.replace(/\u00a0/g, ' ').replace(/\.$/, '')}.` : '');
+/* The ball's bounces, and one call from the umpire once it has gone or is at rest (Francisco, 2 January 2027: "Should these be narrated?"): five seconds are
+   too few for a story, and the words are there to read, so it is the patch's name, as its words come, or "New balls, please." over the whole bag.
+   Where there is music too, the last chord of the app's own track lands as the words come, and the umpire speaks over the end of it: nothing gives way. */
+const CALLED = { stay: 2.95, past: 2.65 };
+export const heardIn = ({ film, ms, shown }, { ball, calls }) => [
+  { at: 0, ms, data: [ball[film]], beside: true },
+  ...(calls ? [{ at: CALLED[film], ms: ms - CALLED[film] * 1000, data: [calls[shown ? shown.id : 'bag']], beside: true }] : []),
+];
 const BALL = { stay: ' A tennis ball bounces in and comes to rest beside the bag.', past: ' A tennis ball bounces past.' };
 export const saidOf = ({ scene, whole, on, name, means, line, film }) => (scene === 'sticker' ? `The ${name} patch.` : whole ? `A tennis bag with ${on.length === 1 ? 'one patch' : `${on.length} patches`} on it.${ended(means)}${ended(line)}` : `The ${name} patch on a tennis bag.${ended(means)}${ended(line)}`) + (BALL[film] || '');

@@ -330,6 +330,14 @@ tennis broker"), wherever it is given whole (`src/core/brand.js`); under its ico
     frame, where each is (`ball.json`), and the grass its shadow lies on, whose blades break it up. `npm run ball` (`tools/ball.mjs`) writes them
     into `src/studio/ball.js`, brought only when a video is chosen. The bounces are a real ball's, "Tennis Ball: Bounce" by Joseph Sardin
     (BigSoundBank 0584, CC0), softened for grass; each sound is as long as its film, as a recorder stops when its sound does.
+    *What else is heard* is two switches ("Should these be narrated? And have a default soundtrack? One option being no sound so that they can add
+    they own", and "Yes" to these): *Umpire's Voice*, on until it is turned off, one call once the ball has gone or is at rest, as five seconds are too
+    few for a story and the words are there to read: the patch's name as it comes, or "New balls, please." over the whole bag; and *Music*, off until
+    it is turned on, as the places these are shared to have real songs to add: the end of the app's own track, its last chord as the words come
+    and the umpire over what is left of it, a little lower than in a reel so that the bounces are heard. With neither there is only the ball. The
+    twenty-one calls are The Tennis Broker's own voice and delivery, recorded on 2 January 2027 in three passages by a temporary recorder on its
+    server (TTB PRs #149 and #150; 469 ElevenLabs credits, the second passage taken twice), each passage between two lines that were there already;
+    every word was read back by a transcriber, by themselves and in the finished films. `assets/ball/calls`, and `src/studio/called.js` in the app.
   - *The app's icon at the foot* of a shared bag or patch, its lime square with the chair, beside the app's name and the day: until 2 January 2027
     it was the mark alone in white ("As a white line it seems a bit off"; `studio/draw.js` `icon`).
   - *The bag* is a picture Francisco had made with Gemini and chose ("More like this", of one that looked real), its stripe taken out at his word

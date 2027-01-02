@@ -16,18 +16,18 @@ const SHORT = 1; // a film this many seconds shorter than it should be was cut o
 export const canFilm = () => typeof window.MediaRecorder !== 'undefined' && !!HTMLCanvasElement.prototype.captureStream;
 
 /* How loud the music is all through: [[seconds, gain], …], straight from each to the next. spans: when it gives way, in
-   order, [from, to, how far it goes down]. */
-export function levels(spans) {
-  const points = [[0, MUSIC]];
+   order, [from, to, how far it goes down]. full: how loud it is otherwise. */
+export function levels(spans, full = MUSIC) {
+  const points = [[0, full]];
   const put = (t, v) => points.push([Math.max(points[points.length - 1][0], t), v]);
-  let now = MUSIC;
+  let now = full;
   spans.forEach(([from, to, low], i) => {
     const next = spans[i + 1];
     put(from - DOWN, now);
     put(from, low);
     put(to, low);
     now = low;
-    if (!next || next[0] - to > BETWEEN) { put(to + BACK, MUSIC); now = MUSIC; }
+    if (!next || next[0] - to > BETWEEN) { put(to + BACK, full); now = full; }
   });
   return points;
 }
@@ -93,9 +93,9 @@ export function toVoice(buffer) {
 }
 
 /* music: a track in base64, or null. cues: what is heard (src/core/reel.js cuesOf), each at its own moment: { at (seconds),
-   ms, data: its recordings, one after another ([] for a line nobody has recorded) }. gap: where the
-   track itself falls silent, or null. */
-export async function mix(length, music, cues = []) {
+   ms, data: its recordings, one after another ([] for a line nobody has recorded), beside: the music stays as it is under it }. full: how
+   loud the music is where it isn't giving way. gap: where the track itself falls silent, or null. */
+export async function mix(length, music, cues = [], full = MUSIC) {
   const c = await sound();
   if (!c || (!music && !cues.some((x) => (x.data || []).length))) return null;
   const track = await decoded(c, music);
@@ -109,7 +109,7 @@ export async function mix(length, music, cues = []) {
       parts.push({ buffer, at: end, gain: toVoice(buffer) });
       end += buffer.duration;
     }
-    if (end > cue.at) spans.push([cue.at, end, UNDER]);
+    if (end > cue.at && !cue.beside) spans.push([cue.at, end, UNDER]);
   }
   if (!track && !parts.length) return null;
   const to = c.createMediaStreamDestination();
@@ -126,7 +126,7 @@ export async function mix(length, music, cues = []) {
     if (track) {
       const g = c.createGain();
       g.connect(to);
-      levels(spans).forEach(([t, v], i) => (i ? g.gain.linearRampToValueAtTime(v, now + t) : g.gain.setValueAtTime(v, now + t)));
+      levels(spans, full).forEach(([t, v], i) => (i ? g.gain.linearRampToValueAtTime(v, now + t) : g.gain.setValueAtTime(v, now + t)));
       for (const p of playings(length, track.duration, spans)) {
         const own = c.createGain();
         own.connect(g);
@@ -147,8 +147,8 @@ export async function mix(length, music, cues = []) {
 
 /* Films draw(ms) from 0 to ms. Resolves to { blob, ext, silent, gap }: silent when a sound was asked for and couldn't be
    played, gap where its music falls silent. cancelled(): asked at every frame. */
-export async function film({ canvas, ms, draw, music, cues = [], onProgress, cancelled }) {
-  const mixed = await mix(ms / 1000, music, cues);
+export async function film({ canvas, ms, draw, music, cues = [], full, onProgress, cancelled }) {
+  const mixed = await mix(ms / 1000, music, cues, full);
   const video = canvas.captureStream(30);
   const stream = mixed ? new MediaStream([...video.getVideoTracks(), ...mixed.stream.getAudioTracks()]) : video;
   const type = TYPES.find((t) => window.MediaRecorder.isTypeSupported && window.MediaRecorder.isTypeSupported(t)) || '';

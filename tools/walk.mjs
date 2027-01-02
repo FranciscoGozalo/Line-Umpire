@@ -1141,11 +1141,17 @@ const WALKS = {
     await radio('Picture').waitFor({ timeout: 4000 });
     await there('Share Bag', true); await there('Make the Video', false);
     await radio('Video').click({ timeout: 4000 });
-    await w.page.getByText('Five seconds, with sound. A ball bounces in and comes to rest beside your bag.', { exact: true }).waitFor({ timeout: 4000 });
+    await w.page.getByText('Five seconds. A ball bounces in and comes to rest beside your bag.', { exact: true }).waitFor({ timeout: 4000 });
+    // the umpire's call is on until it is turned off, music is off until it is turned on, and with neither there is only the ball
+    const sound = (name) => w.page.getByRole('switch', { name, exact: true }).isChecked({ timeout: 4000 });
+    if (!(await sound('Umpire’s Voice')) || await sound('Music')) throw new Error('not the umpire alone to begin with');
+    await w.page.getByRole('switch', { name: 'Umpire’s Voice', exact: true }).click({ timeout: 4000 });
+    await w.page.getByText('You hear only the ball, so there’s room for a song of your own.', { exact: true }).waitFor({ timeout: 4000 });
     await there('Make the Video', true);
     await drawn(/comes to rest beside the bag\.$/);
     // a post is a picture, and the story is a video again after it
     await radio('Post').click({ timeout: 4000 });
+    if (await w.page.getByRole('switch', { name: 'Music', exact: true }).count()) throw new Error('a picture has a sound');
     await w.page.getByText('A picture for a post.', { exact: true }).waitFor({ timeout: 4000 });
     if (await radio('Video').count()) throw new Error('a post can be a video');
     await there('Make the Video', false);
@@ -1160,7 +1166,8 @@ const WALKS = {
     await w.tap(/^Achievements/);
     await w.tap(/^Love Match\. .* Won once\.$/);
     await w.tap('Share Patch');
-    await w.page.getByText('Five seconds, with sound. A ball bounces past, then the picture moves in on your patch.', { exact: true }).waitFor({ timeout: 4000 });
+    await w.page.getByText('Five seconds. A ball bounces past, then the picture moves in on your patch.', { exact: true }).waitFor({ timeout: 4000 });
+    if (await sound('Umpire’s Voice')) throw new Error('the umpire, turned off, is back');
     await drawn(/A tennis ball bounces past\.$/);
   },
   'Pride is sewn on with three taps, kept, and there to share, whatever was won': async (w) => {

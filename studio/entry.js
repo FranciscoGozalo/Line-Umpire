@@ -171,7 +171,7 @@ window.studio = {
         drawn = content;
       } else await arrived(content.photo);
       const filmed = await film({
-        canvas, ms: lengthOf(content), music, cues,
+        canvas, ms: lengthOf(content), music, cues, full: content.film ? 0.42 : undefined, // a ball's bounces are to be heard over it
         draw: content.film ? rolls.at : (ms) => reelAt(content, ms),
         onProgress: (p) => { if (p - last > 0.01 || p === 1) { last = p; tell({ type: 'progress', p }); } },
         cancelled: () => stop,

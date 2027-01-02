@@ -519,9 +519,9 @@ jobs:
           elif wanted iphone-26-making; then
             film "screen=reel&make=1&place=partlyCloudy,9,22" iphone-26-making
           fi
-          # the bag's two videos, made and watched (pages: bag-film patch-video)
+          # the bag's two videos, made and watched, the second with music too (pages: bag-film patch-video)
           if wanted iphone-29-bag-film; then film "screen=sharepatch&past=patches&about=bag&given=1&shape=story&as=video&make=1" iphone-29-bag-film; fi
-          if wanted iphone-29-patch-video; then film "screen=sharepatch&past=patches&about=love&shape=story&as=video&make=1" iphone-29-patch-video; fi
+          if wanted iphone-29-patch-video; then film "screen=sharepatch&past=patches&about=love&shape=story&as=video&track=1&make=1" iphone-29-patch-video; fi
           ls -l sim-shots
           echo "IPHONE_SIM=$DEVICE" >> "$GITHUB_ENV"
           echo "WATCH=$WATCH" >> "$GITHUB_ENV"

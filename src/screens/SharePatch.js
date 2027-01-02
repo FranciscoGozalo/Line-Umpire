@@ -4,10 +4,11 @@
    here as a reel is. The bag's colour is the one it has in Achievements, and is changed there too. */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Share, StyleSheet, View } from 'react-native';
+import { bytes } from '../../modules/umpire';
 import { useAchievements, useBagColour } from '../achievements';
 import { patchOf } from '../core/achievements';
 import { stayAwake } from '../awake';
-import { BAG, filmOf, saidOf, sharedOf, wholeOf } from '../core/bag';
+import { BAG, filmOf, heardIn, saidOf, sharedOf, wholeOf } from '../core/bag';
 import { resultOf } from '../core/match';
 import { shapeOf, SHAPES } from '../core/picture';
 import { choices, choose } from '../narrator';
@@ -19,7 +20,7 @@ import { Panel } from '../ui/card';
 import { Colours } from '../ui/colours';
 import { Filming } from '../ui/filming';
 import { CloseIcon, ShareIcon } from '../ui/icons';
-import { Choice, Go, Row, Rows, Section, Tx, useReduceMotion } from '../ui/kit';
+import { Choice, Go, Row, Rows, Section, SwitchRow, Tx, useReduceMotion } from '../ui/kit';
 import { useNamed } from '../ui/named';
 import { PatchPicture } from '../ui/patch';
 import { Page, usePaneWidth, useShape } from '../ui/page';
@@ -31,7 +32,7 @@ const WRONG = {
   unsupported: 'This iPhone can’t make a video. It needs iOS 16.4 or later. You can still share a picture.',
   full: 'The video couldn’t be saved. Free some space on this iPhone, then try again.',
 };
-const ABOUT = { stay: 'Five seconds, with sound. A ball bounces in and comes to rest beside your bag.', past: 'Five seconds, with sound. A ball bounces past, then the picture moves in on your patch.' };
+const ABOUT = { stay: 'Five seconds. A ball bounces in and comes to rest beside your bag.', past: 'Five seconds. A ball bounces past, then the picture moves in on your patch.' };
 
 export default function SharePatch({ back, id }) {
   const { all: matches } = useShown();
@@ -54,6 +55,8 @@ function Of({ back, patch = null, match = null, at, on, won }) {
   const shapes = patch ? SHAPES : SHAPES.filter((x) => x.id !== 'sticker');
   const [shape, setShape] = useState(() => { const last = shapeOf(choices().shape || 'story'); return shapes.includes(last) ? last : shapeOf('story'); });
   const [as, setAs] = useState(() => (choices().bagAs === 'video' ? 'video' : 'picture'));
+  const [voice, setVoice] = useState(() => choices().bagVoice !== false); // the umpire's call over a video
+  const [music, setMusic] = useState(() => !!choices().bagMusic); // and the app's own track: none until asked for, as people have songs of their own to add
   const [making, setMaking] = useState(null); // how much of the video is filmed, 0 to 1
   const [made, setMade] = useState(null); // { uri }: the video just made of what is shown
   const [note, setNote] = useState('');
@@ -87,7 +90,8 @@ function Of({ back, patch = null, match = null, at, on, won }) {
     stayAwake(true);
     setMaking(0);
     try {
-      const done = await studio.current.make({ content, name, music: null, cues: [{ at: 0, ms: content.ms, data: [require('../studio/ball').default[content.film]] }], onProgress: setMaking });
+      const cues = heardIn(content, { ball: require('../studio/ball').default, calls: voice ? require('../studio/called').default : null });
+      const done = await studio.current.make({ content, name, music: music ? await bytes('music_15') : null, cues, onProgress: setMaking });
       if (done.silent) setNote('The sound couldn’t be played, so this video has none.');
       setMade({ uri: done.uri });
     } catch (e) {
@@ -144,6 +148,14 @@ function Of({ back, patch = null, match = null, at, on, won }) {
               {shape.id === 'story' ? <Choice label="What to make" value={as} onChange={(v) => { setAs(v); choose({ bagAs: v }); }} options={[['picture', 'Picture'], ['video', 'Video']]} /> : null}
             </View>
           </Section>
+          {video ? (
+            <Section title="Sound" footer={voice || music ? null : 'You hear only the ball, so there’s room for a song of your own.'}>
+              <Rows>
+                <SwitchRow title="Umpire’s Voice" value={voice} onChange={(v) => { setVoice(v); choose({ bagVoice: v }); }} />
+                <SwitchRow title="Music" value={music} onChange={(v) => { setMusic(v); choose({ bagMusic: v }); }} />
+              </Rows>
+            </Section>
+          ) : null}
           {sticker ? null : <Section title="Colour"><Panel><Colours colour={colour} hue={hue} onChange={paint} /></Panel></Section>}
           {sticker || !match || patch.many ? null : row}
         </View>
