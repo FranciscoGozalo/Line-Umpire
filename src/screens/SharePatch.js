@@ -114,7 +114,9 @@ function Of({ back, patch = null, match = null, at, on, won }) {
   const sticker = shape.id === 'sticker';
   const tall = content.tall;
   const most = kind === 'open' ? h - pad.t - 60 - pad.b : kind === 'low' ? h - pad.t - 60 - pad.b - 96 : kind === 'tall' ? mid - pad.t - 60 - 12 : h * (h < 720 ? 0.4 : 0.5); // (on a folded iPhone Duo, so that what can be made of it is in view)
-  const wide = Math.floor(Math.min(room, (most * 1080) / tall, 520));
+  // the frame's own edge is round the picture: within it the picture wouldn't fit, and the photograph under it would show along its top and its foot
+  const edge = sticker ? 0 : 2 * (StyleSheet.flatten(s.frame).borderWidth ?? 0);
+  const wide = Math.floor(Math.min(room - edge, (most * 1080) / tall, 520));
   return (
     <Page
       onBack={() => { if (filming) studio.current.cancel(); back(); }}
@@ -122,7 +124,7 @@ function Of({ back, patch = null, match = null, at, on, won }) {
       over
       within={filming ? 'making' : made ? 'made' : null}
       left={(
-        <View style={[s.frame, sticker && s.bare, { width: wide, height: (wide * tall) / 1080 }]}>
+        <View style={[s.frame, sticker && s.bare, { width: wide + edge, height: (wide * tall) / 1080 + edge }]}>
           {/* a sticker is sewn as large as it is shared, which takes a moment: the patch is there until then */}
           {sticker && drawn !== content ? <PatchPicture id={patch.id} size={(wide * 1040) / 1080} style={{ position: 'absolute', left: (wide * 20) / 1080, top: (wide * 20) / 1080 }} /> : null}
           {sticker ? null : <Soft content={content} inside={1} />}
