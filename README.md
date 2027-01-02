@@ -319,6 +319,19 @@ tennis broker"), wherever it is given whole (`src/core/brand.js`); under its ico
     the whole bag as a story or a post, "My Tennis Bag", how many of the twelve are won, and a line that is true of what is on it (`wholeOf`):
     "The best of my tennis, and the bits we don't talk about" (his pick) where something lost is on it (`low`), "The best of my tennis. The rest
     stays on court." where nothing is, and "The best of my tennis is still to come" until one of the twelve is won.
+  - *Either as a video*, under Story ("could it be a video with a tennis ball bouncing and rolling of screen or staying besides the bag?", and of
+    films of both, "I love both animations… Yes, build both videos"): Picture or Video, the last one chosen kept (`filmOf`, `studio/ball.js`). Over
+    the whole bag a ball bounces in and comes to rest beside it, its words there from the start; over one patch it bounces past, and the picture
+    then comes close on the patch as the others go grey, and ends as the shared picture is. Five seconds at 30 a second, with the sound of the
+    bounces, in the bag's own colour with the patches on it; made, watched with its sound and shared as a reel is, still with Reduce Motion.
+    *The ball is a filmed one*: one drawn by code, felt and all, was refused ("The felt doest look real to me"), so Francisco had Gemini film one
+    bouncing on a blue screen, and it was lifted off that, its light turned to the photograph's, and put on a path worked out as a ball falls, rises
+    and rolls on grass, as large as it is where it is. What the app has is the result, `assets/ball`: one sheet of the ball and its shadow frame by
+    frame, where each is (`ball.json`), and the grass its shadow lies on, whose blades break it up. `npm run ball` (`tools/ball.mjs`) writes them
+    into `src/studio/ball.js`, brought only when a video is chosen. The bounces are a real ball's, "Tennis Ball: Bounce" by Joseph Sardin
+    (BigSoundBank 0584, CC0), softened for grass; each sound is as long as its film, as a recorder stops when its sound does.
+  - *The app's icon at the foot* of a shared bag or patch, its lime square with the chair, beside the app's name and the day: until 2 January 2027
+    it was the mark alone in white ("As a white line it seems a bit off"; `studio/draw.js` `icon`).
   - *The bag* is a picture Francisco had made with Gemini and chose ("More like this", of one that looked real), its stripe taken out at his word
     so that every patch has a place ("map where all patches goes if they are all achieved without distorting the image"). `assets/bag/photo.webp`
     is it, and `where.webp` which of it is leather (red), the zips' pulls (blue) and the shadow they throw (green): the leather and the pulls are

@@ -31,7 +31,9 @@ export function brought(id, data) {
   if (coming.has(id)) return;
   const image = new Image();
   image.src = `data:image/webp;base64,${data}`;
-  coming.set(id, image.decode().then(() => { here.set(id, image); }));
+  // a browser with a lot on can refuse to decode one ahead of time, and still draw it
+  const loaded = () => new Promise((ok, no) => { if (image.complete) { if (image.naturalWidth) ok(); else no(new Error('empty')); } else { image.onload = ok; image.onerror = no; } });
+  coming.set(id, image.decode().catch(loaded).then(() => { here.set(id, image); }));
   coming.get(id).catch(() => coming.delete(id));
 }
 export const waitsBag = (film) => all(film).some((id) => !here.has(id));
