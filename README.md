@@ -1372,6 +1372,13 @@ broker uses, what should vary, where required is the text"; "scores are always t
   app archived by GitHub's Mac from 555d2cb, run 52609440775, and signed here), on Francisco's "Do everything yourself": "Tennis Umpire" under
   the icon; the double pinch a let while Raised Arm is on; Double Twist for an ace, with Practise and its readings; Receiving Side asked once a set
   in doubles; the heart's line kept all through a match. The same runtime as 1.5.0 (16) and (17), so an update reaches the three.
+- **The thirty-fifth update to 1.5.0**, sent on 2 January 2027 at 00:47 UTC to builds 16 to 28 (update group
+  `6f1aa5ca-e82d-4e63-b15d-6db2acab1c40`, from `claude/umpire` 9a5d75e; JavaScript only), on Francisco's "Do everything, publish everything": a
+  patch shared close, in its own place on the bag, with its story; Share Bag; both as a picture or a five-second video with the ball, the umpire's
+  call and, if wanted, music; the app's icon in place of the white line mark; and the reel's music in six genres of six styles. Checked here: 579
+  tests and the Watch's 95, and 73 walks, a third at a time. On GitHub's Macs, before it went, both videos made with their voice and every share
+  page, on iOS 26 (run 53221534483) and iOS 27 (run 53221488487): each 5.2 seconds long, the call heard whole. The website says so in three
+  languages (deploy 6b38496b, two minutes later), its live files the build's. No composed style has been heard: that needs an ElevenLabs key.
 - **1.5.0 (28)**, in TestFlight on 1 January 2027 at 22:29 UTC with its notes (archived by GitHub's Mac from ef5e758, run 53207780473, and signed
   here), on Francisco's "Yes, build it, send the update and make build 28": Pride in the app itself. Nothing on Apple Watch is new in it. Attached to
   the App Store's draft in place of (27), not submitted.
