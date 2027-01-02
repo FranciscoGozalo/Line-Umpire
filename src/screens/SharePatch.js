@@ -125,7 +125,7 @@ function Of({ back, patch = null, match = null, at, on, won }) {
         <View style={[s.frame, sticker && s.bare, { width: wide, height: (wide * tall) / 1080 }]}>
           {/* a sticker is sewn as large as it is shared, which takes a moment: the patch is there until then */}
           {sticker && drawn !== content ? <PatchPicture id={patch.id} size={(wide * 1040) / 1080} style={{ position: 'absolute', left: (wide * 20) / 1080, top: (wide * 20) / 1080 }} /> : null}
-          {sticker ? null : <Soft content={content} />}
+          {sticker ? null : <Soft content={content} inside={1} />}
           {/* in a place of its own, over what is there until then */}
           <View style={s.view}><Studio ref={studio} content={content} still={!video || (still && !filming)} onDrawn={() => setDrawn(content)} label={made ? 'Your video' : saidOf(content)} style={s.view} /></View>
         </View>

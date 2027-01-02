@@ -9,16 +9,20 @@ import { Studio } from './Studio';
 import { themed, useReduceMotion } from './theme';
 
 const part = (n) => `${n * 100}%`;
-export function Soft({ content }) {
+// inside: that much within its frame, where the frame has an edge. iOS lets a picture under what is drawn show through an edge (Francisco, 2 January 2027: a
+// light line round a patch's video, in dark mode)
+export function Soft({ content, inside = 0 }) {
   const at = behind(content);
   return (
-    <Image
-      source={{ uri: `data:image/webp;base64,${soft[softOf(content.look)] || soft.lime}` }}
-      accessible={false}
-      fadeDuration={0}
-      resizeMode="stretch"
-      style={{ position: 'absolute', left: part(at.left), top: part(at.top), width: part(at.width), height: part(at.height) }}
-    />
+    <View style={{ position: 'absolute', top: inside, left: inside, right: inside, bottom: inside, overflow: 'hidden', pointerEvents: 'none' }}>
+      <Image
+        source={{ uri: `data:image/webp;base64,${soft[softOf(content.look)] || soft.lime}` }}
+        accessible={false}
+        fadeDuration={0}
+        resizeMode="stretch"
+        style={{ position: 'absolute', left: part(at.left), top: part(at.top), width: part(at.width), height: part(at.height) }}
+      />
+    </View>
   );
 }
 
