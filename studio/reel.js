@@ -8,7 +8,7 @@ import { NAME, PROMISE } from '../src/core/brand.js';
 import { bend, curve } from '../src/core/chart.js';
 import { BADGE, CREDIT } from './badge.js';
 import { APPLE, SKIES } from '../src/core/skies.js';
-import { BAR, C, H, INNER, PAD, SIDE, W, bar, easeOut, fit, font, ground, lerp, lines, look, mark, nameAt, needsTwo, prog, settle, sizeFor, travel, wear } from './draw.js';
+import { BAR, C, H, INNER, PAD, SIDE, W, bar, easeOut, fit, font, ground, lerp, lines, look, icon, nameAt, needsTwo, prog, settle, sizeFor, travel, wear } from './draw.js';
 
 const MOVE = 520; // a piece arriving
 const GOING = 230; // a piece leaving
@@ -618,7 +618,7 @@ export function bookends(ctx, day, ms, ending) {
   const size = lerp(64, 250, go);
   ctx.save();
   ctx.globalAlpha = easeOut(prog(ms, 60, 520));
-  mark(ctx, lerp(PAD, (W - 250) / 2, go), lerp(116, 640, go), size);
+  icon(ctx, lerp(PAD, (W - 250) / 2, go), lerp(116, 640, go), size);
   ctx.restore();
   if (ending > 260) {
     const words = (text, size_, weight, y, start, colour) => {

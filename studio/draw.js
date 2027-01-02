@@ -132,22 +132,10 @@ export function wear(ctx, next = LIME, on = null) {
 }
 
 const CHAIR = 'M290 150V868M290 424H600M290 286H560V424M600 424L768 868M290 606H669M290 756H726';
-// The umpire's chair, the app's own mark (assets/icon.svg), in a box of `size`: all of Pride's colours in it, small as it is.
-export function mark(ctx, x, y, size, colour = worn.stripes ? null : C.lime) {
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.scale(size / 760, size / 760);
-  ctx.translate(-149, -132);
-  ctx.strokeStyle = colour || across(ctx, worn.stripes, 290, 768);
-  ctx.lineWidth = 56;
-  ctx.lineCap = 'round';
-  ctx.lineJoin = 'round';
-  ctx.stroke(new Path2D(CHAIR));
-  ctx.restore();
-}
-/* The app's own icon (assets/icon.svg), as it is on a Home Screen: beside the app's name on a photograph, where the mark by itself looks lost (Francisco,
-   1 January 2027: "should it be squares (app like) in its colour"). */
-export function icon(ctx, x, y, size) {
+/* The app's own icon (assets/icon.svg), as it is on a Home Screen: beside the app's name, and on a reel's last page (Francisco,
+   1 January 2027, of its lines alone: "should it be squares (app like) in its colour… As a white line it seems a bit off"; the reel's and the match's
+   picture too, the next day). Lime whatever colour is worn, as it is on a Home Screen. */
+export function icon(ctx, x, y, size) { // its top left, and how large
   ctx.save();
   ctx.translate(x, y);
   ctx.scale(size / 1024, size / 1024);
@@ -157,7 +145,7 @@ export function icon(ctx, x, y, size) {
   ctx.fill();
   ctx.translate(-17, 0);
   ctx.strokeStyle = '#0F1512';
-  ctx.lineWidth = 58; // a little heavier than on a Home Screen, as small as it is here
+  ctx.lineWidth = 58; // a little heavier than on a Home Screen, for where it is small
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
   ctx.stroke(new Path2D(CHAIR));

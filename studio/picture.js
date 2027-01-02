@@ -1,7 +1,7 @@
 /* A match's result as a picture, 1,080 across: a post, as tall as a chat or a feed shows one whole (1,350), which is the reel's last page
    before it goes with the line of who led under it; a story, the same in the middle of a story's whole height; and a sticker, the scoreboard
    alone on a card with nothing behind it. What is on it, and how tall it is, comes from src/core/picture.js. */
-import { C, INNER, PAD, SIDE, W, font, ground, lines, mark, nameAt, needsTwo, sizeFor, wear } from './draw.js';
+import { C, INNER, PAD, SIDE, W, font, ground, lines, icon, nameAt, needsTwo, sizeFor, wear } from './draw.js';
 import { blank, chart, eyebrow, figures, heading } from './reel.js';
 
 export const TALL = 1350;
@@ -47,7 +47,7 @@ function drawSticker(canvas, content) {
   ctx.roundRect(0, 0, W, tall, CORNER);
   ctx.clip();
   ground(ctx, 0, tall);
-  mark(ctx, PAD, 116, 64);
+  icon(ctx, PAD, 116, 64);
   heading(ctx, day);
   eyebrow(ctx, title, 312);
   sides(ctx, content, 440);
@@ -68,7 +68,7 @@ export function drawPicture(canvas, content) {
   // a story has it in the middle of its height
   ctx.save();
   ctx.translate(0, Math.round((tall - TALL) / 2));
-  mark(ctx, PAD, 116, 64);
+  icon(ctx, PAD, 116, 64);
   heading(ctx, day);
   eyebrow(ctx, title, 326);
   sides(ctx, content, NAMES.y);

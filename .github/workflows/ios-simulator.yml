@@ -296,6 +296,12 @@ jobs:
           show "screen=sharepatch&past=patches&about=bag&given=1&shape=story" iphone-29-bag-share 4
           show "screen=sharepatch&past=patches&about=bag&given=1&shape=post" iphone-29-bag-post 4
           show "screen=sharepatch&past=patches&about=bag&given=1&shape=story&as=video" iphone-29-bag-video 9
+          # a patch's video before it is made, in dark mode, where the frame has an edge (pages: patch-edge)
+          if wanted iphone-29-patch-edge; then
+            xcrun simctl ui "$DEVICE" appearance dark
+            show "screen=sharepatch&past=patches&about=pride&given=1&shape=story&as=video" iphone-29-patch-edge 9
+            xcrun simctl ui "$DEVICE" appearance light
+          fi
           show "screen=board&match=ready&speaker=JBL%20Flip%206" iphone-05-ready
           show "screen=board&match=pair" iphone-05-ready-pair
           show "screen=board&match=first&menu=speaker" iphone-05-speaker-list 12

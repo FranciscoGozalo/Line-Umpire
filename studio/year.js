@@ -1,6 +1,6 @@
 /* A year of matches, as a reel (1080 by 1920) and as a picture (1080 by 1350), in the look a match's have: the same ground, type,
    header and last page, and pieces that come and go the same way. What is on them comes from src/core/year.js. */
-import { BAR, C, INNER, PAD, SIDE, bar, easeOut, fit, font, mark, nameAt, prog, settle, sizeFor } from './draw.js';
+import { BAR, C, INNER, PAD, SIDE, bar, easeOut, fit, font, icon, nameAt, prog, settle, sizeFor } from './draw.js';
 import { blank, bookends, counted, eyebrow, figures, headline, heading, leaves, pieces, sceneAt, score, scoreSize, shared } from './reel.js';
 
 const LETTERS = 'JFMAMJJASOND';
@@ -139,7 +139,7 @@ export function drawYear(canvas, reel, ms) {
 
 export function drawYearPicture(canvas, { who, year, tops, months: all, figures: list, look }) {
   const ctx = blank(canvas, { look }, 0, 1350);
-  mark(ctx, PAD, 116, 64);
+  icon(ctx, PAD, 116, 64);
   heading(ctx, '');
   const k = { at: 1e6, piece: (start, out, draw) => { ctx.save(); draw(); ctx.restore(); } };
   nameplate(ctx, who, 344);
