@@ -1160,7 +1160,7 @@ const WALKS = {
     await w.tap('Make the Video');
     await w.page.getByText(/You can still share a picture\.$/).waitFor({ timeout: 4000 });
     await radio('Picture').click({ timeout: 4000 });
-    if (await w.page.getByText(/You can still share a picture\.$/).count()) throw new Error('what went wrong is still said of a picture');
+    await w.page.getByText(/You can still share a picture\.$/).waitFor({ state: 'detached', timeout: 4000 }); // what went wrong isn't said of a picture
     await radio('Video').click({ timeout: 4000 });
     await w.out(); await w.out();
     await w.tap(/^Achievements/);
@@ -2031,6 +2031,31 @@ const WALKS = {
       await w.page.waitForTimeout(900);
       if (await under() !== 2) throw new Error('the capsule never reaches Report');
     }
+  },
+  /* A reel's music (Francisco, 2 January 2027: "add other genres, like Pop, Lounge (other genres suitable) with a few variants each. (As many as we have
+     today). Also add the option for no soundtrack"): six genres, one open at a time onto its six styles, the one chosen said on its genre once that is
+     shut, and the reel's own track and none at all above them. */
+  'a reel’s music is chosen from six genres, or there is none': async (w) => {
+    await w.open('?screen=reel&pane=music&keys=1&music=own');
+    const genre = (name) => w.page.getByRole('button', { name: new RegExp(`^${name}\\. `) });
+    const styles = () => w.page.getByRole('checkbox').count();
+    await genre('Latin').waitFor({ timeout: 8000 });
+    const before = await styles(); // the reel's own, none at all, and the songs kept
+    for (const name of ['Electronic', 'Pop', 'Lounge', 'Hip-Hop', 'Rock', 'Latin']) {
+      await genre(name).click({ timeout: 4000 });
+      // the one before is shut, and its six have gone
+      for (let i = 0; i < 40 && await styles() !== before + 6; i++) await w.page.waitForTimeout(100);
+      if (await styles() !== before + 6) throw new Error(`${name}: ${await styles() - before} styles, not six`);
+    }
+    await genre('Pop').click({ timeout: 4000 });
+    await w.page.getByRole('checkbox', { name: /^Sweet Spot\. / }).click({ timeout: 4000 });
+    await w.page.getByRole('button', { name: 'Compose It Now' }).waitFor({ timeout: 4000 });
+    await genre('Lounge').click({ timeout: 4000 });
+    await w.page.getByRole('button', { name: 'Pop. Big hooks, bright and catchy. Sweet Spot chosen.' }).waitFor({ timeout: 4000 });
+    await w.page.getByRole('checkbox', { name: 'No Music' }).click({ timeout: 4000 });
+    await w.page.getByRole('button', { name: 'Pop. Big hooks, bright and catchy.', exact: true }).waitFor({ timeout: 4000 });
+    await w.tap('Done');
+    await w.page.getByRole('button', { name: 'Music, None' }).waitFor({ timeout: 4000 });
   },
   /* Where iPhone draws Liquid Glass a page comes in whole, under a veil of the ground's colour that fades away (App.js): shown here as a
      browser draws it. Once it has gone nothing lies over the page, and a finger reaches it. */

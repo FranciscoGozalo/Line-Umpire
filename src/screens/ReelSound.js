@@ -6,18 +6,19 @@
      useSongs()  the music: the app's own track, the styles composed for this match, and the songs kept. → { list, asked (over the page) } */
 import React, { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { OWN, SONGS, songStyle } from '../core/songs';
+import { GENRES, OWN, SONGS, genreOf, songStyle } from '../core/songs';
 import { NAMES, saidOf } from '../core/stream';
 import { STYLES } from '../core/styles';
 import { copy, pasted } from '../paste';
 import { composing, composeSong, keepSong, keptSongs, removeSong, songFor } from '../songs';
 import { Panel } from '../ui/card';
 import { Hear } from '../ui/hear';
-import { TickIcon } from '../ui/icons';
-import { Row, Rows, Section, SwitchRow, Tx } from '../ui/kit';
+import { TickIcon, Turning } from '../ui/icons';
+import { Row, Rows, Rule, Section, SwitchRow, Tx } from '../ui/kit';
 import { Marked } from '../ui/sparkles';
 import { useSwipeList } from '../ui/swipeList';
 import { useColours, useType } from '../ui/theme';
+import { tick } from '../ui/touch';
 import { Unfold } from '../ui/unfold';
 
 // what came of asking Apple's model for a story (core/brief.js), and what to do about it
@@ -146,12 +147,13 @@ export function Teller({ style, setStyle, narrator, setNarrator, voiced, go }) {
 }
 
 /* music: what the reel is set to; seconds: how long it is; match, label: the match's id, and what a song composed for it is
-   called; score(): what the reel as it stands asks of its music (core/soundtrack.js); hearing: the one playing now, { id, ms };
+   called; score(plays): what the reel as it stands asks of its music (core/soundtrack.js), as a genre plays it; hearing: the one playing now, { id, ms };
    hear(which): plays it, or stops it. */
 export function useSongs({ music, setMusic, voiced, match, label, seconds, score = () => null, hearing, hear, go }) {
   const T = useType();
   const [, again] = useState(0);
   const [trouble, setTrouble] = useState(null);
+  const [open, setOpen] = useState(() => (genreOf(music) || {}).id || null); // the genre whose styles are shown: the one the reel is set to, to begin with
   const playing = (id) => (hearing && hearing.id === id ? hearing : null);
   const more = (id, title) => ({
     right: <Hear of={playing(id)} title={title} onPress={() => hear(id)} />,
@@ -160,7 +162,7 @@ export function useSongs({ music, setMusic, voiced, match, label, seconds, score
   const choose = (id) => { setTrouble(null); setMusic(id); };
   const compose = async (id) => {
     setTrouble(null);
-    const asked = composeSong(id, seconds, { match, label }, score());
+    const asked = composeSong(id, seconds, { match, label }, score(genreOf(id).plays));
     again((n) => n + 1);
     const { state } = await asked;
     if (state !== 'ready') setTrouble(state);
@@ -185,6 +187,23 @@ export function useSongs({ music, setMusic, voiced, match, label, seconds, score
       return <Row title={title} detail={x.label} label={`${title}, composed for ${x.label}`} ticked={music === id} onPress={closeFirst(() => choose(id))} right={own.right} actions={[...own.actions, { name: 'delete', label: 'Delete' }]} onAction={(how) => (how === 'delete' ? remove() : hear(id))} />;
     },
   });
+  // a style: its name and how it plays; chosen, what there is to do with it opens under it
+  const one = (x) => {
+    const on = music === x.id;
+    const song = songFor(match, x.id);
+    const busy = composing(match, x.id);
+    const heard = song && !busy ? more(x.id, x.title) : {};
+    return (
+      <View key={x.id} style={s.one}>
+        <Rule inset />
+        <Row title={x.title} detail={x.line} ticked={on} disabled={!voiced} onPress={() => choose(x.id)} {...heard} onAction={() => hear(x.id)} label={`${x.title}. ${x.line}`} />
+        <Unfold open={on && !!voiced}>
+          <Row title={busy ? 'Composing…' : song ? 'Compose Another' : 'Compose It Now'} step disabled={busy} onPress={() => compose(x.id)} />
+          {song && !busy ? <SwitchRow title="Keep for Other Reels" value={song.kept} onChange={(v) => { keepSong(song.id, v); again((n) => n + 1); }} /> : null}
+        </Unfold>
+      </View>
+    );
+  };
   const list = (
     <View style={s.parts}>
       <Section title="Music">
@@ -197,18 +216,13 @@ export function useSongs({ music, setMusic, voiced, match, label, seconds, score
       <Section title="Composed for this match" footer={voiced ? 'ElevenLabs composes the one you choose to follow this reel’s story, page by page, with your credits. It takes a minute or two. Keep it to use it in other reels.' : 'ElevenLabs composes the one you choose to follow this reel’s story. It needs your ElevenLabs key, on a plan that includes music.'}>
         <Rows>
           {voiced ? null : <Row title="ElevenLabs" value="Set Up in Settings" opens onPress={() => go('connect', 'elevenlabs')} label="ElevenLabs key, set up in Settings" />}
-          {SONGS.map((x) => {
-            const on = music === x.id;
-            const song = songFor(match, x.id);
-            const busy = composing(match, x.id);
-            const heard = song && !busy ? more(x.id, x.title) : {};
+          {GENRES.map((g) => {
+            const shown = open === g.id;
+            const of = g.songs.find((x) => x.id === music);
             return (
-              <View key={x.id}>
-                <Row title={x.title} detail={x.line} ticked={on} disabled={!voiced} onPress={() => choose(x.id)} {...heard} onAction={() => hear(x.id)} label={`${x.title}. ${x.line}`} />
-                <Unfold open={on && !!voiced}>
-                  <Row title={busy ? 'Composing…' : song ? 'Compose Another' : 'Compose It Now'} step disabled={busy} onPress={() => compose(x.id)} />
-                  {song && !busy ? <SwitchRow title="Keep for Other Reels" value={song.kept} onChange={(v) => { keepSong(song.id, v); again((n) => n + 1); }} /> : null}
-                </Unfold>
+              <View key={g.id}>
+                <Row title={g.title} detail={g.line} value={of && !shown ? of.title : null} right={<Turning open={shown} />} expanded={shown} onPress={() => { tick(); setOpen(shown ? null : g.id); }} label={`${g.title}. ${g.line}${of ? ` ${of.title} chosen.` : ''}`} />
+                <Unfold open={shown}>{g.songs.map(one)}</Unfold>
               </View>
             );
           })}
@@ -222,6 +236,7 @@ export function useSongs({ music, setMusic, voiced, match, label, seconds, score
 
 const s = StyleSheet.create({
   parts: { gap: 30 },
+  one: { paddingLeft: 14 }, // a genre's styles stand in from it
   telling: { paddingVertical: 14, paddingHorizontal: 18 },
   told: { lineHeight: 26 },
   waiting: { opacity: 0.45 },

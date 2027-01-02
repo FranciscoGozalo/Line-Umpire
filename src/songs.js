@@ -11,7 +11,7 @@ import { compose as ask } from './elevenlabs';
 import { previewKeys, previewScreen } from './preview';
 import { fileStore } from './store';
 
-const SPARE = 6; // songs that stay without being kept: one of each style, for a match
+const SPARE = 12; // songs that stay without being kept: two genres' worth of trying, for a match
 const index = fileStore('songs.json');
 const folder = () => new Directory(Paths.document, '.songs');
 const fileOf = (song) => new File(folder(), `${song.id}.mp3`);

@@ -3,11 +3,11 @@
    for; in a browser the app draws its own (react-native-svg). One picture means one thing, here and on Apple Watch: the
    megaphone calls the score now, the speaker is whether calls are on. */
 import React, { useEffect, useRef } from 'react';
-import { Animated, Easing, StyleSheet, View } from 'react-native';
+import { Animated, Easing, Platform, StyleSheet, View } from 'react-native';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import { STARS } from '../core/stars';
 import { SymbolView } from './symbol';
-import { useColours } from './theme';
+import { useColours, useReduceMotion } from './theme';
 
 // The colour asked for, else the page's ink.
 function useInk(given) {
@@ -66,6 +66,17 @@ export function Chevron({ size = 22, color: given, dir = 'left' }) {
   const color = useInk(given);
   const drawn = <Icon size={size}><Path d={dir === 'left' ? 'M14.5 5 7.5 12l7 7' : 'M9.5 5l7 7-7 7'} {...line(color, 2.4)} /></Icon>;
   return <SF name={dir === 'left' ? 'chevron.left' : 'chevron.right'} size={size} color={color} fill={0.6} weight="semibold" drawn={drawn} />;
+}
+
+// A chevron at the end of a row that opens under itself: it points down while what it opened is shown.
+export function Turning({ open, size = 16 }) {
+  const C = useColours();
+  const reduce = useReduceMotion();
+  const at = useRef(new Animated.Value(open ? 1 : 0)).current;
+  useEffect(() => {
+    if (reduce) at.setValue(open ? 1 : 0); else Animated.timing(at, { toValue: open ? 1 : 0, duration: 260, easing: Easing.bezier(0.25, 0.8, 0.25, 1), useNativeDriver: Platform.OS !== 'web' }).start();
+  }, [open, reduce]);
+  return <Animated.View style={{ transform: [{ rotate: at.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '90deg'] }) }] }}><Chevron dir="right" size={size} color={C.faint} /></Animated.View>;
 }
 
 export function CloseIcon({ size = 22, color: given }) {

@@ -222,12 +222,12 @@ test('a song is composed once with one’s own key, stays with its match, and is
   await make('garage');
   assert.equal(songs(), 3);
   // and of those nobody kept, the latest few
-  for (const style of ['electropop', 'techhouse', 'afrohouse', 'trap', 'drumandbass']) await make(style, 'm2');
-  assert.equal(songs(), 7);
+  for (const style of ['electropop', 'techhouse', 'afrohouse', 'trap', 'drumandbass', 'lofi', 'bossa', 'salsa', 'stadium', 'dancepop', 'nujazz']) await make(style, 'm2');
+  assert.equal(songs(), 13);
   assert.equal(songFor('m1', 'drumandbass'), null);
   assert.deepEqual(keptSongs().map((s) => [s.style, s.label]), [['garage', about.label]]);
   removeSong(one.song.id);
-  assert.deepEqual([keptSongs().length, songs(), songData(one.song)], [0, 6, null]);
+  assert.deepEqual([keptSongs().length, songs(), songData(one.song)], [0, 12, null]);
 });
 
 test('a song that can’t be had says why, and leaves what there was', async () => {
@@ -236,10 +236,10 @@ test('a song that can’t be had says why, and leaves what there was', async () 
   await keepKey(KEY);
   const about = { match: 'm9', label: '' };
   composer([[200, SONG(20)], [401, { detail: { status: 'missing_permissions' } }], [402, { detail: { message: 'Upgrade' } }], [0], [200, SONG(1)], [200, SONG(20)]]);
-  const { song } = await composeSong('show', 20, about);
-  for (const state of ['closed', 'plan', 'offline', 'failed']) assert.equal((await composeSong('show', 20, about)).state, state);
+  const { song } = await composeSong('trap', 20, about);
+  for (const state of ['closed', 'plan', 'offline', 'failed']) assert.equal((await composeSong('trap', 20, about)).state, state);
   p.full = true;
   await new Promise((ok) => setTimeout(ok, 5));
-  assert.equal((await composeSong('show', 20, about)).state, 'full');
-  assert.equal(songFor('m9', 'show').id, song.id);
+  assert.equal((await composeSong('trap', 20, about)).state, 'full');
+  assert.equal(songFor('m9', 'trap').id, song.id);
 });

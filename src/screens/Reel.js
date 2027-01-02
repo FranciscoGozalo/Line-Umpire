@@ -15,7 +15,7 @@ import { askedOf } from '../core/writers';
 import { statsOf } from '../core/stats';
 import { narrated, spokenIn } from '../core/narrator';
 import { cuesOf, MUSIC, reelOf, sectionsOf, ticked } from '../core/reel';
-import { OWN, songStyle, songToStart } from '../core/songs';
+import { OWN, genreOf, songStyle, songToStart } from '../core/songs';
 import { scoreOf } from '../core/soundtrack';
 import { soundSeconds } from '../core/sound';
 import { deliveryOf, named, plotOf } from '../core/story';
@@ -171,7 +171,7 @@ function Build({ go, back, match, plot, where, names }) {
   const set = (what, to) => (v) => { to(v); choose({ [what]: v }); };
   const hush = () => { if (hearing) { setHearing(null); studio.current.hear(null); } };
   const songs = useSongs({
-    music, setMusic: (v) => { hush(); set('music', setMusic)(v); }, voiced, ...about, seconds: reel.ms / 1000, score: () => scoreOf(reel, plot, style), hearing, go,
+    music, setMusic: (v) => { hush(); set('music', setMusic)(v); }, voiced, ...about, seconds: reel.ms / 1000, score: (plays) => scoreOf(reel, plot, style, plays), hearing, go,
     hear: async (id) => {
       if (hearing && hearing.id === id) { hush(); return; }
       const own = id === OWN.id;
@@ -210,7 +210,7 @@ function Build({ go, back, match, plot, where, names }) {
       let song = songOf(music);
       if (toCompose || composing(match.id, music)) {
         setMaking({ song: musicTitle });
-        const got = await orStopped(composeSong(music, next.ms / 1000, about, scoreOf(next, plot, style)));
+        const got = await orStopped(composeSong(music, next.ms / 1000, about, scoreOf(next, plot, style, genreOf(music).plays)));
         if (got.state !== 'ready') { if (got.state !== 'cancelled') setNote(UNSUNG[got.state] || UNSUNG.failed); return; }
         song = got.song;
       }

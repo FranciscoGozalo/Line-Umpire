@@ -8,7 +8,7 @@ import { endMatch } from '../src/core/match.js';
 import { ARCS, TONES, plotOf } from '../src/core/story.js';
 import { SECTIONS, reelOf } from '../src/core/reel.js';
 import { STYLES } from '../src/core/styles.js';
-import { MODERN, SONGS, songRequest } from '../src/core/songs.js';
+import { GENRES, SONGS, genreOf, songRequest } from '../src/core/songs.js';
 import { ownTelling } from '../src/core/telling.js';
 import { scoreOf, scoreWords } from '../src/core/soundtrack.js';
 
@@ -96,10 +96,27 @@ test('a line’s tone is heard where its page is', () => {
   assert.ok(!/silen|stop|pause/i.test(scoreWords(scoreOf(quiet, plot, 'trailer'))));
 });
 
+test('a genre follows the story as its players would: a drop is a machine’s, a chorus a band’s, and a lounge has neither', () => {
+  const words = (plays) => reels().flatMap(({ reel, plot, style }) => { const s = scoreOf(reel, plot, style, plays); return [...s.cues.map((c) => c.does), s.close.does, s.end]; }).join('. ');
+  assert.match(words('machine'), /drop/);
+  assert.match(words('band'), /chorus/);
+  assert.ok(!/drop|filter/.test(words('band')));
+  assert.ok(!/drop|filter|chorus|final hit/.test(words('soft')));
+  // each at the same moments, and one that isn't said is a machine's, as it was
+  for (const { reel, plot, style } of reels().slice(0, 40)) {
+    const at = (plays) => scoreOf(reel, plot, style, plays).cues.map((c) => c.at);
+    assert.deepEqual(at('band'), at('machine'));
+    assert.deepEqual(at('soft'), at('machine'));
+    assert.deepEqual(scoreOf(reel, plot, style), scoreOf(reel, plot, style, 'machine'));
+  }
+  assert.deepEqual(GENRES.map((g) => g.plays), ['machine', 'band', 'soft', 'machine', 'band', 'band']);
+});
+
 test('what ElevenLabs is asked says nothing of the match but its shape', () => {
   for (const { m, reel, plot, style } of reels()) {
-    const score = scoreOf(reel, plot, style);
     for (const song of SONGS) {
+      const { made, plays } = genreOf(song.id);
+      const score = scoreOf(reel, plot, style, plays);
       const { url, body } = songRequest(song.id, reel.ms / 1000, score);
       assert.equal(url, 'https://api.elevenlabs.io/v1/music');
       assert.deepEqual([body.music_length_ms, body.force_instrumental, body.model_id], [reel.ms, true, 'music_v2_5']);
@@ -112,13 +129,14 @@ test('what ElevenLabs is asked says nothing of the match but its shape', () => {
       // none of the story's sentences
       for (const part of reel.scenes.flatMap((s) => s.parts)) if (part.words && part.words.length > 12) assert.ok(!asked.includes(part.words), part.words);
       // no score: the only figures are the style's tempo, the film's length and its moments
-      const figures = asked.slice(song.sound.length).replace(MODERN, '').match(/\d+(:\d+)?/g) || [];
+      const figures = asked.slice(song.sound.length).replace(made, '').match(/\d+(:\d+)?/g) || [];
       const moments = new Set([score.seconds, ...score.cues.map((c) => c.at), score.close.at].flatMap((s) => [String(s), `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`]));
       // one way of writing a moment all through
       assert.equal(/\d:\d\d/.test(asked.slice(song.sound.length)), score.seconds > 60, asked);
       for (const f of figures) assert.ok(moments.has(f), `${f} in: ${asked}`);
       assert.ok(asked.includes(`${score.end} at `) && asked.includes('with no fade-out'));
     }
+    const score = scoreOf(reel, plot, style);
     // where ElevenLabs can't take that, the same in the format songs had before, and then exactly what was asked before
     const [a, b, c] = [0, 1, 2].map((way) => songRequest('garage', reel.ms / 1000, score, way));
     assert.equal(b.body.prompt, a.body.prompt);
@@ -131,8 +149,8 @@ test('what ElevenLabs is asked says nothing of the match but its shape', () => {
 test('the page says what a composed song does, and passes the reel’s score wherever one is composed', async () => {
   const { readFileSync } = await import('node:fs');
   const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
-  assert.ok(read('src/screens/Reel.js').includes('composeSong(music, next.ms / 1000, about, scoreOf(next, plot, style))'));
-  assert.ok(read('src/screens/ReelSound.js').includes('composeSong(id, seconds, { match, label }, score())'));
+  assert.ok(read('src/screens/Reel.js').includes('composeSong(music, next.ms / 1000, about, scoreOf(next, plot, style, genreOf(music).plays))'));
+  assert.ok(read('src/screens/ReelSound.js').includes('composeSong(id, seconds, { match, label }, score(genreOf(id).plays))'));
   assert.ok(read('src/screens/ReelSound.js').includes('to follow this reel’s story'));
   assert.ok(read('src/songs.js').includes('await ask(style, seconds, score)'));
 });

@@ -169,9 +169,9 @@ export function Figures({ of, close }) {
 }
 
 /* A row: its name, something under it, and at its end a value, a tick, or a chevron where it opens something. ticked: one
-   of a list to tick; actions and onAction are VoiceOver's (a row that is swiped has Delete there too). Under a finger it is grey, as iOS's
+   of a list to tick; expanded: whether what it opens under itself is shown; actions and onAction are VoiceOver's (a row that is swiped has Delete there too). Under a finger it is grey, as iOS's
    own rows are, and The Tennis Broker's. */
-export function Row({ title, detail, value, right, onPress, opens, danger, step, ticked, disabled, label, actions, onAction, left, picked }) {
+export function Row({ title, detail, value, right, onPress, opens, danger, step, ticked, disabled, label, actions, onAction, left, picked, expanded }) {
   const C = useColours();
   const T = useType();
   const big = useBig();
@@ -197,7 +197,7 @@ export function Row({ title, detail, value, right, onPress, opens, danger, step,
     <Pressable
       accessibilityRole={ticked == null ? 'button' : 'checkbox'}
       accessibilityLabel={label || (value != null ? `${title}, ${value}` : title)}
-      accessibilityState={{ disabled: !!disabled, ...(ticked == null ? null : { checked: !!ticked }) }}
+      accessibilityState={{ disabled: !!disabled, ...(ticked == null ? null : { checked: !!ticked }), ...(expanded == null ? null : { expanded: !!expanded }) }}
       accessibilityActions={actions}
       onAccessibilityAction={actions && onAction ? (e) => onAction(e.nativeEvent.actionName) : undefined}
       disabled={disabled}

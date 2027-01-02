@@ -933,7 +933,7 @@ highlights", not a report). One reel, in place of the plain one and the trailer 
   is drawn but not on offer for now (Francisco, 26 December 2026: "it doesn't look great just now"). Your side
   wears it and the ground is of its family; the other side stays white, which is why The Tennis Broker's Chalk isn't among them.
   A test holds every small word to 4.5:1 wherever it stands and however far the lights have drifted.
-- **Its music** (`src/core/songs.js`, `src/songs.js`): Home Court is in the app. Six more styles are composed by ElevenLabs for one
+- **Its music** (`src/core/songs.js`, `src/songs.js`): Home Court is in the app. Thirty-six more styles, in six genres, are composed by ElevenLabs for one
   reel, at its length ("they can be generated on the fly (allow the user the option to save them) for future use"), with the
   key and the credits of whoever's iPhone it is: heard on the page first, or composed as the reel is made. Kept, a song is under Your
   Songs for any reel; not kept, it stays with its match, so one style can be tried against another, until a few have come after it. A new reel never starts set to one that has to be paid for. A
@@ -958,6 +958,15 @@ highlights", not a report). One reel, in place of the plain one and the trailer 
   first. A song kept in one of the old styles still plays, under its name. Not heard from here: this session has no ElevenLabs key that works.
   Home Court, the one in the app, is still The Tennis Broker's own first style. A track longer than its reel is already played so that both
   end together, so one recording of a minute would be enough to put any of these in the app for everyone.
+- **Its styles are in six genres** (Francisco, 2 January 2027: "right now it's all very modern electronic. That's ok; add other genres, like
+  Pop, Lounge (other genres suitable) with a few variants each. (As many as we have today)"): Electronic, Pop, Lounge, Hip-Hop, Rock and Latin,
+  six styles in each and every one of them of now, each asked for with its own tempo, key, players and production (`songs.js` GENRES). Electronic
+  is the six above but for trap, which is hip-hop's, with melodic techno (Floodlights) in its place. Composed for This Match lists the genres,
+  one open at a time onto its six, the one chosen said on its genre once that is shut; No Music is at the top, under Home Court, as it was. A
+  story is followed in the words of whoever would be playing it (`soundtrack.js` PLAYS): a producer builds towards a drop, a band towards a
+  chorus, and a lounge lifts gently and has neither. Nothing sung is ever asked for: every one is asked for as an instrumental. Twelve songs
+  nobody kept stay with their matches now, for trying two genres against each other. Not heard from here, as before: the first songs made on an
+  iPhone are the test.
 - **Once made it is watched there**, with its sound and iPhone's own controls ("once itself ready, allow me to watch it with sound
   on the app"), then shared. Record the Narrator Again lets that reel's recordings go, for a line that came out wrong.
 - **Its words are one story** (Francisco, 26 December 2026, of a reel told with the app's own lines: "what is being narrated makes

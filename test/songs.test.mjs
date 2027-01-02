@@ -2,10 +2,14 @@
 // new reel starts with.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { MODERN, OWN, SONGS, SONG_WAYS, mp3Length, silenceIn, songRequest, songRetry, songStyle, songToStart, songTrouble } from '../src/core/songs.js';
+import { GENRES, OWN, SONGS, SONG_WAYS, genreOf, mp3Length, silenceIn, songRequest, songRetry, songStyle, songToStart, songTrouble } from '../src/core/songs.js';
 
-test('six styles, each asked for as an instrumental of the reel’s own length', () => {
-  assert.equal(new Set(SONGS.map((s) => s.id)).size, 6);
+test('six genres of six styles, each asked for as an instrumental of the reel’s own length', () => {
+  assert.deepEqual(GENRES.map((g) => g.title), ['Electronic', 'Pop', 'Lounge', 'Hip-Hop', 'Rock', 'Latin']);
+  for (const g of GENRES) { assert.equal(g.songs.length, 6, g.title); assert.ok(g.line.length <= 30, g.line); }
+  assert.equal(new Set(SONGS.map((s) => s.id)).size, 36);
+  assert.equal(genreOf('lofi').id, 'lounge');
+  assert.equal(genreOf('own'), null);
   for (const s of SONGS) {
     // with nothing known of the reel it is for, the style alone; in the model's own format first, then as songs were always asked for
     const { url, body } = songRequest(s.id, 47.36);
@@ -24,16 +28,24 @@ test('six styles, each asked for as an instrumental of the reel’s own length',
   assert.equal(songStyle('gone'), null);
 });
 
-test('every style is a genre of now, with its tempo and its key, and none is asked for as an orchestra or a band', () => {
-  assert.equal(new Set(SONGS.map((s) => s.title)).size, 6);
-  assert.equal(new Set(SONGS.map((s) => s.sound.match(/(\d+) BPM/)[1])).size, 6, 'six tempos');
-  for (const s of SONGS) {
-    assert.match(s.sound, /^(Modern|Contemporary) [^,]+, \d{3} BPM/, s.id);
-    assert.match(s.sound, /\b[A-G] (minor|major)\b/, s.id);
-    // what plays in it is electronic: the old ones were strings, Spanish guitar, seventies funk
-    assert.ok(!/string|orchestr|guitar|brass stabs|upright|seventies|cinematic|horn|live band/i.test(s.sound), s.sound);
-    assert.ok(songRequest(s.id, 30).body.prompt.endsWith(MODERN));
+test('every style is one of now, with its tempo and its key, and each genre is played and produced as itself', () => {
+  assert.equal(new Set(SONGS.map((s) => s.title)).size, 36, 'a name is used once');
+  assert.equal(new Set(SONGS.map((s) => s.line)).size, 36);
+  assert.equal(new Set(GENRES.map((g) => g.made)).size, 6);
+  for (const g of GENRES) {
+    assert.ok(['machine', 'band', 'soft'].includes(g.plays), g.id);
+    assert.ok(/mid-2020s/.test(g.made) && /stock or corporate music/.test(g.made), g.id);
+    assert.equal(new Set(g.songs.map((s) => s.sound.match(/(\d+) BPM/)[1])).size, 6, `${g.id}: six tempos`);
+    for (const s of g.songs) {
+      assert.match(s.sound, /^(Modern|Contemporary) [^,]+, \d{2,3} BPM/, s.id);
+      assert.match(s.sound, /\b[A-G]( sharp| flat)? (minor|major)\b/, s.id);
+      assert.ok(songRequest(s.id, 30).body.prompt.endsWith(g.made), s.id);
+      // nothing sung is ever asked for, in the genres that usually are
+      assert.ok(!/vocal|sing(er|s)\b|sung|choir|lyric|rapp/i.test(`${s.sound} ${g.made}`), s.id);
+    }
   }
+  // what the electronic ones play is electronic
+  for (const s of GENRES[0].songs) assert.ok(!/string|orchestr|guitar|brass|upright|seventies|cinematic|horn|live/i.test(s.sound), s.sound);
   // a song kept in one of the styles there were is still called by its name, and none of them is offered
   for (const id of ['grass', 'clay', 'hard', 'carpet', 'park', 'show']) {
     assert.ok(songStyle(id).title);
